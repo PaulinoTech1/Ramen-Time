@@ -53,6 +53,7 @@
 #include "pedestrians.h"
 #include "npc_scheduler.h"
 #include "walkup_speakers.h"
+#include "ajitama_lore.h"
 #include "npc_separation.h"
 #include "npc_selection.h"
 #include "voice_queue.h"
@@ -3758,6 +3759,16 @@ struct Session {
   if(near==NpcId::TiredEmployee && acknowledgedFact(npcMemory,MemorySubject::Vance,NpcFact::ExposedDeception))
    recordFact(npcMemory,MemorySubject::Dev,NpcFact::ExposedDeception,NpcKnowledgeSource::Quest,player,clock.day);
  }
+ // Ajitama lore (Boss 2026-12-08): after the Golden Chicken loss
+ // (the existing post-loss record, progress.defeats), covered NPCs
+ // carry the event under their own name for it, shifting a little
+ // as seals fall. Appended to their normal talk line; guidance
+ // overrides (June/Geno recovery) stay clean.
+ std::string withAjitamaLore(std::string text,AjitamaSpeakerKind kind,int key) const {
+  const std::string lore=ajitamaLoreLine(kind,key,progress.defeats>0,sealCount(bossProgress));
+  if(!lore.empty()) { text+="\n"; text+=lore; }
+  return text;
+ }
  // Talking to a Southbridge local: Rosa's account wires the former-
  // employee evidence fact, Tomas's lunch-break deflection wires the
  // schedule evidence fact, and the same three-fact chain check runs, so
@@ -6157,7 +6168,7 @@ struct Session {
       // history remark when they know something about this street.
       std::string talkText=std::string(southbridgeNpcDef(nearSb).name)+": "+southbridgeNpcs.talk(nearSb);
       if(const char* remark=historicalNpcs.remarkFor(nearSb,historicalMap)) { talkText+="\n"; talkText+=remark; }
-      ambientText=talkText; ambientTextTicks=240;
+      ambientText=withAjitamaLore(talkText,AjitamaSpeakerKind::Southbridge,static_cast<int>(nearSb)); ambientTextTicks=240;
       world.requireRelease(); return;
      }
     }
@@ -6181,7 +6192,7 @@ struct Session {
      const auto subject=memorySubjectForNpc(near);
      const auto line=memoryDialogue(npcMemory,subject,memorySnapshot());
      const auto& def=npcDef(near); std::string displayName=def.name; if(def.title!=nullptr && *def.title) { displayName+=" ("; displayName+=def.title; displayName+=")"; }
-     if(line.line!=nullptr) { ambientText=displayName+": "+line.line; ambientTextTicks=240; acknowledgeMemoryLine(subject,line); world.requireRelease(); return; }
+     if(line.line!=nullptr) { ambientText=withAjitamaLore(displayName+": "+line.line,AjitamaSpeakerKind::Roster,static_cast<int>(near)); ambientTextTicks=240; acknowledgeMemoryLine(subject,line); world.requireRelease(); return; }
      // R1 coherence G4 (design 2.6, pattern P15): stage-gated quest
      // dialogue overrides, consulted after the memory line check and
      // before the rotating lines. The helper applies the quest-stage
@@ -6191,7 +6202,7 @@ struct Session {
      // exist, the override replaces the rotating line for that talk
      // without consuming rotation (see questDialogueOverrideForNpc).
      const QuestDerivationInputs questIn{quests,story,hospital,fortune,winter,world};
-     if(const char* overrideLine=questDialogueOverrideForNpc(near,questIn)) { ambientText=displayName+": "+overrideLine; ambientTextTicks=240; world.requireRelease(); return; }
+     if(const char* overrideLine=questDialogueOverrideForNpc(near,questIn)) { ambientText=withAjitamaLore(displayName+": "+overrideLine,AjitamaSpeakerKind::Roster,static_cast<int>(near)); ambientTextTicks=240; world.requireRelease(); return; }
      // Intuitiveness (F4): during Recovery, Geno points at the errand
      // instead of rotating roster lines. Derived from objectiveState
      // and the same first-hop direction the guide uses; rotation is
@@ -6204,7 +6215,7 @@ struct Session {
      }
      const char* baseLine=npcs.talk(near);
      const char* tpuLine=npcTpu.consumeDialogueLine(npcBrainSlotForRoster(near),areaLiberatedForBrain(world.area),npcTpu.lastPollMs,static_cast<int>(partyView(presence).total()));
-     ambientText=displayName+": "+(tpuLine!=nullptr?tpuLine:baseLine); ambientTextTicks=240;
+     ambientText=withAjitamaLore(displayName+": "+(tpuLine!=nullptr?tpuLine:baseLine),AjitamaSpeakerKind::Roster,static_cast<int>(near)); ambientTextTicks=240;
      world.requireRelease(); return;
      }
     }
@@ -6237,7 +6248,7 @@ struct Session {
      const bool firstLib=areaLib && !walkups.liberatedShown[static_cast<std::size_t>(speaker)];
      const char* baseLine=walkups.talk(speaker,areaLib);
      const char* tpuLine=firstLib?nullptr:npcTpu.consumeDialogueLine(npcBrainSlotForWalkup(speaker),areaLib,npcTpu.lastPollMs,static_cast<int>(partyView(presence).total()));
-     ambientText=std::string(walkupName(speaker))+": "+(tpuLine!=nullptr?tpuLine:baseLine); ambientTextTicks=240;
+     ambientText=withAjitamaLore(std::string(walkupName(speaker))+": "+(tpuLine!=nullptr?tpuLine:baseLine),AjitamaSpeakerKind::Walkup,speaker); ambientTextTicks=240;
      world.requireRelease(); return;
     }
     if(world.area==AreaId::KelleySquare && stuggle.present && stuggle.nearestPlayerDistance(world.walkers,presence)<=2.f) {

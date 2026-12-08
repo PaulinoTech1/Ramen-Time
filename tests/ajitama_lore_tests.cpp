@@ -1,0 +1,107 @@
+// Ajitama lore (Boss 2026-12-08): after the Golden Chicken loss, the
+// whole world carries the event under different names and meanings.
+// Lines are rumor and lived consequence, not exposition; reactions
+// shift as seals fall, and not all of the shift is gratitude.
+#include <cstdlib>
+#include <iostream>
+#include <memory>
+#include <set>
+#include <string>
+#include "gameplay/session.h"
+#define HEAP_SESSION(name) auto name##Storage=std::make_unique<Session>(); Session& name=*name##Storage
+static int checks{};
+static void require(bool ok,const char* what) { ++checks; if(!ok) { std::cerr<<"FAIL: "<<what<<"\n"; std::exit(1); } }
+using namespace ramen;
+using Inputs=std::array<Input,12>;
+static Inputs idle() { Inputs in{}; for(auto& i:in) i.connected=true; return in; }
+static bool has(const std::string& s,const char* f) { return s.find(f)!=std::string::npos; }
+static void exploreIn(Session& s,AreaId area,unsigned presence=1) {
+ s.opening.stage=OpeningStage::Fight;
+ s.progress.beginRun(RunKind::Opening);
+ s.arena=makeOpeningFight(); s.applyBuilds(); s.arena.setPresence(presence);
+ s.meal.beginFight();
+ s.progress.result=RunResult::Victory;
+ s.world.enter(presence);
+ s.world.area=area;
+ s.world.gateCooldown=0;
+ s.step(idle(),presence);
+ s.step(idle(),presence);
+}
+static void pressInteract(Session& s,unsigned presence=1) {
+ auto in=idle(); in[0].interact=true; s.step(in,presence);
+}
+int main() {
+ // Coverage: 20 NPCs, two in every area, five per opinion, Shell
+ // Shock the common name, the nihilist name exactly once.
+ require(validAjitamaLore(),"ajitama lore table is structurally valid");
+ int perArea[10]={}; int perOpinion[4]={}; int perName[5]={};
+ std::set<std::string> lines;
+ for(const auto& e:kAjitamaLore) {
+  perArea[static_cast<int>(e.area)]++;
+  perOpinion[static_cast<int>(e.opinion)]++;
+  perName[static_cast<int>(e.eventName)]++;
+  require(lines.insert(e.line).second,"every lore line is distinct");
+  require(has(e.line,ajitamaEventNameText(e.eventName)),"each line names the event the way that NPC names it");
+  require(has(e.line,"sacred") && has(e.line,"ajitama"),"each line carries the sacred ajitama underneath the talk");
+ }
+ for(int a=0;a<10;a++) require(perArea[a]==2,"two lore NPCs in every area");
+ for(int o=0;o<4;o++) require(perOpinion[o]==5,"five NPCs per opinion");
+ require(perName[static_cast<int>(AjitamaEventName::ShellShock)]==13,"Shell Shock is the common name");
+ require(perName[static_cast<int>(AjitamaEventName::HumanitysLastBowl)]==1,"the nihilist name is rare");
+ require(perName[static_cast<int>(AjitamaEventName::TareNightmare)]==2,"Tare Nightmare of the Sunken Sky is in the rotation");
+ require(perName[static_cast<int>(AjitamaEventName::InevitableRevolt)]==2,"The Inevitable Revolt is in the rotation");
+ require(perName[static_cast<int>(AjitamaEventName::FourIsTheCharm)]==2,"4 is the charm is in the rotation");
+ // Opinion markers, in Boss's terms.
+ bool sawPoltriology=false,sawChallenged=false,sawDontCare=false,sawJustRamen=false;
+ for(const auto& e:kAjitamaLore) {
+  const std::string line=e.line;
+  if(e.opinion==AjitamaOpinion::Poltriology) sawPoltriology=sawPoltriology||has(line,"poltriology");
+  if(e.opinion==AjitamaOpinion::Challenged) sawChallenged=sawChallenged||has(line,"finally challenged");
+  if(e.opinion==AjitamaOpinion::DontCare) sawDontCare=sawDontCare||has(line,"don't care");
+  if(e.opinion==AjitamaOpinion::JustRamen) sawJustRamen=sawJustRamen||has(line,"just want ramen");
+ }
+ require(sawPoltriology,"poltriology spelling is kept as the in-world term");
+ require(sawChallenged&&sawDontCare&&sawJustRamen,"every opinion is audible in the lines");
+ // Trigger: absent before the Golden Chicken loss, present after.
+ require(ajitamaLoreLine(AjitamaSpeakerKind::Walkup,0,false,0).empty(),"no lore before the loss");
+ require(has(ajitamaLoreLine(AjitamaSpeakerKind::Walkup,0,true,0),"Tare Nightmare of the Sunken Sky"),"Ruth carries the event after the loss");
+ require(ajitamaLoreLine(AjitamaSpeakerKind::Walkup,2,true,0).empty(),"uncovered speakers stay silent on it");
+ // Tiers: reactions shift as seals fall, and late lines are not all
+ // gratitude.
+ const auto early=ajitamaLoreLine(AjitamaSpeakerKind::Walkup,0,true,0);
+ const auto mid=ajitamaLoreLine(AjitamaSpeakerKind::Walkup,0,true,3);
+ const auto late=ajitamaLoreLine(AjitamaSpeakerKind::Walkup,0,true,7);
+ require(mid!=early && has(mid,"shadows are smaller"),"mid-tier reaction shifts with seals");
+ require(late!=mid && has(late,"poor composition"),"late-tier reaction is uneasy, not pure gratitude");
+ // Session wiring, walk-up: Ruth before and after the loss.
+ {
+  HEAP_SESSION(s); exploreIn(s,AreaId::WorcesterCommon);
+  s.world.walkers[0]={3.5f,-0.5f};
+  pressInteract(s);
+  require(has(s.ambientText,"Ruth:") && !has(s.ambientText,"Tare Nightmare"),"Ruth says nothing of it before the loss");
+  HEAP_SESSION(t); exploreIn(t,AreaId::WorcesterCommon);
+  t.progress.defeats=1;
+  t.world.walkers[0]={3.5f,-0.5f};
+  pressInteract(t);
+  require(has(t.ambientText,"Ruth:") && has(t.ambientText,"Tare Nightmare of the Sunken Sky"),"Ruth carries it after the loss");
+ }
+ // Session wiring, roster: Mara in the Market.
+ {
+  HEAP_SESSION(s); exploreIn(s,AreaId::Market);
+  s.clock.minuteOfDay=720;
+  s.progress.defeats=1;
+  s.world.walkers[0]={0.f,-0.5f}; // in Mara's ring, outside the cook chat disc
+  pressInteract(s);
+  require(has(s.ambientText,"Shell Shock") && has(s.ambientText,"poltriology"),"Mara carries Shell Shock after the loss");
+ }
+ // Session wiring, Southbridge local: Eddie.
+ {
+  HEAP_SESSION(s); exploreIn(s,AreaId::SouthbridgeStreet);
+  s.clock.minuteOfDay=720;
+  s.progress.defeats=1;
+  s.world.walkers[0]={4.f,1.f};
+  pressInteract(s);
+  require(has(s.ambientText,"Four is the charm"),"Eddie carries his name for it after the loss");
+ }
+ std::cout<<"ajitama_lore: "<<checks<<" checks passed\n";
+}
