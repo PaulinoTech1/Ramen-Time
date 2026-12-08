@@ -127,6 +127,38 @@ int main() {
   r.grantTechnocopiaRewards(1);
   require(r.levels[0].xp==50 && !r.technocopia.ramenExeXpDue(),"the Ramen.exe 50 XP lands once through the central grant");
  }
+ // --- Post-boss XP and level-up feedback (Boss 2026-12-08). ---
+ {
+  Session s;
+  s.recordRegionalVictory(BossId::KettleWarden,1);
+  const auto& t=s.lastVictoryXpText;
+  require(t.find("+100 XP")!=std::string::npos,"the victory text expresses the XP gained");
+  require(t.find("P1 (June) reached level 2")!=std::string::npos,"the victory text names the level-up");
+  require(t.find("+1 attribute point")!=std::string::npos,"the victory text names the attribute point utility");
+  require(t.find("Reinforced Street Bowl")!=std::string::npos,"the victory text names the bowl unlock");
+  require(t.find("Tare Reduction")!=std::string::npos,"the victory text names newly learned techniques");
+  require(s.ambientText.find("+100 XP")!=std::string::npos,"the XP text reaches the ambient banner");
+  s.recordRegionalVictory(BossId::KettleWarden,1);
+  require(s.lastVictoryXpText.find("+50 XP")!=std::string::npos,"a repeat win expresses the halved XP");
+  require(s.lastVictoryXpText.find("repeat")!=std::string::npos,"a repeat win says why the XP is halved");
+  require(s.lastVictoryXpText.find("reached level")==std::string::npos,"no level-up line when nobody levels");
+  require(s.lastVictoryXpText.find("50/200 XP to level 3")!=std::string::npos,"the victory text shows progress to the next level");
+ }
+ {
+  Session s;
+  s.levels[0].level=9; s.levels[0].xp=xpForLevel(9)-10;
+  s.recordRegionalVictory(BossId::KettleWarden,1);
+  require(s.lastVictoryXpText.find("reached level 10")!=std::string::npos,"the level-10 crossing is named");
+  require(s.lastVictoryXpText.find("Thin Alkaline Noodles")!=std::string::npos,"the level-10 ingredient unlock is named");
+  require(s.lastVictoryXpText.find("Wok Hei")!=std::string::npos,"the level-10 technique unlock is named");
+ }
+ {
+  Session s;
+  s.recordSusanoVictory(1);
+  require(s.ambientText.find("THE FIFTH BOWL")!=std::string::npos,"the Susano banner keeps THE FIFTH BOWL");
+  require(s.ambientText.find("+100 XP")!=std::string::npos,"the Susano banner also expresses the XP");
+  require(s.ambientTextTicks==240,"the Susano banner keeps its 240 ticks");
+ }
  std::cout<<"xp_awards: "<<checks<<" checks passed\n";
  return 0;
 }
