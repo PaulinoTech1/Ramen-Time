@@ -408,7 +408,11 @@ int main() {
   require(s.explorationGuideText(1).find("talk to Ruth.")==std::string::npos,"no Ruth prompt inside the boss lens");
   settle(s,1);
   press(s,0,1);
-  require(s.regionalActive(),"the press starts the Glassbeak fight, not a talk");
+  require(!s.regionalActive() && s.ambientText.find("Press Confirm again")!=std::string::npos,"the first press arms the Glassbeak challenge, not a talk");
+  require(s.ambientText.rfind("Ruth:",0)!=0,"the arming press shows no Ruth line");
+  settle(s,1);
+  press(s,0,1);
+  require(s.regionalActive(),"the second press starts the Glassbeak fight, not a talk");
   require(s.ambientText.rfind("Ruth:",0)!=0,"the fight press shows no Ruth line");
  }
  // --- Priority: the walk-up wins over the Stuggle Brother; the control fires him. ---
