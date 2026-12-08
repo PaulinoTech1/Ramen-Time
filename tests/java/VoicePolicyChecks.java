@@ -24,6 +24,9 @@ public final class VoicePolicyChecks {
   check(VoicePolicy.scoreVoice("en-us-x-tpf-local","en","US",500,false,true)==-1,"uninstalled voice is rejected");
   check(VoicePolicy.voiceDisplayName("en-us-x-tpf-local",0).equals("Natural 1 (US)"),"friendly voice label formats cleanly");
   check(VoicePolicy.extractSpeaker("Chef Nino: Welcome to Shrewsbury Street!").equals("Chef Nino"),"extracts character speaker prefix");
+  check(VoicePolicy.extractSpeaker("Coach: June (P1) completed Lesson 1: Walk!").equals("Coach"),"extracts Field Manual Coach speaker prefix");
+  check(VoicePolicy.extractSpeaker("Practice Rooster: Theo (P2) completed Step 2: Grab and Throw!").equals("Practice Rooster"),"extracts Practice Rooster speaker prefix");
+  check(VoicePolicy.clean("Coach: June (P1) completed Lesson 1: Walk!").equals("Coach: June (Player 1) completed Lesson 1: Walk!"),"cleans character-attributed tutorial speech cleanly");
   check(VoicePolicy.extractSpeaker("The Kettle Warden: Step off the pressure line!").equals("The Kettle Warden"),"extracts boss speaker prefix");
   check(VoicePolicy.extractSpeaker("Next: Take the east gate.").equals(""),"ignores HUD Next prefix");
   check(VoicePolicy.stripSpeakerPrefix("Chef Nino: Welcome!").equals("Welcome!"),"strips speaker prefix for natural speech");

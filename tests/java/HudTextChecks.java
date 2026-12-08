@@ -12,6 +12,7 @@ public final class HudTextChecks {
   check(HudText.readable("MENU: Ajitama 1t +8 | Shoyu Ramen 4t +35 |").equals("Menu\nAjitama — 1 ticket, +8 fullness\nShoyu Ramen — 4 tickets, +35 fullness"),"food prices and fullness are readable without changing values");
   check(HudText.readable("COUNTER COOK: Eat something.").contains("Eat something."),"authored cook dialogue is preserved");
   check(HudText.readable("> Buy Antidote").startsWith("\u203a "),"selected menu option keeps its selection marker");
+  check(HudText.readable(">> UI Scale: Normal").equals("\u203a UI Scale: Normal"),"D11 fix: Settings double chevron renders as a single clean focus marker");
   check(HudText.title("RAMEN TIME | POLTRIUMPH - PHASE III HP 5").equals("Poltriumph"),"final boss title remains compact");
   check(HudText.readable("CONVERSATION | Mira #AABBCC [WHISPER] hello").equals("CONVERSATION  ·  Mira hello"),"presentation metadata is hidden, dialogue remains");
   check(HudText.readable("Cross/R1: continue.").startsWith("Press X"),"confirmation instruction uses Press X");

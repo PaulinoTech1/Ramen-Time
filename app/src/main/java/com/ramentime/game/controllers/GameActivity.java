@@ -12,7 +12,7 @@ import javax.microedition.khronos.opengles.GL10;
 
 /** Native arena owner; input runs on UI thread, simulation and GL on render thread. */
 public final class GameActivity extends Activity implements GLSurfaceView.Renderer {
- private final boolean[] menuUpHeld=new boolean[12],menuDownHeld=new boolean[12];
+ private final boolean[] menuUpHeld=new boolean[12],menuDownHeld=new boolean[12],menuLeftHeld=new boolean[12],menuRightHeld=new boolean[12];
  private final int[] touchMenuNav=new int[12];
  private volatile int counterPanel;
  private volatile boolean counterBackRequested;
@@ -699,7 +699,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   hud=new GameHudView(this);
   hud.pauseAction(this::togglePause);
   hud.menuAction(this::menuTouch);
-  FrameLayout layout=new FrameLayout(this); rootLayout=layout; layout.addView(vulkanSurface!=null?vulkanSurface:surface); hudScroll=new PauseScrollView(this); hudScroll.addView(hud); FrameLayout.LayoutParams hudLayout=new FrameLayout.LayoutParams(-1,windowHeightPx()/2); layout.addView(hudScroll,hudLayout); pauseFooter=new TextView(this); pauseFooter.setTextSize(14); pauseFooter.setTextColor(GlassTextStylePolicy.CREAM_ARGB); float footerDensity=getResources().getDisplayMetrics().density; pauseFooter.setPadding(Math.round(14*footerDensity),Math.round(8*footerDensity),Math.round(14*footerDensity),Math.round(10*footerDensity)); android.graphics.drawable.GradientDrawable footerPanel=new android.graphics.drawable.GradientDrawable(); footerPanel.setColor(GlassTextStylePolicy.PANEL_ARGB); footerPanel.setCornerRadii(new float[]{0,0,0,0,GlassTextStylePolicy.PANEL_CORNER_DP*footerDensity,GlassTextStylePolicy.PANEL_CORNER_DP*footerDensity,GlassTextStylePolicy.PANEL_CORNER_DP*footerDensity,GlassTextStylePolicy.PANEL_CORNER_DP*footerDensity}); pauseFooter.setBackground(footerPanel); pauseFooter.setElevation(GlassTextStylePolicy.PANEL_ELEVATION_DP*footerDensity); pauseFooter.setVisibility(View.GONE); layout.addView(pauseFooter); layout.setOnApplyWindowInsetsListener((v,insets)->{
+  FrameLayout layout=new FrameLayout(this); rootLayout=layout; layout.addView(vulkanSurface!=null?vulkanSurface:surface); hudScroll=new PauseScrollView(this); hudScroll.setBackground(null); hudScroll.setOverScrollMode(View.OVER_SCROLL_NEVER); hudScroll.addView(hud); FrameLayout.LayoutParams hudLayout=new FrameLayout.LayoutParams(-1,-2); layout.addView(hudScroll,hudLayout); pauseFooter=new TextView(this); pauseFooter.setTextSize(14); pauseFooter.setTextColor(GlassTextStylePolicy.CREAM_ARGB); float footerDensity=getResources().getDisplayMetrics().density; pauseFooter.setPadding(Math.round(14*footerDensity),Math.round(8*footerDensity),Math.round(14*footerDensity),Math.round(10*footerDensity)); android.graphics.drawable.GradientDrawable footerPanel=new android.graphics.drawable.GradientDrawable(); footerPanel.setColor(GlassTextStylePolicy.PANEL_ARGB); footerPanel.setCornerRadii(new float[]{0,0,0,0,GlassTextStylePolicy.PANEL_CORNER_DP*footerDensity,GlassTextStylePolicy.PANEL_CORNER_DP*footerDensity,GlassTextStylePolicy.PANEL_CORNER_DP*footerDensity,GlassTextStylePolicy.PANEL_CORNER_DP*footerDensity}); pauseFooter.setBackground(footerPanel); pauseFooter.setElevation(GlassTextStylePolicy.PANEL_ELEVATION_DP*footerDensity); pauseFooter.setVisibility(View.GONE); layout.addView(pauseFooter); layout.setOnApplyWindowInsetsListener((v,insets)->{
    if(android.os.Build.VERSION.SDK_INT>=30) { // the camera cutout is always avoided, bars shown or hidden (SafeAreaPolicy)
     android.graphics.Insets bars=insets.getInsets(WindowInsets.Type.systemBars()),cut=insets.getInsets(WindowInsets.Type.displayCutout());
     int[] pad=SafeAreaPolicy.padding(new int[]{bars.left,bars.top,bars.right,bars.bottom},new int[]{cut.left,cut.top,cut.right,cut.bottom});
@@ -847,7 +847,12 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private long activeDialogueUntilMs=0L;
  private int lastBossCueCode=-1;
  private int lastTutorialHitCue=-1;
+ private long hitAccentUntilMs=0L;
+ private int hitAccentColor=LiquidGlassDialoguePolicy.DIALOGUE_RIM_ARGB;
  private boolean lastStaggerCue=false;
+ private int lastActionBarKnown=-1;
+ private boolean lastActionBarAssigned=false,lastActionBarInWorld=false,lastActionBarPaused=false,lastActionBarGeno=false,lastActionBarRetreat=false;
+ private float lastActionBarOpeningStage=-1f;
  private void showHud(CharSequence text) {
   lastHudSource=text;
   if(worldPause!=null)worldPause.setVisibility(inWorld && !paused?View.VISIBLE:View.GONE);
@@ -876,48 +881,55 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   // Remediation (51998551 partial Sheet 4): hidden text is fully hidden. While the toggle hides the panel, no touch/locked text is appended into the HUD, the published HUD text is cleared, and the HUD subtree leaves the accessibility tree; pause/map/menu states force visible above, so they restore publication and accessibility.
   boolean hudHidden=TextHidePolicy.hidden(textHidden,paused,mapIsOpen,textMenuOpen,text.toString());
   if(hudHidden) hudScroll.setVisibility(View.GONE);
-  else if(!paused && !liveFight && text.length()>0) {
-   String rawStr=text.toString();
-   int prio=inOpening?LiquidGlassDialoguePolicy.PRIORITY_STORY_NPC:(bossSuite?LiquidGlassDialoguePolicy.PRIORITY_BOSS_DIALOGUE:LiquidGlassDialoguePolicy.PRIORITY_AMBIENT_BANTER);
+  else if(text.length()>0) {
    long nowMs=android.os.SystemClock.uptimeMillis();
-   if(LiquidGlassDialoguePolicy.shouldDisplay(prio,rawStr,nowMs,lastDialoguePriority,lastDialogueText,activeDialogueUntilMs,lastDialogueText,lastDialogueShownMs)) {
-    lastDialoguePriority=prio; lastDialogueText=rawStr; lastDialogueShownMs=nowMs; activeDialogueUntilMs=nowMs+2200L;
-   }
-   String speaker=VoicePolicy.extractSpeaker(rawStr);
-   boolean speakerChanged=speaker!=null && !speaker.isEmpty() && !speaker.equals(lastDialogueSpeaker);
-   if(speaker!=null && !speaker.isEmpty()) lastDialogueSpeaker=speaker;
+   float d=getResources().getDisplayMetrics().density;
    if(liquidGlassDialogueBg==null) {
-    float d=getResources().getDisplayMetrics().density;
     liquidGlassDialogueBg=new android.graphics.drawable.GradientDrawable();
     liquidGlassDialogueBg.setCornerRadius(LiquidGlassDialoguePolicy.DIALOGUE_CORNER_DP*d);
    }
-   float d=getResources().getDisplayMetrics().density;
-   // Complete-Game Phase 6: Three Distinct HUD Presentation Modes
+   // Complete-Game Phase 6 (D5/D6 fix): Three Distinct HUD Presentation Modes
    // 1) Combat Mode (liveFight): compact obsidian tactical card + warm bronze/stagger-gold rim
-   // 2) Counter / Builder / Menu Hub Mode: warm Kuru Kuru Izakaya slate card + golden parchment border
-   // 3) Story & Exploration Dialogue Mode: translucent Liquid-Glass card + speaker shimmer / hit accent
+   // 2) Counter / Builder / Pause / Menu Hub Mode: warm Kuru Kuru Izakaya slate card + golden parchment border
+   // 3) Story, Tutorial & Exploration Dialogue Mode: translucent Liquid-Glass card + speaker shimmer / persistent player-slot hit accent
    boolean hubSurface=paused || inCounter || inBuilder || inCooking || inChallenge || inSoy;
-   boolean staggerNow=staggerCueActive();
+   boolean staggerNow=liveFight && staggerCueActive();
    if(liveFight) {
     liquidGlassDialogueBg.setColor(highContrastUi?0xEE0E121A:0xBE10141E);
-    liquidGlassDialogueBg.setStroke(Math.max(1,Math.round(1.5f*d)),staggerNow?0xFFFFD24C:0xCCA86A28);
+    liquidGlassDialogueBg.setStroke(Math.max(1,Math.round(1.75f*d)),staggerNow?0xFFFFD24C:0xCCA86A28);
    } else if(hubSurface) {
     liquidGlassDialogueBg.setColor(highContrastUi?0xF4121620:0xEA171C28);
     liquidGlassDialogueBg.setStroke(Math.max(1,Math.round(1.5f*d)),0xCCE8C87A);
    } else {
+    String rawStr=text.toString();
+    int prio=inOpening?LiquidGlassDialoguePolicy.PRIORITY_STORY_NPC:(bossSuite?LiquidGlassDialoguePolicy.PRIORITY_BOSS_DIALOGUE:LiquidGlassDialoguePolicy.PRIORITY_AMBIENT_BANTER);
+    if(LiquidGlassDialoguePolicy.shouldDisplay(prio,rawStr,nowMs,lastDialoguePriority,lastDialogueText,activeDialogueUntilMs,lastDialogueText,lastDialogueShownMs)) {
+     lastDialoguePriority=prio; lastDialogueText=rawStr; lastDialogueShownMs=nowMs; activeDialogueUntilMs=nowMs+2200L;
+    }
+    String speaker=VoicePolicy.extractSpeaker(rawStr);
+    boolean speakerChanged=speaker!=null && !speaker.isEmpty() && !speaker.equals(lastDialogueSpeaker);
+    if(speaker!=null && !speaker.isEmpty()) lastDialogueSpeaker=speaker;
+    int hitCue=tutorialHitCue();
+    if(hitCue>=0) {
+     int pSlot=(hitCue>>1)&0xF;
+     boolean charged=(hitCue&1)!=0;
+     if(hitCue!=lastTutorialHitCue) {
+      if(focused && !paused && !videoActive && cues!=null) cues.playTargetHit(charged);
+      if(LiquidGlassDialoguePolicy.speakerPulseDurationMs(reducedMotionUi)>0) {
+       hitAccentColor=LiquidGlassDialoguePolicy.targetHitAccentArgb(pSlot);
+       hitAccentUntilMs=nowMs+900L;
+      }
+     }
+    }
+    lastTutorialHitCue=hitCue;
     liquidGlassDialogueBg.setColor(LiquidGlassDialoguePolicy.activeFillArgb(highContrastUi));
-    liquidGlassDialogueBg.setStroke(Math.max(1,Math.round(LiquidGlassDialoguePolicy.DIALOGUE_STROKE_DP*d)),speakerChanged && LiquidGlassDialoguePolicy.speakerPulseDurationMs(reducedMotionUi)>0?LiquidGlassDialoguePolicy.SPEAKER_TEXT_ARGB:LiquidGlassDialoguePolicy.DIALOGUE_RIM_ARGB);
-   }
-   int hitCue=tutorialHitCue();
-   if(hitCue>=0 && hitCue!=lastTutorialHitCue) {
-    int pSlot=hitCue>>1;
-    boolean charged=(hitCue&1)!=0;
-    if(focused && !paused && !videoActive && cues!=null) cues.playTargetHit(charged);
-    if(liquidGlassDialogueBg!=null && LiquidGlassDialoguePolicy.speakerPulseDurationMs(reducedMotionUi)>0) {
-     liquidGlassDialogueBg.setStroke(Math.max(1,Math.round(LiquidGlassDialoguePolicy.DIALOGUE_STROKE_DP*d)),LiquidGlassDialoguePolicy.targetHitAccentArgb(pSlot));
+    if(nowMs<hitAccentUntilMs && LiquidGlassDialoguePolicy.speakerPulseDurationMs(reducedMotionUi)>0) {
+     liquidGlassDialogueBg.setStroke(Math.max(2,Math.round(2.0f*d)),hitAccentColor);
+    } else {
+     int rim=(speakerChanged && LiquidGlassDialoguePolicy.speakerPulseDurationMs(reducedMotionUi)>0)?LiquidGlassDialoguePolicy.SPEAKER_TEXT_ARGB:LiquidGlassDialoguePolicy.DIALOGUE_RIM_ARGB;
+     liquidGlassDialogueBg.setStroke(Math.max(1,Math.round(LiquidGlassDialoguePolicy.DIALOGUE_STROKE_DP*d)),rim);
     }
    }
-   lastTutorialHitCue=hitCue;
    if(staggerNow && !lastStaggerCue && focused && !paused && !videoActive && cues!=null) cues.playStaggerChime();
    lastStaggerCue=staggerNow;
    if(hud.getBackground()!=liquidGlassDialogueBg) hud.setBackground(liquidGlassDialogueBg);
@@ -966,7 +978,12 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   if(paused && pauseFooter!=null && pauseFooter.getVisibility()==View.VISIBLE) { pauseFooter.measure(View.MeasureSpec.makeMeasureSpec(width,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(0,View.MeasureSpec.UNSPECIFIED)); footerPx=pauseFooter.getMeasuredHeight(); }
   if(liveFight) { hud.measure(View.MeasureSpec.makeMeasureSpec(width,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(0,View.MeasureSpec.UNSPECIFIED)); height=FightHudPolicy.clampHeight(hud.getMeasuredHeight(),FightHudPolicy.combatCapPx(screenHeight)); }
   else if(paused) height=PauseScrollPolicy.pausedContentHeightPx(PauseScrollPolicy.pausedHeightPx(screenHeight,density,margin,!assigned),footerPx,density); // Pause-menu scroll: full height minus margins when the action bar is hidden (controller play); the old 88dp reserve when it is visible (touch play); minus the pinned footer strip.
-  else height=combat?android.view.ViewGroup.LayoutParams.WRAP_CONTENT:Math.max(Math.round(100*density),screenHeight-Math.round(88*density));
+  else if(combat) height=android.view.ViewGroup.LayoutParams.WRAP_CONTENT;
+  else {
+   int maxUnpaused=Math.max(Math.round(100*density),screenHeight-(assigned?margin*2:Math.round(88*density)));
+   hud.measure(View.MeasureSpec.makeMeasureSpec(width,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(0,View.MeasureSpec.UNSPECIFIED));
+   height=FightHudPolicy.clampHeight(hud.getMeasuredHeight(),maxUnpaused);
+  }
   FrameLayout.LayoutParams params=(FrameLayout.LayoutParams)hudScroll.getLayoutParams();
   if(params.height!=height || params.width!=width || params.gravity!=gravity) {
    params.width=width; params.height=height; params.gravity=gravity; params.setMargins(margin,margin,margin,margin); hudScroll.setLayoutParams(params);
@@ -977,26 +994,33 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
     footerParams.width=width; footerParams.height=ViewGroup.LayoutParams.WRAP_CONTENT; footerParams.gravity=gravity; footerParams.setMargins(margin,margin+height,margin,margin); pauseFooter.setLayoutParams(footerParams);
    }
   }
-  int known=visiblePauseFeatures(); LinearLayout actions=(LinearLayout)actionScroll.getChildAt(0);
-  java.util.Map<Integer,StringBuilder> lockedByBit=new java.util.LinkedHashMap<>();
-  for(int i=0;i<actions.getChildCount();i++) {
-   View action=actions.getChildAt(i); action.setVisibility(View.VISIBLE);
-   boolean lockedButton=action.getTag() instanceof Integer && (known&(Integer)action.getTag())==0;
-   if(action instanceof Button) {
-    String label=((Button)action).getText().toString();
-    action.setEnabled((!genoSceneShown || label.toLowerCase(java.util.Locale.ROOT).contains("pause") || label.equalsIgnoreCase("Interact")) && !lockedButton);
-    ((Button)action).setTextColor(lockedButton?GlassTextStylePolicy.LOCKED_TEXT_ARGB:GlassTextStylePolicy.CREAM_ARGB);
-    ((Button)action).setBackgroundTintList(android.content.res.ColorStateList.valueOf(lockedButton?GlassTextStylePolicy.BUTTON_LOCKED_ARGB:GlassTextStylePolicy.BUTTON_ARGB));
-   }
-   if(action instanceof Button && ((Button)action).getText().toString().equalsIgnoreCase("restart fight") && !restartable()) action.setVisibility(View.GONE);
-   if(inWorld && action instanceof Button) {String t=((Button)action).getText().toString().toLowerCase(java.util.Locale.ROOT);if(t.equals("pick up eggs")||t.equals("return to market")){((Button)action).setText(retreatAvailable()?"RETURN TO MARKET":"PICK UP EGGS");t=((Button)action).getText().toString().toLowerCase(java.util.Locale.ROOT);}boolean navigation=t.equals("left")||t.equals("right")||t.equals("up")||t.equals("down")||t.equals("interact")||t.equals("npc chat")||t.equals("ramen counter")||t.equals("pick up eggs")||t.equals("return to market")||t.equals("world map")||t.equals("dodge / back")||(paused&&t.startsWith("menu:"));action.setVisibility(navigation?View.VISIBLE:View.GONE);}
-   if(action instanceof Button && ((Button)action).getText().toString().equalsIgnoreCase("skip arrival") && snapshot[126]!=1) action.setVisibility(View.GONE);
-   if(lockedButton && action.getVisibility()==View.VISIBLE && action instanceof Button) { int tag=(Integer)action.getTag(); StringBuilder names=lockedByBit.get(tag); if(names==null) lockedByBit.put(tag,names=new StringBuilder()); if(names.length()>0) names.append(", "); names.append(((Button)action).getText().toString()); }
-  }
-  StringBuilder summary=new StringBuilder();
-  for(java.util.Map.Entry<Integer,StringBuilder> e:lockedByBit.entrySet()) { if(summary.length()>0) summary.append('\n'); summary.append("Locked: ").append(e.getValue()).append(" (").append(lockedReason(e.getKey())).append(')'); }
-  lockedSummary=summary.length()==0?null:summary.toString();
+  int known=visiblePauseFeatures();
   actionScroll.setVisibility(!assigned?View.VISIBLE:View.GONE);
+  boolean retreatNow=inWorld && retreatAvailable();
+  if(!assigned || known!=lastActionBarKnown || assigned!=lastActionBarAssigned || inWorld!=lastActionBarInWorld || paused!=lastActionBarPaused || genoSceneShown!=lastActionBarGeno || retreatNow!=lastActionBarRetreat || snapshot[126]!=lastActionBarOpeningStage) {
+   lastActionBarKnown=known; lastActionBarAssigned=assigned; lastActionBarInWorld=inWorld; lastActionBarPaused=paused; lastActionBarGeno=genoSceneShown; lastActionBarRetreat=retreatNow; lastActionBarOpeningStage=snapshot[126];
+   LinearLayout actions=(LinearLayout)actionScroll.getChildAt(0);
+   java.util.Map<Integer,StringBuilder> lockedByBit=assigned?null:new java.util.LinkedHashMap<>();
+   for(int i=0;i<actions.getChildCount();i++) {
+    View action=actions.getChildAt(i); action.setVisibility(View.VISIBLE);
+    boolean lockedButton=action.getTag() instanceof Integer && (known&(Integer)action.getTag())==0;
+    if(action instanceof Button) {
+     String label=((Button)action).getText().toString();
+     action.setEnabled((!genoSceneShown || label.toLowerCase(java.util.Locale.ROOT).contains("pause") || label.equalsIgnoreCase("Interact")) && !lockedButton);
+     ((Button)action).setTextColor(lockedButton?GlassTextStylePolicy.LOCKED_TEXT_ARGB:GlassTextStylePolicy.CREAM_ARGB);
+     ((Button)action).setBackgroundTintList(android.content.res.ColorStateList.valueOf(lockedButton?GlassTextStylePolicy.BUTTON_LOCKED_ARGB:GlassTextStylePolicy.BUTTON_ARGB));
+    }
+    if(action instanceof Button && ((Button)action).getText().toString().equalsIgnoreCase("restart fight") && !restartable()) action.setVisibility(View.GONE);
+    if(inWorld && action instanceof Button) {String t=((Button)action).getText().toString().toLowerCase(java.util.Locale.ROOT);if(t.equals("pick up eggs")||t.equals("return to market")){((Button)action).setText(retreatNow?"RETURN TO MARKET":"PICK UP EGGS");t=((Button)action).getText().toString().toLowerCase(java.util.Locale.ROOT);}boolean navigation=t.equals("left")||t.equals("right")||t.equals("up")||t.equals("down")||t.equals("interact")||t.equals("npc chat")||t.equals("ramen counter")||t.equals("pick up eggs")||t.equals("return to market")||t.equals("world map")||t.equals("dodge / back")||(paused&&t.startsWith("menu:"));action.setVisibility(navigation?View.VISIBLE:View.GONE);}
+    if(action instanceof Button && ((Button)action).getText().toString().equalsIgnoreCase("skip arrival") && snapshot[126]!=1) action.setVisibility(View.GONE);
+    if(!assigned && lockedButton && action.getVisibility()==View.VISIBLE && action instanceof Button) { int tag=(Integer)action.getTag(); StringBuilder names=lockedByBit.get(tag); if(names==null) lockedByBit.put(tag,names=new StringBuilder()); if(names.length()>0) names.append(", "); names.append(((Button)action).getText().toString()); }
+   }
+   if(!assigned) {
+    StringBuilder summary=new StringBuilder();
+    for(java.util.Map.Entry<Integer,StringBuilder> e:lockedByBit.entrySet()) { if(summary.length()>0) summary.append('\n'); summary.append("Locked: ").append(e.getValue()).append(" (").append(lockedReason(e.getKey())).append(')'); }
+    lockedSummary=summary.length()==0?null:summary.toString();
+   } else lockedSummary=null;
+  }
   int touchActor=MenuControls.actor(controllers.assignments.devices);
   hud.menuControls(!paused&&menuActive(),counterPanel>=2&&counterPanel<=4,"Touch: P"+(touchActor+1)+" "+playerName(touchActor));
   hud.counterControls(!paused&&inCounter&&counterPanel==1,!paused&&inCounter?counterMenuHint(touchActor):"");
@@ -1008,7 +1032,9 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    for(int p=0;p<12;p++) {
     if(controllers.assignments.identities[p]!=null) presence|=1<<p;
     int id=controllers.assignments.devices[p]; Map<Integer,Float> axes=controllers.axes.getOrDefault(id,Collections.emptyMap());
-    pending[p*STRIDE]=axes.getOrDefault(MotionEvent.AXIS_X,0f); pending[p*STRIDE+1]=(menuActive() || choiceModalCached || (bossSuite && !fightActiveCached))?MenuControls.vertical(axes.getOrDefault(MotionEvent.AXIS_Y,0f),axes.getOrDefault(MotionEvent.AXIS_HAT_Y,0f),menuUpHeld[p],menuDownHeld[p]):axes.getOrDefault(MotionEvent.AXIS_Y,0f);
+    boolean inMenuAxis=menuActive() || choiceModalCached || (bossSuite && !fightActiveCached);
+    pending[p*STRIDE]=inMenuAxis?MenuControls.horizontal(axes.getOrDefault(MotionEvent.AXIS_X,0f),axes.getOrDefault(MotionEvent.AXIS_HAT_X,0f),menuLeftHeld[p],menuRightHeld[p]):axes.getOrDefault(MotionEvent.AXIS_X,0f);
+    pending[p*STRIDE+1]=inMenuAxis?MenuControls.vertical(axes.getOrDefault(MotionEvent.AXIS_Y,0f),axes.getOrDefault(MotionEvent.AXIS_HAT_Y,0f),menuUpHeld[p],menuDownHeld[p]):axes.getOrDefault(MotionEvent.AXIS_Y,0f);
     pending[p*STRIDE+2]=axes.getOrDefault(MotionEvent.AXIS_Z,0f); pending[p*STRIDE+3]=axes.getOrDefault(MotionEvent.AXIS_RZ,0f);
     pending[p*STRIDE+5]=id>=0?1:0;
     pending[p*STRIDE+9]=interacting[p]?1:0;
@@ -1024,7 +1050,8 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private boolean aimHeld(int p) {
   if(exploreKeyHeld[p]) return true;
   int id=controllers.assignments.devices[p]; if(id<0) return false;
-  return controllers.axes.getOrDefault(id,Collections.emptyMap()).getOrDefault(MotionEvent.AXIS_LTRIGGER,0f)>=.5f;
+  Map<Integer,Float> a=controllers.axes.getOrDefault(id,Collections.emptyMap());
+  return a.getOrDefault(MotionEvent.AXIS_LTRIGGER,0f)>=.5f || a.getOrDefault(MotionEvent.AXIS_BRAKE,0f)>=.5f;
  }
  // A live boss fight (opening Golden Chicken, rematch, or regional): L2 aims here instead of exploring.
  // Uses the GL thread's cached Session::bossFightActive (a live opening/rematch fight or any regional
@@ -1033,15 +1060,16 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private float triggerValue(int p) {
   int id=controllers.assignments.devices[p]; InputDevice d=id>=0?InputDevice.getDevice(id):null;
   if(d==null) return 0;
-  if(controllers.keyCodeFor(id,"Charge")!=KeyEvent.KEYCODE_BUTTON_R2) return chargeButton[p]?1:0;
+  float digital=chargeButton[p]?1f:0f;
+  if(controllers.keyCodeFor(id,"Charge")!=KeyEvent.KEYCODE_BUTTON_R2) return digital;
   Map<Integer,Float> a=controllers.axes.getOrDefault(id,Collections.emptyMap());
-  if(d.getMotionRange(MotionEvent.AXIS_RTRIGGER,InputDevice.SOURCE_JOYSTICK)!=null) return a.getOrDefault(MotionEvent.AXIS_RTRIGGER,0f);
-  if(d.getMotionRange(MotionEvent.AXIS_GAS,InputDevice.SOURCE_JOYSTICK)!=null) return a.getOrDefault(MotionEvent.AXIS_GAS,0f);
-  return chargeButton[p]?1:0;
+  if(d.getMotionRange(MotionEvent.AXIS_RTRIGGER,InputDevice.SOURCE_JOYSTICK)!=null) return Math.max(digital,a.getOrDefault(MotionEvent.AXIS_RTRIGGER,0f));
+  if(d.getMotionRange(MotionEvent.AXIS_GAS,InputDevice.SOURCE_JOYSTICK)!=null) return Math.max(digital,a.getOrDefault(MotionEvent.AXIS_GAS,0f));
+  return digital;
  }
  private void cancelControls() {
   touchX=touchZ=0; touchDirectionMask=0;
-  Arrays.fill(menuUpHeld,false); Arrays.fill(menuDownHeld,false); Arrays.fill(touchMenuNav,0);
+  Arrays.fill(menuUpHeld,false); Arrays.fill(menuDownHeld,false); Arrays.fill(menuLeftHeld,false); Arrays.fill(menuRightHeld,false); Arrays.fill(touchMenuNav,0);
   Arrays.fill(interacting,false); Arrays.fill(chargeHeld,false); Arrays.fill(chargeButton,false); Arrays.fill(triggerArmed,false); Arrays.fill(guardHeld,false);
   Arrays.fill(exploreKeyHeld,false);
   synchronized(inputLock) { collectPending=0; for(int p=0;p<12;p++) { pending[p*STRIDE+4]=pending[p*STRIDE+6]=pending[p*STRIDE+7]=pending[p*STRIDE+9]=pending[p*STRIDE+10]=pending[p*STRIDE+11]=pending[p*STRIDE+12]=0; pending[p*STRIDE+8]=1; } }
@@ -1465,6 +1493,10 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    boolean down=e.getAction()==KeyEvent.ACTION_DOWN;
    if((menuActive() || choiceModalCached || (bossSuite && !fightActiveCached) || !down) && (e.getKeyCode()==KeyEvent.KEYCODE_DPAD_UP || e.getKeyCode()==KeyEvent.KEYCODE_DPAD_DOWN)) { // choiceModalCached: digital D-pad keys set the same menu held flags the hat folds into, so choice modals (incl. Miss Ramen ordering) accept them too
     if(e.getKeyCode()==KeyEvent.KEYCODE_DPAD_UP) menuUpHeld[p]=down; else menuDownHeld[p]=down;
+    publish(); return true;
+   }
+   if(!mapOpen() && (menuActive() || choiceModalCached || (bossSuite && !fightActiveCached) || !down) && (e.getKeyCode()==KeyEvent.KEYCODE_DPAD_LEFT || e.getKeyCode()==KeyEvent.KEYCODE_DPAD_RIGHT)) { // D8 fix: D-pad Left/Right switches Counter Hub tabs identically to Left Stick
+    if(e.getKeyCode()==KeyEvent.KEYCODE_DPAD_LEFT) menuLeftHeld[p]=down; else menuRightHeld[p]=down;
     publish(); return true;
    }
    if(e.getKeyCode()==controllers.keyCodeFor(e.getDeviceId(),"Confirm")) { interacting[p]=down; publish(); }

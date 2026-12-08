@@ -32,16 +32,18 @@ static void steerTo(Session& s,float tx,float tz,unsigned presence,int cap=600) 
   s.step(in,presence);
  }
 }
-// Skip the current lesson deliberately (tutorial rework, Boss
-// 2026-11-24): Dodge never skips. A card advances on the Confirm
-// edge; a live lesson skips on a fresh Confirm hold of
-// kTutorialSkipHoldTicks. The release tick first makes the press a
-// fresh edge; ticks after the advance cannot chain into the next
-// lesson because entry requires a fresh edge again.
+// Skip the current lesson deliberately: Dodge, Confirm, and R1 Throw never skip a live lesson.
+// A card advances on a fresh Confirm (`interact`) edge; a live lesson skips on a fresh
+// dual-shoulder Guard + Explore/Aim (`guard && aimHold`) hold of kTutorialSkipHoldTicks.
 static void skipLesson(Session& s,unsigned presence) {
  s.step(idle(),presence);
- auto in=idle(); in[0].interact=true;
- for(int t=0;t<kTutorialSkipHoldTicks+10;t++) s.step(in,presence);
+ if(s.tutorial.cardLesson()) {
+  auto in=idle(); in[0].interact=true;
+  s.step(in,presence);
+ } else {
+  auto in=idle(); in[0].guard=true; in[0].aimHold=true;
+  for(int t=0;t<kTutorialSkipHoldTicks+5;t++) s.step(in,presence);
+ }
  s.step(idle(),presence);
 }
 // Device-faithful frame: native.cpp clears dodge/fire/cancel/collect
@@ -315,23 +317,27 @@ int main() {
   { auto in=idle(); in[0].interact=true; s.step(in,1); }
   require(s.tutorial.lesson==TutorialLesson::Guard,"a Confirm edge advances the card");
  }
- // --- Rework regression: the deliberate skip needs a fresh 120-tick hold ---
+ // --- Rework regression: the deliberate skip needs a fresh L1+L2 hold (Confirm hold never skips!) ---
  {
   Session s=freshGame();
   acceptOffer(s,1);
   s.step(idle(),1);
-  auto held=idle(); held[0].interact=true;
+  auto confirmHold=idle(); confirmHold[0].interact=true;
+  for(int t=0;t<200;t++) s.step(confirmHold,1);
+  require(s.tutorial.lesson==TutorialLesson::Move,"holding Confirm never accidentally skips a live lesson");
+  s.step(idle(),1);
+  auto held=idle(); held[0].guard=true; held[0].aimHold=true;
   for(int t=0;t<kTutorialSkipHoldTicks-1;t++) s.step(held,1);
-  require(s.tutorial.lesson==TutorialLesson::Move,"119 held ticks do not skip");
+  require(s.tutorial.lesson==TutorialLesson::Move,"89 held ticks do not skip");
   s.step(held,1);
-  require(s.tutorial.lesson==TutorialLesson::Pickup,"the 120th held tick skips");
+  require(s.tutorial.lesson==TutorialLesson::Pickup,"the 90th held tick skips");
   // A hold carried into the lesson (no fresh edge) never skips, even
   // held far past the threshold: the press above is still down.
   for(int t=0;t<240;t++) s.step(held,1);
-  require(s.tutorial.lesson==TutorialLesson::Pickup,"a carried Confirm hold never skips");
+  require(s.tutorial.lesson==TutorialLesson::Pickup,"a carried L1+L2 hold never skips");
   s.step(idle(),1);
   for(int t=0;t<kTutorialSkipHoldTicks;t++) s.step(held,1);
-  require(s.tutorial.lesson==TutorialLesson::Aim,"release plus a fresh hold skips");
+  require(s.tutorial.lesson==TutorialLesson::Aim,"release plus a fresh L1+L2 hold skips");
  }
  // --- An empty hand is topped up outside the Pickup lesson (play-test 2026-11-16) ---
  {
@@ -393,7 +399,7 @@ int main() {
   for(int t=0;t<10;t++) s.step(gone,3); // P1 gone before the lesson starts
   for(int t=0;t<60 && s.tutorial.lesson==TutorialLesson::Move;t++) { auto in=idle(); in[0].connected=false; in[0].cancel=true; in[1].x=1; s.step(in,3); }
   require(s.tutorial.lesson==TutorialLesson::Pickup,"a second player advances the lesson after the first disconnects");
-  { s.step(idle(),3); auto in=idle(); in[1].interact=true; for(int t=0;t<kTutorialSkipHoldTicks;t++) s.step(in,3); s.step(idle(),3); }
+  { s.step(idle(),3); auto in=idle(); in[1].guard=true; in[1].aimHold=true; for(int t=0;t<kTutorialSkipHoldTicks;t++) s.step(in,3); s.step(idle(),3); }
   require(s.tutorial.lesson==TutorialLesson::Aim,"the second player can skip the Pickup lesson with a deliberate hold");
   // Everyone disconnects: no progress, no crash; reconnecting resumes.
   auto allGone=idle(); for(auto& i:allGone) { i.connected=false; i.cancel=true; }
@@ -467,7 +473,7 @@ int main() {
   const auto text=tutorialText(s.tutorial);
   require(text.rfind("MOVES PRACTICE\n",0)==0,"the tutorial text starts with its title");
   require(contains(text,"Lesson 1 of 20"),"the first lesson is numbered");
-  require(contains(text,"Hold {Confirm} to skip this lesson"),"the skip footer names the deliberate Confirm hold");
+  require(contains(text,"Hold {Guard} + {Explore} to skip this lesson"),"the skip footer names the deliberate Guard + Explore hold");
   require(!contains(text,"{Dodge}: skip"),"no lesson names Dodge as the skip");
   require(!contains(text," | "),"tutorial text has no pipe separators");
   const auto offer=tutorialOfferLine();

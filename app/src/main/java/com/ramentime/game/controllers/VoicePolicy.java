@@ -82,6 +82,8 @@ final class VoicePolicy {
   // Deeper, resonant timbre for heavy bosses and titans.
   if(lower.contains("titan") || lower.contains("emperor") || lower.contains("warden")
      || lower.contains("rooster") || lower.contains("susano") || lower.contains("conductor")) return 0.90f;
+  // Warm, clear coaching timbre for the Field Manual coach.
+  if(lower.equals("coach")) return 0.98f;
   // Slightly brighter timbre for upbeat/energetic characters.
   if(lower.contains("chick") || lower.contains("bantam") || lower.contains("june")
      || lower.contains("mara") || lower.contains("mei") || lower.contains("elena")) return 1.05f;

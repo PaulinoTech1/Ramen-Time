@@ -561,6 +561,92 @@ inline std::string voiceCounterDialogue(const Session& s,unsigned presence) {
  if(!modal.empty()) return "";
  return cookGreeting(s.meal,presence,s.progress.openingVictory); // the cook talking; the menu board stays silent
 }
+inline std::string voicePracticeRoosterText(const Session& s,unsigned presence) {
+ const auto& tb=s.tutorialBoss;
+ if(!tb.active) return "";
+ const unsigned humanMask=((presence&~s.companions.mask)&4095u)!=0u?((presence&~s.companions.mask)&4095u):(presence&4095u);
+ unsigned pCount=0;
+ for(unsigned i=0;i<12;++i) if((humanMask&(1u<<i))!=0) ++pCount;
+ pCount=std::max(1u,pCount);
+ std::string out="Practice Rooster: ";
+ const std::string credit=tb.stepAttributionLine();
+ if(!credit.empty()) out+=credit+" ";
+ else if(tb.step==TutorialStep::MoveAndFace) out+="Cock-a-doodle-warm-up! ";
+ switch(tb.step) {
+  case TutorialStep::MoveAndFace:
+   out+="Step 1 of 5. Move with the left stick and face the Practice Rooster. Hold {Guard} and {Explore} anytime to skip.";
+   break;
+  case TutorialStep::CollectAndThrow:
+   out+="Step 2 of 5. Grab a glowing egg with {Collect} and hit the Practice Rooster with {Throw}!";
+   break;
+  case TutorialStep::ReadTelegraph:
+   out+="Step 3 of 5. Watch the broad wind-up, and press {Dodge} while the Practice Rooster rattles!";
+   break;
+  case TutorialStep::HelpOrRecover:
+   out+=pCount>1
+    ?"Step 4 of 5. Stand close to cover a partner or hold {Guard} to brace together!"
+    :"Step 4 of 5. Hold {Guard} to brace and practice recovery!";
+   break;
+  case TutorialStep::WinAndContinue:
+   out+="Step 5 of 5. Land your throws on the Practice Rooster to finish the warm-up!";
+   break;
+  default:
+   return "";
+ }
+ return out;
+}
+inline std::string voiceStripTouchAndSkipChrome(const std::string& raw) {
+ std::string cleaned;
+ std::size_t at=0;
+ while(at<raw.size()) {
+  const auto nl=raw.find('\n',at);
+  std::string line=(nl==std::string::npos)?raw.substr(at):raw.substr(at,nl-at);
+  at=(nl==std::string::npos)?raw.size():nl+1;
+  if(line=="MOVES PRACTICE") continue;
+  if(line.rfind("Hold {Guard} + {Explore}",0)==0 || line.rfind("Skipping lesson...",0)==0) continue;
+  // Strip "(touch: ...)" parentheticals so controller voice coaching stays crisp and natural.
+  while(true) {
+   const auto tp=line.find("(touch:");
+   if(tp==std::string::npos) break;
+   const auto close=line.find(')',tp);
+   if(close==std::string::npos) break;
+   std::size_t start=(tp>0 && line[tp-1]==' ')?tp-1:tp;
+   line.erase(start,close-start+1);
+  }
+  if(line.empty()) continue;
+  if(!cleaned.empty()) cleaned+=" ";
+  cleaned+=line;
+ }
+ return cleaned;
+}
+inline std::string voiceMovesTutorialText(const Session& s,unsigned presence) {
+ const auto& t=s.tutorial;
+ if(!t.active) return "";
+ const unsigned humanMask=((presence&~s.companions.mask)&4095u)!=0u?((presence&~s.companions.mask)&4095u):(presence&4095u);
+ if(t.qteVisible()) {
+  const std::string qte=voiceQteText(s);
+  if(!qte.empty()) {
+   const auto nl=qte.find('\n');
+   const std::string cmd=(nl==std::string::npos)?qte:qte.substr(nl+1);
+   return "Coach: Quick prompt! "+cmd;
+  }
+ }
+ if(t.lesson==TutorialLesson::Charge && t.chargeReadySeen) {
+  return "Coach: Charged! Release {Charge} now to throw a charged egg toward the practice target!";
+ }
+ MovesTutorial cleanView=t;
+ cleanView.lastStepCreditTicks=0; // attribution is prepended explicitly below so credit timer expiry never re-triggers TTS
+ cleanView.skipHoldTicks=0;
+ const std::string body=voiceStripTouchAndSkipChrome(tutorialText(cleanView,humanMask,s.companions.crewEnabled));
+ std::string out="Coach: ";
+ const std::string credit=t.stepAttributionLine();
+ if(!credit.empty()) out+=credit+" ";
+ out+=body;
+ if(t.lesson==TutorialLesson::Move) {
+  out+=" Hold {Guard} and {Explore} anytime to skip a lesson.";
+ }
+ return out;
+}
 inline std::string speakableText(const Session& s,unsigned presence) {
  presence&=4095u;
  if(s.suite.active) return ""; // Boss Suite (S1): suite TTS is silent everywhere (fork default F3); without this the fresh session's opening dialogue would speak over the select screen.
@@ -569,7 +655,9 @@ inline std::string speakableText(const Session& s,unsigned presence) {
   const int page=std::clamp(s.fortune.page,0,2);
   return kFortuneScene[static_cast<std::size_t>(page)].text;
  }
- if(s.tutorial.active) return "";
+ if(s.tutorialBoss.active) return voicePracticeRoosterText(s,presence);
+ if(s.tutorial.active) return voiceMovesTutorialText(s,presence);
+ if(!s.ambientText.empty() && s.ambientTextTicks>0 && s.ambientText.rfind("Practice Rooster:",0)==0) return s.ambientText;
  if(s.domainShowScene.active) return s.ambientText; // Geno, Tenka Manmen no Hasha · Ajitama Musō no Shinsen, talking; the control hint stays silent
  if(s.world.exploring) {
   if(s.map.open) return "";

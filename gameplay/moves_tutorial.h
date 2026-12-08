@@ -3,6 +3,7 @@
 #include <cmath>
 #include <string>
 #include "arena.h"
+#include "players.h"
 #include "qte.h"
 #include "cinematic.h"
 #include "mesh.h"
@@ -29,11 +30,14 @@ namespace ramen {
 // pile before any throwing lesson, so eggs are never a mystery.
 enum class TutorialLesson { Move, Pickup, Aim, LockOn, Throw, HitTarget, Dodge, Charge, ChargeTogether, Guard, Revive, Cure, Poison, BossReading, Hunger, Builder, Cooking, SoyCard, VisitClock, Qte, Done };
 inline constexpr int kTutorialLessonCount=20; // Done is the completion card, not a lesson
-// Tutorial rework (Boss 2026-11-24): Dodge (Circle) never advances or
-// skips a lesson. A live lesson is skipped only by a deliberate fresh
-// Confirm hold of this many ticks (2 s at 60 Hz); card lessons advance
-// on a Confirm edge. Dodge mashing cannot trigger either path.
-inline constexpr int kTutorialSkipHoldTicks=120;
+// Tutorial rework + Finished-Product Refinement:
+// - Dodge (Circle), Throw (R1), and Confirm (X) NEVER accidentally skip a live lesson.
+// - A live lesson is skipped ONLY by a deliberate fresh dual-shoulder hold of
+//   Guard (L1) + Explore/Aim (L2) (`guard && aimHold`) for kTutorialSkipHoldTicks (1.5s at 60 Hz).
+// - Card lessons advance on a fresh Confirm (`interact`) edge only (never `fire` / R1 throw).
+// - Every completed lesson records `lastCompletedLesson` and `lastActorSlot` so both the HUD
+//   and TTS explicitly credit the exact character (June, Theo, Wren, ...) who performed the step.
+inline constexpr int kTutorialSkipHoldTicks=90;
 struct MovesTutorial {
  bool active{};
  bool decided{}; // the offer was answered by accepting; prevents a re-offer after completion
@@ -41,9 +45,13 @@ struct MovesTutorial {
  // The offer watch: a dodge held from before the offer must not
  // accept it, so the held state starts all-true (release required).
  std::array<bool,12> offerDodgeHeld{{true,true,true,true,true,true,true,true,true,true,true,true}};
- std::array<bool,12> dodgeHeld{},confirmHeld{},interactHeld{};
- int skipHoldTicks{}; // consecutive ticks of a fresh Confirm hold toward a deliberate skip
- bool skipFresh{}; // a fresh Confirm edge was seen this lesson; a carried hold never skips
+ std::array<bool,12> dodgeHeld{},confirmHeld{},interactHeld{},skipComboHeld{};
+ int skipHoldTicks{}; // consecutive ticks of a fresh Guard+Explore (L1+L2) hold toward a deliberate skip
+ bool skipFresh{}; // a fresh L1+L2 edge was seen this lesson; a carried hold never chain-skips
+ int lastCompletedLesson{-1}; // TutorialLesson ordinal just completed, or -1
+ int lastActorSlot{-1}; // 0..11 player slot who completed lastCompletedLesson, or -1
+ int lastStepCreditTicks{0}; // HUD attribution banner timer
+ bool lastAdvanceWasSkip{false};
  std::array<float,12> moveWalked{},movePrevX{},movePrevZ{}; // Move lesson: distance walked on non-dodging ticks; dodge displacement never completes it
  std::array<float,12> spawnX{},spawnZ{};
  std::array<bool,12> antidoteHeld{}; // Poison lesson: Guard+Interact edge tracker (Session::useAntidote shape); practice-only, never touches meal.diners
@@ -57,7 +65,42 @@ struct MovesTutorial {
  int collectPressTick{-1},collectPressPlayer{-1},collectPressInventory{};
  QteSequence qte{};
  bool qteStarted{},qteRan{},qteSucceeded{};
- void requireRelease() { dodgeHeld.fill(true); confirmHeld.fill(true); antidoteHeld.fill(true); interactHeld.fill(true); skipHoldTicks=0; skipFresh=false; }
+ void requireRelease() { dodgeHeld.fill(true); confirmHeld.fill(true); antidoteHeld.fill(true); interactHeld.fill(true); skipComboHeld.fill(true); skipHoldTicks=0; skipFresh=false; }
+ static const char* lessonShortTitle(TutorialLesson l) {
+  switch(l) {
+   case TutorialLesson::Move:           return "Walk";
+   case TutorialLesson::Pickup:         return "Pick up eggs";
+   case TutorialLesson::Aim:            return "Aim";
+   case TutorialLesson::LockOn:         return "Lock-on";
+   case TutorialLesson::Throw:          return "Throw";
+   case TutorialLesson::HitTarget:      return "Hit the target";
+   case TutorialLesson::Dodge:          return "Dodge";
+   case TutorialLesson::Charge:         return "Charge";
+   case TutorialLesson::ChargeTogether: return "Charge stacking";
+   case TutorialLesson::Guard:          return "Guard";
+   case TutorialLesson::Revive:         return "Revive";
+   case TutorialLesson::Cure:           return "Cure poison";
+   case TutorialLesson::Poison:         return "Poison and antidote";
+   case TutorialLesson::BossReading:    return "Read the boss";
+   case TutorialLesson::Hunger:         return "Eat before a fight";
+   case TutorialLesson::Builder:        return "Strengthen your bowl";
+   case TutorialLesson::Cooking:        return "Cook a bowl";
+   case TutorialLesson::SoyCard:        return "Soy sauces";
+   case TutorialLesson::VisitClock:     return "The story runs on visits";
+   case TutorialLesson::Qte:            return "Quick prompts";
+   case TutorialLesson::Done:           return "Moves practice";
+  }
+  return "Lesson";
+ }
+ std::string stepAttributionLine() const {
+  if(lastCompletedLesson<0 || lastCompletedLesson>=kTutorialLessonCount || lastActorSlot<0 || lastActorSlot>=12) return "";
+  const unsigned slot=static_cast<unsigned>(lastActorSlot);
+  const auto completed=static_cast<TutorialLesson>(lastCompletedLesson);
+  if(lastAdvanceWasSkip) {
+   return std::string(playerName(slot))+" (P"+std::to_string(slot+1)+") skipped Lesson "+std::to_string(lastCompletedLesson+1)+": "+lessonShortTitle(completed)+".";
+  }
+  return std::string(playerName(slot))+" (P"+std::to_string(slot+1)+") completed Lesson "+std::to_string(lastCompletedLesson+1)+": "+lessonShortTitle(completed)+"!";
+ }
  // The offer watch. Returns true on a fresh Dodge edge. Never
  // consumes Confirm: the press falls through to the opening.
  bool offerStep(const std::array<Input,12>& in,unsigned presence) {
@@ -79,6 +122,7 @@ struct MovesTutorial {
   arena.targetHealth=100;
   for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) { arena.players[i].inventory=4; spawnX[i]=arena.players[i].x; spawnZ[i]=arena.players[i].z; movePrevX[i]=arena.players[i].x; movePrevZ[i]=arena.players[i].z; moveWalked[i]=0; }
   partnerSlot=-1; guardTicks=0; chargeReadySeen=false; chargeStuckSeen=false; antidoteStuckSeen=false; collectPressTick=-1; collectPressPlayer=-1;
+  lastCompletedLesson=-1; lastActorSlot=-1; lastStepCreditTicks=0; lastAdvanceWasSkip=false;
   qte.reset(); qteStarted=false; qteRan=false; qteSucceeded=false;
   requireRelease();
  }
@@ -147,7 +191,17 @@ struct MovesTutorial {
   if(lesson==TutorialLesson::Poison) for(unsigned i=0;i<12;i++) if(present(i,presence)) { arena.players[i].poisonDoses=1; arena.players[i].poisonTicks=0; }
   if(lesson==TutorialLesson::Qte) { qte.reset(); qteStarted=false; }
  }
- void advance(Arena& arena,unsigned presence) {
+ void advance(Arena& arena,unsigned presence,int actorSlot=-1,bool wasSkip=false) {
+  if(lesson!=TutorialLesson::Done) {
+   int resolvedActor=actorSlot;
+   if(resolvedActor<0 || resolvedActor>=12) {
+    for(unsigned i=0;i<12;i++) if(present(i,presence)) { resolvedActor=static_cast<int>(i); break; }
+   }
+   lastCompletedLesson=static_cast<int>(lesson);
+   lastActorSlot=resolvedActor;
+   lastStepCreditTicks=210;
+   lastAdvanceWasSkip=wasSkip;
+  }
   const bool leavingPartner=lesson==TutorialLesson::Revive || lesson==TutorialLesson::Cure;
   if(leavingPartner) clearPartner(arena);
   if(lesson==TutorialLesson::LockOn) arena.endFightTarget(); // the practice target publishes only for the Lock-on lesson; later lessons have no phantom target
@@ -159,36 +213,42 @@ struct MovesTutorial {
  void step(const std::array<Input,12>& in,unsigned presence,Arena& arena) {
   if(!active) return;
   presence&=4095u;
+  if(lastStepCreditTicks>0) --lastStepCreditTicks;
   // prepareArenaFrame resets presence every frame; re-assert the partner.
   if(partnerSlot>=0) arena.players[static_cast<std::size_t>(partnerSlot)].present=true;
-  bool dodgeEdge=false,confirmEdge=false,interactEdge=false,interactAny=false;
+  bool dodgeEdge=false,confirmEdge=false,skipComboEdge=false,skipComboAny=false;
+  int confirmActor=-1,skipActor=-1;
   for(unsigned i=0;i<12;i++) {
    const bool connected=present(i,presence) && in[i].connected && !in[i].cancel;
    const bool dodgeDown=connected && in[i].dodge;
    dodgeEdge=dodgeEdge||(dodgeDown && !dodgeHeld[i]); dodgeHeld[i]=dodgeDown;
-   const bool confirmDown=connected && (in[i].interact || in[i].fire);
-   confirmEdge=confirmEdge||(confirmDown && !confirmHeld[i]); confirmHeld[i]=confirmDown;
+   // Card advance uses Confirm (`interact`) ONLY — never `fire` (R1 Throw), so a trailing
+   // throw from a live lesson can never accidentally skip an upcoming card lesson!
+   const bool confirmDown=connected && in[i].interact;
+   if(confirmDown && !confirmHeld[i]) { confirmEdge=true; if(confirmActor<0) confirmActor=static_cast<int>(i); }
+   confirmHeld[i]=confirmDown;
    const bool interactDown=connected && in[i].interact;
-   interactEdge=interactEdge||(interactDown && !interactHeld[i]); interactHeld[i]=interactDown;
-   interactAny=interactAny||interactDown;
+   interactHeld[i]=interactDown;
+   // Deliberate non-accidental skip: hold Guard (L1) + Explore/Aim (L2) together.
+   const bool comboDown=connected && in[i].guard && in[i].aimHold;
+   if(comboDown && !skipComboHeld[i]) { skipComboEdge=true; if(skipActor<0) skipActor=static_cast<int>(i); }
+   skipComboHeld[i]=comboDown;
+   if(comboDown && skipActor<0) skipActor=static_cast<int>(i);
+   skipComboAny=skipComboAny||comboDown;
   }
-  (void)dodgeEdge; // Dodge never advances the tutorial (Boss 2026-11-24): it only dodges in the practice arena, and completes the Dodge lesson through the arena event below.
-  // Deliberate skip (live lessons only): a fresh Confirm press, then a
-  // continuous hold of kTutorialSkipHoldTicks. A hold carried into the
-  // lesson never counts (requireRelease fills interactHeld, so no
-  // edge fires until release and a fresh press). Revive/Cure complete
-  // at 90 ticks, before the 120-tick skip can fire, so the taught
-  // action always wins over the skip. Card lessons advance on the
-  // Confirm edge below; the QTE lesson completes on its timeout.
+  (void)dodgeEdge;
+  // Deliberate skip (live lessons only): a fresh Guard (L1) + Explore/Aim (L2) press,
+  // then a continuous hold of kTutorialSkipHoldTicks (1.5s). Never collides with Confirm,
+  // Revive, Cure, Antidote (L1+X), Charge (R2), or Throw (R1).
   if(!cardLesson() && lesson!=TutorialLesson::Qte) {
-   if(interactEdge) { skipFresh=true; skipHoldTicks=0; }
-   if(skipFresh && interactAny) { if(++skipHoldTicks>=kTutorialSkipHoldTicks) { advance(arena,presence); return; } }
-   else if(!interactAny) skipHoldTicks=0;
+   if(skipComboEdge) { skipFresh=true; skipHoldTicks=0; }
+   if(skipFresh && skipComboAny) { if(++skipHoldTicks>=kTutorialSkipHoldTicks) { advance(arena,presence,skipActor,true); return; } }
+   else if(!skipComboAny) { skipHoldTicks=0; skipFresh=false; }
   }
   if(lessonTicks<100000) ++lessonTicks;
   if(cardLesson()) {
    arena.clearEvents(); arena.step(in); // the practice space stays alive behind the card
-   if(confirmEdge) advance(arena,presence);
+   if(confirmEdge) advance(arena,presence,confirmActor,false);
    return;
   }
   if(lesson==TutorialLesson::Qte) {
@@ -196,11 +256,14 @@ struct MovesTutorial {
     const QtePrompt prompts[2]={{QteAction::Dodge,-1,156},{QteAction::Confirm,-1,156}};
     qteStarted=qte.begin(prompts,2,true); // group prompts, the tutorial window, no prelude
     qte.stopOnMiss=false;
-    if(!qteStarted) { advance(arena,presence); return; } // a broken def must never strand the tutorial
+    if(!qteStarted) { advance(arena,presence,-1,false); return; } // a broken def must never strand the tutorial
    }
+   int qteActor=-1;
+   for(unsigned i=0;i<12;i++) if(present(i,presence) && in[i].connected && !in[i].cancel && (in[i].dodge || in[i].interact)) { qteActor=static_cast<int>(i); break; }
+   if(qteActor>=0) lastActorSlot=qteActor;
    arena.clearEvents(); arena.step(in);
    qte.step(in,presence);
-   if(qte.finished) { qteRan=true; qteSucceeded=qte.succeeded(); advance(arena,presence); }
+   if(qte.finished) { qteRan=true; qteSucceeded=qte.succeeded(); advance(arena,presence,lastActorSlot,false); }
    return;
   }
   // Practice never strands an empty hand: outside the Pickup lesson an
@@ -209,56 +272,51 @@ struct MovesTutorial {
   if(lesson!=TutorialLesson::Pickup) for(unsigned i=0;i<12;i++) if(present(i,presence) && arena.players[i].inventory==0) arena.players[i].inventory=4;
   arena.clearEvents(); arena.step(in);
   bool complete=false;
+  int completingActor=-1;
   switch(lesson) {
    case TutorialLesson::Move:
     // Only stick walking counts: distance is accumulated on ticks
     // where the player is not dodging, so Circle mashing (which
     // displaces the player through the dodge) can never complete the
     // lesson that teaches walking.
-    for(unsigned i=0;i<12;i++) if(present(i,presence)) { const auto& p=arena.players[i]; const float dx=p.x-movePrevX[i],dz=p.z-movePrevZ[i]; if(!p.evading) moveWalked[i]+=std::sqrt(dx*dx+dz*dz); movePrevX[i]=p.x; movePrevZ[i]=p.z; if(moveWalked[i]>.5f) complete=true; }
+    for(unsigned i=0;i<12;i++) if(present(i,presence)) { const auto& p=arena.players[i]; const float dx=p.x-movePrevX[i],dz=p.z-movePrevZ[i]; if(!p.evading) moveWalked[i]+=std::sqrt(dx*dx+dz*dz); movePrevX[i]=p.x; movePrevZ[i]=p.z; if(moveWalked[i]>.5f) { complete=true; if(completingActor<0) completingActor=static_cast<int>(i); } }
     break;
    case TutorialLesson::Aim:
-    for(unsigned i=0;i<12;i++) if(present(i,presence)) { const float ax=Arena::safe(in[i].aimX),az=Arena::safe(in[i].aimZ); if(ax*ax+az*az>.0225f) complete=true; }
+    for(unsigned i=0;i<12;i++) if(present(i,presence)) { const float ax=Arena::safe(in[i].aimX),az=Arena::safe(in[i].aimZ); if(ax*ax+az*az>.0225f) { complete=true; if(completingActor<0) completingActor=static_cast<int>(i); } }
     break;
    case TutorialLesson::LockOn:
-    for(unsigned i=0;i<12;i++) if(present(i,presence) && arena.players[i].lockedOn) complete=true;
+    for(unsigned i=0;i<12;i++) if(present(i,presence) && arena.players[i].lockedOn) { complete=true; if(completingActor<0) completingActor=static_cast<int>(i); }
     break;
    case TutorialLesson::Throw:
-    for(unsigned i=0;i<12;i++) if(present(i,presence) && (arena.players[i].events&2u)!=0) complete=true;
+    for(unsigned i=0;i<12;i++) if(present(i,presence) && (arena.players[i].events&2u)!=0) { complete=true; if(completingActor<0) completingActor=static_cast<int>(i); }
     break;
    case TutorialLesson::HitTarget:
-    complete=arena.targetHealth<100;
+    if(arena.targetHealth<100) {
+     complete=true;
+     completingActor=(arena.lastTargetHitPlayer>=0 && arena.lastTargetHitPlayer<12)?arena.lastTargetHitPlayer:-1;
+    }
     break;
    case TutorialLesson::Dodge:
-    for(unsigned i=0;i<12;i++) if(present(i,presence) && (arena.players[i].events&8u)!=0) complete=true;
+    for(unsigned i=0;i<12;i++) if(present(i,presence) && (arena.players[i].events&8u)!=0) { complete=true; if(completingActor<0) completingActor=static_cast<int>(i); }
     break;
    case TutorialLesson::Charge: {
     // A full charge, then the release throw: only a full-charge egg
     // completes the lesson, so a dodge-cancel plus a normal throw
     // never counts. chargeReadySeen drives the "Charged!" text.
     for(unsigned i=0;i<12;i++) if(present(i,presence) && (arena.players[i].events&16u)!=0) chargeReadySeen=true;
-    // A held Charge the arena is ignoring: chargeBlocked is set (a
-    // dodge while the button was held) and only a charge-false tick
-    // clears it, so the hold never charges until released. The latch
-    // itself is pinned arena behaviour (charge_stack_tests: a join
-    // straight out of a disconnect never starts); the lesson names
-    // the recovery instead of leaving the player on a dead button.
     chargeStuckSeen=false;
     for(unsigned i=0;i<12;i++) if(present(i,presence) && in[i].connected && !in[i].cancel && in[i].charge && arena.players[i].chargeBlocked && !arena.players[i].charging) chargeStuckSeen=true;
-    for(const auto& e:arena.eggs) if(e.active && e.fullCharge && e.owner>=0 && e.owner<12 && present(static_cast<unsigned>(e.owner),presence)) complete=true;
+    for(const auto& e:arena.eggs) if(e.active && e.fullCharge && e.owner>=0 && e.owner<12 && present(static_cast<unsigned>(e.owner),presence)) { complete=true; if(completingActor<0) completingActor=e.owner; }
     break;
    }
    case TutorialLesson::Guard: {
-    bool guarding=false;
-    for(unsigned i=0;i<12;i++) if(present(i,presence) && arena.players[i].guarding) guarding=true;
-    guardTicks=guarding?guardTicks+1:0;
-    complete=guardTicks>=30;
+    int guardPlayer=-1;
+    for(unsigned i=0;i<12;i++) if(present(i,presence) && arena.players[i].guarding && !in[i].aimHold) { if(guardPlayer<0) guardPlayer=static_cast<int>(i); }
+    guardTicks=(guardPlayer>=0)?guardTicks+1:0;
+    if(guardTicks>=30) { complete=true; completingActor=guardPlayer; }
     break;
    }
    case TutorialLesson::Pickup: {
-    // Honest rehearsal of the combat input: press Collect at your own
-    // pile, then a reload lands. The non-combat arena refills on
-    // proximity alone, so the press plus the increase is the lesson.
     for(unsigned i=0;i<12;i++) if(present(i,presence)) {
      const auto& p=arena.players[i];
      const float dx=p.x-Arena::pad(static_cast<int>(i)),dz=p.z-Arena::padZ(static_cast<int>(i));
@@ -266,38 +324,24 @@ struct MovesTutorial {
     }
     if(collectPressTick>=0) {
      auto& p=arena.players[static_cast<std::size_t>(collectPressPlayer)];
-     if(p.inventory>collectPressInventory) complete=true;
+     if(p.inventory>collectPressInventory) { complete=true; completingActor=collectPressPlayer; }
      else if(lessonTicks-collectPressTick>60) { p.inventory=0; collectPressTick=-1; collectPressPlayer=-1; } // stale press: room to reload again, press again
     }
     break;
    }
    case TutorialLesson::Revive: {
-    int total=0,base=0;
-    for(unsigned i=0;i<12;i++) if(present(i,presence)) { total+=arena.reviveCompletions[i]; base+=reviveBaseline[i]; }
-    complete=total>base;
+    for(unsigned i=0;i<12;i++) if(present(i,presence) && arena.reviveCompletions[i]>reviveBaseline[i]) { complete=true; if(completingActor<0) completingActor=static_cast<int>(i); }
     break;
    }
    case TutorialLesson::Cure: {
-    int total=0,base=0;
-    for(unsigned i=0;i<12;i++) if(present(i,presence)) { total+=arena.cureCompletions[i]; base+=cureBaseline[i]; }
-    complete=total>base;
+    for(unsigned i=0;i<12;i++) if(present(i,presence) && arena.cureCompletions[i]>cureBaseline[i]) { complete=true; if(completingActor<0) completingActor=static_cast<int>(i); }
     break;
    }
    case TutorialLesson::Poison: {
-    // Practice-only cure: a Guard+Interact edge clears that player's
-    // practice doses/ticks here. It never calls Session::useAntidote()
-    // and never touches meal.diners: the rehearsal consumes no
-    // antidote and spends no tickets; the text states the real cost.
-    // A held Guard+Confirm the edge tracker is suppressing: the pair
-    // was already held when the lesson began (carried out of Cure,
-    // which is completed by holding Confirm), so requireRelease filled
-    // antidoteHeld and the hold never fires until released. The
-    // fresh-press rule itself is pinned (a pre-held combo must not
-    // complete the lesson); the lesson names the recovery instead.
     antidoteStuckSeen=false;
     for(unsigned i=0;i<12;i++) if(present(i,presence)) {
      const bool held=in[i].connected && !in[i].cancel && in[i].guard && in[i].interact;
-     if(held && !antidoteHeld[i] && arena.players[i].poisonDoses>0) { arena.players[i].poisonDoses=0; arena.players[i].poisonTicks=0; complete=true; }
+     if(held && !antidoteHeld[i] && arena.players[i].poisonDoses>0) { arena.players[i].poisonDoses=0; arena.players[i].poisonTicks=0; complete=true; if(completingActor<0) completingActor=static_cast<int>(i); }
      if(held && antidoteHeld[i] && arena.players[i].poisonDoses>0) antidoteStuckSeen=true;
      antidoteHeld[i]=held;
     }
@@ -305,7 +349,7 @@ struct MovesTutorial {
    }
    default: break;
   }
-  if(complete) advance(arena,presence);
+  if(complete) advance(arena,presence,completingActor,false);
  }
  // The QTE cue is visible (the JNI cinematicText branch reads this).
  bool qteVisible() const { return active && lesson==TutorialLesson::Qte && qteStarted && qte.active() && qte.promptVisible(); }
@@ -426,6 +470,10 @@ inline std::string tutorialText(const MovesTutorial& t,unsigned presence=1u,bool
  int presentCount=0; for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) ++presentCount;
  const bool hasPartner=presentCount>1 || companionsOn;
  std::string out="MOVES PRACTICE\n";
+ if(t.lastStepCreditTicks>0) {
+  const std::string credit=t.stepAttributionLine();
+  if(!credit.empty()) out+=credit+"\n";
+ }
  if(t.lesson==TutorialLesson::Done) {
   if(t.qteRan) out+=t.qteSucceeded?"Practice prompts: clean. Every prompt was answered.\n":"Practice prompts: a prompt was missed. In a real fight, a missed prompt means a hit.\n";
   out+="You know the moves.\nThe campaign: defeat the fourteen seal holders across Worcester, then return for the final Golden Chicken rematch.\n{Map} shows the map. {Explore} leaves the Market. {Dodge} mounts or dismounts the scooter (2x walking speed, outdoors only). {Pause} pauses.\nPress {Confirm} to start lunch.";
@@ -478,7 +526,11 @@ inline std::string tutorialText(const MovesTutorial& t,unsigned presence=1u,bool
   case TutorialLesson::Qte: out+="Quick prompts\nWatch for the big prompt and the big button picture above the practice target. Press the button it names before time runs out.\nThis one is practice: missing here costs nothing. In a real fight, a missed prompt costs health: the opening prompt costs 20, and a missed phase prompt can defeat a hurt player."; break;
   default: break;
  }
- if(!t.cardLesson() && t.lesson!=TutorialLesson::Qte && t.lesson!=TutorialLesson::Done) out+="\nHold {Confirm} to skip this lesson";
+ if(!t.cardLesson() && t.lesson!=TutorialLesson::Qte && t.lesson!=TutorialLesson::Done) {
+  out+=t.skipHoldTicks>10
+   ?"\nSkipping lesson... keep holding {Guard} + {Explore}"
+   :"\nHold {Guard} + {Explore} to skip this lesson";
+ }
  return out;
 }
 // The offer line, appended to the arrival page text while the offer is due.
