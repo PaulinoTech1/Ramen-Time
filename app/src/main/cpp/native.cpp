@@ -2006,7 +2006,7 @@ void vkDrawCachedMarketHall(float wet,const std::array<float,ramen::kMarketHallT
 }
 #endif
 }extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_MainActivity_initialize(JNIEnv*,jobject) {
- { std::lock_guard<std::mutex> lock(arenaMutex); session.setProgressionV2(true); session.setLiveCoopActions(true); session.arena.combatJuiceEnabled=true; session.autoCrossOpenStreets=true; session.setCompleteGameMode(true); }
+ { std::lock_guard<std::mutex> lock(arenaMutex); session.setProgressionV2(true); session.setLiveCoopActions(true); session.setChickenPressure(true); /* hardened opening fight, Boss 2026-12-08 */ session.arena.combatJuiceEnabled=true; session.autoCrossOpenStreets=true; session.setCompleteGameMode(true); }
  ramen::glState.reset(graphicsMode>=2);
  ramen::glState.frameCache=ramen::glState.enabled && ramen::rendererSwitch("framecache",true); // R1; 0 = previous call sequence
  gpu.coalesce=ramen::rendererSwitch("coalesce",true); actorBatchOrder=ramen::rendererSwitch("actorbatch",false); // default OFF pending Boss screenshot; setprop debug.ramen.actorbatch=1 enables // R2
@@ -3043,8 +3043,34 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
   if(boss.attack==ramen::BossAttack::Scramble) for(int i=0;i<4;i++) { box(boss.mark2X[i],.1f,boss.mark2Z[i],.8f,.04f,.07f,1,1,1); box(boss.mark2X[i],.1f,boss.mark2Z[i],.07f,.04f,.8f,1,1,1); }
   if(boss.attack==ramen::BossAttack::RoyalPeck) ring(boss.x+boss.directionX*1.4f,boss.z+boss.directionZ*1.4f,1.8f,.9f,.75f,.2f);
   if(boss.attack==ramen::BossAttack::BlackHole) { // Phase 2 black hole: a dark well that pulls players in
-   if(boss.state==ramen::BossState::Telegraph) ring(boss.x,boss.z,3,.05f,.02f,.1f); // telegraph: where the well will form
-   else if(boss.blackHoleActive) { box(boss.blackHoleX,.05f,boss.blackHoleZ,3.f,.02f,3.f,.02f,.02f,.05f); ring(boss.blackHoleX,boss.blackHoleZ,3,.12f,.05f,.2f); }
+   const float wellR=boss.blackHoleRadius(); // 3 unhardened; 6 in the hardened opening fight
+   if(boss.state==ramen::BossState::Telegraph) { ring(boss.x,boss.z,wellR,.05f,.02f,.1f); if(boss.pressureAttacks) ring(boss.x,boss.z,wellR-.25f,.9f,.9f,.9f); } // telegraph: where the well will form (hardened: a white inner rim, so the edge reads by shape and brightness, not hue)
+   else if(boss.blackHoleActive) {
+    box(boss.blackHoleX,.05f,boss.blackHoleZ,3.f,.02f,3.f,.02f,.02f,.05f); ring(boss.blackHoleX,boss.blackHoleZ,wellR,.12f,.05f,.2f);
+    if(boss.pressureAttacks) { // hardened: inward chevrons on the rim show the pull direction; the white core ring marks the crush zone
+     ring(boss.blackHoleX,boss.blackHoleZ,ramen::GoldenChicken::kBlackHoleCoreRadius,1,1,1);
+     for(int k=0;k<8;k++) { const float a=float(k)*.7854f+float(arena.ticks%120u)*.0524f; for(int j=0;j<3;j++) { const float d=wellR-.4f-float(j)*.35f; box(boss.blackHoleX+std::cos(a)*d,.07f,boss.blackHoleZ+std::sin(a)*d,.07f,.03f,.07f,.85f,.85f,.95f); } }
+    }
+   }
+  }
+  if(boss.attack==ramen::BossAttack::WingSweep) { // Phase 1 Wing Sweep (hardened opening fight): shape-coded, never hue alone
+   const float base=std::atan2(boss.directionZ,boss.directionX), half=std::acos(ramen::GoldenChicken::kWingWedgeCos), reach=ramen::GoldenChicken::kWingReach;
+   if(boss.state==ramen::BossState::Telegraph || boss.elapsed<=1) { // the wing's reach: three spokes plus a dotted arc, exactly the wedge that hits
+    for(int k=-1;k<=1;k++) { const float a=base+float(k)*half; for(int i=1;i<=5;i++) { const float d=reach*float(i)/5.f; box(boss.x+std::cos(a)*d,.09f,boss.z+std::sin(a)*d,.08f,.04f,.08f,1,1,1); } }
+    for(int i=0;i<=8;i++) { const float a=base-half+2.f*half*float(i)/8.f; box(boss.x+std::cos(a)*reach,.1f,boss.z+std::sin(a)*reach,.13f,.06f,.13f,1,.85f,.2f); }
+   }
+   if(boss.state==ramen::BossState::Execute && boss.wingShockActive()) ring(boss.x,boss.z,boss.wingShockRadius(),1,1,1); // the spreading shock ring, white
+   if(boss.state==ramen::BossState::Execute) { // the extended wing: a tall post at the tip; dotted pull lines to every player it is sucking back
+    box(boss.wingTipX(),.5f,boss.wingTipZ(),.12f,.5f,.12f,1,1,1);
+    if(boss.wingSuckActive()) for(int i=0;i<12;i++) if(boss.wingCaughtMask&(1u<<i)) { const auto& p=arena.players[i]; for(int j=1;j<=6;j++) { const float t=float(j)/7.f; box(p.x+(boss.wingTipX()-p.x)*t,.12f,p.z+(boss.wingTipZ()-p.z)*t,.07f,.07f,.07f,1,1,1); } }
+   }
+  }
+  if(boss.attack==ramen::BossAttack::ArenaCluck) { // Phase 3 Arena Cluck: a tall "!" over the boss and stacked rings; on the boom, wide rings across the arena
+   if(boss.state==ramen::BossState::Telegraph) {
+    box(boss.x,2.75f,boss.z,.11f,.35f,.11f,1,1,1); box(boss.x,2.15f,boss.z,.11f,.1f,.11f,1,1,1);
+    const float grow=1.f-float(std::max(0,boss.timer))/50.f;
+    for(int k=1;k<=3;k++) ring(boss.x,boss.z,float(k)*1.2f+grow*.6f,1,1,1);
+   } else if(boss.elapsed<=12) for(int k=1;k<=3;k++) ring(boss.x,boss.z,float(k)*3.f+float(boss.elapsed)*.25f,1,.85f,.2f);
   }
   if(boss.attack==ramen::BossAttack::Feint && boss.state==ramen::BossState::Telegraph) for(int i=0;i<2;i++) box(boss.feintX[i],.4f,boss.feintZ[i],.5f,.5f,.5f,.08f,.02f,.1f);
   if(boss.attack==ramen::BossAttack::ScorchedEarth && boss.state==ramen::BossState::Telegraph) { // markers at the two plant spots (mark +/- 1.5), clamped exactly like the plant itself; the hazards themselves draw below once planted

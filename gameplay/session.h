@@ -751,6 +751,35 @@ struct Session {
  // haptics), and resets to the 720-tick interval. The first cluck comes
  // after 360 idle ticks so the fight is not silent for minutes.
  int bossCluckCountdown{360};
+ // Hardened opening fight (Boss 2026-12-08: "The first boss fight is too
+ // easy ... the companions help out too much"). Wing Sweep (Phase 1),
+ // the hard Black Hole pull (Phase 2) and the Arena Cluck (Phase 3) run
+ // only in the main arena (the opening Golden Chicken fight and the
+ // Boss Suite copy of it) and only while this is on. The game turns it
+ // on at startup (native.cpp initialize, next to setLiveCoopActions);
+ // host fixtures leave it off, so every existing Session test and the
+ // bench see the fight exactly as before. The regional rematch is not
+ // touched: it runs its own GoldenChicken inside RegionalBossEncounter.
+ bool chickenPressure{};
+ void setChickenPressure(bool on) { chickenPressure=on; }
+ // Callouts are text and shape, never hue (Boss has red-green color
+ // vision limits): each names the attack and the counter in words.
+ static const char* chickenPressureCallout(BossAttack a) {
+  switch(a) {
+   case BossAttack::WingSweep: return "WING SWEEP! The wing knocks you flying, then a shock ring spreads.\nHit by the wing? DODGE to break the suck-back.";
+   case BossAttack::BlackHole: return "BLACK HOLE! It pulls everyone in.\nWalk out from the rim; DODGE out near the core.";
+   case BossAttack::ArenaCluck: return "LOUD CLUCK! The boom shakes the whole arena.\nDODGE as it lands.";
+   default: return "";
+  }
+ }
+ void afterChickenPressureStep() {
+  if(arena.cluckShakeRequest>0) { camera.shake(arena.cluckShakeRequest,GoldenChicken::kArenaCluckShake); arena.cluckShakeRequest=0; } // reduced motion: shake() is a no-op there
+  if(arena.boss.pressureCallout) {
+   arena.boss.pressureCallout=false;
+   const char* line=chickenPressureCallout(arena.boss.attack);
+   if(*line) { ambientText=line; ambientTextTicks=150; }
+  }
+ }
  // Day 3 G3: the objective state machine. Before the opening victory
  // there was one objective (the defeat-path recovery line) and after it
  // there was none at all: explorationGoal() returned "" for the entire
@@ -4823,12 +4852,15 @@ struct Session {
    auto effIn=in;
    companions.synthesizeCombatInputs(effIn,arena,presence,arena.boss.x,arena.boss.z,arena.boss.state,true,true);
    const int hpBefore=arena.targetHealth;
+   arena.chickenPressureEnabled=chickenPressure;
    arena.step(effIn);
    companions.stepSelfCure(arena);
    companions.observeBossDamage(arena,hpBefore,arena.targetHealth);
   } else {
+   arena.chickenPressureEnabled=chickenPressure;
    arena.step(in);
   }
+  afterChickenPressureStep();
   if(arena.boss.ringImpact) camera.shake(20,0.3f); // the transition ring lands: a short camera shake (disabled under reduced motion)
   // Suite per-tick guards (S2, mirroring S1's regional guards):
   // mastery XP banks nothing (zero the accumulators without
@@ -6533,6 +6565,7 @@ struct Session {
   // predicate, so the opening walk, the counter, QTE/cinematic freezes
   // (early returns above), and the results screen all read false.
   arena.stackEnabled=bossFightActive();
+  arena.chickenPressureEnabled=chickenPressure;
   if(companions.mask!=0u) {
    auto effIn=in;
    companions.synthesizeCombatInputs(effIn,arena,presence,arena.boss.x,arena.boss.z,arena.boss.state,true,true);
@@ -6543,6 +6576,7 @@ struct Session {
   } else {
    { ProfileSpan physics(profiler,ProfileMetric::Physics); arena.step(in,profiler); }
   }
+  afterChickenPressureStep();
   if(arena.boss.ringImpact) camera.shake(20,0.3f); // the transition ring lands: a short camera shake (disabled under reduced motion)
   drainMasteryXp(); // Move the arena's accumulated mastery XP into the Session.
   observeParticipationCredit(); // Grant act credit for revive/cure/guard deltas.

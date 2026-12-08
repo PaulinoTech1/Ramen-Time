@@ -2125,7 +2125,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   if(damaged!=0) { final int hitPlayers=damaged; runOnUiThread(()->{ if(focused&&!paused&&!videoActive) { hud.damage(hitPlayers,controllers.reducedMotion); if(cues!=null) cues.playDamage(); } }); }
   int impactEvents=0; for(int p=0;p<12;p++) impactEvents|=(int)snapshot[p*10+4];
   if((impactEvents&32768)!=0) runOnUiThread(()->{ if(focused&&!paused&&!videoActive&&cues!=null) cues.playGroundImpact(); });
-  if((impactEvents&65536)!=0) runOnUiThread(()->{ if(focused&&!paused&&!videoActive&&cues!=null) cues.playCluck(); });
+  if((impactEvents&65536)!=0) { final boolean loudCluck=CueMixer.arenaCluckBoom((int)snapshot[122],(int)snapshot[123]); runOnUiThread(()->{ if(focused&&!paused&&!videoActive&&cues!=null) { if(loudCluck) cues.playArenaCluck(); else cues.playCluck(); } }); } // the Arena Cluck boom plays the loud cue; the idle cluck keeps its own
   if((impactEvents&4)!=0) runOnUiThread(()->{ if(focused&&!paused&&!videoActive&&cues!=null) cues.playHit(); });
   if((impactEvents&1)!=0) runOnUiThread(()->{ if(focused&&!paused&&!videoActive&&cues!=null) cues.playPickup(); });
   if((impactEvents&2)!=0) runOnUiThread(()->{ if(focused&&!paused&&!videoActive&&cues!=null) cues.playThrow(); });
