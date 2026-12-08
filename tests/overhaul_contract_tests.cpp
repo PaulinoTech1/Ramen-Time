@@ -71,41 +71,69 @@ int main() {
     std::array<Input, 12> in{};
     in[0].connected = true;
 
-    // Step 1: Move and face
-    in[0].x = 0.8f;
+    // Step 1: Move and face (requires real movement distance + dwell gate, never 1-tick drift)
+    in[0].x = 0.9f;
     s.tutorialBoss.tick(in, 1u, s.arena);
-    require(s.tutorialBoss.step == TutorialStep::CollectAndThrow, "moving advances tutorial to CollectAndThrow");
+    require(s.tutorialBoss.step == TutorialStep::MoveAndFace, "1 tick of stick tilt never skips MoveAndFace");
+    for (int t = 0; t < 40 && s.tutorialBoss.step == TutorialStep::MoveAndFace; ++t) {
+      s.tutorialBoss.tick(in, 1u, s.arena);
+    }
+    require(s.tutorialBoss.step == TutorialStep::CollectAndThrow, "sustained walking advances tutorial to CollectAndThrow");
+    require(s.tutorialBoss.lastStepActor == 0, "Step 1 attributes P1 (June)");
 
-    // Step 2: Collect and throw
+    // Step 2: Collect and throw (requires real egg hit, never advances on empty air-ball R1 press)
     in[0].x = 0.f; in[0].fire = true;
     s.tutorialBoss.tick(in, 1u, s.arena);
-    require(s.tutorialBoss.step == TutorialStep::ReadTelegraph, "throwing advances tutorial to ReadTelegraph");
-
-    // Step 3: Read telegraph (dodge)
-    in[0].fire = false; in[0].dodge = true;
+    require(s.tutorialBoss.step == TutorialStep::CollectAndThrow, "missed R1 press never advances CollectAndThrow");
+    in[0].fire = false;
+    s.arena.eggs[0] = {s.tutorialBoss.bossX, s.tutorialBoss.bossZ + 0.35f, 0.f, -12.f, 0.f, 0, true, 10, 0.9f, 0.5f, false, false};
     s.tutorialBoss.tick(in, 1u, s.arena);
-    require(s.tutorialBoss.step == TutorialStep::HelpOrRecover, "dodging advances tutorial to HelpOrRecover");
+    require(s.tutorialBoss.step == TutorialStep::ReadTelegraph, "landing an egg hit advances tutorial to ReadTelegraph");
 
-    // Step 4: Help or self-recover (guard in solo)
-    in[0].dodge = false; in[0].guard = true;
+    // Step 3: Read telegraph (requires real dodge during rattle window, never auto-completes on timeout)
+    for (int t = 0; t < 16; ++t) s.tutorialBoss.tick(in, 1u, s.arena);
+    in[0].dodge = true;
     s.tutorialBoss.tick(in, 1u, s.arena);
-    require(s.tutorialBoss.step == TutorialStep::WinAndContinue, "self-recover advances solo tutorial to WinAndContinue");
+    require(s.tutorialBoss.step == TutorialStep::HelpOrRecover, "dodging rattle telegraph advances tutorial to HelpOrRecover");
 
-    // Step 5: Finish Practice Rooster
-    in[0].guard = false; in[0].fire = true;
+    // Step 4: Help or self-recover (hold Guard in solo)
+    in[0].dodge = false;
+    s.tutorialBoss.tick(in, 1u, s.arena); // release
+    in[0].guard = true;
+    for (int t = 0; t < 25 && s.tutorialBoss.step == TutorialStep::HelpOrRecover; ++t) {
+      s.tutorialBoss.tick(in, 1u, s.arena);
+    }
+    require(s.tutorialBoss.step == TutorialStep::WinAndContinue, "holding Guard advances solo tutorial to WinAndContinue");
+
+    // Step 5: Finish Practice Rooster with real egg hits (missed R1 presses deal 0 damage)
+    in[0].guard = false;
+    const int hpBeforeMiss = s.tutorialBoss.bossHp;
+    in[0].fire = true;
+    s.tutorialBoss.tick(in, 1u, s.arena);
+    require(s.tutorialBoss.bossHp == hpBeforeMiss, "missed throws subtract zero HP in WinAndContinue");
+    in[0].fire = false;
     bool finished = false;
-    for (int t = 0; t < 20 && !finished; ++t) finished = s.tutorialBoss.tick(in, 1u, s.arena);
+    for (int hit = 0; hit < 6 && !finished; ++hit) {
+      s.arena.eggs[0] = {s.tutorialBoss.bossX, s.tutorialBoss.bossZ + 0.35f, 0.f, -12.f, 0.f, 0, true, 20, 0.9f, 0.5f, true, false};
+      finished = s.tutorialBoss.tick(in, 1u, s.arena);
+    }
     require(finished && s.tutorialBoss.completed && !s.tutorialBoss.active, "defeating Practice Rooster completes tutorial");
     require(!s.progress.openingVictory && sealCount(s.bossProgress) == 0,
             "tutorial completion stays strictly separate from Golden Chicken victory and regional seals");
 
-    // Quick retry & experienced-player skip
+    // Quick retry & deliberate non-accidental skip (L1 + L2, never Charge/R2!)
     s.tutorialBoss.retry();
     require(s.tutorialBoss.active && s.tutorialBoss.step == TutorialStep::MoveAndFace, "retry resets tutorial cleanly");
-    std::array<Input, 12> skipIn{}; skipIn[0].connected = true; skipIn[0].charge = true;
+    std::array<Input, 12> chargeIn{}; chargeIn[0].connected = true; chargeIn[0].charge = true;
+    for (int t = 0; t < 120; ++t) s.tutorialBoss.tick(chargeIn, 1u, s.arena);
+    require(s.tutorialBoss.active && !s.tutorialBoss.skipped, "holding Charge (R2) never accidentally skips tutorial");
+
+    std::array<Input, 12> idleIn{}; idleIn[0].connected = true;
+    s.tutorialBoss.tick(idleIn, 1u, s.arena);
+    std::array<Input, 12> skipIn{}; skipIn[0].connected = true; skipIn[0].guard = true; skipIn[0].aimHold = true;
     bool skipped = false;
     for (int t = 0; t < kPracticeRoosterSkipHoldTicks; ++t) skipped = s.tutorialBoss.tick(skipIn, 1u, s.arena);
-    require(skipped && s.tutorialBoss.skipped && s.tutorialBoss.completed, "1s Charge hold skips tutorial for experienced players");
+    require(skipped && s.tutorialBoss.skipped && s.tutorialBoss.completed, "deliberate L1+L2 hold skips tutorial");
   }
 
   // 5. Social Co-op Actions: Help Up & Cover, Share a Supply, Set Up a Teammate, and Town Regroup (1..12 players)

@@ -112,6 +112,6 @@ final class HudText {
   return line.replace("Cross/R1","Press "+confirm+" / "+throwBtn).replace("Cross to","Press "+confirm+" to").replace("Cross:","Press "+confirm+":").replace("Cross or","Press "+confirm+" or").replace("Circle:",dodge+":").replace("Square picks",collect+" picks").replace("Square or CANAL MOMENT",collect+" or CANAL MOMENT").replace("Square (or RAMEN COUNTER again):",collect+" (or RAMEN COUNTER again):").replace("Square / RAMEN COUNTER:",collect+" / RAMEN COUNTER:").replace("Square still observes",collect+" still observes").replace("Square: ramen counter",collect+": ramen counter").replace("Press X to","Press "+confirm+" to").replace("Triangle (Soy sauce binding)",soy+" (Soy sauce binding)").replace("L2: explore",explore+": explore").replaceAll(" #[0-9A-Fa-f]{6}","")
    .replace("{Confirm}",confirm).replace("{Dodge}",dodge).replace("{Collect}",collect).replace("{Soy sauce}",soy).replace("{Throw}",throwBtn).replace("{Guard}",guard).replace("{Explore}",explore).replace("{Map}",map).replace("{Pause}",pause).replace("{Charge}",charge)
    .replaceAll("\\[(SHOUT|EXCITED|WHISPER|LAUGH|THOUGHTFUL|NEUTRAL)\\] ?","")
-   .replace(" | ","  ·  ").replaceAll("^> ?","› ");
+   .replace(" | ","  ·  ").replaceAll("^>+ ?","› ");
  }
 }

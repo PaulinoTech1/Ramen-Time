@@ -85,7 +85,28 @@ public final class Controllers implements InputManager.InputDeviceListener {
   SharedPreferences.Editor edit=prefs.edit().putFloat("v1.deadZone",deadZone).putFloat("v1.global",feedback.global).putBoolean("v1.globalEnabled",feedback.globallyEnabled).putBoolean("v1.reduced",feedback.reduced).putBoolean("v1.reducedMotion",reducedMotion).putBoolean("v1.longerPrompts",longerPrompts);
   for(int p=0;p<Assignments.LIMIT;p++) edit.putBoolean("v1.enabled"+p,feedback.enabled[p]).putFloat("v1.intensity"+p,feedback.intensity[p]); edit.apply();
  }
- public static boolean gamepad(InputDevice d) { return d!=null && !d.isVirtual() && (d.supportsSource(InputDevice.SOURCE_GAMEPAD) || d.supportsSource(InputDevice.SOURCE_JOYSTICK)); }
+ /** O3 fix: exclude composite wireless keyboard/mouse USB receivers (e.g., Telink dongles)
+  * that advertise a spurious gamepad usage page without real joystick axes or gamepad button sets,
+  * while keeping all physical controllers and virtual USB HID test gamepads. */
+ public static boolean isGamepadCandidate(boolean isVirtual,boolean hasGamepadOrJoystickSource,boolean alphabeticKeyboard,boolean hasMouseSource,boolean hasStickAxes,boolean hasGamepadButtons) {
+  if(isVirtual || !hasGamepadOrJoystickSource) return false;
+  if(alphabeticKeyboard && (!hasStickAxes || hasMouseSource)) return false;
+  return hasStickAxes || hasGamepadButtons;
+ }
+ public static boolean gamepad(InputDevice d) {
+  if(d==null) return false;
+  boolean src=d.supportsSource(InputDevice.SOURCE_GAMEPAD) || d.supportsSource(InputDevice.SOURCE_JOYSTICK);
+  if(!src || d.isVirtual()) return false;
+  boolean alphaKb=d.getKeyboardType()==InputDevice.KEYBOARD_TYPE_ALPHABETIC;
+  boolean mouse=d.supportsSource(InputDevice.SOURCE_MOUSE);
+  boolean sticks=d.getMotionRange(MotionEvent.AXIS_X,InputDevice.SOURCE_JOYSTICK)!=null
+   || d.getMotionRange(MotionEvent.AXIS_Y,InputDevice.SOURCE_JOYSTICK)!=null
+   || d.getMotionRange(MotionEvent.AXIS_HAT_X,InputDevice.SOURCE_JOYSTICK)!=null;
+  boolean[] keys=d.hasKeys(KeyEvent.KEYCODE_BUTTON_A,KeyEvent.KEYCODE_BUTTON_B,KeyEvent.KEYCODE_BUTTON_X,KeyEvent.KEYCODE_BUTTON_Y,KeyEvent.KEYCODE_BUTTON_START);
+  int keyCount=0;
+  if(keys!=null) for(boolean k:keys) if(k) keyCount++;
+  return isGamepadCandidate(false,true,alphaKb,mouse,sticks,keyCount>=2);
+ }
  public static String identity(InputDevice d) { return d.getVendorId()+":"+d.getProductId()+":"+d.getDescriptor(); }
  public void start() { input.registerInputDeviceListener(this,null); refresh(); }
  public void close() { saveSettings(); feedback.stopAll(); input.unregisterInputDeviceListener(this); clearInput(); }

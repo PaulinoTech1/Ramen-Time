@@ -27,7 +27,7 @@ public final class ControllerActivity extends Activity {
  private final Runnable render=()->{ pending=false; refresh(); };
  private final CharacterSelect select=new CharacterSelect();
  private LinearLayout charSelect;
- private Button continueButton,settingsButton;
+ private Button continueButton,newGameButton,partyButton,extrasButton,settingsButton;
  private final MenuNavigation lobbyNav=new MenuNavigation(); // F2: one shared nav instance for the lobby D-pad keys and hat/stick axis, so a hat press and its synthesized D-pad key step exactly once.
  private TextView charStatus;
  private boolean nativeReady=false;
@@ -73,7 +73,10 @@ public final class ControllerActivity extends Activity {
    ArrayList<String> ambiguous=state.getStringArrayList("ambiguous");
    if(ambiguous!=null) controllers.ambiguous.addAll(ambiguous);
   }
-  ScrollView scroll=new ScrollView(this); root=new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL); root.setPadding(20,20,20,20); scroll.addView(root); setContentView(scroll);
+  ScrollView scroll=new ScrollView(this); scroll.setFillViewport(true); scroll.setBackgroundColor(0xff141720);
+  getWindow().getDecorView().setBackgroundColor(0xff141720);
+  immersiveLobby();
+  root=new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL); root.setPadding(20,20,20,20); scroll.addView(root); setContentView(scroll);
   // Lobby safe area (device finding 2026-11-24): the lobby drew under the
   // status bar, so the "Ramen Time" title at y=20px sat under the system
   // icons (14-lobby.xml: title bounds [20,20][1060,149]). The root keeps
@@ -98,8 +101,8 @@ public final class ControllerActivity extends Activity {
   saveBanner.setBackground(bannerBg);
   heading=text("Ready to play solo"); heading.setTextSize(15); heading.setPadding(0,8,0,8);
   continueButton=button("Continue game",this::startArena);
-  continueButton.post(()->continueButton.requestFocus());
-  button("New game",this::showNewGameDialog);
+  newGameButton=button("New game",this::onNewGamePressed);
+  root.post(()->{ Button primary=hasSavedCampaign()?continueButton:newGameButton; if(primary!=null) primary.requestFocus(); });
   CheckBox crewToggle=new CheckBox(this);
   crewToggle.setText("Crew companions (Theo & Wren join solo)");
   crewToggle.setTextColor(0xfffff5df);
@@ -117,7 +120,7 @@ public final class ControllerActivity extends Activity {
   swToggle.setOnCheckedChangeListener((b,on)->{ secondWindEnabled=on; });
   root.addView(swToggle);
   LinearLayout mainMenu=root;
-  button("Co-op Party & Profiles",()->partyDrawer.setVisibility(partyDrawer.getVisibility()==View.VISIBLE?View.GONE:View.VISIBLE));
+  partyButton=button("Co-op Party & Profiles",()->partyDrawer.setVisibility(partyDrawer.getVisibility()==View.VISIBLE?View.GONE:View.VISIBLE));
   partyDrawer=new LinearLayout(this); partyDrawer.setOrientation(LinearLayout.VERTICAL); partyDrawer.setVisibility(View.GONE); mainMenu.addView(partyDrawer); root=partyDrawer;
   partyRosterText=text("");
   text("Character select");
@@ -126,7 +129,7 @@ public final class ControllerActivity extends Activity {
   button("Create profile",this::showCreateDialog);
   button("Migrate legacy save",this::showMigrationDialog);
   root=mainMenu;
-  button("Extras & Arcade",()->extrasDrawer.setVisibility(extrasDrawer.getVisibility()==View.VISIBLE?View.GONE:View.VISIBLE));
+  extrasButton=button("Extras & Arcade",()->extrasDrawer.setVisibility(extrasDrawer.getVisibility()==View.VISIBLE?View.GONE:View.VISIBLE));
   extrasDrawer=new LinearLayout(this); extrasDrawer.setOrientation(LinearLayout.VERTICAL); extrasDrawer.setVisibility(View.GONE); mainMenu.addView(extrasDrawer); root=extrasDrawer;
   button("RAMEN PARTY",this::showPartyPanel);
   button("BOSS SUITE",this::startBossSuite);
@@ -173,7 +176,21 @@ public final class ControllerActivity extends Activity {
   refreshCharacterSelect();
   refresh();
  }
- private void startArena() { startArena(false); }
+ private void immersiveLobby() {
+  if(android.os.Build.VERSION.SDK_INT<30) return;
+  WindowInsetsController c=getWindow().getInsetsController(); if(c==null) return;
+  if(isInMultiWindowMode()) { c.show(WindowInsets.Type.systemBars()); return; }
+  c.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE); c.hide(WindowInsets.Type.systemBars());
+ }
+ private boolean hasSavedCampaign() {
+  SharedPreferences camp=getSharedPreferences("market-campaign",MODE_PRIVATE);
+  return camp.contains("opening") || camp.contains("world") || camp.contains("boss");
+ }
+ private void onNewGamePressed() {
+  if(!hasSavedCampaign()) { startArena(true); return; }
+  showNewGameDialog();
+ }
+ private void startArena() { startArena(!hasSavedCampaign()); }
  private static final int PARTY_PERMISSION_REQUEST=702;
  private boolean partyPermissionRequested=false,partyStartPending=false;
  private void showPartyPanel() { new RamenPartyPanel(this,this::startPartyFlow,this::endParty,this::openAppSettings).show(); }
@@ -266,7 +283,7 @@ public final class ControllerActivity extends Activity {
  // twice to activate (first tap focuses); controller navigation is
  // the supported path (touch-only play is not supported), so the
  // controller menu working on device outranks the extra tap.
- private Button button(String value,Runnable action) { Button b=new Button(this); b.setText(value); b.setAllCaps(false); b.setTextSize(20); b.setTypeface(android.graphics.Typeface.DEFAULT_BOLD); b.setTextColor(0xfffff5df); final int base=value.equals("Continue game")?0xff2e6b50:0xff33485f; b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(base)); b.setMinimumHeight(Math.round(56*getResources().getDisplayMetrics().density)); b.setFocusable(true); b.setFocusableInTouchMode(true); b.setOnFocusChangeListener((v,has)->v.setBackgroundTintList(android.content.res.ColorStateList.valueOf(has?0xffb5892e:base))); b.setOnClickListener(v->action.run()); root.addView(b); return b; }
+ private Button button(String value,Runnable action) { Button b=new Button(this); b.setText(value); b.setAllCaps(false); b.setTextSize(20); b.setTypeface(android.graphics.Typeface.DEFAULT_BOLD); b.setTextColor(0xfffff5df); b.setTag(value.equals("Continue game")?0xff2e6b50:0xff33485f); b.setBackgroundTintList(android.content.res.ColorStateList.valueOf((Integer)b.getTag())); b.setMinimumHeight(Math.round(56*getResources().getDisplayMetrics().density)); b.setFocusable(true); b.setFocusableInTouchMode(true); b.setOnFocusChangeListener((v,has)->{ int base=(v.getTag() instanceof Integer)?(Integer)v.getTag():0xff33485f; v.setBackgroundTintList(android.content.res.ColorStateList.valueOf(has?0xffb5892e:base)); }); b.setOnClickListener(v->action.run()); root.addView(b); return b; }
  private void buttonIn(LinearLayout parent,String value,Runnable action) { LinearLayout prev=root; root=parent; button(value,action); root=prev; }
  private void slider(int initial,java.util.function.IntConsumer change) { SeekBar s=new SeekBar(this); s.setMax(100); s.setProgress(initial); root.addView(s); s.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() { public void onProgressChanged(SeekBar b,int n,boolean user){ if(user) change.accept(n); } public void onStartTrackingTouch(SeekBar b){} public void onStopTrackingTouch(SeekBar b){} }); }
  private String buildSaveSummary() {
@@ -298,6 +315,15 @@ public final class ControllerActivity extends Activity {
  }
  private void refresh() {
   if(controllers==null || heading==null) return;
+  boolean hasSave=hasSavedCampaign();
+  if(continueButton!=null) continueButton.setVisibility(hasSave?View.VISIBLE:View.GONE);
+  if(newGameButton!=null) {
+   newGameButton.setText(hasSave?"New game":"Start new game");
+   int base=hasSave?0xff33485f:0xff2e6b50;
+   newGameButton.setTag(base);
+   newGameButton.setBackgroundTintList(android.content.res.ColorStateList.valueOf(newGameButton.hasFocus()?0xffb5892e:base));
+   if(!hasSave && (getCurrentFocus()==null || getCurrentFocus()==continueButton)) newGameButton.requestFocus();
+  }
   if(saveBanner!=null) saveBanner.setText(buildSaveSummary());
   StringBuilder fullSlots=new StringBuilder();
   StringBuilder activeSlots=new StringBuilder();
@@ -541,7 +567,7 @@ public final class ControllerActivity extends Activity {
  private void moveLobbyFocus(int direction) {
   if(direction==0) return;
   View focus=getCurrentFocus();
-  if(focus==null) { continueButton.requestFocus(); return; }
+  if(focus==null) { Button primary=(continueButton!=null && continueButton.getVisibility()==View.VISIBLE)?continueButton:newGameButton; if(primary!=null) primary.requestFocus(); return; }
   View next=focus.focusSearch(direction<0?View.FOCUS_UP:View.FOCUS_DOWN);
   if(next!=null) next.requestFocus();
  }
@@ -583,8 +609,8 @@ public final class ControllerActivity extends Activity {
    if(e.getKeyCode()==controllers.keyCodeFor(e.getDeviceId(),"Confirm")) { View focus=getCurrentFocus(); if(focus!=null && focus.isFocusable()) { controllers.key(e); focus.performClick(); return true; } }
    else if(controllers.isBackKey(e.getDeviceId(),e.getKeyCode())) {
     if(diagnostics!=null && diagnostics.getVisibility()==View.VISIBLE) { controllers.key(e); diagnostics.setVisibility(View.GONE); if(settingsButton!=null) settingsButton.requestFocus(); return true; }
-    if(partyDrawer!=null && partyDrawer.getVisibility()==View.VISIBLE) { controllers.key(e); partyDrawer.setVisibility(View.GONE); if(continueButton!=null) continueButton.requestFocus(); return true; }
-    if(extrasDrawer!=null && extrasDrawer.getVisibility()==View.VISIBLE) { controllers.key(e); extrasDrawer.setVisibility(View.GONE); if(continueButton!=null) continueButton.requestFocus(); return true; }
+    if(partyDrawer!=null && partyDrawer.getVisibility()==View.VISIBLE) { controllers.key(e); partyDrawer.setVisibility(View.GONE); if(partyButton!=null) partyButton.requestFocus(); return true; }
+    if(extrasDrawer!=null && extrasDrawer.getVisibility()==View.VISIBLE) { controllers.key(e); extrasDrawer.setVisibility(View.GONE); if(extrasButton!=null) extrasButton.requestFocus(); return true; }
    }
   }
   // N-4 (G-065): an unassigned pad's Confirm on a focused reclaim button arms the reclaim WITHOUT joining, like the pause-panel pre-check in GameActivity: controllers.key(e) below would join it to a fresh slot first, and a device holding a slot can never answer the reclaim it just armed. The click arms via armReclaim (which refuses a held or never-reserved slot, so a stale click after a completed reclaim is a no-op); the press is consumed here so key() never sees it. Other buttons keep the join-then-click path: an unjoined pad joins with X on Continue.
@@ -631,8 +657,8 @@ public final class ControllerActivity extends Activity {
   ArrayList<String> ambiguous=data.getStringArrayListExtra("ambiguous"); if(ambiguous!=null) controllers.ambiguous.addAll(ambiguous); controllers.clearInput();
   loadRoster(); refreshCharacterSelect();
  }
- @Override protected void onResume() { super.onResume(); controllers.reloadProfiles(); controllers.start(); refresh(); }
+ @Override protected void onResume() { super.onResume(); immersiveLobby(); controllers.reloadProfiles(); controllers.start(); refresh(); }
  @Override protected void onPause() { controllers.close(); handler.removeCallbacks(render); pending=false; super.onPause(); }
  @Override protected void onDestroy() { handler.removeCallbacksAndMessages(null); super.onDestroy(); }
- @Override public void onWindowFocusChanged(boolean focus) { super.onWindowFocusChanged(focus); if(!focus && controllers!=null) { controllers.feedback.stopAll(); controllers.clearInput(); } }
+ @Override public void onWindowFocusChanged(boolean focus) { super.onWindowFocusChanged(focus); if(focus) immersiveLobby(); else if(controllers!=null) { controllers.feedback.stopAll(); controllers.clearInput(); } }
 }

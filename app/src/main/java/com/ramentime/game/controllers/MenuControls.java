@@ -6,6 +6,11 @@ final class MenuControls {
   if(Float.isFinite(hat) && Math.abs(hat)>.5f) return hat<0?-1:1;
   return Float.isFinite(stick)?stick:0;
  }
+ static float horizontal(float stick,float hat,boolean left,boolean right) {
+  if(left!=right) return left?-1:1;
+  if(Float.isFinite(hat) && Math.abs(hat)>.5f) return hat<0?-1:1;
+  return Float.isFinite(stick)?stick:0;
+ }
  static int actor(int[] devices) { for(int i=0;i<devices.length;i++) if(devices[i]>=0) return i; return 0; }
  static boolean touchFallback(int device) { return device<0; }
  static String counterTitle(int panel,boolean paused) {

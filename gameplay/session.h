@@ -403,11 +403,40 @@ struct Session {
  void setProgressionV2(bool enabled) { progressionV2Enabled=enabled; }
  KaedamaState kaedama{};
  unsigned districtShopsTastedMask{0u};
- // AAA Wave 2 Slice 6: moving-target / Practice Rooster hit banner
+ // AAA Wave 2 Slice 6 + D4 fix: moving-target / Practice Rooster hit banner & persistent scoreboard
  std::string tutorialTargetHitBanner() const {
-  if(tutorial.active && arena.lastTargetHitTicks>0) return arena.targetHitCallout();
-  if(tutorialBoss.active && tutorialBoss.lastHitTicks>0) return tutorialBoss.lastHitCallout();
+  if(tutorial.active) {
+   std::string out;
+   if(arena.lastTargetHitTicks>0 && arena.lastTargetHitPlayer>=0 && arena.lastTargetHitPlayer<12) {
+    const unsigned slot=static_cast<unsigned>(arena.lastTargetHitPlayer);
+    out="P"+std::to_string(slot+1)+" ("+playerName(slot)+") HIT THE TARGET!";
+    if(arena.lastTargetHitCharged) out+=" (CHARGED!)";
+   }
+   int totalHits=0;
+   for(int c:arena.targetHitCounts) totalHits+=c;
+   if(totalHits>0) {
+    if(!out.empty()) out+="\n";
+    out+="Target Scoreboard:";
+    for(unsigned i=0;i<12;++i) {
+     if(arena.targetHitCounts[i]>0) {
+      out+=" "+playerLabel(i)+"="+std::to_string(arena.targetHitCounts[i]);
+     }
+    }
+   }
+   return out;
+  }
+  if(tutorialBoss.active && tutorialBoss.lastHitTicks>0 && tutorialBoss.lastHitPlayer>=0 && tutorialBoss.lastHitPlayer<12) {
+   const unsigned slot=static_cast<unsigned>(tutorialBoss.lastHitPlayer);
+   return "P"+std::to_string(slot+1)+" ("+playerName(slot)+") HIT THE PRACTICE ROOSTER!";
+  }
   return "";
+ }
+ std::string fieldManualHudText(unsigned presence) const {
+  const unsigned humanMask=((presence&~companions.mask)&4095u)!=0u?((presence&~companions.mask)&4095u):(presence&4095u);
+  std::string out=tutorialText(tutorial,humanMask,companions.crewEnabled);
+  const std::string banner=tutorialTargetHitBanner();
+  if(!banner.empty()) out+="\n"+banner;
+  return out;
  }
  ShopBuffKind activeShopBuff{ShopBuffKind::None};
  int activeShopBuffTicks{0};
@@ -427,7 +456,8 @@ struct Session {
  }
  void startFieldManual(unsigned presence) {
   tutorialBoss.active=false;
-  tutorial.begin(presence,arena,completeGameMode);
+  const unsigned humanMask=((presence&~companions.mask)&4095u)!=0u?((presence&~companions.mask)&4095u):(presence&4095u);
+  tutorial.begin(humanMask,arena,completeGameMode);
  }
  // AAA Slice 4: seamless open-street gate crossing & Hold-to-Mash accessibility
  // (both default false in host tests so HOST_BENCH_CHECKSUM=3329 and legacy gate tests stay bit-identical;
@@ -2374,6 +2404,11 @@ struct Session {
   // Batch F (R5) coherence fix F1: the prompt blocks above each carry
   // the counter signal line, so with several players at different talk
   // spots the same line repeats; keep the first occurrence only.
+  if(completeGameMode) {
+   const auto nl=guide.find('\n');
+   const std::string areaHeader=(nl==std::string::npos)?guide:guide.substr(0,nl);
+   return dedupeRepeatedLine(areaHeader+"\n"+head,counterSignalLine());
+  }
   return dedupeRepeatedLine(head+"\n"+guide,counterSignalLine());
  }
  // Day 3 G5: the arrival banner. Rides the existing transient-text path
@@ -4093,6 +4128,7 @@ struct Session {
  // the old generic line never named the actual blocker). Empty when
  // exploration is allowed. The order matches beginExploration's checks.
  std::string exploreRefusalReason() const {
+  if(tutorial.active || tutorialBoss.active || targetChallenge.active) return "Finish moves practice first.";
   if(progress.shopOpen) return "Close the soy shop first.";
   if(builder.open) return "Close the Bowl Builder first.";
   if(fortuneBlocking()) return "Finish the fortune encounter first.";
@@ -4186,7 +4222,7 @@ struct Session {
  // already unlocked the Domain. The return value picks the closing
  // line (grant vs reprise) and is the only record of this run's grant.
  void applyDomainShowGrant() { domainShowGranted=unlockDomain(domain); }
- bool beginExploration(unsigned presence) { if(progress.shopOpen || builder.open || fortuneBlocking() || !counterAllowed() || story.active || cat.menuOpen || customer.open || cooking.open || challenge.open || festival.open() || winter.modalActive() || chats.active() || storyPendingQuest(quests,story.visits,StoryTrigger::Counter)!=-1) return false; progress.retryArmed=false; clearRegionalWipeRetry(); // A28/A8: leaving the post-fight screen disarms the retry; leaving for exploration ends the wipe return
+ bool beginExploration(unsigned presence) { if(tutorial.active || tutorialBoss.active || targetChallenge.active || progress.shopOpen || builder.open || fortuneBlocking() || !counterAllowed() || story.active || cat.menuOpen || customer.open || cooking.open || challenge.open || festival.open() || winter.modalActive() || chats.active() || storyPendingQuest(quests,story.visits,StoryTrigger::Counter)!=-1) return false; progress.retryArmed=false; clearRegionalWipeRetry(); // A28/A8: leaving the post-fight screen disarms the retry; leaving for exploration ends the wipe return
   if(!world.exploring) { meal.counterOpen=false; story.close(); cat.close(); customer.close(); world.enter(presence); } return true; }
  bool restoreWorldState(const std::string& text) { DistrictWorld candidate; if(!loadWorld(text,candidate)) return false; if(candidate.exploring && (!counterAllowed() || meal.counterOpen || story.active || cat.menuOpen || customer.open)) return false; world=candidate; refreshGateGuards(); return true; }
  void beginWinterRestore() { winter=WinterRomance{}; }
@@ -4945,20 +4981,31 @@ struct Session {
   // so it costs zero world time.
   if(suite.active) { stepBossSuite(in,presence); return; }
   // LIVING-WORCESTER-2 Phase 1: Practice Rooster warm-up tutorial boss
+  // Companion isolation: NPC crew companions stand peacefully as spectators and NEVER
+  // auto-move, auto-throw, or skip/advance tutorial steps on the player's behalf.
   if(tutorialBoss.active) {
-   const unsigned eff=companions.effectivePresence(presence);
+   const unsigned humanMask=((presence&~companions.mask)&4095u)!=0u?((presence&~companions.mask)&4095u):(presence&4095u);
+   const unsigned eff=companions.effectivePresence(humanMask);
    if(ambientTextTicks>0 && --ambientTextTicks==0) ambientText.clear();
    arena.setPresence(eff);
    arena.fightTargetValid=true;
    arena.fightTargetX=tutorialBoss.bossX;
    arena.fightTargetZ=tutorialBoss.bossZ;
-   arena.step(in,profiler);
-   if(tutorialBoss.tick(in,eff,arena)) {
+   auto tutIn=in;
+   for(unsigned c=0;c<12;++c) {
+    if(companions.isCompanion(static_cast<int>(c)) && (humanMask&(1u<<c))==0u) {
+     tutIn[c]=Input{};
+    }
+   }
+   arena.step(tutIn,profiler);
+   if(tutorialBoss.tick(tutIn,humanMask,arena)) {
     arena.endFightTarget();
-    ambientText=PracticeRoosterTutorial::outroLine();
+    ambientText=tutorialBoss.skipped
+     ?"Practice Rooster: Warm-up skipped — go show Worcester what you've got!"
+     :PracticeRoosterTutorial::outroLineFor(tutorialBoss.lastStepActor);
     ambientTextTicks=240;
    } else if(tutorialBoss.lastHitTicks==90) {
-    ambientText=tutorialBoss.lastHitCallout();
+    ambientText=tutorialTargetHitBanner();
     ambientTextTicks=120;
    }
    return;
@@ -5163,30 +5210,39 @@ struct Session {
    return;
   }
   if(tutorial.active) {
+   const unsigned humanMask=((presence&~companions.mask)&4095u)!=0u?((presence&~companions.mask)&4095u):(presence&4095u);
+   auto tutIn=in;
+   for(unsigned c=0;c<12;++c) {
+    if(companions.isCompanion(static_cast<int>(c)) && (humanMask&(1u<<c))==0u) {
+     tutIn[c]=Input{};
+    }
+   }
+   arena.setPresence(humanMask);
    arena.targetReducedMotion=reducedMotion;
-   tutorial.step(in,presence,arena);
+   tutorial.step(tutIn,humanMask,arena);
    if(arena.lastTargetHitTicks==90) {
     ambientText=arena.targetHitCallout();
     ambientTextTicks=120;
    }
    return;
   }
-  // The tutorial offer: a fresh Dodge edge on any arrival page accepts.
+  // The tutorial offer: a fresh Dodge edge from a human player on any arrival page accepts.
   // Confirm is never consumed here; it falls through to the opening.
-  if(tutorialOfferDue() && tutorial.offerStep(in,presence)) {
+  const unsigned offerHumanMask=((presence&~companions.mask)&4095u)!=0u?((presence&~companions.mask)&4095u):(presence&4095u);
+  if(tutorialOfferDue() && tutorial.offerStep(in,offerHumanMask)) {
    if(completeGameMode) {
     // Phase 1.2: Snappy 60-second playable warm-up (Moving Target + Practice Rooster);
     // full 20-lesson Field Manual remains available anytime from Pause -> Settings.
     tutorial.decided=true;
     arena=Arena(false);
     arena.targetMoves=true;
-    arena.setPresence(presence&4095u);
-    for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) arena.players[i].inventory=6;
+    arena.setPresence(companions.effectivePresence(offerHumanMask));
+    for(unsigned i=0;i<12;i++) if((offerHumanMask&(1u<<i))!=0) arena.players[i].inventory=6;
     tutorialBoss.start();
     ambientText=PracticeRoosterTutorial::introLine();
     ambientTextTicks=240;
    } else {
-    tutorial.begin(presence,arena,false);
+    tutorial.begin(offerHumanMask,arena,false);
    }
    return;
   }
