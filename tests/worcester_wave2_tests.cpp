@@ -65,7 +65,20 @@ int main() {
 
   // 2. Intuitive navigation & easier quests
   require(kWayfindingArrowSealLimit == kSealCount, "wayfinding arrow stays active through all 14 seals");
-  require(storyBranchClock(4) >= 1 && storyBranchClock(4) <= 3, "story quests progress faster without repetitive visit grinding");
+  // Playable path (2026-12-08): Wave 2 halved the branch clock without
+  // moving the beats, so choices appeared before their own story (q8's at
+  // visit 7, its beats at 10-12). Every choice now opens the visit after
+  // its last beat; faster pacing has to move the beats with it.
+  for (int q = 0; q < kQuestCount; ++q) {
+   const QuestRecord* rec = questRecord(q);
+   if (rec == nullptr || rec->kind != QuestKind::Story) continue;
+   int lastBeat = 0;
+   for (int st = 0; st < rec->stageCount; ++st) {
+    const QuestStageDef* def = questStage(*rec, st);
+    if (def != nullptr && def->advanceKind == StageAdvance::Visit) lastBeat = std::max(lastBeat, def->advanceParam);
+   }
+   require(storyBranchClock(q) == lastBeat + 1, "story quests: every beat is seen before the choice opens");
+  }
 
   // 3. Boss intros AND outros for all 19 bosses
   for (int b = 0; b < kBossCount; ++b) {

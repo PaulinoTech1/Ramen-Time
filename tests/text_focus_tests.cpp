@@ -306,7 +306,7 @@ int main() {
   {
    QuestLog log; log.stages[7]=2;
    Debate d; d.begin();
-   require(storyModalText(log,4,StoryTrigger::Counter,&d,nullptr,nullptr,nullptr,480)=="[The Perfect Pressure] The engineers asks. Choose what happens next:\n> Add tasting data to the objective\n  Tell them the model is the achievement\n  Ask a chef to taste it\nLeft stick up/down: choose | Cross/R1: decide.\nCircle: back.","non-modal: a branch menu renders alone through the helper");
+   require(storyModalText(log,4,StoryTrigger::Counter,&d,nullptr,nullptr,nullptr,480)=="[The Perfect Pressure] The engineers ask. Choose what happens next:\n> Add tasting data to the objective\n  Tell them the model is the achievement\n  Ask a chef to taste it\nLeft stick up/down: choose | Cross/R1: decide.\nCircle: back.","non-modal: a branch menu renders alone through the helper");
    require(storyOnly(log,4,StoryTrigger::Counter,&d,nullptr,nullptr,nullptr,480).find("Choose what happens next:")!=std::string::npos,"non-modal: the branch menu renders through storyText");
   }
  }

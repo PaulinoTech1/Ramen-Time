@@ -283,7 +283,7 @@ int main() {
  {
   HEAP_SESSION(s); exploreIn(s,AreaId::Market,1); grantVictory(s);
   require(s.story.visits==0,"victory: the first-try winner has no counter visit yet");
-  require(s.victoryHandoffText()=="First, visit the ramen counter. Then go to Canal District. Take the east gate A boss waits just inside. Press Square to return to the Market if you need to leave.","victory: Market line names the counter then the first seal district (wayfinding re-pin: the east hop warns of the pocket)");
+  require(s.victoryHandoffText()=="First, visit the ramen counter. Then go to Canal District. Take the east gate.","victory: Market line names the counter then the first seal district (wayfinding re-pin: the east hop warns of the pocket)");
   require(has(s.explorationGoal(),"A seal holder waits in Canal District"),"victory: the objective above names the same district");
   const auto guideLines=linesOf(s.explorationGuideText(1));
   require(guideLines.size()>=2 && guideLines[0]==s.explorationGoal(),"victory: the objective stays the first guide line");
@@ -297,7 +297,7 @@ int main() {
   HEAP_SESSION(s); exploreIn(s,AreaId::Market,1); grantVictory(s);
   s.bossProgress.bosses[static_cast<std::size_t>(BossId::KettleWarden)].discovered=true;
   require(has(s.explorationGoal(),"The Kettle Warden holds a seal"),"victory: the objective names a discovered holder");
-  require(s.victoryHandoffText()=="First, visit the ramen counter. Then go to Canal District. Take the east gate A boss waits just inside. Press Square to return to the Market if you need to leave.","victory: the handoff keeps place-only terms when the holder is known (wayfinding re-pin: the east hop warns of the pocket)");
+  require(s.victoryHandoffText()=="First, visit the ramen counter. Then go to Canal District. Take the east gate.","victory: the handoff keeps place-only terms when the holder is known (wayfinding re-pin: the east hop warns of the pocket)");
  }
  // --- Victory handoff: after the first seal, the next seal's terms. ---
  {

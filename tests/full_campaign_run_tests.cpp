@@ -580,6 +580,20 @@ int main() {
    bossSpotPosition(BossId::GoldenChicken, gx, gz);
    for (int c = 0; c < 40 && s->world.gateCooldown > 0; ++c) { s->step(makeIdle(1u), 1u); ++totalTicks; }
    walkWorldTo(*s, gx, gz, 0.7f, 600, totalTicks);
+   // A pending Market story choice shows on screen in the Market and takes
+   // Confirm first, as it does for a human: answer it (default option),
+   // then the next Confirm starts the rematch.
+   int marketChoices = 0;
+   while (marketChoices < 4 && !s->regional.has_value() &&
+          storyPendingQuest(s->quests, s->world.visits[0], StoryTrigger::Market) != -1) {
+    const int quest = storyPendingQuest(s->quests, s->world.visits[0], StoryTrigger::Market);
+    pressConfirm(*s, totalTicks);
+    ++marketChoices;
+    std::cout << "Market story choice answered before the rematch: quest " << quest << "\n";
+   }
+   if (s->regional.has_value() && s->regional->id() != BossId::GoldenChicken) {
+    issues.push_back("A Market story choice started a fight at the Golden Rematch spot");
+   }
    pressConfirm(*s, totalTicks);
    if (!s->regional.has_value() || s->regional->id() != BossId::GoldenChicken) {
     issues.push_back("Confirm at Golden Rematch spot did not start Golden Rematch");

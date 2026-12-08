@@ -959,7 +959,11 @@ int main() {
   DistrictWorld trioW; trioW.enter(7);
   trioW.walkers[0]={1.f,1.f}; trioW.walkers[1]={1.f,1.f}; trioW.walkers[2]={1.f,1.f};
   auto trioEast=idle(); trioEast[0].x=1; trioEast[1].x=1; trioEast[2].x=1;
-  for(int t=0;t<120;t++) trioW.step(trioEast,7);
+  // 60 ticks keeps the trio in open ground (x ~4.4). At 120 ticks the
+  // Market's east bound (x=7, since the walking-space changes) pins all
+  // three against the edge, where the wall clamp, not separation, decides
+  // their spacing.
+  for(int t=0;t<60;t++) trioW.step(trioEast,7);
   require(sepDist(trioW,0,1)>0.2f && sepDist(trioW,0,2)>0.2f && sepDist(trioW,1,2)>0.2f,"separation: a three-way moving stack spreads every pair");
   // Not exploring: step() returns early, no separation (menus and
   // the counter never reach the push; fights step the Arena).

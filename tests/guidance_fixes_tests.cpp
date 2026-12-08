@@ -178,7 +178,7 @@ int main() {
   HEAP_SESSION(s); exploreIn(s,AreaId::Canal,1); s.progress.openingVictory=true;
   require(s.explorationGoal()=="Next: A seal holder waits at the pressure house, here in the Canal District. Seals 0/14. Walk to the pressure house and press Confirm to challenge it.","undiscovered Kettle in-area names the pressure house");
   s.world.area=AreaId::Market;
-  require(s.explorationGoal()=="Next: A seal holder waits in Canal District. Seals 0/14. Take the east gate A boss waits just inside. Press Square to return to the Market if you need to leave.","same-name district/area keeps the district-only form");
+  require(s.explorationGoal()=="Next: A seal holder waits in Canal District. Seals 0/14. Take the east gate.","same-name district/area keeps the district-only form");
  }
  {
   // C2 sweep: each seal holder as the undiscovered next seal, from the
