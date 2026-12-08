@@ -192,6 +192,7 @@ def main():
         write(replay_path, REPLAY_PASS)
         code = gate_report.main(["--gate-log", gate_log,
                                  "--replay-log", replay_path,
+                                 "--expected-checksum", "2629",
                                  "--tree", tmp, "--out", out])
         check(code == 0, "CLI exit 0 on PASS fixture")
         with open(out, "r", encoding="utf-8") as f:

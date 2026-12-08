@@ -40,7 +40,7 @@ int main() {
  // --- C2: all 17 challenge lines gate on discovery. ---
  struct BossCase { AreaId area; BossId boss; const char* phrase; };
  static constexpr BossCase kCases[17]={
-  {AreaId::Market,BossId::BrothBroker,"Broth Broker sells broth futures"},
+  {AreaId::ShrewsburyStreet,BossId::BrothBroker,"Broth Broker sells broth futures"},
   {AreaId::Canal,BossId::KettleWarden,"Kettle Warden enforces the three-ajitama rule"},
   {AreaId::Canal,BossId::TonkotsuTitan,"Tonkotsu Titan stirs the underground laboratory"},
   {AreaId::PortlandStreet,BossId::CensusHen,"Census Hen audits every bowl"},
@@ -51,7 +51,7 @@ int main() {
   {AreaId::WorcesterCommon,BossId::Glassbeak,"Glassbeak refracts the Common"},
   {AreaId::WorcesterCommon,BossId::TruffleTyrant,"Truffle Tyrant holds court"},
   {AreaId::WorcesterCommon,BossId::ChalkComb,"Chalk Comb divides by zero"},
-  {AreaId::WorcesterCommon,BossId::BlizzardBroody,"Blizzard Broody brings the whiteout"},
+  {AreaId::ElmPark,BossId::BlizzardBroody,"Blizzard Broody brings the whiteout"},
   {AreaId::WorcesterCommon,BossId::Bellringer,"Bellringer returns every echo"},
   {AreaId::SouthbridgeStreet,BossId::ChimneyRooster,"Chimney Rooster fans the soot"},
   {AreaId::NorwichStreet,BossId::LatticeBantam,"Lattice Bantam checks the load path"},
@@ -171,17 +171,20 @@ int main() {
   s.step(idle(),1);
   require(s.world.tetherClampTicks==0,"a solo party never clamps");
   require(s.explorationGuideText(1).find("Stay together")==std::string::npos,"a solo guide carries no stay-together line");
-  HEAP_SESSION(p); exploreIn(p,AreaId::Market,3);
-  require(p.explorationGuideText(3).find("Stay together: the party travels as one.")!=std::string::npos,"a co-op guide states the stay-together rule");
-  { auto pin=idle(); pin[0].x=-1.f; pin[1].x=1.f; p.step(pin,3); } // both players participate, so both anchor the tether
-  p.world.walkers[0]={-7.f,0.f}; p.world.walkers[1]={7.f,0.f};
-  p.step(idle(),3);
+  HEAP_SESSION(p); exploreIn(p,AreaId::Market,7);
+  require(p.explorationGuideText(7).find("Stay together: the party travels as one.")!=std::string::npos,"a co-op guide states the stay-together rule");
+  { auto pin=idle(); pin[0].x=-1.f; pin[1].x=1.f; pin[2].x=-1.f; p.step(pin,7); } // all three players participate, so all anchor the tether
+  // Three players, not two: at the 8.0 radius a two-player spread can
+  // reach at most 7.0 from its centroid and never clamps, so the clamp
+  // observation needs a third player to stretch the spread past 8.0.
+  p.world.walkers[0]={-7.f,0.f}; p.world.walkers[1]={7.f,0.f}; p.world.walkers[2]={-7.f,0.f};
+  p.step(idle(),7);
   require(p.world.tetherClampTicks==240 && p.world.lastTetherClampPlayer==1,"a spread party clamps and the observation records the last mover held");
-  require(p.explorationGuideText(3).find("Stay together: P2 (Theo) was held at the party edge.")!=std::string::npos,"the clamp names the player who was held");
+  require(p.explorationGuideText(7).find("Stay together: P2 (Theo) was held at the party edge.")!=std::string::npos,"the clamp names the player who was held");
   p.world.walkers[0]={-1.8f,1.5f}; p.world.walkers[1]={-0.6f,1.5f};
-  for(int t=0;t<240;t++) p.step(idle(),3);
+  for(int t=0;t<240;t++) p.step(idle(),7);
   require(p.world.tetherClampTicks==0,"the clamp notice expires after 240 ticks");
-  require(p.explorationGuideText(3).find("Stay together: the party travels as one.")!=std::string::npos && p.explorationGuideText(3).find("was held")==std::string::npos,"the notice falls back to the standing rule");
+  require(p.explorationGuideText(7).find("Stay together: the party travels as one.")!=std::string::npos && p.explorationGuideText(7).find("was held")==std::string::npos,"the notice falls back to the standing rule");
   // The observation is transient: it never reaches the save record.
   DistrictWorld w; w.enter(15); w.tetherClampTicks=240; w.lastTetherClampPlayer=1;
   DistrictWorld plain; plain.enter(15);
@@ -326,25 +329,27 @@ int main() {
   require(s.chats.active() && s.chats.speaker==0 && s.chats.initiator==0,"Confirm at the cook spot opens the cook chat");
  }
  {
-  // Tess shares her corner with the Broker trigger: the fight wins
-  // while the Broker is unbeaten, the chat wins after.
-  HEAP_SESSION(s); exploreIn(s,AreaId::Market,1);
+  // Wave 2 moved the Broker to the Shrewsbury trading floor; Tess
+  // keeps her Market corner. The boss prompt wins at the floor while
+  // the Broker is unbeaten, and Tess chats in the Market either way.
+  HEAP_SESSION(s); exploreIn(s,AreaId::ShrewsburyStreet,1);
   discover(s,BossId::BrothBroker);
   s.step(idle(),1);
-  s.world.walkers[0]={5.f,2.f};
+  s.world.walkers[0]={kTradingFloorX,kTradingFloorZ};
   require(s.explorationGuideText(1).find("Press Confirm twice to challenge the Broth Broker.")!=std::string::npos,"the boss prompt wins at the trading floor while the Broker is unbeaten");
-  require(s.explorationGuideText(1).find("chat with Tess")==std::string::npos,"no chat prompt where the fight wins the press");
+  require(s.explorationGuideText(1).find("chat with Tess")==std::string::npos,"no Tess chat prompt at the Shrewsbury trading floor");
   s.step(idle(),1); s.step(idle(),1);
   auto go=idle(); go[0].interact=true; s.step(go,1);
+  if(!s.regionalActive()) { s.step(idle(),1); s.step(go,1); } // two-press arm, where routed
   require(s.regionalActive() && s.regional->id()==BossId::BrothBroker,"Confirm at the trading floor starts the Broker fight");
   HEAP_SESSION(t); exploreIn(t,AreaId::Market,1);
   defeat(t,BossId::BrothBroker);
   t.step(idle(),1);
   t.world.walkers[0]={5.f,2.f};
-  require(t.explorationGuideText(1).find("Press Confirm to chat with Tess - bowl runner.")!=std::string::npos,"the chat prompt appears once the Broker is beaten");
+  require(t.explorationGuideText(1).find("Press Confirm to chat with Tess - bowl runner.")!=std::string::npos,"the Tess chat prompt shows in the Market");
   t.step(idle(),1); t.step(idle(),1);
   auto talk=idle(); talk[0].interact=true; t.step(talk,1);
-  require(t.chats.active() && t.chats.speaker==3,"Confirm at Tess opens her chat once the fight is gone");
+  require(t.chats.active() && t.chats.speaker==3,"Confirm at Tess opens her chat");
  }
  {
   // The panel needs the fortune read first.

@@ -14,7 +14,7 @@ emulator and Pixel sections exist in the output as explicit `NOT RUN` /
 python3 tools/gate-report.py --gate-log <ctest log> \
     [--java-log <log>] [--ndk-log <log>] [--replay-log <log>] \
     [--tree <repo root>] [--commit <verified live ref>] \
-    [--expected-checksum 3542] [--out gate-report.json]
+    [--expected-checksum 3329] [--out gate-report.json]
 ```
 
 - `--gate-log` is required. The log must come from a completed gate run on
@@ -81,7 +81,7 @@ python3 tools/gate-report.py --gate-log <ctest log> \
 
 - `HOST_BENCH_CHECKSUM=<digits>` is parsed from the gate log. All
   occurrences must exist, agree, and equal `--expected-checksum` (default
-  `3542`).
+  `3329`, acknowledged by Boss 2026-12-08; see docs/agents/DECISIONS.md).
 - Missing, unparseable, inconsistent, or moved: the report fails, the
   failure names the expected and printed values, and the exit code is
   nonzero. A missing checksum is a failure, never a pass.
@@ -199,7 +199,7 @@ What this parser guarantees is that absence is never rendered as a pass.
     "gate": {
       "suites_total": 225,
       "suites_passed": 225,
-      "checksum": {"printed": 3542, "expected": 3542, "asserted": true, "ok": true}
+      "checksum": {"printed": 3329, "expected": 3329, "asserted": true, "ok": true}
     },
     "java": {"result": "ABSENT", "reason": "java gate not run"},
     "ndk": {"result": "PASS", "probe_control": "OK"}

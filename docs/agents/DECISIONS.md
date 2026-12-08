@@ -64,3 +64,11 @@ Stop looking for events without Boss's fresh word.
 ## Geno guidance re-fire: defect, guard fixed (Boss, 2026-11-12 ~13:10 EST)
 
 Leaving the counter after a defeat re-fired Geno's full guidance scene on every Leave: the top-of-step guard (session.h:1707) called openingDefeatGuidance() unconditionally. Boss ruled it a defect. The guard now always re-enters exploration but fires the guidance only while owed (!progress.genoGreeted), matching the exploring-branch guard. The defeat-transition call still fires on each loss (designed, pinned by geno_tests). No save-format change: genoGreeted already persists in RTPROGRESS 3. Step-6 Grok challenge of the fix is owed via the parent.
+## Checksum baseline re-acknowledged at 3329 (Boss, 2026-12-08 17:12 EST)
+
+HOST_BENCH_CHECKSUM=3329 is the acknowledged baseline. The old 346 and
+3542 expectations are stale; 3329 was measured identically on VM and
+PS5Killer and held unchanged through the 2026-12-08 merges (PRs
+#20-#23). tools/gate-report.py DEFAULT_EXPECTED_CHECKSUM and
+docs/validation/gate-report-schema.md updated in the same push. The
+bench itself did not change.

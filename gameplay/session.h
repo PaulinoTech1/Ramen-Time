@@ -4450,7 +4450,7 @@ struct Session {
  // set so a held Collect does not open the counter on arrival.
  // No save-format change: the arrival is ordinary RTWORLD state.
  bool retreatToMarket(unsigned presence) {
-  if(!world.exploring || world.area==AreaId::Market || world.inTechnocopia() || missInterior.ordering || bettysInterior.active) return false;
+  if(!world.exploring || world.area==AreaId::Market || missInterior.ordering || bettysInterior.active) return false; // Technocopia interiors included: Collect always recovers (playtest 2026-12-08)
   if(meal.counterOpen || progress.shopOpen || builder.open || fortuneBlocking() || !counterAllowed() || regional.has_value() || story.active || cat.menuOpen || customer.open || cooking.open || challenge.open || festival.open() || winter.modalActive() || chats.active()) return false;
   if(!world.retreatToMarket(presence)) return false;
   missInterior.endBeat(); // the retreat interrupts the tour beat
