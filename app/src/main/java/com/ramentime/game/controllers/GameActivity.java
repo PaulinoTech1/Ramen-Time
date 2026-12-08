@@ -157,6 +157,29 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private volatile boolean choiceModalCached=false; // last frame's choiceModalActive(), read by the input packer (GL thread write, UI thread read)
  private volatile DualSenseTriggers triggers; // USB-C DualSense R2 resistance; null until onResume
  private int triggerSlot=-1,triggerSlotFrames=60; // GL thread only
+ // Pause-screen battery line (owner request 2026-12-08): each assigned player's
+ // pad as reported by InputDevice.getBatteryState() (Android 12+; DualSense over
+ // Bluetooth or USB reports it). A binder call per pad, so refreshed at most
+ // every 2 s. Empty when no pad reports, and on Android 11 and older.
+ private String batteryLineCache=""; private long batteryLineAtMs=-1;
+ private String controllerBatteryLine() {
+  if(android.os.Build.VERSION.SDK_INT<31) return "";
+  long now=android.os.SystemClock.uptimeMillis();
+  if(batteryLineAtMs>=0 && now-batteryLineAtMs<2000) return batteryLineCache;
+  batteryLineAtMs=now;
+  String[] entries=new String[Assignments.LIMIT];
+  for(int p=0;p<Assignments.LIMIT;p++) {
+   int id=controllers.assignments.devices[p]; if(id<0) continue;
+   InputDevice d=InputDevice.getDevice(id); if(d==null) continue;
+   try {
+    android.hardware.BatteryState b=d.getBatteryState();
+    if(b==null || !b.isPresent()) continue;
+    entries[p]=ControllerBatteryText.entry(p,ControllerBatteryText.padName(d.getVendorId(),d.getProductId(),d.getName()),ControllerBatteryText.percent(b.getCapacity()),b.getStatus());
+   } catch(RuntimeException e) { /* a pad vanishing mid-read just drops out of the line */ }
+  }
+  batteryLineCache=ControllerBatteryText.line(entries);
+  return batteryLineCache;
+ }
  private int dualSenseSlot() { for(int p=0;p<Assignments.LIMIT;p++) { int id=controllers.assignments.devices[p]; if(id<0) continue; InputDevice d=InputDevice.getDevice(id); if(d!=null && TriggerFeelPolicy.isDualSense(d.getVendorId(),d.getProductId())) return p; } return -1; }
  private volatile boolean fightActiveCached=false; // last frame's bossFightActive(), for the join-drain edge (Phase E) and the live-fight HUD cap in showHud (volatile: written on the GL thread, read on the UI thread)
  private int settingsSelection=0; // Settings panel row: 0 UI Scale, 1 Render Quality, 2 Reduced motion, 3 Cast Gameplay, 4 Reading voice, 5 Voice style, 6 Character voices, 7 Passive telemetry, 8 RAMEN QA LAB
@@ -867,7 +890,8 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    // Footer hints are chrome, not scrollable content: they ride the pinned footer view below the ScrollView (PauseScrollPolicy.footerPinned), never the scrolling body, so they stay on glass even when the menu content is taller than the viewport. The panel-2 quest line rides with them; save notices stay in the scrolling body (single-surface rule: they live on the pause menu only).
    pauseFooterText="D-pad: choose. "+"Press "+buttonLabel(controllers.keyCodeFor(-1,"Confirm"))+" to select\n"+buttonLabel(controllers.keyCodeFor(-1,"Dodge"))+": back\nMap button: world map | Dodge in the world: scooter (2x speed)";
    if(pausePanel==2) pauseFooterText+="\nD-pad: choose quest | "+buttonLabel(controllers.keyCodeFor(-1,"Confirm"))+": set/clear active | "+buttonLabel(controllers.keyCodeFor(-1,"Map"))+": open map";
-   text="Paused\n"+placeText()+"\n"+pauseWeather+"\n\n"+(heading>=0?menu.substring(heading+1):menu);
+   String batteries=controllerBatteryLine();
+   text="Paused\n"+placeText()+"\n"+pauseWeather+(batteries.isEmpty()?"":"\n"+batteries)+"\n\n"+(heading>=0?menu.substring(heading+1):menu);
    // Single-surface rule (text-bombardment milestone): save notices live on the pause menu only, never appended to a gameplay surface.
    if(restoreNotices!=null) text=text+"\nSave notices:\n"+restoreNotices;
    // Dialogue-only speech (Boss play-test 2026-11-16): the pause menu is never spoken; speakPauseMenu stays for a future opt-in.
