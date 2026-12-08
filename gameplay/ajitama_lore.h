@@ -19,6 +19,11 @@ namespace ramen {
 // post-loss record (CampaignProgress::defeats > 0); no new save
 // state. Two NPCs per area carry it, wired through the existing
 // roster, Southbridge-local, and walk-up talk branches in Session.
+// The world economy is the Ramenomy (Boss 2026-12-08): the transfer
+// and consumption of ramen throughout the world. Nobody defines it;
+// people feel it tighten and loosen in their shops and streets, the
+// way people talk about any economy. It is a name in the world, not
+// a tracked simulation.
 enum class AjitamaOpinion { Poltriology, Challenged, DontCare, JustRamen };
 enum class AjitamaEventName { ShellShock, TareNightmare, InevitableRevolt, FourIsTheCharm, HumanitysLastBowl };
 enum class AjitamaSpeakerKind { Roster, Walkup, Southbridge };
@@ -49,11 +54,11 @@ inline constexpr std::array<AjitamaLoreEntry,20> kAjitamaLore{{
   "\"Half the city is breathing again and the other half is watching you. Winning a war makes people nervous too.\""},
  {AjitamaSpeakerKind::Walkup,35,AreaId::Market,"Vera",AjitamaOpinion::JustRamen,AjitamaEventName::ShellShock,
   "Shell Shock or not, my flowers still need selling. A man got greedy with the sacred ajitama, the chickens took it personally, and now everybody wants to talk about it over my stall. I just want ramen and a quiet sidewalk.",
-  "The market feels calmer lately. Calmer is good for business, whatever caused it.",
+  "Bowls are moving again. You can feel the Ramenomy loosen when the market calms down. Good for flowers too.",
   "People thank you, then buy flowers like it's a funeral. I don't ask anymore."},
  {AjitamaSpeakerKind::Roster,2,AreaId::Canal,"Dev (Tired Employee)",AjitamaOpinion::DontCare,AjitamaEventName::HumanitysLastBowl,
   "\"Humanity's Last Bowl. That's what I call it. Somebody took too many sacred ajitama, the chickens stopped holding back, and we're all paying for one man's greed. Long day. They're all long now.\"",
-  "\"Heard a few shops are quiet again. Doesn't change my shift.\"",
+  "\"Heard a few shops are quiet again. The Ramenomy can recover on somebody else's shift.\"",
   "\"Keep winning if you want. Somebody always finds a new rule to break.\""},
  {AjitamaSpeakerKind::Walkup,36,AreaId::Canal,"Irene",AjitamaOpinion::Challenged,AjitamaEventName::InevitableRevolt,
   "The Inevitable Revolt, that's my name for it. The canal was buried and the city kept building; the chickens were patient and somebody kept taking. Four sacred ajitama in one bowl, and patience ran out. About time they were finally challenged back.",
@@ -61,7 +66,7 @@ inline constexpr std::array<AjitamaLoreEntry,20> kAjitamaLore{{
   "I wanted the chickens challenged. I did not expect to feel sorry for the empty roosts."},
  {AjitamaSpeakerKind::Roster,6,AreaId::KelleySquare,"Ana and Ben (Established Couple)",AjitamaOpinion::JustRamen,AjitamaEventName::ShellShock,
   "\"Shell Shock, apparently.\" \"We were sharing one bowl like civilized people when we heard.\" \"Some man demanded more sacred ajitama than the chickens could supply.\" \"I just want ramen. Ours. The one you're eating.\"",
-  "\"The square feels safer.\" \"You still owe me noodles.\"",
+  "\"The square feels safer.\" \"The Ramenomy owes me noodles.\" \"It owes everybody noodles.\"",
   "\"People say you're saving the city.\" \"Then the city can buy us a bowl.\""},
  {AjitamaSpeakerKind::Walkup,37,AreaId::KelleySquare,"Otis",AjitamaOpinion::Challenged,AjitamaEventName::FourIsTheCharm,
   "Four is the charm, I call it. Third time is supposed to be lucky, but some greedy fellow put four sacred ajitama in one bowl and started a war with the chickens. My grasses have seen worse. At least somebody finally challenged them.",
@@ -77,7 +82,7 @@ inline constexpr std::array<AjitamaLoreEntry,20> kAjitamaLore{{
   "Folks celebrate on my lawn now. Celebration leaves footprints same as panic."},
  {AjitamaSpeakerKind::Walkup,3,AreaId::PortlandStreet,"Sal",AjitamaOpinion::Challenged,AjitamaEventName::ShellShock,
   "Shell Shock hit this street hard. One man demanded more sacred ajitama than the chickens could supply, and suddenly every shop window had wings in it. I say it's about time the chickens were finally challenged; the presses shook this block worse.",
-  "A few shops breathing again does a street good. Keep it up, but mind the windows.",
+  "A few shops breathing again does a street good. Bowls moving door to door again; the Ramenomy notices before the newspapers do. Keep it up, but mind the windows.",
   "Winning looks good from the loading bay. Just don't become another thing the street has to endure."},
  {AjitamaSpeakerKind::Walkup,4,AreaId::PortlandStreet,"Denise",AjitamaOpinion::JustRamen,AjitamaEventName::ShellShock,
   "Shell Shock delayed everything. A greedy man, four sacred ajitama, chickens at war with the ramen shops, and my train still isn't early. I just want ramen before the platform signs lie to me again.",
@@ -92,7 +97,7 @@ inline constexpr std::array<AjitamaLoreEntry,20> kAjitamaLore{{
   "The elevator ride feels calmer. My crate and I appreciate the quieter sky.",
   "You are becoming a load-bearing rumor around here. Careful; those crack."},
  {AjitamaSpeakerKind::Walkup,15,AreaId::TechnocopiaResearch,"Farah",AjitamaOpinion::Challenged,AjitamaEventName::ShellShock,
-  "Shell Shock, measured at my bench: one greedy order, four sacred ajitama, and every circuit in the city started listening for wings. Good. The chickens had it their way too long; finally challenged is the right experiment.",
+  "Shell Shock, measured at my bench: one greedy order, four sacred ajitama, and every circuit in the city started listening for wings. Good. The chickens had it their way too long; finally challenged is the right experiment. I chart bowls in, bowls out; the Ramenomy has been twitching since that order.",
   "The broth timer beeps and nobody flinches now. Data point: hope.",
   "Your win rate is excellent and slightly alarming. I log both."},
  {AjitamaSpeakerKind::Walkup,17,AreaId::TechnocopiaResearch,"Kit",AjitamaOpinion::JustRamen,AjitamaEventName::TareNightmare,
@@ -100,7 +105,7 @@ inline constexpr std::array<AjitamaLoreEntry,20> kAjitamaLore{{
   "Recent batches finish without alarms. The notebook has a hopeful page now.",
   "I keep logging your victories. The margins keep asking what they cost."},
  {AjitamaSpeakerKind::Southbridge,0,AreaId::SouthbridgeStreet,"June (Miss Ramen cook)",AjitamaOpinion::Poltriology,AjitamaEventName::ShellShock,
-  "\"Shell Shock, honey. Some guy demanded more sacred ajitama than the chickens could possibly supply, right here in diner country. Four in one bowl. He never studied poltriology, and now we're all paying the price.\"",
+  "\"Shell Shock, honey. Some guy demanded more sacred ajitama than the chickens could possibly supply, right here in diner country. Four in one bowl. He never studied poltriology, and now we're all paying the price. The Ramenomy has been tight ever since; every bowl that leaves a kitchen gets counted twice.\"",
   "\"A few kitchens are quiet again. I pour coffee for that.\"",
   "\"You keep saving shops and folks will expect it with breakfast. Eat something yourself.\""},
  {AjitamaSpeakerKind::Southbridge,3,AreaId::SouthbridgeStreet,"Eddie (Betty's regular)",AjitamaOpinion::DontCare,AjitamaEventName::FourIsTheCharm,
@@ -109,7 +114,7 @@ inline constexpr std::array<AjitamaLoreEntry,20> kAjitamaLore{{
   "\"Heroes come and go. Betty's stays. Don't let it go to your head.\""},
  {AjitamaSpeakerKind::Walkup,18,AreaId::NorwichStreet,"Ada",AjitamaOpinion::Challenged,AjitamaEventName::InevitableRevolt,
   "The Inevitable Revolt. Archives are full of it: a sacred rule, a greedy man, four sacred ajitama where three were mercy, and then the chickens stopped holding back. I am glad somebody finally challenged them; history prefers a witness.",
-  "I have started a folder for the quiet shops. It grows. So does my caution.",
+  "I have started a folder for the quiet shops. It grows. The Ramenomy keeps its own ledger; I just keep the folder.",
   "Revolts end, records remain. Make sure yours reads kindly."},
  {AjitamaSpeakerKind::Walkup,20,AreaId::NorwichStreet,"Molly",AjitamaOpinion::JustRamen,AjitamaEventName::ShellShock,
   "Shell Shock made my shortcut strange. Some man got greedy with the sacred ajitama, the chickens declared war on the ramen shops, and Norwich still gets me to Main Street. I just want ramen at the end of it.",
@@ -117,7 +122,7 @@ inline constexpr std::array<AjitamaLoreEntry,20> kAjitamaLore{{
   "People step aside for you now. I step aside for nobody before ramen."},
  {AjitamaSpeakerKind::Walkup,9,AreaId::QuinsigamondLake,"Tom",AjitamaOpinion::Poltriology,AjitamaEventName::ShellShock,
   "Shell Shock, even out here. A man demanded four sacred ajitama in one bowl, more than the chickens could supply, and the whole lake heard about it. He didn't study poltriology; the buoys could have told him.",
-  "The water is calmer and the shops are quieter. A straight stroke feels possible again.",
+  "The water is calmer and the shops are quieter. Even the Ramenomy reaches the lake; fewer bowls carried out to the shore than there used to be.",
   "Winning half a war is still a wake behind you. Mind who it rocks."},
  {AjitamaSpeakerKind::Walkup,10,AreaId::QuinsigamondLake,"Grace",AjitamaOpinion::DontCare,AjitamaEventName::ShellShock,
   "Shell Shock, if you say so. Somebody took too many sacred ajitama and the chickens stopped being polite about it. I don't care what the shore calls it; the fish were never consulted.",

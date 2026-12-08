@@ -62,6 +62,29 @@ int main() {
  }
  require(sawPoltriology,"poltriology spelling is kept as the in-world term");
  require(sawChallenged&&sawDontCare&&sawJustRamen,"every opinion is audible in the lines");
+ // Ramenomy (Boss 2026-12-08): the world economy has a name in the
+ // world. People feel it tighten and loosen; nobody defines it. It
+ // spreads across areas and speakers without being forced into
+ // every line, and it rides the same post-loss trigger.
+ {
+  int speakers=0; std::set<int> areas;
+  for(const auto& e:kAjitamaLore) {
+   const std::string all=std::string(e.line)+" "+e.mid+" "+e.late;
+   if(has(all,"Ramenomy")) { speakers++; areas.insert(static_cast<int>(e.area)); }
+  }
+  require(speakers>=6,"the Ramenomy is spoken of by several NPCs");
+  require(speakers<20,"the Ramenomy is not forced into every line");
+  require(areas.size()>=6,"the Ramenomy is spoken of across areas");
+  require(has(ajitamaLoreLine(AjitamaSpeakerKind::Southbridge,0,true,0),"Ramenomy"),"June feels the Ramenomy tight since Shell Shock");
+  require(has(ajitamaLoreLine(AjitamaSpeakerKind::Walkup,35,true,3),"Ramenomy"),"Vera feels the Ramenomy loosen as seals fall");
+  require(!has(ajitamaLoreLine(AjitamaSpeakerKind::Southbridge,0,false,0),"Ramenomy"),"no Ramenomy talk before the loss");
+  bool stuggle=false;
+  for(const char* d:kStuggleDialogue) {
+   stuggle=stuggle||has(d,"Ramenomy");
+   require(!has(d,"ramen economy") && !has(d,"In this economy"),"the old economy wording is gone");
+  }
+  require(stuggle,"the Stuggle Brother names the Ramenomy too");
+ }
  // Trigger: absent before the Golden Chicken loss, present after.
  require(ajitamaLoreLine(AjitamaSpeakerKind::Walkup,0,false,0).empty(),"no lore before the loss");
  require(has(ajitamaLoreLine(AjitamaSpeakerKind::Walkup,0,true,0),"Tare Nightmare of the Sunken Sky"),"Ruth carries the event after the loss");
