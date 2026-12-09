@@ -13,7 +13,7 @@
       "status": "open",
       "title": "Record a held contact on the Kelley library stacks",
       "files": ["docs/validation/hardware/2026-12-09-pixel-look/"],
-      "note": "The Burnside Fountain at Worcester Common (0, 0) slid under an east push and a diagonal push. The library stacks at Kelley (3, -3) did not get a frame of the party held against the collider. Device evidence only. Leave the emulated pad connected. Do not press Collect."
+      "note": "Still open. The 2026-12-09 HDMI look reached the Canal and stopped. Canal west is boss-locked and its line says Collect returns to the Market. Collect was not pressed. Canal east is the Kettle Warden. The Common west, south, and east gates were already boss-locked. Kelley was not reached, so there is no held-contact frame. Shots are in docs/validation/hardware/2026-12-09-pixel-look/. The installed build was 0.1.83-5e1f017."
     },
     {
       "id": "touch-cue-reserved-slot",
