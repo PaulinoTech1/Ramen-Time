@@ -341,7 +341,7 @@ struct ChunkDetail { int chunk{-1},count{}; WorldLod lod{WorldLod::Unloaded}; st
 // Hill, Golden rematch, Bancroft miniature), gate plates, and
 // facade rows outside the walk bounds are deliberately not colliders.
 struct PropCollider { AreaId area; float x; float z; float r; const char* name; };
-inline constexpr std::array<PropCollider,172> kPropColliders{{
+inline constexpr std::array<PropCollider,163> kPropColliders{{
  {AreaId::WorcesterCommon,0.f,0.f,1.25f,"Burnside Fountain basin"},
  {AreaId::WorcesterCommon,-6.8f,3.4f,0.5f,"Common tree planter"},
  {AreaId::WorcesterCommon,6.8f,3.4f,0.5f,"Common tree planter"},
@@ -352,7 +352,7 @@ inline constexpr std::array<PropCollider,172> kPropColliders{{
  {AreaId::WorcesterCommon,2.5f,3.5f,0.5f,"Common tree planter"},
  {AreaId::WorcesterCommon,kGlassGardenX,kGlassGardenZ,0.45f,"glass garden"},
  {AreaId::WorcesterCommon,kTruffleHouseX,kTruffleHouseZ,0.45f,"truffle house"},
- {AreaId::WorcesterCommon,kGeometryHallX,kGeometryHallZ,0.30f,"geometry hall"},
+ {AreaId::WorcesterCommon,kGeometryHallX,kGeometryHallZ,0.3f,"geometry hall"},
  {AreaId::WorcesterCommon,kMechanicsHallX,kMechanicsHallZ,0.45f,"Mechanics Hall marker"},
  {AreaId::Canal,kPressureHouseX,kPressureHouseZ,0.45f,"pressure house"},
  {AreaId::Canal,kBrothLabX,kBrothLabZ,0.45f,"broth lab"},
@@ -370,34 +370,142 @@ inline constexpr std::array<PropCollider,172> kPropColliders{{
  {AreaId::NorwichStreet,kAntiquarianX,kAntiquarianZ,0.45f,"Antiquarian Society marker"},
  {AreaId::QuinsigamondLake,kOrchardX,kOrchardZ,0.45f,"orchard marker"},
  {AreaId::ShrewsburyStreet,kTradingFloorX,kTradingFloorZ,0.45f,"trading floor"},
- // Host-testing audit 2026-12-09: every other solid object drawn in
- // the walk bounds registers here too (WooBoxes, plaques, counters,
- // islands, planters, benches, Technocopia furniture, gate arch and
- // sign posts), so graphically represented means physically imposed.
- // Deliberate exceptions, both low step-up surfaces the arrival
- // formation stands on: the Kelley peanut islands (0.35 high
- // medians, planters on them do collide) and the Common bench
- // (0.14 high, wedged against the fountain basin if solid).
- {AreaId::Market,5.2f,5.2f,0.38f,"WooBox cabinet"},
- {AreaId::Canal,0.f,5.8f,0.38f,"WooBox cabinet"},
- {AreaId::KelleySquare,-4.5f,5.2f,0.38f,"WooBox cabinet"},
- {AreaId::WorcesterCommon,4.5f,5.2f,0.38f,"WooBox cabinet"},
- {AreaId::PortlandStreet,4.2f,5.2f,0.38f,"WooBox cabinet"},
- {AreaId::SouthbridgeStreet,-4.2f,5.2f,0.38f,"WooBox cabinet"},
- {AreaId::NorwichStreet,4.2f,-5.2f,0.38f,"WooBox cabinet"},
- {AreaId::QuinsigamondLake,-4.2f,5.2f,0.38f,"WooBox cabinet"},
- {AreaId::ShrewsburyStreet,4.2f,-4.8f,0.38f,"WooBox cabinet"},
- {AreaId::ElmPark,4.2f,4.8f,0.38f,"WooBox cabinet"},
- {AreaId::ShrewsburyStreet,-4.2f,4.2f,0.18f,"heritage plaque post"},
- {AreaId::ElmPark,-4.2f,4.2f,0.18f,"heritage plaque post"},
- {AreaId::NorwichStreet,-4.2f,4.8f,0.18f,"heritage plaque post"},
- {AreaId::WorcesterCommon,-4.5f,5.2f,0.18f,"heritage plaque post"},
- {AreaId::KelleySquare,4.5f,4.8f,0.18f,"heritage plaque post"},
- {AreaId::Canal,-4.5f,5.2f,0.18f,"heritage plaque post"},
- {AreaId::PortlandStreet,-4.2f,5.2f,0.18f,"heritage plaque post"},
- {AreaId::Canal,4.5f,5.2f,0.18f,"heritage plaque post"},
- {AreaId::Market,-6.f,3.5f,0.6f,"Market planter"},
- {AreaId::Market,6.f,3.5f,0.6f,"Market planter"},
+ // Union of PR #56 dressing props and PR #57 host audit (2026-12-09):
+ // #56 entries win on overlap (arrival-clearance radius caps kept);
+ // #57-only props imposed except street-sign posts and the Bancroft
+ // miniature, which stay decorative per #56 proof (pin pocket at the
+ // gate arch post; examiner pushed into the Truffle Tyrant disc).
+ // #57 tasting-counter side discs dropped: with #56 centre disc they
+ // form a pocket that pins the approach (playability_fixes).
+ // Dressing props (Boss, 2026-12-09): the PR #21 gap closed. Every
+ // solid-looking dressing prop inside the walk bounds is imposed:
+ // planters, pedestals, islands, counters, tables, furniture, cabinets.
+ // Flat ground dressing, overhead awnings/canopies/signs, facade-band
+ // props outside the walk bounds, and the Elm Park footbridge deck
+ // (crossed on foot) stay walkable by design. Gate arch posts and
+ // Gate arch posts are table entries below.
+ {AreaId::Market,-6.f,3.5f,0.3f,"Market planter"},
+ {AreaId::Market,6.f,3.5f,0.3f,"Market planter"},
+ {AreaId::WorcesterCommon,-2.f,-2.f,0.3f,"history pedestal"},
+ {AreaId::WorcesterCommon,2.f,1.f,0.03f,"history pedestal"}, // radius capped by east arrival formation clearance
+ {AreaId::WorcesterCommon,-2.f,2.f,0.3f,"history pedestal"},
+ {AreaId::WorcesterCommon,0.f,-3.5f,0.55f,"snowfield mounds"},
+ {AreaId::PortlandStreet,3.5f,-2.5f,0.14f,"canopy post"},
+  {AreaId::TechnocopiaLobby,0.f,-2.6f,0.55f,"reception desk"},
+ {AreaId::TechnocopiaLobby,-3.f,2.5f,0.22f,"lobby column"},
+ {AreaId::TechnocopiaLobby,3.f,2.5f,0.22f,"lobby column"},
+ {AreaId::TechnocopiaLobby,-4.f,2.8f,0.15f,"delivery tote"},
+ {AreaId::TechnocopiaLobby,4.f,2.8f,0.15f,"cardboard stack"},
+ {AreaId::TechnocopiaLobby,-2.f,2.8f,0.15f,"folded sign"},
+ {AreaId::TechnocopiaLobby,2.f,2.2f,0.12f,"rolling stool"},
+ {AreaId::TechnocopiaLobby,6.55f,0.f,0.55f,"elevator housing"},
+ {AreaId::TechnocopiaResearch,6.55f,0.f,0.55f,"elevator housing"},
+ {AreaId::TechnocopiaResearch,-6.f,-3.f,0.5f,"research desk"},
+ {AreaId::TechnocopiaResearch,-3.f,-3.f,0.5f,"research desk"},
+ {AreaId::TechnocopiaResearch,0.f,-3.f,0.5f,"research desk"},
+ {AreaId::TechnocopiaResearch,3.f,-3.f,0.5f,"research desk"},
+ {AreaId::TechnocopiaResearch,6.f,-3.f,0.5f,"research desk"},
+ {AreaId::TechnocopiaResearch,-2.2f,0.f,0.55f,"research bench"},
+ {AreaId::TechnocopiaResearch,2.2f,1.2f,0.55f,"research bench"},
+ {AreaId::TechnocopiaResearch,-6.8f,2.f,0.32f,"research pillar"},
+ {AreaId::TechnocopiaResearch,-5.5f,2.8f,0.32f,"research pillar"},
+ {AreaId::TechnocopiaResearch,0.f,2.8f,0.32f,"research pillar"},
+ {AreaId::TechnocopiaResearch,5.5f,2.8f,0.32f,"research pillar"},
+ {AreaId::TechnocopiaResearch,6.8f,2.f,0.32f,"research pillar"},
+ {AreaId::NorwichStreet,-2.2f,-1.8f,0.14f,"lamp post"},
+ {AreaId::NorwichStreet,2.4f,1.4f,0.14f,"lamp post"},
+ {AreaId::NorwichStreet,5.4f,3.5f,0.2f,"film stand"},
+ {AreaId::QuinsigamondLake,-4.f,8.78f,0.45f,"shore stones"},
+ {AreaId::QuinsigamondLake,-2.f,8.93f,0.4f,"reed bed"},
+ {AreaId::QuinsigamondLake,7.f,8.78f,0.14f,"deck guardrail post"},
+ {AreaId::ShrewsburyStreet,0.f,-2.5f,0.7f,"tasting hall counter"},
+ {AreaId::ShrewsburyStreet,-3.6f,2.6f,0.35f,"patio table"},
+ {AreaId::ShrewsburyStreet,3.6f,2.6f,0.35f,"patio table"},
+ {AreaId::ElmPark,0.f,-2.5f,0.6f,"ramen kiosk"},
+ // WooBox cabinets (wooboxes.h) and heritage plaque posts
+ // (worcester_wave3_lore.h), drawn in native.cpp.
+ {AreaId::Market,5.2f,5.2f,0.3f,"WooBox cabinet"},
+ {AreaId::Canal,0.f,5.8f,0.05f,"WooBox cabinet"}, // radius capped by south arrival formation clearance
+ {AreaId::KelleySquare,-4.5f,5.2f,0.3f,"WooBox cabinet"},
+ {AreaId::WorcesterCommon,4.5f,5.2f,0.3f,"WooBox cabinet"},
+ {AreaId::PortlandStreet,4.2f,5.2f,0.3f,"WooBox cabinet"},
+ {AreaId::SouthbridgeStreet,-4.2f,5.2f,0.3f,"WooBox cabinet"},
+ {AreaId::NorwichStreet,4.2f,-5.2f,0.3f,"WooBox cabinet"},
+ {AreaId::QuinsigamondLake,-4.2f,5.2f,0.3f,"WooBox cabinet"},
+ {AreaId::ShrewsburyStreet,4.2f,-4.8f,0.3f,"WooBox cabinet"},
+ {AreaId::ElmPark,4.2f,4.8f,0.3f,"WooBox cabinet"},
+ {AreaId::ShrewsburyStreet,-4.2f,4.2f,0.16f,"heritage plaque post"},
+ {AreaId::ElmPark,-4.2f,4.2f,0.16f,"heritage plaque post"},
+ {AreaId::NorwichStreet,-4.2f,4.8f,0.16f,"heritage plaque post"},
+ {AreaId::WorcesterCommon,-4.5f,5.2f,0.16f,"heritage plaque post"},
+ {AreaId::KelleySquare,4.5f,4.8f,0.16f,"heritage plaque post"},
+ {AreaId::Canal,-4.5f,5.2f,0.16f,"heritage plaque post"},
+ {AreaId::PortlandStreet,-4.2f,5.2f,0.16f,"heritage plaque post"},
+ {AreaId::Canal,4.5f,5.2f,0.16f,"heritage plaque post"},
+ // Gate arch posts (drawGateArch in native.cpp, posts half 0.14 at
+ // +/-1.35 lateral from each gate centre), in the table so pathfinding
+ // and arrival-clearance checks see the same posts the player does.
+ {AreaId::Market,-6.00f,-1.35f,0.08f,"gate arch post"},
+ {AreaId::Market,-6.00f,1.35f,0.08f,"gate arch post"},
+ {AreaId::Market,6.00f,-1.35f,0.08f,"gate arch post"},
+ {AreaId::Market,6.00f,1.35f,0.08f,"gate arch post"},
+ {AreaId::Market,-1.35f,8.78f,0.08f,"gate arch post"},
+ {AreaId::Market,1.35f,8.78f,0.08f,"gate arch post"},
+ {AreaId::Canal,-6.00f,-1.35f,0.08f,"gate arch post"},
+ {AreaId::Canal,-6.00f,1.35f,0.08f,"gate arch post"},
+ {AreaId::Canal,6.00f,-1.35f,0.08f,"gate arch post"},
+ {AreaId::Canal,6.00f,1.35f,0.08f,"gate arch post"},
+ {AreaId::Canal,-1.35f,8.78f,0.08f,"gate arch post"},
+ {AreaId::Canal,1.35f,8.78f,0.08f,"gate arch post"},
+ {AreaId::KelleySquare,-6.00f,-1.35f,0.08f,"gate arch post"},
+ {AreaId::KelleySquare,-6.00f,1.35f,0.08f,"gate arch post"},
+ {AreaId::KelleySquare,6.00f,-1.35f,0.08f,"gate arch post"},
+ {AreaId::KelleySquare,6.00f,1.35f,0.08f,"gate arch post"},
+ {AreaId::KelleySquare,-1.35f,8.78f,0.08f,"gate arch post"},
+ {AreaId::KelleySquare,1.35f,8.78f,0.08f,"gate arch post"},
+ {AreaId::KelleySquare,-1.35f,-8.78f,0.08f,"gate arch post"},
+ {AreaId::KelleySquare,1.35f,-8.78f,0.08f,"gate arch post"},
+ {AreaId::WorcesterCommon,-6.00f,-1.35f,0.08f,"gate arch post"},
+ {AreaId::WorcesterCommon,-6.00f,1.35f,0.08f,"gate arch post"},
+ {AreaId::WorcesterCommon,6.00f,-1.35f,0.08f,"gate arch post"},
+ {AreaId::WorcesterCommon,6.00f,1.35f,0.08f,"gate arch post"},
+ {AreaId::WorcesterCommon,-1.35f,8.78f,0.08f,"gate arch post"},
+ {AreaId::WorcesterCommon,1.35f,8.78f,0.08f,"gate arch post"},
+ {AreaId::WorcesterCommon,-1.35f,-8.78f,0.08f,"gate arch post"},
+ {AreaId::WorcesterCommon,1.35f,-8.78f,0.08f,"gate arch post"},
+ {AreaId::PortlandStreet,-6.00f,-1.35f,0.08f,"gate arch post"},
+ {AreaId::PortlandStreet,-6.00f,1.35f,0.08f,"gate arch post"},
+ {AreaId::PortlandStreet,6.00f,-1.35f,0.08f,"gate arch post"},
+ {AreaId::PortlandStreet,6.00f,1.35f,0.08f,"gate arch post"},
+ {AreaId::PortlandStreet,-1.35f,8.78f,0.08f,"gate arch post"},
+ {AreaId::PortlandStreet,1.35f,8.78f,0.08f,"gate arch post"},
+ {AreaId::SouthbridgeStreet,-6.00f,-1.35f,0.08f,"gate arch post"},
+ {AreaId::SouthbridgeStreet,-6.00f,1.35f,0.08f,"gate arch post"},
+ {AreaId::SouthbridgeStreet,6.00f,-1.35f,0.08f,"gate arch post"},
+ {AreaId::SouthbridgeStreet,6.00f,1.35f,0.08f,"gate arch post"},
+ {AreaId::SouthbridgeStreet,-1.35f,-8.78f,0.08f,"gate arch post"},
+ {AreaId::SouthbridgeStreet,1.35f,-8.78f,0.08f,"gate arch post"},
+ {AreaId::NorwichStreet,-6.00f,-1.35f,0.08f,"gate arch post"},
+ {AreaId::NorwichStreet,-6.00f,1.35f,0.08f,"gate arch post"},
+ {AreaId::NorwichStreet,6.00f,-1.35f,0.08f,"gate arch post"},
+ {AreaId::NorwichStreet,6.00f,1.35f,0.08f,"gate arch post"},
+ {AreaId::NorwichStreet,-1.35f,-8.78f,0.08f,"gate arch post"},
+ {AreaId::NorwichStreet,1.35f,-8.78f,0.08f,"gate arch post"},
+ {AreaId::QuinsigamondLake,-6.00f,-1.35f,0.08f,"gate arch post"},
+ {AreaId::QuinsigamondLake,-6.00f,1.35f,0.08f,"gate arch post"},
+ {AreaId::QuinsigamondLake,6.00f,-1.35f,0.08f,"gate arch post"},
+ {AreaId::QuinsigamondLake,6.00f,1.35f,0.08f,"gate arch post"},
+ {AreaId::QuinsigamondLake,-1.35f,-8.78f,0.08f,"gate arch post"},
+ {AreaId::QuinsigamondLake,1.35f,-8.78f,0.08f,"gate arch post"},
+ {AreaId::ShrewsburyStreet,-6.00f,-1.35f,0.08f,"gate arch post"},
+ {AreaId::ShrewsburyStreet,-6.00f,1.35f,0.08f,"gate arch post"},
+ {AreaId::ShrewsburyStreet,-1.35f,-8.78f,0.08f,"gate arch post"},
+ {AreaId::ShrewsburyStreet,1.35f,-8.78f,0.08f,"gate arch post"},
+ {AreaId::ElmPark,6.00f,-1.35f,0.08f,"gate arch post"},
+ {AreaId::ElmPark,6.00f,1.35f,0.08f,"gate arch post"},
+ {AreaId::ElmPark,-1.35f,8.78f,0.08f,"gate arch post"},
+ {AreaId::ElmPark,1.35f,8.78f,0.08f,"gate arch post"},
+ // PR #57 host-audit additions not already imposed above:
  {AreaId::Canal,-3.0f,2.2f,0.45f,"Copper Spoon table"},
  {AreaId::KelleySquare,-4.25f,0.9f,0.25f,"Kelley planter"},
  {AreaId::KelleySquare,-4.25f,-0.5f,0.25f,"Kelley planter"},
@@ -407,121 +515,16 @@ inline constexpr std::array<PropCollider,172> kPropColliders{{
  {AreaId::KelleySquare,4.25f,0.5f,0.25f,"Kelley planter"},
  {AreaId::KelleySquare,1.3f,0.7f,0.25f,"Kelley planter"},
  {AreaId::KelleySquare,1.3f,-1.1f,0.25f,"Kelley planter"},
- {AreaId::WorcesterCommon,-2.f,-2.f,0.18f,"Common pedestal"},
- {AreaId::WorcesterCommon,2.f,1.f,0.18f,"Common pedestal"},
- {AreaId::WorcesterCommon,-2.f,2.f,0.18f,"Common pedestal"},
- {AreaId::WorcesterCommon,-4.3f,0.f,0.4f,"Bancroft miniature"},
  {AreaId::WorcesterCommon,-3.6f,0.f,0.3f,"Common wall"},
  {AreaId::WorcesterCommon,-0.3f,-3.5f,0.20f,"snowfield block"},
  {AreaId::WorcesterCommon,0.3f,-3.5f,0.20f,"snowfield block"},
- {AreaId::PortlandStreet,3.5f,-2.5f,0.18f,"Union Station canopy post"},
- {AreaId::NorwichStreet,-2.2f,-1.8f,0.18f,"Norwich lamp post"},
- {AreaId::NorwichStreet,2.4f,1.4f,0.18f,"Norwich lamp post"},
- {AreaId::NorwichStreet,5.4f,3.5f,0.25f,"Norwich film sign"},
  {AreaId::QuinsigamondLake,2.0f,1.4f,0.45f,"Lake dock"},
  {AreaId::QuinsigamondLake,-4.2f,8.6f,0.55f,"Lake shoreline rocks"},
  {AreaId::QuinsigamondLake,-3.1f,8.8f,0.55f,"Lake shoreline rocks"},
- {AreaId::ShrewsburyStreet,-1.2f,-2.5f,0.25f,"tasting hall counter"},
- {AreaId::ShrewsburyStreet,0.0f,-2.5f,0.25f,"tasting hall counter"},
- {AreaId::ShrewsburyStreet,1.2f,-2.5f,0.25f,"tasting hall counter"},
- {AreaId::ShrewsburyStreet,-3.6f,2.6f,0.35f,"patio table"},
- {AreaId::ShrewsburyStreet,3.6f,2.6f,0.35f,"patio table"},
- {AreaId::ElmPark,0.0f,-2.5f,0.6f,"Elm Park ramen kiosk"},
  {AreaId::QuinsigamondLake,3.2f,4.2f,0.45f,"brine shack counter"},
  {AreaId::ElmPark,0.f,-3.5f,0.45f,"snowfield kiosk counter"},
  {AreaId::WorcesterCommon,-4.f,9.98f,0.45f,"bell tower counter"},
  {AreaId::Market,-5.f,-2.f,0.45f,"Golden rematch counter"},
- {AreaId::TechnocopiaLobby,0.0f,-2.6f,0.45f,"reception desk"},
- {AreaId::TechnocopiaLobby,-3.f,2.5f,0.18f,"lobby column"},
- {AreaId::TechnocopiaLobby,3.f,2.5f,0.18f,"lobby column"},
- {AreaId::TechnocopiaLobby,6.6f,0.f,0.85f,"elevator housing"},
- {AreaId::TechnocopiaLobby,-4.f,2.8f,0.18f,"lobby crate"},
- {AreaId::TechnocopiaLobby,4.f,2.8f,0.22f,"lobby crates"},
- {AreaId::TechnocopiaLobby,-2.f,2.8f,0.18f,"lobby sign boards"},
- {AreaId::TechnocopiaLobby,2.f,2.2f,0.18f,"lobby table"},
- {AreaId::TechnocopiaResearch,-6.0f,-3.f,0.45f,"research bench"},
- {AreaId::TechnocopiaResearch,-3.0f,-3.f,0.45f,"research bench"},
- {AreaId::TechnocopiaResearch,0.0f,-3.f,0.45f,"research bench"},
- {AreaId::TechnocopiaResearch,3.0f,-3.f,0.45f,"research bench"},
- {AreaId::TechnocopiaResearch,6.0f,-3.f,0.45f,"research bench"},
- {AreaId::TechnocopiaResearch,-6.8f,2.f,0.18f,"research column"},
- {AreaId::TechnocopiaResearch,-5.5f,2.8f,0.18f,"research column"},
- {AreaId::TechnocopiaResearch,0.f,2.8f,0.18f,"research column"},
- {AreaId::TechnocopiaResearch,5.5f,2.8f,0.18f,"research column"},
- {AreaId::TechnocopiaResearch,6.8f,2.f,0.18f,"research column"},
- {AreaId::TechnocopiaResearch,6.6f,0.f,0.85f,"elevator housing"},
- {AreaId::Market,-6.f,-1.35f,0.10f,"gate arch post"},
- {AreaId::Market,-6.f,1.35f,0.10f,"gate arch post"},
- {AreaId::Market,6.f,-1.35f,0.10f,"gate arch post"},
- {AreaId::Market,6.f,1.35f,0.10f,"gate arch post"},
- {AreaId::Market,-1.35f,8.78f,0.10f,"gate arch post"},
- {AreaId::Market,1.35f,8.78f,0.10f,"gate arch post"},
- {AreaId::Market,-1.35f,8.35f,0.15f,"street sign post"},
- {AreaId::Canal,-6.f,-1.35f,0.10f,"gate arch post"},
- {AreaId::Canal,-6.f,1.35f,0.10f,"gate arch post"},
- {AreaId::Canal,6.f,-1.35f,0.10f,"gate arch post"},
- {AreaId::Canal,6.f,1.35f,0.10f,"gate arch post"},
- {AreaId::Canal,-1.35f,8.78f,0.10f,"gate arch post"},
- {AreaId::Canal,1.35f,8.78f,0.10f,"gate arch post"},
- {AreaId::Canal,-1.35f,8.35f,0.15f,"street sign post"},
- {AreaId::KelleySquare,-6.f,-1.35f,0.10f,"gate arch post"},
- {AreaId::KelleySquare,-6.f,1.35f,0.10f,"gate arch post"},
- {AreaId::KelleySquare,6.f,-1.35f,0.10f,"gate arch post"},
- {AreaId::KelleySquare,6.f,1.35f,0.10f,"gate arch post"},
- {AreaId::KelleySquare,-1.35f,8.78f,0.10f,"gate arch post"},
- {AreaId::KelleySquare,1.35f,8.78f,0.10f,"gate arch post"},
- {AreaId::KelleySquare,-1.35f,8.35f,0.15f,"street sign post"},
- {AreaId::KelleySquare,-1.35f,-8.78f,0.10f,"gate arch post"},
- {AreaId::KelleySquare,1.35f,-8.78f,0.10f,"gate arch post"},
- {AreaId::KelleySquare,1.35f,-8.35f,0.15f,"street sign post"},
- {AreaId::WorcesterCommon,-6.f,-1.35f,0.10f,"gate arch post"},
- {AreaId::WorcesterCommon,-6.f,1.35f,0.10f,"gate arch post"},
- {AreaId::WorcesterCommon,6.f,-1.35f,0.10f,"gate arch post"},
- {AreaId::WorcesterCommon,6.f,1.35f,0.10f,"gate arch post"},
- {AreaId::WorcesterCommon,-1.35f,8.78f,0.10f,"gate arch post"},
- {AreaId::WorcesterCommon,1.35f,8.78f,0.10f,"gate arch post"},
- {AreaId::WorcesterCommon,-1.35f,8.35f,0.15f,"street sign post"},
- {AreaId::WorcesterCommon,-1.35f,-8.78f,0.10f,"gate arch post"},
- {AreaId::WorcesterCommon,1.35f,-8.78f,0.10f,"gate arch post"},
- {AreaId::WorcesterCommon,1.35f,-8.35f,0.15f,"street sign post"},
- {AreaId::PortlandStreet,-6.f,-1.35f,0.10f,"gate arch post"},
- {AreaId::PortlandStreet,-6.f,1.35f,0.10f,"gate arch post"},
- {AreaId::PortlandStreet,6.f,-1.35f,0.10f,"gate arch post"},
- {AreaId::PortlandStreet,6.f,1.35f,0.10f,"gate arch post"},
- {AreaId::PortlandStreet,-1.35f,8.78f,0.10f,"gate arch post"},
- {AreaId::PortlandStreet,1.35f,8.78f,0.10f,"gate arch post"},
- {AreaId::PortlandStreet,-1.35f,8.35f,0.15f,"street sign post"},
- {AreaId::SouthbridgeStreet,-6.f,-1.35f,0.10f,"gate arch post"},
- {AreaId::SouthbridgeStreet,-6.f,1.35f,0.10f,"gate arch post"},
- {AreaId::SouthbridgeStreet,6.f,-1.35f,0.10f,"gate arch post"},
- {AreaId::SouthbridgeStreet,6.f,1.35f,0.10f,"gate arch post"},
- {AreaId::SouthbridgeStreet,-1.35f,-8.78f,0.10f,"gate arch post"},
- {AreaId::SouthbridgeStreet,1.35f,-8.78f,0.10f,"gate arch post"},
- {AreaId::SouthbridgeStreet,1.35f,-8.35f,0.15f,"street sign post"},
- {AreaId::NorwichStreet,-6.f,-1.35f,0.10f,"gate arch post"},
- {AreaId::NorwichStreet,-6.f,1.35f,0.10f,"gate arch post"},
- {AreaId::NorwichStreet,6.f,-1.35f,0.10f,"gate arch post"},
- {AreaId::NorwichStreet,6.f,1.35f,0.10f,"gate arch post"},
- {AreaId::NorwichStreet,-1.35f,-8.78f,0.10f,"gate arch post"},
- {AreaId::NorwichStreet,1.35f,-8.78f,0.10f,"gate arch post"},
- {AreaId::NorwichStreet,1.35f,-8.35f,0.15f,"street sign post"},
- {AreaId::QuinsigamondLake,-6.f,-1.35f,0.10f,"gate arch post"},
- {AreaId::QuinsigamondLake,-6.f,1.35f,0.10f,"gate arch post"},
- {AreaId::QuinsigamondLake,6.f,-1.35f,0.10f,"gate arch post"},
- {AreaId::QuinsigamondLake,6.f,1.35f,0.10f,"gate arch post"},
- {AreaId::QuinsigamondLake,-1.35f,-8.78f,0.10f,"gate arch post"},
- {AreaId::QuinsigamondLake,1.35f,-8.78f,0.10f,"gate arch post"},
- {AreaId::QuinsigamondLake,1.35f,-8.35f,0.15f,"street sign post"},
- {AreaId::ShrewsburyStreet,-6.f,-1.35f,0.10f,"gate arch post"},
- {AreaId::ShrewsburyStreet,-6.f,1.35f,0.10f,"gate arch post"},
- {AreaId::ShrewsburyStreet,-1.35f,-8.78f,0.10f,"gate arch post"},
- {AreaId::ShrewsburyStreet,1.35f,-8.78f,0.10f,"gate arch post"},
- {AreaId::ShrewsburyStreet,1.35f,-8.35f,0.15f,"street sign post"},
- {AreaId::ElmPark,6.f,-1.35f,0.10f,"gate arch post"},
- {AreaId::ElmPark,6.f,1.35f,0.10f,"gate arch post"},
- {AreaId::ElmPark,-1.35f,8.78f,0.10f,"gate arch post"},
- {AreaId::ElmPark,1.35f,8.78f,0.10f,"gate arch post"},
- {AreaId::ElmPark,-1.35f,8.35f,0.15f,"street sign post"},
 }};
 // Push a walker out of every solid prop in the area. Returns true if
 // any push happened. A walker exactly at a prop centre is pushed
@@ -529,17 +532,16 @@ inline constexpr std::array<PropCollider,172> kPropColliders{{
 // (moveX,moveZ) is the walker's attempted movement this tick; zero means
 // a pure push-out (after separation) with no slide assist.
 inline bool resolvePropCollision(AreaId area,float& x,float& z,unsigned walker=0,float moveX=0.f,float moveZ=0.f) {
- bool pushed=false; int contacts=0; float contactX=0.f,contactZ=0.f;
- for(const auto& c:kPropColliders) {
-  if(c.area!=area) continue;
-  const float rr=c.r+0.32f;
-  float dx=x-c.x,dz=z-c.z;
+ bool pushed=false; int pushCount=0; int contacts=0; float contactX=0.f,contactZ=0.f;
+ auto resolveOne=[&](float cx,float cz,float r) {
+  const float rr=r+0.32f;
+  float dx=x-cx,dz=z-cz;
   const float d2=dx*dx+dz*dz;
-  if(d2<=(rr+0.15f)*(rr+0.15f)) { contacts++; contactX+=c.x; contactZ+=c.z; }
-  if(d2>rr*rr+0.000001f) continue; // touching counts: the slide assist needs the contact
+  if(d2<=(rr+0.15f)*(rr+0.15f)) { contacts++; contactX+=cx; contactZ+=cz; }
+  if(d2>rr*rr+0.000001f) return; // touching counts: the slide assist needs the contact
   if(d2<0.0001f) { dx=0.f; dz=1.f; }
   const float d=std::sqrt(dx*dx+dz*dz);
-  x=c.x+dx/d*rr; z=c.z+dz/d*rr; pushed=true;
+  x=cx+dx/d*rr; z=cz+dz/d*rr; pushed=true; ++pushCount;
   // Slide assist: a walker pressing dead-centre into a prop has no
   // tangential movement component and would stick forever (the
   // fountain sits on the Common's east-west path). Only a head-on push
@@ -556,15 +558,37 @@ inline bool resolvePropCollision(AreaId area,float& x,float& z,unsigned walker=0
    const float into=-(moveX*nxn+moveZ*nzn);      // movement into the prop
    const float tang=moveX*txn+moveZ*tzn;         // movement along its edge
    if(into>0.f && std::abs(tang)<0.3f*mv) {
-    float side=std::abs(tang)>1e-4f*mv?(tang>0.f?1.f:-1.f):((walker%2==0)?1.f:-1.f);
+    // Near-apex approaches have a tiny tangential component whose sign
+    // flips tick to tick; treating it as head-on (slot parity) keeps
+    // the nudge on one side until the walker is around the prop
+    // (Common south gate geometry hall pin, 2026-12-09).
+    float side=std::abs(tang)>0.05f*mv?(tang>0.f?1.f:-1.f):((walker%2==0)?1.f:-1.f);
     // A prop too close to the walk bound (x +/-7, z +/-9.28) to pass on
     // that side: always go round by the open side, toward the centre.
-    const bool nearWall=kWalkBoundX-std::abs(c.x)<rr+0.64f || kWalkBoundZ-std::abs(c.z)<rr+0.64f;
-    if(nearWall && side*(txn*-c.x+tzn*-c.z)<0.f) side=-side;
+    const bool nearWall=kWalkBoundX-std::abs(cx)<rr+0.64f || kWalkBoundZ-std::abs(cz)<rr+0.64f;
+    if(nearWall && side*(txn*-cx+tzn*-cz)<0.f) side=-side;
     x+=0.03f*side*txn; z+=0.03f*side*tzn;
    }
   }
+ };
+ for(const auto& c:kPropColliders) if(c.area==area) resolveOne(c.x,c.z,c.r);
+ // Two-disc pocket: a walker pressed into the concave side of two
+ // overlapping discs (a bench or counter built from two discs, or two
+ // neighbouring props) is pushed back to the same point by both and
+ // pins. Nudge perpendicular to the attempted movement, side by slot
+ // parity, so the party splits around the pocket (research bench
+ // sweep, 2026-12-09).
+ if(pushCount>=2) {
+  const float mv=std::sqrt(moveX*moveX+moveZ*moveZ);
+  if(mv>1e-6f) {
+   const float side=(walker%2==0)?1.f:-1.f;
+   x+=0.03f*side*(-moveZ/mv); z+=0.03f*side*(moveX/mv);
+  }
  }
+ // Street-sign posts stay decorative: at (1.35,-8.35)/(-1.35,8.35)
+ // they sit 0.43 from a gate arch post, and the two discs form a
+ // concave pocket that pins a walker heading past (geometry hall
+ // sweep, 2026-12-09). Thin posts are brushed past, not imposed.
  // Wedge escape (host audit 2026-12-09): pressing into the pocket
  // between two overlapping colliders (multi-circle counters, a boss
  // counter beside a gate post) is a local minimum: each push-out
@@ -1259,6 +1283,11 @@ struct DistrictWorld {
   // z; cross-street arrivals spread along x.
   const auto& arrived=kAreas[index];
   walkers=arrivalFormation(side,arrived);
+  // Every successful crossing reports itself (2026-12-09): the Session
+  // walk-through and ambush paths call travel() directly and read
+  // crossedGate for the autosave trigger, but only step()'s Confirm
+  // path used to set it, so walking through an open gate never saved.
+  crossedGate=true;
   // Host audit 2026-12-09: with the full prop collision table, some
   // formation slots land inside a solid prop (Kelley planters, the
   // Common wall and pedestals, the Canal WooBox, the Lake dock).

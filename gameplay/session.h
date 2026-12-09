@@ -884,8 +884,10 @@ struct Session {
  // stays silent unless NO route avoids the hop at all, even through
  // unvisited ground: then the guard is the only way in and the line
  // says so. A route that exists only through unvisited ground is
- // neither named nor denied. Like the guarded forms, the clause
- // carries no trailing period: the caller appends ".".
+ // neither named nor denied. The clause opens its own sentence (". Or
+ // take...", 2026-12-09: the old bare " Or" ran into the guarded line
+ // as "take the east gate Or take the long way"). Like the guarded
+ // forms, it carries no trailing period: the caller appends ".".
  std::string alternativeRouteClause(AreaId target,const ObjectiveRoute& route) const {
   if(route.path.size()<2) return "";
   const unsigned known=world.visited|(1u<<static_cast<unsigned>(target));
@@ -903,13 +905,15 @@ struct Session {
    const std::string guardSentence=bossProgress.bosses[static_cast<std::size_t>(altGuard)].discovered
     ?"The "+bossShortName(altGuard)+" guards the "+std::string(gateSideWord(side2))+" gate in "+areaShortName(alt.path[hop])
     :"A boss guards the "+std::string(gateSideWord(side2))+" gate in "+areaShortName(alt.path[hop]);
-   return " Or take the long way: "+via+". "+guardSentence;
+   return ". Or take the long way: "+via+". "+guardSentence;
   }
   const auto anyAlt=objectiveRoute(world.area,target,bossProgress,(1u<<static_cast<unsigned>(AreaId::Count))-1u,route.path[1]);
-  if(anyAlt.path.size()<2) return " There is no other way in";
+  if(anyAlt.path.size()<2) return ". There is no other way in";
   return "";
  }
- std::string firstGateDirection(AreaId target) const {
+ // withArrivalWarning=false gives the bare direction for a caller that
+ // continues the sentence itself (Geno's quoted errand line).
+ std::string firstGateDirection(AreaId target,bool withArrivalWarning=true) const {
   if(target==AreaId::Count || target==world.area) return "";
   const auto route=objectiveRoute(world.area,target,bossProgress);
   if(route.path.size()<2) return "";
@@ -931,9 +935,11 @@ struct Session {
   // north into the Chalk Comb's Common), waiting just inside. The
   // warning rides every form when the guarded district is the
   // destination itself (a through-route hop does not warn); callers
-  // append "."
-  // exactly as before.
-  const std::string arrivalWarn=(route.path.size()==2 && route.firstArrivalGuard!=BossId::Count)?" A boss waits just inside. Press Square to return to the Market if you need to leave":"";
+  // append "." exactly as before. The warning is its own sentence
+  // (2026-12-09: the bare join read "Take the east gate A boss waits
+  // just inside" on the first seal's objective line) and follows the
+  // direct-route instruction it is about, before any long-way clause.
+  const std::string arrivalWarn=(withArrivalWarning && route.path.size()==2 && route.firstArrivalGuard!=BossId::Count)?". A boss waits just inside. Press Square to return to the Market if you need to leave":"";
   const auto guard=livingGateGuard(world.area,side,bossProgress);
   if(guard==BossId::Count) return "Take the "+sideWord+" gate"+(via.empty()?"":" via "+via)+arrivalWarn;
   const std::string here=areaShortName(world.area);
@@ -942,7 +948,7 @@ struct Session {
    line="Defeat the "+bossShortName(guard)+", guarding the "+sideWord+" gate here in "+here+", then "+take;
   else
    line="A boss guards the "+sideWord+" gate here in "+here+". Defeat it first, then "+take;
-  return line+alternativeRouteClause(target,route)+arrivalWarn;
+  return line+arrivalWarn+alternativeRouteClause(target,route);
  }
  // Scooter objective pointer (Boss 2026-12-08): while any present
  // player rides, the guide names the cardinal direction of the first
@@ -1237,7 +1243,7 @@ struct Session {
     // hides shop and bowl until discovery).
     if(sealKnown) {
      const auto& shop=bossShopSpec(o.seal);
-     return std::string("Next: ")+name+" holds a seal at the "+seal.venue+", here "+areaPhrase+". "+sealsText+"Step inside "+shop.shopName+" and press Confirm twice to order the "+shop.signatureBowl+".";
+     return std::string("Next: ")+name+" holds a seal at the "+seal.venue+", here "+areaPhrase+". "+sealsText+"Walk to the "+seal.venue+", step inside "+shop.shopName+", and press Confirm twice to order the "+shop.signatureBowl+".";
     }
     return std::string("Next: ")+name+" waits at the "+seal.venue+", here "+areaPhrase+". "+sealsText+"Walk to the "+seal.venue+", step inside its ramen shop, and press Confirm twice to order.";
    }
@@ -4490,6 +4496,7 @@ struct Session {
   if(!world.exploring || world.area==AreaId::Market || missInterior.ordering || bettysInterior.active) return false; // Technocopia interiors included: Collect always recovers (playtest 2026-12-08)
   if(meal.counterOpen || progress.shopOpen || builder.open || fortuneBlocking() || !counterAllowed() || regional.has_value() || story.active || cat.menuOpen || customer.open || cooking.open || challenge.open || festival.open() || winter.modalActive() || chats.active()) return false;
   if(!world.retreatToMarket(presence)) return false;
+  progress.changed(); // the Android autosave trigger: the party's district changed (no new save record)
   missInterior.endBeat(); // the retreat interrupts the tour beat
   retreatNeedsCollectRelease=true;
   ambientText=partyView(presence).solo()?"You return to the Worcester Public Market.":"The party returns to the Worcester Public Market.";
@@ -6282,7 +6289,7 @@ struct Session {
      if(near==NpcId::Geno && recoveryObjectiveActive()) {
       std::string genoLine;
       if(missInterior.sequenceComplete) genoLine="\"The errand is done. Eat, strengthen your bowl, then challenge the chicken again.\"";
-      else { const auto genoDir=firstGateDirection(AreaId::SouthbridgeStreet); genoLine="\"The errand first. "+(genoDir.empty()?std::string("Head to Southbridge Street"):genoDir+" toward Southbridge Street")+", and finish the Miss Ramen tour.\""; }
+      else { const auto genoDir=firstGateDirection(AreaId::SouthbridgeStreet,false); genoLine="\"The errand first. "+(genoDir.empty()?std::string("Head to Southbridge Street"):genoDir+" toward Southbridge Street")+", and finish the Miss Ramen tour.\""; }
       ambientText=displayName+": "+genoLine; ambientTextTicks=240; world.requireRelease(); return;
      }
      const char* baseLine=npcs.talk(near);

@@ -43,7 +43,10 @@ int main(){
  require(covered(AreaId::WorcesterCommon,2.f,1.f),"Common pedestal E collides");
  require(covered(AreaId::WorcesterCommon,-2.f,2.f),"Common pedestal NW collides");
  require(covered(AreaId::WorcesterCommon,-3.6f,0.f),"Common wall collides");
- require(covered(AreaId::WorcesterCommon,-4.f,0.f),"Bancroft miniature collides");
+ // Union with PR #56 (2026-12-09): the Bancroft miniature stays a flat
+ // examine marker; a collider there pushes the examiner south into the
+ // Truffle Tyrant disc (PR #56 proof). The Common wall beside it collides.
+ require(!covered(AreaId::WorcesterCommon,-4.f,0.f),"Bancroft miniature exempt per PR #56");
  // Kelley peanut islands are low step-up medians the arrival
  // formation stands on; the planters on them collide (below).
  require(covered(AreaId::KelleySquare,-4.25f,0.9f)&&covered(AreaId::KelleySquare,1.3f,-1.1f),"Kelley planters collide");
@@ -77,9 +80,11 @@ int main(){
   if(def.east!=AreaId::Count) require(covered(area,def.eastGateX,-1.35f)&&covered(area,def.eastGateX,1.35f),"east gate posts collide");
   if(def.south!=AreaId::Count) require(covered(area,-1.35f,def.southGateZ)&&covered(area,1.35f,def.southGateZ),"south gate posts collide");
   if(def.north!=AreaId::Count) require(covered(area,-1.35f,def.northGateZ)&&covered(area,1.35f,def.northGateZ),"north gate posts collide");
-  // Cross-street sign posts drawn beside north/south gates collide.
-  if(def.north!=AreaId::Count) require(covered(area,1.35f,-8.35f),"north sign post collides");
-  if(def.south!=AreaId::Count) require(covered(area,-1.35f,8.35f),"south sign post collides");
+  // Union with PR #56 (2026-12-09): street-sign posts stay decorative;
+  // 0.43 from a gate arch post, the two discs form a pin pocket (PR #56
+  // geometry hall sweep). Thin posts are brushed past, not imposed.
+  if(def.north!=AreaId::Count) require(!covered(area,1.35f,-8.35f),"north sign post exempt per PR #56");
+  if(def.south!=AreaId::Count) require(!covered(area,-1.35f,8.35f),"south sign post exempt per PR #56");
  }
  // Reachability survives: BFS over the real collider model reaches
  // every gate disc, site, and boss trigger in every area.

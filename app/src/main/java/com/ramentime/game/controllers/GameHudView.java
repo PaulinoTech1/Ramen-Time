@@ -25,8 +25,15 @@ final class GameHudView extends LinearLayout {
  void navigationControls(boolean map,boolean journal,boolean pickableQuest,boolean mapQuest) {
   navigationBar.setVisibility(map?VISIBLE:GONE);
   journalBar.setVisibility(journal?VISIBLE:GONE);
-  journalBar.getChildAt(3).setEnabled(mapQuest);
-  journalBar.getChildAt(1).setEnabled(pickableQuest);
+  enable(journalBar.getChildAt(3),mapQuest);
+  enable(journalBar.getChildAt(1),pickableQuest);
+ }
+ // A tinted glass button keeps its look when disabled, so a disabled
+ // journal action read as a broken button (emulator touch pass
+ // 2026-12-09: Show on map on the campaign errand). Dim it as well.
+ private static void enable(View button,boolean enabled) {
+  button.setEnabled(enabled);
+  button.setAlpha(enabled?1f:0.4f);
  }
  void menuControls(boolean shown,boolean back,String actor) { menuBar.setVisibility(shown?VISIBLE:GONE); if(!menuActor.getText().toString().equals(actor))menuActor.setText(actor); menuActor.setVisibility(shown?VISIBLE:GONE); menuBack.setVisibility(back?VISIBLE:GONE); }
  private final ProgressBar bossBar;
