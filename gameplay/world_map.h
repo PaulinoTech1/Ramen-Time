@@ -417,6 +417,72 @@ inline ObjectiveRoute objectiveRoute(AreaId from,AreaId to,const BossProgress& p
 // are additive: boss lines render exactly as before, and a null
 // marker list renders the map byte-identical to the no-marker form.
 struct MapQuestMarker { AreaId area; std::string line; };
+// Schematic geometry (map legibility batch, 2026-12-09): the 3D map
+// schematic's layout and marker shapes live here, host-tested, so the
+// native draw cannot drift from the text map and no marker meaning
+// rides on hue alone. One order for both surfaces: the outdoor chain
+// west to east, then the Technocopia interiors under Portland Street.
+inline constexpr std::array<AreaId,12> kMapOrder{{AreaId::ElmPark,AreaId::NorwichStreet,AreaId::WorcesterCommon,AreaId::PortlandStreet,AreaId::Market,AreaId::Canal,AreaId::KelleySquare,AreaId::SouthbridgeStreet,AreaId::QuinsigamondLake,AreaId::ShrewsburyStreet,AreaId::TechnocopiaLobby,AreaId::TechnocopiaResearch}};
+struct MapSchematicPos { float x; float z; };
+inline MapSchematicPos mapSchematicPos(AreaId id) {
+ for(int i=0;i<12;i++) if(kMapOrder[static_cast<std::size_t>(i)]==id) {
+  if(id==AreaId::TechnocopiaLobby) return {-7.2f+1.6f*3.f,1.35f}; // Portland Street's x (chain index 3), computed identically so the spur aligns exactly
+  if(id==AreaId::TechnocopiaResearch) return {-7.2f+1.6f*3.f,3.1f};
+  return {-7.2f+1.6f*static_cast<float>(i),-1.2f};
+ }
+ return {0.f,0.f};
+}
+// A marker box relative to its district block centre (dx/dz offsets,
+// absolute y, half-extents, matching the native box() convention).
+struct MapMarkerBox { float dx; float y; float dz; float halfX; float halfY; float halfZ; };
+// District block: unvisited is short, visited taller, current
+// tallest, so state reads by height with colour redundant.
+inline MapMarkerBox mapAreaBlock(bool visited,bool current) {
+ if(current) return {0.f,0.5f,0.f,0.68f,0.45f,0.72f};
+ if(visited) return {0.f,0.25f,0.f,0.68f,0.45f,0.72f};
+ return {0.f,0.22f,0.f,0.68f,0.22f,0.72f};
+}
+// The player is a cube floating clear above the current block; the
+// destination is a flat frame wider than the block, a rim around its
+// base. The two never intersect, even at the current district.
+inline MapMarkerBox mapPlayerMarker() { return {0.f,1.25f,0.f,0.28f,0.28f,0.28f}; }
+inline MapMarkerBox mapDestinationMarker() { return {0.f,0.06f,0.f,0.86f,0.06f,0.90f}; }
+// Boss markers along the block's front edge, one slot per discovered
+// boss in the district (slot/count over discovered bosses only, so
+// an undiscovered boss leaves no gap that would leak its existence).
+// A challenge is a tall spike, a beaten boss a flat slab: shape and
+// height carry it, never red versus green alone. At most four
+// bosses share a district (Worcester Common), and four slots fit.
+inline MapMarkerBox mapBossMarker(int slot,int count,bool defeated,bool current) {
+ const float top=current?0.95f:0.70f;
+ const float dx=(static_cast<float>(slot)-static_cast<float>(count-1)/2.f)*0.34f;
+ if(defeated) return {dx,top+0.08f,0.52f,0.15f,0.08f,0.15f};
+ return {dx,top+0.34f,0.52f,0.13f,0.34f,0.13f};
+}
+// A discovered historical site is a post at the block's back-left
+// corner, clear of the boss row on the front edge.
+inline MapMarkerBox mapHistoricalMarker(bool current) {
+ const float top=current?0.95f:0.70f;
+ return {-0.48f,top+0.30f,-0.48f,0.10f,0.30f,0.10f};
+}
+// Cross-street links for the schematic: the six north/south joins,
+// each once, drawn only when both ends are visited, the text map's
+// rule, so the schematic never reveals a shortcut to an unvisited
+// district. The native draw renders them dotted, distinct from the
+// solid chain rail by pattern.
+struct MapCrossLink { AreaId a; AreaId b; };
+inline std::vector<MapCrossLink> mapCrossStreetLinks(unsigned visited) {
+ std::vector<MapCrossLink> links;
+ for(int i=0;i<kWorldAreas;i++) {
+  const auto id=static_cast<AreaId>(i);
+  const auto south=kAreas[static_cast<std::size_t>(i)].south;
+  if(south==AreaId::Count) continue;
+  if((visited&(1u<<static_cast<unsigned>(id)))==0) continue;
+  if((visited&(1u<<static_cast<unsigned>(south)))==0) continue;
+  links.push_back({id,south});
+ }
+ return links;
+}
 // The text map (M12): the areas west-to-east, the player's current area,
 // the boss markers per area (a boss shows as its name once discovered,
 // as "???" before, and as "beaten" once defeated), and the route to the
@@ -438,9 +504,9 @@ inline std::string mapText(const DistrictWorld& world,const BossProgress& progre
  out+="Seals: "+std::to_string(sealCount(progress))+"/"+std::to_string(kSealCount);
  if(!allSealsCollected(progress)) out+=". Defeat the seal holders to open the final Golden Chicken rematch";
  out+=".\n";
- // The outdoor chain west to east, then the Technocopia interiors.
- static constexpr AreaId order[12]={AreaId::ElmPark,AreaId::NorwichStreet,AreaId::WorcesterCommon,AreaId::PortlandStreet,AreaId::Market,AreaId::Canal,AreaId::KelleySquare,AreaId::SouthbridgeStreet,AreaId::QuinsigamondLake,AreaId::ShrewsburyStreet,AreaId::TechnocopiaLobby,AreaId::TechnocopiaResearch};
- for(const auto id:order) {
+ // The outdoor chain west to east, then the Technocopia interiors:
+ // kMapOrder, shared with the schematic so the surfaces cannot drift.
+ for(const auto id:kMapOrder) {
   const auto& def=kAreas[static_cast<std::size_t>(id)];
   const bool visited=(world.visited&(1u<<static_cast<unsigned>(id)))!=0;
   const bool current=world.area==id;
@@ -462,6 +528,13 @@ inline std::string mapText(const DistrictWorld& world,const BossProgress& progre
  }
  if(progress.susanoDiscovered) out+="    The Susano Chicken (hidden arena; discovered)\n";
  if(hist!=nullptr) out+=historicalMapText(*hist,world);
+ // A destination at the current district is stated, not silent:
+ // cycling the destination onto the district the party stands in
+ // (or the objective default resolving here) otherwise changed
+ // nothing in the text. The current district is visited by
+ // definition, so naming it leaks nothing.
+ if(destination!=AreaId::Count && destination==world.area)
+  out+="Destination: "+areaShortName(destination)+" (you are here).\n";
  if(destination!=AreaId::Count && destination!=world.area) {
   const auto route=objectiveRoute(world.area,destination,progress,world.visited);
   if(!route.path.empty()) {
