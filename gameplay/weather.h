@@ -77,7 +77,7 @@ inline bool validWeather(const Weather& w) {
 }
 inline std::string weatherText(const Weather& w) {
  constexpr const char* names[]={"CLEAR","RAIN GATHERING","RAIN","RAIN EASING"};
- return std::string("WORCESTER WEATHER: ")+names[static_cast<int>(w.phase)]+" | Rain "+std::to_string(w.intensity()/10)+"% | Exposed floor wetness "+std::to_string(w.wetness/10)+"% (cosmetic; no traction/combat change)";
+ return std::string("WORCESTER WEATHER: ")+names[static_cast<int>(w.phase)]+" | Rain "+std::to_string(w.intensity()/10)+"% | Ground wetness "+std::to_string(w.wetness/10)+"% (cosmetic; no traction/combat change)";
 }
 inline std::string saveWeather(const Weather& w) {
  const auto payload=std::to_string(static_cast<int>(w.phase))+" "+std::to_string(w.phaseTicks)+" "+std::to_string(w.wetness)+" "+std::to_string(w.particleTick);

@@ -41,6 +41,24 @@ inline constexpr std::array<SouthbridgeNpcDef,4> kSouthbridgeNpcDefs{{
   {"\"One bowl. That's the whole menu. That's the whole point.\"","\"SAVING THE WORLD ONE BOWL AT A TIME. You read the sign, right?\"","\"People come here to stop choosing. One bowl, no decisions.\"","\"I tried the ramen places. Too many choices. I came back.\""}},
 }};
 inline const SouthbridgeNpcDef& southbridgeNpcDef(SouthbridgeNpcId id) { return kSouthbridgeNpcDefs[static_cast<std::size_t>(id)]; }
+// Schedule legibility (weather/time refinement 2026-12-09): same away
+// line contract as the main roster, so a local's empty spot names the
+// hour they return.
+inline bool southbridgeNpcPresentAtHour(const SouthbridgeNpcDef& def,int hour) { return hour>=def.startHour && hour<def.endHour; }
+inline std::string southbridgeNpcAwayLine(const SouthbridgeNpcDef& def) {
+ const auto pad=[](int v) { return (v<10?"0":"")+std::to_string(v); };
+ return std::string(def.name)+" is away. Back at "+pad(def.startHour)+":00.";
+}
+inline SouthbridgeNpcId nearestAbsentSouthbridgeNpc(float x,float z,int hour) {
+ SouthbridgeNpcId best=SouthbridgeNpcId::Count; float bestD=4.f;
+ for(int i=0;i<kSouthbridgeNpcCount;i++) {
+  const auto& def=kSouthbridgeNpcDefs[static_cast<std::size_t>(i)];
+  if(southbridgeNpcPresentAtHour(def,hour)) continue;
+  const float dx=x-def.x,dz=z-def.z,d=dx*dx+dz*dz;
+  if(d<=bestD) { bestD=d; best=static_cast<SouthbridgeNpcId>(i); }
+ }
+ return best;
+}
 struct SouthbridgeNpcState {
  int familiarity{};
  bool present{};

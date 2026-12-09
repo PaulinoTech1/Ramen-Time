@@ -1999,6 +1999,7 @@ struct Session {
  // chat wins there during her hours and the NPC prompt would lie).
  std::string npcPromptLines(unsigned presence) const {
   std::string out;
+  bool talkPromptEmitted=false;
   for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) {
    if(talkPromptSuppressedBySelection(i)) continue;
    if(chatWinsForPlayer(i)) continue;
@@ -2011,15 +2012,37 @@ struct Session {
     const auto near=npcs.nearestNpc(world.walkers[i].x,world.walkers[i].z);
     if(near!=NpcId::Count && !world.nearGate(i)) { const auto& def=npcDef(near); name=def.name; if(def.title!=nullptr && *def.title) { name+=" ("; name+=def.title; name+=")"; } }
    }
-   if(name.empty()) continue;
+   if(name.empty()) {
+    // Weather/time refinement: a roster spot empty by schedule explains
+    // itself with the return hour. Informational only; no press is
+    // offered and interact routing is unchanged.
+    std::string away;
+    if(!world.nearGate(i)) {
+     if(world.area==AreaId::SouthbridgeStreet) {
+      const auto absentSb=nearestAbsentSouthbridgeNpc(world.walkers[i].x,world.walkers[i].z,clock.hour());
+      if(absentSb!=SouthbridgeNpcId::Count) away=southbridgeNpcAwayLine(southbridgeNpcDef(absentSb));
+     }
+     if(away.empty()) {
+      const auto absent=nearestAbsentNpc(world.area,world.walkers[i].x,world.walkers[i].z,clock.hour());
+      if(absent!=NpcId::Count) away=npcAwayLine(npcDef(absent));
+     }
+    }
+    if(!away.empty() && out.find(away)==std::string::npos) {
+     if(!out.empty()) out+="\n";
+     out+=away;
+    }
+    continue;
+   }
    if(!out.empty()) out+="\n";
    out+=playerLabel(i)+": Press Confirm to talk to "+name+".";
+   talkPromptEmitted=true;
   }
   // Batch F (R5): the story signal rides the prompt block when a
   // prompt line was emitted, so the indicator appears exactly when
   // the prompt would appear (selection-suppressed lines carry no
-  // signal). promptSignalSuffix is empty outside the Market.
-  if(!out.empty()) { const std::string sig=promptSignalSuffix(); if(!sig.empty()) out+="\n"+sig; }
+  // signal). promptSignalSuffix is empty outside the Market. An away
+  // line alone does not carry the signal: nobody is there to talk to.
+  if(talkPromptEmitted) { const std::string sig=promptSignalSuffix(); if(!sig.empty()) out+="\n"+sig; }
   return out;
  }
  // Feel Alive A11: the walk-up branch of the interact routing loop,
