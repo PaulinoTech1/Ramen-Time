@@ -91,3 +91,29 @@ Record which phone and Android version each result came from. The relay uses hid
 - Evidence in a new timestamped folder, e.g. `docs/validation/hardware/<date>-hwcert-<commit>/`.
 - Report at `docs/validation/hardware-certification-<commit>.md`: every item PASS / FAIL / NOT_RUN with the device and screen it ran on, exact `RamenPerf` numbers, and defects with repro steps. Carry round 1's defect numbers forward (D1–D11); number new ones from D12.
 - Push to a branch, open a PR, and wait for the owner to approve the merge.
+
+## Focused D2, D9 and D10 retest after PR #39
+
+Use the M3 Touch build identified in [the checkpoint report](../reports/m3-pixel-checkpoints.md) and record its installed version. Keep the input method, display mode and encounter constant when comparing D9 to an earlier run.
+
+- **D2:** Cold-launch the lobby on the external 1080p display, then check fullscreen and freeform separately. Capture the entire window, especially the lower third and the status bar, immediately after launch and after bringing the lobby back into focus.
+- **D10:** Capture the short exploration HUD at the Market with text shown, then hidden, then shown again. Look below the card for a translucent strip. Repeat on the original external display.
+- **D9:** Capture the opening Golden Chicken fight separately from the lobby, arrival and menus. Mark the start and end times. For the soak, retain the whole log and note any interruptions. Minimizing the app, reconnecting ADB or restarting the app invalidates a continuous-window claim.
+
+### Capture and summarize D9 on Windows
+
+Start logging while the earlier part of the fight is visible. Use the Pixel serial from ADB and the package for the build under test. Press Ctrl+C to end logging. The commands leave the log buffer and the app's campaign data alone.
+
+```powershell
+$adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
+& $adb devices -l
+$serial = 'PIXEL_SERIAL_FROM_ADB'
+$package = 'com.ramentime.m3act1fix'
+$gamePid = ((& $adb -s $serial shell pidof -s $package) -join '').Trim()
+if ($LASTEXITCODE -ne 0 -or $gamePid -notmatch '^\d+$') { throw 'Start the selected game build first.' }
+& $adb -s $serial logcat "--pid=$gamePid" -T 1 -v threadtime -s RamenPerf:I RamenFrame:I RamenGfx:I AndroidRuntime:E libc:F |
+    Tee-Object -FilePath m3-opening-perf.log
+python tools/perf/summarise.py m3-opening-perf.log
+```
+
+Use a fresh filename for a second run. The summary reports the minimum callback rate and the worst sampled callback times. Quote both the number of GC-sampled windows and the number that contained a collection. Missing GC samples leave coverage incomplete. A capture with no callback windows gives no D9 result. The PID filter covers only the recorded process, so check for a process restart separately if the game closes.
