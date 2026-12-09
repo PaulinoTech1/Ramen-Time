@@ -153,10 +153,10 @@ struct RegionalBossEncounter {
     bossHealth=std::max(0,bossHealth-boss.eggDamageTaken(e.stacked?e.damage*3/2:e.damage,e.fullCharge));
     const auto& ob=arena.build[static_cast<std::size_t>(e.owner)];
     if(e.fullCharge && arena.soy[static_cast<std::size_t>(e.owner)]==Soy::OpenBroth) bossHealth=std::max(0,bossHealth-5);
-    if(ob.spicyMiso) { const float odx=arena.players[static_cast<std::size_t>(e.owner)].x-boss.x,odz=arena.players[static_cast<std::size_t>(e.owner)].z-boss.z; if(odx*odx+odz*odz<=9.f) bossHealth=std::max(0,bossHealth-5); }
-    if(e.fullCharge && ob.thunderingShoyu) bossHealth=std::max(0,bossHealth-5);
-    if(e.fullCharge && ob.garlicMark) { if(arena.garlicMarkTicks>0) bossHealth=std::max(0,bossHealth-3); arena.garlicMarkTicks=180; arena.garlicMarkCutsDamage=ob.midnightTonkotsu; }
-    if(ob.chiliBurn) { arena.burnTicks=180; arena.burnTick=0; arena.burnDamage=ob.smokedInferno?2:1; }
+    if(ob.spicyMiso) { const float odx=arena.players[static_cast<std::size_t>(e.owner)].x-boss.x,odz=arena.players[static_cast<std::size_t>(e.owner)].z-boss.z; if(odx*odx+odz*odz<=9.f) bossHealth=std::max(0,bossHealth-ob.synergyBonus(5)); }
+    if(e.fullCharge && ob.thunderingShoyu) bossHealth=std::max(0,bossHealth-ob.synergyBonus(5));
+    if(e.fullCharge && ob.garlicMark) { if(arena.garlicMarkTicks>0) bossHealth=std::max(0,bossHealth-3); arena.garlicMarkTicks=180; arena.garlicMarkCutsDamage=ob.midnightTonkotsu; arena.garlicMarkCutPercent=ob.synergyBonus(10); }
+    if(ob.chiliBurn) { arena.burnTicks=180; arena.burnTick=0; arena.burnDamage=ob.smokedInferno?1+ob.synergyBonus(1):1; }
     if(e.fullCharge) { arena.grantMastery(e.owner,kTechPressureExtraction); arena.grantMastery(e.owner,kTechTareReduction); }
     arena.grantMastery(e.owner,kTechChintanClarification);
     if(e.bounced) arena.grantMastery(e.owner,kTechNoodleFold);
@@ -179,7 +179,7 @@ struct RegionalBossEncounter {
    if(!boss.danger(p.x,p.z)) continue;
    int bossDmg=resistantDamage(arena.soy[static_cast<std::size_t>(i)],boss.damage(),false,false,false);
    bossDmg=bossDmg*arena.build[static_cast<std::size_t>(i)].bossDamagePercent/100;
-   if(arena.garlicMarkTicks>0 && arena.garlicMarkCutsDamage) bossDmg=bossDmg*90/100;
+   if(arena.garlicMarkTicks>0 && arena.garlicMarkCutsDamage) bossDmg=bossDmg*(100-arena.garlicMarkCutPercent)/100;
    if(p.charging && arena.build[static_cast<std::size_t>(i)].chargeShield) bossDmg=bossDmg*(100-arena.build[static_cast<std::size_t>(i)].chargeShieldPercent)/100;
    if(p.guarding) { bossDmg/=2; ++arena.guardBlocks[static_cast<std::size_t>(i)]; } // Guard halves direct boss damage (rounded down); poison, burn, and hazards are unaffected
    p.health=std::max(0,p.health-bossDmg);

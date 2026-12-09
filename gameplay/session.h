@@ -3033,6 +3033,15 @@ struct Session {
   auto& r=bossProgress.bosses[static_cast<std::size_t>(BossId::SusanoChicken)];
   r.bestPhase=std::max(r.bestPhase,stage);
  }
+ // A mastery tier-up changes combat modifiers immediately, so it is
+ // announced like a level-up, never silent: technique and new tier by
+ // name. Rides a live banner instead of overwriting it.
+ void announceMasteryTierUp(unsigned player,int tech) {
+  const std::string line=playerLabel(player)+" mastery: "+kTechniques[static_cast<std::size_t>(tech)].name+
+   " is now "+masteryName(masteryTier(mastery[player].xp[static_cast<std::size_t>(tech)]))+".";
+  if(!ambientText.empty() && ambientTextTicks>0) ambientText+="\n"+line;
+  else { ambientText=line; ambientTextTicks=240; }
+ }
  // Drain the regional arena's accumulated mastery XP into this Session's
  // mastery state (same rule as drainMasteryXp). A tier-up re-applies
  // builds to both arenas.
@@ -3041,7 +3050,7 @@ struct Session {
   bool tierUp=false;
   for(unsigned p=0;p<12;p++) for(int t=0;t<13;t++) {
    const int xp=regional->arena().masteryXp[static_cast<std::size_t>(p)][static_cast<std::size_t>(t)];
-   if(xp>0 && !companions.isCompanion(static_cast<int>(p)) && grantMasteryXp(mastery[p],t,xp)) tierUp=true;
+   if(xp>0 && !companions.isCompanion(static_cast<int>(p)) && grantMasteryXp(mastery[p],t,xp)) { tierUp=true; announceMasteryTierUp(p,t); }
    regional->arena().masteryXp[static_cast<std::size_t>(p)][static_cast<std::size_t>(t)]=0;
   }
   if(tierUp) { applyBuilds(); regional->applyBuilds(arena.build); }
@@ -3579,7 +3588,7 @@ struct Session {
   bool tierUp=false;
   for(unsigned p=0;p<12;p++) for(int t=0;t<13;t++) {
    const int xp=arena.masteryXp[static_cast<std::size_t>(p)][static_cast<std::size_t>(t)];
-   if(xp>0 && !companions.isCompanion(static_cast<int>(p)) && grantMasteryXp(mastery[p],t,xp)) tierUp=true;
+   if(xp>0 && !companions.isCompanion(static_cast<int>(p)) && grantMasteryXp(mastery[p],t,xp)) { tierUp=true; announceMasteryTierUp(p,t); }
    arena.masteryXp[static_cast<std::size_t>(p)][static_cast<std::size_t>(t)]=0;
   }
   if(tierUp) applyBuilds();

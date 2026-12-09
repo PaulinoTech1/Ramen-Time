@@ -105,7 +105,8 @@ struct Arena {
  std::array<ArenaEgg,64> eggs{};
  std::array<BuildModifiers,12> build{}; // per-player combat build; Session sets this before a fight (default is the level-1 baseline)
  int garlicMarkTicks{}; // boss garlic-mark countdown (3s = 180 ticks), set by a charged egg from a garlic-mark build
- bool garlicMarkCutsDamage{}; // the mark was set by a Midnight Tonkotsu build: the boss deals 10% less while marked
+ bool garlicMarkCutsDamage{}; // the mark was set by a Midnight Tonkotsu build: the boss deals less while marked
+ int garlicMarkCutPercent{10}; // Midnight Tonkotsu cut, scaled by the marker's synergy effectiveness at mark time (10 at 100%)
  int burnTicks{}; // boss chili-burn countdown (3s = 180 ticks)
  int burnTick{}; // ticks since the last burn damage tick (every 30 ticks)
  int burnDamage{1}; // burn damage per tick (2 with Smoked Inferno)
@@ -205,7 +206,7 @@ struct Arena {
   int dmg=resistantDamage(soy[static_cast<std::size_t>(i)],base,false,false,false);
   dmg=std::min(80,dmg*damageScalePercent(encounterPartySize)/100);
   dmg=dmg*build[static_cast<std::size_t>(i)].bossDamagePercent/100;
-  if(garlicMarkTicks>0 && garlicMarkCutsDamage) dmg=dmg*90/100;
+  if(garlicMarkTicks>0 && garlicMarkCutsDamage) dmg=dmg*(100-garlicMarkCutPercent)/100;
   if(p.charging && build[static_cast<std::size_t>(i)].chargeShield) dmg=dmg*(100-build[static_cast<std::size_t>(i)].chargeShieldPercent)/100;
   if(p.guarding) { dmg/=2; ++guardBlocks[static_cast<std::size_t>(i)]; }
   if(reviveCoverActive[static_cast<std::size_t>(i)]) dmg=std::max(1,dmg/2);
@@ -424,7 +425,7 @@ struct Arena {
    if((released || (in.fire && !p.charging)) && !in.cancel && !p.guarding && p.dodgeTime<=0 && (p.inventory>0 || domainActive) && p.throwCooldown<=0) for(auto& e:eggs) if(!e.active) { // no egg leaves a guarding hand
     const float speed=(12+6*power)*static_cast<float>(build[i].eggSpeedPercent)/100.f;
     int dmg=eggDamage(soy[i],damage)*build[i].eggDamagePercent/100;
-    if(fullCharge) { if(build[i].tareReduction) dmg=dmg*125/100; if(build[i].masteryChargedDamage>0) dmg=dmg*(100+build[i].masteryChargedDamage)/100; if(build[i].darkTare) dmg=dmg*115/100; if(build[i].grandEmulsion) dmg=dmg*125/100; if(build[i].heavyNoodle) dmg=dmg*115/100; if(build[i].heavyMiso) dmg=dmg*115/100; if(build[i].pressureDouble) dmg*=2; }
+    if(fullCharge) { if(build[i].tareReduction) dmg=dmg*125/100; if(build[i].masteryChargedDamage>0) dmg=dmg*(100+build[i].masteryChargedDamage)/100; if(build[i].darkTare) dmg=dmg*(100+build[i].synergyBonus(15))/100; if(build[i].grandEmulsion) dmg=dmg*(100+build[i].synergyBonus(25))/100; if(build[i].heavyNoodle) dmg=dmg*115/100; if(build[i].heavyMiso) dmg=dmg*(100+build[i].synergyBonus(15))/100; if(build[i].pressureDouble) dmg*=2; }
     e={p.x,p.z,p.facingX*speed,p.facingZ*speed,0,i,true,dmg}; e.fullCharge=fullCharge; e.stacked=stackGroups.groupSize[static_cast<std::size_t>(i)]>=2; // charge-stack: the egg is stacked iff its releaser was grouped at tick start; stored damage is unchanged (hit-time placement only)
     if(combat) { float targetDX=boss.x-p.x,targetDZ=boss.z-p.z; e.targetHeight=.9f+boss.height; e.travelTime=std::clamp(std::sqrt(targetDX*targetDX+targetDZ*targetDZ)/speed,.1f,2.f); }
     if(!domainActive) { --p.inventory; if(fullCharge && build[i].pressureDouble && p.inventory>0) --p.inventory; } p.throwCooldown=.2f; p.events|=2; break;
@@ -512,7 +513,7 @@ struct Arena {
      lastTargetHitCharged=e.fullCharge;
      ++targetHitCounts[static_cast<std::size_t>(e.owner)];
     }
-    if(combatJuiceEnabled) { bossHitFlashTicks=6; if(e.fullCharge && hitStopTicks==0) hitStopTicks=3; } /* charge-stack hit-time 1.5x (integer math, truncation); flat bonuses below stay unmultiplied */ if(e.fullCharge && soy[static_cast<std::size_t>(e.owner)]==Soy::OpenBroth) targetHealth=std::max(0,targetHealth-5); const auto& ob=build[static_cast<std::size_t>(e.owner)]; if(combat) { if(ob.spicyMiso) { const float odx=players[static_cast<std::size_t>(e.owner)].x-boss.x,odz=players[static_cast<std::size_t>(e.owner)].z-boss.z; if(odx*odx+odz*odz<=9.f) targetHealth=std::max(0,targetHealth-5); } if(e.fullCharge && ob.thunderingShoyu) targetHealth=std::max(0,targetHealth-5); if(e.fullCharge && ob.garlicMark) { if(garlicMarkTicks>0) targetHealth=std::max(0,targetHealth-3); garlicMarkTicks=180; garlicMarkCutsDamage=ob.midnightTonkotsu; } if(ob.chiliBurn) { burnTicks=180; burnTick=0; burnDamage=ob.smokedInferno?2:1; } }
+    if(combatJuiceEnabled) { bossHitFlashTicks=6; if(e.fullCharge && hitStopTicks==0) hitStopTicks=3; } /* charge-stack hit-time 1.5x (integer math, truncation); flat bonuses below stay unmultiplied */ if(e.fullCharge && soy[static_cast<std::size_t>(e.owner)]==Soy::OpenBroth) targetHealth=std::max(0,targetHealth-5); const auto& ob=build[static_cast<std::size_t>(e.owner)]; if(combat) { if(ob.spicyMiso) { const float odx=players[static_cast<std::size_t>(e.owner)].x-boss.x,odz=players[static_cast<std::size_t>(e.owner)].z-boss.z; if(odx*odx+odz*odz<=9.f) targetHealth=std::max(0,targetHealth-ob.synergyBonus(5)); } if(e.fullCharge && ob.thunderingShoyu) targetHealth=std::max(0,targetHealth-ob.synergyBonus(5)); if(e.fullCharge && ob.garlicMark) { if(garlicMarkTicks>0) targetHealth=std::max(0,targetHealth-3); garlicMarkTicks=180; garlicMarkCutsDamage=ob.midnightTonkotsu; garlicMarkCutPercent=ob.synergyBonus(10); } if(ob.chiliBurn) { burnTicks=180; burnTick=0; burnDamage=ob.smokedInferno?1+ob.synergyBonus(1):1; } }
     // Mastery XP: a hit on a valid target (the boss) is a meaningful use.
     // Charged hits train Pressure Extraction and Tare Reduction; any hit
     // trains Chintan Clarification; a bounced hit trains Noodle Fold; a hit
@@ -553,7 +554,7 @@ struct Arena {
      // More players bring greater attack pressure, not another HP increase.
      // Latch the party size for this fight; losing a teammate does not lower it.
      bossDmg=std::min(80,bossDmg*damageScalePercent(encounterPartySize)/100);
-     bossDmg=bossDmg*build[i].bossDamagePercent/100; if(garlicMarkTicks>0 && garlicMarkCutsDamage) bossDmg=bossDmg*90/100; if(p.charging && build[i].chargeShield) bossDmg=bossDmg*(100-build[i].chargeShieldPercent)/100; if(p.guarding) { bossDmg/=2; ++guardBlocks[static_cast<std::size_t>(i)]; } if(reviveCoverActive[static_cast<std::size_t>(i)]) bossDmg=std::max(1,bossDmg/2); p.health=std::max(0,p.health-bossDmg); p.events|=32; boss.hitMask|=1u<<i; if(p.charging && build[i].chargeShield) grantMastery(i,kTechBrothEmulsification); grantMastery(i,kTechChashuBraise);
+     bossDmg=bossDmg*build[i].bossDamagePercent/100; if(garlicMarkTicks>0 && garlicMarkCutsDamage) bossDmg=bossDmg*(100-garlicMarkCutPercent)/100; if(p.charging && build[i].chargeShield) bossDmg=bossDmg*(100-build[i].chargeShieldPercent)/100; if(p.guarding) { bossDmg/=2; ++guardBlocks[static_cast<std::size_t>(i)]; } if(reviveCoverActive[static_cast<std::size_t>(i)]) bossDmg=std::max(1,bossDmg/2); p.health=std::max(0,p.health-bossDmg); p.events|=32; boss.hitMask|=1u<<i; if(p.charging && build[i].chargeShield) grantMastery(i,kTechBrothEmulsification); grantMastery(i,kTechChashuBraise);
      if(boss.attack==BossAttack::Cluck) p.events|=64;
      if(boss.attack==BossAttack::Scream) p.events|=512;
      if(boss.attack==BossAttack::Teleport) p.events|=1024;
@@ -588,7 +589,7 @@ struct Arena {
     int damage=resistantDamage(soy[i],30,true,false,false);
     damage=damage*damageScalePercent(encounterPartySize)/100;
     damage=damage*build[i].bossDamagePercent/100;
-    if(garlicMarkTicks>0 && garlicMarkCutsDamage) damage=damage*90/100;
+    if(garlicMarkTicks>0 && garlicMarkCutsDamage) damage=damage*(100-garlicMarkCutPercent)/100;
     if(p.charging && build[i].chargeShield) damage=damage*(100-build[i].chargeShieldPercent)/100;
     if(p.guarding) { damage/=2; ++guardBlocks[static_cast<std::size_t>(i)]; }
     if(reviveCoverActive[static_cast<std::size_t>(i)]) damage=std::max(1,damage/2);
@@ -637,7 +638,7 @@ struct Arena {
     int damage=resistantDamage(soy[i],12,true,false,false);
     damage=damage*damageScalePercent(encounterPartySize)/100;
     damage=damage*build[i].bossDamagePercent/100;
-    if(garlicMarkTicks>0 && garlicMarkCutsDamage)damage=damage*90/100;
+    if(garlicMarkTicks>0 && garlicMarkCutsDamage)damage=damage*(100-garlicMarkCutPercent)/100;
     if(p.charging && build[i].chargeShield)damage=damage*(100-build[i].chargeShieldPercent)/100;
     if(p.guarding) { damage/=2; ++guardBlocks[static_cast<std::size_t>(i)]; }
     p.health=std::max(0,p.health-damage);cancelActions(i);
