@@ -309,7 +309,7 @@ int main() {
   {
    QuestLog log; log.stages[7]=2;
    Debate d; d.begin();
-   require(storyModalText(log,4,StoryTrigger::Counter,&d,nullptr,nullptr,nullptr,480)=="[The Perfect Pressure] The engineers ask. Choose what happens next:\n> Add tasting data to the objective\n  Tell them the model is the achievement\n  Ask a chef to taste it\nLeft stick up/down: choose | Cross/R1: decide.\nCircle: back.","non-modal: a branch menu renders alone through the helper");
+   require(storyModalText(log,4,StoryTrigger::Counter,&d,nullptr,nullptr,nullptr,480)=="[The Perfect Pressure] The engineers ask. Choose what happens next:\n> Add tasting data to the objective\n  Tell them the model is the achievement\n  Ask a chef to taste it\nThe choice is final.\nLeft stick up/down: choose | Cross/R1: decide.\nCircle: back.","non-modal: a branch menu renders alone through the helper");
    require(storyOnly(log,4,StoryTrigger::Counter,&d,nullptr,nullptr,nullptr,480).find("Choose what happens next:")!=std::string::npos,"non-modal: the branch menu renders through storyText");
   }
  }
@@ -362,7 +362,7 @@ int main() {
     measureBounds(restaurantText(s.meal,15,s.progress.openingVictory)+"\n"+narrativeText(s.story)+"\n"+catText(s.cat,s.story,15,s.catWeather())+"\n"+hospitalText(s.hospital)+storyText(s.quests,s.story.visits,StoryTrigger::Counter,s.weather.raining(),s.storyQuests.selection,&s.storyQuests.debate,&s.storyQuests.restaurant,&s.storyQuests.competition,&s.storyQuests.lateNight,s.clock.minuteOfDay),ml,mc,mll);
    }
   }
-  require(ml<=50,"the default counter view stays within 50 lines (measured 46)");
+  require(ml<=52,"the default counter view stays within 52 lines (measured 51; +1 branch consequence line, quest depth pass 2)");
   require(mc<=4600,"the default counter view stays within 4600 chars (measured 4199)");
   require(mll<=280,"no default-view line exceeds 280 chars (measured 243)");
  }

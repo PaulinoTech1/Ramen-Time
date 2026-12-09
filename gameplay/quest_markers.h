@@ -51,6 +51,14 @@ inline std::string questObjectiveText(const QuestRecord& rec,const QuestStageVie
  const std::string key="{target}";
  std::size_t pos=0;
  while((pos=out.find(key,pos))!=std::string::npos) { out.replace(pos,key.size(),resolved.name); pos+=resolved.name.size(); }
+ // Quest depth pass 2: a waiting branch choice is not an ordinary
+ // beat. The objective names it wherever the objective rides (guide
+ // line, map marker, active-quest line), so the player knows a
+ // decision, not another visit, is what the quest waits on.
+ if(view.branchPending) {
+  if(!out.empty() && out.back()!='.' && out.back()!='!' && out.back()!='?') out+=".";
+  out+=" A choice is waiting.";
+ }
  return out;
 }
 // Teach batch (H-FH-2, M7(c)): the shared next-step pointer for the

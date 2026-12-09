@@ -4469,7 +4469,7 @@ struct Session {
   const bool changed=hospital.observeCounterVisit();
   if(hospital.observations>0) quests.discover(0);
   if(hospital.stage==HospitalStage::Routine) quests.activate(0);
-  if(changed) { quests.unlockAchievement(0); quests.complete(0,3); }
+  if(changed) { quests.unlockAchievement(0); if(quests.complete(0,3)) { ambientText="Quest complete: Solo Bowl."; ambientTextTicks=300; } }
   // Data-driven story quests (Phases C-G): the counter-visit clock is the
   // Narrative's visit count. Sync discovers/activates the quests whose
   // first beat has been reached, and record the Topology of Rain's
@@ -4593,7 +4593,18 @@ struct Session {
  // paths never trigger a mirror (mirrors intentionally advance
  // QuestLog.stages, hence saveQuests output, when a driver has
  // advanced). Quest 0 keeps its own mirror in openCounter.
- void syncHandBuiltQuestMirrors() { mirrorHandBuiltQuests(quests,story,fortune,winter); }
+ void syncHandBuiltQuestMirrors() {
+  // Quest depth pass 2: hand-built completions were silent (story
+  // completions announce in PR #69). Announce each newly completed
+  // quest once, on the transition only: restores and repeat syncs
+  // with the stage already complete stay quiet.
+  const std::array<std::uint8_t,4> before{quests.stages[0],quests.stages[1],quests.stages[2],quests.stages[3]};
+  mirrorHandBuiltQuests(quests,story,fortune,winter);
+  for(int q=1;q<=3;q++) if(before[static_cast<std::size_t>(q)]!=3 && quests.stages[static_cast<std::size_t>(q)]==3) {
+   const QuestRecord* rec=questRecord(q);
+   if(rec!=nullptr) { ambientText=std::string("Quest complete: ")+rec->title+"."; ambientTextTicks=300; }
+  }
+ }
  void storyChoiceFight(unsigned presence) {
   if(storyQuests.lastChoiceQuest==-1) return;
   const int quest=storyQuests.lastChoiceQuest, option=storyQuests.lastChoiceOption;
