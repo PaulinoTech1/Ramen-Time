@@ -38,6 +38,21 @@ inline bool toggleMap(MapState& m,int player) {
  if(m.open) return closeMap(m,player);
  return openMap(m,player);
 }
+// Cycle through visited districts only. Input from another player cannot
+// change the owner's manual destination.
+inline bool cycleMapDestination(MapState& map,int player,AreaId start,unsigned visited,int direction) {
+ if(!map.open || map.owner!=player || (direction!=1 && direction!=-1)) return false;
+ constexpr int count=static_cast<int>(AreaId::Count);
+ int index=static_cast<int>(start);
+ if(index<0 || index>=count) index=direction>0?count-1:0;
+ for(int step=0;step<count;++step) {
+  index=(index+direction+count)%count;
+  if((visited&(1u<<static_cast<unsigned>(index)))==0) continue;
+  map.destination=static_cast<AreaId>(index);
+  return true;
+ }
+ return false;
+}
 // A19: forced close (the owner disconnected, or a fight started). The
 // destination survives, like closeMap, so reopening resumes it.
 inline void forceCloseMap(MapState& m) { m.open=false; m.owner=-1; }

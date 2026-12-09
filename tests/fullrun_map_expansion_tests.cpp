@@ -8,9 +8,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <iostream>
-#include <set>
 #include <string>
-#include <vector>
 #include "gameplay/world_map.h"
 namespace {
 long checks = 0;
@@ -34,26 +32,37 @@ int main() {
     require(mapDestinationIndexValid(static_cast<int>(AreaId::Count)),
             "index 12 is Count: the clear destination");
   }
-  // --- The 12-step cycle: (dest+1)%12 from none visits every area once ---
+  // --- Navigation follows the same visited-only destination rule as manual picks ---
   {
-    int dest = -1;
-    std::set<int> seen;
-    std::vector<int> order;
-    for (int step = 0; step < 12; ++step) {
-      dest = (dest + 1) % 12;
-      require(dest >= 0 && dest < 12, "each cycle step lands on a real area");
-      require(seen.insert(dest).second, "the cycle never repeats a destination early");
-      order.push_back(dest);
+    MapState map;
+    const unsigned visited=(1u<<static_cast<unsigned>(AreaId::Market)) |
+        (1u<<static_cast<unsigned>(AreaId::PortlandStreet));
+    require(openMap(map,1),"player 2 opens the map");
+    require(!cycleMapDestination(map,0,AreaId::Market,visited,1),"another player cannot change the route");
+    require(!cycleMapDestination(map,1,AreaId::Market,visited,0),"a neutral direction does not move the route");
+    require(cycleMapDestination(map,1,AreaId::Market,visited,1) && map.destination==AreaId::PortlandStreet,
+            "forward navigation skips undiscovered districts");
+    require(cycleMapDestination(map,1,AreaId::Market,visited,-1) && map.destination==AreaId::PortlandStreet,
+            "reverse navigation wraps over undiscovered districts");
+    require(cycleMapDestination(map,1,AreaId::Count,visited,1) && map.destination==AreaId::Market,
+            "the default route with no destination starts at the first visited area");
+    require(closeMap(map,1) && !cycleMapDestination(map,1,AreaId::Market,visited,1),
+            "a closed map cannot accept navigation");
+  }
+  // --- With every district visited, the cycle follows the AreaId order ---
+  {
+    MapState map;
+    constexpr int count=static_cast<int>(AreaId::Count);
+    constexpr unsigned allVisited=(1u<<count)-1;
+    require(openMap(map,0),"player 1 opens the map");
+    for (int index=0;index<count;++index) {
+      require(cycleMapDestination(map,0,map.destination,allVisited,1) &&
+              map.destination==static_cast<AreaId>(index),"navigation visits each area in order");
     }
-    require(seen.size() == 12, "twelve presses visit twelve distinct destinations");
-    require(order[0] == 0 && order[11] == 11,
-            "the cycle runs AreaId ordinals 0..11 in order");
-    dest = (dest + 1) % 12;
-    require(dest == 0, "the thirteenth press wraps back to the first area");
-    // The reverse direction (DPAD_LEFT) is the same cycle backwards.
-    int back = 0;
-    back = (back + 11) % 12;
-    require(back == 11, "one step left from area 0 wraps to area 11");
+    require(cycleMapDestination(map,0,map.destination,allVisited,1) &&
+            map.destination==AreaId::Market,"forward navigation wraps to the first area");
+    require(cycleMapDestination(map,0,map.destination,allVisited,-1) &&
+            map.destination==static_cast<AreaId>(count-1),"reverse navigation wraps to the last area");
   }
   // --- The map lists all 12 areas west to east, in one fixed order ---
   {

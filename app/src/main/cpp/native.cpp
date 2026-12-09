@@ -3337,6 +3337,10 @@ extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameAc
 // World map (M12-M14): toggle (single owner), open state, text, destination.
 extern "C" JNIEXPORT jint JNICALL Java_com_ramentime_game_controllers_GameActivity_knownPauseFeatures(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); return static_cast<jint>(session.knownPauseFeatures()); }
 extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_mapToggle(JNIEnv*,jobject,jint player) { std::lock_guard<std::mutex> lock(arenaMutex); if(!session.map.open && (!(session.knownPauseFeatures()&(1u<<4)) || session.mapBlocked())) return false; return ramen::toggleMap(session.map,static_cast<int>(player)); }
+extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_mapCycle(JNIEnv*,jobject,jint player,jint direction) {
+ std::lock_guard<std::mutex> lock(arenaMutex);
+ return ramen::cycleMapDestination(session.map,player,session.mapDestinationEffective(),session.world.visited,direction);
+}
 extern "C" JNIEXPORT jint JNICALL Java_com_ramentime_game_controllers_GameActivity_mapOwner(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); return session.map.owner; }
 extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_mapOpen(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); return session.map.open; }
 // M4 Change 2: quest markers ride the map text. The marker lines are
