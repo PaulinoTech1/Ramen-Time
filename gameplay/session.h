@@ -2581,6 +2581,7 @@ struct Session {
   const std::string actPrefix=completeGameMode?(std::string(campaignActTitle(campaignActFor(bossProgress)))+"  ·  "):"";
   ambientText=actPrefix+"Now entering "+areaShortName(world.area)+".\n"+line;
   ambientTextTicks=240;
+  companions.noteCallout(CompanionState::CrewCallout::NewDistrict);
  }
  bool cinematicActive() const { return (cinematicDef!=nullptr && cinematic.active()) || transitionCutscene.active(); }
  // The cinematic camera (M5): follows the active cinematic's timeline,
@@ -5190,6 +5191,17 @@ struct Session {
     } else if(bossFightActive()) {
      arena.companionMask=companions.mask;
      arena.setPresence(companions.effectivePresence(presence));
+    }
+   }
+   // Crew callouts: observe fight beats and surface one pending line
+   // only when the ambient banner is free, so objective/victory text
+   // always wins. Crew-off is a no-op (checksum-safe).
+   {
+    const Arena& calloutArena=regional.has_value()?regional->arena():arena;
+    companions.observeCallouts(calloutArena,presence&~companions.mask,inLiveFight);
+    if(ambientText.empty() || ambientTextTicks<=0) {
+     std::string line=companions.takeCallout();
+     if(!line.empty()) { ambientText=line; ambientTextTicks=180; }
     }
    }
   }
