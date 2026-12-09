@@ -10,12 +10,38 @@ final class LobbyRows {
  /** One slot's join status: no identity means never joined, a null
   * device with an identity means disconnected-but-reserved. */
  static String slotStatus(String identity,int deviceId) {
-  if(identity==null) return "Press X to join";
+  if(identity==null) return "Press Confirm (X) to join";
   return deviceId<0?"Reconnect your controller":"Ready";
  }
  static String slotLine(int slot,String identity,int deviceId) {
   return "Player "+(slot+1)+": "+slotStatus(identity,deviceId);
  }
+ /** Party heading for the joined count. Crew companions fill the
+  * party to 3 (companions.h desiredCount), so the heading states the
+  * crew at every joined count, including that it adds none at 3+.
+  * Second Wind only triggers for exactly one human with no companions
+  * present (companions.h secondWindPending); when it is switched on
+  * but cannot trigger, the heading says why instead of staying
+  * silent. Pure derivation, pinned by LobbyRowsChecks. */
+ static String partyHeading(int joined,boolean crew,boolean secondWind) {
+  String title;
+  if(joined<=0) title=crew?"Solo + Crew Ready (June, Theo & Wren)":"Solo Play Ready";
+  else if(joined==1) title=crew?"P1 Ready + Crew (Theo & Wren)":"Player 1 Ready";
+  else if(joined==2) title=crew?"Co-op Party Ready (2 players + 1 crew companion)":"Co-op Party Ready (2 players)";
+  else title="Co-op Party Ready ("+joined+" players"+(crew?"; crew adds none at 3+":"")+")";
+  if(secondWind) {
+   if(joined>=2) title+="  ·  Second wind will not trigger with 2+ players";
+   else if(crew) title+="  ·  Second wind will not trigger while crew companions are on";
+   else title+="  ·  Second wind on";
+  }
+  return title;
+ }
+ /** Profile-change announcements: assigning, clearing, and naming a
+  * host are never silent (title/lobby refinement 2026-12-09). */
+ static String profileAssigned(int slot,String name) {
+  return name==null?"P"+(slot+1)+" slot cleared.":"P"+(slot+1)+" now plays "+name+".";
+ }
+ static String hostAssigned(String name) { return name+" is now the host profile."; }
  static String inventoryHeader(int connected,int registered,int capacity,int limit) {
   return "Detected gamepads: "+connected+" (registered: "+registered+"/"+capacity+", maximum assigned: "+limit+")";
  }
