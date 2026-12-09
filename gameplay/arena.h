@@ -184,6 +184,11 @@ struct Arena {
  std::array<bool,12> reviveCoverActive{};
  int teamSetupBonusPercent{0};
  int teamSetupCreator{-1};
+ // Chef's Special Extra Spicy (endgame doors audit): latched by Session
+ // only for the sparring rematch it was armed for; 100/100 by default so
+ // every other fight and the host bench are bit-identical.
+ int modifierDealtPercent{100};
+ int modifierTakenPercent{100};
  bool combatJuiceEnabled{false};
  int hitStopTicks{0};
  int bossHitFlashTicks{0};
@@ -204,7 +209,7 @@ struct Arena {
   auto& p=players[static_cast<std::size_t>(i)];
   int dmg=resistantDamage(soy[static_cast<std::size_t>(i)],base,false,false,false);
   dmg=std::min(80,dmg*damageScalePercent(encounterPartySize)/100);
-  dmg=dmg*build[static_cast<std::size_t>(i)].bossDamagePercent/100;
+  dmg=dmg*build[static_cast<std::size_t>(i)].bossDamagePercent/100*modifierTakenPercent/100;
   if(garlicMarkTicks>0 && garlicMarkCutsDamage) dmg=dmg*90/100;
   if(p.charging && build[static_cast<std::size_t>(i)].chargeShield) dmg=dmg*(100-build[static_cast<std::size_t>(i)].chargeShieldPercent)/100;
   if(p.guarding) { dmg/=2; ++guardBlocks[static_cast<std::size_t>(i)]; }
@@ -495,7 +500,7 @@ struct Arena {
    const float tx=combat?boss.x:(targetMoves?targetX:0.f);
    const float tz=combat?boss.z:(targetMoves?targetZ:-2.f);
    if(targetHealth>0 && hitsChicken3D({e.x,e.heightAt(e.age),e.z},{nx,nextHeight,nz},tx,tz,combat?boss.height:0)) {
-    int hitDmg=(e.stacked?e.damage*3/2:e.damage);
+    int hitDmg=(e.stacked?e.damage*3/2:e.damage)*modifierDealtPercent/100;
     if(teamSetupBonusPercent>0 && e.owner!=teamSetupCreator) { hitDmg=hitDmg*(100+teamSetupBonusPercent)/100; teamSetupBonusPercent=0; teamSetupCreator=-1; }
     if(combat && combatJuiceEnabled) {
      if(bossStaggerTicks>0) {
@@ -553,7 +558,7 @@ struct Arena {
      // More players bring greater attack pressure, not another HP increase.
      // Latch the party size for this fight; losing a teammate does not lower it.
      bossDmg=std::min(80,bossDmg*damageScalePercent(encounterPartySize)/100);
-     bossDmg=bossDmg*build[i].bossDamagePercent/100; if(garlicMarkTicks>0 && garlicMarkCutsDamage) bossDmg=bossDmg*90/100; if(p.charging && build[i].chargeShield) bossDmg=bossDmg*(100-build[i].chargeShieldPercent)/100; if(p.guarding) { bossDmg/=2; ++guardBlocks[static_cast<std::size_t>(i)]; } if(reviveCoverActive[static_cast<std::size_t>(i)]) bossDmg=std::max(1,bossDmg/2); p.health=std::max(0,p.health-bossDmg); p.events|=32; boss.hitMask|=1u<<i; if(p.charging && build[i].chargeShield) grantMastery(i,kTechBrothEmulsification); grantMastery(i,kTechChashuBraise);
+     bossDmg=bossDmg*build[i].bossDamagePercent/100*modifierTakenPercent/100; if(garlicMarkTicks>0 && garlicMarkCutsDamage) bossDmg=bossDmg*90/100; if(p.charging && build[i].chargeShield) bossDmg=bossDmg*(100-build[i].chargeShieldPercent)/100; if(p.guarding) { bossDmg/=2; ++guardBlocks[static_cast<std::size_t>(i)]; } if(reviveCoverActive[static_cast<std::size_t>(i)]) bossDmg=std::max(1,bossDmg/2); p.health=std::max(0,p.health-bossDmg); p.events|=32; boss.hitMask|=1u<<i; if(p.charging && build[i].chargeShield) grantMastery(i,kTechBrothEmulsification); grantMastery(i,kTechChashuBraise);
      if(boss.attack==BossAttack::Cluck) p.events|=64;
      if(boss.attack==BossAttack::Scream) p.events|=512;
      if(boss.attack==BossAttack::Teleport) p.events|=1024;
@@ -587,7 +592,7 @@ struct Arena {
     if(GoldenChicken::distance2(p.x,p.z,f.previousX+dx*t,f.previousZ+dz*t)>.36f) continue;
     int damage=resistantDamage(soy[i],30,true,false,false);
     damage=damage*damageScalePercent(encounterPartySize)/100;
-    damage=damage*build[i].bossDamagePercent/100;
+    damage=damage*build[i].bossDamagePercent/100*modifierTakenPercent/100;
     if(garlicMarkTicks>0 && garlicMarkCutsDamage) damage=damage*90/100;
     if(p.charging && build[i].chargeShield) damage=damage*(100-build[i].chargeShieldPercent)/100;
     if(p.guarding) { damage/=2; ++guardBlocks[static_cast<std::size_t>(i)]; }
@@ -636,7 +641,7 @@ struct Arena {
    if(inHazard && inNonFresh && hazardCooldown[i]<=0) { if(flame) {
     int damage=resistantDamage(soy[i],12,true,false,false);
     damage=damage*damageScalePercent(encounterPartySize)/100;
-    damage=damage*build[i].bossDamagePercent/100;
+    damage=damage*build[i].bossDamagePercent/100*modifierTakenPercent/100;
     if(garlicMarkTicks>0 && garlicMarkCutsDamage)damage=damage*90/100;
     if(p.charging && build[i].chargeShield)damage=damage*(100-build[i].chargeShieldPercent)/100;
     if(p.guarding) { damage/=2; ++guardBlocks[static_cast<std::size_t>(i)]; }

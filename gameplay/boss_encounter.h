@@ -150,7 +150,7 @@ struct RegionalBossEncounter {
     // Charge-stack (Batch G): the 1.5x applies at HIT time, BEFORE the
     // boss window (stack-then-boss order), so stored e.damage is
     // unchanged; flat bonuses below stay unmultiplied.
-    bossHealth=std::max(0,bossHealth-boss.eggDamageTaken(e.stacked?e.damage*3/2:e.damage,e.fullCharge));
+    bossHealth=std::max(0,bossHealth-boss.eggDamageTaken((e.stacked?e.damage*3/2:e.damage)*arena.modifierDealtPercent/100,e.fullCharge));
     const auto& ob=arena.build[static_cast<std::size_t>(e.owner)];
     if(e.fullCharge && arena.soy[static_cast<std::size_t>(e.owner)]==Soy::OpenBroth) bossHealth=std::max(0,bossHealth-5);
     if(ob.spicyMiso) { const float odx=arena.players[static_cast<std::size_t>(e.owner)].x-boss.x,odz=arena.players[static_cast<std::size_t>(e.owner)].z-boss.z; if(odx*odx+odz*odz<=9.f) bossHealth=std::max(0,bossHealth-5); }
@@ -178,7 +178,7 @@ struct RegionalBossEncounter {
    if((boss.hitMask&(1u<<i))!=0) continue;
    if(!boss.danger(p.x,p.z)) continue;
    int bossDmg=resistantDamage(arena.soy[static_cast<std::size_t>(i)],boss.damage(),false,false,false);
-   bossDmg=bossDmg*arena.build[static_cast<std::size_t>(i)].bossDamagePercent/100;
+   bossDmg=bossDmg*arena.build[static_cast<std::size_t>(i)].bossDamagePercent/100*arena.modifierTakenPercent/100;
    if(arena.garlicMarkTicks>0 && arena.garlicMarkCutsDamage) bossDmg=bossDmg*90/100;
    if(p.charging && arena.build[static_cast<std::size_t>(i)].chargeShield) bossDmg=bossDmg*(100-arena.build[static_cast<std::size_t>(i)].chargeShieldPercent)/100;
    if(p.guarding) { bossDmg/=2; ++arena.guardBlocks[static_cast<std::size_t>(i)]; } // Guard halves direct boss damage (rounded down); poison, burn, and hazards are unaffected

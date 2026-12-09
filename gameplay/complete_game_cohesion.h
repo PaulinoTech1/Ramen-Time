@@ -264,7 +264,7 @@ inline std::string formatBossVictorySummary(
   else if (seals == 14) out += "\nCHAPTER UNLOCKED — " + std::string(campaignActTitle(CampaignAct::Finale_FifthBowl)) + "! All 14 Seals gathered — return to the Market!";
  } else {
   out = bossShortName(wonId) + " Defeated!";
-  if (modifier != BossModifier::Standard) {
+  if (!firstDefeat && modifier != BossModifier::Standard) {
    out += " [" + std::string(bossModifierLabel(modifier)) + " BONUS: +25% XP & +2 Extra Tickets!]";
   }
  }
