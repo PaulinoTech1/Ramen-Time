@@ -399,11 +399,11 @@ int main() {
   // Endgame progression: rematch, Convergence, secret gate, Susano, in order.
   HEAP_SESSION(g); g.world.enter(1);
   for(const auto& def:kBossDefs) if(std::string(def.tier)=="regional") g.bossProgress.bosses[static_cast<std::size_t>(def.id)].defeated=true;
-  require(g.explorationGuideText(1).find("All fourteen seals are collected. press Confirm twice to order for the final rematch.")!=std::string::npos,"fourteen seals open the final rematch in the guide");
+  require(g.explorationGuideText(1).find("All fourteen seals are collected. Step inside the Kuru Kuru Ramen Counter and press Confirm twice to order The Four-Ajitama Bowl for the final rematch.")!=std::string::npos,"fourteen seals open the final rematch in the guide");
   g.bossProgress.bosses[static_cast<std::size_t>(BossId::GoldenChicken)].defeated=true;
   const auto rematchDone=g.explorationGuideText(1);
   require(rematchDone.find("The Golden Chicken is beaten, but it returns for a rematch. Step inside the Kuru Kuru Ramen Counter and press Confirm twice to order The Four-Ajitama Bowl again.")!=std::string::npos,"a beaten Golden Chicken still offers its rematch");
-  require(rematchDone.find("All fourteen seals are collected. press Confirm twice to order for the final rematch.")==std::string::npos,"the rematch line replaces the first-rematch line after defeat");
+  require(rematchDone.find("All fourteen seals are collected. Step inside the Kuru Kuru Ramen Counter and press Confirm twice to order The Four-Ajitama Bowl for the final rematch.")==std::string::npos,"the rematch line replaces the first-rematch line after defeat");
   g.world.area=AreaId::WorcesterCommon; g.world.refresh(1);
   require(g.explorationGuideText(1).find("Convergence circle (east): fourteen seals, one bowl. Press Confirm to begin the Ramen Convergence.")!=std::string::npos,"the completed campaign offers the Convergence in the guide");
   g.convergence.complete=true;
@@ -806,7 +806,7 @@ int main() {
    require(vguide.find("WALKING | Worcester Public Ramen Market")!=std::string::npos,"the guide keeps its area detail below the objective");
    // Standing in the target area names the fight, not a gate.
    v.world.area=AreaId::Canal; v.world.refresh(1);
-   require(v.explorationGoal().find("The Kettle Warden holds a seal at the pressure house, here in the Canal District. Seals 0/14. Step inside Harding Street Pressure Kettle and press Confirm twice to order the Canal Miso-Tonkotsu.")!=std::string::npos,"the objective names the venue and the walk when the player stands in its area");
+   require(v.explorationGoal().find("The Kettle Warden holds a seal at the pressure house, here in the Canal District. Seals 0/14. Walk to the pressure house, step inside Harding Street Pressure Kettle, and press Confirm twice to order the Canal Miso-Tonkotsu.")!=std::string::npos,"the objective names the venue and the walk when the player stands in its area");
    // Out of order: defeating the last seal first does not move the objective.
    HEAP_SESSION(o); o.world.enter(1); o.progress.openingVictory=true;
    o.bossProgress.bosses[static_cast<std::size_t>(BossId::KettleWarden)].discovered=true; // C2
@@ -822,7 +822,7 @@ int main() {
    // All fourteen seals: the final Golden rematch at the Market.
    HEAP_SESSION(r); r.world.enter(1); r.progress.openingVictory=true; r.world.area=AreaId::WorcesterCommon; r.world.refresh(1);
    for(const auto& def:kBossDefs) if(std::string(def.tier)=="regional") { auto& rec=r.bossProgress.bosses[static_cast<std::size_t>(def.id)]; rec.defeated=true; rec.encountered=true; rec.bestPhase=1; }
-   require(r.explorationGoal().find("All fourteen seals are collected. Return to the Worcester Public Market for the final Golden Chicken rematch.")!=std::string::npos,"fourteen seals open the final rematch objective");
+   require(r.explorationGoal().find("All fourteen seals are collected. Return to the Worcester Public Market, step inside the Kuru Kuru Ramen Counter, and order The Four-Ajitama Bowl again for the final Golden Chicken rematch.")!=std::string::npos,"fourteen seals open the final rematch objective");
    require(r.explorationGoal().find("Take the east gate")!=std::string::npos,"the rematch points east from the Common through Portland Street");
    require(r.objectiveArea()==AreaId::Market,"the rematch objective area is the Market");
    // Rematch beaten, Domain locked: the Convergence at the Common.
@@ -834,7 +834,7 @@ int main() {
    // Domain unlocked but the charge not yet spent on the final Golden:
    // the gate is not open, so the objective is the charge, not the gate.
    r.domain.domainUnlocked=true; r.domain.domainChargeAvailable=true; // unlockDomain grants the charge with the unlock
-   require(r.explorationGoal().find("The Domain is awake. Challenge the Golden Chicken again here in the Market, and press Confirm during the fight to spend the Domain charge. Winning with the charge spent opens the secret gate.")!=std::string::npos,"an unlocked Domain without a spent charge points at the charge, never at a closed gate");
+   require(r.explorationGoal().find("The Domain is awake. Order The Four-Ajitama Bowl again at the Kuru Kuru Ramen Counter here in the Market, and press Confirm during the fight to spend the Domain charge. Winning with the charge spent opens the secret gate.")!=std::string::npos,"an unlocked Domain without a spent charge points at the charge, never at a closed gate");
    require(r.objectiveArea()==AreaId::Market,"the charge objective area is the Market");
    r.world.area=AreaId::WorcesterCommon; r.world.refresh(1);
    require(r.explorationGoal().find("The Domain is awake. Return to the Worcester Public Market, order The Four-Ajitama Bowl again at the Kuru Kuru Ramen Counter, and press Confirm during the fight to spend the Domain charge. Winning with the charge spent opens the secret gate. Take the east gate.")!=std::string::npos,"the charge objective points back east from the Common when the player is elsewhere");
