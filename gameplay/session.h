@@ -4496,6 +4496,7 @@ struct Session {
   if(!world.exploring || world.area==AreaId::Market || missInterior.ordering || bettysInterior.active) return false; // Technocopia interiors included: Collect always recovers (playtest 2026-12-08)
   if(meal.counterOpen || progress.shopOpen || builder.open || fortuneBlocking() || !counterAllowed() || regional.has_value() || story.active || cat.menuOpen || customer.open || cooking.open || challenge.open || festival.open() || winter.modalActive() || chats.active()) return false;
   if(!world.retreatToMarket(presence)) return false;
+  progress.changed(); // the Android autosave trigger: the party's district changed (no new save record)
   missInterior.endBeat(); // the retreat interrupts the tour beat
   retreatNeedsCollectRelease=true;
   ambientText=partyView(presence).solo()?"You return to the Worcester Public Market.":"The party returns to the Worcester Public Market.";
