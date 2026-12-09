@@ -132,6 +132,8 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private PauseScrollView hudScroll;
  private TextView pauseFooter; // pinned pause footer (Large UI FAIL 2): the hints live outside the ScrollView so they are always on glass while paused.
  private HorizontalScrollView actionScroll;
+ private Button practiceGuard,practiceSkip;
+ private boolean touchPracticeGuard,touchPracticeSkip;
  private volatile boolean walkingScene;
  private final Object inputLock=new Object();
   // JNI frame contract (expansion Phase D): 12 players x 13 input floats
@@ -444,6 +446,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private native boolean bossSuiteExitRequested(); // Batch S0 stub: the host Back edge asked to leave the suite.
  private native String bossSuiteText(); // Batch S1: the select list or results card, built native-side from kBossDefs.
  private native String openingText();
+ private native boolean practiceRoosterActive();
  private native String cinematicText();
  private native String placeText();
  private native boolean useAntidote(int player);
@@ -747,6 +750,8 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
     touchX=((touchDirectionMask&8)!=0?1:0)-((touchDirectionMask&1)!=0?1:0); touchZ=((touchDirectionMask&4)!=0?1:0)-((touchDirectionMask&2)!=0?1:0); publish();
     return true; }); actions.addView(move);
   }
+  practiceGuard=practiceHoldButton("GUARD",false); actions.addView(practiceGuard);
+  practiceSkip=practiceHoldButton("SKIP WARM-UP",true); actions.addView(practiceSkip);
   Button restart=new Button(this); restart.setText("RESTART FIGHT"); restart.setFocusable(false); restart.setOnClickListener(v->showRestartDialog()); actions.addView(restart);
   Button collect=new Button(this); collect.setText("PICK UP EGGS"); collect.setFocusable(false); collect.setOnClickListener(v->{ if(!paused && focused) synchronized(inputLock) { if(touchPlayer && controllers.assignments.devices[0]<0) collectPending|=1; } }); actions.addView(collect);
   Button interact=new Button(this); interact.setText("INTERACT"); interact.setFocusable(false); interact.setOnTouchListener((v,e)->{ if(controllers.assignments.devices[0]>=0 || paused || !focused) return false; boolean down=e.getActionMasked()==MotionEvent.ACTION_DOWN,up=e.getActionMasked()==MotionEvent.ACTION_UP || e.getActionMasked()==MotionEvent.ACTION_CANCEL; if(!down && !up) return true; touchPlayer=true; synchronized(inputLock) { interacting[0]=down; } publish(); if(up) v.performClick(); return true; }); actions.addView(interact);
@@ -877,10 +882,36 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private int lastActionBarKnown=-1;
  private boolean lastActionBarAssigned=false,lastActionBarInWorld=false,lastActionBarPaused=false,lastActionBarGeno=false,lastActionBarRetreat=false;
  private float lastActionBarOpeningStage=-1f;
+ private Button practiceHoldButton(String label,boolean skip) {
+  Button button=new Button(this);
+  button.setText(label);
+  button.setFocusable(false);
+  button.setVisibility(View.GONE);
+  button.setOnTouchListener((v,e)->{
+   int action=e.getActionMasked();
+   if(action!=MotionEvent.ACTION_DOWN && action!=MotionEvent.ACTION_UP && action!=MotionEvent.ACTION_CANCEL) return true;
+   boolean held=action==MotionEvent.ACTION_DOWN && focused && !paused && v.getVisibility()==View.VISIBLE
+       && controllers.assignments.devices[0]<0;
+   if(held) touchPlayer=true;
+   v.getParent().requestDisallowInterceptTouchEvent(held);
+   synchronized(inputLock) {
+    if(skip) touchPracticeSkip=held; else touchPracticeGuard=held;
+   }
+   publish();
+   return true;
+  });
+  return button;
+ }
  private void showHud(CharSequence text) {
   lastHudSource=text;
   if(worldPause!=null)worldPause.setVisibility(inWorld && !paused?View.VISIBLE:View.GONE);
   boolean touchMode=true; for(int id:controllers.assignments.devices) touchMode&=id<0;
+  boolean touchPractice=touchMode && !paused && practiceRoosterActive();
+  if(touchPractice) {
+   text=text.toString().replace("Guard ({Guard})","the on-screen Guard button")
+       .replace("Hold {Guard} + {Explore} to skip warm-up","Hold Skip Warm-up to skip")
+       .replace("Skipping warm-up... keep holding {Guard} + {Explore}","Skipping warm-up... keep holding Skip Warm-up");
+  }
   boolean combat=!inOpening && !inCounter && !inSoy && !inBuilder && !inChallenge && !inCooking && !inWorld && !inFortune && !paused;
   boolean liveFight=combat && fightActiveCached; // Fight-text fix: only a live fight gets the capped, unsupplemented HUD; result screens keep the full text.
   hudScroll.setVisibility(!paused && inWorld && text.length()==0?View.GONE:View.VISIBLE);
@@ -1046,6 +1077,16 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
     lockedSummary=summary.length()==0?null:summary.toString();
    } else lockedSummary=null;
   }
+  practiceGuard.setVisibility(touchPractice?View.VISIBLE:View.GONE);
+  practiceSkip.setVisibility(touchPractice?View.VISIBLE:View.GONE);
+  if(!touchPractice) {
+   boolean released;
+   synchronized(inputLock) {
+    released=touchPracticeGuard || touchPracticeSkip;
+    touchPracticeGuard=touchPracticeSkip=false;
+   }
+   if(released) publish();
+  }
   int touchActor=MenuControls.actor(controllers.assignments.devices);
   hud.menuControls(!paused&&menuActive(),counterPanel>=2&&counterPanel<=4,"Touch: P"+(touchActor+1)+" "+playerName(touchActor));
   hud.counterControls(!paused&&inCounter&&counterPanel==1,!paused&&inCounter?counterMenuHint(touchActor):"");
@@ -1068,7 +1109,11 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
     pending[p*STRIDE+12]=aimHeld(p)?1:0; // L2 held: aim mode in fights (the native side ignores it elsewhere)
     if(id<0 && !(p==0 && touchPlayer)) { collectPending&=~(1<<p); pending[p*STRIDE+4]=pending[p*STRIDE+6]=pending[p*STRIDE+7]=pending[p*STRIDE+9]=pending[p*STRIDE+10]=pending[p*STRIDE+11]=pending[p*STRIDE+12]=0; exploreKeyHeld[p]=false; chargeHeld[p]=chargeButton[p]=interacting[p]=guardHeld[p]=false; pending[p*STRIDE+9]=0; if(controllers.assignments.identities[p]!=null) { triggerArmed[p]=false; pending[p*STRIDE+8]=1; } }
    }
-   if(touchPlayer && controllers.assignments.devices[0]<0) { presence|=1; pending[0]=touchX; pending[1]=touchZ; pending[5]=1; }
+   if(touchPlayer && controllers.assignments.devices[0]<0) {
+    presence|=1; pending[0]=touchX; pending[1]=touchZ; pending[5]=1;
+    if(touchPracticeGuard || touchPracticeSkip) pending[10]=1;
+    if(touchPracticeSkip) pending[12]=1;
+   }
   }
  }
  // L2 aim-hold: the left trigger past half travel, or the Explore key held (a remapped or digital L2).
@@ -1097,7 +1142,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   Arrays.fill(menuUpHeld,false); Arrays.fill(menuDownHeld,false); Arrays.fill(menuLeftHeld,false); Arrays.fill(menuRightHeld,false); Arrays.fill(touchMenuNav,0);
   Arrays.fill(interacting,false); Arrays.fill(chargeHeld,false); Arrays.fill(chargeButton,false); Arrays.fill(triggerArmed,false); Arrays.fill(guardHeld,false);
   Arrays.fill(exploreKeyHeld,false);
-  synchronized(inputLock) { collectPending=0; for(int p=0;p<12;p++) { pending[p*STRIDE+4]=pending[p*STRIDE+6]=pending[p*STRIDE+7]=pending[p*STRIDE+9]=pending[p*STRIDE+10]=pending[p*STRIDE+11]=pending[p*STRIDE+12]=0; pending[p*STRIDE+8]=1; } }
+  synchronized(inputLock) { touchPracticeGuard=touchPracticeSkip=false; collectPending=0; for(int p=0;p<12;p++) { pending[p*STRIDE+4]=pending[p*STRIDE+6]=pending[p*STRIDE+7]=pending[p*STRIDE+9]=pending[p*STRIDE+10]=pending[p*STRIDE+11]=pending[p*STRIDE+12]=0; pending[p*STRIDE+8]=1; } }
   controllers.feedback.stopAll(); controllers.clearInput();
  }
  private void updateRendering() {

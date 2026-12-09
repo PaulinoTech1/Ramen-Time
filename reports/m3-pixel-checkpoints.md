@@ -25,3 +25,11 @@ A separate fresh-campaign app (com.ramentime.m3act1, build 0.1.20-m3-act1) prese
 Start new game opened the Market arrival. Touch input entered the Practice Rooster and completed Move and Face, Grab and Throw, and Dodge the Rattle. Step 4 then required holding Guard (L1). The touch action bar has no Guard control. The displayed warm-up skip requires L1+L2, which the touch bar also does not expose. The run stopped on step 4. Physical controller play from this point and the remainder of Act 1 were not run.
 
 Local screenshots are in build-host/m3-act1-evidence. The Act 1 app was left open at step 4. The next device check is to complete the warm-up with a physical controller and confirm the transition back into the opening.
+
+## Touch warm-up fix and Pixel retest
+
+Build 0.1.20-m3-touch (com.ramentime.m3act1fix) adds touch Guard and Skip Warm-up controls during Practice Rooster. Both use the existing held inputs. The touch prompts name the on-screen controls.
+
+On the Pixel handheld display, a 200 ms press on Skip Warm-up left Step 1 active. In that run, touch input advanced through the dodge lesson, holding Guard completed Step 4, and landing the final throws returned to the Market arrival with all five steps completed. In a separate scratch campaign, holding Skip Warm-up for 2.4 seconds also returned to the Market arrival. The tutorial buttons disappeared on both exits. The full Act 1 campaign and physical-controller play were not run during this retest.
+
+Android assembleDebug, 8 Java debug unit tests, and the tutorial_refinement and jni_contract host suites passed. Screenshots are in build-host/m3-touch-evidence. The isolated touch test app was left open at the Market arrival.
