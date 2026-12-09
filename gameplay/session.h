@@ -170,6 +170,12 @@ struct RegionalFight {
  int bossState() const { return std::visit([](const auto& e){ return static_cast<int>(e.boss.state); },enc); }
  float bossHeight() const { return std::visit([](const auto& e){ return e.boss.height; },enc); }
  int bossPhase() const { return std::visit([](const auto& e){ if constexpr (requires { e.boss.phase; }) return e.boss.phase; else return 0; },enc); }
+ // The telegraph shapes a player sees this tick (Phase 2b: the renderer
+ // draws exactly these, so the picture is the damage). Exposed here so
+ // presentation and the archetype balance instrument read the same
+ // visible state a human reads. Bellringer and Truffle Tyrant expose
+ // no zones yet; they report none.
+ VisibleZones visibleZones() const { return std::visit([](const auto& e){ if constexpr (requires { e.boss.visibleZones(); }) return e.boss.visibleZones(); else return VisibleZones{}; },enc); }
  // PIG-03 presentation: the Truffle Tyrant's trial (0 Idle / 1
  // Presented / 2 Judged), critics judgment (0 Rejection / 1 Revision /
  // 2 Approval), and aroma state (0 Fresh / 1 Concentrated /
