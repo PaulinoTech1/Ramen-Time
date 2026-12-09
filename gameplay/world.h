@@ -1086,6 +1086,11 @@ struct DistrictWorld {
   // z; cross-street arrivals spread along x.
   const auto& arrived=kAreas[index];
   walkers=arrivalFormation(side,arrived);
+  // Every successful crossing reports itself (2026-12-09): the Session
+  // walk-through and ambush paths call travel() directly and read
+  // crossedGate for the autosave trigger, but only step()'s Confirm
+  // path used to set it, so walking through an open gate never saved.
+  crossedGate=true;
   gateCooldown=15; requireRelease(); resetTetherParticipation(); refresh(presence,profiler); return true;
  }
  // Technocopia interiors are entered by interaction, not by a street gate.

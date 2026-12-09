@@ -2137,6 +2137,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    if(restoredChats!=null && !restoreChats(restoredChats)) noteRejected("Chat record rejected; using defaults");
    if(restoredQuests!=null && !restoreQuests(restoredQuests)) noteRejected("Quest record rejected; using defaults");
    if(restoredHospital!=null && !restoreHospital(restoredHospital)) noteRejected("Hospital record rejected; using defaults");
+   restoredQuests=null; restoredHospital=null; // 2026-12-09: these two were never cleared, so captureQuests/captureHospital kept returning the launch-time record and quest progress after a Continue was never saved
    restoredChats=null;
    beginFortuneRestore(); // ALWAYS arm the main-story gate, including missing/corrupt/older records.
    if(restoredFortune!=null && !restoreFortune(restoredFortune)) noteRejected("Fortune record rejected; mandatory reading remains pending");
@@ -2422,7 +2423,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   // Haptic event loops cover all 12 players (controller Stage F); the sound/flash loops below grew to 12 in Phase F.
   if((progress&3)==2 && lastRunResult!=2) { final int participants=mask; runOnUiThread(()->{ if(focused&&!paused) for(int p=0;p<Assignments.LIMIT;p++) if(HapticRouter.isParticipant(participants,p)) controllers.feedback.play(p,Feedback.Event.BossDefeated); }); }
   lastRunResult=progress&3;
-  if(progress/8!=lastProgressRevision) { persistFight(); lastProgressRevision=progress/8; hudDirty=true; }
+  if(progress/8!=lastProgressRevision) { long saveStart=System.nanoTime(); boolean saved=persistFight(); android.util.Log.i("RamenSave","progress revision "+lastProgressRevision+"->"+progress/8+" saved="+saved+" ms="+(System.nanoTime()-saveStart)/1000000); lastProgressRevision=progress/8; hudDirty=true; }
   if(fortuneWasActive && !inFortune) persistFortuneNow();
   if(profiling && focused && !paused && interval>0) {
    profileCallbacks=(profileCallbacks+1)%600;
