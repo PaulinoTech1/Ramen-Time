@@ -36,6 +36,32 @@ final class PromptLabels {
    default: return null;
   }
  }
+ enum TouchGesture {
+  DODGE("Tap to dodge",6,1), CONFIRM("Tap to confirm",9,1),
+  LEFT("Tap to move left",0,-1), RIGHT("Tap to move right",0,1),
+  CHARGE("Hold, then release",7,1), MASH("Tap repeatedly to dodge",6,1);
+
+  final String instruction;
+  final int input;
+  final float value;
+  TouchGesture(String instruction,int input,float value) {
+   this.instruction=instruction;
+   this.input=input;
+   this.value=value;
+  }
+ }
+ static TouchGesture touchGesture(String action) {
+  if(action==null) return null;
+  switch(action) {
+   case "DODGE!": return TouchGesture.DODGE;
+   case "PRESS CONFIRM!": return TouchGesture.CONFIRM;
+   case "DODGE LEFT!": return TouchGesture.LEFT;
+   case "DODGE RIGHT!": return TouchGesture.RIGHT;
+   case "HOLD, THEN RELEASE!": return TouchGesture.CHARGE;
+   case "MASH DODGE!": return TouchGesture.MASH;
+   default: return null;
+  }
+ }
  /** Button-cap shapes for QTE glyphs. The shape vocabulary mirrors the tutorial button model
   * (gameplay/moves_tutorial.h buildTutorialButtonModel: ring, cross, square outline, shoulder
   * plate with ticks, stick ring) so the cue and the tutorial teach the same shapes; the cue

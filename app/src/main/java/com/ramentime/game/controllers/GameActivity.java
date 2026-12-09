@@ -460,7 +460,11 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private boolean textHidden; // TextHidePolicy: Create (or the touch toggle) hides the passive text panel; not saved
  private boolean textToggleOffered; // last showHud offer verdict; the input path gates controller focus on it
  private boolean textToggleFocused; // controller focus sits on the toggle (D-pad focuses, Confirm activates); cleared when the offer ends or the toggle fires
- private String lastQte="",qteAction=""; private boolean lastQtePaused;
+ private String lastQte=""; private boolean lastQtePaused;
+ // UI writes these under inputLock. A tap survives until a frame actually steps.
+ private String touchCueKey="";
+ private PromptLabels.TouchGesture touchCueGesture;
+ private boolean touchCueHeld,touchCuePressed,touchCueCancelled;
  private volatile boolean genoSceneShown;
  private native int fightMaxHealth();
  private native int pickupDelta(int player); // Batch B/A8: the latest pickup's actual delta while fresh, else 0
@@ -828,17 +832,27 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   qtePrompt=new Button(this);qtePrompt.setAllCaps(false);qtePrompt.setTextSize(30);qtePrompt.setTextColor(GlassTextStylePolicy.QTE_TEXT_ARGB);qtePrompt.setBackgroundTintList(android.content.res.ColorStateList.valueOf(GlassTextStylePolicy.QTE_ARGB));qtePrompt.setElevation(Math.round(GlassTextStylePolicy.QTE_ELEVATION_DP*getResources().getDisplayMetrics().density));qtePrompt.setVisibility(View.GONE);
   FrameLayout.LayoutParams qteLayout=new FrameLayout.LayoutParams(Math.round(350*getResources().getDisplayMetrics().density),Math.round(180*getResources().getDisplayMetrics().density),Gravity.CENTER);layout.addView(qtePrompt,qteLayout);
   qtePrompt.setOnTouchListener((v,e)->{
-   if(paused || !focused)return true;
-   boolean down=e.getActionMasked()==MotionEvent.ACTION_DOWN,up=e.getActionMasked()==MotionEvent.ACTION_UP || e.getActionMasked()==MotionEvent.ACTION_CANCEL;
-   if(!down && !up)return true;
-   touchPlayer=true;publish();
-   synchronized(inputLock) {
-    if(qteAction.equals("HOLD, THEN RELEASE!"))pending[7]=down?1:0;
-    else if(qteAction.equals("DODGE LEFT!"))pending[0]=down?-1:0;
-    else if(qteAction.equals("DODGE RIGHT!"))pending[0]=down?1:0;
-    else if(down)pending[qteAction.equals("DODGE!")?6:4]=1;
+   int action=e.getActionMasked();
+   if(action==MotionEvent.ACTION_DOWN) {
+    if(paused || !focused || qtePrompt.getVisibility()!=View.VISIBLE || !touchCueSlotAvailable()) return true;
+    synchronized(inputLock) {
+     if(touchCueGesture==null) return true;
+     touchPlayer=true;
+     touchCueHeld=true;
+     touchCuePressed=true;
+    }
+    publish();
+   } else if(action==MotionEvent.ACTION_UP || action==MotionEvent.ACTION_CANCEL) {
+    synchronized(inputLock) {
+     if(action==MotionEvent.ACTION_CANCEL) {
+      touchCueCancelled=touchCueCancelled || touchCueHeld || touchCuePressed;
+      touchCuePressed=false;
+     }
+     touchCueHeld=false;
+    }
+    if(action==MotionEvent.ACTION_UP) v.performClick();
    }
-   if(up)v.performClick();return true;
+   return true;
   });
   Button antidote=new Button(this);antidote.setText("Use Antidote");antidote.setFocusable(false);antidote.setAllCaps(false);antidote.setTextSize(12);antidote.setText(HudText.title("Use Antidote"));antidote.setTextColor(GlassTextStylePolicy.CREAM_ARGB);antidote.setBackgroundTintList(android.content.res.ColorStateList.valueOf(GlassTextStylePolicy.BUTTON_ARGB));antidote.setElevation(Math.round(GlassTextStylePolicy.BUTTON_ELEVATION_DP*getResources().getDisplayMetrics().density));antidote.setOnClickListener(v->{if(!paused)queueRenderEvent(()->{useAntidote(MenuControls.actor(controllers.assignments.devices));hudDirty=true;});});actions.addView(antidote);
   // Video cutscene view: added LAST so it sits above the HUD, the
@@ -920,6 +934,35 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    return true;
   });
   return button;
+ }
+ private boolean touchCueSlotAvailable() {
+  return controllers.assignments.devices[0]<0 && controllers.assignments.identities[0]==null;
+ }
+ private void clearTouchCue() {
+  touchCueHeld=touchCuePressed=touchCueCancelled=false;
+ }
+ // Called under inputLock after copying pending, so unrelated publish() calls
+ // cannot erase a held cue and a tap never leaks to exploration or another prompt.
+ private void applyTouchCue(String nativeCue,int steps,int mask) {
+  int cueLength=touchCueKey.length();
+  boolean sameCue=nativeCue.startsWith(touchCueKey)
+      && (nativeCue.length()==cueLength || nativeCue.charAt(cueLength)=='\n');
+  if(touchCueGesture==null || !sameCue || !touchCueSlotAvailable() || (mask&1)==0) {
+   clearTouchCue();
+   return;
+  }
+  if(steps==0) return;
+  if(touchCueCancelled) {
+   controls[0]=controls[6]=controls[7]=controls[9]=0;
+   controls[8]=1;
+   touchCueCancelled=false;
+   return;
+  }
+  if(touchCueHeld || (touchCuePressed && touchCueGesture!=PromptLabels.TouchGesture.CHARGE)) {
+   controls[0]=controls[6]=controls[7]=controls[9]=0;
+   controls[touchCueGesture.input]=touchCueGesture.value;
+  }
+  touchCuePressed=false;
  }
  private Button touchControlButton(String label) {
   Button button=new Button(this);
@@ -1232,7 +1275,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   Arrays.fill(menuUpHeld,false); Arrays.fill(menuDownHeld,false); Arrays.fill(menuLeftHeld,false); Arrays.fill(menuRightHeld,false); Arrays.fill(touchMenuNav,0);
   Arrays.fill(interacting,false); Arrays.fill(chargeHeld,false); Arrays.fill(chargeButton,false); Arrays.fill(triggerArmed,false); Arrays.fill(guardHeld,false);
   Arrays.fill(exploreKeyHeld,false);
-  synchronized(inputLock) { touchPracticeGuard=touchPracticeSkip=false; clearTouchCombatInput(); collectPending=0; for(int p=0;p<12;p++) { pending[p*STRIDE+4]=pending[p*STRIDE+6]=pending[p*STRIDE+7]=pending[p*STRIDE+9]=pending[p*STRIDE+10]=pending[p*STRIDE+11]=pending[p*STRIDE+12]=0; pending[p*STRIDE+8]=1; } }
+  synchronized(inputLock) { touchPracticeGuard=touchPracticeSkip=false; clearTouchCombatInput(); clearTouchCue(); collectPending=0; for(int p=0;p<12;p++) { pending[p*STRIDE+4]=pending[p*STRIDE+6]=pending[p*STRIDE+7]=pending[p*STRIDE+9]=pending[p*STRIDE+10]=pending[p*STRIDE+11]=pending[p*STRIDE+12]=0; pending[p*STRIDE+8]=1; } }
   controllers.feedback.stopAll(); controllers.clearInput();
  }
  private void updateRendering() {
@@ -2182,6 +2225,16 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   String qte=cinematicText();
   if(paused!=lastQtePaused || !qte.equals(lastQte)) {lastQte=qte;lastQtePaused=paused;final String display=qte;runOnUiThread(()->{
    String[] parts=display.split("\n",-1);boolean shown=HudFocus.cueShown(paused,FightHudPolicy.isLiveQtePrompt(display),display);
+   int promptSlot=shown?PromptLabels.targetSlot(parts[0]):-1;
+   String rawAction=shown?parts[1]:"";
+   PromptLabels.TouchGesture gesture=shown && promptSlot<=0 && touchCueSlotAvailable()
+       ?PromptLabels.touchGesture(rawAction):null;
+   String cueKey=gesture==null?"":parts[0]+"\n"+rawAction;
+   synchronized(inputLock) {
+    if(!cueKey.equals(touchCueKey)) clearTouchCue();
+    touchCueKey=cueKey;
+    touchCueGesture=gesture;
+   }
    qtePrompt.setVisibility(shown?View.VISIBLE:View.GONE);
    if(shown && touchCombatBar.getVisibility()==View.VISIBLE) {
     touchCombatBar.setVisibility(View.GONE);
@@ -2194,7 +2247,23 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
     promptLayout.width=Math.round(350*density);promptLayout.height=Math.round(180*density);
     promptLayout.gravity=Gravity.CENTER;
     promptLayout.setMargins(0,0,0,0);qtePrompt.setLayoutParams(promptLayout);
-    qteAction=parts[1];String mapped=cineHud(display);int promptSlot=PromptLabels.targetSlot(parts[0]);int promptDevice=promptSlot>=0?controllers.assignments.devices[promptSlot]:-1;String promptAction=PromptLabels.actionFor(qteAction);int promptKey=promptAction!=null?controllers.keyCodeFor(promptDevice,promptAction):0;PromptLabels.Glyph glyph=PromptLabels.glyphFor(qteAction,promptKey,promptAction!=null?buttonLabel(promptKey):"");String button=glyph!=null?glyph.text()+"\n"+glyph.instruction:qteAction.equals("DODGE LEFT!")?"Move left":qteAction.equals("DODGE RIGHT!")?"Move right":"Charge".equals(promptAction)?"Hold "+buttonLabel(controllers.keyCodeFor(promptDevice,"Charge"))+", then release":qteAction.equals("MASH DODGE!")?"Mash "+buttonLabel(controllers.keyCodeFor(promptDevice,"Dodge")):promptAction!=null?"Press "+buttonLabel(controllers.keyCodeFor(promptDevice,promptAction)):"Hold "+buttonLabel(controllers.keyCodeFor(promptDevice,"Charge"))+", then release";String cueStatus=parts.length>3?PromptLabels.wrapStatus(parts[3]):"";qtePrompt.setTextSize(PromptLabels.cueTextSizeSp(cueStatus));setQteGlyph(glyph);qtePrompt.setText((parts[0].startsWith("PHOENIX FLOWER - P")?parts[0].substring(parts[0].lastIndexOf("P"))+"\n":"")+button+(parts.length>2?"\n"+parts[2]+" seconds":"")+(cueStatus.isEmpty()?"":"\n"+cueStatus));qtePrompt.setContentDescription("Quick time event: "+mapped);}
+    int promptDevice=promptSlot>=0?controllers.assignments.devices[promptSlot]:-1;
+    String promptAction=PromptLabels.actionFor(rawAction);
+    int promptKey=promptAction!=null?controllers.keyCodeFor(promptDevice,promptAction):0;
+    PromptLabels.Glyph glyph=PromptLabels.glyphFor(rawAction,promptKey,promptAction!=null?buttonLabel(promptKey):"");
+    boolean anyController=false;
+    for(int device:controllers.assignments.devices) anyController|=device>=0;
+    boolean touchOnly=gesture!=null && (promptSlot==0 || !anyController);
+    String button=touchOnly?gesture.instruction:glyph!=null?glyph.text()+"\n"+glyph.instruction:rawAction;
+    if(gesture!=null && !touchOnly) button+="\nP1 touch: "+gesture.instruction;
+    String cueStatus=parts.length>3?PromptLabels.wrapStatus(parts[3]):"";
+    qtePrompt.setTextSize(PromptLabels.cueTextSizeSp(cueStatus));
+    setQteGlyph(touchOnly?null:glyph);
+    qtePrompt.setText((parts[0].startsWith("PHOENIX FLOWER - P")?parts[0].substring(parts[0].lastIndexOf("P"))+"\n":"")
+        +button+(parts.length>2?"\n"+parts[2]+" seconds":"")+(cueStatus.isEmpty()?"":"\n"+cueStatus));
+    qtePrompt.setContentDescription("Quick time event: "+(touchOnly?gesture.instruction:cineHud(display))
+        +(gesture!=null && !touchOnly?" | P1 touch: "+gesture.instruction:""));
+   }
   });}
   long now=System.nanoTime(); long interval=last==0?0:now-last; if(last!=0 && focused && !paused && !graphicsProbe) accumulator+=Math.min(.1,(now-last)/1e9); last=now;
   int steps=focused && !paused && !graphicsProbe?Math.min(6,(int)(accumulator*60)):0; accumulator-=steps/60.0;
@@ -2212,7 +2281,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   if(openCatRequested) { catRefused=!openCat(); openCatRequested=false; hudDirty=true; }
   if(replayOpening) { startOpening(false); resetArena(); replayOpening=false; }
   int mask,collectMask;
-  synchronized(inputLock) { System.arraycopy(pending,0,controls,0,pending.length); mask=presence; collectMask=steps>0?collectPending:0; if(steps>0) collectPending=0; for(int p=0;p<12;p++) { pending[p*STRIDE+8]=0; if(steps>0) pending[p*STRIDE+4]=pending[p*STRIDE+6]=pending[p*STRIDE+11]=0; } }
+  synchronized(inputLock) { System.arraycopy(pending,0,controls,0,pending.length); mask=presence; applyTouchCue(qte,steps,mask); collectMask=steps>0?collectPending:0; if(steps>0) collectPending=0; if(steps>0) for(int p=0;p<12;p++) pending[p*STRIDE+4]=pending[p*STRIDE+6]=pending[p*STRIDE+8]=pending[p*STRIDE+11]=0; }
   if(steps>0 && menuActive()) synchronized(inputLock) {
    for(int p=0;p<12;p++) if(touchMenuNav[p]!=0) { controls[p*STRIDE+1]=touchMenuNav[p]; touchMenuNav[p]=0; }
   }

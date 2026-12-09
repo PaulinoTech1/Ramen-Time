@@ -115,6 +115,16 @@ int main() {
   for(int i=0;i<30;i++) q3.step(hold,1);
   q3.step(idle(),1);
   require(q3.results[0].success,"release, re-press, hold, release succeeds");
+
+  QtePrompt cancelPrompt{QteAction::HoldRelease,-1,100,30,false};
+  QteSequence q4; q4.begin(&cancelPrompt,1); runTo(q4,QteState::AwaitingInput);
+  for(int i=0;i<30;i++) q4.step(hold,1);
+  auto cancelled=idle(); cancelled[0].cancel=true;
+  q4.step(cancelled,1);
+  require(!q4.results[0].responded,"cancelling a completed hold does not count as a release");
+  for(int i=0;i<30;i++) q4.step(hold,1);
+  q4.step(idle(),1);
+  require(q4.results[0].success,"a fresh hold after cancellation can succeed");
  }
  // --- Multi-prompt sequences ---
  {
