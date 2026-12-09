@@ -168,6 +168,14 @@ struct RegionalFight {
  // bossPhase is the Golden Chicken's phase (1-3) and 0 for single-phase
  // bosses (the Susano stage comes from susanoStage(), not a phase field).
  int bossState() const { return std::visit([](const auto& e){ return static_cast<int>(e.boss.state); },enc); }
+ // Drawn telegraph zones for crew hazard avoidance (companion AI
+ // depth 2). Bosses without visibleZones() yet (Bellringer, Truffle
+ // Tyrant on this base) report none; the crew falls back to
+ // distance-based evasion there.
+ VisibleZones visibleZones() const { return std::visit([](const auto& e) -> VisibleZones {
+  if constexpr (requires { e.boss.visibleZones(); }) return e.boss.visibleZones();
+  else return VisibleZones{};
+ },enc); }
  float bossHeight() const { return std::visit([](const auto& e){ return e.boss.height; },enc); }
  int bossPhase() const { return std::visit([](const auto& e){ if constexpr (requires { e.boss.phase; }) return e.boss.phase; else return 0; },enc); }
  // PIG-03 presentation: the Truffle Tyrant's trial (0 Idle / 1
@@ -3162,7 +3170,8 @@ struct Session {
   if(companions.mask!=0u) {
    auto effIn=in;
    const auto bstate=static_cast<BossState>(regional->bossState());
-   companions.synthesizeCombatInputs(effIn,regional->arena(),presence,regional->bossX(),regional->bossZ(),bstate,false,true);
+   const VisibleZones crewZones=regional->visibleZones();
+   companions.synthesizeCombatInputs(effIn,regional->arena(),presence,regional->bossX(),regional->bossZ(),bstate,false,true,&crewZones);
    const int hpBefore=regional->bossHealth();
    regional->step(effIn);
    stepLiveCoopActions(regional->arena(),effIn,companions.effectivePresence(presence));
