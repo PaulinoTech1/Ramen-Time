@@ -3488,6 +3488,7 @@ extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameAct
      for(unsigned pi=0;pi<12;pi++) if((masked&(1u<<pi))!=0) { leadCur=meal.diners[pi].cursor; break; }
      text+="\n"+ramen::counterTabHeaderLine(leadCur);
      text+="\n"+ramen::formatRamenPassport(session.districtShopsTastedMask);
+     text+="\n"+session.dailyChalkboardText();
      if(session.activeShopBuff!=ramen::ShopBuffKind::None && session.activeShopBuffTicks>0) {
       text+="  ·  Active Buff: "+std::string(ramen::shopBuffLabel(session.activeShopBuff));
      }

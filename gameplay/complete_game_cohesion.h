@@ -135,13 +135,13 @@ inline std::string applyCookingBrothMilestone(
  for (int b = 0; b < 8; ++b) if ((firstCookedMask & (1 << b)) != 0) ++count;
  if (count == 2) {
   for (auto& l : loadouts) grantIngredient(l, "paitan_broth");
-  return "KITCHEN MILESTONE: Unlocked Paitan Broth for Bowl Builder (+2 Tickets)!";
+  return "KITCHEN MILESTONE: Unlocked Paitan Broth for Bowl Builder (+25 XP, +2 Tickets)!";
  }
  if (count == 4) {
   for (auto& l : loadouts) grantIngredient(l, "chicken_broth");
-  return "KITCHEN MILESTONE: Unlocked Chicken Broth for Bowl Builder (+2 Tickets)!";
+  return "KITCHEN MILESTONE: Unlocked Chicken Broth for Bowl Builder (+25 XP, +2 Tickets)!";
  }
- return "+2 Noodle Tickets from fresh house broth!";
+ return "First bowl with this broth: +25 XP and +2 Noodle Tickets from fresh house broth!";
 }
 
 // --- Phase 3: 4-Category Counter Hub Tabs ---

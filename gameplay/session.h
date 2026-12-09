@@ -507,11 +507,16 @@ struct Session {
   }
   return res;
  }
+ std::string lastDailyBountyLine{}; // set on a paid claim; the victory banner appends and clears it
  bool claimDaily508BountyIfMatched(BossId wonId,unsigned presence) {
   const auto spec=computeDailySpecial(clock.day,bossProgress);
   if(spec.bountyBoss==BossId::Count || spec.bountyBoss!=wonId || kaedama.lastBountyClaimedDay==clock.day) return false;
   kaedama.lastBountyClaimedDay=clock.day;
-  awardXp(presence,bossVictoryXp(wonId,kaedama.tier,false),false);
+  const int bountyXp=bossVictoryXp(wonId,kaedama.tier,false);
+  awardXp(presence,bountyXp,false);
+  const auto* def=bossDef(wonId);
+  lastDailyBountyLine="508 Sparring Bounty cleared: "+std::string(def?def->displayName:"Boss")+
+   " paid +"+std::to_string(effectiveXpGrant(bountyXp,false))+" XP each and +3 Noodle Tickets.";
   for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) {
    meal.diners[i].tickets=std::min(kMaxTickets,meal.diners[i].tickets+3);
   }
@@ -3189,7 +3194,7 @@ struct Session {
     auto& best=openWorldBestTicks[static_cast<std::size_t>(wonId)];
     if(best==0 || fightTicks<best) best=fightTicks;
    }
-   claimDaily508BountyIfMatched(wonId,presence);
+   const bool bountyPaid=claimDaily508BountyIfMatched(wonId,presence);
    // The secret-gate condition (Susano M10+): the Domain defeated the
    // final Golden Chicken. domainActive is only set when the party spent
    // its daily charge in this fight, so a Domain victory is exactly a
@@ -3200,7 +3205,8 @@ struct Session {
    if(regional->id()==BossId::SusanoChicken) {
     recordSusanoVictory(presence);
     const std::string outro=bossOutroFor(BossId::SusanoChicken,partyView(presence));
-    if(!outro.empty()) { ambientText=outro+"\n"+ambientText; } // FULL-RUN-1 (Batch D): preserve THE FIFTH BOWL banner and 240-tick fade pinned by secret_ending_tests
+    if(!outro.empty()) { ambientText=outro+"\n"+ambientText; }
+    if(bountyPaid) { ambientText+="\n"+lastDailyBountyLine; lastDailyBountyLine.clear(); } // FULL-RUN-1 (Batch D): preserve THE FIFTH BOWL banner and 240-tick fade pinned by secret_ending_tests
    } else {
     const bool domainWon=regional->id()==BossId::GoldenChicken && regional->arena().domainActive;
     const bool gateWasOpen=susanoGateOpen(bossProgress,domain);
@@ -3221,6 +3227,7 @@ struct Session {
      full+="\n"+formatBossVictorySummary(wonId,!wasDefeated,bossProgress,bossModifier);
     }
     if(!lastVictoryXpText.empty()) full+="\n"+lastVictoryXpText;
+    if(bountyPaid) { full+="\n"+lastDailyBountyLine; lastDailyBountyLine.clear(); }
     ambientText=full;
     ambientTextTicks=320;
    }
@@ -5123,14 +5130,27 @@ struct Session {
   cooking.bowlsCooked=std::min(100000,cooking.bowlsCooked+1);
   cooking.bestScore=std::max(cooking.bestScore,cooking.evaluation.overall);
   progress.changed(); // Repeat bowls still change durable cooking statistics.
+  std::string cookMsg;
   if(firstForBroth) {
    awardXp(presence,kCookingFirstBowlXp,false);
    if(completeGameMode) {
-    const std::string msg=applyCookingBrothMilestone(cooking.firstCookedMask,presence,loadouts,meal);
+    cookMsg=applyCookingBrothMilestone(cooking.firstCookedMask,presence,loadouts,meal);
     applyBuilds();
-    if(!msg.empty()) { ambientText=msg; ambientTextTicks=240; }
    }
   }
+  // Daily Broth Special: cooking today's chalkboard broth pays the
+  // stated bonus once per day. Missed days never punish; the bonus
+  // simply waits for the next serve. Gated with the chalkboard itself
+  // (completeGameMode), like the cooking milestones above.
+  if(completeGameMode && kaedama.lastDailyBrothDay!=clock.day &&
+     id==computeDailySpecial(clock.day,bossProgress).brothId) {
+   kaedama.lastDailyBrothDay=clock.day;
+   awardXp(presence,kDailyBrothBonusXp,false);
+   progress.changed();
+   const std::string daily="Daily Broth Special served: +"+std::to_string(kDailyBrothBonusXp)+" XP each.";
+   cookMsg=cookMsg.empty()?daily:cookMsg+" "+daily;
+  }
+  if(!cookMsg.empty()) { ambientText=cookMsg; ambientTextTicks=240; }
   cooking.completedBroth=-1; cooking.completedTare=-1; cooking.completedWasHouseLesson=false;
  }
  void beginCookingRestore() { cooking=Cooking{}; }
@@ -6411,7 +6431,7 @@ struct Session {
       ambientText=wooBoxes.inspect(wb,newlyFound);
       ambientTextTicks=300;
       if(newlyFound) {
-       if(progressionV2Enabled) awardXp(presence,50,false);
+       if(progressionV2Enabled) { awardXp(presence,50,false); ambientText+=" (+50 XP each)"; }
        if(completeGameMode) {
         int found=0;
         for(int b=0;b<10;b++) if((wooBoxes.foundMask&(1u<<static_cast<unsigned>(b)))!=0u) ++found;

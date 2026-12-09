@@ -102,7 +102,7 @@ struct FestivalModal {
   std::string out="[Super Bowl Ramen Festival] ";
   if(stage==FestivalStage::Tasting) {
    out+="The tasting stall. A row of small bowls, each one a lesson.\n";
-   if(lastTasted.empty()) out+="You have tasted them all. Nothing new today.";
+   if(lastTasted.empty()) out+="You have tasted them all. The stall has nothing new to teach.";
    else out+="You taste the "+lastTastedName+". It is yours now.";
    out+="\nCross/R1: back to the festival. Circle: leave.";
    return out;
