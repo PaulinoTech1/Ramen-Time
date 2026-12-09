@@ -66,9 +66,9 @@ Checked on `game/main` `9db8128`, in a separate worktree. Options only. Nothing 
 
 Branches from this pass, unmerged:
 
-- `agent2/map-trim-compare` prints each cross-street once. Comparison only.
-- `agent2/drop-stale-kelley-header` deletes `tests/kelley_scene.h`.
-- `agent2/owner-decisions-2026-12-09` is this note.
+- `agent2/map-trim-compare` prints each cross-street once. Comparison only. https://github.com/PaulinoTech1/Ramen-Time/pull/35
+- `agent2/drop-stale-kelley-header` deletes `tests/kelley_scene.h`. https://github.com/PaulinoTech1/Ramen-Time/pull/34
+- `agent2/owner-decisions-2026-12-09` is this note. https://github.com/PaulinoTech1/Ramen-Time/pull/36
 
 ### 1. Map length
 
