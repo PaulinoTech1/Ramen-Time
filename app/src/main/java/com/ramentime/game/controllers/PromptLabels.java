@@ -154,4 +154,17 @@ final class PromptLabels {
   for(int i=0;i<wrappedStatus.length();i++) if(wrappedStatus.charAt(i)=='\n') lines++;
   return lines<=1?30f:lines==2?24f:20f;
  }
+ /** Accessibility sweep 2 (2026-12-09): the cue follows the player's UI Scale setting
+  * (0 Small, 1 Normal, 2 Large), by the same ratios the HUD text uses (14/16/20sp).
+  * The QTE cue is the most time-critical text in the game; a player who set Large
+  * because text is hard to read got a larger HUD and the same cue. Out-of-range
+  * values read as Normal. The caller scales the cue box by the same factor, so
+  * larger text keeps its room. */
+ static float uiScaleFactor(int uiScale) {
+  return uiScale==0?14f/16f:uiScale==2?20f/16f:1f;
+ }
+ /** The cue text size under a UI Scale setting. */
+ static float cueTextSizeSp(String wrappedStatus,int uiScale) {
+  return cueTextSizeSp(wrappedStatus)*uiScaleFactor(uiScale);
+ }
 }

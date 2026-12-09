@@ -1052,4 +1052,7 @@ add_executable(complete_game_cohesion_tests tests/complete_game_cohesion_tests.c
 add_executable(tutorial_refinement_tests tests/tutorial_refinement_tests.cpp)
  target_include_directories(tutorial_refinement_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
  add_test(NAME tutorial_refinement COMMAND tutorial_refinement_tests)
+add_executable(accessibility_sweep2_tests tests/accessibility_sweep2_tests.cpp)
+ target_include_directories(accessibility_sweep2_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+ add_test(NAME accessibility_sweep2 COMMAND accessibility_sweep2_tests)
 endif()
