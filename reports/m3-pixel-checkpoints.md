@@ -17,3 +17,11 @@ The original before-Susano checkpoint displayed Day 2128672742 even though its R
 On audit build 0.1.20-m3-audit.2, the same input checkpoint showed Day 1 and continued. Backgrounding through Android wrote an allocated campaign ID. The boss and Domain records persisted byte for byte, and the world still recorded the Market. After a force-stop, Continue from that Android-written save again showed Day 1 and reached the open-secret-gate objective. The filtered logs for the audit processes showed no restore rejection or fatal exception. Gradle assembleDebug and all 8 debug unit tests passed.
 
 Local evidence is in build-host/m3-pixel-evidence. The final screenshot is 07-fixed-susano-guidance.png. The audit app was left open at the pre-Susano state. This was a checkpoint smoke test. Owner play, controller feel, boss difficulty, the Susano fight, and the remaining hardware certification defects are pending.
+
+## Act 1 handheld touch smoke
+
+A separate fresh-campaign app (com.ramentime.m3act1, build 0.1.20-m3-act1) preserved the earlier checkpoint audit app and the RT_2 install. The fresh lobby rendered with a continuous dark background and no visible status bar in handheld portrait. This checks only that layout, not D2's original fullscreen 1080p and freeform cases.
+
+Start new game opened the Market arrival. Touch input entered the Practice Rooster and completed Move and Face, Grab and Throw, and Dodge the Rattle. Step 4 then required holding Guard (L1). The touch action bar has no Guard control. The displayed warm-up skip requires L1+L2, which the touch bar also does not expose. The run stopped on step 4. Physical controller play from this point and the remainder of Act 1 were not run.
+
+Local screenshots are in build-host/m3-act1-evidence. The Act 1 app was left open at step 4. The next device check is to complete the warm-up with a physical controller and confirm the transition back into the opening.
