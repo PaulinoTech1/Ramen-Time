@@ -2530,6 +2530,11 @@ struct Session {
   // it, so the old empty-head early return is gone.
   if(!head.empty()) head+="\n";
   head+=clockText(clock);
+  // Weather depth pass 2: the clock line carries the short forecast
+  // outdoors, where the sky is visible and the next change matters
+  // for planning. Indoors the guide claims no weather (the interior
+  // dry contract); pause and the counter carry the full line.
+  if(outdoors()) head+=" | "+weatherShortText(weather);
   // Feel Alive A5: the stay-together statement, co-op only (a solo
   // party cannot stretch a tether). After a clamp the line names the
   // player who was held, for 240 ticks.
