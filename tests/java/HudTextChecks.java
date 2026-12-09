@@ -80,6 +80,18 @@ public final class HudTextChecks {
   check(!HudText.styleSelectionSpan(choice,choiceSpan),"a leading-marker row is already styled as a row");
   check(!HudText.styleSelectionSpan(counter,null),"no span means no styling");
   check(!HudText.styleSelectionSpan("plain",new int[]{0,99}),"an out-of-range span means no styling");
+  // Touch-only button names (emulator touch pass 2026-12-09): the arrival
+  // told a touch player "Press X" / "Press Circle" while the buttons read
+  // Interact and Dodge / Back.
+  java.util.function.Function<String,String> touch=a->{ String t=HudText.touchLabel(a); return t!=null?t:HudText.defaultLabel(a); };
+  check("Interact".equals(HudText.touchLabel("Confirm")) && "Dodge / Back".equals(HudText.touchLabel("Dodge")) && "Pick Up Eggs".equals(HudText.touchLabel("Collect")),"touch names the on-screen Interact, Dodge / Back and Pick Up Eggs buttons");
+  check(HudText.touchLabel("Throw")==null && HudText.touchLabel("Explore")==null && HudText.touchLabel("Soy sauce")==null,"actions with no touch button keep the controller label and their authored touch hint");
+  check(HudText.readable("Page 1 of 3 - Press X to continue.",touch).equals("Page 1 of 3 - Press Interact to continue."),"touch: the arrival page prompt names Interact");
+  check(HudText.readable("New here? Press {Dodge} for moves practice, or press {Confirm} to start lunch.",touch).equals("New here? Press Dodge / Back for moves practice, or press Interact to start lunch."),"touch: the moves-practice offer names the touch buttons");
+  check(HudText.readable("A boss waits just inside. Press Square to return to the Market if you need to leave.",touch).contains("Press Return to Market to return to the Market"),"touch: the retreat names the Return to Market button");
+  check(HudText.readable("A boss waits just inside. Press Square to return to the Market if you need to leave.").contains("Press Square to return to the Market"),"controller: the retreat keeps Square at default bindings");
+  check(HudText.readable("Page 1 of 3 - Press X to continue.").equals("Page 1 of 3 - Press X to continue."),"controller: default bindings are unchanged");
+  check(HudText.readable("Press Square to return to the Market",a->a.equals("Retreat")?"Triangle":HudText.defaultLabel(a)).equals("Press Triangle to return to the Market"),"a remapped Collect renames the retreat phrase");
   System.out.println("HUD text checks="+checks+" PASS");
  }
 }
