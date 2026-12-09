@@ -56,6 +56,22 @@ The rebuilt suite passed all 332 tests, including those two regressions and the 
 
 The new HUD view test and the existing renderer smoke test passed on the x86_64 Android emulator. All 332 host suites, 8 Java unit tests, and the standalone Java checks passed. The ARM64 build 0.1.20-m3-touch.3 is available locally as build-host/ramen-time-m3-touch.3.apk. It was not installed on the Pixel.
 
+## Switching checkpoints for the owner playtest
+
+Use the isolated **Ramen Time M3 Audit** debug app (com.ramentime.m3audit) for checkpoint replay. Exit to its lobby in the app first so the current campaign has been saved. From the repository root, choose the attached device serial and an act:
+
+```powershell
+$adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
+& $adb devices -l
+python tools/load-m3-checkpoint.py --serial PIXEL_SERIAL_FROM_ADB --act 03-seal-07
+```
+
+The five act names are 01-after-opening, 02-seal-03, 03-seal-07, 04-seal-14, and 05-before-susano. The loader stops only the audit package, backs up its saved campaign to build-host/m3-checkpoint-backups, and verifies the replacement. It does not launch the app. Open **Ramen Time M3 Audit**, then select **Continue game**.
+
+To put a previous audit save back, exit to the audit lobby and run the same command with --restore followed by the backup XML path instead of --act. The audit package's current file is backed up before a restore as well. The regular RT_2 app and the separate M3 Touch app use different packages.
+
+Loader verification used the disposable x86_64 Android emulator. All five archive entries were written and read back byte for byte. A generated backup restored the original after-opening checkpoint, a malformed input left it intact, and Continue opened the restored campaign. The Pixel was not used for this loader test.
+
 ## Touch combat code batch
 
 The Android touch controls now include Guard, Charge, Aim, and Lock-on in boss combat and Field Manual practice. Hold Guard to brace, hold and release Charge to throw, drag from Aim to set facing, and tap Lock-on to toggle the existing target lock. A cancelled charge is sent through the existing input cancellation path. Combat controls leave the screen during cinematic prompts or when a controller owns input. Practice Rooster retains its own Guard and Skip Warm-up controls.
