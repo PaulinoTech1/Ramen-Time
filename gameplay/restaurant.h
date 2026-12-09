@@ -192,7 +192,7 @@ struct Restaurant {
 };
 
 inline std::string actionLabel(const Diner& d,int action) {
- if(action==kActionAntidote) return "Buy Antidote - 2 tickets (have "+std::to_string(d.antidotes)+"/6; cures poison)";
+ if(action==kActionAntidote) { std::string label="Buy Antidote - 2 tickets (have "+std::to_string(d.antidotes)+"/6; cures poison)"; if(d.antidotes>=6) label+=" (full)"; else if(d.tickets<2) label+=" (need "+std::to_string(2-d.tickets)+" more)"; return label; }
  if(action==kActionFightAgain) return "Challenge the Golden Chicken again (hunger sets your start)";
  if(action==kActionLeave) return "Leave the counter";
  if(action==kActionCook) return "Cook a bowl at the counter to learn the recipe and earn XP (the cook shows you how)";
@@ -201,7 +201,7 @@ inline std::string actionLabel(const Diner& d,int action) {
  if(action==kActionRest) return "Rest until morning (a new day begins at 08:00)";
  if(action>=kActionEatMissBase && action<kActionEatMissBase+kMissMenuCount) { const int item=action-kActionEatMissBase; return std::string("Eat ")+kMissMenu[static_cast<std::size_t>(item)].name+" (have "+std::to_string(d.missTray[static_cast<std::size_t>(item)])+")"; }
  const auto& f=kMenu[static_cast<std::size_t>(action%kFoodCount)];
- if(action<kFoodCount) return std::string("Order ")+f.name+" - "+std::to_string(f.cost)+" ticket"+(f.cost==1?"":"s")+", +"+std::to_string(f.fullness)+" fullness ("+f.blurb+")";
+ if(action<kFoodCount) { std::string label=std::string("Order ")+f.name+" - "+std::to_string(f.cost)+" ticket"+(f.cost==1?"":"s")+", +"+std::to_string(f.fullness)+" fullness ("+f.blurb+")"; if(d.trayCount()+d.missTrayCount()>=kTrayCapacity) label+=" (tray full)"; else if(d.tickets<f.cost) label+=" (need "+std::to_string(f.cost-d.tickets)+" more)"; return label; }
  return std::string("Eat ")+f.name+" (have "+std::to_string(d.tray[static_cast<std::size_t>(action%kFoodCount)])+")";
 }
 inline std::string resultText(const Diner& d) {
