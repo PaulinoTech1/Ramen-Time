@@ -373,6 +373,14 @@ struct QteSequence {
   const bool chargeReleased=!in.charge && pv.charge;
   pv={in.dodge,in.interact,in.x<-0.5f,in.x>0.5f,in.charge};
   auto& r=results[static_cast<std::size_t>(player)];
+  // A cancelled input (focus loss, pause, or an interrupted touch) is
+  // not a deliberate release or press. Restart only the in-flight hold.
+  if(in.cancel) {
+   holdTicksHeld[static_cast<std::size_t>(player)]=0;
+   holdArmed[static_cast<std::size_t>(player)]=!in.charge;
+   mashHoldTicks[static_cast<std::size_t>(player)]=0;
+   return;
+  }
   if(pr.action==QteAction::Mash) {
    // Only fresh dodge edges count; wrong presses are ignored, never
    // failures. With holdToMashEnabled (accessibility), holding Dodge or

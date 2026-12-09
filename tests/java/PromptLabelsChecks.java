@@ -33,6 +33,12 @@ public final class PromptLabelsChecks {
   check(PromptLabels.actionFor("HOLD THEN RELEASE!")==null,"the comma-less hold string is not a QTE action");
   check(PromptLabels.actionFor("BOGUS")==null,"an unknown action maps to nothing");
   check(PromptLabels.actionFor(null)==null,"a null action maps to nothing");
+  check(PromptLabels.touchGesture("PRESS CONFIRM!").input==9,"touch Confirm sends Interact");
+  check(PromptLabels.touchGesture("MASH DODGE!").input==6,"touch Mash sends Dodge");
+  check(PromptLabels.touchGesture("DODGE LEFT!").value==-1,"touch left sends a negative axis");
+  check(PromptLabels.touchGesture("DODGE RIGHT!").value==1,"touch right sends a positive axis");
+  check(PromptLabels.touchGesture("HOLD, THEN RELEASE!").input==7,"touch Hold sends Charge");
+  check(PromptLabels.touchGesture("BOGUS")==null,"unknown cues do not accept touch input");
   // Feel Alive Batch E: the per-player status wraps into groups of 4
   // and the cue text shrinks so the 12-player status fits the cue.
   check("P1 DONE P2 WAIT".equals(PromptLabels.wrapStatus("P1 DONE P2 WAIT")),"two players stay on one line");
