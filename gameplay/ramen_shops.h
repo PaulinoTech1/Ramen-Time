@@ -22,7 +22,7 @@ struct DistrictRamenShop {
  int healAmount;
  int bonusXp;
 };
-inline constexpr int kDistrictShopCount=10;
+inline constexpr int kDistrictShopCount=12;
 inline constexpr std::array<DistrictRamenShop,kDistrictShopCount> kDistrictRamenShops{{
  {AreaId::ShrewsburyStreet, 5.f, 3.f, BossId::BrothBroker,
   "Shrewsbury Exchange Noodle Bar", "Chef Elena", "Golden Tare Exchange Bowl",
@@ -64,6 +64,20 @@ inline constexpr std::array<DistrictRamenShop,kDistrictShopCount> kDistrictRamen
   "Highland Footbridge Ramen Kiosk", "Chef Mei", "1854 Park Yuzu-Shio",
   "Chef Mei: Take a breather by the red footbridge! Bright yuzu-shio ramen tastes best in the Elm Park breeze.",
   45, 15},
+ // Optional pig venues (pig-bosses depth, 2026-12-09): the Chashu
+ // kitchen above already served after liberation; the broth lab and
+ // the truffle house now do too, so every pig venue is a place the
+ // party returns to, not only a sparring trigger. Appended at the
+ // end so existing shop indices (tasted mask, buff table, unlock
+ // table) keep their meaning in old saves.
+ {AreaId::Canal, kBrothLabX, kBrothLabZ, BossId::TonkotsuTitan,
+  "Underground Broth Laboratory Ramen", "Chef Ingrid", "Titan Paitan, Vessel Nine",
+  "Chef Ingrid: The vessels hold steady now. Vessel Nine, emulsified under laboratory conditions, served without incident.",
+  45, 20},
+ {AreaId::WorcesterCommon, kTruffleHouseX, kTruffleHouseZ, BossId::TruffleTyrant,
+  "Luxury Truffle Tasting Room", "Chef Auguste", "Truffle Mayu, Critic's Portion",
+  "Chef Auguste: The court is adjourned and the table is yours. One bowl, judged kindly this time.",
+  45, 20},
 }};
 inline const DistrictRamenShop* openShopAt(AreaId area,float px,float pz,const BossProgress& progress) {
  for(const auto& shop:kDistrictRamenShops) {

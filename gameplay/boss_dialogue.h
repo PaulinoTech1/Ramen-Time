@@ -65,7 +65,7 @@ inline constexpr std::array<BossDialoguePair,kBossCount> kBossDialogues{{
   "The Tonkotsu Titan: Silky emulsion... Not a single split drop. The underground broth lab salutes you!"},
  {BossId::TruffleTyrant,
   "The Truffle Tyrant: Only the most refined aroma survives my court! Let's judge whether your bowl is worthy!",
-  "The Truffle Tyrant: Exquisite balance... I concede the table. Take the Truffle Mayu with my compliments!"},
+  "The Truffle Tyrant: Exquisite balance... I concede the table. The tasting room is yours; order the Truffle Mayu whenever you return."},
  {BossId::SusanoChicken,
   "The Susano Chicken: Beyond the hidden gate, every district of Worcester converges. Draw your ladle — face the Fifth Bowl!",
   "The Susano Chicken: The crownless bowl is yours. Fourteen seals, every street open — Worcester remembers this meal forever!"},

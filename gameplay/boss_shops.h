@@ -240,16 +240,26 @@ inline std::array<ArenaStructure,kBossShopDifferentialCount> bossShopDifferentia
 // Wording keeps intent unmistakable and preserves the PR #21/#27
 // protections: one press never starts anything, companions never
 // order. Undiscovered bosses keep their name and shop hidden (C2).
+// The three pigs are optional endgame content (no seal, not required
+// for the campaign), and they guard gates, so they read as mandatory
+// unless the text says otherwise before the player commits. The
+// optional clause names no boss, shop, or bowl, so it rides the
+// undiscovered form without leaking identity (C2).
+inline bool bossShopIsOptionalPig(BossId id) {
+ return id==BossId::ChashuEmperor||id==BossId::TonkotsuTitan||id==BossId::TruffleTyrant;
+}
 inline std::string bossShopPromptLine(BossId id,bool discovered) {
  const auto& s=bossShopSpec(id);
- if(!discovered) return "A ramen shop waits here. Press Confirm to step inside and read the menu.";
+ const char* optional=bossShopIsOptionalPig(id)?" The house challenge is optional; no seal hangs on it.":"";
+ if(!discovered) return std::string("A ramen shop waits here. Press Confirm to step inside and read the menu.")+optional;
  if(id==BossId::GoldenChicken) return std::string("Step inside ")+s.shopName+". Press Confirm twice to order "+s.signatureBowl+" again.";
- return std::string("Step inside ")+s.shopName+". Press Confirm twice to order the "+s.signatureBowl+".";
+ return std::string("Step inside ")+s.shopName+". Press Confirm twice to order the "+s.signatureBowl+"."+optional;
 }
 inline std::string bossShopOrderArmLine(BossId id,bool discovered) {
  const auto& s=bossShopSpec(id);
- if(!discovered) return "Inside, the counter is quiet and the menu lists one bowl. Press Confirm again to confirm the order, or walk away.";
- return std::string(s.chefName)+" at "+s.shopName+": \"One "+s.signatureBowl+"?\" "+s.menuLine+" Press Confirm again to confirm the order, or walk away.";
+ const char* optional=bossShopIsOptionalPig(id)?" The house challenge is optional; no seal hangs on it.":"";
+ if(!discovered) return std::string("Inside, the counter is quiet and the menu lists one bowl.")+optional+" Press Confirm again to confirm the order, or walk away.";
+ return std::string(s.chefName)+" at "+s.shopName+": \"One "+s.signatureBowl+"?\" "+s.menuLine+optional+" Press Confirm again to confirm the order, or walk away.";
 }
 inline std::string bossShopOrderAcceptedLine(BossId id) {
  const auto& s=bossShopSpec(id);
