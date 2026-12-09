@@ -458,12 +458,9 @@ inline std::string mapText(const DistrictWorld& world,const BossProgress& progre
   }
   if(questMarkers!=nullptr) for(const auto& m:*questMarkers) if(m.area==id) out+=std::string("    ")+m.line+"\n";
   if(id==AreaId::NorwichStreet) out+="    Filming location: Dead City (2024).\n";
-  // Each north-south road is one link with a single south owner
-  // (Highland, Main, Green/Franklin, Shrewsbury Street, Foster,
-  // Grafton). The north end names the same street, so the map prints
-  // the line once, under the south district. Comparison for the map
-  // cap: six lines, and still over the text_focus and fight_hud caps.
+  // List each cross-street from both visited ends so either district names its exit.
   if(def.south!=AreaId::Count && (world.visited&(1u<<static_cast<unsigned>(def.south)))) out+=std::string("    Cross-street: ")+def.southStreet+" to "+kAreas[static_cast<std::size_t>(def.south)].name+".\n";
+  if(def.north!=AreaId::Count && (world.visited&(1u<<static_cast<unsigned>(def.north)))) out+=std::string("    Cross-street: ")+def.northStreet+" to "+kAreas[static_cast<std::size_t>(def.north)].name+".\n";
  }
  if(progress.susanoDiscovered) out+="    The Susano Chicken (hidden arena; discovered)\n";
  if(hist!=nullptr) out+=historicalMapText(*hist,world);
