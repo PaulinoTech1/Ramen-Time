@@ -376,16 +376,20 @@ int main() {
   s.world.visited=1u<<static_cast<unsigned>(AreaId::Market);
   const auto m=mapText(s.world,s.bossProgress,AreaId::NorwichStreet);
   require(has(m,"Seals: 0/14. Defeat the seal holders to open the final Golden Chicken rematch."),"map header names the seal count and purpose");
-  require(has(m,"No route yet: that district is unvisited. From here, take the west gate."),"unvisited objective names the first hop, not the area");
+  // Open-world gates (4607abd): Norwich is reached east over Foster Street.
+  require(has(m,"No route yet: that district is unvisited. From here, take the east gate."),"unvisited objective names the first hop, not the area");
   require(lacks(m,"Norwich Street"),"unvisited destination stays unnamed (??? rule)");
   grantSeals(s,14);
   const auto done=mapText(s.world,s.bossProgress,AreaId::NorwichStreet);
   require(has(done,"Seals: 14/14.") && lacks(done,"Defeat the seal holders"),"completed seals drop the stale purpose sentence");
  }
  {
-  HEAP_SESSION(s); exploreIn(s,AreaId::PortlandStreet,15);
-  s.world.visited=1u<<static_cast<unsigned>(AreaId::PortlandStreet);
-  require(has(mapText(s.world,s.bossProgress,AreaId::QuinsigamondLake),"From here, take the south gate via Green Street and Franklin Street."),"south hop names its street");
+  // Open-world gates (4607abd): the lake is now the Market's south
+  // neighbour, so the south-hop street pin reads from the Market.
+  HEAP_SESSION(s); exploreIn(s,AreaId::Market,15);
+  s.world.visited=1u<<static_cast<unsigned>(AreaId::Market);
+  require(has(mapText(s.world,s.bossProgress,AreaId::QuinsigamondLake),"From here, take the south gate via Shrewsbury Street."),"south hop names its street");
+  s.world.area=AreaId::PortlandStreet;
   s.world.area=AreaId::TechnocopiaLobby; s.world.visited=1u<<static_cast<unsigned>(AreaId::TechnocopiaLobby);
   require(has(mapText(s.world,s.bossProgress,AreaId::Canal),"From here, exit to Portland Street."),"lobby hop names the exit");
   require(has(mapText(s.world,s.bossProgress,AreaId::TechnocopiaResearch),"From here, take the elevator to floor 6."),"lobby hop upstairs names the elevator");
@@ -601,16 +605,18 @@ int main() {
   require(s.startRegionalFight(BossId::ArchivistChick,1),"the Archivist fight starts");
   resolveIntro(s,1);
   killRegional(s,1);
-  require(s.ambientText=="The Archivist Chick is beaten. Seals 1/14.","regional victory banners the seal count");
-  require(s.ambientTextTicks==240,"regional banner shows for 240 ticks");
+  // The boss's outro line leads (c93deca); the F10 banner follows it,
+  // and the whole victory text holds for 320 ticks.
+  require(s.ambientText.rfind("The Archivist Chick: ",0)==0 && has(s.ambientText,"\nThe Archivist Chick is beaten. Seals 1/14."),"regional victory banners the seal count after the outro");
+  require(s.ambientTextTicks==320,"regional banner shows for 320 ticks");
   // Decay in the Market with the day's Broth Walker roll already spent,
   // so no other system can claim the transient line mid-decay.
   s.world.area=AreaId::Market;
   s.brothWalkers.lastEventDay=s.clock.day;
   s.step(idle(),1);
-  require(s.ambientTextTicks==239 && has(s.ambientText,"is beaten"),"banner decays on exploring ticks");
-  for(int i=0;i<239;i++) s.step(idle(),1);
-  require(s.ambientText.empty() && s.ambientTextTicks==0,"banner clears after 240 exploring ticks");
+  require(s.ambientTextTicks==319 && has(s.ambientText,"is beaten"),"banner decays on exploring ticks");
+  for(int i=0;i<319;i++) s.step(idle(),1);
+  require(s.ambientText.empty() && s.ambientTextTicks==0,"banner clears after 320 exploring ticks");
  }
  {
   // Pig victory: no seal, gate-open variant via kGateGuards.
@@ -618,7 +624,7 @@ int main() {
   require(s.startRegionalFight(BossId::ChashuEmperor,1),"the Chashu fight starts");
   resolveIntro(s,1);
   killRegional(s,1);
-  require(s.ambientText=="The Chashu Emperor is beaten. No seal, but the gate it guarded stands open.","pig victory banners the opened gate");
+  require(has(s.ambientText,"\nThe Chashu Emperor is beaten. No seal, but the gate it guarded stands open."),"pig victory banners the opened gate");
   require(sealCount(s.bossProgress)==0,"a pig victory grants no seal");
  }
  {
@@ -627,10 +633,11 @@ int main() {
   s.step(idle(),1);
   s.world.walkers[0].x=-5.f; s.world.walkers[0].z=-2.f;
   auto press=idle(); press[0].interact=true; s.step(press,1);
+  s.step(idle(),1); s.step(press,1); // the deliberate two-press challenge (c651c69)
   require(s.regionalActive(),"the rematch starts");
   resolveIntro(s,1);
   killGoldenWithEgg(s,1);
-  require(s.ambientText=="The Golden Chicken is beaten.","non-Domain Golden victory reads the plain beaten line");
+  require(has(s.ambientText,"The Golden Chicken is beaten.") && lacks(s.ambientText,"secret gate"),"non-Domain Golden victory reads the plain beaten line");
   require(!susanoGateOpen(s.bossProgress,s.domain),"non-Domain victory leaves the gate closed");
  }
  {
@@ -641,14 +648,15 @@ int main() {
   s.step(idle(),1);
   s.world.walkers[0].x=-5.f; s.world.walkers[0].z=-2.f;
   auto press=idle(); press[0].interact=true; s.step(press,1);
+  s.step(idle(),1); s.step(press,1); // the deliberate two-press challenge (c651c69)
   require(s.regionalActive(),"the rematch starts");
   resolveIntro(s,1);
   s.step(idle(),1);
   auto use=idle(); use[0].interact=true; s.step(use,1);
   require(has(s.ambientText,"LIMITLESS AJITAMA"),"the spend line is live mid-fight");
   killGoldenWithEgg(s,1);
-  require(s.ambientText=="The secret gate stands open at Worcester Common. Face what waits beyond it.","Domain victory banners the gate opening over the spend line");
-  require(s.ambientTextTicks==240,"gate banner shows for 240 ticks");
+  require(has(s.ambientText,"The secret gate stands open at Worcester Common. Face what waits beyond it.") && lacks(s.ambientText,"LIMITLESS"),"Domain victory banners the gate opening over the spend line");
+  require(s.ambientTextTicks==320,"gate banner shows for 320 ticks");
   require(susanoGateOpen(s.bossProgress,s.domain),"the gate stands open after the Domain victory");
   // The banner is transient: no save record carries it.
   HEAP_SESSION(r);
@@ -667,7 +675,7 @@ int main() {
   auto use=idle(); use[0].interact=true; s.step(use,1);
   require(s.regional->arena().domainActive,"the charge spends in the repeat");
   killGoldenWithEgg(s,1);
-  require(s.ambientText=="The Golden Chicken is beaten.","repeat Domain win reads the plain beaten line");
+  require(has(s.ambientText,"The Golden Chicken is beaten.") && lacks(s.ambientText,"secret gate"),"repeat Domain win reads the plain beaten line");
  }
  {
   // A wipe banners nothing.

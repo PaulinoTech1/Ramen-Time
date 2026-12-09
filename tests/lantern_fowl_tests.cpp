@@ -182,6 +182,8 @@ int main() {
   s.world.walkers[0].x=-5; s.world.walkers[0].z=-2;
   auto press=idle(); press[0].interact=true;
   s.step(press,1);
+  require(!s.regionalActive() && s.pendingBossChallenge==BossId::LanternFowl,"the first Square at the lantern house only arms the challenge");
+  s.step(idle(),1); s.step(press,1); // the second, deliberate press starts it
   require(s.regionalActive() && s.regional->id()==BossId::LanternFowl,"Square at the lantern house starts the Lantern Fowl fight");
   require(s.bossProgress.bosses[static_cast<std::size_t>(BossId::LanternFowl)].discovered,"the fight marks the Fowl discovered");
   require(s.bossProgress.bosses[static_cast<std::size_t>(BossId::LanternFowl)].encountered,"the fight marks the Fowl encountered");
@@ -199,6 +201,8 @@ int main() {
   s2.world.walkers[0].x=-5; s2.world.walkers[0].z=2;
   auto press2=idle(); press2[0].interact=true;
   s2.step(press2,1);
+  require(!s2.regionalActive() && s2.pendingBossChallenge==BossId::CensusHen,"the first Square at the ledger office arms the CensusHen challenge");
+  s2.step(idle(),1); s2.step(press2,1); // the second, deliberate press starts it
   require(s2.regionalActive() && s2.regional->id()==BossId::CensusHen,"Square at the ledger office starts the Census Hen fight, not the Fowl");
   // The Salisbury Mansion marker (2,-2) still works: it sits 7.00 from the lantern house trigger.
   Session s3; exploreIn(s3,AreaId::PortlandStreet,1);

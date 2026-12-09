@@ -603,7 +603,12 @@ int main() {
    if (s->regional.has_value() && s->regional->id() != BossId::GoldenChicken) {
     issues.push_back("A Market story choice started a fight at the Golden Rematch spot");
    }
-   pressConfirm(*s, totalTicks);
+   // The story modal holds the world while it is open, so the walk above
+   // may not have moved the party. Walk to the spot now that the choices
+   // are answered or deferred (the late-night chain defers itself outside
+   // 2:13 AM on the second Confirm), as a human would.
+   walkWorldTo(*s, gx, gz, 0.7f, 600, totalTicks);
+   challengeBoss(*s, totalTicks);
    if (!s->regional.has_value() || s->regional->id() != BossId::GoldenChicken) {
     issues.push_back("Confirm at Golden Rematch spot did not start Golden Rematch");
    } else {
@@ -646,7 +651,7 @@ int main() {
     bossSpotPosition(BossId::GoldenChicken, gx, gz);
     for (int c = 0; c < 40 && s->world.gateCooldown > 0; ++c) { s->step(makeIdle(1u), 1u); ++totalTicks; }
     walkWorldTo(*s, gx, gz, 0.7f, 600, totalTicks);
-    pressConfirm(*s, totalTicks);
+    challengeBoss(*s, totalTicks);
     if (s->regional.has_value()) {
      int ft = 0, rv = 0, cd = 0;
      const bool won = fightRegionalActive(*s, totalTicks, true, ft, rv, cd);

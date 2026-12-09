@@ -184,6 +184,8 @@ int main() {
   s.world.walkers[0].x=0; s.world.walkers[0].z=-3.5f;
   auto press=idle(); press[0].interact=true;
   s.step(press,1);
+  require(!s.regionalActive() && s.pendingBossChallenge==BossId::BlizzardBroody,"the first Square at the Elm Park snowfield only arms the challenge");
+  s.step(idle(),1); s.step(press,1); // the second, deliberate press starts it
   require(s.regionalActive() && s.regional->id()==BossId::BlizzardBroody,"Square at the Elm Park snowfield starts the Blizzard Broody fight");
   require(s.bossProgress.bosses[static_cast<std::size_t>(BossId::BlizzardBroody)].discovered,"the fight marks the Broody discovered");
   require(s.bossProgress.bosses[static_cast<std::size_t>(BossId::BlizzardBroody)].encountered,"the fight marks the Broody encountered");

@@ -124,7 +124,7 @@ int main() {
  { auto h=std::make_unique<Session>(); h->progress.defeats=1; h->world.area=AreaId::PortlandStreet;
    require(h->explorationGoal()=="Next: The errand: finish the tour at Miss Ramen on Southbridge Street. Take the south gate via Green Street and Franklin Street.","m4: recovery errand from Portland Street"); }
  { auto h=std::make_unique<Session>(); h->progress.defeats=1; h->world.area=AreaId::NorwichStreet;
-   require(h->explorationGoal()=="Next: The errand: finish the tour at Miss Ramen on Southbridge Street. Take the east gate.","m4: recovery errand from Norwich Street"); }
+   require(h->explorationGoal()=="Next: The errand: finish the tour at Miss Ramen on Southbridge Street. Take the north gate via Foster Street.","m4: recovery errand from Norwich Street"); }
  { auto h=std::make_unique<Session>(); h->progress.defeats=1; defeatRecord(*h,BossId::KettleWarden);
    requireNoBossName(h->explorationGoal(),"m4: recovery line with an early seal names no boss"); }
  // Direction pins (the M0 matrix pins all eight; these two anchor
@@ -135,7 +135,7 @@ int main() {
    require(h->firstGateDirection(AreaId::KelleySquare)=="Take the east gate","m4: plain direction unchanged"); }
  // Map: the M0 literal for a fresh world, unchanged by Change 1.
  { DistrictWorld w; BossProgress p;
-   require(mapText(w,p)=="WORLD MAP (no fast travel; walk or scooter)\nSeals: 0/14. Defeat the seal holders to open the final Golden Chicken rematch.\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n> Worcester Public Ramen Market\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n","m4: fresh map unchanged");
+   require(mapText(w,p)=="WORLD MAP (no fast travel; walk or scooter)\nSeals: 0/14. Defeat the seal holders to open the final Golden Chicken rematch.\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n> Worcester Public Ramen Market\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n","m4: fresh map unchanged");
    require(lacks(mapText(w,p),"Kettle Warden"),"m4: fresh map names no boss"); }
  // Directed-mode resolver pins: names show for unvisited areas,
  // boss names stay gated, positions stay visit-gated.

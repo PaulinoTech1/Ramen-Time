@@ -190,6 +190,8 @@ int main() {
   s.world.walkers[0].x=-4; s.world.walkers[0].z=7.98f;
   auto press=idle(); press[0].interact=true;
   s.step(press,1);
+  require(!s.regionalActive() && s.pendingBossChallenge==BossId::Bellringer,"the first Square at the bell tower only arms the challenge");
+  s.step(idle(),1); s.step(press,1); // the second, deliberate press starts it
   require(s.regionalActive() && s.regional->id()==BossId::Bellringer,"Square at the bell tower starts the Bellringer fight");
   require(s.bossProgress.bosses[static_cast<std::size_t>(BossId::Bellringer)].discovered,"the fight marks the Bellringer discovered");
   require(s.bossProgress.bosses[static_cast<std::size_t>(BossId::Bellringer)].encountered,"the fight marks the Bellringer encountered");
@@ -207,6 +209,8 @@ int main() {
   s2.world.walkers[0].x=0; s2.world.walkers[0].z=6.68f;
   auto press2=idle(); press2[0].interact=true;
   s2.step(press2,1);
+  require(!s2.regionalActive() && s2.pendingBossChallenge==BossId::ChalkComb,"the first Square at the geometry hall arms the ChalkComb challenge");
+  s2.step(idle(),1); s2.step(press2,1); // the second, deliberate press starts it
   require(s2.regionalActive() && s2.regional->id()==BossId::ChalkComb,"Square at the geometry hall starts the Chalk Comb fight, not the Bellringer");
  }
  // --- Victory: defeat + liberation + the resonance seal; the seal count grows ---

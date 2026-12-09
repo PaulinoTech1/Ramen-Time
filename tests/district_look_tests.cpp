@@ -64,11 +64,20 @@ int main() {
  require(!commonTrace,"the Common does not reuse the canal stripe");
  const auto lake=districtLook(AreaId::QuinsigamondLake);
  require(lake.groundR>canal.groundR && lake.count>0,"the lake shore is not the canal street");
- for(int i=0;i<10;i++) {
+ // All twelve areas. A flat ground mark (top at most 0.1, a curb or a
+ // painted strip) may run across a gate: the Canal's south granite curb
+ // crosses the Foster Street gate added with the open-world gates
+ // (4607abd), and a crossing opens over a curb as it does over a
+ // sidewalk. Anything taller must stay off every gate.
+ for(int i=0;i<static_cast<int>(kAreas.size());i++) {
   const auto area=static_cast<AreaId>(i);
   const auto look=districtLook(area);
   require(look.groundR>0.05f && look.facadeR>0.05f,"every district has a ground and a shop front");
-  for(int m=0;m<look.count;m++) require(!nearGate(area,look.marks[m]),"a landmark does not sit on a gate");
+  for(int m=0;m<look.count;m++) {
+   const auto& mark=look.marks[m];
+   if(mark.y+mark.sy<=0.1f) continue;
+   require(!nearGate(area,mark),"a landmark does not sit on a gate");
+  }
  }
  DistrictWorld market,commonWorld;
  market.area=AreaId::Market; market.exploring=true; market.refresh(1);

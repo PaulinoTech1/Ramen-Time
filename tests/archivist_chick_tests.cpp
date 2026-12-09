@@ -188,6 +188,8 @@ int main() {
   s.world.walkers[0].x=3; s.world.walkers[0].z=-3;
   auto press=idle(); press[0].interact=true;
   s.step(press,1);
+  require(!s.regionalActive() && s.pendingBossChallenge==BossId::ArchivistChick,"the first Square at the library stacks only arms the challenge");
+  s.step(idle(),1); s.step(press,1); // the second, deliberate press starts it
   require(s.regionalActive() && s.regional->id()==BossId::ArchivistChick,"Square at the library stacks starts the Archivist Chick fight");
   require(s.bossProgress.bosses[static_cast<std::size_t>(BossId::ArchivistChick)].discovered,"the fight marks the Archivist discovered");
   require(s.bossProgress.bosses[static_cast<std::size_t>(BossId::ArchivistChick)].encountered,"the fight marks the Archivist encountered");
@@ -205,6 +207,8 @@ int main() {
   s2.world.walkers[0].x=-5; s2.world.walkers[0].z=-2;
   auto press2=idle(); press2[0].interact=true;
   s2.step(press2,1);
+  require(!s2.regionalActive() && s2.pendingBossChallenge==BossId::ChashuEmperor,"the first Square at the pork house arms the ChashuEmperor challenge");
+  s2.step(idle(),1); s2.step(press2,1); // the second, deliberate press starts it
   require(s2.regionalActive() && s2.regional->id()==BossId::ChashuEmperor,"Square at the pork house starts the Chashu Emperor fight, not the Archivist");
  }
  // --- Victory: defeat + liberation + the archive seal; the seal count grows ---

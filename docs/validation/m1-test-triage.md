@@ -50,6 +50,17 @@ Left red on purpose:
 
 Next: `fight_end_travel` (15 checks; gate travel was reworked in `4607abd`, so this needs reading, not number swaps), `session_integration`, `qf_map_navigation`, `wayfinding`, `seamless_loading`, `long_duration_soak`, `district_look`, and the guidance suites.
 
+## Batch 3 (2026-12-09, branch `m1-tests-green-2026-12-09`): all suites green
+On main at `49f41bc` plus PR #32, a full MSVC Release ctest run gave 35 failures. Every one also failed on plain main, and the same 35 (plus 5 since fixed) failed at `2141914`. All 35 now pass: 331/331, HOST_BENCH_CHECKSUM 3521.
+
+- Two-press boss challenge (`c651c69`): the 11 regional boss suites, `qf_map_navigation`, `regional_wipe_retry`, `counter_input`, `guidance_fixes` (Golden rematch) and `full_campaign_run` pressed once. Each now presses twice and checks that the first press only arms.
+- Open-world gates (`4607abd`): area-graph, route, guidance and map pins re-pinned after checking every new string against the gate table (`guard_aware_routes`, `guard_guidance_both_routes`, `r1_guidance_map`, `r1_m4_*`, `r2_active`, `r3_handoff`, `kelley_scene`, `norwich_scene`, `district_look`, `fight_end_travel`, `long_duration_soak`). The B10 two-route wording now pins the Canal-to-Kelley board. No district can claim "There is no other way in" any more, and a sweep pins that.
+- Other deliberate changes: victory banner outro and 320 ticks, Susano XP lines, the Fifth Bowl epilogue holding the world, story verb agreement in the `r1_m5` oracle, the solid rail platform marker in `npc_selection`.
+- `full_campaign_run`: the probe walked to the rematch spot while the late-night story modal held the world. It now walks after answering or deferring the choice; New Game to THE FIFTH BOWL runs with `issues=0`.
+- Owner decisions: map caps raised (decision 3); replay golden re-recorded (see docs/agents/DECISIONS.md).
+
+Still owed: decisions 1 and 2 below, and the device look.
+
 ## Decisions for the owner
 1. **Story pacing.** Restoring the authored timing means late story quests start late (for example, beats on visits 30–33). If you want less grinding, the safe way is to shift each quest's whole timeline earlier (beats and choice together). Halving only the choice caused the bug above.
 2. **Co-op tether.** With the wider radius, one player can walk to a gate alone, and travel takes the whole party. In 2-player co-op, P1 can pull P2 into the next district. Keep it, or require the party near the gate?

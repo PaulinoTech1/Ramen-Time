@@ -166,7 +166,9 @@ int main() {
    require(h->mapDestinationEffective()==AreaId::Market,"D-9: map on the current area while the target is unvisited");
    const std::string unvisitedLine=h->explorationGoal();
    require(has(unvisitedLine,"Copper Spoon Ramen table"),"D-9: directed line names the venue while unvisited");
-   require(has(unvisitedLine,"Take the east gate A boss waits just inside."),"D-9: directed line carries the first-hop direction");
+   // The Canal is no longer a sealed pocket (Foster Street opens north
+   // to Norwich, 4607abd), so the east hop reads plain.
+   require(has(unvisitedLine,"Take the east gate.") && lacks(unvisitedLine,"waits just inside"),"D-9: directed line carries the first-hop direction");
    require(lacks(unvisitedLine,"???"),"D-9: directed line is not suppressed");
    h->world.visited|=1u<<static_cast<unsigned>(AreaId::Canal);
    require(h->mapDestinationEffective()==AreaId::Canal,"D-9: map moves to the target once visited");

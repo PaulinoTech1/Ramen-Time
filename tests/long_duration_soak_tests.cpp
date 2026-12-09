@@ -346,11 +346,22 @@ static void directedTour() {
    {6.f, 0, AreaId::QuinsigamondLake, "Southbridge->Lake"},
    {-6.f, 0, AreaId::SouthbridgeStreet, "Lake->Southbridge"},
    {-6.f, 0, AreaId::KelleySquare, "Southbridge->Kelley"},
+   // Open-world gates (4607abd): every new crossing, both directions
+   // where the tour can return the same way.
+   {0, 8.78f, AreaId::ShrewsburyStreet, "Kelley->Shrewsbury"},
+   {0, -8.78f, AreaId::KelleySquare, "Shrewsbury->Kelley"},
    {0, -8.78f, AreaId::WorcesterCommon, "Kelley->Common"},
+   {0, -8.78f, AreaId::ElmPark, "Common->ElmPark"},
+   {6.f, 0, AreaId::NorwichStreet, "ElmPark->Norwich"},
+   {0, -8.78f, AreaId::Canal, "Norwich->Canal"},
+   {0, 8.78f, AreaId::NorwichStreet, "Canal->Norwich"},
+   {6.f, 0, AreaId::WorcesterCommon, "Norwich->Common"},
    {-6.f, 0, AreaId::NorwichStreet, "Common->Norwich"},
    {6.f, 0, AreaId::WorcesterCommon, "Norwich->Common"},
    {6.f, 0, AreaId::PortlandStreet, "Common->Portland"},
    {6.f, 0, AreaId::Market, "Portland->Market"},
+   {0, 8.78f, AreaId::QuinsigamondLake, "Market->Lake"},
+   {0, -8.78f, AreaId::Market, "Lake->Market"},
    {6.f, 0, AreaId::Canal, "Market->Canal"},
    {6.f, 0, AreaId::KelleySquare, "Canal->Kelley"},
    {0, -8.78f, AreaId::WorcesterCommon, "Kelley->Common"},
@@ -389,7 +400,7 @@ static void directedTour() {
  require(walkToGate(s, 6.f, 0, 15, 3000), "tour: Portland->Market return leg travels");
  require(s.world.area == AreaId::Market, "tour: the party finishes in the Market");
  mark();
- require(visited == (1u << (int)AreaId::Count) - 1, "tour: all 10 areas visited (mask " + std::to_string(visited) + ")");
+ require(visited == (1u << (int)AreaId::Count) - 1, "tour: all 12 areas visited (mask " + std::to_string(visited) + ")");
  Session dst; std::string detail;
  require(roundTripOk(s, dst, detail), "tour: end-of-tour round-trip: " + detail);
 }
