@@ -5437,6 +5437,8 @@ struct Session {
    }
    arena.setPresence(humanMask);
    arena.targetReducedMotion=reducedMotion;
+   tutorial.qte.windowBonus=longerPrompts?30:0;
+   tutorial.qte.holdToMashEnabled=holdToMash;
    tutorial.step(tutIn,humanMask,arena);
    if(arena.lastTargetHitTicks==90) {
     ambientText=arena.targetHitCallout();

@@ -3437,7 +3437,7 @@ extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameAc
 // Reduced-motion setting for the cinematic camera (M5): when set, the
 // camera never leaves the gameplay frame and no shake is applied.
 extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_setReducedMotion(JNIEnv* env,jobject,jboolean reduced) { (void)env; std::lock_guard<std::mutex> lock(arenaMutex); session.reducedMotion=reduced; }
-extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_setAccessibilityOptions(JNIEnv* env,jobject,jboolean reducedMotion,jboolean autoCross,jboolean holdToMash) { (void)env; std::lock_guard<std::mutex> lock(arenaMutex); session.reducedMotion=reducedMotion; session.autoCrossOpenStreets=autoCross; session.holdToMash=holdToMash; }
+extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_setAccessibilityOptions(JNIEnv* env,jobject,jboolean reducedMotion,jboolean autoCross,jboolean holdToMash,jboolean longerPrompts) { (void)env; std::lock_guard<std::mutex> lock(arenaMutex); session.reducedMotion=reducedMotion; session.autoCrossOpenStreets=autoCross; session.holdToMash=holdToMash; session.longerPrompts=longerPrompts; }
 extern "C" JNIEXPORT jbyteArray JNICALL Java_com_ramentime_game_controllers_GameActivity_saveOpening(JNIEnv* env,jobject) {
  std::string text; { std::lock_guard<std::mutex> lock(arenaMutex); text=ramen::saveOpeningState(opening); }
  auto result=env->NewByteArray(static_cast<jsize>(text.size()));
