@@ -2432,7 +2432,7 @@ void drawDomainShow() {
  const auto visual=ramen::domainShowVisual(scene.ticks,session.reducedMotion);
  auto ring=[](float x,float z,float radius,float r,float g,float b) {
   const auto& lut=circleLut<32>();
-  if(graphicsMode>=2) {
+  if(graphicsMode>=2 && !vulkanBackendActive()) { // GLES instanced fast path only; under Vulkan box() routes to vkBox (a direct gpuBoxes call here crashed the Vulkan domain show)
    const bool timed=timingStatsActive();
    const double t=timed?ramen::gfxNow():0.0;
    std::array<ramen::BoxInstance,32> batch{};
@@ -2589,7 +2589,7 @@ void drawRegionalFight() {
  const int state=rf.bossState();
  auto ring=[](float x,float z,float radius,float r,float g,float b) {
   const auto& lut=circleLut<32>();
-  if(graphicsMode>=2) {
+  if(graphicsMode>=2 && !vulkanBackendActive()) { // GLES instanced fast path only; under Vulkan box() routes to vkBox (Pixel 2026-12-09: a direct gpuBoxes call here SIGSEGVed every Vulkan regional fight)
    const bool timed=timingStatsActive();
    const double t=timed?ramen::gfxNow():0.0;
    std::array<ramen::BoxInstance,32> batch{};
