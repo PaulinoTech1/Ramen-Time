@@ -91,7 +91,7 @@ void kettleCard() {
   require(has(card,"vessel breaks on the third strike for 25 damage"),"§2d: the card names the rupture (25)");
   const auto guide=s->explorationGuideText(1);
   require(countOccurrences(guide,"Marked floor panels burst for 20 damage")==1,"§2d: the card reads exactly once per guide");
-  require(has(guide,"Press Confirm twice to challenge the Kettle Warden"),"§2d: the discovered boss prompt names the Kettle Warden");
+  require(has(guide,"Step inside Harding Street Pressure Kettle"),"§2d: the discovered boss prompt names the Kettle Warden");
  }
  // Undiscovered: no card, the generic prompt, and no Kettle name
  // anywhere in the guide (C2: the boss is not yet discovered).
@@ -102,7 +102,7 @@ void kettleCard() {
   const auto guide=s->explorationGuideText(1);
   require(lacks(guide,"Marked floor panels"),"§2d: no card text while undiscovered");
   require(lacks(guide,"Kettle Warden"),"§2d: no Kettle Warden name anywhere in the guide while undiscovered");
-  require(has(guide,"Press Confirm twice to challenge the boss here"),"§2d: the undiscovered prompt stays generic");
+  require(has(guide,"A ramen shop waits here"),"§2d: the undiscovered prompt stays generic");
  }
  // Defeated: no card and no challenge prompt (the body line about the
  // liberated restaurant still names the boss, so the assertion is
@@ -115,7 +115,7 @@ void kettleCard() {
   require(s->bossCounterplayCard(1).empty(),"§2d: no card once the Kettle Warden is defeated");
   const auto guide=s->explorationGuideText(1);
   require(lacks(guide,"Marked floor panels"),"§2d: no card text once defeated");
-  require(lacks(guide,"Press Confirm twice to challenge the Kettle Warden"),"§2d: no challenge prompt once defeated");
+  require(lacks(guide,"Step inside Harding Street Pressure Kettle"),"§2d: no challenge prompt once defeated");
  }
  // Another boss trigger (Census Hen's ledger office) with the Kettle
  // discovered: no Kettle card.
