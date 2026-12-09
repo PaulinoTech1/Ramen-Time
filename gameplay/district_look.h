@@ -95,7 +95,11 @@ inline DistrictLook districtLook(AreaId area) {
    break;
   case AreaId::ShrewsburyStreet:
    // Worcester's Restaurant Row: warm brick facades, golden patio lantern strips, tasting counter.
-   look={0.31f,0.27f,0.25f, 0.56f,0.24f,0.18f, {}, 0};
+   // Ground and facade sit apart from Southbridge Street and Kelley
+   // Square by value and hue (district visual audit 2026-12-09: the
+   // old ground differed from Southbridge by 0.03 total, the old
+   // facade from Kelley by 0.05; both now clear 0.10).
+   look={0.38f,0.25f,0.20f, 0.64f,0.27f,0.15f, {}, 0};
    add({0.f,0.65f,-2.5f, 1.8f,0.65f,0.55f, 0.72f,0.22f,0.16f}); // Tasting Hall counter
    add({0.f,1.45f,-2.5f, 2.0f,0.08f,0.75f, 0.92f,0.72f,0.22f}); // Golden awning
    add({-3.6f,0.42f,2.6f, 0.75f,0.42f,0.55f, 0.54f,0.36f,0.22f}); // Sidewalk patio table west
@@ -103,7 +107,9 @@ inline DistrictLook districtLook(AreaId area) {
    break;
   case AreaId::ElmPark:
    // America's oldest public park land (1854): lush green lawn, twin ponds, iconic arched red footbridge, ramen kiosk.
-   look={0.22f,0.44f,0.25f, 0.44f,0.46f,0.42f, {}, 0};
+   // Deeper lawn green than the Worcester Common, so the two greens
+   // separate by value as well as by their landmarks.
+   look={0.18f,0.46f,0.22f, 0.44f,0.46f,0.42f, {}, 0};
    add({-3.2f,0.02f,1.8f, 1.9f,0.02f,1.4f, 0.22f,0.48f,0.68f}); // West Elm Park pond
    add({3.2f,0.02f,1.8f, 1.9f,0.02f,1.4f, 0.22f,0.48f,0.68f}); // East Elm Park pond
    add({0.f,0.38f,1.8f, 1.5f,0.12f,0.55f, 0.78f,0.18f,0.16f}); // Iconic red arched footbridge
