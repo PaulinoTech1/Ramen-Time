@@ -71,13 +71,18 @@ int main() {
   require(w.area==AreaId::Canal,"crossed into the Canal District");
   cam.update(w,15);
   // The party's own world movement: the centroid went from (6, 0) in
-  // Market-local to (-4.5, 0) in Canal-local, which is +1.5 in world x
+  // Market-local to (-3.25, 0) in Canal-local, which is +2.75 in world x
   // (the gate-to-gate pitch is 12). The focus must move by exactly that.
-  require(near(cam.worldFocusX()-beforeX,1.5f),"east crossing moves the world focus by the party's own step, not the local teleport");
+  require(near(cam.worldFocusX()-beforeX,2.75f),"east crossing moves the world focus by the party's own step, not the local teleport");
   require(near(cam.worldFocusZ()-beforeZ,0.f),"east crossing does not move the world focus sideways");
-  require(std::abs(cam.worldFocusX()-beforeX)<=2.f,"the focus never jumps by more than the party's movement across a boundary");
-  require(near(cam.worldFocusX(),7.5f),"the world focus kept walking east into the adjacent area");
-  require(near(cam.frame(gameplayCameraFrame()).panX,-4.5f) && near(cam.frame(gameplayCameraFrame()).panZ,0.f),"the rendered frame followed the party into the Canal District");
+  require(std::abs(cam.worldFocusX()-beforeX)<=3.f,"the focus never jumps by more than the party's movement across a boundary");
+  require(near(cam.worldFocusX(),8.75f),"the world focus kept walking east into the adjacent area");
+  // Gate audit 2026-12-08: the rendered pan starts where the previous
+  // frame sat in the new area's coordinates (6 - 16 tile pitch = -10,
+  // the street behind does not move) and eases to the party.
+  require(near(cam.frame(gameplayCameraFrame()).panX,-10.f) && near(cam.frame(gameplayCameraFrame()).panZ,0.f),"the rendered pan starts continuous across the seam, no background snap");
+  for(int t=0;t<18;t++) cam.update(w,15);
+  require(near(cam.frame(gameplayCameraFrame()).panX,-3.25f),"the glide settles on the party centroid in the Canal District");
   requireNoStrand(w,"world valid after the east crossing, no player stranded");
  }
  // --- No snap across a west crossing (Canal -> Market) ---
@@ -86,15 +91,18 @@ int main() {
   ExplorationCamera cam; cam.update(w,15);
   gatherAtEastGate(w); cam.update(w,15); w.gateCooldown=0; require(w.travel(0,15),"east crossing for the west-crossing setup");
   cam.update(w,15);
+  for(int t=0;t<18;t++) cam.update(w,15); // let the east glide settle
   gatherAtWestGate(w); cam.update(w,15);
   const float beforeX=cam.worldFocusX();
   w.gateCooldown=0;
   require(w.travel(0,15),"party at the west gate travels back");
   require(w.area==AreaId::Market,"crossed back into the Market");
   cam.update(w,15);
-  require(near(cam.worldFocusX()-beforeX,-1.5f),"west crossing moves the world focus by the party's own step west");
-  require(std::abs(cam.worldFocusX()-beforeX)<=2.f,"no snap on the west crossing either");
-  require(near(cam.frame(gameplayCameraFrame()).panX,4.5f),"the rendered frame followed the party back into the Market");
+  require(near(cam.worldFocusX()-beforeX,-2.75f),"west crossing moves the world focus by the party's own step west");
+  require(std::abs(cam.worldFocusX()-beforeX)<=3.f,"no snap on the west crossing either");
+  require(near(cam.frame(gameplayCameraFrame()).panX,10.f),"west crossing pan starts continuous across the seam");
+  for(int t=0;t<18;t++) cam.update(w,15);
+  require(near(cam.frame(gameplayCameraFrame()).panX,3.25f),"the glide settles on the party back in the Market");
   requireNoStrand(w,"world valid after the west crossing, no player stranded");
  }
  // --- No snap across a cross-street crossing (Kelley Square -> Worcester Common, Main Street) ---
@@ -111,11 +119,13 @@ int main() {
   require(w.travel(0,15),"party at the north gate travels up Main Street");
   require(w.area==AreaId::WorcesterCommon,"crossed into Worcester Common");
   cam.update(w,15);
-  // North crossing: the centroid went from (0, -8.78) to (0, 7.28) local,
-  // which is -1.5 in world z (the north/south pitch is 17.56).
-  require(near(cam.worldFocusZ()-beforeZ,-1.5f),"north crossing moves the world focus by the party's own step, not the local teleport");
-  require(std::abs(cam.worldFocusZ()-beforeZ)<=2.f,"no snap on the cross-street crossing");
-  require(near(cam.frame(gameplayCameraFrame()).panZ,7.28f),"the rendered frame followed the party into the Common");
+  // North crossing: the centroid went from (0, -8.78) to (0, 6.03) local,
+  // which is -2.75 in world z (the north/south pitch is 17.56).
+  require(near(cam.worldFocusZ()-beforeZ,-2.75f),"north crossing moves the world focus by the party's own step, not the local teleport");
+  require(std::abs(cam.worldFocusZ()-beforeZ)<=3.f,"no snap on the cross-street crossing");
+  require(near(cam.frame(gameplayCameraFrame()).panZ,12.78f),"cross-street pan starts continuous across the seam");
+  for(int t=0;t<18;t++) cam.update(w,15);
+  require(near(cam.frame(gameplayCameraFrame()).panZ,6.03f),"the glide settles on the party in the Common");
   requireNoStrand(w,"world valid after the north crossing, no player stranded");
   // And back south (Common -> Kelley Square).
   gatherAtSouthGate(w); cam.update(w,15);
@@ -124,8 +134,8 @@ int main() {
   require(w.travel(0,15),"party at the south gate travels back down Main Street");
   require(w.area==AreaId::KelleySquare,"crossed back into Kelley Square");
   cam.update(w,15);
-  require(near(cam.worldFocusZ()-southBefore,1.5f),"south crossing moves the world focus by the party's own step south");
-  require(std::abs(cam.worldFocusZ()-southBefore)<=2.f,"no snap on the south crossing");
+  require(near(cam.worldFocusZ()-southBefore,2.75f),"south crossing moves the world focus by the party's own step south");
+  require(std::abs(cam.worldFocusZ()-southBefore)<=3.f,"no snap on the south crossing");
   requireNoStrand(w,"world valid after the south crossing, no player stranded");
  }
  // --- Non-gate area changes re-anchor (a cut), they never inherit a stale offset ---
@@ -199,12 +209,14 @@ int main() {
   w.gateCooldown=0; require(w.travel(0,4095),"twelve at the east gate travel");
   require(w.area==AreaId::Canal,"twelve crossed into the Canal District");
   cam.update(w,4095);
-  // The 12-wide arrival formation spreads rows east (+1.0 per row), so
-  // the arrival centroid is (-3.5, 0): the world focus moves 2.5, the
-  // 1.5 gate step plus the 1.0 formation spread. Still no teleport.
-  require(near(cam.worldFocusX()-beforeX,2.5f),"east crossing moves the 12-player world focus by the party's own step plus the formation spread");
-  require(std::abs(cam.worldFocusX()-beforeX)<=3.f,"the 12-player focus never jumps by more than the party's movement plus the formation spread");
-  require(near(cam.frame(gameplayCameraFrame()).panX,-3.5f),"the rendered frame followed twelve into the Canal District");
+  // The 12-wide arrival formation spreads rows east (+0.8 per row), so
+  // the arrival centroid is (-2.45, 0): the world focus moves 3.55, the
+  // 2.75 gate step plus the 0.8 formation spread. Still no teleport.
+  require(near(cam.worldFocusX()-beforeX,3.55f),"east crossing moves the 12-player world focus by the party's own step plus the formation spread");
+  require(std::abs(cam.worldFocusX()-beforeX)<=4.f,"the 12-player focus never jumps by more than the party's movement plus the formation spread");
+  require(near(cam.frame(gameplayCameraFrame()).panX,-10.f),"twelve-player pan starts continuous across the seam");
+  for(int t=0;t<18;t++) cam.update(w,4095);
+  require(near(cam.frame(gameplayCameraFrame()).panX,-2.45f),"the glide settles on twelve in the Canal District");
   requireNoStrand(w,"world valid after the 12-player crossing, no player stranded");
  }
  // --- M-S4 composition: the frame keeps tilt, offset, and zoom from the accommodated base ---
@@ -234,11 +246,15 @@ int main() {
   require(s.world.area==AreaId::Canal,"session travel wired to the Canal District");
   require(validWorld(s.world),"the session world is valid after the crossing");
   requireNoStrand(s.world,"no player stranded by the session crossing");
-  // The camera saw the crossing on the next tick: the world focus kept
-  // walking east instead of snapping to the local -4.5.
+  // The camera saw the crossing on the crossing tick: the world focus
+  // kept walking east instead of snapping to the local -3.25, and the
+  // rendered pan glides in from the previous street (gate audit
+  // 2026-12-08), settling on the party within the glide window.
   s.step(idle(),15);
   require(s.camera.explorationCamera().worldFocusX()>focusBefore,"the session camera focus kept moving east across the boundary");
-  require(near(s.camera.frame().panX,-4.5f),"the session frame followed the party into the Canal District");
+  require(s.camera.frame().panX<-3.25f,"the session pan is still gliding in from the Market side, no snap");
+  for(int t=0;t<20;t++) s.step(idle(),15);
+  require(near(s.camera.frame().panX,-3.25f),"the session frame settled on the party in the Canal District");
   // Save in the Canal, Continue in a fresh session.
   const auto worldSave=saveWorld(s.world);
   Session copy=ready(); copy.beginWorldRestore();
@@ -248,7 +264,7 @@ int main() {
   require(copy.world.visited==s.world.visited,"Continue restores the visited mask");
   require(validWorld(copy.world),"the continued world is valid");
   copy.step(idle(),15);
-  require(near(copy.camera.frame().panX,-4.5f),"the continued session's camera follows the party in the Canal District");
+  require(near(copy.camera.frame().panX,-3.25f),"the continued session's camera follows the party in the Canal District");
  }
  // --- Twelve-player session: follow, crossing, and Continue at 4095 ---
  {
@@ -262,12 +278,13 @@ int main() {
   require(s.world.area==AreaId::Canal,"twelve-player session travel wired to the Canal District");
   s.step(idle(),4095);
   require(s.camera.explorationCamera().worldFocusX()>focusBefore,"the 12-player session camera focus kept moving east across the boundary");
-  require(near(s.camera.frame().panX,-3.5f),"the twelve-player session frame followed the party into the Canal District");
+  for(int t=0;t<20;t++) s.step(idle(),4095);
+  require(near(s.camera.frame().panX,-2.45f),"the twelve-player session frame settled on the party in the Canal District");
   const auto worldSave=saveWorld(s.world);
   Session copy=ready(); copy.beginWorldRestore();
   require(copy.restoreWorldState(worldSave),"a valid 12-player Canal world restores into a fresh session");
   copy.step(idle(),4095);
-  require(near(copy.camera.frame().panX,-3.5f),"the continued 12-player session's camera follows the party in the Canal District");
+  require(near(copy.camera.frame().panX,-2.45f),"the continued 12-player session's camera follows the party in the Canal District");
  }
  // --- Reduced motion wins: the follow is gated off, the fixed frame pins ---
  {

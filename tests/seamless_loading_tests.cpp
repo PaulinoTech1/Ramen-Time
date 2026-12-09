@@ -26,7 +26,7 @@ std::array<int,2> expectedTwoClosest(const ramen::DistrictWorld& w) {
  for(unsigned i=0;i<12;i++) if((kAll&(1u<<i))!=0) { focusX+=w.walkers[i].x; focusZ+=w.walkers[i].z; ++count; }
  focusX/=static_cast<float>(count); focusZ/=static_cast<float>(count);
  std::array<int,20> loaded{}; int n=0;
- for(int id=0;id<40;id++) if(w.lod[static_cast<std::size_t>(id)]!=ramen::WorldLod::Unloaded) loaded[static_cast<std::size_t>(n++)]=id;
+ for(int id=0;id<ramen::kWorldChunks;id++) if(w.lod[static_cast<std::size_t>(id)]!=ramen::WorldLod::Unloaded) loaded[static_cast<std::size_t>(n++)]=id;
  auto before=[&](int a,int b) {
   const float da=worldDistance(w,a,focusX,focusZ),db=worldDistance(w,b,focusX,focusZ);
   if(da!=db) return da<db;
@@ -59,7 +59,7 @@ void cross(ramen::DistrictWorld& w,unsigned player=0) { w.step(idle(),kAll); aut
 int main() {
  using namespace ramen;
  require(kDetailSlots==2,"exactly two procedural detail slots, unchanged");
- require(kWorldChunks==40 && kChunksPerArea==4,"forty chunks, four per area");
+ require(kWorldChunks==48 && kChunksPerArea==4,"forty-eight chunks, four per area (12 areas; stale 40 pin fixed in the 2026-12-08 gate audit)");
  // Adjacent areas tile edge-to-edge on the 16x21.56 district floor
  // (half-extents 8, 10.78, the box drawDistrict lays down).
  require(areaNeighborOffset(AreaId::Market,AreaId::Canal)==std::pair<float,float>{16.f,0.f} && areaNeighborOffset(AreaId::Market,AreaId::PortlandStreet)==std::pair<float,float>{-16.f,0.f} && areaNeighborOffset(AreaId::KelleySquare,AreaId::WorcesterCommon)==std::pair<float,float>{0.f,-21.56f} && areaNeighborOffset(AreaId::WorcesterCommon,AreaId::KelleySquare)==std::pair<float,float>{0.f,21.56f} && areaNeighborOffset(AreaId::Market,AreaId::Market)==std::pair<float,float>{0.f,0.f} && areaNeighborOffset(AreaId::Market,AreaId::KelleySquare)==std::pair<float,float>{0.f,0.f},"neighbour offsets are east/west 16, south/north 21.56, self and non-neighbour zero");
@@ -86,8 +86,8 @@ int main() {
  DistrictWorld w; w.enter(kAll);
  // In the Market, both neighbours load; two hops away stays unloaded.
  require(loadedIn(w,AreaId::Market)==3,"the current area keeps three loaded chunks");
- require(loadedIn(w,AreaId::Canal)==4 && loadedIn(w,AreaId::PortlandStreet)==4,"both adjacent areas load all four chunks");
- require(allUnloaded(w,AreaId::KelleySquare) && allUnloaded(w,AreaId::WorcesterCommon) && allUnloaded(w,AreaId::NorwichStreet) && allUnloaded(w,AreaId::SouthbridgeStreet) && allUnloaded(w,AreaId::QuinsigamondLake) && allUnloaded(w,AreaId::TechnocopiaLobby) && allUnloaded(w,AreaId::TechnocopiaResearch),"areas two hops away and the interiors stay unloaded from the Market");
+ require(loadedIn(w,AreaId::Canal)==4 && loadedIn(w,AreaId::PortlandStreet)==4 && loadedIn(w,AreaId::QuinsigamondLake)==4,"all three adjacent areas load all four chunks");
+ require(allUnloaded(w,AreaId::KelleySquare) && allUnloaded(w,AreaId::WorcesterCommon) && allUnloaded(w,AreaId::NorwichStreet) && allUnloaded(w,AreaId::SouthbridgeStreet) && allUnloaded(w,AreaId::TechnocopiaLobby) && allUnloaded(w,AreaId::TechnocopiaResearch),"areas two hops away and the interiors stay unloaded from the Market");
  // The nearest chunk of a neighbour earns Mid when it beats the current
  // area's Low chunk: the party at the east gate (6,0) sees Canal chunk 4
  // at Mid, while Portland's nearest chunks sit farther than the Low
@@ -109,27 +109,31 @@ int main() {
   walkToGate(w); cross(w); require(w.area==AreaId::Canal,"input-driven travel to the Canal");
   require(loadedIn(w,AreaId::Market)==4,"the previous area stays loaded while adjacent");
   require(loadedIn(w,AreaId::KelleySquare)==4,"the new eastern neighbour loads");
-  require(allUnloaded(w,AreaId::PortlandStreet) && allUnloaded(w,AreaId::WorcesterCommon) && allUnloaded(w,AreaId::NorwichStreet),"the street two hops west unloads after the crossing");
+  require(allUnloaded(w,AreaId::PortlandStreet) && allUnloaded(w,AreaId::WorcesterCommon),"the street two hops west unloads after the crossing");
+  require(loadedIn(w,AreaId::NorwichStreet)==4,"the Canal south neighbour loads");
  }
  // LOD assignment is deterministic: same positions, same lod array and
  // same detail slots, across two worlds and across a repeated refresh.
  {
   DistrictWorld a,b; a.enter(kAll); b.enter(kAll);
   for(auto* target:{&a,&b}) { for(auto& p:target->walkers) p={-3.f,1.5f}; target->refresh(kAll); }
-  for(int id=0;id<40;id++) require(a.lod[static_cast<std::size_t>(id)]==b.lod[static_cast<std::size_t>(id)],"same positions give the same lod array in both worlds");
+  for(int id=0;id<kWorldChunks;id++) require(a.lod[static_cast<std::size_t>(id)]==b.lod[static_cast<std::size_t>(id)],"same positions give the same lod array in both worlds");
   require(a.details[0].chunk==b.details[0].chunk && a.details[1].chunk==b.details[1].chunk,"same positions give the same detail slots in both worlds");
   const auto before=a.lod; a.refresh(kAll);
-  for(int id=0;id<40;id++) require(a.lod[static_cast<std::size_t>(id)]==before[static_cast<std::size_t>(id)],"a repeated refresh with no movement changes nothing");
+  for(int id=0;id<kWorldChunks;id++) require(a.lod[static_cast<std::size_t>(id)]==before[static_cast<std::size_t>(id)],"a repeated refresh with no movement changes nothing");
  }
  // Exactly two detail slots follow the two closest chunks overall, even
  // across the seam: the party at the Market's north-east corner (6.5,3)
- // has Canal chunk 6 as its second-closest chunk, at Mid.
+ // has Lake chunk 37 (south neighbour, across the cross-street seam)
+ // as its second-closest chunk, at Mid. (Pin updated in the
+ // 2026-12-08 gate audit: the old Canal chunk 6 pin predates the
+ // Market-Lake gate; the two-closest rule above it still holds.)
  {
   DistrictWorld d; d.enter(kAll);
   for(auto& p:d.walkers) p={6.5f,3.f}; d.refresh(kAll);
   const auto closest=expectedTwoClosest(d);
   require(d.details[0].chunk==closest[0] && d.details[1].chunk==closest[1],"the detail slots follow the two closest loaded chunks overall");
-  require(d.details[0].chunk==3 && d.details[1].chunk==6,"at the north-east corner the second-closest chunk is across the seam in the Canal");
+  require(d.details[0].chunk==3 && d.details[1].chunk==37,"at the north-east corner the second-closest chunk is across the seam in the Lake");
   require(d.details[0].lod==WorldLod::High && d.details[0].count==8,"the closest chunk is the High chunk with full detail");
   require(d.details[1].lod==WorldLod::Mid && d.details[1].count==2,"the second-closest chunk is Mid with reduced detail");
  }

@@ -156,6 +156,19 @@ struct ExplorationCamera {
  AreaId area{AreaId::Market};
  float offsetX{}, offsetZ{}; // current-area local -> continuous world
  float focusX{}, focusZ{}; // party centroid in continuous world coords
+ // Gate-crossing glide (gate audit 2026-12-08): the world focus was
+ // continuous, but the RENDERED pan is the new area's local centroid,
+ // so the background snapped 9.5-16 units on every crossing while
+ // the party stayed centred. On a gate crossing the rendered pan now
+ // starts where the previous frame's pan sits in the new area's
+ // coordinates (shifted by the 16 / 21.56 tile pitch the neighbour
+ // floors are drawn at, so the street behind the party does not
+ // move on screen) and eases to the party centroid over 18 ticks.
+ // Transient presentation state, never saved.
+ static constexpr int kGateGlideTicks=18;
+ int glideTicks{};
+ float glideFromX{}, glideFromZ{}; // rendered pan at glide start, new-area local
+ float panX{}, panZ{}; // last rendered pan, current-area local
  // Advance one tick from the live world. presence is the 12-bit player
  // mask; the centroid is the same presence-weighted centroid refresh()
  // uses, so the camera and the streaming focus never disagree.
@@ -163,26 +176,42 @@ struct ExplorationCamera {
   float cx=0,cz=0; int count=0;
   for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) { cx+=world.walkers[i].x; cz+=world.walkers[i].z; ++count; }
   if(count) { cx/=static_cast<float>(count); cz/=static_cast<float>(count); } else { cx=world.walkers[0].x; cz=world.walkers[0].z; }
-  if(!anchored) { area=world.area; offsetX=0; offsetZ=0; focusX=cx; focusZ=cz; anchored=true; return; }
+  if(!anchored) { area=world.area; offsetX=0; offsetZ=0; focusX=cx; focusZ=cz; panX=cx; panZ=cz; anchored=true; return; }
   if(world.area!=area) {
    const auto& def=kAreas[static_cast<std::size_t>(area)];
-   if(world.area==def.east) offsetX+=kWorldGatePitchX;
-   else if(world.area==def.west) offsetX-=kWorldGatePitchX;
-   else if(world.area==def.south) offsetZ+=kWorldGatePitchZ;
-   else if(world.area==def.north) offsetZ-=kWorldGatePitchZ;
-   else { area=world.area; offsetX=0; offsetZ=0; focusX=cx; focusZ=cz; return; } // scene change: re-anchor (a cut)
+   // Tile pitch: neighbour floors draw edge-to-edge at 16 / 21.56
+   // (areaNeighborOffset), so the previous pan re-expressed in the
+   // new area shifts by that pitch, not the gate-to-gate pitch.
+   if(world.area==def.east) { offsetX+=kWorldGatePitchX; glideFromX=panX-16.f; glideFromZ=panZ; }
+   else if(world.area==def.west) { offsetX-=kWorldGatePitchX; glideFromX=panX+16.f; glideFromZ=panZ; }
+   else if(world.area==def.south) { offsetZ+=kWorldGatePitchZ; glideFromX=panX; glideFromZ=panZ-21.56f; }
+   else if(world.area==def.north) { offsetZ-=kWorldGatePitchZ; glideFromX=panX; glideFromZ=panZ+21.56f; }
+   else { area=world.area; offsetX=0; offsetZ=0; focusX=cx; focusZ=cz; panX=cx; panZ=cz; glideTicks=0; return; } // scene change: re-anchor (a cut)
    area=world.area;
+   glideTicks=kGateGlideTicks;
   }
   focusX=cx+offsetX; focusZ=cz+offsetZ;
+  if(glideTicks>0) {
+   const float t=1.f-static_cast<float>(glideTicks)/static_cast<float>(kGateGlideTicks);
+   const float e=1.f-(1.f-t)*(1.f-t); // ease-out: fast settle, no overshoot
+   panX=glideFromX+(cx-glideFromX)*e;
+   panZ=glideFromZ+(cz-glideFromZ)*e;
+   --glideTicks;
+   if(glideTicks==0) { panX=cx; panZ=cz; }
+  } else { panX=cx; panZ=cz; }
  }
- // The rendered frame: the focus re-expressed in the current area's local
- // coordinates, clamped to the exploration pan bounds, composed with the
- // passed base (the accommodated gameplayBase at the Session call site).
- // Tilt, offset and zoom come from the base; only the pan moves.
+ // The rendered frame: the pan (party centroid, or the gate glide
+ // easing toward it) in the current area's local coordinates, clamped
+ // to the exploration pan bounds outside a glide, composed with the
+ // passed base (the accommodated gameplayBase at the Session call
+ // site). Tilt, offset and zoom come from the base; only the pan moves.
  CameraFrame frame(const CameraFrame& base) const {
   CameraFrame f=base;
-  f.panX=std::clamp(focusX-offsetX,-kExplorationPanXMax,kExplorationPanXMax);
-  f.panZ=std::clamp(focusZ-offsetZ,-kExplorationPanZMax,kExplorationPanZMax);
+  if(glideTicks>0) { f.panX=panX; f.panZ=panZ; } // glide start sits in the previous area's strip, past the clamp
+  else {
+   f.panX=std::clamp(panX,-kExplorationPanXMax,kExplorationPanXMax);
+   f.panZ=std::clamp(panZ,-kExplorationPanZMax,kExplorationPanZMax);
+  }
   return f;
  }
  float worldFocusX() const { return focusX; }

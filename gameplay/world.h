@@ -568,8 +568,10 @@ struct DistrictWorld {
   const auto& def=kAreas[static_cast<std::size_t>(area)];
   return side==-1?def.west:side==1?def.east:side==-2?def.south:def.north;
  }
- std::string gatePrompt(unsigned player) const {
-  const int side=gateSide(player);
+ std::string gatePrompt(unsigned player) const { return gatePromptForSide(gateSide(player)); }
+ // The prompt for a named side, whether or not the player stands in
+ // its disc: approach legibility reads the same derivation.
+ std::string gatePromptForSide(int side) const {
   if(side==0) return "";
   const auto& def=kAreas[static_cast<std::size_t>(area)];
   const auto dest=side==-1?def.west:side==1?def.east:side==-2?def.south:def.north;
@@ -974,13 +976,21 @@ struct DistrictWorld {
  // crossing produces. West/east arrivals spread along z;
  // cross-street arrivals spread along x.
  static std::array<WorldWalker,12> arrivalFormation(int side,const AreaDefinition& arrived) {
+  // Gate audit 2026-12-08: the old 1.5-in / 0.8-spread grid landed
+  // slots inside radius-2 boss trigger discs on 16 of 30 directed
+  // crossings (boss spots sit 1 unit inside a gate and 2 across), so
+  // the party arrived already standing in a challenge disc. The
+  // formation now lands 2.75 in, 0.6 across, 0.8 per row: every
+  // slot on every directed crossing clears every boss disc (nearest
+  // approach 2.07), every prop collider, and the return gate trigger.
+  // Pinned for all 30 directed crossings in gate_transition_tests.
   std::array<WorldWalker,12> out{};
   if(side==2 || side==-2) {
    const float gate=side==2?arrived.southGateZ:arrived.northGateZ;
-   for(int i=0;i<12;i++) out[static_cast<std::size_t>(i)]={-1.2f+.8f*static_cast<float>(i%4),gate+(gate<0?1.5f:-1.5f)+(gate<0?1.f:-1.f)*static_cast<float>(i/4)};
+   for(int i=0;i<12;i++) out[static_cast<std::size_t>(i)]={-.9f+.6f*static_cast<float>(i%4),gate+(gate<0?2.75f:-2.75f)+(gate<0?.8f:-.8f)*static_cast<float>(i/4)};
   } else {
    const float gate=side<0?arrived.eastGateX:arrived.westGateX;
-   for(int i=0;i<12;i++) out[static_cast<std::size_t>(i)]={gate+(gate<0?1.5f:-1.5f)+(gate<0?1.f:-1.f)*static_cast<float>(i/4),-1.2f+.8f*static_cast<float>(i%4)};
+   for(int i=0;i<12;i++) out[static_cast<std::size_t>(i)]={gate+(gate<0?2.75f:-2.75f)+(gate<0?.8f:-.8f)*static_cast<float>(i/4),-.9f+.6f*static_cast<float>(i%4)};
   }
   return out;
  }
