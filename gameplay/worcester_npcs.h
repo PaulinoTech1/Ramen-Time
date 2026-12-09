@@ -87,7 +87,7 @@ struct NpcRoster {
  // when the clock hour is in their window and the player is in their area.
  void step(const WorldClock& clock,AreaId playerArea) {
   const int h=clock.hour();
-  for(int i=0;i<kNpcCount;i++) { const auto& def=kNpcDefs[static_cast<std::size_t>(i)]; npcs[static_cast<std::size_t>(i)].present=(h>=def.startHour && h<def.endHour && playerArea==def.area); }
+  for(int i=0;i<kNpcCount;i++) { const auto& def=kNpcDefs[static_cast<std::size_t>(i)]; npcs[static_cast<std::size_t>(i)].present=(hourWindowPresent(def.startHour,def.endHour,h) && playerArea==def.area); }
  }
  bool present(NpcId id) const { return npcs[static_cast<std::size_t>(id)].present; }
  // The nearest present NPC within radius 2 of a walker, or Count if none.

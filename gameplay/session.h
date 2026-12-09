@@ -2011,6 +2011,36 @@ struct Session {
     const auto near=npcs.nearestNpc(world.walkers[i].x,world.walkers[i].z);
     if(near!=NpcId::Count && !world.nearGate(i)) { const auto& def=npcDef(near); name=def.name; if(def.title!=nullptr && *def.title) { name+=" ("; name+=def.title; name+=")"; } }
    }
+   if(name.empty() && !world.nearGate(i)) {
+    // NPC schedules depth: standing at a windowed NPC's spot outside
+    // their hours reads the away line with the return hour instead of
+    // silence. Nearest absent spot within the talk radius wins; no
+    // Confirm is offered for someone who is not here.
+    std::string away; float bestD=4.f;
+    if(world.area==AreaId::SouthbridgeStreet) {
+     for(int k=0;k<kSouthbridgeNpcCount;k++) {
+      const auto id=static_cast<SouthbridgeNpcId>(k);
+      if(southbridgeNpcs.present(id)) continue;
+      const auto& def=southbridgeNpcDef(id);
+      const float dx=world.walkers[i].x-def.x,dz=world.walkers[i].z-def.z,d=dx*dx+dz*dz;
+      if(d<=bestD) { bestD=d; away=scheduleAwayText(def.name,def.startHour,def.endHour,clock.hour()); }
+     }
+    }
+    for(int k=0;k<kNpcCount;k++) {
+     const auto id=static_cast<NpcId>(k);
+     if(npcs.present(id)) continue;
+     const auto& def=npcDef(id);
+     if(def.area!=world.area) continue;
+     const float dx=world.walkers[i].x-def.x,dz=world.walkers[i].z-def.z,d=dx*dx+dz*dz;
+     if(d<=bestD) { bestD=d; away=scheduleAwayText(def.name,def.startHour,def.endHour,clock.hour()); }
+    }
+    if(!away.empty()) {
+     if(!out.empty()) out+="\n";
+     out+=playerLabel(i)+": "+away;
+     continue;
+    }
+    continue;
+   }
    if(name.empty()) continue;
    if(!out.empty()) out+="\n";
    out+=playerLabel(i)+": Press Confirm to talk to "+name+".";

@@ -53,7 +53,7 @@ struct SouthbridgeNpcs {
  // Southbridge Street.
  void step(const WorldClock& clock,AreaId playerArea) {
   const int h=clock.hour();
-  for(int i=0;i<4;i++) { const auto& def=kSouthbridgeNpcDefs[static_cast<std::size_t>(i)]; npcs[static_cast<std::size_t>(i)].present=(h>=def.startHour && h<def.endHour && playerArea==AreaId::SouthbridgeStreet); }
+  for(int i=0;i<4;i++) { const auto& def=kSouthbridgeNpcDefs[static_cast<std::size_t>(i)]; npcs[static_cast<std::size_t>(i)].present=(hourWindowPresent(def.startHour,def.endHour,h) && playerArea==AreaId::SouthbridgeStreet); }
  }
  bool present(SouthbridgeNpcId id) const { return npcs[static_cast<std::size_t>(id)].present; }
  // The nearest present local within radius 2 of a walker, or Count if none.
