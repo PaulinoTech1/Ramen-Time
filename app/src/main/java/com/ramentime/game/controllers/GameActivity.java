@@ -126,6 +126,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private android.os.HandlerThread renderThread;
  private android.os.Handler renderHandler;
  private volatile boolean vulkanActive;
+ private int vulkanFrames, appVersionCode; // RenderBackendGuard: Vulkan frames since the session record was set; this app's versionCode
  private android.widget.FrameLayout rootLayout;
  private GameHudView hud;
  private PauseScrollView hudScroll;
@@ -710,7 +711,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   // stripped roster rides back to the lobby through setResult (see below).
   if(fresh) controllers.assignments.releaseReserved();
   videoArmedComputed=videoAssetsAvailable(); // both res/raw/ videos openable: arm the video phase (re-asserted on surface creation + resume)
-  if(vulkanBackendSelected()) { // Vulkan wiring Batch A: the backend is chosen once, before surface creation; GLES keeps the GLSurfaceView path
+  if(chooseVulkanBackend()) { // Vulkan primary, GLES fallback (2026-12-09): chosen once, before surface creation; GLES keeps the GLSurfaceView path
    vulkanSurface=new android.view.SurfaceView(this);
    vulkanSurface.getHolder().addCallback(new android.view.SurfaceHolder.Callback() {
     public void surfaceCreated(android.view.SurfaceHolder holder) { startVulkanRenderThread(holder.getSurface()); }
@@ -1706,7 +1707,25 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   if(rootLayout!=null) rootLayout.addView(surface,0);
   installSurfaceTouchListener(surface); updateRendering(); // Vulkan wiring Batch A fix: the recovered GLES surface must be touch-live and pump-live, not just present
   android.util.Log.i("RamenTime","Renderer: Vulkan unavailable, using the OpenGL path");
+  clearVulkanPending(); // no longer rendering with Vulkan; error-reported failures retry Vulkan next launch
  }
+ // Vulkan primary, GLES fallback: native picks Vulkan unless debug.ramen.vulkan_backend=0
+ // or the build lacks it; RenderBackendGuard adds the crash guard (a process killed
+ // inside a fresh Vulkan session makes the next launch of this version use GLES).
+ private boolean chooseVulkanBackend() {
+  try { appVersionCode=getPackageManager().getPackageInfo(getPackageName(),0).versionCode; } catch(Exception ignored) { appVersionCode=0; }
+  android.content.SharedPreferences prefs=getSharedPreferences(RenderBackendGuard.PREFS,MODE_PRIVATE);
+  int pending=prefs.getInt(RenderBackendGuard.KEY_PENDING,0);
+  int blocked=RenderBackendGuard.blockedAfterStartup(pending,prefs.getInt(RenderBackendGuard.KEY_BLOCKED,0));
+  if(pending!=0) android.util.Log.w("RamenGfx","The last Vulkan session (app version "+pending+") ended without a clean pause; using OpenGL ES for this version");
+  boolean vulkan=RenderBackendGuard.useVulkan(vulkanBackendSelected(),blocked,appVersionCode);
+  prefs.edit().putInt(RenderBackendGuard.KEY_BLOCKED,blocked).putInt(RenderBackendGuard.KEY_PENDING,vulkan?appVersionCode:0).commit(); // commit: the record must be on disk before the driver runs
+  vulkanFrames=0;
+  android.util.Log.i("RamenGfx","Render backend: "+(vulkan?"Vulkan (primary)":"OpenGL ES (fallback)"));
+  return vulkan;
+ }
+ private void markVulkanPending() { vulkanFrames=0; getSharedPreferences(RenderBackendGuard.PREFS,MODE_PRIVATE).edit().putInt(RenderBackendGuard.KEY_PENDING,appVersionCode).commit(); }
+ private void clearVulkanPending() { getSharedPreferences(RenderBackendGuard.PREFS,MODE_PRIVATE).edit().putInt(RenderBackendGuard.KEY_PENDING,0).apply(); }
  @Override public void onSurfaceCreated(GL10 gl,EGLConfig config) { surfaceReady(true); }
  // Vulkan wiring Batch A: the surface-ready sequence (restores, settings)
  // is backend-shared; only GL-context work is guarded by glContext.
@@ -2082,7 +2101,8 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    }
   }
   long submissionStart=System.nanoTime();try {frame(controls,mask,collectMask,steps,snapshot);} catch(RuntimeException failure) {rendererFailed(failure.toString());return;} long submission=System.nanoTime()-submissionStart;
-  if(vulkanActive && !vulkanBackendActive()) { vulkanActive=false; runOnUiThread(this::fallbackToGlSurface); return; } // Vulkan died mid-session: recreate the surface on GLES
+  if(vulkanActive && !vulkanBackendActive()) { vulkanActive=false; runOnUiThread(this::fallbackToGlSurface); return; }
+  if(vulkanActive && RenderBackendGuard.cleanAfter(++vulkanFrames)) clearVulkanPending(); // the Vulkan session came up clean // Vulkan died mid-session: recreate the surface on GLES
   framePacing.report(submission,renderBudget.fps());
   videoPoll(); // Video cutscene: poll the pending request AFTER frame(), on the GL thread; edges drive the player on the main thread.
   if(bossSuite && !suiteExitPosted && bossSuiteExitRequested()) { suiteExitPosted=true; runOnUiThread(()->finish()); } // Boss Suite (S1): the host Back edge on the select screen leaves the suite; finish() runs the exit hygiene before the activity ends.
@@ -2485,8 +2505,8 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   }
   super.finish();
  }
- @Override protected void onResume() { super.onResume(); if(triggers==null) triggers=new DualSenseTriggers(this); triggers.start(); if(power!=null) power.addThermalStatusListener(getMainExecutor(),thermalListener); if(controllers!=null) { controllers.start(); queueRenderEvent(()->{ last=0; accumulator=0; }); if(surface!=null) surface.onResume(); } videoAssertArmed(); videoRestartAfterBackground(); }
- @Override protected void onPause() { if(triggers!=null) triggers.stop(); videoStopSilent(); framePump=false; qaLabRunner.cancel(); if(telemetryEnabled) telemetryDrainToStore(); Choreographer.getInstance().removeFrameCallback(renderTick); if(power!=null) power.removeThermalStatusListener(thermalListener); if(music!=null) music.active(false); if(voice!=null) voice.stop(); focused=false; if(controllers!=null) { cancelControls(); controllers.close(); if(surface!=null) surface.onPause(); boolean saved=persistFight(); if(!bossSuite) android.widget.Toast.makeText(this,saved?"Saved.":"Save failed; your progress may be lost.",android.widget.Toast.LENGTH_SHORT).show(); /* Suite mode suppresses the toast: the suite deliberately saves nothing, so "Saved." would be a lie. */ } super.onPause(); }
+ @Override protected void onResume() { super.onResume(); if(vulkanSurface!=null) markVulkanPending(); if(triggers==null) triggers=new DualSenseTriggers(this); triggers.start(); if(power!=null) power.addThermalStatusListener(getMainExecutor(),thermalListener); if(controllers!=null) { controllers.start(); queueRenderEvent(()->{ last=0; accumulator=0; }); if(surface!=null) surface.onResume(); } videoAssertArmed(); videoRestartAfterBackground(); }
+ @Override protected void onPause() { clearVulkanPending(); if(triggers!=null) triggers.stop(); videoStopSilent(); framePump=false; qaLabRunner.cancel(); if(telemetryEnabled) telemetryDrainToStore(); Choreographer.getInstance().removeFrameCallback(renderTick); if(power!=null) power.removeThermalStatusListener(thermalListener); if(music!=null) music.active(false); if(voice!=null) voice.stop(); focused=false; if(controllers!=null) { cancelControls(); controllers.close(); if(surface!=null) surface.onPause(); boolean saved=persistFight(); if(!bossSuite) android.widget.Toast.makeText(this,saved?"Saved.":"Save failed; your progress may be lost.",android.widget.Toast.LENGTH_SHORT).show(); /* Suite mode suppresses the toast: the suite deliberately saves nothing, so "Saved." would be a lie. */ } super.onPause(); }
  @Override public void onWindowFocusChanged(boolean focus) { super.onWindowFocusChanged(focus); focused=focus; if(focus) immersiveGame(); if(!focus) videoPauseForMenu(); else if(!paused) videoResumeFromMenu(); if(!focus && controllers!=null) cancelControls(); updateRendering(); }
  @Override protected void onDestroy() { if(triggers!=null) { triggers.shutdown(); triggers=null; } videoStopSilent(); if(npcTpuBrain!=null) { npcTpuBrain.close(); npcTpuBrain=null; } if(music!=null) music.close(); if(cues!=null) cues.close(); if(voice!=null) voice.close(); framePacing.detach(); super.onDestroy(); }
  private static byte[] nonEmpty(byte[] record) { return record!=null && record.length>0?record:null; } // Phase H: a suppressed legacy save (empty array) must not reach the Bundle; null falls back to the stored fossil on restore.
