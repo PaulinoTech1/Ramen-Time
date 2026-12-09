@@ -27,6 +27,7 @@ struct StreetPet {
  int petCooldown{};
  int followPlayer{-1}; // AAA Slice 3.3: dogs trot happily alongside a player briefly after petting
  int followTicks{};
+ int catalogIndex{-1}; // stable identity across districts for recognition
  std::uint32_t rng{1u};
  std::uint32_t nextRand() { rng=rng*1664525u+1013904223u; return rng; }
  float rand01() { return static_cast<float>((nextRand()>>8)&0xFFFFu)/65535.f; }
@@ -37,7 +38,13 @@ inline constexpr int kPetInteractCooldown=120;
 struct StreetPets {
  AreaId area{AreaId::Count};
  int count{};
+ int day{1};
  unsigned befriendedAreasMask{0u}; // AAA Wave 2 Slice 8: persistent-in-session pet recognition across districts
+ unsigned befriendedPetsMask{0u}; // per-animal recognition: petting one pet never makes another claim to remember you
+ static bool nightRest(int hour) { return hour>=22 || hour<6; }
+ bool petRecognized(const StreetPet& pet) const {
+  return pet.catalogIndex>=0 && pet.catalogIndex<32 && (befriendedPetsMask&(1u<<static_cast<unsigned>(pet.catalogIndex)))!=0u;
+ }
  std::array<StreetPet,kMaxStreetPets> pets{};
  bool areaBefriended(AreaId a) const {
   const int idx=static_cast<int>(a);
@@ -56,8 +63,8 @@ struct StreetPets {
   if(def.north!=AreaId::Count && !farFrom(0.f,def.northGateZ)) return false;
   return true;
  }
- void rebuildForArea(AreaId a,int day=1) {
-  area=a;
+ void rebuildForArea(AreaId a,int dayIn=1) {
+  area=a; day=dayIn;
   count=0;
   if(a==AreaId::TechnocopiaLobby || a==AreaId::TechnocopiaResearch || a==AreaId::Count) return;
   struct PetTemplate { PetKind kind; const char* name; const char* breed; float r,g,b,ar,ag,ab; float sx,sz; };
@@ -86,12 +93,13 @@ struct StreetPets {
    p.accentR=tpl.ar; p.accentG=tpl.ag; p.accentB=tpl.ab;
    p.x=tpl.sx; p.z=tpl.sz;
    if(!petSpotClear(a,p.x,p.z)) { p.x=(i%2==0?-2.2f:2.2f); p.z=(i%2==0?4.2f:-4.2f); }
+   p.catalogIndex=(base+i)%static_cast<int>(kCatalog.size());
    p.rng=static_cast<std::uint32_t>((static_cast<int>(a)+1)*7919 + day*31 + i*131);
    p.waitTicks=20+(i*25);
    pets[static_cast<std::size_t>(count++)]=p;
   }
  }
- void step(const float* playerX=nullptr,const float* playerZ=nullptr,unsigned presence=0u) {
+ void step(const float* playerX=nullptr,const float* playerZ=nullptr,unsigned presence=0u,int hour=12,bool raining=false) {
   for(int i=0;i<count;i++) {
    auto& p=pets[static_cast<std::size_t>(i)];
    if(p.petCooldown>0) --p.petCooldown;
@@ -101,6 +109,11 @@ struct StreetPets {
     if(p.petAnimTicks==0) p.pettingPlayer=-1;
     continue;
    }
+   // Night rest and rain shelter: pets settle instead of strolling at
+   // 3 AM, and cats wait out rain (their petting line already claims a
+   // dry awning). Dogs still trot in rain. Petting animation above
+   // still plays, so a night press wakes the pet briefly.
+   if(nightRest(hour) || (raining && p.kind==PetKind::Cat)) { p.vx=0.f; p.vz=0.f; continue; }
    if(p.kind==PetKind::Dog && p.followTicks>0) {
     --p.followTicks;
     if(p.followTicks==0) p.followPlayer=-1;
@@ -151,17 +164,24 @@ struct StreetPets {
   }
   return best;
  }
- std::string pet(int index,int player,bool raining=false) {
+ std::string pet(int index,int player,bool raining=false,int hour=12,bool campaignComplete=false) {
   if(index<0 || index>=count) return "";
   auto& p=pets[static_cast<std::size_t>(index)];
   const int aIdx=static_cast<int>(area);
-  const bool returning=(aIdx>=0 && aIdx<16) && (befriendedAreasMask&(1u<<static_cast<unsigned>(aIdx)))!=0u;
+  const bool returning=petRecognized(p);
   if(aIdx>=0 && aIdx<16) befriendedAreasMask|=(1u<<static_cast<unsigned>(aIdx));
+  if(p.catalogIndex>=0 && p.catalogIndex<32) befriendedPetsMask|=(1u<<static_cast<unsigned>(p.catalogIndex));
   p.petAnimTicks=kPetAnimDurationTicks;
   p.pettingPlayer=player;
   p.petCooldown=kPetInteractCooldown;
   if(p.kind==PetKind::Dog) { p.followPlayer=player; p.followTicks=240; }
   p.vx=0.f; p.vz=0.f;
+  if(nightRest(hour)) {
+   return std::string(p.name)+" the "+p.breed+" wakes, stretches, and leans into the petting before settling again.";
+  }
+  if(campaignComplete) {
+   return std::string(p.name)+" the "+p.breed+" is calm and well fed. The city feels settled, and so does this corner of it.";
+  }
   if(returning) {
    return std::string(p.name)+" the "+p.breed+" remembers your last visit and trots right over!";
   }

@@ -2485,7 +2485,7 @@ struct Session {
     if(petIdx>=0) {
      const auto& pet=streetPets.pets[static_cast<std::size_t>(petIdx)];
      if(!head.empty()) head+="\n";
-     head+=playerLabel(i)+": Press Confirm to pet "+std::string(pet.name)+" the "+pet.breed+".";
+     head+=playerLabel(i)+": Press Confirm to pet "+std::string(pet.name)+" the "+pet.breed+(StreetPets::nightRest(clock.hour())?" (sleeping; pet gently).":".");
     }
    }
   }
@@ -5616,10 +5616,10 @@ struct Session {
     --activeShopBuffTicks;
     if(activeShopBuffTicks==0) activeShopBuff=ShopBuffKind::None;
    }
-   if(streetPets.area!=world.area) streetPets.rebuildForArea(world.area,clock.day);
+   if(streetPets.area!=world.area || streetPets.day!=clock.day) streetPets.rebuildForArea(world.area,clock.day);
    float petPx[12]{},petPz[12]{};
    for(unsigned pi=0;pi<12;pi++) { petPx[pi]=world.walkers[pi].x; petPz[pi]=world.walkers[pi].z; }
-   streetPets.step(petPx,petPz,presence);
+   streetPets.step(petPx,petPz,presence,clock.hour(),weather.raining());
    coop.tickTimers();
    coopEmotes.tick();
    if(completeGameMode) {
@@ -6450,7 +6450,7 @@ struct Session {
     if(!world.nearGate(i)) {
      const int petIdx=streetPets.nearestPet(world.walkers[i].x,world.walkers[i].z);
      if(petIdx>=0) {
-      ambientText=streetPets.pet(petIdx,static_cast<int>(i),weather.raining());
+      ambientText=streetPets.pet(petIdx,static_cast<int>(i),weather.raining(),clock.hour(),bossProgress.susanoDefeated);
       ambientTextTicks=180;
       arena.players[i].health=std::min(100,arena.players[i].health+5);
       world.requireRelease(); return;
