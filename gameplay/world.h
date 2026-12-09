@@ -431,6 +431,11 @@ struct DistrictWorld {
  // Set on the tick step() crosses a gate, cleared on the next step.
  // Transient, never saved: saveWorld serializes named fields only.
  bool crossedGate{};
+ // Scooter mount refusal (traversal refinement 2026-12-09): set on the
+ // tick step() refuses a mount indoors, cleared on the next step, so
+ // Session can explain the refusal instead of Dodge doing nothing.
+ // Transient, never saved, same pattern as crossedGate.
+ bool mountRefusedIndoors{};
  // Feel Alive A5: transient tether-clamp observation for the guide.
  // Set when clampToTether holds a mover at the party edge (240 ticks
  // of notice), never saved: the RTWORLD record is unchanged.
@@ -1137,6 +1142,7 @@ struct DistrictWorld {
  void step(const std::array<Input,12>& in,unsigned presence,Profiler* profiler=nullptr,bool allowStreetTravel=true) {
   if(!exploring) return;
   crossedGate=false;
+  mountRefusedIndoors=false;
   gateCooldown=std::max(0,gateCooldown-1);
   if(tetherClampTicks>0) --tetherClampTicks;
   bool travelled=false;
@@ -1154,7 +1160,7 @@ struct DistrictWorld {
    const bool scooterDown=in[i].dodge, scooterEdge=scooterDown && !scooterHeld[i]; scooterHeld[i]=scooterDown;
    if(scooterEdge) {
     if(scooters[i].riding) scooters[i].dismount();
-    else scooters[i].mount(!inTechnocopia());
+    else if(!scooters[i].mount(!inTechnocopia())) mountRefusedIndoors=true;
    }
    float x=Arena::safe(in[i].x),z=Arena::safe(in[i].z); const float length=std::sqrt(x*x+z*z); if(length>1) { x/=length; z/=length; }
    // Walking is direct; the scooter accelerates and coasts (momentum).

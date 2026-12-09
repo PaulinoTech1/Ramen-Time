@@ -462,7 +462,11 @@ int main() {
   require(s.explorationGuideText(1).find("Scooter -> objective: EAST")!=std::string::npos,"the guide carries the scooter line while riding");
   s.world.area=AreaId::Canal;
   require(s.objectiveGateSide()==0,"no gate side when the objective is here");
-  require(s.scooterObjectiveLine(1).find("objective is here")!=std::string::npos,"the scooter line says the objective is here");
+  // Same-district pointer (traversal refinement 2026-12-09): the line
+  // now names the direction to the objective point instead of a bare
+  // "objective is here"; that wording remains only at the point itself
+  // (pinned in scooter_traversal_tests).
+  require(s.scooterObjectiveLine(1).find("Scooter -> objective:")!=std::string::npos,"the scooter line points within the district");
   s.world.scooters[0].dismount();
   require(s.scooterObjectiveLine(1).empty(),"the scooter line clears on dismount");
   // Southbound: the Geno errand from Portland Street to Miss Ramen
