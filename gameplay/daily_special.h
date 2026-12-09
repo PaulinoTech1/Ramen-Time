@@ -15,6 +15,10 @@ struct DailySpecialInfo {
  const char* brothName{"Chintan Broth"};
  BossId bountyBoss{BossId::Count};
 };
+// Bonus XP for cooking today's broth special, once per in-game day:
+// half the 25 XP first-bowl award, rounded up. Session grants exactly
+// this and the chalkboard states exactly this.
+inline constexpr int kDailyBrothBonusXp=13;
 
 inline const char* cookingBrothDisplayName(int idx) {
  static constexpr std::array<const char*, kCookingBrothCount> kNames{{
@@ -51,12 +55,12 @@ inline std::string formatDailyChalkboard(int worldDay, const BossProgress& bp, c
  std::string out = "508-555-RAMN CHALKBOARD (Day " + std::to_string(worldDay > 0 ? worldDay : 1) +
                    " | " + std::string(kaedamaHeatTitle(k.tier)) + ")\n";
  out += "Today's Broth Special: " + std::string(spec.brothName) +
-        (k.lastDailyBrothDay == worldDay ? " [SERVED]" : " (+50% cook XP & mastery)") + "\n";
+        (k.lastDailyBrothDay == worldDay ? " [SERVED]" : " (cook it today: +" + std::to_string(kDailyBrothBonusXp) + " XP each, once)") + "\n";
  if (spec.bountyBoss != BossId::Count) {
   const auto* def = bossDef(spec.bountyBoss);
   out += "Today's 508 Sparring Bounty: " + std::string(def ? def->displayName : "Boss") +
          " (" + std::string(def ? def->district : "Worcester") + ")" +
-         (k.lastBountyClaimedDay == worldDay ? " [CLEARED]" : " — 2x XP + 3 Tickets via Guard+Confirm");
+         (k.lastBountyClaimedDay == worldDay ? " [CLEARED]" : " (bonus XP + 3 tickets each via Guard+Confirm sparring)");
  } else {
   out += "Today's 508 Sparring Bounty: Defeat your first regional chicken to open daily sparring bounties.";
  }

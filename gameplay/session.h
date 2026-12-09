@@ -157,6 +157,7 @@ struct RegionalFight {
  int bossHealth() const { return std::visit([](const auto& e){ return e.bossHealth; },enc); }
  void setBossHealth(int hp) { std::visit([hp](auto& e){ e.bossHealth=hp; },enc); }
  int bossMaxHealth() const { return std::visit([](const auto& e){ return e.bossMaxHealth; },enc); }
+ void applyKaedamaHeat(int tier) { std::visit([tier](auto& e){ e.applyKaedamaHeat(tier); },enc); }
  Arena& arena() { return std::visit([](auto& e) -> Arena& { return e.arena; },enc); }
  const Arena& arena() const { return std::visit([](const auto& e) -> const Arena& { return e.arena; },enc); }
  float bossX() const { return std::visit([](const auto& e){ return e.boss.x; },enc); }
@@ -486,6 +487,18 @@ struct Session {
  std::string dailyChalkboardText() const {
   return formatDailyChalkboard(clock.day,bossProgress,kaedama);
  }
+ // The counter offer derives from campaign state each time it is read:
+ // Kaedama appears only once Susano has fallen, so the secret cycle is
+ // never named at the counter before the epilogue reveals it.
+ void syncKaedamaOffer() {
+  meal.kaedamaOffered=canStartKaedamaCycle(bossProgress);
+  const int next=std::min(kMaxKaedamaTier,kaedama.tier+1);
+  meal.kaedamaNextTier=next;
+  meal.kaedamaNextTitle=kaedamaHeatTitle(next);
+  meal.kaedamaNextHpPercent=kaedamaHpScalePercent(next);
+  meal.kaedamaNextDamagePercent=kaedamaDamageScalePercent(next);
+  if(!meal.kaedamaOffered) meal.disarmKaedama();
+ }
  bool startKaedamaCycle(unsigned presence) {
   if(!beginKaedamaCycle(kaedama,bossProgress,quests,domain)) return false;
   progress.changed();
@@ -507,16 +520,19 @@ struct Session {
   }
   return res;
  }
- bool claimDaily508BountyIfMatched(BossId wonId,unsigned presence) {
+ // Returns the bonus XP banked per present player (0 when no claim),
+ // so the victory banner can announce the exact grant.
+ int claimDaily508BountyIfMatched(BossId wonId,unsigned presence) {
   const auto spec=computeDailySpecial(clock.day,bossProgress);
-  if(spec.bountyBoss==BossId::Count || spec.bountyBoss!=wonId || kaedama.lastBountyClaimedDay==clock.day) return false;
+  if(spec.bountyBoss==BossId::Count || spec.bountyBoss!=wonId || kaedama.lastBountyClaimedDay==clock.day) return 0;
   kaedama.lastBountyClaimedDay=clock.day;
-  awardXp(presence,bossVictoryXp(wonId,kaedama.tier,false),false);
+  const int xp=bossVictoryXp(wonId,kaedama.tier,false);
+  awardXp(presence,xp,false);
   for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) {
    meal.diners[i].tickets=std::min(kMaxTickets,meal.diners[i].tickets+3);
   }
   progress.changed();
-  return true;
+  return effectiveXpGrant(xp,false);
  }
  BossId rematchableBossAt(unsigned i) const {
   if(i>=12 || world.nearGate(i)) return BossId::Count;
@@ -2867,6 +2883,7 @@ struct Session {
   else if(id==BossId::GoldenChicken && allowGoldenAndSusano) regional.emplace(GoldenChickenEncounter{id,presence,cmask});
   else if(id==BossId::SusanoChicken && allowGoldenAndSusano) regional.emplace(SusanoChickenEncounter{id,presence,cmask});
   else return false;
+  regional->applyKaedamaHeat(kaedama.tier);
   regional->applyBuilds(arena.build);
   std::array<Soy,12> soy; for(unsigned i=0;i<12;i++) soy[i]=progress.combatSoy(i);
   regional->applySoy(soy);
@@ -3189,7 +3206,8 @@ struct Session {
     auto& best=openWorldBestTicks[static_cast<std::size_t>(wonId)];
     if(best==0 || fightTicks<best) best=fightTicks;
    }
-   claimDaily508BountyIfMatched(wonId,presence);
+   const int bountyXp=claimDaily508BountyIfMatched(wonId,presence);
+   const std::string bountyLine=bountyXp>0?"508 Sparring Bounty cleared: +"+std::to_string(bountyXp)+" XP and +3 tickets each.":"";
    // The secret-gate condition (Susano M10+): the Domain defeated the
    // final Golden Chicken. domainActive is only set when the party spent
    // its daily charge in this fight, so a Domain victory is exactly a
@@ -3221,6 +3239,7 @@ struct Session {
      full+="\n"+formatBossVictorySummary(wonId,!wasDefeated,bossProgress,bossModifier);
     }
     if(!lastVictoryXpText.empty()) full+="\n"+lastVictoryXpText;
+    if(!bountyLine.empty()) full+="\n"+bountyLine;
     ambientText=full;
     ambientTextTicks=320;
    }
@@ -4307,6 +4326,7 @@ struct Session {
   else if(diner.cursor==kActionFestival) selected+="Super Bowl Ramen Festival";
   else if(diner.cursor==kActionAntidote) selected+="Buy Antidote (2 tickets)";
   else if(diner.cursor==kActionRest) selected+="Rest until morning";
+  else if(diner.cursor==kActionKaedama) selected+="Order Kaedama: "+meal.kaedamaNextTitle+(meal.kaedamaArmed?" (press Confirm again to begin the cycle)":" (Second Helping, NG+)");
   else selected+="Talk to Mabel";
   selected+="\n";
   if(diner.fullness>=kTooFullToEat) return selected+"You're full. Fight option selects the chicken challenge.";
@@ -5123,6 +5143,15 @@ struct Session {
   cooking.bowlsCooked=std::min(100000,cooking.bowlsCooked+1);
   cooking.bestScore=std::max(cooking.bestScore,cooking.evaluation.overall);
   progress.changed(); // Repeat bowls still change durable cooking statistics.
+  // Daily broth special (508 chalkboard): cooking today's broth pays
+  // the stated bonus once per in-game day, announced with the grant.
+  std::string dailyMsg;
+  if(bit>=0 && bit==computeDailySpecial(clock.day,bossProgress).brothIndex && kaedama.lastDailyBrothDay!=clock.day) {
+   kaedama.lastDailyBrothDay=clock.day;
+   awardXp(presence,kDailyBrothBonusXp,false);
+   dailyMsg="Daily broth special served: +"+std::to_string(effectiveXpGrant(kDailyBrothBonusXp,false))+" XP each.";
+   progress.changed();
+  }
   if(firstForBroth) {
    awardXp(presence,kCookingFirstBowlXp,false);
    if(completeGameMode) {
@@ -5130,6 +5159,10 @@ struct Session {
     applyBuilds();
     if(!msg.empty()) { ambientText=msg; ambientTextTicks=240; }
    }
+  }
+  if(!dailyMsg.empty()) {
+   ambientText=ambientText.empty()?dailyMsg:ambientText+"\n"+dailyMsg;
+   ambientTextTicks=std::max(ambientTextTicks,240);
   }
   cooking.completedBroth=-1; cooking.completedTare=-1; cooking.completedWasHouseLesson=false;
  }
@@ -6411,7 +6444,7 @@ struct Session {
       ambientText=wooBoxes.inspect(wb,newlyFound);
       ambientTextTicks=300;
       if(newlyFound) {
-       if(progressionV2Enabled) awardXp(presence,50,false);
+       if(progressionV2Enabled) { awardXp(presence,50,false); ambientText+=" +"+std::to_string(effectiveXpGrant(50,false))+" XP each."; }
        if(completeGameMode) {
         int found=0;
         for(int b=0;b<10;b++) if((wooBoxes.foundMask&(1u<<static_cast<unsigned>(b)))!=0u) ++found;
@@ -6638,8 +6671,10 @@ struct Session {
     cooking.openCooking(loadouts,presence,meal.lastActor);
     meal.requireRelease(); if(meal.openTicks<100000) ++meal.openTicks; return;
    }
+   syncKaedamaOffer();
    const auto action=meal.step(in,presence);
    if(action==CounterAction::Leave) { story.close(); progress.requireRelease(); }
+   if(action==CounterAction::Kaedama) { if(startKaedamaCycle(presence)) { story.close(); progress.requireRelease(); } }
    if(action==CounterAction::FightAgain) startHungryFight(presence);
    if(action==CounterAction::Talk) customer.openTalk();
    if(action==CounterAction::Festival) { festival.begin(FestivalStage::Hub); meal.requireRelease(); }

@@ -179,6 +179,7 @@ struct Arena {
  std::uint64_t ticks{};
  bool wideArena{};
  int encounterPartySize{1};
+ int kaedamaDamagePercent{100}; // NG+ Heat boss/hazard damage scale; 100 = first cycle, bench-identical
  unsigned companionMask{0u}; // PLAY-SOLO-1 (Phase 3): transient NPC companion slots (never scaled into boss HP, never serialized)
  // AAA Slice 1.2 + 2.1: transient co-op combat math & kinesthetics (all 0/false by default -> HOST_BENCH_CHECKSUM=3329 untouched)
  std::array<bool,12> reviveCoverActive{};

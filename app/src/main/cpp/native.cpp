@@ -3482,7 +3482,11 @@ extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameAct
    else if(session.customer.open) text=ramen::customerText(session.customer);
    else if(session.festival.open()) text=session.festival.text();
    else {
+    session.syncKaedamaOffer();
     text=ramen::restaurantText(meal,masked,session.progress.openingVictory);
+    // The 508 chalkboard (daily broth special + sparring bounty) hangs
+    // at the counter: the clue for both daily rewards, default view only.
+    text+="\n"+session.dailyChalkboardText();
     if(session.completeGameMode) {
      int leadCur=0;
      for(unsigned pi=0;pi<12;pi++) if((masked&(1u<<pi))!=0) { leadCur=meal.diners[pi].cursor; break; }

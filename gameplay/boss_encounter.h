@@ -43,6 +43,7 @@
 #include "arena.h"
 #include "boss_registry.h"
 #include "boss_scaling.h"
+#include "kaedama_cycle.h"
 #include "bosses/kettle_warden.h"
 #include "bosses/census_hen.h"
 #include "bosses/glassbeak.h"
@@ -81,6 +82,7 @@ struct RegionalBossEncounter {
  BossId id;
  EncounterCapabilities capabilities{};
  int bossHealth{}, bossMaxHealth{};
+ int kaedamaDamagePercent{100}; // NG+ Heat, latched at construction by Session
  bool defeated{}, rewardClaimed{};
  std::uint64_t ticks{};
  // Table-driven construction (Phase G G2): HP comes from
@@ -107,6 +109,17 @@ struct RegionalBossEncounter {
  }
  void applyBuilds(const std::array<BuildModifiers,12>& builds) { arena.build=builds; }
  void applySoy(const std::array<Soy,12>& soy) { arena.soy=soy; }
+ // Kaedama Heat (NG+): scale the pristine HP pool and boss damage by
+ // the tier table. Tier 0 is identity, so first-cycle fights and the
+ // host bench stay bit-identical. Called once at construction, before
+ // any damage, so bossHealth stays the full scaled pool.
+ void applyKaedamaHeat(int tier) {
+  if(tier<=0) return;
+  bossMaxHealth=bossMaxHealth*kaedamaHpScalePercent(tier)/100;
+  bossHealth=bossMaxHealth;
+  kaedamaDamagePercent=kaedamaDamageScalePercent(tier);
+  arena.kaedamaDamagePercent=kaedamaDamagePercent;
+ }
  void step(const std::array<Input,12>& inputs) {
   ++ticks;
   if(defeated) { arena.endFightTarget(); return; }
@@ -179,6 +192,7 @@ struct RegionalBossEncounter {
    if(!boss.danger(p.x,p.z)) continue;
    int bossDmg=resistantDamage(arena.soy[static_cast<std::size_t>(i)],boss.damage(),false,false,false);
    bossDmg=bossDmg*arena.build[static_cast<std::size_t>(i)].bossDamagePercent/100;
+   bossDmg=bossDmg*kaedamaDamagePercent/100;
    if(arena.garlicMarkTicks>0 && arena.garlicMarkCutsDamage) bossDmg=bossDmg*90/100;
    if(p.charging && arena.build[static_cast<std::size_t>(i)].chargeShield) bossDmg=bossDmg*(100-arena.build[static_cast<std::size_t>(i)].chargeShieldPercent)/100;
    if(p.guarding) { bossDmg/=2; ++arena.guardBlocks[static_cast<std::size_t>(i)]; } // Guard halves direct boss damage (rounded down); poison, burn, and hazards are unaffected
