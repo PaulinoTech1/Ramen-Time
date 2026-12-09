@@ -3,10 +3,10 @@
   "tasks": [
     {
       "id": "gate-disc-reach",
-      "status": "open",
+      "status": "done",
       "title": "Make an open street gate's trigger disc reachable on foot",
       "files": ["gameplay/world.h", "gameplay/scenes/"],
-      "note": "HDMI look on 2026-12-09, com.ramentime.game, display 32. Elm Park's east gate to Norwich showed a cyan bridge and 'NEAR GATE - East gate: ??? ahead'. Standing on the bridge and pressing Confirm did not cross. Elm's south return to the Common was blocked by the yellow frame until a side step, then it crossed. Kelley south does cross and reads as storefronts. On that Act I save the Common's west, south, and east gates said a boss guards them. Do not start those fights, and do not press Collect, to test this."
+      "note": "Done in world.h: gateSide keeps the 1.45 disc and adds a mouth cap from the gate centre to the walk bound across the arch (half-width 1.65). Host tests passed. The HDMI look that found the miss was on an older build and was not re-run."
     },
     {
       "id": "stacks-slide-contact",
