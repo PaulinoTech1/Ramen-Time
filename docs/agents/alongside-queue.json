@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "tasks": [
+    {
+      "id": "gate-disc-reach",
+      "status": "open",
+      "title": "Make an open street gate's trigger disc reachable on foot",
+      "files": ["gameplay/world.h", "gameplay/scenes/"],
+      "note": "HDMI look on 2026-12-09, com.ramentime.game, display 32. Elm Park's east gate to Norwich showed a cyan bridge and 'NEAR GATE - East gate: ??? ahead'. Standing on the bridge and pressing Confirm did not cross. Elm's south return to the Common was blocked by the yellow frame until a side step, then it crossed. Kelley south does cross and reads as storefronts. On that Act I save the Common's west, south, and east gates said a boss guards them. Do not start those fights, and do not press Collect, to test this."
+    },
+    {
+      "id": "stacks-slide-contact",
+      "status": "open",
+      "title": "Record a held contact on the Kelley library stacks",
+      "files": ["docs/validation/hardware/2026-12-09-pixel-look/"],
+      "note": "The Burnside Fountain at Worcester Common (0, 0) slid under an east push and a diagonal push. The library stacks at Kelley (3, -3) did not get a frame of the party held against the collider. Device evidence only. Leave the emulated pad connected. Do not press Collect."
+    },
+    {
+      "id": "touch-cue-reserved-slot",
+      "status": "theirs",
+      "title": "Use one predicate for touch combat and cinematic cues",
+      "files": [
+        "app/src/main/java/com/ramentime/game/controllers/GameActivity.java",
+        "app/src/main/java/com/ramentime/game/controllers/PromptLabels.java",
+        "gameplay/qte.h",
+        "gameplay/moves_tutorial.h"
+      ],
+      "note": "On m3-touch-cinematic-prompts, touchCueSlotAvailable requires devices[0] < 0 and identities[0] == null. Combat touch and publish() only require devices[0] < 0. A reserved disconnected Player 1 can drive combat touch and cannot drive a cinematic cue. The Aim, Lock-on, Charge, and Guard lesson lines no longer mention the skip, and the touch PR text says the build and the Pixel pass were not run. Fix this on the touch branch."
+    }
+  ]
+}
