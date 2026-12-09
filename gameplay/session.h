@@ -1516,7 +1516,6 @@ struct Session {
    const auto dest=side==-1?def.west:side==1?def.east:side==-2?def.south:def.north;
    if(dest==AreaId::Count) continue;
    const auto guard0=livingGateGuard(world.area,side,bossProgress);
-   if(nearSide==0 && stay.empty() && guard0==BossId::Count) continue;
    if(!out.empty()) out+="\n";
    const auto guard=guard0;
    std::string line;
@@ -1525,10 +1524,20 @@ struct Session {
    } else if(dest==AreaId::Market && guard!=BossId::Count) {
     // The walk back is shut, but Collect is the intended way home.
     // Do not tell the player they must defeat the boss to reach the Market.
-    line=playerLabel(i)+" AT GATE - A boss guards the "+std::string(gateSideWord(side))+" gate. Press Square (Collect) to return to the Market.";
+    line=playerLabel(i)+" [LOCKED GATE] A boss guards the "+std::string(gateSideWord(side))+" gate. Press Square (Collect) to return to the Market.";
    } else if(guard!=BossId::Count && nearSide==0) {
     const bool known=bossProgress.bosses[static_cast<std::size_t>(guard)].discovered;
     line=playerLabel(i)+" [LOCKED GATE] Defeat the "+(known?bossShortName(guard):std::string("boss guarding this gate"))+" to open the "+gateSideWord(side)+" gate.";
+   } else if(nearSide==0) {
+    // Gate audit 2026-12-08: an open gate names its destination on
+    // approach too, not only inside the trigger disc, so the passage
+    // is legible before the player commits to it. The prompt text
+    // comes from the same gatePrompt derivation (unvisited stays
+    // "???"); only the press instruction waits for the disc.
+    const std::string prompt=world.gatePromptForSide(side);
+    line=playerLabel(i)+" NEAR GATE - "+(prompt.empty()?std::string("gate ahead."):prompt.substr(0,prompt.find(". Press Confirm"))+" ahead.");
+    if(dest!=AreaId::Count && areaIsExitSealed(dest,bossProgress))
+     line+=" A boss waits just inside. Press Square to return to the Market if you need to leave.";
    } else {
     line=world.gateLine(i);
     if(dest!=AreaId::Count && areaIsExitSealed(dest,bossProgress))
@@ -2534,7 +2543,12 @@ struct Session {
  // Broth Walker spawn, a Stuggle line): the guide still names the new
  // area, so nothing is lost. Not saved: a load starts with empty
  // ambientText, so no stale banner can survive a Continue.
- void showArrivalBanner() {
+ void showArrivalBanner(unsigned presence) {
+  // Gate audit 2026-12-08: start the camera glide on the crossing
+  // tick itself. The camera update at the top of step() ran before
+  // travel, so without this the crossing frame renders the new area
+  // from the old area's pan for one frame.
+  if(!reducedMotion) camera.followExploration(world,presence);
   if(!ambientText.empty() && ambientTextTicks>0) return;
   std::string line;
   // Prefer the current objective direction on arrival, even when this
@@ -6459,7 +6473,7 @@ struct Session {
         ambientText="You slip past the ambush and keep moving.";
         ambientTextTicks=180;
         const auto areaBefore=world.area;
-        if(world.travel(i,presence,profiler)) { if(world.area!=areaBefore) showArrivalBanner(); if(world.crossedGate) progress.changed(); }
+        if(world.travel(i,presence,profiler)) { if(world.area!=areaBefore) showArrivalBanner(presence); if(world.crossedGate) progress.changed(); }
         world.requireRelease();
         gateBossStarted=true;
         break;
@@ -6540,7 +6554,7 @@ struct Session {
       if(gateAmbushBoss(world.area,side,dest,presence)!=BossId::Count) continue;
       const auto areaBefore=world.area;
       if(world.travel(i,presence,profiler)) {
-       if(world.area!=areaBefore) showArrivalBanner();
+       if(world.area!=areaBefore) showArrivalBanner(presence);
        if(world.crossedGate) progress.changed();
        world.requireRelease();
        gateBossStarted=true;
@@ -6552,7 +6566,7 @@ struct Session {
      const auto areaBefore=world.area;
      world.step(in,presence,profiler,stayInAreaReason().empty());
      if(companions.mask!=0u) companions.stepExplorationFormation(world,presence);
-     if(world.area!=areaBefore) showArrivalBanner();
+     if(world.area!=areaBefore) showArrivalBanner(presence);
      if(world.crossedGate) progress.changed();
     }
    }

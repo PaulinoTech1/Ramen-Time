@@ -82,11 +82,11 @@ int main() {
   // Southbridge Street north to Portland Street via Green and Franklin.
   walkToCrossGate(w,0,2); cross(w);
   require(w.area==AreaId::PortlandStreet && (w.visited&16u)!=0 && w.visits[4]==1,"Southbridge Street north to Portland Street with persistent visit");
-  require(near(w.walkers[0].z,7.28f,0.01f) && std::abs(w.walkers[0].x)<=1.21f,"arrival is just inside the Portland south gate");
+  require(near(w.walkers[0].z,6.03f,0.01f) && std::abs(w.walkers[0].x)<=0.91f,"arrival is inside the Portland south gate, clear of boss discs");
   // Back south to Southbridge Street.
   walkToCrossGate(w,0,-2); cross(w);
   require(w.area==AreaId::SouthbridgeStreet && w.visits[7]==2,"Portland Street south returns to Southbridge Street");
-  require(near(w.walkers[0].z,-7.28f,0.01f),"arrival is just inside the Southbridge north gate");
+  require(near(w.walkers[0].z,-6.03f,0.01f),"arrival is inside the Southbridge north gate, clear of boss discs");
   // A held interact at a cross gate never causes travel on its own: the
   // travel cooldown blocks crossing while it runs, and a fresh Confirm
   // edge is required after it expires. Step clear of the gate before the

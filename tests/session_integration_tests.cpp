@@ -1005,7 +1005,7 @@ int main() {
   auto dgo=idle(); dgo[0].interact=true; dgo[1].connected=false; d.step(dgo,3);
   require(d.world.area==AreaId::PortlandStreet,"the party travels with a player disconnected");
   require(d.ambientText.find("Portland Street")!=std::string::npos,"the banner fires with a player disconnected");
-  require(d.world.walkers[1].x==4.5f,"the disconnected player's walker travels with the party");
+  require(d.world.walkers[1].x==3.25f,"the disconnected player's walker travels with the party");
   // Four players at different gates: the banner names the gate actually
   // travelled through, not just any gate a player stands at. Kelley
   // Square's west and north gates are 7.53 apart, so both stands fit
@@ -1385,7 +1385,7 @@ int main() {
    s.world.gateCooldown=0;
    auto go2=idle(); go2[0].interact=true; s.step(go2,15);
    require(s.world.area==AreaId::KelleySquare,"the party travels together once the guard falls");
-   require(s.world.walkers[0].x<-4.f && s.world.walkers[3].x<-4.f,"every walker arrives through the gate");
+   require(s.world.walkers[0].x<-3.f && s.world.walkers[3].x<-3.f,"every walker arrives through the gate");
   }
   // Unguarded gates are unchanged: with zero defeats, every gate with
   // no guard travels on the first press.

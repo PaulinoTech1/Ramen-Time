@@ -84,6 +84,96 @@ int main() {
   require(has(s.ambientText,"You're cooked") && lacks(s.ambientText,"Losing the first Golden Chicken is expected") && has(s.ambientText,"still too strong") && has(s.ambientText,"Level up"),"a rematch loss does not call itself the expected first loss");
  }
 
+ // --- Gate audit 2026-12-08: every gate pair, both directions ---
+ // 15 pairs / 30 directed crossings. For each: travel lands in the
+ // named destination, the arrival formation clears every boss
+ // trigger disc, prop collider and the return gate disc, idle
+ // standing never bounces back, the rendered camera pan is
+ // continuous across the seam and settles on the party, and the
+ // destination is named on approach before the trigger disc.
+ {
+  int directed=0;
+  for(const auto& def:kAreas) {
+   const struct {int side; AreaId dest;} sides[4]={{-1,def.west},{1,def.east},{-2,def.south},{2,def.north}};
+   for(const auto& sd:sides) {
+    if(sd.dest==AreaId::Count) continue;
+    ++directed;
+    DistrictWorld w; w.enter(4095); w.area=def.id;
+    // Gather the party at the gate, camera anchored on them.
+    const float gx=sd.side==-1?def.westGateX:sd.side==1?def.eastGateX:0.f;
+    const float gz=sd.side==-2?def.southGateZ:sd.side==2?def.northGateZ:0.f;
+    for(auto& wk:w.walkers) wk={gx,gz};
+    ExplorationCamera cam; cam.update(w,4095);
+    const float panBeforeX=cam.frame(gameplayCameraFrame()).panX;
+    const float panBeforeZ=cam.frame(gameplayCameraFrame()).panZ;
+    w.gateCooldown=0;
+    require(w.travel(0,4095),"audit: party at the gate travels");
+    require(w.area==sd.dest,"audit: travel lands in the named destination");
+    // Arrival clearance for all 12 slots.
+    for(const auto& wk:w.walkers) {
+     require(std::abs(wk.x)<=7.f && std::abs(wk.z)<=9.28f,"audit: arrival inside walk bounds");
+     DistrictWorld probe; probe.area=sd.dest; probe.walkers[0]=wk;
+     require(probe.gateSide(0)==0,"audit: no arrival slot inside a gate disc (no bounce-back)");
+     for(int b=0;b<kBossCount;b++) {
+      const auto id=static_cast<BossId>(b);
+      if(bossMapArea(id)!=sd.dest && !(id==BossId::GoldenChicken && sd.dest==AreaId::Market)) continue;
+      float bx=0,bz=0; if(!bossSpotPosition(id,bx,bz)) continue;
+      require(std::hypot(wk.x-bx,wk.z-bz)>2.f,"audit: no arrival slot inside a boss trigger disc");
+     }
+     for(const auto& c:kPropColliders)
+      if(c.area==sd.dest) require(std::hypot(wk.x-c.x,wk.z-c.z)>=c.r+.32f,"audit: no arrival slot inside a prop collider");
+    }
+    // Idle standing after arrival never bounces back.
+    for(int t=0;t<40;t++) w.step(idle(),4095);
+    require(w.area==sd.dest,"audit: idle party stays in the destination");
+    // Camera: first rendered pan after the crossing is the previous
+    // pan re-expressed across the tile seam (background continuous),
+    // then it settles on the arrival centroid without overshoot.
+    DistrictWorld w2; w2.enter(4095); w2.area=def.id;
+    for(auto& wk:w2.walkers) wk={gx,gz};
+    ExplorationCamera cam2; cam2.update(w2,4095);
+    w2.gateCooldown=0; require(w2.travel(0,4095),"audit: camera crossing travels");
+    cam2.update(w2,4095);
+    const float tileX=sd.side==1?-16.f:sd.side==-1?16.f:0.f;
+    const float tileZ=sd.side==2?21.56f:sd.side==-2?-21.56f:0.f;
+    const auto f0=cam2.frame(gameplayCameraFrame());
+    require(std::abs(f0.panX-(panBeforeX+tileX))<.01f && std::abs(f0.panZ-(panBeforeZ+tileZ))<.01f,
+            "audit: rendered pan continuous across the seam, no background snap");
+    float cx=0,cz=0; for(const auto& wk:w2.walkers){cx+=wk.x;cz+=wk.z;} cx/=12.f; cz/=12.f;
+    float prevDist=std::hypot(f0.panX-cx,f0.panZ-cz);
+    for(int t=0;t<18;t++) {
+     cam2.update(w2,4095);
+     const auto f=cam2.frame(gameplayCameraFrame());
+     const float d=std::hypot(f.panX-cx,f.panZ-cz);
+     require(d<=prevDist+.001f,"audit: glide settles monotonically, no overshoot");
+     prevDist=d;
+    }
+    require(prevDist<.01f,"audit: glide settles on the party centroid");
+   }
+  }
+  require(directed==30,"audit: 15 gate pairs, 30 directed crossings covered");
+ }
+ // Approach legibility: an open gate names its destination before
+ // the trigger disc; a locked gate carries the [LOCKED GATE] marker
+ // on both approach and in-disc, including the Market-bound guard.
+ {
+  HEAP_SESSION(s); exploreIn(s,AreaId::Market,1); s.progress.defeats=1; s.progress.result=RunResult::Defeat; s.progress.openingVictory=false; s.progress.genoGreeted=true;
+  s.world.visited=0xFFFF; s.refreshGateGuards();
+  const auto& market=kAreas[static_cast<std::size_t>(AreaId::Market)];
+  s.world.walkers[0]={market.eastGateX-2.5f,0.f}; // approach, outside the 1.45 disc
+  require(has(s.gatePromptLines(1),"NEAR GATE") && has(s.gatePromptLines(1),"Canal") && lacks(s.gatePromptLines(1),"Press Confirm"),
+          "approach: open gate names its destination without a press instruction");
+  s.world.walkers[0]={market.eastGateX,0.f};
+  require(has(s.gatePromptLines(1),"Press Confirm to go"),"in-disc: open gate asks for Confirm");
+ }
+ {
+  HEAP_SESSION(s); exploreIn(s,AreaId::PortlandStreet,1); s.progress.defeats=1; s.progress.result=RunResult::Defeat; s.refreshGateGuards();
+  const auto& portland=kAreas[static_cast<std::size_t>(AreaId::PortlandStreet)];
+  s.world.walkers[0]={portland.eastGateX-2.5f,0.f};
+  require(has(s.gatePromptLines(1),"[LOCKED GATE]") && has(s.gatePromptLines(1),"Press Square (Collect) to return to the Market"),
+          "approach: Market-bound guarded gate explains itself with the locked marker");
+ }
+
  std::cout<<"gate_transition: "<<checks<<" checks passed\n";
  return 0;
 }

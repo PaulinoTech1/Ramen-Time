@@ -1445,11 +1445,52 @@ void drawDistrict(unsigned presence) {
     // adjacent area, tiled edge-to-edge at areaNeighborOffset so the
     // street continues past the gate instead of ending in void. Only the
     // generic ground is drawn for a neighbour: its floor, scene, vista,
-    // district marks, detail props and Low boxes. Gates, the Market/Canal
-    // dressing, the Convergence disc, NPCs, pedestrians and players stay
-    // current-area only, so no gate plate or resident is ever duplicated
-    // onto the next street. The fixed oblique camera is untouched.
+    // district marks, detail props and Low boxes, plus the neighbour's
+    // return-gate arch across the seam. The Market/Canal dressing, the
+    // Convergence disc, NPCs, pedestrians and players stay current-area
+    // only, so no resident is ever duplicated onto the next street.
     driveTransitionPrefetch(presence);
+    // Gate arch, one shape for every gate (gate audit 2026-12-08):
+    // plate, posts, lintel, pale path continuing through, three
+    // chevron steps pointing the way through, and the guarded
+    // barrier when shut. Shape and position, never colour alone.
+    // Drawn for the current area's gates and for each neighbour's
+    // return gate across the seam, so a passage reads as a passage
+    // from both sides before crossing, not only after.
+    const auto drawGateArch = [&](int side, float cx, float cz, bool live, bool guarded) {
+      const bool cross = side == -2 || side == 2;
+      const float dir = (side == -1 || side == 2) ? -1.f : 1.f;
+      float r, g, b;
+      if (cross) { r = live ? 1.f : .8f; g = live ? .85f : .6f; b = live ? .45f : .2f; }
+      else { r = live ? .45f : .2f; g = live ? 1.f : .75f; b = live ? 1.f : .8f; }
+      if (!cross) {
+        box(cx, .025f, cz, .8f, .025f, 1.4f, r, g, b);
+        box(cx, .8f, cz - 1.35f, .14f, .8f, .14f, r, g, b);
+        box(cx, .8f, cz + 1.35f, .14f, .8f, .14f, r, g, b);
+        box(cx, 1.72f, cz, .16f, .14f, 1.5f, r, g, b); // lintel
+        box(cx + dir * 1.7f, .02f, cz, 1.7f, .02f, .65f, .78f, .74f, .66f); // path beyond
+        for (int c = 0; c < 3; c++)
+          box(cx + dir * (.55f + .45f * c), .045f, cz, .16f, .03f, .5f - .13f * c, .95f, .92f, .8f); // chevrons
+        if (guarded) {
+          box(cx, 1.f, cz, .12f, .12f, .9f, .25f, .25f, .28f);
+          box(cx, .5f, cz, .12f, .5f, .12f, .25f, .25f, .28f);
+          box(cx, .12f, cz, .12f, .12f, .9f, .25f, .25f, .28f);
+        }
+      } else {
+        box(cx, .025f, cz, 1.4f, .025f, .8f, r, g, b);
+        box(cx - 1.35f, .8f, cz, .14f, .8f, .14f, r, g, b);
+        box(cx + 1.35f, .8f, cz, .14f, .8f, .14f, r, g, b);
+        box(cx, 1.72f, cz, 1.5f, .14f, .16f, r, g, b); // lintel
+        box(cx, .02f, cz + dir * 1.7f, .65f, .02f, 1.7f, .78f, .74f, .66f); // path beyond
+        for (int c = 0; c < 3; c++)
+          box(cx, .045f, cz + dir * (.55f + .45f * c), .5f - .13f * c, .03f, .16f, .95f, .92f, .8f); // chevrons
+        if (guarded) {
+          box(cx, 1.f, cz, side == -2 ? 1.3f : .9f, .12f, .12f, .25f, .25f, .28f);
+          box(cx, .5f, cz, .12f, .5f, .12f, .25f, .25f, .28f);
+          box(cx, .12f, cz, side == -2 ? 1.3f : .9f, .12f, .12f, .25f, .25f, .28f);
+        }
+      }
+    };
     {
       const auto& areaDef = ramen::kAreas[static_cast<std::size_t>(world.area)];
       const ramen::AreaId neighbours[4] = {areaDef.west, areaDef.east, areaDef.south, areaDef.north};
@@ -1486,6 +1527,17 @@ void drawDistrict(unsigned presence) {
         for (int id = nbase; id < nbase + 4; id++)
           if (world.lod[static_cast<std::size_t>(id)] == ramen::WorldLod::Low)
             box(ramen::DistrictWorld::chunkX(id) + ox, .9f, ramen::DistrictWorld::buildingZ(id) + oz, 2.1f, .9f, .7f, nlook.facadeR, nlook.facadeG, nlook.facadeB);
+        // The neighbour's return gate, across the seam: the arch the
+        // party will arrive under, barrier included when its guard
+        // lives, so the passage reads from this side too.
+        {
+          const auto& ndef = ramen::kAreas[static_cast<std::size_t>(neighbour)];
+          const int opp = neighbour == areaDef.west ? 1 : neighbour == areaDef.east ? -1 : neighbour == areaDef.south ? 2 : -2;
+          const float gx = opp == -1 ? ndef.westGateX : opp == 1 ? ndef.eastGateX : 0.f;
+          const float gz = opp == -2 ? ndef.southGateZ : opp == 2 ? ndef.northGateZ : 0.f;
+          drawGateArch(opp, gx + ox, gz + oz, false,
+                       ramen::livingGateGuard(neighbour, opp, session.bossProgress) != ramen::BossId::Count);
+        }
       }
     }
     box(0, -.22f, 0, 8, .2f, 10.78f, look.groundR, look.groundG, look.groundB);
@@ -1559,88 +1611,20 @@ void drawDistrict(unsigned presence) {
     for (int id = static_cast<int>(world.area) * 4; id < static_cast<int>(world.area) * 4 + ramen::kChunksPerArea; id++)
       if (world.lod[static_cast<std::size_t>(id)] == ramen::WorldLod::Low)
         box(ramen::DistrictWorld::chunkX(id), .9f, ramen::DistrictWorld::buildingZ(id), 2.1f, .9f, .7f, look.facadeR, look.facadeG, look.facadeB);
-    // Both street gates (west/east) when they exist; interiors have none.
-    // Day 3 G6: posts thickened 0.08 -> 0.14 and plates enlarged so the
-    // gates read at the oblique viewpoint; a gate with a player standing
-    // in its trigger draws bright (its side colour, lightened) so the
-    // live gate is visible without reading the HUD. Occupancy is derived
-    // live from walker positions via gateSide, the same derivation the
-    // HUD prompt uses — no new snapshot signal. NOT host-compiled:
-    // NEEDS ANDROID BUILD + DEVICE CHECK.
-    const auto& areaDef = ramen::kAreas[static_cast<std::size_t>(world.area)];
-    const auto gateLive = [&](int side) {
-      for (unsigned i = 0; i < 12; i++)
-        if ((presence & (1u << i)) != 0 && world.gateSide(i) == side) return true;
-      return false;
-    };
-    const float gates[2] = {areaDef.westGateX, areaDef.eastGateX};
-    for (int gi = 0; gi < 2; gi++) {
-      const auto side = gi == 0 ? areaDef.west : areaDef.east;
-      if (side == ramen::AreaId::Count) continue;
-      const float gate = gates[gi];
-      const bool live = gateLive(gi == 0 ? -1 : 1);
-      const float r = live ? .45f : .2f, g = live ? 1.f : .75f, b = live ? 1.f : .8f;
-      box(gate, .025f, 0, .8f, .025f, 1.4f, r, g, b);
-      box(gate, .8f, -1.35f, .14f, .8f, .14f, r, g, b);
-      box(gate, .8f, 1.35f, .14f, .8f, .14f, r, g, b);
-      // Passage shape (Boss playtest 2026-12-08: the gate read as a
-      // black wall): a lintel beam joining the posts makes an arch,
-      // a pale path strip continues through and beyond the gate, and
-      // three chevron steps point the way through. Shape and
-      // position, never colour alone. Same for every gate.
-      const float dir = gi == 0 ? -1.f : 1.f;
-      box(gate, 1.72f, 0, .16f, .14f, 1.5f, r, g, b); // lintel
-      box(gate + dir * 1.7f, .02f, 0, 1.7f, .02f, .65f, .78f, .74f, .66f); // path beyond
-      for (int c = 0; c < 3; c++)
-        box(gate + dir * (.55f + .45f * c), .045f, 0, .16f, .03f, .5f - .13f * c, .95f, .92f, .8f); // chevrons
-      // A36 (Batch C): a guarded gate is visibly shut. The barrier is a
-      // horizontal beam joining the posts, a center stile, and a low
-      // threshold bar, in dark iron grey: the gateway reads filled
-      // instead of open, a shape difference, never color alone. The
-      // barrier reads gateGuarded, the same bit the travel block
-      // reads, so the picture and the block agree; no boss name is
-      // shown (C2: undiscovered guards stay unnamed everywhere).
-      if (world.gateGuarded(gi == 0 ? -1 : 1)) {
-        box(gate, 1.f, 0, .12f, .12f, .9f, .25f, .25f, .28f);
-        box(gate, .5f, 0, .12f, .5f, .12f, .25f, .25f, .28f);
-        box(gate, .12f, 0, .12f, .12f, .9f, .25f, .25f, .28f);
-      }
-    }
-    // Cross-street gates (Historical Worcester M8): north/south, amber, when they exist. Same plate-and-posts shape, rotated: the plate is wide in x and shallow in z, the posts flank along x.
-    if (areaDef.south != ramen::AreaId::Count) {
-      const float gate = areaDef.southGateZ;
-      const bool live = gateLive(-2);
-      const float r = live ? 1.f : .8f, g = live ? .85f : .6f, b = live ? .45f : .2f;
-      box(0, .025f, gate, 1.4f, .025f, .8f, r, g, b);
-      box(-1.35f, .8f, gate, .14f, .8f, .14f, r, g, b);
-      box(1.35f, .8f, gate, .14f, .8f, .14f, r, g, b);
-      box(0, 1.72f, gate, 1.5f, .14f, .16f, r, g, b); // lintel
-      box(0, .02f, gate + 1.7f, .65f, .02f, 1.7f, .78f, .74f, .66f); // path beyond
-      for (int c = 0; c < 3; c++)
-        box(0, .045f, gate + .55f + .45f * c, .5f - .13f * c, .03f, .16f, .95f, .92f, .8f); // chevrons
-      // A36: the same barrier, rotated with the gate (see the west/east block).
-      if (world.gateGuarded(-2)) {
-        box(0, 1.f, gate, 1.3f, .12f, .12f, .25f, .25f, .28f);
-        box(0, .5f, gate, .12f, .5f, .12f, .25f, .25f, .28f);
-        box(0, .12f, gate, 1.3f, .12f, .12f, .25f, .25f, .28f);
-      }
-    }
-    if (areaDef.north != ramen::AreaId::Count) {
-      const float gate = areaDef.northGateZ;
-      const bool live = gateLive(2);
-      const float r = live ? 1.f : .8f, g = live ? .85f : .6f, b = live ? .45f : .2f;
-      box(0, .025f, gate, 1.4f, .025f, .8f, r, g, b);
-      box(-1.35f, .8f, gate, .14f, .8f, .14f, r, g, b);
-      box(1.35f, .8f, gate, .14f, .8f, .14f, r, g, b);
-      box(0, 1.72f, gate, 1.5f, .14f, .16f, r, g, b); // lintel
-      box(0, .02f, gate - 1.7f, .65f, .02f, 1.7f, .78f, .74f, .66f); // path beyond
-      for (int c = 0; c < 3; c++)
-        box(0, .045f, gate - .55f - .45f * c, .5f - .13f * c, .03f, .16f, .95f, .92f, .8f); // chevrons
-      // A36: the same barrier, rotated with the gate (see the west/east block).
-      if (world.gateGuarded(2)) {
-        box(0, 1.f, gate, .9f, .12f, .12f, .25f, .25f, .28f);
-        box(0, .5f, gate, .12f, .5f, .12f, .25f, .25f, .28f);
-        box(0, .12f, gate, .9f, .12f, .12f, .25f, .25f, .28f);
+    // Every street gate when it exists; interiors have none. One
+    // arch shape for all four sides (drawGateArch above), live
+    // colour when any present player stands in the disc, barrier
+    // when guarded: the same bits the travel block reads.
+    {
+      const auto& areaDef = ramen::kAreas[static_cast<std::size_t>(world.area)];
+      const struct { int side; ramen::AreaId dest; float cx, cz; } gates[4] = {
+        {-1, areaDef.west, areaDef.westGateX, 0.f}, {1, areaDef.east, areaDef.eastGateX, 0.f},
+        {-2, areaDef.south, 0.f, areaDef.southGateZ}, {2, areaDef.north, 0.f, areaDef.northGateZ}};
+      for (const auto& gt : gates) {
+        if (gt.dest == ramen::AreaId::Count) continue;
+        bool live = false;
+        for (unsigned i = 0; i < 12; i++) if ((presence & (1u << i)) != 0 && world.gateSide(i) == gt.side) live = true;
+        drawGateArch(gt.side, gt.cx, gt.cz, live, world.gateGuarded(gt.side));
       }
     }
     // w10 one-slot alternative: the Convergence disc, after

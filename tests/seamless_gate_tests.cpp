@@ -57,10 +57,10 @@ void walkCrossGate(DistrictWorld& w,int side=2,unsigned presence=15) {
 // the row direction: a west-side arrival (-4.5) steps +1.0 per row, an
 // east-side arrival (4.5) steps -1.0.
 void checkArrival(DistrictWorld& w,float x,float z0) {
- const float row=x<0.f?1.f:-1.f;
+ const float row=x<0.f?.8f:-.8f;
  for(int i=0;i<12;i++) {
   require(near(w.walkers[static_cast<std::size_t>(i)].x,x+row*static_cast<float>(i/4)),"the whole party arrives just inside the opposite gate");
-  require(near(w.walkers[static_cast<std::size_t>(i)].z,z0+.8f*static_cast<float>(i%4)),"arriving walkers spread along the gate");
+  require(near(w.walkers[static_cast<std::size_t>(i)].z,z0+.6f*static_cast<float>(i%4)),"arriving walkers spread along the gate");
  }
  require(validWorld(w),"the arrived world stays valid");
 }
@@ -88,7 +88,7 @@ int main() {
   DistrictWorld w; w.enter(15);
   walkGate(w,1);
   require(w.area==AreaId::Canal && w.visits[1]==1,"walking east out of the Market and pressing Confirm reaches the Canal");
-  checkArrival(w,-4.5f,-1.2f);
+  checkArrival(w,-3.25f,-.9f);
   require(w.gateCooldown==15,"travel sets the 15-tick cooldown");
  }
  // --- West gate: the party returns together, again with Confirm ---
@@ -97,7 +97,7 @@ int main() {
   walkGate(w,1); require(w.area==AreaId::Canal,"Market to Canal");
   walkGate(w,-1);
   require(w.area==AreaId::Market && w.visits[0]==2,"walking west out of the Canal and pressing Confirm returns to the Market");
-  checkArrival(w,4.5f,-1.2f);
+  checkArrival(w,3.25f,-.9f);
  }
  // --- A player other than slot 0 crossing still moves the whole party ---
  {
@@ -113,18 +113,18 @@ int main() {
    w.step(in,15);
   }
   require(w.area==AreaId::Canal,"the fourth player crossing the east gate moves the party");
-  checkArrival(w,-4.5f,-1.2f);
+  checkArrival(w,-3.25f,-.9f);
  }
  // --- Twelve players cross together: grouped walk, full formation ---
  {
   DistrictWorld w; w.enter(4095);
   walkGate(w,1,4095);
   require(w.area==AreaId::Canal && w.visits[1]==1,"twelve players walking east and pressing Confirm reach the Canal");
-  checkArrival(w,-4.5f,-1.2f);
+  checkArrival(w,-3.25f,-.9f);
   require(w.gateCooldown==15,"travel sets the 15-tick cooldown at twelve players");
   walkGate(w,-1,4095);
   require(w.area==AreaId::Market && w.visits[0]==2,"twelve players walking west return to the Market");
-  checkArrival(w,4.5f,-1.2f);
+  checkArrival(w,3.25f,-.9f);
  }
  // --- Cross-street gates: north and south, both links, with Confirm ---
  {
@@ -133,10 +133,10 @@ int main() {
   require(w.area==AreaId::SouthbridgeStreet,"Market to Southbridge Street via the chain");
   walkCrossGate(w,2);
   require(w.area==AreaId::PortlandStreet && w.visits[4]==1,"Southbridge Street north to Portland Street via Green and Franklin, with Confirm");
-  require(near(w.walkers[0].z,7.28f),"arrival is just inside the Portland south gate");
+  require(near(w.walkers[0].z,6.03f),"arrival is inside the Portland south gate, clear of boss discs");
   walkCrossGate(w,-2);
   require(w.area==AreaId::SouthbridgeStreet && w.visits[7]==2,"Portland Street south returns to Southbridge Street, with Confirm");
-  require(near(w.walkers[0].z,-7.28f),"arrival is just inside the Southbridge north gate");
+  require(near(w.walkers[0].z,-6.03f),"arrival is inside the Southbridge north gate, clear of boss discs");
   walkGate(w,-1); require(w.area==AreaId::KelleySquare,"Southbridge Street west to Kelley Square");
   walkCrossGate(w,2);
   require(w.area==AreaId::WorcesterCommon && w.visits[3]==1,"Kelley Square north to the Common via Main Street, with Confirm");
@@ -162,7 +162,7 @@ int main() {
   { auto go=idle(); go[0].interact=true; w.step(go,15); }
   require(w.area==AreaId::Market,"a Confirm press after the cooldown travels");
   require(w.gateCooldown==15,"the return travel re-arms the cooldown");
-  // Idle ticks after arrival never bounce: the party stands 1.5 inside
+  // Idle ticks after arrival never bounce: the party stands 2.75 inside
   // the gate it came through, outside the 1.45-unit trigger.
   for(int t=0;t<60;t++) w.step(idle(),15);
   require(w.area==AreaId::Market,"standing still after arrival never retriggers travel");
@@ -213,10 +213,10 @@ int main() {
   // (6.2, 0.6) is inside both the east gate (0.67) and the platform
   // trigger (1.84): the guard, not the spot, decides the outcome.
   placeAtGate(s,6.2f,0.6f);
-  s.step(press(),15); s.step(idle(),15); s.step(press(),15); // lens press arms, second starts
+  s.step(press(),15); // first press arms only (deliberate two-press)
   require(s.world.area==AreaId::PortlandStreet,"a press at the guarded gate does not travel while the guard lives");
   require(!s.regionalActive(),"the first gate press arms the challenge only (deliberate two-press, 2026-12-08)");
-  s.step(idle(),15); s.step(press(),15);
+  s.step(idle(),15); s.step(press(),15); // second press starts
   require(s.regionalActive() && s.regional->id()==BossId::RailConductor,"the second gate press challenges the guarding Rail Conductor");
   require(s.bossProgress.bosses[static_cast<std::size_t>(BossId::RailConductor)].discovered,"the gate press discovers the Conductor");
   // After the Conductor falls, a Confirm press at the gate travels.

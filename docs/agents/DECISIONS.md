@@ -72,3 +72,16 @@ PS5Killer and held unchanged through the 2026-12-08 merges (PRs
 #20-#23). tools/gate-report.py DEFAULT_EXPECTED_CHECKSUM and
 docs/validation/gate-report-schema.md updated in the same push. The
 bench itself did not change.
+
+## Checksum re-baselined 3329 -> 3521 (Boss ack, 2026-12-09 00:36 EST)
+
+Boss acknowledged the checksum move scoped to the gate-transition
+batch: "Ack checksum 3521 for this batch, push it". Cause: the
+arrival-formation root fix (party no longer lands inside boss trigger
+discs on 16 of 30 directed gate crossings; formation lands 2.75 in,
+0.6 across, 0.8 per row). The bench simulates crossings, so arrival
+geometry moves HOST_BENCH_CHECKSUM 3329 -> 3521. Isolated: reverting
+only the formation change returns exactly 3329; the camera glide,
+prompts, and native arch changes are checksum-neutral. The bench
+itself did not change. tools/gate-report.py DEFAULT_EXPECTED_CHECKSUM
+and docs/validation/gate-report-schema.md updated in the same push.
