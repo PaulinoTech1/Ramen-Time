@@ -55,3 +55,9 @@ The rebuilt suite passed all 332 tests, including those two regressions and the 
 | D10, ghost HUD strip | The merged HUD scroll container already has a transparent background. The card itself owns the panel background. | Recheck the short exploration card and show/hide transitions on the original display. |
 
 The new HUD view test and the existing renderer smoke test passed on the x86_64 Android emulator. All 332 host suites, 8 Java unit tests, and the standalone Java checks passed. The ARM64 build 0.1.20-m3-touch.3 is available locally as build-host/ramen-time-m3-touch.3.apk. It was not installed on the Pixel.
+
+## Touch combat code batch
+
+The Android touch controls now include Guard, Charge, Aim, and Lock-on in boss combat and Field Manual practice. Hold Guard to brace, hold and release Charge to throw, drag from Aim to set facing, and tap Lock-on to toggle the existing target lock. A cancelled charge is sent through the existing input cancellation path. Combat controls leave the screen during cinematic prompts or when a controller owns input. Practice Rooster retains its own Guard and Skip Warm-up controls.
+
+The batch uses the existing Arena input slots. It changes neither campaign save records nor controller bindings. Field Manual text now names the touch controls. The build, automated suites, and Pixel verification are deferred to the test batch. Cover touch-only training and live combat, charge release versus cancellation, draining held inputs on pause and focus loss, and controller joins while touch controls are visible.

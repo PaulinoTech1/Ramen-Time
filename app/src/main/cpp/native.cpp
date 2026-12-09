@@ -3261,6 +3261,11 @@ extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameAc
  std::lock_guard<std::mutex> lock(arenaMutex);
  return session.tutorialBoss.active;
 }
+extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_touchCombatActive(JNIEnv*,jobject) {
+ std::lock_guard<std::mutex> lock(arenaMutex);
+ return !session.cinematicActive() && !session.tutorial.qteVisible()
+     && (session.bossFightActive() || session.tutorial.active);
+}
 // Phase 8 opening persistence/HUD. A separate RTOPEN record keeps the RTARENA 2 fight checkpoint unchanged.
 extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_openingText(JNIEnv* env,jobject) {
  std::string text; { std::lock_guard<std::mutex> lock(arenaMutex); const unsigned pm=session.lastPresenceMask; const unsigned cm=session.companions.mask;

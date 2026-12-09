@@ -23,9 +23,8 @@ namespace ramen {
 // mastery never drains (the tutorial steps the arena directly, never
 // through the fight path), hunger never ticks, and no record changes.
 // Voice: C4 is still unanswered, so the tutorial is text only; it
-// assumes no voice approach. Touch: Guard, Charge, and Aim have no
-// touch input path (controller-only bindings), so those lessons say
-// so plainly and stay skippable; a touch player is never soft-locked.
+// assumes no voice approach. The Android touch controls use the same
+// Arena inputs as controller bindings. Lessons still offer a skip.
 // Pickup follows Move (play-test 2026-11-16): the player refills at the
 // pile before any throwing lesson, so eggs are never a mystery.
 enum class TutorialLesson { Move, Pickup, Aim, LockOn, Throw, HitTarget, Dodge, Charge, ChargeTogether, Guard, Revive, Cure, Poison, BossReading, Hunger, Builder, Cooking, SoyCard, VisitClock, Qte, Done };
@@ -483,21 +482,21 @@ inline std::string tutorialText(const MovesTutorial& t,unsigned presence=1u,bool
  out+="Lesson "+std::to_string(n)+" of "+std::to_string(kTutorialLessonCount)+": ";
  switch(t.lesson) {
   case TutorialLesson::Move: out+="Walk\nYou are in the market hall practice space: stalls line the back wall, egg piles sit by the colored pads, and the practice target stands ahead.\nWalk with the left stick. (touch: swipe the left side, or use the direction buttons)"; break;
-  case TutorialLesson::Aim: out+="Aim\nAim with the right stick. Your facing follows your aim, and eggs fly where you face. The practice target stands ahead of you. (touch: aiming has no touch button yet; hold INTERACT to skip this lesson)"; break;
-  case TutorialLesson::LockOn: out+="Lock-on\nPress R3 to lock on to the practice target ahead of you; its bar sits above it. Your aim follows it while the lock holds.\nA lock lasts about 3 seconds. Taking a hit, dodging, or aiming by hand for a while breaks it, and then you wait about 2 seconds before you can lock on again. Hold L2 to aim by hand without breaking the lock. (touch: lock-on has no touch button yet; hold INTERACT to skip this lesson)"; break;
+  case TutorialLesson::Aim: out+="Aim\nAim with the right stick. Your facing follows your aim, and eggs fly where you face. The practice target stands ahead of you. (touch: hold Aim and drag in the direction you want to face)"; break;
+  case TutorialLesson::LockOn: out+="Lock-on\nPress R3 to lock on to the practice target ahead of you; its bar sits above it. Your aim follows it while the lock holds.\nA lock lasts about 3 seconds. Taking a hit, dodging, or aiming by hand for a while breaks it, and then you wait about 2 seconds before you can lock on again. Hold L2 to aim by hand without breaking the lock. (touch: tap Lock-on)"; break;
   case TutorialLesson::Throw: out+="Throw\nPress {Throw} to throw an egg. Watch it cross the practice space toward where you face. (touch: tap the right side)"; break;
   case TutorialLesson::HitTarget: out+="Hit the target\nThrow an egg at the practice target ahead of you. The bar above it empties as eggs land. The target resets, so keep throwing until one lands."; break;
   case TutorialLesson::Dodge: out+="Dodge\nPress {Dodge} to dodge. The practice space is open floor, and a dodge carries you a short distance across it and avoids hits. (touch: DODGE / BACK)"; break;
   case TutorialLesson::Charge:
    out+="Charge\n";
-   out+=t.chargeReadySeen?"Charged! Release {Charge} to throw a charged egg toward the practice target ahead.":"Hold {Charge} until the charge is ready, then release to throw a charged egg toward the practice target ahead. A charged egg hits harder. (touch: charging has no touch button yet; hold INTERACT to skip this lesson)";
+   out+=t.chargeReadySeen?"Charged! Release {Charge} to throw a charged egg toward the practice target ahead. (touch: release Charge)":"Hold {Charge} until the charge is ready, then release to throw a charged egg toward the practice target ahead. A charged egg hits harder. (touch: hold Charge, then release it to throw)";
    if(t.chargeStuckSeen && !t.chargeReadySeen) out+="\nThat hold is not charging: release {Charge} and hold it again.";
    break;
   case TutorialLesson::ChargeTogether:
    if(hasPartner) out+="Charge together\nAlone, a charged egg hits for its own damage. With partners, charge together for more: stand touching, start charging within half a second of each other, and stand still while you charge. Up to three can stack, and each stacked egg hits 1.5 times as hard. Moving or dodging breaks the stack. (This one is words only: a stack needs a real fight and a second charger, and neither is in this practice space. Press {Confirm} to continue.)";
    else out+="Charge stacking\nAlone, a charged egg hits for its own damage. Charging with a partner boosts each stacked egg to 1.5 times as hard (up to three can stack): stand touching, start charging within half a second, and stand still while you charge (moving or dodging breaks the stack). With crew companions on or in co-op, they will join your charge. (This one is words only: a stack needs a real fight and a second charger, and neither is in this practice space. Press {Confirm} to continue.)";
    break;
-  case TutorialLesson::Guard: out+="Guard\nHold {Guard} to brace. Guarding halves boss damage and blocks thrown eggs. Nothing in this practice space hits you; the target ahead does not attack. (touch: guarding has no touch button yet; hold INTERACT to skip this lesson)"; break;
+  case TutorialLesson::Guard: out+="Guard\nHold {Guard} to brace. Guarding halves boss damage and blocks thrown eggs. Nothing in this practice space hits you; the target ahead does not attack. (touch: hold Guard)"; break;
   case TutorialLesson::Pickup: out+="Pick up eggs\nYou have no eggs yet. Your egg pile is the stack of eggs by your colored pad. Walk back to it and press {Collect} to pick some up. In a fight, eggs run out, and the piles refill them. (touch: PICK UP EGGS)"; break;
   case TutorialLesson::Revive:
    out+="Revive\n";

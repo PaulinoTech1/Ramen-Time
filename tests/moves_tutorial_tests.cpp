@@ -518,7 +518,7 @@ int main() {
    const auto text=tutorialText(t);
    require(contains(text,"R3") && contains(text,"L2"),"teach: the Lock-on lesson names R3 and L2 literally");
    require(contains(text,"3 seconds") && contains(text,"2 seconds"),"teach: the Lock-on lesson states the lock and cooldown durations");
-   require(contains(text,"no touch button"),"teach: the Lock-on lesson says touch has no binding");
+   require(contains(text,"touch: tap Lock-on"),"teach: the Lock-on lesson names its touch button");
    require(!contains(text,"Golden Chicken") && !contains(text,"Kettle"),"teach: the Lock-on lesson names no boss");
   }
   // Charge-together card: touching, half a second, still, max three,
