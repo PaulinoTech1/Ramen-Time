@@ -296,7 +296,7 @@ public final class ControllerActivity extends Activity {
   if(clockBytes!=null) {
    try {
     String[] lines=new String(clockBytes,java.nio.charset.StandardCharsets.UTF_8).trim().split("\\s+");
-    if(lines.length>=4 && "RTCLOCK".equals(lines[0])) day=Math.max(1,Integer.parseInt(lines[2]));
+    if(lines.length>=6 && "RTCLOCK".equals(lines[0]) && "1".equals(lines[1])) day=Math.max(1,Integer.parseInt(lines[3]));
    } catch(Exception ignored) {}
   }
   int defeated=0;
