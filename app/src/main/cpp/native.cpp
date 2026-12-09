@@ -2381,15 +2381,17 @@ void drawZoneShape(const ramen::ZoneShape& s, bool exec) {
   dot(s.x,s.z,.18f);
  }
 }
-// Phase 2b: draw the current boss's visibleZones(). Bellringer and Truffle
-// keep their bespoke zone drawing later in drawRegionalFight; their
-// overloads are no-ops so the generic loop never double-draws them.
+// Phase 2b: draw the current boss's visibleZones(). Bellringer keeps
+// its bespoke zone drawing later in drawRegionalFight; its overload
+// is a no-op so the generic loop never double-draws it. The Truffle
+// Tyrant joined the generic loop 2026-12-09 (fight-feel): its
+// visibleZones() now carries the aroma/rejection/plate ground, and
+// only the trial plates stay bespoke below.
 template<typename Boss> void drawBossZones(const Boss& boss, bool exec) {
  const auto zones=boss.visibleZones();
  for(int i=0;i<zones.count;i++) drawZoneShape(zones.shapes[static_cast<std::size_t>(i)],exec);
 }
 void drawBossZones(const ramen::Bellringer&, bool) {}
-void drawBossZones(const ramen::TruffleTyrant&, bool) {}
 
 // Regional fight presentation (Operation Big Screen D3): the Pixel
 // used to render the stale opening scene during a regional fight (the
@@ -2611,7 +2613,7 @@ void drawRegionalFight() {
   for(int i=0;i<32;i++) { const std::size_t idx=static_cast<std::size_t>(i); box(x+lut.c[idx]*radius,.08f,z+lut.s[idx]*radius,.075f,.04f,.075f,r,g,b); }
  };
  // Phase 2b: draw the sim's own danger zones (visibleZones) under the boss
- // model and rings. Bellringer/Truffle overloads are no-ops; their bespoke
+ // model and rings. The Bellringer overload is a no-op; its bespoke
  // zone drawing runs later in this function.
  std::visit([&](const auto& e){ drawBossZones(e.boss,state==(int)ramen::BossState::Execute); },rf.enc);
  if(rf.bossHealth()>0 && state!=(int)ramen::BossState::Defeated) {
@@ -2702,16 +2704,15 @@ void drawRegionalFight() {
    ring(bx, bz, rings.radii[static_cast<std::size_t>(r)], col.r, col.g, col.b);
   }
  }
- // PIG-03: the Truffle Tyrant's trial plates and aroma cloud. Only the
+ // PIG-03: the Truffle Tyrant's trial plates. Only the
  // Tyrant presents a trial; every other boss skips this block. The
  // plates are flat boxes on the floor: the steaming plate (the true
  // one) is gold with a steam wisp above it, decoys are plain gray, so
  // the clue is shape and brightness, never color alone. The real plate
  // is drawn whenever it is marked (the danger zone stays visible
  // after the trial is judged); decoys only while the trial is
- // presented. The cloud is a ring at the boss's feet while Aromatic
- // Overload executes: full radius while fresh or concentrated, a
- // smaller ring while dissipating, when the poison has stopped.
+ // presented. The aroma/rejection/plate danger ground itself draws
+ // through the generic visibleZones loop (fight-feel 2026-12-09).
  if(const auto* ty=std::get_if<ramen::TruffleTyrantEncounter>(&rf.enc)) {
   const auto& w=ty->boss;
   if(w.plateMarked) {
@@ -2722,11 +2723,6 @@ void drawRegionalFight() {
     box(w.trialX[static_cast<std::size_t>(i)],.06f,w.trialZ[static_cast<std::size_t>(i)],1.5f,.05f,1.5f,real?1.f:.55f,real?.8f:.55f,real?.1f:.5f);
     if(real && presented) box(w.trialX[static_cast<std::size_t>(i)],.35f,w.trialZ[static_cast<std::size_t>(i)],.15f,.3f,.15f,.95f,.95f,.9f);
    }
-  }
-  if(w.state==ramen::BossState::Execute && w.attack==ramen::TruffleAttack::AromaticOverload) {
-   const float r=w.aromaState()==ramen::AromaState::Dissipating?2.f:3.5f;
-   ring(w.x,w.z,r,.7f,.55f,.75f);
-   ring(w.x,w.z,r*.66f,.7f,.55f,.75f);
   }
  }
  // A12 (Batch C): the Bellringer's danger zones, drawn from the sim's
