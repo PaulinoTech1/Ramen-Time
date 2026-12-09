@@ -216,7 +216,7 @@ int main() {
  { HEAP_SESSION(s); setStage(s.quests,0,2);
    const QuestDerivationInputs in{s.quests,s.story,s.hospital,s.fortune,s.winter,s.world};
    const auto markers=questMapMarkers(in,&s.bossProgress);
-   require(mapText(s.world,s.bossProgress,AreaId::Count,nullptr,&markers)=="WORLD MAP (no fast travel; walk or scooter)\nSeals: 0/14. Defeat the seal holders to open the final Golden Chicken rematch.\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n> Worcester Public Ramen Market\n    [place] Solo Bowl: Kuru Kuru counter is where the two-bowl order repeats. Keep coming back and watch what changes.\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n","m4 map: one added marker line under the Market, everything else identical");
+   require(mapText(s.world,s.bossProgress,AreaId::Count,nullptr,&markers)=="WORLD MAP (no fast travel; walk or scooter)\nSeals: 0/14. Defeat the seal holders to open the final Golden Chicken rematch.\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n> Worcester Public Ramen Market\n    [place] Solo Bowl: Kuru Kuru counter is where the two-bowl order repeats. Keep coming back and watch what changes.\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n","m4 map: one added marker line under the Market, everything else identical");
  }
  { DistrictWorld w; w.visited=0x3FFu; w.area=AreaId::Canal; BossProgress p;
    auto setBoss=[&](BossId id,bool discovered,bool defeated) { auto& r=p.bosses[static_cast<std::size_t>(id)]; r.discovered=discovered; if(defeated) { r.encountered=true; r.defeated=true; r.bestPhase=1; } };

@@ -92,9 +92,10 @@ int main() {
     const auto& def=kAreas[static_cast<std::size_t>(AreaId::KelleySquare)];
     require(def.west==AreaId::Canal && def.east==AreaId::SouthbridgeStreet,"Kelley Square keeps its west and east gates");
     require(near(def.westGateX,kKelleyWestGateX) && near(def.eastGateX,kKelleyEastGateX),"the west and east gates stay at x +/-6");
-    require(def.north==AreaId::WorcesterCommon && near(def.northGateZ,kKelleyNorthGateZ),"the north gate stays at z=-9.28 to the Common");
+    require(def.north==AreaId::WorcesterCommon && near(def.northGateZ,kKelleyNorthGateZ),"the north gate stays at z=-8.78 to the Common");
     require(def.northStreet!=nullptr && std::string(def.northStreet)=="Main Street","the north gate stays on Main Street");
-    require(def.south==AreaId::Count,"Kelley Square has no south gate");
+    require(def.south==AreaId::ShrewsburyStreet && near(def.southGateZ,kKelleySouthGateZ),"the south gate sits at z=8.78 to Shrewsbury Street");
+    require(def.southStreet!=nullptr && std::string(def.southStreet)=="Grafton Street","the south gate is on Grafton Street");
   }
   // The trigger functions still fire at the frozen spots.
   {
@@ -110,6 +111,8 @@ int main() {
     require(!w.nearPorkHouse(0) && !w.nearLibraryStacks(0),"standing with Ana and Ben is near neither boss trigger");
     w.walkers[0]={kKelleyNorthGateX,kKelleyNorthGateZ};
     require(w.gateSide(0)==2,"standing at the north gate reads as the north gate");
+    w.walkers[0]={kKelleySouthGateX,kKelleySouthGateZ};
+    require(w.gateSide(0)==-2,"standing at the south gate reads as the south gate");
     w.walkers[0]={kKelleyWestGateX,0.f};
     require(w.gateSide(0)==-1,"standing at the west gate reads as the west gate");
     w.walkers[0]={kKelleyEastGateX,0.f};
@@ -134,6 +137,12 @@ int main() {
   for(const auto* model:{&peanut,&shops,&scene}) {
     for(const auto& p:model->parts)
       require(!tallOverlap(p,-kKelleyCutThroughHalfWidth,kKelleyCutThroughHalfWidth,-9.27f,-7.48f,kKelleyFlatMaxHeight+0.01f),"no tall part blocks the north gate approach corridor");
+  }
+  // The south gate (Grafton Street) gets the mirrored corridor,
+  // x [-0.9,0.9], z [7.48,9.27].
+  for(const auto* model:{&peanut,&shops,&scene}) {
+    for(const auto& p:model->parts)
+      require(!tallOverlap(p,-kKelleyCutThroughHalfWidth,kKelleyCutThroughHalfWidth,7.48f,9.27f,kKelleyFlatMaxHeight+0.01f),"no tall part blocks the south gate approach corridor");
   }
   // Central lane: no tall part is centred in x [-0.6,0.6], z [-0.6,0.6],
   // so Ana and Ben at (0,0) and the cut-through stay open.

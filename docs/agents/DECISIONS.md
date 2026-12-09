@@ -85,3 +85,21 @@ only the formation change returns exactly 3329; the camera glide,
 prompts, and native arch changes are checksum-neutral. The bench
 itself did not change. tools/gate-report.py DEFAULT_EXPECTED_CHECKSUM
 and docs/validation/gate-report-schema.md updated in the same push.
+
+## Replay golden re-recorded; map caps raised (owner, 2026-12-09)
+
+Owner decisions taken while bringing the host suite to green (M1 triage
+decision 3 and the replay re-baseline in
+docs/validation/m1-test-triage.md):
+
+- Replay golden: tests/replays/opening_fight_600.replay re-captured with
+  `replay_tests --capture`. Only the 10 checkpoint hashes changed (inputs
+  byte-identical); tick 600 moves 295548579 -> 977915085. The v1 fixture
+  takes the same hashes, the app asset copy matches the golden, and the
+  qa_lab size pin moves 210,436 -> 210,439 bytes. Cause: the approved
+  simulation changes merged since the Nov 20 capture.
+- Map caps: with twelve areas the pause map measures 63 lines / 3,204
+  chars (full map 48 lines). The text_focus caps rise to 70 / 3,600 and
+  the fight_hud full-map cap to 55. The map scrolls; each cross-street
+  stays listed under both of its ends.
+- HOST_BENCH_CHECKSUM stays 3521.

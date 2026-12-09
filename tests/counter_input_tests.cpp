@@ -90,7 +90,10 @@ int main() {
   check(!canal.regionalActive()); // fire alone never challenges a boss
   check(canal.world.area==AreaId::Canal); // ... and does not travel (not at a gate)
   in[0].interact=true; canal.step(in,1);
-  check(canal.regionalActive()); // interact challenges the Kettle Warden
+  check(!canal.regionalActive() && canal.pendingBossChallenge==BossId::KettleWarden); // the first interact only arms the challenge (c651c69)
+  in[0].interact=false; canal.step(in,1);
+  in[0].interact=true; canal.step(in,1);
+  check(canal.regionalActive()); // the second, deliberate interact challenges the Kettle Warden
   check(canal.bossProgress.bosses[static_cast<std::size_t>(BossId::KettleWarden)].discovered);
   in[0].interact=false; canal.step(in,1);
  }

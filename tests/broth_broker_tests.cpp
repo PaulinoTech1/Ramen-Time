@@ -183,6 +183,8 @@ int main() {
   s.world.walkers[0].x=5; s.world.walkers[0].z=3;
   auto press=idle(); press[0].interact=true;
   s.step(press,1);
+  require(!s.regionalActive() && s.pendingBossChallenge==BossId::BrothBroker,"the first Square at the trading floor only arms the challenge");
+  s.step(idle(),1); s.step(press,1); // the second, deliberate press starts it
   require(s.regionalActive() && s.regional->id()==BossId::BrothBroker,"Square at the trading floor starts the Broth Broker fight");
   require(s.bossProgress.bosses[static_cast<std::size_t>(BossId::BrothBroker)].discovered,"the fight marks the Broker discovered");
   require(s.bossProgress.bosses[static_cast<std::size_t>(BossId::BrothBroker)].encountered,"the fight marks the Broker encountered");

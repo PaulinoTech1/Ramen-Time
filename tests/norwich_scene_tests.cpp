@@ -63,9 +63,12 @@ int main() {
  require(kAntiquarianX==0.f && kAntiquarianZ==-2.f,"the AAS examine stays at (0,-2)");
  require(kMachineShopX==3.f && kMachineShopZ==3.f,"the Lattice Bantam machine shop stays at (3,3)");
  const auto& def=kAreas[static_cast<std::size_t>(AreaId::NorwichStreet)];
- require(def.west==AreaId::Count && def.westGateX==0.f,"Norwich Street has no west gate: the west endpoint is closed");
+ // Open-world gates (4607abd): the west endpoint opens to Elm Park and
+ // Foster Street crosses north to the Canal.
+ require(def.west==AreaId::ElmPark && def.westGateX==-6.f,"the west gate to Elm Park sits at -6");
  require(def.east==AreaId::WorcesterCommon && def.eastGateX==6.f,"the east gate to the Common stays at 6");
- require(def.south==AreaId::Count && def.north==AreaId::Count,"Norwich Street has no cross-street gate");
+ require(def.north==AreaId::Canal && def.northGateZ==-8.78f && def.northStreet!=nullptr && std::string(def.northStreet)=="Foster Street","the Foster Street gate crosses north to the Canal at z=-8.78");
+ require(def.south==AreaId::Count,"Norwich Street has no south gate");
  DistrictWorld w;
  w.exploring=true; w.area=AreaId::NorwichStreet;
  w.walkers[0]={kAntiquarianX,kAntiquarianZ};
@@ -77,13 +80,19 @@ int main() {
  // --- Prop audit: clear of both radius-2 triggers and the gate plate ---
  // East gate plate in native.cpp drawDistrict: box(6, y, 0, 0.5, y, 0.8),
  // so the plate rect is x 6.0 to 7.0, z -0.8 to 0.8.
- constexpr float gateX=6.f, gateZ=0.f, gateHx=0.5f, gateHz=0.8f;
+ // The west plate mirrors it; the north (Foster Street) plate is 0.8 by
+ // 0.5 at z=-8.78, as at every cross-street gate.
+ struct GatePlate { const char* name; float x,z,hx,hz; };
+ constexpr GatePlate gates[]{{"east",6.f,0.f,0.5f,0.8f},{"west",-6.f,0.f,0.5f,0.8f},{"north",0.f,-8.78f,0.8f,0.5f}};
  for(const auto& p:kNorwichSceneProps) {
   require(p.name!=nullptr && *p.name!='\0',"every audited prop is named");
   const std::string name(p.name);
   require(name.find("subway")==std::string::npos && name.find("barricade")==std::string::npos && name.find("New York")==std::string::npos,"no prop is a subway, a barricade, or fictional NY signage");
-  // The gate plate must stay clear by 0.3 for every prop, facades included.
-  require(distRectToRect(p.x,p.z,p.hx,p.hz,gateX,gateZ,gateHx,gateHz)>=0.3f,"no prop sits within 0.3 of the east gate plate");
+  // Every gate plate must stay clear by 0.3 for every prop, facades
+  // included. Flat walkable ground is exempt: the Foster Street crossing
+  // opens across the north sidewalk slab, which is pavement, not a block.
+  for(const auto& g:gates)
+   if(!p.flatGround && distRectToRect(p.x,p.z,p.hx,p.hz,g.x,g.z,g.hx,g.hz)<0.3f) { std::cerr<<name<<" is within 0.3 of the "<<g.name<<" gate plate\n"; require(false,"no prop sits within 0.3 of a gate plate"); }
   if(name=="north facade" || name=="south facade") {
    // Boundary walls, not walk-space props: they sit at z about +/-7.1,
    // outside the walk bounds (z +/-6.1) per DistrictWorld::buildingZ.
@@ -115,7 +124,7 @@ int main() {
    const float dAas=std::sqrt((ex-kAntiquarianX)*(ex-kAntiquarianX)+(ez-kAntiquarianZ)*(ez-kAntiquarianZ));
    const float dShop=std::sqrt((ex-kMachineShopX)*(ex-kMachineShopX)+(ez-kMachineShopZ)*(ez-kMachineShopZ));
    require(dAas>=2.f && dShop>=2.f,"drain segment endpoints clear both radius-2 triggers");
-   require(distPointToRect(ex,ez,gateX,gateZ,gateHx,gateHz)>=0.3f,"drain segment endpoints clear the east gate plate");
+   for(const auto& g:gates) require(distPointToRect(ex,ez,g.x,g.z,g.hx,g.hz)>=0.3f,"drain segment endpoints clear every gate plate");
   }
  }
  // The AAS trigger stays uncontested: no other prop footprint overlaps it.

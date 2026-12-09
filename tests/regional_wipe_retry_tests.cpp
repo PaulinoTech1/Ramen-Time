@@ -257,7 +257,12 @@ int main() {
   require(s.bossChallengeAt(0)==BossId::TonkotsuTitan,"the broth lab press would challenge the Tonkotsu Titan");
   releaseTick(s,presence);
   pressInteract(s,0,presence);
-  require(s.regionalActive() && s.regional->id()==BossId::TonkotsuTitan,"one press at another trigger challenges that boss");
+  // Normal routing is the deliberate two-press challenge (c651c69): the
+  // first press arms the Titan, not the wiped Warden's retry.
+  require(!s.regionalActive() && !s.regionalWipeRetryArmed && s.pendingBossChallenge==BossId::TonkotsuTitan,"the first press at another trigger arms that boss's challenge");
+  releaseTick(s,presence);
+  pressInteract(s,0,presence);
+  require(s.regionalActive() && s.regional->id()==BossId::TonkotsuTitan,"the second press at another trigger challenges that boss");
   require(!s.regionalWipeRetry.has_value(),"a fight starting ends the wipe return");
  }
  // --- Travel clears the offer ---

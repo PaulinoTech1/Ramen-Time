@@ -95,21 +95,24 @@ int main() {
    const std::string plain="Take the "+sideWord+" gate"+(via.empty()?"":" via "+via);
    const std::string generic="A boss guards the "+sideWord+" gate here in "+areaShortName(g.area)+". Defeat it first, then "+take;
    const std::string named="Defeat the "+bossShortName(g.boss)+", guarding the "+sideWord+" gate here in "+areaShortName(g.area)+", then "+take;
-   // B10 (A4 part 2): the Truffle Tyrant is the only way into
-   // Norwich (Norwich has no other neighbour), so its rows carry
-   // "There is no other way in"; every other guard has a second
-   // route and reads unchanged.
-   const std::string onlyWay=(g.boss==BossId::TruffleTyrant)?" There is no other way in":"";
-   // The Portland west gate is the one guard with an unguarded
-   // detour: the south loop reaches the Common without the west hop.
-   const bool bypass=g.area==AreaId::PortlandStreet && g.side==-1;
-   const std::string southLoop="Take the south gate via Green Street and Franklin Street";
+   // Open-world gates (4607abd) gave five guard rows an unguarded
+   // detour, and the guard-aware route takes it (wayfinding re-pin):
+   // the Portland west rows and the Rail Conductor row take the south
+   // loop; the Chashu row goes north through the Common, around to the
+   // Canal by Elm Park and Norwich Street; the Truffle row reaches
+   // Norwich through Elm Park. B10's "There is no other way in" no
+   // longer applies to any row: Norwich has three neighbours now.
+   std::string southLoop;
+   if(g.area==AreaId::PortlandStreet) southLoop="Take the south gate via Green Street and Franklin Street";
+   else if(g.boss==BossId::ChashuEmperor) southLoop="Take the north gate via Main Street";
+   else if(g.boss==BossId::TruffleTyrant) southLoop="Take the north gate via Highland Street";
+   const bool bypass=!southLoop.empty();
    HEAP_SESSION(s);
    s.world.area=g.area;
    if(g.boss==BossId::LanternFowl) { auto& census=s.bossProgress.bosses[static_cast<std::size_t>(BossId::CensusHen)]; census.defeated=true; census.encountered=true; census.bestPhase=1; }
    auto warn=[&]{ return areaIsExitSealed(dest,s.bossProgress)?" A boss waits just inside. Press Square to return to the Market if you need to leave":""; };
    if(bypass) {
-    require(s.firstGateDirection(dest)==southLoop,"undiscovered guard: the Portland west rows bypass via the south loop");
+    require(s.firstGateDirection(dest)==southLoop,"undiscovered guard: a row with an unguarded detour takes it");
     require(!has(s.firstGateDirection(dest),bossShortName(g.boss).c_str()),"undiscovered guard: the bypass direction carries no boss name");
     s.bossProgress.bosses[static_cast<std::size_t>(g.boss)].discovered=true;
     require(s.firstGateDirection(dest)==southLoop,"discovered guard: discovery does not change the bypass");
@@ -122,10 +125,10 @@ int main() {
     else require(s.firstGateDirection(dest)==plain+warn(),"defeated guard: the plain direction returns with the pocket warning");
     continue;
    }
-   require(s.firstGateDirection(dest)==generic+onlyWay+warn(),"undiscovered guard: the generic direction names no boss");
+   require(s.firstGateDirection(dest)==generic+warn(),"undiscovered guard: the generic direction names no boss");
    require(!has(s.firstGateDirection(dest),bossShortName(g.boss).c_str()),"undiscovered guard: the direction carries no boss name");
    s.bossProgress.bosses[static_cast<std::size_t>(g.boss)].discovered=true;
-   require(s.firstGateDirection(dest)==named+onlyWay+warn(),"discovered guard: the direction names the guard and the gate");
+   require(s.firstGateDirection(dest)==named+warn(),"discovered guard: the direction names the guard and the gate");
    s.bossProgress.bosses[static_cast<std::size_t>(g.boss)].defeated=true;
    // The Census row still faces the living Lantern Fowl, so it stays
    // generic (undiscovered second guard); every other row goes plain.
@@ -141,11 +144,13 @@ int main() {
   for(const auto& def:kBossDefs) if(std::string(def.tier)=="regional" && def.id!=BossId::LatticeBantam) { auto& r=s.bossProgress.bosses[static_cast<std::size_t>(def.id)]; r.defeated=true; r.encountered=true; r.bestPhase=1; }
   const auto goal=s.explorationGoal();
   require(has(goal,"Seals 13/14"),"audit case: thirteen seals");
-  require(has(goal,"A boss guards the west gate here in Worcester Common. Defeat it first, then take the west gate There is no other way in."),"audit case: the objective names the guard requirement generically");
+  // Open-world gates (4607abd): Elm Park opens a second way into
+  // Norwich, so the objective detours north around the living guard.
+  require(has(goal,"Take the north gate via Highland Street."),"audit case: the objective detours north through Elm Park");
   require(!has(goal,"Truffle"),"audit case: the undiscovered Truffle Tyrant is never named");
   require(!has(goal,"Take the west gate"),"audit case: the plain direction is gone while the gate is shut");
   s.bossProgress.bosses[static_cast<std::size_t>(BossId::TruffleTyrant)].discovered=true;
-  require(has(s.explorationGoal(),"Defeat the Truffle Tyrant, guarding the west gate here in Worcester Common, then take the west gate There is no other way in."),"audit case: discovery names the Truffle Tyrant in the objective");
+  require(has(s.explorationGoal(),"Take the north gate via Highland Street."),"audit case: discovery does not change the detour");
   s.bossProgress.bosses[static_cast<std::size_t>(BossId::TruffleTyrant)].defeated=true;
   require(has(s.explorationGoal(),"Take the west gate."),"audit case: defeating the guard restores the plain direction");
  }
@@ -173,7 +178,7 @@ int main() {
   s.world.area=AreaId::PortlandStreet;
   require(s.firstGateDirection(AreaId::SouthbridgeStreet)=="Take the south gate via Green Street and Franklin Street","unguarded: Portland south stays plain with its street");
   s.world.area=AreaId::KelleySquare;
-  require(s.firstGateDirection(AreaId::WorcesterCommon)=="Take the north gate via Main Street A boss waits just inside. Press Square to return to the Market if you need to leave","unguarded: Kelley north warns of the sealed pocket it lands in (Archivist near-miss guards nothing)");
+  require(s.firstGateDirection(AreaId::WorcesterCommon)=="Take the north gate via Main Street","unguarded: Kelley north stays plain: the Common keeps its open Elm Park exit (Archivist near-miss guards nothing)");
   s.world.area=AreaId::SouthbridgeStreet;
   require(s.firstGateDirection(AreaId::PortlandStreet)=="Take the north gate via Green Street and Franklin Street","unguarded: Southbridge north stays plain");
   require(s.firstGateDirection(AreaId::SouthbridgeStreet).empty(),"same area: no direction");
@@ -186,9 +191,9 @@ int main() {
   HEAP_SESSION(s);
   s.world.area=AreaId::KelleySquare;
   // The Chashu Emperor guards the west gate; the route north is open.
-  // The north hop still warns of the sealed Common pocket it lands in;
-  // the warning is about the destination, not the origin gate.
-  require(s.firstGateDirection(AreaId::WorcesterCommon)=="Take the north gate via Main Street A boss waits just inside. Press Square to return to the Market if you need to leave","a guard on another gate of the same area does not touch the direction; the pocket warning does");
+  // The Common is no longer a sealed pocket (its north gate to Elm Park
+  // is unguarded), so the north hop carries no warning either.
+  require(s.firstGateDirection(AreaId::WorcesterCommon)=="Take the north gate via Main Street","a guard on another gate of the same area does not touch the direction");
  }
  // --- Every objective phase that funnels through the direction ---
  // Endgame phases require all fourteen seals, so no regional guard
@@ -235,26 +240,36 @@ int main() {
  }
  // --- Map annotations: the route line plus one line per guarded hop ---
  {
-  DistrictWorld w; w.enter(1); w.area=AreaId::Market; w.visited=0x3FFu;
+  // Open-world gates (4607abd): Market to Norwich now runs over Foster
+  // Street with no guarded hop, so the two-annotation pin moves to the
+  // Common-to-Market route, where every path crosses a guard: Glassbeak
+  // on the Common east gate, the Rail Conductor on the Portland east
+  // gate. (The Portland west double guard is never on a plotted route
+  // any more; D2 stays pinned in the C2 table above.)
+  DistrictWorld w; w.enter(1); w.area=AreaId::WorcesterCommon; w.visited=0xFFFu;
   BossProgress bp;
-  const std::string text=mapText(w,bp,AreaId::NorwichStreet,nullptr);
-  require(has(text,"Route to Norwich Street: Worcester Public Ramen Market -> Portland Street -> Worcester Common -> Norwich Street"),"map: the route line plots the guard-aware path in short names (wayfinding re-pin: same hops, short names)");
-  require(countOf(text,"Guarded gate:")==2,"map: both guarded hops on the Market-Norwich route are annotated");
-  require(has(text,"Guarded gate: defeat the boss guarding the west gate in Portland Street first."),"map: the Portland hop is generic while undiscovered");
-  require(has(text,"Guarded gate: defeat the boss guarding the west gate in Worcester Common first."),"map: the Common hop is generic while undiscovered");
-  require(!has(text,"Truffle Tyrant") && !has(text,"Census Hen") && !has(text,"Lantern Fowl"),"map: no undiscovered guard is named anywhere");
-  // Discovery names the first living guard of each hop only.
-  bp.bosses[static_cast<std::size_t>(BossId::CensusHen)].discovered=true;
-  bp.bosses[static_cast<std::size_t>(BossId::TruffleTyrant)].discovered=true;
-  const std::string named=mapText(w,bp,AreaId::NorwichStreet,nullptr);
-  require(has(named,"Guarded gate: defeat the Census Hen first; it guards the west gate in Portland Street."),"map: the discovered Census Hen is named");
-  require(has(named,"Guarded gate: defeat the Truffle Tyrant first; it guards the west gate in Worcester Common."),"map: the discovered Truffle Tyrant is named");
-  require(!has(named,"Lantern Fowl"),"map: the undiscovered second guard stays hidden (D2 held)");
+  const std::string text=mapText(w,bp,AreaId::Market,nullptr);
+  require(has(text,"Route to Worcester Public Ramen Market: Worcester Common -> Portland Street -> Worcester Public Ramen Market"),"map: the route line plots the path in short names");
+  require(countOf(text,"Guarded gate:")==2,"map: both guarded hops on the Common-Market route are annotated");
+  require(has(text,"Guarded gate: defeat the boss guarding the east gate in Worcester Common first."),"map: the Common hop is generic while undiscovered");
+  require(has(text,"Guarded gate: defeat the boss guarding the east gate in Portland Street first."),"map: the Portland hop is generic while undiscovered");
+  require(!has(text,"Glassbeak") && !has(text,"Rail Conductor"),"map: no undiscovered guard is named anywhere");
+  // Discovery names each guard independently.
+  bp.bosses[static_cast<std::size_t>(BossId::RailConductor)].discovered=true;
+  const std::string half=mapText(w,bp,AreaId::Market,nullptr);
+  require(has(half,"Guarded gate: defeat the Rail Conductor first; it guards the east gate in Portland Street."),"map: the discovered Rail Conductor is named");
+  require(has(half,"Guarded gate: defeat the boss guarding the east gate in Worcester Common first.") && !has(half,"Glassbeak"),"map: the undiscovered Glassbeak stays generic beside it");
+  bp.bosses[static_cast<std::size_t>(BossId::Glassbeak)].discovered=true;
+  const std::string named=mapText(w,bp,AreaId::Market,nullptr);
+  require(has(named,"Guarded gate: defeat the Glassbeak first; it guards the east gate in Worcester Common."),"map: the discovered Glassbeak is named");
   // Defeat clears the annotations; unguarded routes never had them.
   for(auto& b:bp.bosses) b.defeated=true;
-  require(!has(mapText(w,bp,AreaId::NorwichStreet,nullptr),"Guarded gate:"),"map: defeated guards leave no annotation");
+  require(!has(mapText(w,bp,AreaId::Market,nullptr),"Guarded gate:"),"map: defeated guards leave no annotation");
+  DistrictWorld mk; mk.enter(1); mk.area=AreaId::Market; mk.visited=0xFFFu;
+  BossProgress none;
+  require(!has(mapText(mk,none,AreaId::NorwichStreet,nullptr),"Guarded gate:"),"map: the Foster Street route to Norwich has no annotation");
   BossProgress fresh;
-  require(!has(mapText(w,fresh,AreaId::QuinsigamondLake,nullptr),"Guarded gate:"),"map: the unguarded lake route has no annotation");
+  require(!has(mapText(mk,fresh,AreaId::QuinsigamondLake,nullptr),"Guarded gate:"),"map: the unguarded lake route from the Market has no annotation");
   // A single guarded hop annotates once, on its own short line.
   DistrictWorld c; c.enter(1); c.area=AreaId::Canal; c.visited=0x3FFu;
   BossProgress kp; kp.bosses[static_cast<std::size_t>(BossId::KettleWarden)].discovered=true;
@@ -266,7 +281,7 @@ int main() {
   // Merge re-pin (justification: the F8 unvisited line now reads "No
   // route yet" plus the plain first hop from the full graph; no guarded
   // annotation appears, which is what this pin documents).
-  require(has(unvisited,"No route yet: that district is unvisited. From here, take the west gate.") && !has(unvisited,"Guarded gate:"),"map: an unvisited destination keeps the no-route line plus the first hop");
+  require(has(unvisited,"No route yet: that district is unvisited. From here, take the east gate.") && !has(unvisited,"Guarded gate:"),"map: an unvisited destination keeps the no-route line plus the first hop (east, toward Foster Street)");
   // Annotation lines stay short: the route line already runs long, so
   // the annotations ride their own lines inside the map line cap.
   std::size_t at=0;
@@ -284,16 +299,16 @@ int main() {
   DistrictWorld w; w.enter(1); w.area=AreaId::Canal;
   w.walkers[0]={6.5f,0.f};
   w.gateGuardName[1]="Kettle Warden";
-  require(w.gatePrompt(0)=="The Kettle Warden guards the east gate to ???.","gate prompt: a named guard still hides an unvisited destination");
+  require(w.gatePrompt(0)=="The Kettle Warden guards the east gate to ???. Press Confirm twice to challenge it.","gate prompt: a named guard still hides an unvisited destination");
   w.gateGuardName[1]="boss guarding this gate";
-  require(w.gatePrompt(0)=="A boss guards the east gate to ???.","gate prompt: the generic guard still hides an unvisited destination");
+  require(w.gatePrompt(0)=="A boss guards the east gate to ???. Press Confirm twice to challenge it.","gate prompt: the generic guard still hides an unvisited destination");
   w.gateGuardName[1]=nullptr;
   require(w.gatePrompt(0)=="East gate: ???. Press Confirm to go.","gate prompt: the unguarded prompt hides an unvisited destination");
   w.visited|=(1u<<static_cast<unsigned>(AreaId::KelleySquare));
   w.gateGuardName[1]="Kettle Warden";
-  require(w.gatePrompt(0)=="The Kettle Warden guards the east gate to Kelley Square.","gate prompt: the named guard names a visited destination");
+  require(w.gatePrompt(0)=="The Kettle Warden guards the east gate to Kelley Square. Press Confirm twice to challenge it.","gate prompt: the named guard names a visited destination");
   w.gateGuardName[1]="boss guarding this gate";
-  require(w.gatePrompt(0)=="A boss guards the east gate to Kelley Square.","gate prompt: the generic guard names a visited destination");
+  require(w.gatePrompt(0)=="A boss guards the east gate to Kelley Square. Press Confirm twice to challenge it.","gate prompt: the generic guard names a visited destination");
   w.gateGuardName[1]=nullptr;
   require(w.gatePrompt(0)=="East gate: Kelley Square. Press Confirm to go.","gate prompt: the unguarded prompt names a visited destination");
   // Through the real Session derivation: the guide head carries it.

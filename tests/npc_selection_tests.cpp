@@ -348,8 +348,13 @@ int main() {
     s.brothWalkers.district = AreaId::PortlandStreet;
     s.brothWalkers.walker.x = 5.f;
     s.brothWalkers.walker.z = 2.f;
+    // The rail platform marker is a solid prop on the anchor (c651c69),
+    // so the player stands at its north rim (radius 0.45 + walker 0.32),
+    // the side away from Walt's walk-up spot at (6.5,3.5). The south
+    // rim, where a push-out from the anchor lands, is inside Walt's
+    // talk radius.
     s.world.walkers[0].x = 5.f;
-    s.world.walkers[0].z = 2.f;
+    s.world.walkers[0].z = 2.f - 0.77f;
     auto in = idle();
     s.step(in, 1);
     require(!s.interactClaimedAboveChats(0), "no higher branch claims the press at the anchor");

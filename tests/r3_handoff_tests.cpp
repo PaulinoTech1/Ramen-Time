@@ -311,23 +311,33 @@ int main() {
   require(s.victoryHandoffText()=="First, return to the Market and visit the ramen counter. Then walk to the pressure house and press Confirm to challenge it.","victory: in-area line names the venue");
   require(has(s.explorationGoal(),"at the pressure house"),"victory: the objective uses the same venue");
  }
- // --- Victory handoff: the Market in-area seal names the venue, with no return prefix. ---
+ // --- Victory handoff: the thirteenth seal, in its area and from the
+ // Market. The open-world gates (4607abd) moved the Broth Broker's
+ // trading floor from the Market to Shrewsbury Street, so no seal
+ // holder lives in the Market any more: the in-area form always
+ // carries the return prefix, and from the Market the handoff names
+ // the district and the first gate. ---
  {
-  HEAP_SESSION(s); exploreIn(s,AreaId::Market,1); grantVictory(s);
+  HEAP_SESSION(s); exploreIn(s,AreaId::ShrewsburyStreet,1); grantVictory(s);
   for(int b=0;b<12;b++) defeatRecord(s,static_cast<BossId>(b));
   require(s.story.visits==0,"victory: the twelve-seal winner has no counter visit yet");
   require(s.objectiveState().phase==Session::ObjectivePhase::NextSeal,"victory: twelve seals stay in the NextSeal phase");
   require(s.objectiveState().seal==BossId::BrothBroker,"victory: the thirteenth seal is the Broth Broker");
-  require(s.objectiveState().area==AreaId::Market,"victory: the thirteenth seal area is the Market");
-  require(s.victoryHandoffText()=="First, visit the ramen counter. Then walk to the trading floor and press Confirm to challenge it.","victory: Market in-area line names the venue, no return prefix");
+  require(s.objectiveState().area==AreaId::ShrewsburyStreet,"victory: the thirteenth seal area is Shrewsbury Street");
+  require(s.victoryHandoffText()=="First, return to the Market and visit the ramen counter. Then walk to the trading floor and press Confirm to challenge it.","victory: in-area line names the venue after the return prefix");
   require(lacks(s.victoryHandoffText(),"Then go to "),"victory: the district-only form never appears when the seal area is the current area");
-  require(lacks(s.victoryHandoffText(),"Shrewsbury Street"),"victory: the Market in-area line names no remote district");
-  require(lacks(s.victoryHandoffText(),"return to the Market"),"victory: the Market in-area line names no return");
-  require(has(s.explorationGoal(),"at the trading floor"),"victory: the objective uses the same venue in the Market");
+  require(has(s.explorationGoal(),"at the trading floor"),"victory: the objective uses the same venue");
   const auto o=s.objectiveState();
   const QuestTargetContext ctx{&s.world,&s.bossProgress,AreaId::Count,true};
   const ResolvedTarget seal=resolveQuestTarget(QuestTarget{TargetKind::BossGate,0,static_cast<int>(o.seal),0,nullptr},ctx);
-  require(seal.hasVenue && has(s.victoryHandoffText(),seal.venue),"victory: the Market in-area handoff carries the resolver venue verbatim");
+  require(seal.hasVenue && has(s.victoryHandoffText(),seal.venue),"victory: the in-area handoff carries the resolver venue verbatim");
+ }
+ {
+  HEAP_SESSION(s); exploreIn(s,AreaId::Market,1); grantVictory(s);
+  for(int b=0;b<12;b++) defeatRecord(s,static_cast<BossId>(b));
+  require(s.victoryHandoffText()=="First, visit the ramen counter. Then go to Shrewsbury Street. Take the south gate via Shrewsbury Street.","victory: from the Market the thirteenth seal names the district and the south gate");
+  require(lacks(s.victoryHandoffText(),"return to the Market"),"victory: the Market line names no return");
+  for(const auto& def:kBossDefs) if(std::string(def.tier)=="regional") require(bossMapArea(def.id)!=AreaId::Market,"victory: no seal holder lives in the Market");
  }
  // --- Victory handoff: away from the Market and the seal area, no direction is invented. ---
  {

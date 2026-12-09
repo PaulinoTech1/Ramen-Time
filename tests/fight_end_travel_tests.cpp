@@ -87,8 +87,10 @@ static bool holdsWindowThenTravels(Session& s,unsigned presence,AreaId start,Are
  }
  if(s.world.gateCooldown!=1) { std::cerr<<"holdsWindow: cooldown="<<s.world.gateCooldown<<" pos="<<s.world.walkers[0].x<<","<<s.world.walkers[0].z<<" gateSide="<<s.world.gateSide(0)<<"\n"; return false; }
  s.step(gatePress(),presence);
- if(!(s.world.area==dest && s.world.gateCooldown==30)) std::cerr<<"holdsWindow: final area="<<static_cast<int>(s.world.area)<<" cooldown="<<s.world.gateCooldown<<" pos="<<s.world.walkers[0].x<<","<<s.world.walkers[0].z<<" gateSide="<<s.world.gateSide(0)<<"\n";
- return s.world.area==dest && s.world.gateCooldown==30;
+ // A street-gate crossing re-arms 15 ticks (4607abd); the fight-end
+ // tail above it still re-arms 30.
+ if(!(s.world.area==dest && s.world.gateCooldown==15)) std::cerr<<"holdsWindow: final area="<<static_cast<int>(s.world.area)<<" cooldown="<<s.world.gateCooldown<<" pos="<<s.world.walkers[0].x<<","<<s.world.walkers[0].z<<" gateSide="<<s.world.gateSide(0)<<"\n";
+ return s.world.area==dest && s.world.gateCooldown==15;
 }
 int main() {
  // --- The audit repro: Chalk Comb victory at the Common south gate ---
@@ -146,8 +148,10 @@ int main() {
   require(s.world.gateCooldown==30,"the non-guard wipe re-arms the cooldown");
   require(holdsWindowThenTravels(s,3,AreaId::QuinsigamondLake,AreaId::SouthbridgeStreet),"the wipe holds the window; the open gate then carries the party");
  }
- // --- The Golden rematch rides the same tail; its trigger overlaps
- // the open Market west gate, so the shape holds without a guard. ---
+ // --- The Golden rematch rides the same tail. Its trigger overlaps
+ // the open Market west gate, and since 61ff314 (the west-gate
+ // soft-lock fix) the overlap belongs to the gate: the rematch starts
+ // from its trigger clear of the gate zone. ---
  {
   HEAP_SESSION(s);
   exploreIn(s,AreaId::Market,1);
@@ -155,8 +159,11 @@ int main() {
   s.step(idle(),1);
   s.world.walkers[0]={-6.2f,-0.6f};
   require(s.world.nearGoldenRematch(0) && s.world.nearGate(0),"the walker stands in the rematch/gate lens");
+  require(s.bossChallengeAt(0)==BossId::Count,"in the lens the gate wins: no rematch challenge");
+  s.world.walkers[0]={kGoldenRematchX,kGoldenRematchZ};
+  require(s.world.nearGoldenRematch(0) && !s.world.nearGate(0),"the rematch trigger centre is clear of the gate zone");
   auto press=idle(); press[0].interact=true; s.step(press,1); s.step(idle(),1); s.step(press,1); // two-press deliberate challenge
-  require(s.regionalActive() && s.regional->id()==BossId::GoldenChicken,"the press starts the Golden rematch from the lens");
+  require(s.regionalActive() && s.regional->id()==BossId::GoldenChicken,"the press starts the Golden rematch from its trigger");
   require(s.regional->bossHealth()==1200,"solo rematch has 1200 HP");
   winFight(s,1);
   const auto& gold=s.bossProgress.bosses[static_cast<std::size_t>(BossId::GoldenChicken)];
@@ -186,6 +193,13 @@ int main() {
   winFight(s,3);
   require(s.bossProgress.susanoDefeated,"the Susano victory records the defeat");
   require(s.world.gateCooldown==30,"the Susano victory re-arms the cooldown");
+  // The Fifth Bowl epilogue (LIVING-WORCESTER-2 Phase 6) holds the world
+  // until the party leaves it; Dodge returns to Worcester. The window
+  // starts once exploration resumes.
+  require(s.epilogue.active,"the Susano victory opens the Fifth Bowl epilogue");
+  s.step(idle(),3); // release the buttons held when it opened
+  { auto back=idle(); back[0].dodge=true; s.step(back,3); }
+  require(!s.epilogue.active && s.world.gateCooldown==30,"Dodge closes the epilogue; the world waited behind it");
   require(holdsWindowThenTravels(s,3,AreaId::WorcesterCommon,AreaId::PortlandStreet),"the Susano victory holds the window, then travels");
   // A Susano wipe records the best stage and re-arms too.
   HEAP_SESSION(w);
@@ -237,7 +251,7 @@ int main() {
   // press once the window expires.
   for(int t=0;t<29;t++) { loaded.step(idle(),1); require(loaded.area==AreaId::Market,"a restored party holds the window"); }
   { auto go=idle(); go[0].interact=true; loaded.step(go,1); }
-  require(loaded.area==AreaId::Canal && loaded.gateCooldown==30,"a restored party travels on a Confirm press once the window expires");
+  require(loaded.area==AreaId::Canal && loaded.gateCooldown==15,"a restored party travels on a Confirm press once the window expires");
   // Victory, then save, then restore through the production restore
   // path: still disarmed, guard state rebuilt from the records.
   HEAP_SESSION(s);
@@ -306,20 +320,20 @@ int main() {
   require(w.gateCooldown==0,"the enter cooldown drains");
   w.walkers[0]={6.5f,0.f};
   { auto go=idle(); go[0].interact=true; w.step(go,1); }
-  require(w.area==AreaId::Canal && w.gateCooldown==30,"pressing Confirm in an open gate travels and re-arms the cooldown");
+  require(w.area==AreaId::Canal && w.gateCooldown==15,"pressing Confirm in an open gate travels and re-arms the 15-tick street-gate cooldown");
  }
  // --- Exclusions, pinned unchanged. The opening fight starts from
- // returnMarket (exploring=false, cooldown 20) and exploration resumes
- // only through enter (cooldown 20), so no next-tick shape exists. ---
+ // returnMarket (exploring=false, cooldown 12) and exploration resumes
+ // only through enter (cooldown 12), so no next-tick shape exists. ---
  {
   DistrictWorld w; w.enter(1);
   w.returnMarket();
-  require(!w.exploring && w.gateCooldown==20,"returnMarket disarms with a 20-tick cooldown");
+  require(!w.exploring && w.gateCooldown==12,"returnMarket disarms with a 12-tick cooldown");
   w.enter(1);
-  require(w.exploring && w.gateCooldown==20,"enter disarms with a 20-tick cooldown");
+  require(w.exploring && w.gateCooldown==12,"enter disarms with a 12-tick cooldown");
   HEAP_SESSION(s);
   s.startHungryFight(1);
-  require(!s.world.exploring && s.world.gateCooldown==20,"the hungry rematch starts from returnMarket");
+  require(!s.world.exploring && s.world.gateCooldown==12,"the hungry rematch starts from returnMarket");
  }
  // --- The Convergence is no fight: offering a bowl touches neither
  // the cooldown nor the area, and starts no encounter. ---

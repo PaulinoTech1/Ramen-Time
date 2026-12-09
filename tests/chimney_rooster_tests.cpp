@@ -185,6 +185,8 @@ int main() {
   s.world.walkers[0].x=0; s.world.walkers[0].z=3;
   auto press=idle(); press[0].interact=true;
   s.step(press,1);
+  require(!s.regionalActive() && s.pendingBossChallenge==BossId::ChimneyRooster,"the first Square at the chimneyworks only arms the challenge");
+  s.step(idle(),1); s.step(press,1); // the second, deliberate press starts it
   require(s.regionalActive() && s.regional->id()==BossId::ChimneyRooster,"Square at the chimneyworks starts the Chimney Rooster fight");
   require(s.bossProgress.bosses[static_cast<std::size_t>(BossId::ChimneyRooster)].discovered,"the fight marks the Rooster discovered");
   require(s.bossProgress.bosses[static_cast<std::size_t>(BossId::ChimneyRooster)].encountered,"the fight marks the Rooster encountered");

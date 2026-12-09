@@ -188,6 +188,8 @@ int main() {
   s.world.walkers[0].x=0; s.world.walkers[0].z=6.68f;
   auto press=idle(); press[0].interact=true;
   s.step(press,1);
+  require(!s.regionalActive() && s.pendingBossChallenge==BossId::ChalkComb,"the first Square at the geometry hall only arms the challenge");
+  s.step(idle(),1); s.step(press,1); // the second, deliberate press starts it
   require(s.regionalActive() && s.regional->id()==BossId::ChalkComb,"Square at the geometry hall starts the Chalk Comb fight");
   require(s.bossProgress.bosses[static_cast<std::size_t>(BossId::ChalkComb)].discovered,"the fight marks the Comb discovered");
   require(s.bossProgress.bosses[static_cast<std::size_t>(BossId::ChalkComb)].encountered,"the fight marks the Comb encountered");

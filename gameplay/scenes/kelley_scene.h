@@ -95,6 +95,10 @@ inline constexpr float kKelleyWestGateX=-6.f;
 inline constexpr float kKelleyEastGateX=6.f;
 inline constexpr float kKelleyNorthGateX=0.f;
 inline constexpr float kKelleyNorthGateZ=-8.78f;
+// South gate (Grafton Street to Shrewsbury Street), added with the
+// open-world cross-street gates (4607abd).
+inline constexpr float kKelleySouthGateX=0.f;
+inline constexpr float kKelleySouthGateZ=8.78f;
 // Central pedestrian cut-through and north gate path: half width 0.9
 // in x. Nothing taller than a flat paver sits inside it.
 inline constexpr float kKelleyCutThroughHalfWidth=0.9f;
@@ -129,11 +133,12 @@ inline constexpr std::array<std::array<float,2>,3> kKelleyFrozenPoints{{
   {{kKelleyAnaBenX, kKelleyAnaBenZ}},
 }};
 // Gate plates: centre x,z and half extents. West and east plates are
-// 0.5 by 0.8 (x by z); the north plate is 0.8 by 0.5.
-inline constexpr std::array<std::array<float,4>,3> kKelleyGatePlates{{
+// 0.5 by 0.8 (x by z); the north and south plates are 0.8 by 0.5.
+inline constexpr std::array<std::array<float,4>,4> kKelleyGatePlates{{
   {{kKelleyWestGateX, 0.f, 0.5f, 0.8f}},
   {{kKelleyEastGateX, 0.f, 0.5f, 0.8f}},
   {{kKelleyNorthGateX, kKelleyNorthGateZ, 0.8f, 0.5f}},
+  {{kKelleySouthGateX, kKelleySouthGateZ, 0.8f, 0.5f}},
 }};
 // Distance from a point to an axis-aligned rectangle (0 when inside).
 inline float kelleyRectDistance(float px,float pz,float cx,float cz,float hx,float hz) {

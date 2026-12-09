@@ -159,6 +159,8 @@ int main() {
   s.world.walkers[0].x=5; s.world.walkers[0].z=2;
   auto press=idle(); press[0].interact=true;
   s.step(press,1);
+  require(!s.regionalActive() && s.pendingBossChallenge==BossId::RailConductor,"the first Square at the platform only arms the challenge");
+  s.step(idle(),1); s.step(press,1); // the second, deliberate press starts it
   require(s.regionalActive() && s.regional->id()==BossId::RailConductor,"Square at the platform starts the Rail Conductor fight");
   require(s.bossProgress.bosses[static_cast<std::size_t>(BossId::RailConductor)].discovered,"the fight marks the Conductor discovered");
   require(s.bossProgress.bosses[static_cast<std::size_t>(BossId::RailConductor)].encountered,"the fight marks the Conductor encountered");

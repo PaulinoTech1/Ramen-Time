@@ -40,17 +40,18 @@ static void travelHop(DistrictWorld& w,AreaId next) {
   w.step(idle(),1);
   auto go=idle(); go[0].interact=true; w.step(go,1);
   require(w.area==next,"a Confirm press at the gate travels to the next area");
-  require(w.gateCooldown==30,"the hop travel re-arms the cooldown");
+  require(w.gateCooldown==15,"the hop travel re-arms the street-gate cooldown");
 }
 int main() {
   // The route to the tenth area exists before anyone walks it.
   {
+    // Open-world gates (4607abd): the Market's south gate, Shrewsbury
+    // Street, opens straight onto the lake.
     const auto r=mapRoute(AreaId::Market,AreaId::QuinsigamondLake);
-    require(r.path.size()==4 && r.path[1]==AreaId::PortlandStreet &&
-            r.path[2]==AreaId::SouthbridgeStreet &&
-            r.path[3]==AreaId::QuinsigamondLake,
-      "the Market-to-lake route goes via Portland Street and Southbridge Street");
-    require(r.distance>0 && r.distance<40.5f,"the lake route is 39 units");
+    require(r.path.size()==2 && r.path[1]==AreaId::QuinsigamondLake &&
+            kAreas[static_cast<std::size_t>(AreaId::Market)].south==AreaId::QuinsigamondLake,
+      "the Market-to-lake route is one hop through the Market's south gate");
+    require(r.distance>12.5f && r.distance<13.5f,"the lake route is 13 units");
   }
   // A player walks the whole chain, gate by gate, to the lake.
   {
@@ -77,8 +78,8 @@ int main() {
     const std::string text=mapText(w,progress,AreaId::QuinsigamondLake);
     require(text.find("Route to Quinsigamond Lake")!=std::string::npos,
       "the map shows a route to the lake destination from the Market");
-    require(text.find("Southbridge Street")!=std::string::npos,
-      "the lake route names Southbridge Street as a waypoint");
+    require(text.find("Route to Quinsigamond Lake: Worcester Public Ramen Market -> Quinsigamond Lake |")!=std::string::npos,
+      "the lake route names the direct hop from the Market");
   }
   // The lake-shallows trigger starts the Brine Matriarch fight.
   {
@@ -88,6 +89,9 @@ int main() {
     require(s.world.nearLakeShallows(0),"the walker stands in the shallows");
     auto press=idle(); press[0].interact=true;
     s.step(press,1);
+    require(!s.regionalActive() && s.pendingBossChallenge==BossId::BrineMatriarch,
+      "the first Square in the shallows only arms the challenge");
+    s.step(idle(),1); s.step(press,1); // the second, deliberate press starts it
     require(s.regionalActive() && s.regional->id()==BossId::BrineMatriarch,
       "Square in the shallows starts the Brine Matriarch fight");
     require(s.bossProgress.bosses[static_cast<std::size_t>(BossId::BrineMatriarch)].discovered,
@@ -105,7 +109,7 @@ int main() {
     s.step(idle(),1); // clear the post-enter hold
     s.world.walkers[0].x=kLakeShallowsX; s.world.walkers[0].z=kLakeShallowsZ;
     auto press=idle(); press[0].interact=true;
-    s.step(press,1);
+    s.step(press,1); s.step(idle(),1); s.step(press,1); // both presses of a challenge
     require(!s.regionalActive(),"a beaten Matriarch cannot be challenged again from the shallows");
   }
   if(failures==0) std::cout<<"qf_map_navigation checks="<<checks<<" PASS\n";

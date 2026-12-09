@@ -221,6 +221,8 @@ int main() {
   s.world.walkers[0].x=kLakeShallowsX; s.world.walkers[0].z=kLakeShallowsZ;
   auto press=idle(); press[0].interact=true;
   s.step(press,1);
+  require(!s.regionalActive() && s.pendingBossChallenge==BossId::BrineMatriarch,"the first Square at the shallows only arms the challenge");
+  s.step(idle(),1); s.step(press,1); // the second, deliberate press starts it
   require(s.regionalActive() && s.regional->id()==BossId::BrineMatriarch,"Square at the shallows starts the Brine Matriarch fight");
   require(s.bossProgress.bosses[static_cast<std::size_t>(BossId::BrineMatriarch)].discovered,"the fight marks the Matriarch discovered");
   require(s.bossProgress.bosses[static_cast<std::size_t>(BossId::BrineMatriarch)].encountered,"the fight marks the Matriarch encountered");

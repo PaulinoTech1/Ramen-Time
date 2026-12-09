@@ -76,7 +76,10 @@ static std::string oracleStoryText(const QuestLog& log,int clock,StoryTrigger tr
    }
   }
   if(atBranch) {
-   text+="\n["+title+"] "+std::string(rec->defaultTarget.key!=nullptr?rec->defaultTarget.key:"")+" asks. Choose what happens next:";
+   // Subject-verb agreement (d8a6eeb): a plural NPC key, which ends in
+   // "s", takes "ask"; a singular one takes "asks".
+   const std::string npc=rec->defaultTarget.key!=nullptr?rec->defaultTarget.key:"";
+   text+="\n["+title+"] "+npc+(!npc.empty() && npc[npc.size()-1]=='s'?" ask":" asks")+". Choose what happens next:";
    if(quest==4) text+="\nPredicted rain "+std::to_string(std::max(0,clock-3))+" times. It rained "+std::to_string(static_cast<int>(log.marks[q]))+" times.";
    if(branchDef!=nullptr) for(int i=0;i<branchDef->optionCount;i++) {
     const auto& opt=kQuestOptions[static_cast<std::size_t>(branchDef->optionsOffset+i)];

@@ -153,7 +153,10 @@ int main() {
   Session s;
   require(!s.quests.hasAchievement(kAchievementFifthBowl),"the achievement is not held before the victory");
   s.recordSusanoVictory(1);
-  require(s.ambientText=="THE FIFTH BOWL\nYOU HAVE DEFEATED THE CHICKEN THAT WAS NOT SUPPOSED TO LOSE.","the victory banner carries the ending line verbatim");
+  // The canon two lines lead the banner verbatim; the post-boss XP and
+  // level-up feedback (e505b34) may follow on their own lines.
+  require(s.ambientText.rfind("THE FIFTH BOWL\nYOU HAVE DEFEATED THE CHICKEN THAT WAS NOT SUPPOSED TO LOSE.",0)==0,"the victory banner carries the ending line verbatim");
+  require(s.ambientText.size()==std::string("THE FIFTH BOWL\nYOU HAVE DEFEATED THE CHICKEN THAT WAS NOT SUPPOSED TO LOSE.").size() || s.ambientText[std::string("THE FIFTH BOWL\nYOU HAVE DEFEATED THE CHICKEN THAT WAS NOT SUPPOSED TO LOSE.").size()]=='\n',"anything after the ending line starts on a new line");
   require(s.ambientTextTicks==240,"the ending line shows for 240 ticks");
   require(s.quests.hasAchievement(kAchievementFifthBowl),"victory unlocks THE FIFTH BOWL");
   const auto* fin=cinematicDefById("susano_fifth_bowl");

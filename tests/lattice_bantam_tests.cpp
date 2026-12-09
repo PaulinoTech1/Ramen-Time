@@ -177,6 +177,8 @@ int main() {
   s.world.walkers[0].x=3; s.world.walkers[0].z=3;
   auto press=idle(); press[0].interact=true;
   s.step(press,1);
+  require(!s.regionalActive() && s.pendingBossChallenge==BossId::LatticeBantam,"the first Square at the machine shop only arms the challenge");
+  s.step(idle(),1); s.step(press,1); // the second, deliberate press starts it
   require(s.regionalActive() && s.regional->id()==BossId::LatticeBantam,"Square at the machine shop starts the Lattice Bantam fight");
   require(s.bossProgress.bosses[static_cast<std::size_t>(BossId::LatticeBantam)].discovered,"the fight marks the Bantam discovered");
   require(s.bossProgress.bosses[static_cast<std::size_t>(BossId::LatticeBantam)].encountered,"the fight marks the Bantam encountered");

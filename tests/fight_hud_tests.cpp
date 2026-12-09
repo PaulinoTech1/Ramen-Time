@@ -159,7 +159,9 @@ int main() {
   for(auto& b:bp.bosses) { b.discovered=true; b.defeated=true; }
   bp.susanoDiscovered=true;
   const std::string t=mapText(w,bp,AreaId::NorwichStreet,nullptr);
-  require(linesOf(t).size()<=40,"the full map is at most forty lines");
+  // 48 lines with all 12 areas, every boss and Susano (owner decision
+  // 2026-12-09: raise the cap; the map scrolls).
+  require(linesOf(t).size()<=55,"the full map is at most fifty-five lines");
   for(const auto& l:linesOf(t)) require(l.size()<=270,"no map line exceeds 270 chars");
   require(linesOf(t).size()>30,"the full map really is a dump without its guard");
   // The guard: every fight-start path closes an open map (primary pin:
