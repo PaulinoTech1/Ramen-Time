@@ -549,6 +549,11 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private final QaLabRunner qaLabRunner=new QaLabRunner(); private TelemetryStore qaLabStore; private long qaLabSeq; private int qaLabSelection=0; // P5: the Lab runs only on an explicit tap; no toggle, no prefs, no auto-run. The store is created lazily on the first check run, so opening the panel creates no files.
  private volatile boolean hudDirty=true;
  private String renderer="",lastCounterContent="",lastWorldContent="";
+ // The world branch resets the HUD scroll when what is on screen changes.
+ // While the map replaces the guide, that is the map text, not the guide
+ // (whose clock line ticks): keying on the guide snapped a touch-scrolled
+ // map back to the top every game minute (emulator touch pass 2026-12-09).
+ private String shownMapText,lastWorldScrollKey="";
  private native boolean initialize();
  private native void resize(int w,int h);
  private native void resetArena();
@@ -1120,7 +1125,8 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   boolean pickableQuest=touchJournal && JournalBridgePolicy.cursorPickable(journalTargets,journalCursor);
   hud.navigationControls(!paused && mapIsOpen && mapOwner()==0 && touchSlotAvailable(),touchJournal,
       pickableQuest,pickableQuest && mapKnown);
-  if(HudFocus.mapReplacesBranch(paused,liveFight,inWorld,mapIsOpen)) {hudScroll.setVisibility(View.VISIBLE);text=mapText();}
+  shownMapText=null;
+  if(HudFocus.mapReplacesBranch(paused,liveFight,inWorld,mapIsOpen)) {hudScroll.setVisibility(View.VISIBLE);text=mapText();shownMapText=text.toString();}
   // TextHidePolicy: there is always a way to clear the text; choices (pause, map, menus, conversations) always show.
   boolean textMenuOpen=inCounter || inSoy || inBuilder || inChallenge || inCooking || inFortune || TextHidePolicy.suiteMenuOpen(bossSuite,fightActiveCached);
   // Remediation (51998551 partial Sheet 4): hidden text is fully hidden. While the toggle hides the panel, no touch/locked text is appended into the HUD, the published HUD text is cleared, and the HUD subtree leaves the accessibility tree; pause/map/menu states force visible above, so they restore publication and accessibility.
@@ -2514,7 +2520,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    // below the fold, and read the frame input flags, which report a
    // touch-driven P1 as connected even after its pad dropped.
    final String label=HudFocus.withDisconnected(worldContent,controllers.assignments.identities,controllers.assignments.devices);
-   runOnUiThread(()->{ boolean changed=!label.equals(lastWorldContent); showHud(label); if(changed) { hudScroll.scrollTo(0,0); if(worldContent.startsWith("CONVERSATION") && cues!=null) { int cue=chatCue(); if(cue!=0) cues.playChatCue(cue>>>16,cue&0xffff); } } lastWorldContent=label; });
+   runOnUiThread(()->{ boolean changed=!label.equals(lastWorldContent); showHud(label); String scrollKey=shownMapText!=null?"MAP\n"+shownMapText:label; if(!scrollKey.equals(lastWorldScrollKey)) hudScroll.scrollTo(0,0); lastWorldScrollKey=scrollKey; if(changed && worldContent.startsWith("CONVERSATION") && cues!=null) { int cue=chatCue(); if(cue!=0) cues.playChatCue(cue>>>16,cue&0xffff); } lastWorldContent=label; });
   }
   else if(!inFortune && !inWorld && inCounter && (hudDirty || ++frames%10==0)) {
    hudDirty=false; boolean counterWasRefused=counterRefused; counterRefused=false;
