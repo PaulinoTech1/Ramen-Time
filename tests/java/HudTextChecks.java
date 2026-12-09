@@ -89,7 +89,12 @@ public final class HudTextChecks {
   check(HudText.readable("Page 1 of 3 - Press X to continue.",touch).equals("Page 1 of 3 - Press Interact to continue."),"touch: the arrival page prompt names Interact");
   check(HudText.readable("New here? Press {Dodge} for moves practice, or press {Confirm} to start lunch.",touch).equals("New here? Press Dodge / Back for moves practice, or press Interact to start lunch."),"touch: the moves-practice offer names the touch buttons");
   check(HudText.readable("A boss waits just inside. Press Square to return to the Market if you need to leave.",touch).contains("Press Return to Market to return to the Market"),"touch: the retreat names the Return to Market button");
-  check(HudText.readable("A boss waits just inside. Press Square to return to the Market if you need to leave.").contains("Press Square to return to the Market"),"controller: the retreat keeps Square at default bindings");
+  check(HudText.readable("A boss waits just inside. Press Square to return to the Market if you need to leave.").contains("Press Square (Collect) to return to the Market"),"controller: the retreat names Square (Collect) at default bindings");
+  check(HudText.readable("Press Square (Collect) to return to the Market.",touch).equals("Press Return to Market to return to the Market."),"touch: the guide's retreat line names Return to Market");
+  check(HudText.readable("Next: Press Square (Collect) to open the ramen counter.",touch).equals("Next: Press Ramen Counter to open the ramen counter."),"touch: opening the counter names the Ramen Counter button");
+  check(HudText.readable("Next: Press Square (Collect) to open the ramen counter.").equals("Next: Press Square (Collect) to open the ramen counter."),"controller: the authored counter phrase is unchanged at default bindings");
+  check(HudText.readable("Step inside its ramen shop and press Confirm twice to order.",touch).equals("Step inside its ramen shop and press Interact twice to order."),"touch: the order action names Interact");
+  check(HudText.readable("Step inside its ramen shop and press Confirm twice to order.").equals("Step inside its ramen shop and press X twice to order."),"controller: the order action names the bound button");
   check(HudText.readable("Page 1 of 3 - Press X to continue.").equals("Page 1 of 3 - Press X to continue."),"controller: default bindings are unchanged");
   check(HudText.readable("Press Square to return to the Market",a->a.equals("Retreat")?"Triangle":HudText.defaultLabel(a)).equals("Press Triangle to return to the Market"),"a remapped Collect renames the retreat phrase");
   System.out.println("HUD text checks="+checks+" PASS");

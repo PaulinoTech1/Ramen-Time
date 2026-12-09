@@ -2165,7 +2165,8 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private String controlName(String action) {
   String touch=touchOnly()?HudText.touchLabel(action):null;
   if(touch!=null) return touch;
-  return buttonLabel(controllers.keyCodeFor(-1,"Retreat".equals(action)?"Collect":action));
+  if("Retreat".equals(action) || "Counter".equals(action)) return buttonLabel(controllers.keyCodeFor(-1,"Collect"))+" (Collect)";
+  return buttonLabel(controllers.keyCodeFor(-1,action));
  }
  private String buttonLabel(int keycode) {
   switch(keycode) {
