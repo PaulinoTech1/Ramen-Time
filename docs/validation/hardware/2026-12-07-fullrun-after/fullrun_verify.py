@@ -1,9 +1,14 @@
 """FULL-RUN-1 Batch F external-monitor verification, Pixel 10 Pro XL, 0.1.70-fullrun.
 
-Usage: python -I fullrun_verify.py boss|map
+Usage: python -I fullrun_verify.py boss|map [--chaos PROFILE --seed N]
   boss: Lobby -> BOSS SUITE -> Susano Chicken with Crew ON, perfProfile on, ~14 s of play + logcat.
   map:  Crew OFF -> New game -> opening -> solo wipe -> Geno -> Market exploring -> Map (BUTTON_1)
         -> cycle the destination through all 12 areas, one screenshot each.
+  --chaos JITTER|STORM|CHURN --seed N: run the boss fight (boss pass) or
+        the pre-map movement (map pass) on the seeded ramen_chaos.py event
+        stream instead of the fixed inputs. The profile and seed print
+        and are logged to chaos-<mode>.json; the 12-step map cycling stays
+        deterministic in every mode.
 
 The virtual pad is a USB HID gamepad (16 buttons + X/Y) with a second Joystick
 collection holding one button: Linux maps it to BTN_JOYSTICK (0x120), which
@@ -19,6 +24,27 @@ base = [adb, "-s", "adb-58270DLCQ004Q8-3o5lJj._adb-tls-connect._tcp"]
 pkg = "com.ramentime.game"
 activity = pkg + "/.controllers.ControllerActivity"
 MODE = sys.argv[1] if len(sys.argv) > 1 else "boss"
+CHAOS_PROFILE = None
+CHAOS_SEED = 20261207
+_args = sys.argv[2:]
+_i = 0
+while _i < len(_args):
+    if _args[_i] == "--chaos" and _i + 1 < len(_args):
+        CHAOS_PROFILE = _args[_i + 1].upper(); _i += 2
+    elif _args[_i] == "--seed" and _i + 1 < len(_args):
+        CHAOS_SEED = int(_args[_i + 1]); _i += 2
+    else:
+        _i += 1
+CHAOS_EVENTS = []
+if CHAOS_PROFILE:
+    if CHAOS_PROFILE not in ("JITTER", "STORM", "CHURN"):
+        sys.exit("REFUSED: unknown chaos profile %r" % CHAOS_PROFILE)
+    sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "2026-12-06-boss-suite-pixel" / "tools"))
+    import ramen_chaos
+    CHAOS_EVENTS = ramen_chaos.chaos_events(CHAOS_PROFILE, CHAOS_SEED, 120)
+    print(ramen_chaos.describe(CHAOS_PROFILE, CHAOS_SEED, 120), flush=True)
+    (OUT_DIR / ("chaos-%s.json" % MODE)).write_text(json.dumps(
+        {"profile": CHAOS_PROFILE, "seed": CHAOS_SEED, "events": CHAOS_EVENTS}, indent=1))
 
 def cmd(*args, timeout=25):
     return sp.check_output(base + list(args), timeout=timeout)
@@ -92,12 +118,24 @@ def boss_pass():
     shot("b02-boss-suite-susano-selected.png")
     press(1, 0.15); time.sleep(1.5); guard()
     shot("b03-susano-crew-start.png")
-    for t in range(56):
-        guard()
-        btn = 1 if t % 3 == 0 else (2 if t % 11 == 0 else 0)
-        report(btn, 75 if (t // 6) % 2 == 0 else -75, -35 if (t // 9) % 2 == 0 else 35)
-        time.sleep(0.25)
-        if t == 28: shot("b04-susano-crew-mid.png")
+    if CHAOS_PROFILE:
+        _pad1 = [e for e in CHAOS_EVENTS if e["pad"] == 1]
+        for t in range(56):
+            guard()
+            ev = _pad1[t % len(_pad1)]
+            if ev.get("dropped") or ev.get("connect") is False:
+                report()
+            else:
+                report(ev["buttons"], ev["x"], ev["y"], ev["map"], ev["hat"])
+            time.sleep(0.25)
+            if t == 28: shot("b04-susano-crew-mid.png")
+    else:
+        for t in range(56):
+            guard()
+            btn = 1 if t % 3 == 0 else (2 if t % 11 == 0 else 0)
+            report(btn, 75 if (t // 6) % 2 == 0 else -75, -35 if (t // 9) % 2 == 0 else 35)
+            time.sleep(0.25)
+            if t == 28: shot("b04-susano-crew-mid.png")
     report(); shot("b05-susano-crew-late.png")
     logs = cmd("logcat", "-d", "-s", "RamenPerf:I", "RamenGfx:I", "RamenTime:I", "AndroidRuntime:E").decode(errors="replace")
     (OUT_DIR / "logcat-susano-crew.txt").write_text(logs, encoding="utf-8")
@@ -116,8 +154,21 @@ def map_pass():
     cmd("shell", "input", "-d", str(EXT), "tap", "960", "540"); time.sleep(0.5); guard()
     for _ in range(3):
         time.sleep(1.7); press(1); time.sleep(0.45)
-    report(0, 110, 0); time.sleep(0.95); report(0, 0, -110); time.sleep(3.2); report(); time.sleep(0.6)
-    report(0, 35, -110); time.sleep(3.2); report(); time.sleep(0.4); press(1); time.sleep(0.6)
+    if CHAOS_PROFILE:
+        # Chaos applies to the movement phase only: the destination
+        # cycling below stays deterministic (twelve pad_right presses).
+        _pad1 = [e for e in CHAOS_EVENTS if e["pad"] == 1]
+        for i in range(28):
+            ev = _pad1[i % len(_pad1)]
+            if ev.get("dropped") or ev.get("connect") is False:
+                report()
+            else:
+                report(ev["buttons"], ev["x"], ev["y"], ev["map"], ev["hat"])
+            time.sleep(0.25)
+        report(); time.sleep(0.4); press(1); time.sleep(0.6)
+    else:
+        report(0, 110, 0); time.sleep(0.95); report(0, 0, -110); time.sleep(3.2); report(); time.sleep(0.6)
+        report(0, 35, -110); time.sleep(3.2); report(); time.sleep(0.4); press(1); time.sleep(0.6)
     for _ in range(9):
         guard(); time.sleep(0.55); press(1); time.sleep(0.35)
     shot("m01-after-opening-dialogue.png")

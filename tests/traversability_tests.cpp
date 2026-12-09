@@ -32,13 +32,56 @@ static void exploreIn(Session& s,AreaId area,unsigned presence) {
 // Walk one player toward (tx,tz); every other present slot stays
 // idle. Returns true when the walker gets within r of the target.
 static bool walkTo(Session& s,unsigned presence,unsigned player,float tx,float tz,float r,int ticks=3000) {
+ // Grid pathfinding around the solid props (fountain, boss houses):
+ // a player steers around colliders, so the bot does too. Other
+ // present slots stay idle, as before.
+ auto blocked=[&](float x,float z) {
+  for(const auto& c:kPropColliders) { if(c.area!=s.world.area) continue; const float dx=x-c.x,dz=z-c.z,rr=c.r+0.34f; if(dx*dx+dz*dz<rr*rr) return true; }
+  return false;
+ };
+ float lastX=0.f,lastZ=0.f; int stuckTicks=0,sidestep=0; float sideSign=1.f;
  for(int t=0;t<ticks;t++) {
   const auto& p=s.world.walkers[player];
   const float dx=tx-p.x,dz=tz-p.z;
   if(std::sqrt(dx*dx+dz*dz)<=r) return true;
+  // A pedestrian or NPC body can pin the straight steering; a player
+  // sidesteps, so the bot does too.
+  if(t>0 && std::fabs(p.x-lastX)+std::fabs(p.z-lastZ)<0.001f) { if(++stuckTicks>45 && sidestep==0) { sidestep=70; sideSign=-sideSign; stuckTicks=0; } }
+  else stuckTicks=0;
+  lastX=p.x; lastZ=p.z;
+  constexpr int NX=57,NZ=73;
+  auto cellX=[](int i){ return -7.f+0.25f*static_cast<float>(i); };
+  auto cellZ=[](int j){ return -9.f+0.25f*static_cast<float>(j); };
+  auto nearest=[&](float v,float lo,int n){ return std::clamp(static_cast<int>(std::lround((v-lo)/0.25f)),0,n-1); };
+  const int sx=nearest(p.x,-7.f,NX),sz=nearest(p.z,-9.f,NZ);
+  int gx=nearest(tx,-7.f,NX),gz=nearest(tz,-9.f,NZ);
+  // The target cell itself can sit inside a collider ring (the
+  // geometry hall stands on the Common south gate disc): path to
+  // the nearest free cell instead; the radius check still uses the
+  // real target.
+  if(blocked(cellX(gx),cellZ(gz))) { float best=1e9f;
+   for(int j=0;j<NZ;j++) for(int i=0;i<NX;i++) { if(blocked(cellX(i),cellZ(j))) continue;
+    const float d=(cellX(i)-tx)*(cellX(i)-tx)+(cellZ(j)-tz)*(cellZ(j)-tz);
+    if(d<best) { best=d; gx=i; gz=j; } } }
+  int prev[NX*NZ]; for(int i=0;i<NX*NZ;i++) prev[i]=-2;
+  int queue[NX*NZ]; int qh=0,qt=0;
+  prev[sz*NX+sx]=-1; queue[qt++]=sz*NX+sx;
+  const int dirs[4][2]={{1,0},{-1,0},{0,1},{0,-1}};
+  while(qh<qt) { const int cur=queue[qh++]; if(cur==gz*NX+gx) break; const int cx=cur%NX,cz=cur/NX;
+   for(const auto& d:dirs) { const int nx=cx+d[0],nz=cz+d[1]; if(nx<0||nx>=NX||nz<0||nz>=NZ) continue; const int ni=nz*NX+nx; if(prev[ni]!=-2) continue; if(blocked(cellX(nx),cellZ(nz)) && ni!=gz*NX+gx) continue; prev[ni]=cur; queue[qt++]=ni; } }
+  float wx=tx,wz=tz;
+  if(prev[gz*NX+gx]!=-2) { int path[1200]; int n=0; int cur=gz*NX+gx;
+   while(cur!=-1 && n<1200) { path[n++]=cur; cur=prev[cur]; }
+   // Pure pursuit: steer at the path cell about 1.5 units ahead.
+   int pick=path[std::max(0,n-2)]; wx=cellX(pick%NX); wz=cellZ(pick/NX);
+   if(n<=2) { wx=tx; wz=tz; } }
   auto in=idle();
-  in[player].x=std::clamp(dx/.04f,-1.f,1.f);
-  in[player].z=std::clamp(dz/.04f,-1.f,1.f);
+  if(sidestep>0) { sidestep--; const float len=std::sqrt(dx*dx+dz*dz)+0.001f;
+   in[player].x=std::clamp(sideSign*(-dz/len)+dx/len*0.35f,-1.f,1.f);
+   in[player].z=std::clamp(sideSign*(dx/len)+dz/len*0.35f,-1.f,1.f); }
+  else {
+   in[player].x=std::clamp((wx-p.x)/.04f,-1.f,1.f);
+   in[player].z=std::clamp((wz-p.z)/.04f,-1.f,1.f); }
   s.step(in,presence);
  }
  const auto& p=s.world.walkers[player];
@@ -116,15 +159,18 @@ int main() {
    else require(s.world.area==area,"a guarded gate refuses travel while its guard lives");
   }
  }
- // The tether still does its job between participants: a player
- // who has driven input anchors, so a lone runner stalls short of
- // the gate while the participant stands in the opposite half.
+ // The tether still anchors participating teammates and still clamps the
+ // lone runner, but at the 8.0 radius the clamp point (x=5.67) sits
+ // inside the east gate trigger disc (edge 4.55), so the runner reaches
+ // the disc. Reaching is not crossing: the guard now lives in travel(),
+ // which refuses a tether-held player, so the lone runner still cannot
+ // cross alone.
  {
   HEAP_SESSION(s); exploreIn(s,AreaId::Market,15u);
   auto in=idle(); in[1].x=-1.f; in[2].x=-1.f; in[3].x=-1.f; s.step(in,15u); // P2-P4 participate once
   s.world.walkers[1]={-5.f,0.f}; s.world.walkers[2]={-5.f,0.f}; s.world.walkers[3]={-5.f,0.f};
-  require(!walkTo(s,15u,0,6.f,0.f,0.9f,600),"participating teammates still anchor the tether");
-  require(s.world.walkers[0].x<5.f,"the lone runner stalls short of the east gate disc");
+  require(walkTo(s,15u,0,6.f,0.f,0.9f,600),"the lone runner reaches the east gate disc at the 8.0 radius");
+  require(s.world.walkers[0].x>5.f && s.world.walkers[0].x<5.8f,"the lone runner reaches past x=5.0 toward the east gate disc");
  }
  // Drive-once-then-idle: participants who stop giving input decay
  // out of the anchor set, so the driven player reaches the gate.

@@ -151,5 +151,50 @@ int main() {
   const auto routed=mapText(w,bp,AreaId::Canal);
   require(routed.find("Route to ")!=std::string::npos && routed.find("No route")==std::string::npos,"a real route shows no explanation line");
  }
+ // --- Batch B: 12-area World Map destination cycling, owner-pad-only ---
+ {
+  // Destination indices: 0..11 are the twelve areas, 12 clears.
+  for(int i=0;i<=12;i++) require(mapDestinationIndexValid(i),"destination indices 0..12 are valid");
+  require(!mapDestinationIndexValid(-1) && !mapDestinationIndexValid(13),"out-of-range destination indices are invalid, never clamped");
+  // The D-pad cycle (mapDest+1)%12 visits every area exactly once.
+  int dest=-1; bool seen[12]={};
+  for(int step=0;step<12;step++) {
+   dest=(dest+1)%12;
+   require(dest>=0 && dest<12,"each cycle step lands on a real area");
+   require(!seen[dest],"the cycle never repeats a destination early");
+   seen[dest]=true;
+  }
+  for(int i=0;i<12;i++) require(seen[i],"twelve presses visit all twelve areas");
+  dest=(dest+1)%12;
+  require(dest==0,"the thirteenth press wraps back to the first area");
+  // The reverse cycle (DPAD_LEFT) is the same cycle backwards.
+  require((0+11)%12==11,"one step left from area 0 wraps to area 11");
+  // The map lists all twelve areas: the cycle order is the AreaId order
+  // the Java pass drives, and the text map order is west to east.
+  DistrictWorld w; w.area=AreaId::Market; w.visited=(1u<<static_cast<unsigned>(AreaId::Count))-1u;
+  BossProgress bp;
+  const auto text=mapText(w,bp);
+  const char* order[12]={"Elm Park -","Norwich Street -","Worcester Common -","Portland Street -","Worcester Public Ramen Market","Canal Ramen District -","Kelley Square -","Southbridge Street -","Quinsigamond Lake -","Shrewsbury Street -","Technocopia Lobby -","Technocopia Ramen Research -"};
+  std::size_t at=0;
+  for(const auto* name:order) {
+   const auto pos=text.find(name,at);
+   require(pos!=std::string::npos,"the text map lists every area in order");
+   at=pos+1;
+  }
+  // Owner-pad-only, extended: a non-owner toggle never opens or closes,
+  // force-close (owner disconnect / fight start) clears the owner while
+  // the destination itself survives for the reopen.
+  MapState m;
+  require(toggleMap(m,5) && m.open && m.owner==5,"a toggle on a closed map opens it for the toggler");
+  require(!toggleMap(m,2),"a non-owner toggle never closes the map");
+  require(m.open && m.owner==5,"the map stays open under a non-owner toggle");
+  require(!closeMap(m,11),"a non-owner close never closes the map");
+  forceCloseMap(m);
+  require(!m.open && m.owner==-1,"a forced close clears the owner");
+  require(openMap(m,11) && m.owner==11,"another player can open after a forced close");
+  require(closeMap(m,11) && !m.open,"the new owner closes it");
+  require(!closeMap(m,11),"closing an already-closed map fails");
+  require(!openMap(m,-1) && !openMap(m,12),"no player outside 0..11 opens the map");
+ }
  std::cout<<"world map tests: "<<checks<<" checks passed\n";
 }

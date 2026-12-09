@@ -1009,11 +1009,12 @@ int main() {
   // Four players at different gates: the banner names the gate actually
   // travelled through, not just any gate a player stands at. Kelley
   // Square's west and north gates are 7.53 apart, so both stands fit
-  // inside the tether (radius 6.0 at 4); the Market's west/east pair is
-  // 12 apart and the tether reels the west stand out of its trigger
-  // before the travel check. The Chashu Emperor guards Kelley's west
-  // gate, so it must fall first; this block tests the banner, not the
-  // guard.
+  // inside the tether (radius 8.0 at 4); at the 8.0 radius a centered
+  // 12-apart Market pair fits inside the tether too (6.0 from the
+  // centroid), so the Market pair is no longer reeled out of its
+  // trigger, and the block stays at Kelley because its gates are close.
+  // The Chashu Emperor guards Kelley's west gate, so it must fall
+  // first; this block tests the banner, not the guard.
   HEAP_SESSION(f); exploreIn(f,AreaId::KelleySquare,15);
   for(int i=0;i<25;i++) { auto i0=idle(); f.step(i0,15); }
   defeat(f,BossId::ChashuEmperor);

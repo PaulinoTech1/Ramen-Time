@@ -24,28 +24,36 @@ namespace ramen {
 // Idle players are never moved by the tether (only the player who
 // just moved is clamped).
 //
-// Radius: kPlayerTetherRadius = 6.0 world units is the base value, used
-// for parties of 4 or fewer (the S3 calibration, bit-identical). The
-// walkable area is x in [-7,7], z in [-9.28,9.28] (14 by 18.56 units), so
-// 6.0 is about 43% of the area width: the party can spread across most
-// of an area and still reach a gate together, but a lone player cannot
-// reach a gate (at x = +/-6.5, gate trigger radius 1) while the centroid
-// sits in the opposite half of the area. With three players at x = -5
-// and one walking east, the lone player stalls near x = 3, well short
-// of the gate. A smaller radius would cramp ordinary grouped walking; a
-// larger one would let a lone player cross alone.
+// Radius: kPlayerTetherRadius = 8.0 world units is the base value, used
+// for parties of 4 or fewer. The walkable area is x in [-7,7], z in
+// [-9.28,9.28] (14 by 18.56 units), so 8.0 is about 57% of the area
+// width: the party can spread across most of an area and still reach
+// a gate together. The tether still clamps a lone player (a lone
+// player in a party of four stalls at x = 5.67 when the rest of the
+// party stands at (-5,0), short of the far wall), but at this radius
+// it no longer keeps a lone player out of a gate trigger disc: the
+// stall point sits INSIDE the east gate disc, whose edge is x = 4.55
+// (gate at x = 6, trigger radius 1.45), so a lone player who reaches
+// the disc stands inside it. The crossing guard no longer lives in
+// the clamp position: DistrictWorld::travel() refuses a player the
+// tether is holding at the radius circle (tetherHeld, recorded by
+// step() from the participation anchor), so reaching the disc is not
+// crossing alone. Boss decisions 2026-12-07: update the tests to 8.0
+// rather than revert the radius, then fix the guard to work at 8.0;
+// the guard is pinned in the tether suite.
 //
-// Parties of 5-12 use tetherRadiusForCount: 8*(n-1)/n, which holds the
-// lone-runner stall point at x = 3 for the canonical group-at-(-5)
-// arrangement at every party size. A fixed 6.0 would tighten as the
-// party grows (the centroid is 11-anchored at 12, so the same lone
-// runner would stall near x = 1.5), cramping legitimate spread-out
-// exploration without strengthening the guard: the stall stays 2.5
-// units short of the gate trigger at every count. The radius depends
-// only on the present count, so joins and disconnects move it smoothly
-// (6.0 at 4, 6.4 at 5, 7.33 at 12); the clamp is mover-only and
-// continuous, so a count change never snaps a position. Derivation and
-// sim evidence: docs/seamless-merge.md, decision M-TETHER.
+// Parties of 5-12 use tetherRadiusForCount: 10*(n-1)/n, which holds
+// the lone-runner stall point at x = 5.0 for the canonical
+// group-at-(-5) arrangement at every party size above four (8.0 at
+// n=5, 8.33 at n=6, 8.75 at n=8, 9.17 at n=12), so the stall does
+// not tighten as the party grows. A fixed 8.0 would tighten it to
+// 3.73 at 12. The radius depends only on the present count, so joins
+// and disconnects move it smoothly (8.0 at 4, 8.0 at 5, 9.17 at 12);
+// the clamp is mover-only and continuous, so a count change never
+// snaps a position. For a pair the lone runner still stalls at the
+// wall: the widest a two-player spread can reach is 7.0, inside the
+// 8.0 radius. Derivation and sim evidence: docs/seamless-merge.md,
+// decision M-TETHER (amended 2026-12-07 for the 8.0 radius).
 //
 // Scope: exploration only. DistrictWorld::step() returns early while
 // !exploring (counter, opening walk), so the tether never runs there.

@@ -103,7 +103,7 @@ int main() {
  {
   DistrictWorld w; w.enter(15);
   // Only slot 3 walks; slots 0-2 stay at their spawn spots. The tether
-  // does not block this: slot 3 stays within 6.0 of the centroid.
+  // does not block this: slot 3 stays within 8.0 of the centroid.
   const auto start=w.area;
   for(int t=0;t<500 && w.area==start;t++) {
    const auto& def=kAreas[static_cast<std::size_t>(w.area)];
@@ -213,7 +213,7 @@ int main() {
   // (6.2, 0.6) is inside both the east gate (0.67) and the platform
   // trigger (1.84): the guard, not the spot, decides the outcome.
   placeAtGate(s,6.2f,0.6f);
-  s.step(press(),15);
+  s.step(press(),15); s.step(idle(),15); s.step(press(),15); // lens press arms, second starts
   require(s.world.area==AreaId::PortlandStreet,"a press at the guarded gate does not travel while the guard lives");
   require(s.regionalActive() && s.regional->id()==BossId::RailConductor,"the gate press challenges the guarding Rail Conductor");
   require(s.bossProgress.bosses[static_cast<std::size_t>(BossId::RailConductor)].discovered,"the gate press discovers the Conductor");

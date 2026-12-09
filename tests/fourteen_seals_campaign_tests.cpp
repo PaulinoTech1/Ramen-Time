@@ -17,6 +17,8 @@
 #include "../gameplay/boss_progress.h"
 #include "../gameplay/boss_registry.h"
 #include "../gameplay/campaign.h"
+#include "../gameplay/cinematic.h"
+#include "../gameplay/ramen_shops.h"
 #include "../gameplay/session.h"
 static int checks{};
 static void require(bool ok,const char* what) { checks++; if(!ok) { std::cout<<"FAIL: "<<what<<"\n"; std::exit(1); } }
@@ -86,6 +88,13 @@ static void killGolden(Session& s,unsigned presence) {
 // there). Returns whether a fight (or interaction) started.
 static void pressSquare(Session& s,unsigned presence) {
  s.step(idle(),presence); // clear the post-victory release hold
+ auto press=idle(); press[0].interact=true;
+ s.step(press,presence); s.step(idle(),presence); s.step(press,presence); // two-press deliberate challenge
+}
+// One press only: the Susano choice is offer-then-accept, its own
+// two-step, not the boss-challenge arm.
+static void pressSquareOnce(Session& s,unsigned presence) {
+ s.step(idle(),presence);
  auto press=idle(); press[0].interact=true;
  s.step(press,presence);
 }
@@ -172,12 +181,12 @@ int main() {
  {
   s.world.area=AreaId::WorcesterCommon;
   s.world.walkers[0].x=5; s.world.walkers[0].z=-2; // the convergence circle, where the secret gate stands
-  pressSquare(s,1);
+  pressSquareOnce(s,1);
   require(s.susanoChoice.active,"the first press at the open gate offers the Susano choice");
   require(s.bossProgress.susanoDiscovered,"the offer records the discovery");
   require(!s.regionalActive(),"the offer alone starts no fight");
   // The second press within 240 ticks accepts it and the Susano Chicken wakes.
-  pressSquare(s,1);
+  pressSquareOnce(s,1);
   require(s.regionalActive() && s.regional->id()==BossId::SusanoChicken,"the second press accepts the choice and starts the Susano fight");
   require(s.bossProgress.susanoChallengeUnlocked,"accepting the choice unlocks the challenge");
   require(s.bossProgress.susanoAttemptCount==1,"the first Susano attempt is counted");
@@ -215,6 +224,51 @@ int main() {
   DomainState domainLoaded{}; require(loadDomainState(domainSaved,domainLoaded),"RTDOMAIN round-trips the playthrough");
   require(domainLoaded.domainUnlocked && domainLoaded.domainActivatedOnFinalGolden,"the loaded record keeps the Domain unlocked and used on the final Golden");
   require(susanoGateOpen(bossLoaded,domainLoaded),"the loaded records keep the secret gate open");
+ }
+ // --- Batch E: D-5 world triggers where the sweep did not pin them ---
+ // The sweep above proves every seal boss starts from its trigger. What
+ // it does not pin: the trigger is a disc (Square away from it starts
+ // nothing), the Brine Matriarch is the fifth seal in order, her intro
+ // cinematic exists with its title, and her defeat opens the Regatta
+ // Point Brine Shack.
+ {
+  require(kSealOrder[4].id==BossId::BrineMatriarch,"the Brine Matriarch is the fifth seal in order");
+  require(std::string(kSealOrder[4].name)=="Brine Matriarch","the fifth seal is named Brine Matriarch");
+  const auto* brineIntro=cinematicDefById("brine_matriarch_intro");
+  require(brineIntro!=nullptr,"the Brine intro cinematic exists");
+  require(std::string(brineIntro->bossId)=="brine_matriarch","the Brine intro names its boss");
+  require(std::string(brineIntro->trigger)=="regional_entrance","the Brine intro is a regional entrance");
+  require(!brineIntro->lethalOnFailure,"the Brine intro is non-lethal on failure");
+  require(std::string(brineIntro->completionEvent)=="begin_brine_matriarch_combat","the Brine intro completes into combat");
+  // D-5 negative: Square at the lake but away from the shallows starts
+  // no fight, and Square in the Canal away from any trigger starts none.
+  Session n;
+  n.opening.stage=OpeningStage::Fight;
+  n.progress.beginRun(RunKind::Opening);
+  n.arena=makeOpeningFight(); n.applyBuilds(); n.arena.setPresence(1);
+  n.meal.beginFight();
+  n.progress.result=RunResult::Victory;
+  n.world.enter(1);
+  n.step(idle(),1);
+  n.world.area=AreaId::QuinsigamondLake;
+  n.world.walkers[0].x=0; n.world.walkers[0].z=0;
+  pressSquare(n,1);
+  require(!n.regionalActive(),"Square at the lake centre does not start the Brine fight");
+  n.world.area=AreaId::Canal;
+  n.world.walkers[0].x=0; n.world.walkers[0].z=0;
+  pressSquare(n,1);
+  require(!n.regionalActive(),"Square in the Canal centre starts no fight");
+  // The Brine defeat opens her shop: shut while she lives, serving after.
+  BossProgress alive;
+  require(openShopAt(AreaId::QuinsigamondLake,kLakeShallowsX,kLakeShallowsZ,alive)==nullptr,"the Brine Shack stays shut while the Matriarch lives");
+  BossProgress beaten;
+  beaten.bosses[static_cast<std::size_t>(BossId::BrineMatriarch)].defeated=true;
+  const auto* shack=openShopAt(AreaId::QuinsigamondLake,kLakeShallowsX,kLakeShallowsZ,beaten);
+  require(shack!=nullptr && std::string(shack->shopName)=="Regatta Point Brine Shack","the Brine defeat opens the Regatta Point Brine Shack");
+  require(shack->healAmount==45,"the Brine Shack heals 45");
+  // The sweep's own Brine record agrees: defeated, and the seal counted.
+  require(s.bossProgress.bosses[static_cast<std::size_t>(BossId::BrineMatriarch)].defeated,"the sweep defeated the Brine Matriarch");
+  require(sealCount(s.bossProgress)==14,"fourteen seals after the sweep");
  }
  std::cout<<"fourteen_seals_campaign checks="<<checks<<" PASS; the complete fourteen-seal playthrough (the seals, the rematch, the Convergence, the Domain rematch, the Susano choice, the Susano fight, THE FIFTH BOWL); no device tests\n";
  return 0;

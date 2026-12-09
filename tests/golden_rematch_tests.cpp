@@ -315,6 +315,64 @@ int main() {
   require(!s.domain.domainActivatedOnFinalGolden,"an unspent Domain leaves the secret-gate flag clear");
   require(s.domain.domainChargeAvailable,"the unspent charge is still available");
  }
+ // --- Batch B: Market west-gate Golden Rematch soft-lock regression ---
+ // The rematch trigger (-5,-2, radius 2) sits 2.24 from the west gate
+ // (-6,0, radius 1.45), so the discs overlap: a walker can stand where
+ // both triggers hold. That walker must always resolve to exactly one
+ // outcome, travel or fight, never neither: the gate wins where the
+ // discs overlap (the rematch branch requires !nearGate), the rematch
+ // wins at its own spot, and a victory leaves the gate usable.
+ {
+  // (a) At the west gate disc with all seals, Confirm travels west.
+  Session s; exploreIn(s,AreaId::Market,1); grantSeals(s,14);
+  auto in=idle(); s.step(in,1);
+  s.world.walkers[0].x=-6.f; s.world.walkers[0].z=0.f;
+  require(s.world.nearGate(0) && s.world.gateSide(0)==-1,"the walker stands in the west gate disc");
+  require(!s.world.nearGoldenRematch(0),"the gate centre is outside the rematch trigger");
+  s.world.gateCooldown=0;
+  auto press=idle(); press[0].interact=true; s.step(press,1);
+  require(!s.regionalActive(),"Confirm at the west gate starts no rematch");
+  require(s.world.area==AreaId::PortlandStreet,"Confirm at the west gate travels to Portland Street");
+  // (b) Where the discs overlap, the gate still wins over the rematch.
+  Session o; exploreIn(o,AreaId::Market,1); grantSeals(o,14);
+  auto io=idle(); o.step(io,1);
+  o.world.walkers[0].x=-5.5f; o.world.walkers[0].z=-1.f;
+  require(o.world.nearGate(0) && o.world.nearGoldenRematch(0),"(-5.5,-1) is inside both trigger discs");
+  o.world.gateCooldown=0;
+  auto po=idle(); po[0].interact=true; o.step(po,1);
+  require(!o.regionalActive(),"Confirm where the discs overlap starts no rematch");
+  require(o.world.area==AreaId::PortlandStreet,"Confirm where the discs overlap travels west");
+  // (c) At the rematch spot the fight starts, the intro resolves, the
+  // victory lands, and the west gate still travels afterwards: no
+  // state in the loop leaves the player stuck in the Market.
+  Session f; exploreIn(f,AreaId::Market,1); grantSeals(f,14);
+  auto fi=idle(); f.step(fi,1);
+  f.world.walkers[0].x=-5.f; f.world.walkers[0].z=-2.f;
+  auto pf=idle(); pf[0].interact=true; f.step(pf,1); f.step(idle(),1); f.step(pf,1); // two-press deliberate challenge
+  require(f.regionalActive() && f.regional->id()==BossId::GoldenChicken,"the rematch spot starts the rematch");
+  resolveIntro(f,1);
+  require(f.regionalActive(),"the intro resolves into the fight, not a stall");
+  killWithEgg(f,1);
+  require(golden(f).defeated,"the rematch victory lands");
+  require(f.world.area==AreaId::Market,"the victory leaves the party in the Market");
+  // The victory path calls requireRelease, so the killing press is
+  // still held: one released tick must pass before the next Confirm
+  // edge registers, exactly as a player lifting the button would.
+  { auto rel = idle(); f.step(rel, 1); }
+  f.world.walkers[0].x=-6.f; f.world.walkers[0].z=0.f;
+  f.world.gateCooldown=0;
+  auto pg=idle(); pg[0].interact=true; f.step(pg,1);
+  require(!f.regionalActive(),"no rematch restarts at the gate after victory");
+  require(f.world.area==AreaId::PortlandStreet,"the west gate travels after a rematch victory");
+  // (d) Before the seals, the same gate press travels with no rematch
+  // anywhere in the picture.
+  Session n; exploreIn(n,AreaId::Market,1);
+  auto ni=idle(); n.step(ni,1);
+  n.world.walkers[0].x=-6.f; n.world.walkers[0].z=0.f;
+  n.world.gateCooldown=0;
+  auto pn=idle(); pn[0].interact=true; n.step(pn,1);
+  require(!n.regionalActive() && n.world.area==AreaId::PortlandStreet,"the gate travels before the seals too");
+ }
  std::cout<<"golden-rematch tests: "<<checks<<" checks passed\n";
  return 0;
 }

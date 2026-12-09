@@ -15,6 +15,9 @@ public class InputDevice {
  public static final int SOURCE_GAMEPAD = 0x401;
  public static final int SOURCE_JOYSTICK = 0x01000010;
  public static final int SOURCE_CLASS_JOYSTICK = 0x10;
+ public static final int SOURCE_MOUSE = 0x2002;
+ public static final int KEYBOARD_TYPE_NONE = 0;
+ public static final int KEYBOARD_TYPE_ALPHABETIC = 2;
 
  /** One motion-axis descriptor. */
  public static final class MotionRange {
@@ -95,6 +98,12 @@ public class InputDevice {
  public int getSources() { return sources; }
  public List<MotionRange> getMotionRanges() { return Collections.unmodifiableList(ranges); }
  public boolean supportsSource(int source) { return (sources & source) == source; }
+ public int getKeyboardType() { return KEYBOARD_TYPE_NONE; }
+ public boolean[] hasKeys(int... keyCodes) {
+  boolean[] out = new boolean[keyCodes.length];
+  java.util.Arrays.fill(out, true);
+  return out;
+ }
  public boolean isVirtual() { return virtual; }
 
  public MotionRange getMotionRange(int axis, int source) {

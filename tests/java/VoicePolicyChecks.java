@@ -132,6 +132,65 @@ public final class VoicePolicyChecks {
   check(VoicePolicy.pauseSpeakable("",0).equals(""),"empty menu stays silent");
   check(VoicePolicy.pauseSpeakable(menu,6).equals(""),"unknown panel stays silent");
   check(VoicePolicy.pauseSpeakable(menu,-1).equals(""),"negative panel stays silent");
+  voiceSelection();
   System.out.println("VoicePolicyChecks: "+checks+" checks passed");
+ }
+ /** Voice selection: which voice speaks which line. The speaker assigns
+  * a voice from the speaker prefix (extractSpeaker) through the
+  * deterministic slot (characterVoiceSlot), with a per-character pitch
+  * and rate. A speaker must always land on the same slot, in range,
+  * and different characters must spread across the available voices. */
+ static void voiceSelection() {
+  // extractSpeaker: the prefix before the colon, system lines excluded.
+  check(VoicePolicy.extractSpeaker("Mara: hello").equals("Mara"),"Mara speaks her line");
+  check(VoicePolicy.extractSpeaker("The Kettle Warden: Step off the pressure line, cook!").equals("The Kettle Warden"),"the boss prefix is its display name");
+  check(VoicePolicy.extractSpeaker("CHEF GENO: Bring the bowls back hot.").equals("CHEF GENO"),"Geno speaks with his title");
+  check(VoicePolicy.extractSpeaker("Next: go").equals(""),"Next: is not a speaker");
+  check(VoicePolicy.extractSpeaker("Route to Canal: walk").equals(""),"a route line is not a speaker");
+  check(VoicePolicy.extractSpeaker("No colon here").equals(""),"a line with no colon has no speaker");
+  check(VoicePolicy.extractSpeaker(null).equals(""),"a null line has no speaker");
+  check(VoicePolicy.extractSpeaker("first line\nMARA: hi").equals(""),"a colon on a later line is not a speaker");
+  // stripSpeakerPrefix: the character voice speaks the line directly.
+  check(VoicePolicy.stripSpeakerPrefix("Mara: hello").equals("hello"),"the spoken line drops the prefix");
+  check(VoicePolicy.stripSpeakerPrefix("No colon here").equals("No colon here"),"a narration line speaks whole");
+  // characterVoiceSlot: deterministic, in range, degenerate inputs land on 0.
+  String[] speakers={"Mara","Okafor","Geno","The Kettle Warden","Glassbeak","Silas","June","Elena","Mei","Theo","Wren","Chef Geno","The Golden Chicken","Mira","Eli","Tess","Bram","Priya","Dev","Vance"};
+  java.util.Set<Integer> slots=new java.util.HashSet<>();
+  for(String s: speakers) {
+   int slot=VoicePolicy.characterVoiceSlot(s,5);
+   check(slot>=0 && slot<5,"the voice slot for "+s+" is in range");
+   check(VoicePolicy.characterVoiceSlot(s,5)==slot,"the voice slot for "+s+" is deterministic");
+   slots.add(slot);
+  }
+  check(slots.size()==5,"twenty speakers spread across all five voices");
+  check(VoicePolicy.characterVoiceSlot("Mara",5)==3,"Mara takes slot 3 of 5");
+  check(VoicePolicy.characterVoiceSlot("Glassbeak",5)==0,"Glassbeak takes slot 0 of 5");
+  check(VoicePolicy.characterVoiceSlot("The Kettle Warden",5)==4,"the Kettle Warden takes slot 4 of 5");
+  check(VoicePolicy.characterVoiceSlot("Mara",1)==0,"one voice means slot 0");
+  check(VoicePolicy.characterVoiceSlot(null,5)==0,"a null speaker takes slot 0");
+  check(VoicePolicy.characterVoiceSlot("",5)==0,"an empty speaker takes slot 0");
+  // characterPitch / characterRate: bounded, and the named timbres hold.
+  for(String s: speakers) {
+   float p=VoicePolicy.characterPitch(s);
+   check(p>=0.89f && p<=1.08f,"the pitch for "+s+" stays in the human range");
+   float r=VoicePolicy.characterRate(s);
+   check(r>=0.96f && r<=1.05f,"the rate for "+s+" stays in range");
+  }
+  check(VoicePolicy.characterPitch("The Tonkotsu Titan")==0.90f,"a titan speaks deep at 0.90");
+  check(VoicePolicy.characterPitch("The Chashu Emperor")==0.90f,"an emperor speaks deep at 0.90");
+  check(VoicePolicy.characterPitch("The Susano Chicken")==0.90f,"Susano speaks deep at 0.90");
+  check(VoicePolicy.characterPitch("Mara")==1.05f,"Mara speaks bright at 1.05");
+  check(VoicePolicy.characterPitch("June")==1.05f,"June speaks bright at 1.05");
+  check(VoicePolicy.characterPitch(null)==1.0f,"a null speaker reads at neutral pitch");
+  check(VoicePolicy.characterRate(null)==1.0f,"a null speaker reads at neutral rate");
+  // scoreVoice: offline-first ranking; unusable voices score -1.
+  check(VoicePolicy.scoreVoice("en-US-neural2-local","en","US",500,false,false)>VoicePolicy.scoreVoice("espeak-en","en","US",300,true,false),"a local neural voice outranks a network robotic one");
+  check(VoicePolicy.scoreVoice("en-GB-neural2-local","en","GB",500,false,false)>VoicePolicy.scoreVoice("en-GB-neural2-local","en","FR",500,false,false),"GB outranks an unlisted region");
+  check(VoicePolicy.scoreVoice("v","en","US",500,false,false)>VoicePolicy.scoreVoice("v","en","US",400,false,false),"VERY_HIGH outranks HIGH");
+  check(VoicePolicy.scoreVoice("v","en","US",400,false,false)>VoicePolicy.scoreVoice("v","en","US",300,false,false),"HIGH outranks NORMAL");
+  check(VoicePolicy.scoreVoice("v","en","US",500,false,true)==-1,"an uninstalled voice is unusable");
+  check(VoicePolicy.scoreVoice("v","fr","FR",500,false,false)==-1,"a non-English voice is unusable");
+  check(VoicePolicy.scoreVoice("v",null,"US",500,false,false)==-1,"a voice with no language is unusable");
+  check(VoicePolicy.scoreVoice("espeak-en","en","US",500,false,false)<VoicePolicy.scoreVoice("en-US-neural2-local","en","US",500,false,false),"a legacy voice is penalised below a neural one");
  }
 }
