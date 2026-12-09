@@ -21,7 +21,7 @@ struct RendererV5Switches {
   bool dirtyAgeRing{true};       // debug.ramen.v5_dirty_age_ring (out-of-order safe dirty ring, R5-08)
   bool specSphGauss{false};      // debug.ramen.v5_spec_sphgauss (OFF by default per R5-06: native pow wins!)
   bool meshletCull{true};        // debug.ramen.v5_meshlet_cull (compute cull + indirect draws, direct-draw fallback)
-  bool vulkanBackend{false};     // debug.ramen.vulkan_backend (0 = GLES default, 1 = Vulkan; chosen once at surface creation)
+  bool vulkanBackend{false};     // debug.ramen.vulkan_backend (0 = GLES, the default; 1 = opt in to Vulkan, still in research: docs/research/vulkan-backend-status.md; chosen once at surface creation)
 
   static RendererV5Switches loadFromProps() {
     RendererV5Switches s;

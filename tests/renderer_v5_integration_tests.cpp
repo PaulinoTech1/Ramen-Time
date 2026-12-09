@@ -212,7 +212,7 @@ int main() {
     const RendererV5Switches sw = RendererV5Switches::loadFromProps();
     require(sw.splitStream && sw.box3Face && sw.groutRangeReduced && sw.shadowCvxBias, "V5 switches default on");
     require(!sw.specSphGauss, "specSphGauss defaults OFF per R5-06 (native pow wins)");
-    require(!sw.vulkanBackend, "vulkan_backend defaults OFF (GLES stays the shipping backend until the Pixel A/B)");
+    require(!sw.vulkanBackend, "vulkan_backend defaults OFF: GLES ships; Vulkan is opt-in research (owner decision 2026-12-09, after the Pixel A/B)");
 
     // Batch B contact-shadow disc: two rings at the GLES blob height,
     // bounds matching the requested ellipse, darker center than edge.

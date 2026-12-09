@@ -1,0 +1,75 @@
+01:51:17 external displayId=31 phys=4639601891589404417 version=0.1.81-vulkan-ringfix
+01:51:19 === vk-suite
+01:51:26   shot vk-suite-lobby.png
+01:51:38   shot vk-suite-fight-start.png
+01:51:38   backend: I/RamenGfx(12770): Render backend: Vulkan (primary) | I/RamenGfx(12770): Vulkan backend active: PowerVR D-Series DXT-48-1536 MC1 | I/RamenTime(12770): Renderer: Vulkan
+01:51:39 [vk-suite] pid=12770 measuring 300s
+01:51:40   shot vk-suite-000s.png
+01:52:40   shot vk-suite-060s.png
+01:53:40   shot vk-suite-120s.png
+01:54:40   shot vk-suite-180s.png
+01:55:40   shot vk-suite-240s.png
+01:56:39 [vk-suite] sysCPU=42.2% gameCPU=68.2%/core GPU avg=401.2MHz atMax=0.0% PSS=249679kB gfx=138264kB SF fps=62.320 janky=0 dropped=0/17977 perf callbackHz=59.8
+01:56:40 === gl-suite
+01:56:46   shot gl-suite-lobby.png
+01:56:59   shot gl-suite-fight-start.png
+01:56:59   backend: I/RamenGfx(15684): Render backend: OpenGL ES (fallback) | I/RamenTime(15684): Renderer: PowerVR D-Series DXT-48-1536
+01:57:00 [gl-suite] pid=15684 measuring 300s
+01:57:01   shot gl-suite-000s.png
+01:58:01   shot gl-suite-060s.png
+01:59:01   shot gl-suite-120s.png
+02:00:01   shot gl-suite-180s.png
+02:01:01   shot gl-suite-240s.png
+02:02:01 [gl-suite] sysCPU=39.9% gameCPU=30.4%/core GPU avg=402.1MHz atMax=0.0% PSS=270031kB gfx=137500kB SF fps=62.497 janky=0 dropped=0/18093 perf callbackHz=60.0
+02:02:02 === vk-campaign
+02:02:15   shot vk-campaign-start.png
+02:02:15   backend: I/RamenGfx(18759): Render backend: Vulkan (primary) | I/RamenGfx(18759): Vulkan backend active: PowerVR D-Series DXT-48-1536 MC1 | I/RamenTime(18759): Renderer: Vulkan
+02:02:16 [vk-campaign] pid=18759 measuring 150s
+02:02:17   shot vk-campaign-000s.png
+02:02:46   shot vk-campaign-030s.png
+02:03:17   shot vk-campaign-060s.png
+02:03:47   shot vk-campaign-090s.png
+02:04:16   shot vk-campaign-120s.png
+02:04:46 [vk-campaign] sysCPU=33.9% gameCPU=1.3%/core GPU avg=396.2MHz atMax=0.0% PSS=208941kB gfx=136976kB SF fps=1.969 janky=0 dropped=0/20 perf callbackHz=-
+02:04:47 === gl-campaign
+02:05:00   shot gl-campaign-start.png
+02:05:00   backend: I/RamenGfx(21934): Render backend: OpenGL ES (fallback) | I/RamenTime(21934): Renderer: PowerVR D-Series DXT-48-1536
+02:05:00 [gl-campaign] pid=21934 measuring 150s
+02:05:02   shot gl-campaign-000s.png
+02:05:31   shot gl-campaign-030s.png
+02:06:01   shot gl-campaign-060s.png
+02:06:32   shot gl-campaign-090s.png
+02:07:02   shot gl-campaign-120s.png
+02:07:32 [gl-campaign] sysCPU=23.9% gameCPU=1.4%/core GPU avg=396.3MHz atMax=0.0% PSS=188294kB gfx=118324kB SF fps=1.969 janky=0 dropped=0/18 perf callbackHz=-
+02:07:33 === vk-lifecycle
+02:08:02   shot vk-lifecycle-0-before-home.png
+02:08:10   after HOME pid='23310' (was 23310)
+02:08:15   shot vk-lifecycle-1-after-resume.png
+02:08:25   shot vk-lifecycle-2-playing.png
+02:08:26   lifecycle {"pid_before": "23310", "pid_after": "23310", "game_running": true, "backend_log_after_resume": []}
+02:08:27 DONE all
+--- rerun campaign phases with Resume press
+02:08:36 external displayId=31 phys=4639601891589404417 version=0.1.81-vulkan-ringfix
+02:08:39 === vk-campaign
+02:08:53   shot vk-campaign-start.png
+02:08:53   backend: I/RamenGfx(23887): Render backend: Vulkan (primary) | I/RamenGfx(23887): Vulkan backend active: PowerVR D-Series DXT-48-1536 MC1 | I/RamenTime(23887): Renderer: Vulkan
+02:08:54 [vk-campaign] pid=23887 measuring 150s
+02:08:55   shot vk-campaign-000s.png
+02:09:24   shot vk-campaign-030s.png
+02:09:54   shot vk-campaign-060s.png
+02:10:25   shot vk-campaign-090s.png
+02:10:55   shot vk-campaign-120s.png
+02:11:24 [vk-campaign] sysCPU=37.5% gameCPU=49.8%/core GPU avg=400.8MHz atMax=0.0% PSS=220068kB gfx=136980kB SF fps=62.468 janky=0 dropped=0/9031 perf callbackHz=60.0
+02:11:25 DONE vk-campaign
+02:11:27 external displayId=31 phys=4639601891589404417 version=0.1.81-vulkan-ringfix
+02:11:30 === gl-campaign
+02:11:43   shot gl-campaign-start.png
+02:11:43   backend: I/RamenGfx(25693): Render backend: OpenGL ES (fallback) | I/RamenTime(25693): Renderer: PowerVR D-Series DXT-48-1536
+02:11:44 [gl-campaign] pid=25693 measuring 150s
+02:11:45   shot gl-campaign-000s.png
+02:12:15   shot gl-campaign-030s.png
+02:12:45   shot gl-campaign-060s.png
+02:13:15   shot gl-campaign-090s.png
+02:13:46   shot gl-campaign-120s.png
+02:14:14 [gl-campaign] sysCPU=34.7% gameCPU=24.2%/core GPU avg=400.3MHz atMax=0.0% PSS=210278kB gfx=132692kB SF fps=62.498 janky=0 dropped=0/9030 perf callbackHz=60.0
+02:14:15 DONE gl-campaign
