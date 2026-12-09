@@ -197,7 +197,7 @@ inline std::string openingText(const MarketOpening& o,unsigned presence=1u,unsig
  if(o.stage==OpeningStage::Entrance) {
   if(o.entranceTicks<80) return "THE MARKET GOES QUIET: Four ajitama hit the counter. Every chopstick in the market stops mid-air.";
   if(o.entranceTicks<160) return "SOMETHING GOLDEN DROPS IN: THE GOLDEN CHICKEN has smelled the ajitama.";
-  return "EGGS EVERYWHERE: Your four ajitama scatter, and hundreds more eggs spill across the market floor. Square picks them up. Fight!";
+  return "EGGS EVERYWHERE: Your four ajitama scatter, and hundreds more eggs spill across the market floor. Square picks them up. Hold R2 to charge an egg, release to throw it harder. Fight!";
  }
  const auto& l=kOpeningScript[static_cast<std::size_t>(o.line)];
  const PartyView view=makePartyView(presence,companions);

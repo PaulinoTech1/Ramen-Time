@@ -204,7 +204,7 @@ inline std::string voiceOpeningText(const MarketOpening& o,bool offerDue,unsigne
  } else if(o.stage==OpeningStage::Entrance) {
   if(o.entranceTicks<80) out="THE MARKET GOES QUIET: Four ajitama hit the counter. Every chopstick in the market stops mid-air.";
   else if(o.entranceTicks<160) out="SOMETHING GOLDEN DROPS IN: THE GOLDEN CHICKEN has smelled the ajitama.";
-  else out="EGGS EVERYWHERE: Your four ajitama scatter, and hundreds more eggs spill across the market floor. Square picks them up. Fight!";
+  else out="EGGS EVERYWHERE: Your four ajitama scatter, and hundreds more eggs spill across the market floor. Square picks them up. Hold R2 to charge an egg, release to throw it harder. Fight!";
  } else {
   if(o.line<0 || o.line>=kOpeningLineCount) return "";
   const auto& l=kOpeningScript[static_cast<std::size_t>(o.line)];
@@ -577,18 +577,18 @@ inline std::string voicePracticeRoosterText(const Session& s,unsigned presence) 
    out+="Step 1 of 5. Move with the left stick and face the Practice Rooster. Hold {Guard} and {Explore} anytime to skip.";
    break;
   case TutorialStep::CollectAndThrow:
-   out+="Step 2 of 5. Grab a glowing egg with {Collect} and hit the Practice Rooster with {Throw}!";
+   out+="Step 2 of 5. Grab a glowing egg with {Collect}, aim with the right stick, and hit the Practice Rooster with {Throw}!";
    break;
   case TutorialStep::ReadTelegraph:
    out+="Step 3 of 5. Watch the broad wind-up, and press {Dodge} while the Practice Rooster rattles!";
    break;
   case TutorialStep::HelpOrRecover:
    out+=pCount>1
-    ?"Step 4 of 5. Stand close to cover a partner or hold {Guard} to brace together!"
+    ?"Step 4 of 5. Hold {Confirm} beside a downed partner to revive them, or hold {Guard} to brace together!"
     :"Step 4 of 5. Hold {Guard} to brace and practice recovery!";
    break;
   case TutorialStep::WinAndContinue:
-   out+="Step 5 of 5. Land your throws on the Practice Rooster to finish the warm-up!";
+   out+="Step 5 of 5. Land your throws on the Practice Rooster to finish the warm-up! Hold {Charge} to charge an egg, release to throw it harder!";
    break;
   default:
    return "";
