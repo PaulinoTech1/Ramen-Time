@@ -1259,9 +1259,14 @@ struct Session {
    line+=district;
    if(!seal.districtIsAreaName) { line+=", "; line+=areaPhrase; }
    line+="."; line+=" "+sealsText;
-   const auto dir=firstGateDirection(o.area);
+   // Guidance hardening (2026-12-09): directionClause, not the bare
+   // first gate, so from the Technocopia interiors the line names the
+   // exit step ("Exit to Portland Street, then take the ... gate.")
+   // instead of a bare "Travel to ..." with no way out named. The
+   // Travel fallback stays for a genuinely routeless state.
+   const auto dir=directionClause(o.area);
    if(dir.empty()) { line+="Travel to "+district; if(!seal.districtIsAreaName) { line+=", "; line+=areaPhrase; } line+="."; }
-   else line+=dir+".";
+   else line+=dir;
    return line;
   }
   if(o.phase==ObjectivePhase::GoldenRematch) {
@@ -1290,7 +1295,13 @@ struct Session {
    // the ritual (the domain show), so the player is told the ritual is
    // not needed to open the gate. Composed with F1 in this branch.
    std::string line;
-   if(!canUseDomain(domain)) line="Next: The Domain charge is spent for today. Rest until morning at the ramen counter to restore it, then order The Four-Ajitama Bowl again at the Kuru Kuru Ramen Counter and press Confirm during the fight to spend it.";
+   if(!canUseDomain(domain)) {
+    line="Next: The Domain charge is spent for today. Rest until morning at the ramen counter to restore it, then order The Four-Ajitama Bowl again at the Kuru Kuru Ramen Counter and press Confirm during the fight to spend it.";
+    // Guidance hardening (2026-12-09): the spent-charge line named
+    // the counter but never routed a remote party back to it.
+    const auto clause=directionClause(AreaId::Market);
+    if(!clause.empty()) line+=" "+clause;
+   }
    else if(o.area==world.area) line="Next: The Domain is awake. Order The Four-Ajitama Bowl again at the Kuru Kuru Ramen Counter here in the Market, and press Confirm during the fight to spend the Domain charge. Winning with the charge spent opens the secret gate.";
    else {
     line="Next: The Domain is awake. Return to the Worcester Public Market, order The Four-Ajitama Bowl again at the Kuru Kuru Ramen Counter, and press Confirm during the fight to spend the Domain charge. Winning with the charge spent opens the secret gate.";
