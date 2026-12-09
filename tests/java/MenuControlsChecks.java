@@ -19,6 +19,13 @@ public final class MenuControlsChecks {
   for(int panel=0;panel<=5;panel++) {
    if(MenuControls.counterTitle(panel,false).equals(MenuControls.counterTitle(panel,true))) throw new AssertionError("pause refresh must not be suppressed as identical counter text"); ++checks;
   }
+  // Title focus must read by shape/text, never color alone
+  // (menus refinement 2026-12-09): the focused label carries a
+  // marker prefix, the unfocused label is the plain base text.
+  if(!MenuControls.focusedLabel("Continue game",true).equals("> Continue game")) throw new AssertionError("focused title label carries a marker"); ++checks;
+  if(!MenuControls.focusedLabel("Continue game",false).equals("Continue game")) throw new AssertionError("unfocused title label is plain"); ++checks;
+  if(!MenuControls.focusedLabel("> Continue game",true).equals("> Continue game")) throw new AssertionError("focus marker never doubles"); ++checks;
+  if(!MenuControls.focusedLabel("> Continue game",false).equals("Continue game")) throw new AssertionError("focus marker strips cleanly"); ++checks;
   System.out.println(checks+" menu-control checks passed");
  }
 }

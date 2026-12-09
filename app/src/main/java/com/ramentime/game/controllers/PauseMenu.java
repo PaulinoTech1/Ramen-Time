@@ -37,6 +37,23 @@ final class PauseMenu {
   return !inOpening && !inCounter && !inSoy && !inBuilder && !inChallenge && !inCooking && !inWorld && !inFortune;
  }
  static final String[] ENTRIES={"Resume","Character","Bowl Builder","Quest Journal","World Map","Settings","Controller Options","Return to Main Menu","Restart fight","Back to Boss Select"};
+ // Settings panel rows (menus refinement 2026-12-09): the row model
+ // lives here so navigation is testable without the activity. Rows
+ // 3-5 are the accessibility options that already existed in prefs
+ // and the engine (hold to mash, auto-cross streets, high contrast)
+ // but had no row, so a player could never reach them. GameActivity
+ // renders and activates by these indices; inserting a row means
+ // updating the constants, the renderer, and the activate chain.
+ static final int SETTINGS_ROWS=13;
+ static final int SETTINGS_UI_SCALE=0,SETTINGS_RENDER_QUALITY=1,SETTINGS_REDUCED_MOTION=2;
+ static final int SETTINGS_HOLD_TO_MASH=3,SETTINGS_AUTO_CROSS=4,SETTINGS_HIGH_CONTRAST=5;
+ static final int SETTINGS_CAST=6,SETTINGS_READING_VOICE=7,SETTINGS_VOICE_STYLE=8;
+ static final int SETTINGS_CHARACTER_VOICES=9,SETTINGS_TELEMETRY=10;
+ static final int SETTINGS_QA_LAB=11,SETTINGS_FIELD_MANUAL=12;
+ static int settingsMove(int row,int direction) {
+  int next=row<0||row>=SETTINGS_ROWS?0:row;
+  return (next+(direction<0?SETTINGS_ROWS-1:1))%SETTINGS_ROWS;
+ }
  static boolean visible(int mask,int action) {
   if(action==RESTART) return (mask&RESTART_BIT)!=0;
   if(action==BACK_TO_SELECT) return (mask&BACK_TO_SELECT_BIT)!=0;
