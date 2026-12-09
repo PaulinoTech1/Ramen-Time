@@ -181,3 +181,69 @@ Readings:
 Known limits:
 - **Probe 1 overflows the vertex stream, so it drains mid-frame.** Its colour draws then run before the shadow pass and are counted under the shadow fence. Its total busy time is right; its split is not. It also had 34 of 1320 frames unresolved.
 - **Presentation is still the scene's own fixture.** These are probe scenes, not scenarios B/E, and 20 s runs are not a sustained or thermal claim.
+
+## Host performance audit (2026-12-09, autonomous refinement run)
+
+Host-side budget picture on main `5fc7522d`. No device measurement;
+frame proof stays Boss's on return. Method: deterministic model
+counts from the scene builders, boss venue boxes counted from the
+spec data the renderer draws, tick costs from a Release host build
+(min of 5 runs, shared-CPU VM, so treat microseconds as relative,
+not absolute). Confidence: high on counts, medium on tick costs.
+
+### Scene budgets (parts / verts, measured)
+
+| Scene | Parts | Verts | Prefetch chunk frames |
+|---|---:|---:|---:|
+| Market hall Layer A | 225 | 11,352 | 4 |
+| Market hall weather (wet) | 37 | 1,332 | 1 |
+| Market counter (12p) | 157 | 5,652 | 2 |
+| Canal | 273 | 10,104 | 4 |
+| Kelley | 208 | 7,728 | 3 |
+| Common | 184 | 8,568 | 3 |
+| Portland | 178 | 6,408 | 3 |
+| Southbridge | 90 | 3,324 | 2 |
+| Norwich hi / lo | 150 / 147 | 5,400 / 5,292 | 2 / 2 |
+| Lake (wet or dry) | 65 | 3,144 | 2 |
+| Technocopia lobby | 51 | 1,836 | 1 |
+| Technocopia F6 hi / lo | 116 / 71 | 4,416 / 2,556 | 2 / 1 |
+| Vistas (3 non-empty) | 8-27 | 360-1,296 | 1 |
+
+Chunk frames use the 3,072-vert prefetch budget against a ~75-frame
+gate approach: worst margin is Canal at 4 of ~75 frames. Norwich
+lo saves only 108 verts against hi (2%); the neighbor role there is
+nearly full price, recorded, not changed. These counts are pinned
+with ~25% headroom in `tests/perf_budget_tests.cpp`.
+
+Boss arena venue: 42-43 boxes per fight frame for every one of the
+19 bosses (floor/trim, 4 structures, 30-box shop interior, 6
+differential props, 1-2 hazard boxes, 4 rails), pinned at a 52
+ceiling in the same suite. The shop interior addition is uniform;
+no boss trends over budget.
+
+### Tick costs (host, archetype-driven inputs, min of 5)
+
+| Path | 1p | 4p | 12p | Allocs/tick |
+|---|---:|---:|---:|---:|
+| Session exploration | ~6 us | ~10 us | ~5 us (entered regional fight) | 4 -> 0 after fix below |
+| Arena fight | ~0.3-0.7 us | ~0.4-1.0 us | ~1.2-1.9 us | 0 |
+
+Simulation is not a frame cost at any player count; arena cost
+scales roughly linearly, no O(n^2) term visible at 12 players.
+Guidance text derivation is the largest measured host cost:
+`explorationGoal()` ~10-16 us with 39 allocations (5.5 KB) per
+call, `explorationGuideText()` ~26-44 us with 66-74 allocations
+(~15 KB) per call. Java polls `worldText` every 10 frames, so this
+is ~6 Hz, not per frame; recorded as the top remaining host-side
+churn, not changed in this batch because the guide is re-derived
+live by design and pinned byte-for-byte by guidance suites.
+
+### Waste fixed
+
+`Session::separationFigures()` built a fresh `std::vector` every
+exploring tick: 4 heap allocations, 240 bytes, per tick at 60 Hz,
+for at most 57 figures that fit a fixed array by construction. The
+per-tick path now fills a stack array and calls the solver's
+pointer/count form; the vector forms remain for tests. Behavior is
+identical (same figures, same order, same solver); exploration
+ticks now allocate zero. Checksum unchanged at 3521.

@@ -1598,34 +1598,48 @@ struct Session {
  // relative to the couple slot. Chat speakers, the Stuggle Brother,
  // and the Broth Walker are not drawn and contribute nothing.
  // Transient: rebuilt every exploring tick, never saved.
- std::vector<SeparationFigure> separationFigures() const {
-  std::vector<SeparationFigure> figures;
+ // Stack form for the per-tick path: fills `figures`, returns the
+ // count. At most kSeparationSlots figures exist by construction
+ // (9 roster + 4 Southbridge + 38 walk-up + 2 Market + 4 pedestrians
+ // = 57 slots), so the fixed array can never overflow; the bound
+ // check is belt-and-braces, dropping extras the solver would skip
+ // as duplicate/out-of-range slots anyway.
+ int separationFiguresInto(std::array<SeparationFigure,kSeparationSlots>& figures) const {
+  int count=0;
+  auto push=[&](SeparationFigure f) { if(count<kSeparationSlots) figures[static_cast<std::size_t>(count++)]=f; };
   for(int i=0;i<kNpcCount;i++) {
    const auto id=static_cast<NpcId>(i);
    if(!npcs.present(id)) continue;
    const auto& def=npcDef(id);
-   figures.push_back(SeparationFigure{kSeparationRosterBase+i,def.x,def.z,true});
+   push(SeparationFigure{kSeparationRosterBase+i,def.x,def.z,true});
   }
   for(int i=0;i<kSouthbridgeNpcCount;i++) {
    const auto id=static_cast<SouthbridgeNpcId>(i);
    if(!southbridgeNpcs.present(id)) continue;
    const auto& def=southbridgeNpcDef(id);
-   figures.push_back(SeparationFigure{kSeparationSouthbridgeBase+i,def.x,def.z,true});
+   push(SeparationFigure{kSeparationSouthbridgeBase+i,def.x,def.z,true});
   }
   for(int s=0;s<kWalkupSpeakerCount;s++) {
    const auto& spot=kWalkupSpots[static_cast<std::size_t>(s)];
    if(spot.area!=world.area) continue;
-   figures.push_back(SeparationFigure{kSeparationWalkupBase+s,spot.x,spot.z,true});
+   push(SeparationFigure{kSeparationWalkupBase+s,spot.x,spot.z,true});
   }
   if(world.area==AreaId::Market) {
-   figures.push_back(SeparationFigure{kSeparationMarketRegular,kMarketRegularX,kMarketRegularZ,true});
-   figures.push_back(SeparationFigure{kSeparationMarketCook,kMarketCookX,kMarketCookZ,true});
+   push(SeparationFigure{kSeparationMarketRegular,kMarketRegularX,kMarketRegularZ,true});
+   push(SeparationFigure{kSeparationMarketCook,kMarketCookX,kMarketCookZ,true});
   }
   for(int i=0;i<pedestrians.count;i++) {
    const auto& p=pedestrians.pedestrians[static_cast<std::size_t>(i)];
-   figures.push_back(SeparationFigure{kSeparationPedestrianBase+i,p.x,p.z,false});
+   push(SeparationFigure{kSeparationPedestrianBase+i,p.x,p.z,false});
   }
-  return figures;
+  return count;
+ }
+ // Vector form kept for tests; the per-tick refresh uses the stack
+ // form above so exploration ticks allocate nothing.
+ std::vector<SeparationFigure> separationFigures() const {
+  std::array<SeparationFigure,kSeparationSlots> stack{};
+  const int count=separationFiguresInto(stack);
+  return std::vector<SeparationFigure>(stack.begin(),stack.begin()+count);
  }
  // Whether a figure may DRAW at (x, z): outside every trigger ring,
  // gate plate, and the Market counter zone, and inside the district
@@ -1650,7 +1664,9 @@ struct Session {
   return true;
  }
  void refreshNpcSeparation() {
-  npcSeparation=solveNpcSeparation(separationFigures(),[this](float x,float z) { return separationClear(x,z); });
+  std::array<SeparationFigure,kSeparationSlots> figures{};
+  const int count=separationFiguresInto(figures);
+  npcSeparation=solveNpcSeparation(figures.data(),static_cast<std::size_t>(count),[this](float x,float z) { return separationClear(x,z); });
  }
  SeparationOffset npcSeparationOffset(int slot) const {
   if(slot<0 || slot>=kSeparationSlots) return SeparationOffset{};
