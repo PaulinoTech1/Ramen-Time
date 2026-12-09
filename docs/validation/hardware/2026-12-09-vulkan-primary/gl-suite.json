@@ -1,0 +1,2042 @@
+{
+ "phase": "gl-suite",
+ "seconds": 300,
+ "pid": "15684",
+ "samples": [
+  {
+   "t": 5.0,
+   "sys_cpu_pct": 43.5,
+   "core_pct": [
+    69.5,
+    62.1,
+    46.8,
+    45.7,
+    47.1,
+    29.9,
+    29.9,
+    20.0
+   ],
+   "game_cpu_pct_of_one_core": 39.4,
+   "game_threads": 45,
+   "cpu_mhz": {
+    "policy0": 729,
+    "policy2": 1536,
+    "policy5": 400,
+    "policy7": 533
+   },
+   "gpu_mhz_now": 396,
+   "gpu_mhz_avg": 396,
+   "gpu_pct_time_at_max": 0.0
+  },
+  {
+   "t": 10.0,
+   "sys_cpu_pct": 43.7,
+   "core_pct": [
+    67.8,
+    64.7,
+    45.4,
+    46.7,
+    47.0,
+    28.7,
+    30.7,
+    20.3
+   ],
+   "game_cpu_pct_of_one_core": 33.2,
+   "game_threads": 45,
+   "cpu_mhz": {
+    "policy0": 533,
+    "policy2": 533,
+    "policy5": 533,
+    "policy7": 533
+   },
+   "gpu_mhz_now": 396,
+   "gpu_mhz_avg": 396,
+   "gpu_pct_time_at_max": 0.0
+  },
+  {
+   "t": 15.0,
+   "sys_cpu_pct": 43.0,
+   "core_pct": [
+    67.8,
+    61.9,
+    45.2,
+    47.0,
+    45.0,
+    27.8,
+    32.1,
+    18.9
+   ],
+   "game_cpu_pct_of_one_core": 34.5,
+   "game_threads": 45,
+   "cpu_mhz": {
+    "policy0": 460,
+    "policy2": 921,
+    "policy5": 400,
+    "policy7": 533
+   },
+   "gpu_mhz_now": 396,
+   "gpu_mhz_avg": 396,
+   "gpu_pct_time_at_max": 0.0
+  },
+  {
+   "t": 20.0,
+   "sys_cpu_pct": 41.2,
+   "core_pct": [
+    67.4,
+    60.2,
+    44.9,
+    42.8,
+    46.7,
+    22.4,
+    27.5,
+    19.3
+   ],
+   "game_cpu_pct_of_one_core": 32.9,
+   "game_threads": 45,
+   "cpu_mhz": {
+    "policy0": 1036,
+    "policy2": 400,
+    "policy5": 400,
+    "policy7": 533
+   },
+   "gpu_mhz_now": 396,
+   "gpu_mhz_avg": 396,
+   "gpu_pct_time_at_max": 0.0
+  },
+  {
+   "t": 25.0,
+   "sys_cpu_pct": 42.4,
+   "core_pct": [
+    67.9,
+    62.2,
+    46.1,
+    45.4,
+    44.0,
+    26.8,
+    29.6,
+    18.1
+   ],
+   "game_cpu_pct_of_one_core": 35.2,
+   "game_threads": 45,
+   "cpu_mhz": {
+    "policy0": 883,
+    "policy2": 533,
+    "policy5": 400,
+    "policy7": 533
+   },
+   "gpu_mhz_now": 396,
+   "gpu_mhz_avg": 396,
+   "gpu_pct_time_at_max": 0.0
+  },
+  {
+   "t": 30.0,
+   "sys_cpu_pct": 41.6,
+   "core_pct": [
+    65.9,
+    64.2,
+    44.4,
+    42.2,
+    46.2,
+    25.4,
+    27.2,
+    18.7
+   ],
+   "game_cpu_pct_of_one_core": 32.8,
+   "game_threads": 45,
+   "cpu_mhz": {
+    "policy0": 729,
+    "policy2": 400,
+    "policy5": 400,
+    "policy7": 533
+   },
+   "gpu_mhz_now": 396,
+   "gpu_mhz_avg": 396,
+   "gpu_pct_time_at_max": 0.0
+  },
+  {
+   "t": 35.0,
+   "sys_cpu_pct": 38.6,
+   "core_pct": [
+    61.0,
+    56.8,
+    40.6,
+    37.9,
+    40.7,
+    26.2,
+    30.8,
+    16.6
+   ],
+   "game_cpu_pct_of_one_core": 30.6,
+   "game_threads": 45,
+   "cpu_mhz": {
+    "policy0": 883,
+    "policy2": 652,
+    "policy5": 533,
+    "policy7": 800
+   },
+   "gpu_mhz_now": 448,
+   "gpu_mhz_avg": 430,
+   "gpu_pct_time_at_max": 0.0
+  },
+  {
+   "t": 40.0,
+   "sys_cpu_pct": 38.0,
+   "core_pct": [
+    59.8,
+    55.6,
+    38.6,
+    37.7,
+    38.1,
+    31.8,
+    30.7,
+    13.6
+   ],
+   "game_cpu_pct_of_one_core": 27.3,
+   "game_threads": 45,
+   "cpu_mhz": {
+    "policy0": 1190,
+    "policy2": 921,
+    "policy5": 921,
+    "policy7": 883
+   },
+   "gpu_mhz_now": 448,
+   "gpu_mhz_avg": 448,
+   "gpu_pct_time_at_max": 0.0
+  },
+  {
+   "t": 45.1,
+   "sys_cpu_pct": 36.2,
+   "core_pct": [
+    57.7,
+    54.5,
+    37.1,
+    36.9,
+    38.6,
+    23.7,
+    27.8,
+    12.8
+   ],
+   "game_cpu_pct_of_one_core": 27.7,
+   "game_threads": 45,
+   "cpu_mhz": {
+    "policy0": 1190,
+    "policy2": 400,
+    "policy5": 400,
+    "policy7": 883
+   },
+   "gpu_mhz_now": 396,
+   "gpu_mhz_avg": 406,
+   "gpu_pct_time_at_max": 0.0
+  },
+  {
+   "t": 50.1,
+   "sys_cpu_pct": 39.2,
+   "core_pct": [
+    63.2,
+    60.3,
+    38.9,
+    41.5,
+    42.9,
+    25.9,
+    28.3,
+    13.3
+   ],
+   "game_cpu_pct_of_one_core": 28.3,
+   "game_threads": 45,
+   "cpu_mhz": {
+    "policy0": 1036,
+    "policy2": 533,
+    "policy5": 400,
+    "policy7": 533
+   },
+   "gpu_mhz_now": 396,
+   "gpu_mhz_avg": 396,
+   "gpu_pct_time_at_max": 0.0
+  },
+  {
+   "t": 55.1,
+   "sys_cpu_pct": 41.3,
+   "core_pct": [
+    64.6,
+    63.2,
+    41.5,
+    41.0,
+    44.1,
+    28.7,
+    32.5,
+    16.1
+   ],
+   "game_cpu_pct_of_one_core": 30.4,
+   "game_threads": 45,
+   "cpu_mhz": {
+    "policy0": 1036,
+    "policy2": 1075,
+    "policy5": 533,
+    "policy7": 883
+   },
+   "gpu_mhz_now": 396,
+   "gpu_mhz_avg": 396,
+   "gpu_pct_time_at_max": 0.0
+  },
+  {
+   "t": 60.1,
+   "sys_cpu_pct": 39.5,
+   "core_pct": [
+    65.9,
+    62.0,
+    40.4,
+    42.6,
+    43.8,
+    21.3,
+    25.8,
+    16.9
+   ],
+   "game_cpu_pct_of_one_core": 29.8,
+   "game_threads": 45,
+   "cpu_mhz": {
+    "policy0": 1036,
+    "policy2": 921,
+    "policy5": 533,
+    "policy7": 533
+   },
+   "gpu_mhz_now": 396,
+   "gpu_mhz_avg": 396,
+   "gpu_pct_time_at_max": 0.0
+  },
+  {
+   "t": 65.1,
+   "sys_cpu_pct": 41.6,
+   "core_pct": [
+    68.2,
+    62.1,
+    47.1,
+    44.1,
+    47.5,
+    23.4,
+    25.6,
+    16.4
+   ],
+   "game_cpu_pct_of_one_core": 32.8,
+   "game_threads": 45,
+   "cpu_mhz": {
+    "policy0": 422,
+    "policy2": 652,
+    "policy5": 400,
+    "policy7": 883
+   },
+   "gpu_mhz_now": 396,
+   "gpu_mhz_avg": 396,
+   "gpu_pct_time_at_max": 0.0
+  },
+  {
+   "t": 70.1,
+   "sys_cpu_pct": 39.7,
+   "core_pct": [
+    66.7,
+    61.6,
+    43.1,
+    43.8,
+    45.1,
+    21.3,
+    23.6,
+    14.9
+   ],
+   "game_cpu_pct_of_one_core": 28.5,
+   "game_threads": 45,
+   "cpu_mhz": {
+    "policy0": 883,
+    "policy2": 921,
+    "policy5": 400,
+    "policy7": 883
+   },
+   "gpu_mhz_now": 396,
+   "gpu_mhz_avg": 396,
+   "gpu_pct_time_at_max": 0.0
+  },
+  {
+   "t": 75.1,
+   "sys_cpu_pct": 41.8,
+   "core_pct": [
+    67.9,
+    64.2,
+    42.1,
+    46.3,
+    46.4,
+    27.1,
+    25.7,
+    16.2
+   ],
+   "game_cpu_pct_of_one_core": 33.1,
+   "game_threads": 45,
+   "cpu_mhz": {
+    "policy0": 1190,
+    "policy2": 921,
+    "policy5": 729,
+    "policy7": 883
+   },
+   "gpu_mhz_now": 396,
+   "gpu_mhz_avg": 396,
+   "gpu_pct_time_at_max": 0.0
+  },
+  {
+   "t": 80.1,
+   "sys_cpu_pct": 40.1,
+   "core_pct": [
+    66.7,
+    62.1,
+    40.4,
+    43.4,
+    44.6,
+    25.2,
+    24.9,
+    15.4
+   ],
+   "game_cpu_pct_of_one_core": 29.5,
+   "game_threads": 45,
+   "cpu_mhz": {
+    "policy0": 533,
+    "policy2": 921,
+    "policy5": 400,
+    "policy7": 533
+   },
+   "gpu_mhz_now": 396,
+   "gpu_mhz_avg": 396,
+   "gpu_pct_time_at_max": 0.0
+  },
+  {
+   "t": 85.1,
+   "sys_cpu_pct": 39.9,
+   "core_pct": [
+    63.8,
+    62.0,
+    44.8,
+    43.2,
+    43.5,
+    23.7,
+    24.2,
+    15.7
+   ],
+   "game_cpu_pct_of_one_core": 31.7,
+   "game_threads": 45,
+   "cpu_mhz": {
+    "policy0": 729,
+    "policy2": 1785,
+    "policy5": 400,
+    "policy7": 883
+   },
+   "gpu_mhz_now": 396,
+   "gpu_mhz_avg": 396,
+   "gpu_pct_time_at_max": 0.0
+  },
+  {
+   "t": 90.1,
+   "sys_cpu_pct": 39.8,
+   "core_pct": [
+    65.7,
+    58.8,
+    43.4,
+    45.4,
+    43.4,
+    24.2,
+    24.8,
+    14.9
+   ],
+   "game_cpu_pct_of_one_core": 30.0,
+   "game_threads": 45,
+   "cpu_mhz": {
+    "policy0": 883,
+    "policy2": 533,
+    "policy5": 400,
+    "policy7": 883
+   },
+   "gpu_mhz_now": 396,
+   "gpu_mhz_avg": 396,
+   "gpu_pct_time_at_max": 0.0
+  },
+  {
+   "t": 95.2,
+   "sys_cpu_pct": 41.1,
+   "core_pct": [
+    69.6,
+    59.6,
+    42.4,
+    43.1,
+    43.6,
+    26.0,
+    29.4,
+    16.2
+   ],
+   "game_cpu_pct_of_one_core": 31.9,
+   "game_threads": 45,
+   "cpu_mhz": {
+    "policy0": 1190,
+    "policy2": 533,
+    "policy5": 400,
+    "policy7": 533
+   },
+   "gpu_mhz_now": 396,
+   "gpu_mhz_avg": 396,
+   "gpu_pct_time_at_max": 0.0
+  },
+  {
+   "t": 100.2,
+   "sys_cpu_pct": 39.8,
+   "core_pct": [
+    64.9,
+    60.9,
+    43.0,
+    42.6,
+    40.4,
+    27.0,
+    24.2,
+    15.6
+   ],
+   "game_cpu_pct_of_one_core": 29.7,
+   "game_threads": 45,
+   "cpu_mhz": {
+    "policy0": 729,
+    "policy2": 400,
+    "policy5": 400,
+    "policy7": 533
+   },
+   "gpu_mhz_now": 396,
+   "gpu_mhz_avg": 396,
+   "gpu_pct_time_at_max": 0.0
+  },
+  {
+   "t": 105.2,
+   "sys_cpu_pct": 40.3,
+   "core_pct": [
+    64.6,
+    63.5,
+    42.5,
+    42.6,
+    44.4,
+    23.2,
+    26.2,
+    16.8
+   ],
+   "game_cpu_pct_of_one_core": 31.3,
+   "game_threads": 45,
+   "cpu_mhz": {
+    "policy0": 1363,
+    "policy2": 400,
+    "policy5": 400,
+    "policy7": 533
+   },
+   "gpu_mhz_now": 396,
+   "gpu_mhz_avg": 396,
+   "gpu_pct_time_at_max": 0.0
+  },
+  {
+   "t": 110.2,
+   "sys_cpu_pct": 40.5,
+   "core_pct": [
+    63.8,
+    61.9,
+    45.7,
+    42.8,
+    42.8,
+    22.8,
+    29.6,
+    15.6
+   ],
+   "game_cpu_pct_of_one_core": 29.6,
+   "game_threads": 45,
+   "cpu_mhz": {
+    "policy0": 883,
+    "policy2": 729,
+    "policy5": 400,
+    "policy7": 800
+   },
+   "gpu_mhz_now": 396,
+   "gpu_mhz_avg": 396,
+   "gpu_pct_time_at_max": 0.0
+  },
+  {
+   "t": 115.2,
+   "sys_cpu_pct": 39.4,
+   "core_pct": [
+    64.7,
+    57.2,
+    41.9,
+    40.6,
+    41.3,
+    26.5,
+    27.3,
+    16.6
+   ],
+   "game_cpu_pct_of_one_core": 30.2,
+   "game_threads": 45,
+   "cpu_mhz": {
+    "policy0": 883,
+    "policy2": 1267,
+    "policy5": 400,
+    "policy7": 883
+   },
+   "gpu_mhz_now": 448,
+   "gpu_mhz_avg": 411,
+   "gpu_pct_time_at_max": 0.0
+  },
+  {
+   "t": 120.2,
+   "sys_cpu_pct": 35.1,
+   "core_pct": [
+    55.3,
+    54.3,
+    32.7,
+    35.0,
+    36.8,
+    24.8,
+    28.4,
+    14.9
+   ],
+   "game_cpu_pct_of_one_core": 27.6,
+   "game_threads": 45,
+   "cpu_mhz": {
+    "policy0": 1190,
+    "policy2": 1785,
+    "policy5": 400,
+    "policy7": 800
+   },
+   "gpu_mhz_now": 448,
+   "gpu_mhz_avg": 447,
+   "gpu_pct_time_at_max": 0.0
+  },
+  {
+   "t": 125.2,
+   "sys_cpu_pct": 39.0,
+   "core_pct": [
+    61.2,
+    55.3,
+    40.2,
+    40.8,
+    40.0,
+    31.7,
+    30.7,
+    13.5
+   ],
+   "game_cpu_pct_of_one_core": 27.0,
+   "game_threads": 45,
+   "cpu_mhz": {
+    "policy0": 533,
+    "policy2": 400,
+    "policy5": 400,
+    "policy7": 883
+   },
+   "gpu_mhz_now": 396,
+   "gpu_mhz_avg": 404,
+   "gpu_pct_time_at_max": 0.0
+  },
+  {
+   "t": 130.2,
+   "sys_cpu_pct": 37.8,
+   "core_pct": [
+    63.7,
+    56.5,
+    37.9,
+    40.4,
+    40.6,
+    23.3,
+    26.9,
+    14.1
+   ],
+   "game_cpu_pct_of_one_core": 27.4,
+   "game_threads": 45,
+   "cpu_mhz": {
+    "policy0": 1190,
+    "policy2": 729,
+    "policy5": 533,
+    "policy7": 883
+   },
+   "gpu_mhz_now": 396,
+   "gpu_mhz_avg": 396,
+   "gpu_pct_time_at_max": 0.0
+  },
+  {
+   "t": 135.2,
+   "sys_cpu_pct": 40.5,
+   "core_pct": [
+    66.5,
+    60.8,
+    42.7,
+    43.5,
+    44.5,
+    26.6,
+    26.4,
+    14.6
+   ],
+   "game_cpu_pct_of_one_core": 30.9,
+   "game_threads": 45,
+   "cpu_mhz": {
+    "policy0": 533,
+    "policy2": 1075,
+    "policy5": 921,
+    "policy7": 883
+   },
+   "gpu_mhz_now": 396,
+   "gpu_mhz_avg": 396,
+   "gpu_pct_time_at_max": 0.0
+  },
+  {
+   "t": 140.2,
+   "sys_cpu_pct": 40.3,
+   "core_pct": [
+    67.0,
+    63.2,
+    40.3,
+    44.4,
+    43.4,
+    23.4,
+    26.4,
+    15.3
+   ],
+   "game_cpu_pct_of_one_core": 29.6,
+   "game_threads": 45,
+   "cpu_mhz": {
+    "policy0": 1286,
+    "policy2": 652,
+    "policy5": 1785,
+    "policy7": 883
+   },
+   "gpu_mhz_now": 396,
+   "gpu_mhz_avg": 396,
+   "gpu_pct_time_at_max": 0.0
+  },
+  {
+   "t": 145.2,
+   "sys_cpu_pct": 40.5,
+   "core_pct": [
+    66.8,
+    61.7,
+    41.0,
+    45.2,
+    44.1,
+    25.3,
+    24.8,
+    17.3
+   ],
+   "game_cpu_pct_of_one_core": 32.8,
+   "game_threads": 45,
+   "cpu_mhz": {
+    "policy0": 1036,
+    "policy2": 729,
+    "policy5": 400,
+    "policy7": 533
+   },
+   "gpu_mhz_now": 396,
+   "gpu_mhz_avg": 396,
+   "gpu_pct_time_at_max": 0.0
+  },
+  {
+   "t": 150.2,
+   "sys_cpu_pct": 40.3,
+   "core_pct": [
+    68.8,
+    62.6,
+    43.3,
+    44.4,
+    45.3,
+    20.4,
+    24.2,
+    15.1
+   ],
+   "game_cpu_pct_of_one_core": 29.2,
+   "game_threads": 45,
+   "cpu_mhz": {
+    "policy0": 883,
+    "policy2": 400,
+    "policy5": 400,
+    "policy7": 883
+   },
+   "gpu_mhz_now": 396,
+   "gpu_mhz_avg": 396,
+   "gpu_pct_time_at_max": 0.0
+  },
+  {
+   "t": 155.2,
+   "sys_cpu_pct": 40.3,
+   "core_pct": [
+    69.9,
+    62.1,
+    40.7,
+    43.4,
+    44.5,
+    22.7,
+    25.7,
+    15.5
+   ],
+   "game_cpu_pct_of_one_core": 31.0,
+   "game_threads": 45,
+   "cpu_mhz": {
+    "policy0": 1036,
+    "policy2": 400,
+    "policy5": 400,
+    "policy7": 533
+   },
+   "gpu_mhz_now": 396,
+   "gpu_mhz_avg": 396,
+   "gpu_pct_time_at_max": 0.0
+  },
+  {
+   "t": 160.2,
+   "sys_cpu_pct": 40.0,
+   "core_pct": [
+    65.2,
+    64.1,
+    42.9,
+    44.6,
+    43.1,
+    22.2,
+    24.8,
+    15.0
+   ],
+   "game_cpu_pct_of_one_core": 29.1,
+   "game_threads": 45,
+   "cpu_mhz": {
+    "policy0": 883,
+    "policy2": 729,
+    "policy5": 400,
+    "policy7": 883
+   },
+   "gpu_mhz_now": 396,
+   "gpu_mhz_avg": 396,
+   "gpu_pct_time_at_max": 0.0
+  },
+  {
+   "t": 165.2,
+   "sys_cpu_pct": 40.9,
+   "core_pct": [
+    70.0,
+    61.3,
+    42.9,
+    43.1,
+    46.6,
+    23.0,
+    25.8,
+    16.1
+   ],
+   "game_cpu_pct_of_one_core": 31.4,
+   "game_threads": 45,
+   "cpu_mhz": {
+    "policy0": 422,
+    "policy2": 921,
+    "policy5": 921,
+    "policy7": 883
+   },
+   "gpu_mhz_now": 396,
+   "gpu_mhz_avg": 396,
+   "gpu_pct_time_at_max": 0.0
+  },
+  {
+   "t": 170.2,
+   "sys_cpu_pct": 40.8,
+   "core_pct": [
+    66.3,
+    62.2,
+    42.0,
+    42.1,
+    44.2,
+    28.0,
+    27.2,
+    16.4
+   ],
+   "game_cpu_pct_of_one_core": 29.7,
+   "game_threads": 45,
+   "cpu_mhz": {
+    "policy0": 1036,
+    "policy2": 1785,
+    "policy5": 921,
+    "policy7": 800
+   },
+   "gpu_mhz_now": 396,
+   "gpu_mhz_avg": 396,
+   "gpu_pct_time_at_max": 0.0
+  },
+  {
+   "t": 175.2,
+   "sys_cpu_pct": 39.6,
+   "core_pct": [
+    65.1,
+    59.9,
+    43.8,
+    42.5,
+    43.3,
+    22.3,
+    25.3,
+    15.5
+   ],
+   "game_cpu_pct_of_one_core": 31.4,
+   "game_threads": 45,
+   "cpu_mhz": {
+    "policy0": 1766,
+    "policy2": 921,
+    "policy5": 400,
+    "policy7": 883
+   },
+   "gpu_mhz_now": 396,
+   "gpu_mhz_avg": 396,
+   "gpu_pct_time_at_max": 0.0
+  },
+  {
+   "t": 180.2,
+   "sys_cpu_pct": 42.3,
+   "core_pct": [
+    66.8,
+    61.5,
+    51.2,
+    44.1,
+    46.0,
+    24.7,
+    29.6,
+    15.8
+   ],
+   "game_cpu_pct_of_one_core": 28.4,
+   "game_threads": 45,
+   "cpu_mhz": {
+    "policy0": 1036,
+    "policy2": 921,
+    "policy5": 729,
+    "policy7": 883
+   },
+   "gpu_mhz_now": 396,
+   "gpu_mhz_avg": 396,
+   "gpu_pct_time_at_max": 0.0
+  },
+  {
+   "t": 185.2,
+   "sys_cpu_pct": 42.8,
+   "core_pct": [
+    63.2,
+    58.2,
+    58.2,
+    42.2,
+    46.6,
+    28.2,
+    28.7,
+    18.2
+   ],
+   "game_cpu_pct_of_one_core": 31.0,
+   "game_threads": 45,
+   "cpu_mhz": {
+    "policy0": 883,
+    "policy2": 400,
+    "policy5": 400,
+    "policy7": 883
+   },
+   "gpu_mhz_now": 396,
+   "gpu_mhz_avg": 396,
+   "gpu_pct_time_at_max": 0.0
+  },
+  {
+   "t": 190.2,
+   "sys_cpu_pct": 38.6,
+   "core_pct": [
+    63.1,
+    56.8,
+    40.4,
+    41.4,
+    41.3,
+    23.3,
+    27.1,
+    16.6
+   ],
+   "game_cpu_pct_of_one_core": 29.9,
+   "game_threads": 45,
+   "cpu_mhz": {
+    "policy0": 883,
+    "policy2": 921,
+    "policy5": 533,
+    "policy7": 533
+   },
+   "gpu_mhz_now": 448,
+   "gpu_mhz_avg": 416,
+   "gpu_pct_time_at_max": 0.0
+  },
+  {
+   "t": 195.3,
+   "sys_cpu_pct": 34.9,
+   "core_pct": [
+    57.7,
+    51.8,
+    34.7,
+    35.0,
+    36.3,
+    24.0,
+    26.5,
+    14.7
+   ],
+   "game_cpu_pct_of_one_core": 29.5,
+   "game_threads": 45,
+   "cpu_mhz": {
+    "policy0": 1036,
+    "policy2": 1785,
+    "policy5": 533,
+    "policy7": 883
+   },
+   "gpu_mhz_now": 448,
+   "gpu_mhz_avg": 448,
+   "gpu_pct_time_at_max": 0.0
+  },
+  {
+   "t": 200.3,
+   "sys_cpu_pct": 35.3,
+   "core_pct": [
+    58.9,
+    53.9,
+    34.3,
+    35.5,
+    37.3,
+    24.4,
+    26.1,
+    12.1
+   ],
+   "game_cpu_pct_of_one_core": 26.8,
+   "game_threads": 45,
+   "cpu_mhz": {
+    "policy0": 1036,
+    "policy2": 533,
+    "policy5": 400,
+    "policy7": 883
+   },
+   "gpu_mhz_now": 396,
+   "gpu_mhz_avg": 427,
+   "gpu_pct_time_at_max": 0.0
+  },
+  {
+   "t": 205.3,
+   "sys_cpu_pct": 38.1,
+   "core_pct": [
+    62.3,
+    55.8,
+    38.4,
+    39.7,
+    40.8,
+    23.7,
+    31.0,
+    13.6
+   ],
+   "game_cpu_pct_of_one_core": 28.4,
+   "game_threads": 45,
+   "cpu_mhz": {
+    "policy0": 883,
+    "policy2": 400,
+    "policy5": 400,
+    "policy7": 883
+   },
+   "gpu_mhz_now": 396,
+   "gpu_mhz_avg": 396,
+   "gpu_pct_time_at_max": 0.0
+  },
+  {
+   "t": 210.3,
+   "sys_cpu_pct": 40.3,
+   "core_pct": [
+    64.8,
+    62.4,
+    41.1,
+    42.9,
+    44.5,
+    25.2,
+    27.8,
+    14.7
+   ],
+   "game_cpu_pct_of_one_core": 29.0,
+   "game_threads": 45,
+   "cpu_mhz": {
+    "policy0": 460,
+    "policy2": 1785,
+    "policy5": 400,
+    "policy7": 1593
+   },
+   "gpu_mhz_now": 396,
+   "gpu_mhz_avg": 396,
+   "gpu_pct_time_at_max": 0.0
+  },
+  {
+   "t": 215.3,
+   "sys_cpu_pct": 41.3,
+   "core_pct": [
+    65.1,
+    61.4,
+    41.8,
+    42.9,
+    46.3,
+    29.4,
+    30.1,
+    15.2
+   ],
+   "game_cpu_pct_of_one_core": 30.1,
+   "game_threads": 45,
+   "cpu_mhz": {
+    "policy0": 883,
+    "policy2": 652,
+    "policy5": 400,
+    "policy7": 883
+   },
+   "gpu_mhz_now": 396,
+   "gpu_mhz_avg": 396,
+   "gpu_pct_time_at_max": 0.0
+  },
+  {
+   "t": 220.3,
+   "sys_cpu_pct": 41.2,
+   "core_pct": [
+    67.5,
+    63.5,
+    44.8,
+    44.3,
+    45.1,
+    24.4,
+    25.6,
+    15.4
+   ],
+   "game_cpu_pct_of_one_core": 29.9,
+   "game_threads": 45,
+   "cpu_mhz": {
+    "policy0": 422,
+    "policy2": 1401,
+    "policy5": 400,
+    "policy7": 533
+   },
+   "gpu_mhz_now": 396,
+   "gpu_mhz_avg": 396,
+   "gpu_pct_time_at_max": 0.0
+  },
+  {
+   "t": 225.3,
+   "sys_cpu_pct": 40.6,
+   "core_pct": [
+    67.2,
+    61.5,
+    41.8,
+    43.5,
+    45.2,
+    24.3,
+    26.8,
+    16.6
+   ],
+   "game_cpu_pct_of_one_core": 30.7,
+   "game_threads": 45,
+   "cpu_mhz": {
+    "policy0": 460,
+    "policy2": 400,
+    "policy5": 400,
+    "policy7": 533
+   },
+   "gpu_mhz_now": 396,
+   "gpu_mhz_avg": 396,
+   "gpu_pct_time_at_max": 0.0
+  },
+  {
+   "t": 230.3,
+   "sys_cpu_pct": 40.2,
+   "core_pct": [
+    67.9,
+    63.0,
+    40.3,
+    42.8,
+    45.0,
+    22.8,
+    25.7,
+    16.1
+   ],
+   "game_cpu_pct_of_one_core": 31.1,
+   "game_threads": 45,
+   "cpu_mhz": {
+    "policy0": 422,
+    "policy2": 400,
+    "policy5": 533,
+    "policy7": 533
+   },
+   "gpu_mhz_now": 396,
+   "gpu_mhz_avg": 396,
+   "gpu_pct_time_at_max": 0.0
+  },
+  {
+   "t": 235.3,
+   "sys_cpu_pct": 39.5,
+   "core_pct": [
+    66.7,
+    62.6,
+    42.3,
+    41.4,
+    44.4,
+    20.3,
+    23.8,
+    16.3
+   ],
+   "game_cpu_pct_of_one_core": 30.9,
+   "game_threads": 45,
+   "cpu_mhz": {
+    "policy0": 533,
+    "policy2": 921,
+    "policy5": 400,
+    "policy7": 883
+   },
+   "gpu_mhz_now": 396,
+   "gpu_mhz_avg": 396,
+   "gpu_pct_time_at_max": 0.0
+  },
+  {
+   "t": 240.4,
+   "sys_cpu_pct": 40.1,
+   "core_pct": [
+    68.6,
+    61.8,
+    40.5,
+    44.7,
+    43.3,
+    23.1,
+    24.5,
+    16.0
+   ],
+   "game_cpu_pct_of_one_core": 29.7,
+   "game_threads": 45,
+   "cpu_mhz": {
+    "policy0": 883,
+    "policy2": 1267,
+    "policy5": 400,
+    "policy7": 883
+   },
+   "gpu_mhz_now": 396,
+   "gpu_mhz_avg": 396,
+   "gpu_pct_time_at_max": 0.0
+  },
+  {
+   "t": 245.4,
+   "sys_cpu_pct": 41.1,
+   "core_pct": [
+    67.2,
+    58.9,
+    43.8,
+    49.9,
+    42.9,
+    24.1,
+    27.0,
+    15.9
+   ],
+   "game_cpu_pct_of_one_core": 31.7,
+   "game_threads": 45,
+   "cpu_mhz": {
+    "policy0": 1036,
+    "policy2": 652,
+    "policy5": 400,
+    "policy7": 533
+   },
+   "gpu_mhz_now": 396,
+   "gpu_mhz_avg": 396,
+   "gpu_pct_time_at_max": 0.0
+  },
+  {
+   "t": 250.4,
+   "sys_cpu_pct": 40.2,
+   "core_pct": [
+    65.0,
+    60.0,
+    42.1,
+    45.1,
+    43.2,
+    24.9,
+    26.7,
+    16.2
+   ],
+   "game_cpu_pct_of_one_core": 31.0,
+   "game_threads": 45,
+   "cpu_mhz": {
+    "policy0": 1190,
+    "policy2": 729,
+    "policy5": 400,
+    "policy7": 533
+   },
+   "gpu_mhz_now": 396,
+   "gpu_mhz_avg": 396,
+   "gpu_pct_time_at_max": 0.0
+  },
+  {
+   "t": 255.4,
+   "sys_cpu_pct": 39.6,
+   "core_pct": [
+    64.4,
+    58.3,
+    42.4,
+    41.3,
+    42.2,
+    24.2,
+    28.1,
+    16.6
+   ],
+   "game_cpu_pct_of_one_core": 31.8,
+   "game_threads": 45,
+   "cpu_mhz": {
+    "policy0": 422,
+    "policy2": 921,
+    "policy5": 400,
+    "policy7": 533
+   },
+   "gpu_mhz_now": 396,
+   "gpu_mhz_avg": 396,
+   "gpu_pct_time_at_max": 0.0
+  },
+  {
+   "t": 260.4,
+   "sys_cpu_pct": 39.6,
+   "core_pct": [
+    65.8,
+    60.4,
+    42.0,
+    41.4,
+    42.5,
+    23.0,
+    25.4,
+    16.8
+   ],
+   "game_cpu_pct_of_one_core": 30.4,
+   "game_threads": 45,
+   "cpu_mhz": {
+    "policy0": 883,
+    "policy2": 921,
+    "policy5": 400,
+    "policy7": 1152
+   },
+   "gpu_mhz_now": 396,
+   "gpu_mhz_avg": 396,
+   "gpu_pct_time_at_max": 0.0
+  },
+  {
+   "t": 265.4,
+   "sys_cpu_pct": 40.5,
+   "core_pct": [
+    65.4,
+    60.0,
+    43.8,
+    42.9,
+    43.5,
+    24.8,
+    28.1,
+    16.7
+   ],
+   "game_cpu_pct_of_one_core": 30.3,
+   "game_threads": 45,
+   "cpu_mhz": {
+    "policy0": 422,
+    "policy2": 729,
+    "policy5": 400,
+    "policy7": 533
+   },
+   "gpu_mhz_now": 396,
+   "gpu_mhz_avg": 396,
+   "gpu_pct_time_at_max": 0.0
+  },
+  {
+   "t": 270.4,
+   "sys_cpu_pct": 36.8,
+   "core_pct": [
+    60.5,
+    56.2,
+    38.8,
+    37.3,
+    39.3,
+    24.5,
+    23.2,
+    15.3
+   ],
+   "game_cpu_pct_of_one_core": 28.9,
+   "game_threads": 45,
+   "cpu_mhz": {
+    "policy0": 1036,
+    "policy2": 400,
+    "policy5": 400,
+    "policy7": 800
+   },
+   "gpu_mhz_now": 448,
+   "gpu_mhz_avg": 429,
+   "gpu_pct_time_at_max": 0.0
+  },
+  {
+   "t": 275.4,
+   "sys_cpu_pct": 35.2,
+   "core_pct": [
+    58.2,
+    53.8,
+    33.0,
+    35.8,
+    34.7,
+    25.6,
+    27.3,
+    14.2
+   ],
+   "game_cpu_pct_of_one_core": 29.3,
+   "game_threads": 45,
+   "cpu_mhz": {
+    "policy0": 533,
+    "policy2": 921,
+    "policy5": 400,
+    "policy7": 883
+   },
+   "gpu_mhz_now": 448,
+   "gpu_mhz_avg": 448,
+   "gpu_pct_time_at_max": 0.0
+  },
+  {
+   "t": 280.4,
+   "sys_cpu_pct": 36.1,
+   "core_pct": [
+    60.6,
+    56.0,
+    35.8,
+    37.6,
+    35.9,
+    24.9,
+    25.8,
+    13.0
+   ],
+   "game_cpu_pct_of_one_core": 26.6,
+   "game_threads": 45,
+   "cpu_mhz": {
+    "policy0": 883,
+    "policy2": 400,
+    "policy5": 400,
+    "policy7": 533
+   },
+   "gpu_mhz_now": 396,
+   "gpu_mhz_avg": 401,
+   "gpu_pct_time_at_max": 0.0
+  },
+  {
+   "t": 285.4,
+   "sys_cpu_pct": 40.8,
+   "core_pct": [
+    64.3,
+    60.5,
+    44.2,
+    43.5,
+    44.0,
+    26.2,
+    31.0,
+    13.6
+   ],
+   "game_cpu_pct_of_one_core": 30.0,
+   "game_threads": 45,
+   "cpu_mhz": {
+    "policy0": 1036,
+    "policy2": 921,
+    "policy5": 400,
+    "policy7": 533
+   },
+   "gpu_mhz_now": 396,
+   "gpu_mhz_avg": 396,
+   "gpu_pct_time_at_max": 0.0
+  },
+  {
+   "t": 290.4,
+   "sys_cpu_pct": 40.3,
+   "core_pct": [
+    65.2,
+    61.3,
+    43.5,
+    41.1,
+    43.5,
+    25.3,
+    28.7,
+    14.9
+   ],
+   "game_cpu_pct_of_one_core": 29.0,
+   "game_threads": 45,
+   "cpu_mhz": {
+    "policy0": 729,
+    "policy2": 729,
+    "policy5": 400,
+    "policy7": 883
+   },
+   "gpu_mhz_now": 396,
+   "gpu_mhz_avg": 396,
+   "gpu_pct_time_at_max": 0.0
+  },
+  {
+   "t": 295.4,
+   "sys_cpu_pct": 39.0,
+   "core_pct": [
+    65.6,
+    62.6,
+    40.0,
+    42.5,
+    41.9,
+    24.0,
+    21.0,
+    15.8
+   ],
+   "game_cpu_pct_of_one_core": 30.5,
+   "game_threads": 45,
+   "cpu_mhz": {
+    "policy0": 1190,
+    "policy2": 1075,
+    "policy5": 400,
+    "policy7": 533
+   },
+   "gpu_mhz_now": 396,
+   "gpu_mhz_avg": 396,
+   "gpu_pct_time_at_max": 0.0
+  },
+  {
+   "t": 300.5,
+   "sys_cpu_pct": 42.2,
+   "core_pct": [
+    66.7,
+    61.4,
+    46.4,
+    45.7,
+    47.2,
+    27.2,
+    28.6,
+    15.4
+   ],
+   "game_cpu_pct_of_one_core": 31.3,
+   "game_threads": 45,
+   "cpu_mhz": {
+    "policy0": 1036,
+    "policy2": 400,
+    "policy5": 400,
+    "policy7": 533
+   },
+   "gpu_mhz_now": 396,
+   "gpu_mhz_avg": 396,
+   "gpu_pct_time_at_max": 0.0
+  }
+ ],
+ "memory": [
+  {
+   "t": 0.0,
+   "pss_kb": 237304,
+   "rss_kb": 373692,
+   "native_heap_kb": 32075,
+   "graphics_kb": 136916,
+   "gl_mtrack_kb": 70188,
+   "egl_mtrack_kb": 66728,
+   "gfx_dev_kb": null
+  },
+  {
+   "t": 20.0,
+   "pss_kb": 266617,
+   "rss_kb": 403764,
+   "native_heap_kb": 48390,
+   "graphics_kb": 137668,
+   "gl_mtrack_kb": 70940,
+   "egl_mtrack_kb": 66728,
+   "gfx_dev_kb": null
+  },
+  {
+   "t": 40.0,
+   "pss_kb": 266225,
+   "rss_kb": 403404,
+   "native_heap_kb": 49570,
+   "graphics_kb": 137708,
+   "gl_mtrack_kb": 70980,
+   "egl_mtrack_kb": 66728,
+   "gfx_dev_kb": null
+  },
+  {
+   "t": 60.1,
+   "pss_kb": 264479,
+   "rss_kb": 401768,
+   "native_heap_kb": 50558,
+   "graphics_kb": 137720,
+   "gl_mtrack_kb": 70992,
+   "egl_mtrack_kb": 66728,
+   "gfx_dev_kb": null
+  },
+  {
+   "t": 80.1,
+   "pss_kb": 266465,
+   "rss_kb": 403688,
+   "native_heap_kb": 51642,
+   "graphics_kb": 137720,
+   "gl_mtrack_kb": 70992,
+   "egl_mtrack_kb": 66728,
+   "gfx_dev_kb": null
+  },
+  {
+   "t": 100.2,
+   "pss_kb": 265893,
+   "rss_kb": 403116,
+   "native_heap_kb": 51610,
+   "graphics_kb": 137724,
+   "gl_mtrack_kb": 70996,
+   "egl_mtrack_kb": 66728,
+   "gfx_dev_kb": null
+  },
+  {
+   "t": 120.2,
+   "pss_kb": 264159,
+   "rss_kb": 401692,
+   "native_heap_kb": 50938,
+   "graphics_kb": 137724,
+   "gl_mtrack_kb": 70996,
+   "egl_mtrack_kb": 66728,
+   "gfx_dev_kb": null
+  },
+  {
+   "t": 140.2,
+   "pss_kb": 269957,
+   "rss_kb": 407184,
+   "native_heap_kb": 54106,
+   "graphics_kb": 137720,
+   "gl_mtrack_kb": 70992,
+   "egl_mtrack_kb": 66728,
+   "gfx_dev_kb": null
+  },
+  {
+   "t": 160.2,
+   "pss_kb": 265993,
+   "rss_kb": 403224,
+   "native_heap_kb": 52090,
+   "graphics_kb": 137724,
+   "gl_mtrack_kb": 70996,
+   "egl_mtrack_kb": 66728,
+   "gfx_dev_kb": null
+  },
+  {
+   "t": 180.2,
+   "pss_kb": 265179,
+   "rss_kb": 402704,
+   "native_heap_kb": 52114,
+   "graphics_kb": 137716,
+   "gl_mtrack_kb": 70988,
+   "egl_mtrack_kb": 66728,
+   "gfx_dev_kb": null
+  },
+  {
+   "t": 200.3,
+   "pss_kb": 267955,
+   "rss_kb": 405188,
+   "native_heap_kb": 53662,
+   "graphics_kb": 137728,
+   "gl_mtrack_kb": 71000,
+   "egl_mtrack_kb": 66728,
+   "gfx_dev_kb": null
+  },
+  {
+   "t": 220.3,
+   "pss_kb": 271851,
+   "rss_kb": 409084,
+   "native_heap_kb": 55418,
+   "graphics_kb": 137708,
+   "gl_mtrack_kb": 70980,
+   "egl_mtrack_kb": 66728,
+   "gfx_dev_kb": null
+  },
+  {
+   "t": 240.4,
+   "pss_kb": 266035,
+   "rss_kb": 403268,
+   "native_heap_kb": 52550,
+   "graphics_kb": 137716,
+   "gl_mtrack_kb": 70988,
+   "egl_mtrack_kb": 66728,
+   "gfx_dev_kb": null
+  },
+  {
+   "t": 260.4,
+   "pss_kb": 269611,
+   "rss_kb": 406844,
+   "native_heap_kb": 54586,
+   "graphics_kb": 137704,
+   "gl_mtrack_kb": 70976,
+   "egl_mtrack_kb": 66728,
+   "gfx_dev_kb": null
+  },
+  {
+   "t": 280.4,
+   "pss_kb": 264671,
+   "rss_kb": 401908,
+   "native_heap_kb": 51906,
+   "graphics_kb": 137720,
+   "gl_mtrack_kb": 70992,
+   "egl_mtrack_kb": 66728,
+   "gfx_dev_kb": null
+  },
+  {
+   "t": 300.5,
+   "pss_kb": 270031,
+   "rss_kb": 407272,
+   "native_heap_kb": 55066,
+   "graphics_kb": 137500,
+   "gl_mtrack_kb": 70772,
+   "egl_mtrack_kb": 66728,
+   "gfx_dev_kb": null
+  }
+ ],
+ "threads": [
+  {
+   "t": 30.0,
+   "top": [
+    "GLThread 1046 21%",
+    ".ramentime.game 10%",
+    "ramen-cues 3%",
+    "vkmem_free 0%",
+    "vk_tlsem4_bg 0%",
+    "vk_tlsem4_bg 0%"
+   ]
+  },
+  {
+   "t": 90.1,
+   "top": [
+    ".ramentime.game 17%",
+    "GLThread 1046 13%",
+    "binder:15684_3 7%",
+    "RenderThread 3%",
+    "vkmem_free 0%",
+    "vk_tlsem4_bg 0%"
+   ]
+  },
+  {
+   "t": 150.2,
+   "top": [
+    "GLThread 1046 20%",
+    ".ramentime.game 20%",
+    "binder:15684_4 3%",
+    "Free grall(dwt) 3%",
+    "vkmem_free 0%",
+    "vk_tlsem4_bg 0%"
+   ]
+  },
+  {
+   "t": 210.3,
+   "top": [
+    "ReferenceQueueD 18%",
+    "GLThread 1046 11%",
+    ".ramentime.game 11%",
+    "HeapTaskDaemon 7%",
+    "RenderThread 4%",
+    "RenderThread 4%"
+   ]
+  },
+  {
+   "t": 270.4,
+   "top": [
+    "GLThread 1046 13%",
+    "TQM free m(dwt) 7%",
+    ".ramentime.game 7%",
+    "ramen-cues 3%",
+    "binder:15684_1 3%",
+    "android.bg 3%"
+   ]
+  }
+ ],
+ "sampler_errors": 0,
+ "timestats": {
+  "layer": "c635917 SurfaceView[com.ramentime.game/com.ramentime.game.controllers.GameActivity](BLAST)",
+  "totalFrames": "18093",
+  "droppedFrames": "0",
+  "jankyFrames": "0",
+  "lateAcquireFrames": "0",
+  "averageFPS": "62.497",
+  "present2present_hist_ms": null
+ },
+ "ramenperf_windows": [
+  [
+   60.2,
+   16.678,
+   17.513,
+   18.804,
+   28.551,
+   8.555,
+   9.579,
+   10.435
+  ],
+  [
+   59.99,
+   16.676,
+   17.282,
+   18.135,
+   24.416,
+   6.496,
+   8.369,
+   9.925
+  ],
+  [
+   59.99,
+   16.665,
+   17.314,
+   18.28,
+   19.369,
+   5.614,
+   7.66,
+   8.931
+  ],
+  [
+   59.99,
+   16.669,
+   17.39,
+   17.768,
+   19.005,
+   5.644,
+   7.628,
+   8.767
+  ],
+  [
+   59.89,
+   16.728,
+   23.288,
+   24.845,
+   34.807,
+   15.991,
+   17.2,
+   18.247
+  ],
+  [
+   59.99,
+   16.664,
+   17.621,
+   18.225,
+   19.57,
+   0.94,
+   2.385,
+   4.224
+  ],
+  [
+   59.98,
+   16.672,
+   17.342,
+   18.209,
+   19.384,
+   1.428,
+   2.706,
+   4.35
+  ],
+  [
+   59.98,
+   16.672,
+   17.268,
+   18.055,
+   24.322,
+   1.455,
+   2.848,
+   4.22
+  ],
+  [
+   59.99,
+   16.69,
+   17.182,
+   17.774,
+   25.239,
+   1.409,
+   2.987,
+   4.422
+  ],
+  [
+   59.99,
+   16.649,
+   17.2,
+   17.914,
+   18.597,
+   1.439,
+   2.816,
+   4.072
+  ],
+  [
+   59.99,
+   16.67,
+   17.275,
+   18.021,
+   21.213,
+   1.431,
+   3.022,
+   4.217
+  ],
+  [
+   59.99,
+   16.659,
+   17.344,
+   17.823,
+   19.277,
+   1.426,
+   3.052,
+   3.943
+  ],
+  [
+   59.98,
+   16.644,
+   17.396,
+   18.067,
+   19.392,
+   1.264,
+   2.598,
+   4.019
+  ],
+  [
+   59.99,
+   16.655,
+   17.522,
+   18.061,
+   18.947,
+   0.886,
+   2.8,
+   3.853
+  ],
+  [
+   59.99,
+   16.656,
+   17.317,
+   17.498,
+   18.435,
+   1.413,
+   2.979,
+   4.081
+  ],
+  [
+   59.99,
+   16.68,
+   17.263,
+   17.671,
+   19.38,
+   1.446,
+   3.06,
+   4.233
+  ],
+  [
+   59.99,
+   16.672,
+   17.201,
+   17.874,
+   19.961,
+   1.443,
+   3.038,
+   4.04
+  ],
+  [
+   59.99,
+   16.659,
+   17.241,
+   17.689,
+   18.971,
+   1.467,
+   2.617,
+   4.028
+  ],
+  [
+   59.99,
+   16.661,
+   17.259,
+   18.239,
+   24.493,
+   1.455,
+   2.233,
+   3.712
+  ],
+  [
+   59.98,
+   16.676,
+   17.4,
+   18.02,
+   18.688,
+   1.468,
+   2.961,
+   4.41
+  ],
+  [
+   59.99,
+   16.654,
+   17.629,
+   18.254,
+   18.719,
+   1.023,
+   2.436,
+   3.933
+  ],
+  [
+   59.99,
+   16.657,
+   17.457,
+   18.206,
+   21.242,
+   1.044,
+   2.775,
+   4.175
+  ],
+  [
+   59.98,
+   16.688,
+   17.395,
+   18.097,
+   18.936,
+   1.359,
+   3.145,
+   4.31
+  ],
+  [
+   59.99,
+   16.665,
+   17.245,
+   17.714,
+   18.584,
+   1.387,
+   2.491,
+   4.063
+  ],
+  [
+   59.99,
+   16.655,
+   17.216,
+   17.833,
+   19.675,
+   1.436,
+   2.271,
+   4.143
+  ],
+  [
+   59.99,
+   16.657,
+   17.266,
+   17.853,
+   18.903,
+   1.457,
+   3.186,
+   4.079
+  ],
+  [
+   59.99,
+   16.652,
+   17.222,
+   18.058,
+   19.004,
+   1.436,
+   3.066,
+   4.565
+  ],
+  [
+   59.99,
+   16.656,
+   17.277,
+   17.828,
+   18.707,
+   1.449,
+   2.888,
+   4.015
+  ],
+  [
+   59.98,
+   16.662,
+   17.581,
+   18.273,
+   23.614,
+   0.947,
+   2.563,
+   4.215
+  ],
+  [
+   59.98,
+   16.682,
+   17.407,
+   17.998,
+   18.136,
+   1.24,
+   2.667,
+   3.886
+  ]
+ ],
+ "backend_log": [
+  "12-09 01:56:53.146 I/RamenGfx(15684): Render backend: OpenGL ES (fallback)",
+  "12-09 01:56:53.190 I/RamenTime(15684): Renderer: PowerVR D-Series DXT-48-1536"
+ ]
+}

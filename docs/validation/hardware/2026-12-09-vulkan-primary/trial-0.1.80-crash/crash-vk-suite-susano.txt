@@ -1,0 +1,75 @@
+﻿Native crash, 0.1.80-vulkan-49a8518, Boss Suite Susano fight start under Vulkan (2026-12-09 01:47).
+Symbolized (unstripped libramentime.so, BuildId bcd7f18c...):
+  #00 ramen::VertexStream::upload            stream.h:116
+  #01 ramen::GpuBoxes::flushPending          boxes.h:204
+  #02 ramen::GpuBoxes::cullIntake            boxes.h:230
+  #03 ramen::GpuBoxes::add / addBatch        boxes.h:286/290
+  #04 drawRegionalFight() ring lambda        native.cpp:2597
+  #05 drawRegionalFight()                    native.cpp:2692
+      Java_..._GameActivity_frame            native.cpp:2859
+Fixed in 6466354 (ring fast paths take the GLES instanced path only when Vulkan is not active).
+
+---- dropbox data_app_native_crash (excerpt) ----
+Build fingerprint: 'google/mustang/mustang:17/CP4A.261105.040.A1/16581829:user/release-keys'
+Kernel Release: '6.12.81-android16-6-g4a1a020d156e-ab16388316-4k'
+Revision: 'MP1.0'
+ABI: 'arm64'
+Timestamp: 2026-12-09 01:47:20.796348928-0500
+Process uptime: 16s
+Executable: /system/bin/app_process64
+Cmdline: com.ramentime.game
+pid: 9349, ppid: 925, tid: 9512, name: RamenRender  >>> com.ramentime.game <<<
+uid: 10653
+tagged_addr_ctrl: 000000000007fff1 (PR_TAGGED_ADDR_ENABLE, mask 0xfffe)
+pac_enabled_keys: 000000000000000f (PR_PAC_APIAKEY, PR_PAC_APIBKEY, PR_PAC_APDAKEY, PR_PAC_APDBKEY)
+esr: 0000000092000006 (Data Abort Exception 0x24)
+signal 11 (SIGSEGV), code 1 (SEGV_MAPERR), fault addr 0x0000000000024058 (read)
+
+    x0  0000000000000000  x1  00000070fd1943c0  x2  0000000000004800  x3  00000071557f1080
+    x4  00000071557f10f8  x5  0000000000000004  x6  000000000001a01a  x7  0000024e0000026c
+    x8  0000000000020000  x9  0000000000000000  x10 0000000000000000  x11 000000003f800054
+    x12 00000071557f10d4  x13 0000000000000200  x14 00000e66761bed31  x15 000000001a0aaaab
+    x16 00000070fd0fd130  x17 000000745c13e340  x18 00000070eab4c000  x19 0000000000000000
+    x20 0000000000004800  x21 0000000000009090  x22 00000070fd198bc0  x23 00000071557f09f0
+    x24 0000000000000000  x25 00000070fd19d000  x26 00000070fd1943c0  x27 0000000000009000
+    x28 0000000000000024  x29 00000071557f0980
+    lr  00000070fcf1a580  sp  00000071557f0980  pc  00000070fcf12f34  pst 0000000080001000
+    esr 0000000092000006  vg  0000000000000002
+
+31 total frames
+backtrace:
+      #00 pc 0000000002efdf34  /data/app/~~x-HvhYqqVGFQXC_TQWXmNA==/com.ramentime.game-_k1P41ByV6FCPZ9Vg8XejA==/lib/arm64/libramentime.so (BuildId: bcd7f18cf50d742732b2666d4f35de81be4a11ad)
+      #01 pc 0000000002f0557c  /data/app/~~x-HvhYqqVGFQXC_TQWXmNA==/com.ramentime.game-_k1P41ByV6FCPZ9Vg8XejA==/lib/arm64/libramentime.so (BuildId: bcd7f18cf50d742732b2666d4f35de81be4a11ad)
+      #02 pc 0000000002f04ac8  /data/app/~~x-HvhYqqVGFQXC_TQWXmNA==/com.ramentime.game-_k1P41ByV6FCPZ9Vg8XejA==/lib/arm64/libramentime.so (BuildId: bcd7f18cf50d742732b2666d4f35de81be4a11ad)
+      #03 pc 0000000002e4b40c  /data/app/~~x-HvhYqqVGFQXC_TQWXmNA==/com.ramentime.game-_k1P41ByV6FCPZ9Vg8XejA==/lib/arm64/libramentime.so (BuildId: bcd7f18cf50d742732b2666d4f35de81be4a11ad)
+      #04 pc 0000000002e411c8  /data/app/~~x-HvhYqqVGFQXC_TQWXmNA==/com.ramentime.game-_k1P41ByV6FCPZ9Vg8XejA==/lib/arm64/libramentime.so (BuildId: bcd7f18cf50d742732b2666d4f35de81be4a11ad)
+      #05 pc 0000000002e4f72c  /data/app/~~x-HvhYqqVGFQXC_TQWXmNA==/com.ramentime.game-_k1P41ByV6FCPZ9Vg8XejA==/lib/arm64/libramentime.so (Java_com_ramentime_game_controllers_GameActivity_frame+8332) (BuildId: bcd7f18cf50d742732b2666d4f35de81be4a11ad)
+      #06 pc 000000000034b8e0  /apex/com.android.art/lib64/libart.so (art_quick_generic_jni_trampoline+144) (BuildId: 042395bbbb6b2cecea804875ff2fec49)
+      #07 pc 0000000000632f7c  [anon_shmem:dalvik-jit-code-cache] (offset 0x2000000) (com.ramentime.game.controllers.GameActivity.drawFrame+3164)
+      #08 pc 00000000003342f4  /apex/com.android.art/lib64/libart.so (art_quick_invoke_stub+612) (BuildId: 042395bbbb6b2cecea804875ff2fec49)
+      #09 pc 0000000000696204  /apex/com.android.art/lib64/libart.so (bool art::interpreter::DoCall<false>(art::ArtMethod*, art::Thread*, art::ShadowFrame&, art::Instruction const*, unsigned short, bool, art::JValue*)+2000) (BuildId: 042395bbbb6b2cecea804875ff2fec49)
+      #10 pc 000000000073ef0c  /apex/com.android.art/lib64/libart.so (void art::interpreter::ExecuteSwitchImplCpp<false>(art::interpreter::SwitchImplContext*)+544) (BuildId: 042395bbbb6b2cecea804875ff2fec49)
+      #11 pc 000000000041e988  /apex/com.android.art/lib64/libart.so (ExecuteSwitchImplAsm+8) (BuildId: 042395bbbb6b2cecea804875ff2fec49)
+      #12 pc 000000000002d980  /data/app/~~x-HvhYqqVGFQXC_TQWXmNA==/com.ramentime.game-_k1P41ByV6FCPZ9Vg8XejA==/base.apk (offset 0x9cc000) (com.ramentime.game.controllers.GameActivity.$r8$lambda$pLiJdtb_goYhNTe2-3HHG-5KU0o+0)
+      #13 pc 0000000000696550  /apex/com.android.art/lib64/libart.so (bool art::interpreter::DoCall<false>(art::ArtMethod*, art::Thread*, art::ShadowFrame&, art::Instruction const*, unsigned short, bool, art::JValue*)+2844) (BuildId: 042395bbbb6b2cecea804875ff2fec49)
+      #14 pc 000000000073efa8  /apex/com.android.art/lib64/libart.so (void art::interpreter::ExecuteSwitchImplCpp<false>(art::interpreter::SwitchImplContext*)+700) (BuildId: 042395bbbb6b2cecea804875ff2fec49)
+      #15 pc 000000000041e988  /apex/com.android.art/lib64/libart.so (ExecuteSwitchImplAsm+8) (BuildId: 042395bbbb6b2cecea804875ff2fec49)
+      #16 pc 00000000000289e4  /data/app/~~x-HvhYqqVGFQXC_TQWXmNA==/com.ramentime.game-_k1P41ByV6FCPZ9Vg8XejA==/base.apk (offset 0x9cc000) (com.ramentime.game.controllers.GameActivity$$ExternalSyntheticLambda89.run+0)
+      #17 pc 000000000041dcb0  /apex/com.android.art/lib64/libart.so (artQuickToInterpreterBridge+1260) (BuildId: 042395bbbb6b2cecea804875ff2fec49)
+      #18 pc 000000000034ba18  /apex/com.android.art/lib64/libart.so (art_quick_to_interpreter_bridge+88) (BuildId: 042395bbbb6b2cecea804875ff2fec49)
+      #19 pc 000000000032bc70  [anon_shmem:dalvik-jit-code-cache] (offset 0x2000000) (android.os.Handler.handleCallback+128)
+      #20 pc 0000000000064f64  [anon_shmem:dalvik-jit-code-cache] (offset 0x2000000) (android.os.Handler.dispatchMessageImpl+132)
+      #21 pc 0000000000064e28  [anon_shmem:dalvik-jit-code-cache] (offset 0x2000000) (android.os.Handler.dispatchMessage+120)
+      #22 pc 0000000000060cf4  [anon_shmem:dalvik-jit-code-cache] (offset 0x2000000) (android.os.Looper.loopOnce+1652)
+      #23 pc 000000000005f6e8  [anon_shmem:dalvik-jit-code-cache] (offset 0x2000000) (android.os.Looper.loop+296)
+      #24 pc 00000000003284e8  [anon_shmem:dalvik-jit-code-cache] (offset 0x2000000) (android.os.HandlerThread.run+312)
+      #25 pc 00000000003342f4  /apex/com.android.art/lib64/libart.so (art_quick_invoke_stub+612) (BuildId: 042395bbbb6b2cecea804875ff2fec49)
+      #26 pc 00000000002a4308  /apex/com.android.art/lib64/libart.so (art::ArtMethod::Invoke(art::Thread*, unsigned int*, unsigned int, art::JValue*, char const*)+232) (BuildId: 042395bbbb6b2cecea804875ff2fec49)
+      #27 pc 000000000051d3ac  /apex/com.android.art/lib64/libart.so (art::Thread::CreateCallback(void*)+1392) (BuildId: 042395bbbb6b2cecea804875ff2fec49)
+      #28 pc 000000000051ce28  /apex/com.android.art/lib64/libart.so (art::Thread::CreateCallbackWithUffdGc(void*)+12) (BuildId: 042395bbbb6b2cecea804875ff2fec49)
+      #29 pc 000000000008f2e4  /apex/com.android.runtime/lib64/bionic/libc.so (__pthread_start(void*) (.__uniq.67847048707805468364044055584648682506)+180) (BuildId: fb50782ad56c225df7c4fe55ec35b005)
+      #30 pc 000000000007ebd4  /apex/com.android.runtime/lib64/bionic/libc.so (__start_thread+68) (BuildId: fb50782ad56c225df7c4fe55ec35b005)
+
+Note: To display stack pointer information, use the pbtombstone tool:
+        pbtombstone --display-sp tombstone_XX.pb
+
