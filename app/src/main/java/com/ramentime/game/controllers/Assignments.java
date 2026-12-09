@@ -13,6 +13,15 @@ public final class Assignments {
   for(int i=0;i<LIMIT;i++) if(identities[i]==null) { identities[i]=identity; devices[i]=device; return i; }
   return -1;
  }
+ /** The reserved-disconnected slot holding this identity, or -1. The
+  * join path names it when an ambiguous twin takes a fresh slot, so
+  * the still-reserved slot is stated instead of silently bypassed.
+  * Fail-closed policy unchanged: naming never reclaims. */
+ public int reservedSlotFor(String identity) {
+  if(identity==null) return -1;
+  for(int i=0;i<LIMIT;i++) if(devices[i]<0 && identity.equals(identities[i])) return i;
+  return -1;
+ }
  public boolean reclaim(int player,int device,String identity) {
   if(player<0 || player>=LIMIT || devices[player]>=0 || slot(device)>=0 || !identity.equals(identities[player])) return false;
   devices[player]=device; return true;

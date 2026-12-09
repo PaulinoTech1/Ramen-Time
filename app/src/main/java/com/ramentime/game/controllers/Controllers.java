@@ -22,7 +22,7 @@ public final class Controllers implements InputManager.InputDeviceListener {
  public float deadZone=.2f;
  public int reclaim=-1;
  public String binding=null;
- public String notice="Press X (Android BUTTON_A default) to join. Mapping is unverified.";
+ public String notice="Press Confirm on a controller to join.";
  private final InputManager input;
  private final Runnable changed;
  private final SharedPreferences prefs;
@@ -52,6 +52,19 @@ public final class Controllers implements InputManager.InputDeviceListener {
   * repaired profile. */
  public boolean isBackKey(int deviceId,int keyCode) { return PauseMenu.isBackKey(keyCode,keyCodeFor(deviceId,"Dodge"),KeyEvent.KEYCODE_BUTTON_B,profileForDevice(deviceId).actionFor(KeyEvent.KEYCODE_BUTTON_B)==null); }
  public MappingProfile globalProfile() { return profiles.global(); }
+ /** The pad family prompts should name buttons for: the first assigned
+  * pad, else the first connected pad, else Sony (the target pad the
+  * authored prompts assume). One shared label set per screen; per-slot
+  * QTE prompts resolve through their own slot in GameActivity. */
+ public PadLabels.Family padFamily() {
+  for(int id:assignments.devices) if(id>=0) { InputDevice d=InputDevice.getDevice(id); if(d!=null) return PadLabels.family(d.getVendorId()); }
+  for(InputDevice d:connected.values()) return PadLabels.family(d.getVendorId());
+  return PadLabels.Family.SONY;
+ }
+ public PadLabels.Family padFamilyForDevice(int deviceId) {
+  InputDevice d=deviceId>=0?InputDevice.getDevice(deviceId):null;
+  return d!=null?PadLabels.family(d.getVendorId()):padFamily();
+ }
  /** Re-read mapping profiles from prefs. The lobby calls this on resume
   * so a calibration saved by CalibrationActivity takes effect without
   * an app restart; the binding flow persists immediately, so a reload
@@ -116,11 +129,12 @@ public final class Controllers implements InputManager.InputDeviceListener {
    int id=assignments.devices[p]; InputDevice d=InputDevice.getDevice(id);
    if(id>=0 && (d==null || !identity(d).equals(assignments.identities[p]))) {
     feedback.stop(p); assignments.disconnect(id); axes.remove(id); latest[p]="Disconnected; reserved";
+    notice="P"+(p+1)+" disconnected; slot reserved. Reconnect the same controller and press Confirm, or reclaim from Controller Options.";
    }
   }
   Set<Integer> ids=new HashSet<>();
   for(int id:InputDevice.getDeviceIds()) { InputDevice d=InputDevice.getDevice(id); if(gamepad(d)) { ids.add(id); connected.put(id,d); } }
-  for(int id:new ArrayList<>(connected.keySet())) if(!ids.contains(id)) { int p=assignments.slot(id); if(p>=0) { feedback.stop(p); latest[p]="DISCONNECTED — controls disabled"; } assignments.disconnect(id); axes.remove(id); connected.remove(id); }
+  for(int id:new ArrayList<>(connected.keySet())) if(!ids.contains(id)) { int p=assignments.slot(id); if(p>=0) { feedback.stop(p); latest[p]="DISCONNECTED — controls disabled"; notice="P"+(p+1)+" disconnected; slot reserved. Reconnect the same controller and press Confirm, or reclaim from Controller Options."; } assignments.disconnect(id); axes.remove(id); connected.remove(id); }
   Map<String,Integer> counts=new HashMap<>();
   for(InputDevice d:connected.values()) counts.merge(identity(d),1,Integer::sum);
   // D7: ambiguity is a live-enumeration property, recomputed on every
@@ -240,10 +254,13 @@ public final class Controllers implements InputManager.InputDeviceListener {
     // Per-device binding (Stage C): the PRESSING device's profile gets
     // the binding, with overlap prevention; persisted as one v2 key.
     // The legacy unversioned keys are never written.
-    String idn=identity(d); MappingProfile profile=profiles.profileFor(idn);
-    if(profile.bind(binding,e.getKeyCode())) { prefs.edit().putString(ProfileStore.PREFIX+idn,profile.serialize()).apply(); notice="Bound "+binding+" to "+KeyEvent.keyCodeToString(e.getKeyCode())+" on this controller"; }
-    else notice=KeyEvent.keyCodeToString(e.getKeyCode())+" is already bound to "+profile.actionFor(e.getKeyCode())+" on this controller";
-    binding=null;
+    if(!MappingProfile.isBindableKey(e.getKeyCode())) { notice=KeyEvent.keyCodeToString(e.getKeyCode())+" cannot be bound (menu/system button). Press a gamepad button for "+binding+", or tap REMAP BUTTON ACTION again to cancel."; }
+    else {
+     String idn=identity(d); MappingProfile profile=profiles.profileFor(idn);
+     if(profile.bind(binding,e.getKeyCode())) { prefs.edit().putString(ProfileStore.PREFIX+idn,profile.serialize()).apply(); notice="Bound "+binding+" to "+PadLabels.label(PadLabels.family(d.getVendorId()),e.getKeyCode())+" on this controller"; }
+     else notice=PadLabels.label(PadLabels.family(d.getVendorId()),e.getKeyCode())+" is already bound to "+profile.actionFor(e.getKeyCode())+" on this controller";
+     binding=null;
+    }
    }
    // Join on any mapped action press (tutorial-entry fix, 2026-11-15):
    // the Confirm-only trigger silently dropped every other button from
@@ -267,7 +284,15 @@ public final class Controllers implements InputManager.InputDeviceListener {
      JoinGate.Verdict verdict=joinGate.evaluate(d.getId(),registry,fightActive);
      if(verdict==JoinGate.Verdict.REJECTED_FULL) notice="Registry full: this controller cannot join until a slot frees";
      else if(verdict==JoinGate.Verdict.DEFERRED_FIGHT) { joinGate.defer(d.getId(),identity(d)); notice="Join deferred until the fight ends"; }
-     else { p=assignments.join(d.getId(),identity(d),!ambiguous.contains(identity(d))); notice=p<0?"All twelve slots reserved; release a slot explicitly":"Player "+(p+1)+" joined"; }
+     else {
+      boolean unique=!ambiguous.contains(identity(d));
+      int reserved=assignments.reservedSlotFor(identity(d));
+      p=assignments.join(d.getId(),identity(d),unique);
+      if(p<0) notice="All twelve slots reserved; release a slot explicitly";
+      else if(unique && reserved==p) notice="Player "+(p+1)+" reconnected; slot restored";
+      else if(reserved>=0) notice="Player "+(p+1)+" joined as a new slot; P"+(reserved+1)+" is still reserved for this controller identity. Reclaim it from Controller Options if this is that pad.";
+      else notice="Player "+(p+1)+" joined";
+     }
     }
    }
   }
