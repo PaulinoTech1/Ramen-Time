@@ -73,7 +73,7 @@ struct WooBoxState {
   newlyFound = (foundMask & bit) == 0;
   foundMask = static_cast<std::uint16_t>(foundMask | bit);
   std::string out = "WOOBOX (" + std::to_string(foundCount()) + "/" + std::to_string(kWooBoxCount) + "): \"" +
-                    b.title + "\" by " + b.artist + " — " + b.description;
+                    b.title + "\" by " + b.artist + ", " + b.description;
   if (newlyFound && allFound()) out += " [TITLE UNLOCKED: 508 Street Curator!]";
   return out;
  }

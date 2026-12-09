@@ -56,7 +56,7 @@ inline std::string formatDailyChalkboard(int worldDay, const BossProgress& bp, c
   const auto* def = bossDef(spec.bountyBoss);
   out += "Today's 508 Sparring Bounty: " + std::string(def ? def->displayName : "Boss") +
          " (" + std::string(def ? def->district : "Worcester") + ")" +
-         (k.lastBountyClaimedDay == worldDay ? " [CLEARED]" : " — 2x XP + 3 Tickets via Guard+Confirm");
+         (k.lastBountyClaimedDay == worldDay ? " [CLEARED]" : ", 2x XP + 3 Tickets via Guard+Confirm");
  } else {
   out += "Today's 508 Sparring Bounty: Defeat your first regional chicken to open daily sparring bounties.";
  }

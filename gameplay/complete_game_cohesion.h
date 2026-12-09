@@ -258,10 +258,10 @@ inline std::string formatBossVictorySummary(
  const bool isSeal = (static_cast<int>(wonId) >= 1 && static_cast<int>(wonId) <= 14);
  std::string out;
  if (firstDefeat && isSeal) {
-  out = "SEAL " + std::to_string(seals) + "/14 CLAIMED — " + bossShortName(wonId) + " Defeated! District counter & gate liberated (+6 Tickets)!";
-  if (seals == 4)      out += "\nCHAPTER UNLOCKED — " + std::string(campaignActTitle(CampaignAct::Act2_BridgesAndLakes)) + "! Kuru Kuru Market hangs your first district banners!";
-  else if (seals == 9) out += "\nCHAPTER UNLOCKED — " + std::string(campaignActTitle(CampaignAct::Act3_SevenHills)) + "! Lanterns light up Kuru Kuru Market!";
-  else if (seals == 14) out += "\nCHAPTER UNLOCKED — " + std::string(campaignActTitle(CampaignAct::Finale_FifthBowl)) + "! All 14 Seals gathered — return to the Market!";
+  out = "SEAL " + std::to_string(seals) + "/14 CLAIMED, " + bossShortName(wonId) + " Defeated! District counter & gate liberated (+6 Tickets)!";
+  if (seals == 4)      out += "\nCHAPTER UNLOCKED, " + std::string(campaignActTitle(CampaignAct::Act2_BridgesAndLakes)) + "! Kuru Kuru Market hangs your first district banners!";
+  else if (seals == 9) out += "\nCHAPTER UNLOCKED, " + std::string(campaignActTitle(CampaignAct::Act3_SevenHills)) + "! Lanterns light up Kuru Kuru Market!";
+  else if (seals == 14) out += "\nCHAPTER UNLOCKED, " + std::string(campaignActTitle(CampaignAct::Finale_FifthBowl)) + "! All 14 Seals gathered, return to the Market!";
  } else {
   out = bossShortName(wonId) + " Defeated!";
   if (modifier != BossModifier::Standard) {

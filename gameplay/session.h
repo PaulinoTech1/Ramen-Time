@@ -31,6 +31,7 @@
 #include "bowl_builder.h"
 #include "world_clock.h"
 #include "stuggle_brother.h"
+#include "text_presentation.h"
 #include "turtle_boy.h"
 #include "miss_ramen_exterior.h"
 #include "miss_ramen_interior.h"
@@ -490,7 +491,7 @@ struct Session {
   if(!beginKaedamaCycle(kaedama,bossProgress,quests,domain)) return false;
   progress.changed();
   ambientText="KAEDAMA CYCLE: "+std::string(kaedamaHeatTitle(kaedama.tier))+"! Your levels, mastery, bowls, soy sauces, and Field Guide carry over. Fourteen fresh seals await across Woostah!";
-  ambientTextTicks=300;
+  ambientTextTicks=bannerDwellTicks(ambientText,300);
   (void)presence;
   return true;
  }
@@ -536,14 +537,14 @@ struct Session {
    bossProgress.susanoDomainUsedThisAttempt=false;
   }
   ambientText=std::string("House Sparring Rematch! ")+bossIntroFor(id,partyView(presence));
-  ambientTextTicks=240;
+  ambientTextTicks=bannerDwellTicks(ambientText,240);
   return true;
  }
  bool startPracticeRooster(unsigned presence) {
   if(regional.has_value() || tutorialBoss.active) return false;
   tutorialBoss.start();
   ambientText=PracticeRoosterTutorial::introLine();
-  ambientTextTicks=240;
+  ambientTextTicks=bannerDwellTicks(ambientText,240);
   (void)presence;
   return true;
  }
@@ -2491,7 +2492,7 @@ struct Session {
   }
   if(world.area==AreaId::PortlandStreet && sealCount(bossProgress)>=2 && (world.visited&(1u<<static_cast<unsigned>(AreaId::TechnocopiaLobby)))==0) {
    if(!head.empty()) head+="\n";
-   head+="Tip: 44 Portland Street (Technocopia Broth Lab) is open — step inside and take the elevator to Floor 6.";
+   head+="Tip: 44 Portland Street (Technocopia Broth Lab) is open, step inside and take the elevator to Floor 6.";
   }
   // NPC interaction selection (Batch 2): players with two or more
   // talk candidates read the selection line here, first among the
@@ -2889,7 +2890,7 @@ struct Session {
   resetRegionalParticipationSeen();
   forceCloseMap(map); // A19: a fight starting closes the map, so the overlay never hides a live fight.
   const std::string intro=bossIntroFor(id,partyView(presence));
-  if(!intro.empty()) { ambientText=intro; ambientTextTicks=240; }
+  if(!intro.empty()) { ambientText=intro; ambientTextTicks=bannerDwellTicks(ambientText,240); }
   return true;
  }
  // Start the Kettle Warden fight from the Canal pressure house.
@@ -2910,7 +2911,7 @@ struct Session {
   resetRegionalParticipationSeen();
   forceCloseMap(map); // A19: a fight starting closes the map, so the overlay never hides a live fight.
   const std::string intro=bossIntroFor(BossId::GoldenChicken,partyView(presence));
-  if(!intro.empty()) { ambientText=intro; ambientTextTicks=240; }
+  if(!intro.empty()) { ambientText=intro; ambientTextTicks=bannerDwellTicks(ambientText,240); }
   return true;
  }
  // Start the Susano Chicken fight from the hidden arena (Susano M11).
@@ -3142,7 +3143,7 @@ struct Session {
     regional->arena().domainActive=true;
     if(regional->id()==BossId::SusanoChicken) bossProgress.susanoDomainUsedThisAttempt=true;
     ambientText="LIMITLESS AJITAMA: eggs without limit for this fight. The charge is spent until a new day.";
-    ambientTextTicks=240;
+    ambientTextTicks=bannerDwellTicks(ambientText,240);
    }
   }
   // The regional arena's events are cleared once per tick here. The main
@@ -3943,7 +3944,7 @@ struct Session {
  }
  void showEngineerMemoryLine() {
   const auto line=memoryDialogue(npcMemory,MemorySubject::EmbeddedEngineer,memorySnapshot());
-  if(line.line!=nullptr) { ambientText=std::string(kTechnocopiaNpcs[2].name)+": "+line.line; ambientTextTicks=240; acknowledgeMemoryLine(MemorySubject::EmbeddedEngineer,line); }
+  if(line.line!=nullptr) { ambientText=std::string(kTechnocopiaNpcs[2].name)+": "+line.line; ambientTextTicks=bannerDwellTicks(ambientText,240); acknowledgeMemoryLine(MemorySubject::EmbeddedEngineer,line); }
  }
  void beginTechnocopiaRestore() { technocopia=Technocopia{}; }
  bool restoreTechnocopia(const std::string& text) { Technocopia t; if(!loadTechnocopia(text,t)) return false; technocopia=t; return true; }
@@ -4194,7 +4195,7 @@ struct Session {
   builder.openBuilder();
   if(completeGameMode) {
    const std::string tip=contextualTips.takeBuilderTip();
-   if(!tip.empty()) { ambientText=tip; ambientTextTicks=240; }
+   if(!tip.empty()) { ambientText=tip; ambientTextTicks=bannerDwellTicks(ambientText,240); }
   }
   return true;
  }
@@ -5127,7 +5128,7 @@ struct Session {
    if(completeGameMode) {
     const std::string msg=applyCookingBrothMilestone(cooking.firstCookedMask,presence,loadouts,meal);
     applyBuilds();
-    if(!msg.empty()) { ambientText=msg; ambientTextTicks=240; }
+    if(!msg.empty()) { ambientText=msg; ambientTextTicks=bannerDwellTicks(ambientText,240); }
    }
   }
   cooking.completedBroth=-1; cooking.completedTare=-1; cooking.completedWasHouseLesson=false;
@@ -5218,9 +5219,9 @@ struct Session {
    if(tutorialBoss.tick(tutIn,humanMask,arena)) {
     arena.endFightTarget();
     ambientText=tutorialBoss.skipped
-     ?"Practice Rooster: Warm-up skipped — go show Worcester what you've got!"
+     ?"Practice Rooster: Warm-up skipped, go show Worcester what you've got!"
      :PracticeRoosterTutorial::outroLineFor(tutorialBoss.lastStepActor);
-    ambientTextTicks=240;
+    ambientTextTicks=bannerDwellTicks(ambientText,240);
    } else if(tutorialBoss.lastHitTicks==90) {
     ambientText=tutorialTargetHitBanner();
     ambientTextTicks=120;
@@ -5421,7 +5422,7 @@ struct Session {
     if(completeGameMode && targetChallengeCrownPlayer>=0) {
      awardPartyTickets(meal,presence,2);
      ambientText+=" (+2 Noodle Tickets & Golden Crown!)";
-     ambientTextTicks=240;
+     ambientTextTicks=bannerDwellTicks(ambientText,240);
     }
    }
    return;
@@ -5457,7 +5458,7 @@ struct Session {
     for(unsigned i=0;i<12;i++) if((offerHumanMask&(1u<<i))!=0) arena.players[i].inventory=6;
     tutorialBoss.start();
     ambientText=PracticeRoosterTutorial::introLine();
-    ambientTextTicks=240;
+    ambientTextTicks=bannerDwellTicks(ambientText,240);
    } else {
     tutorial.begin(offerHumanMask,arena,false);
    }
@@ -5571,7 +5572,7 @@ struct Session {
    if(brothWalkers.active() && world.area!=brothWalkers.district) brothWalkers.leaveDistrict();
    brothWalkers.step(world.walkers,presence);
    brothWalkers.stepInteraction();
-   if(brothWalkers.maybeSpawn(world.area,clock.day,world.visits[static_cast<std::size_t>(world.area)],cinematicDef!=nullptr || regional.has_value() || chats.active() || winter.modalActive())) { ambientText=brothWalkers.text(presence); ambientTextTicks=240; }
+   if(brothWalkers.maybeSpawn(world.area,clock.day,world.visits[static_cast<std::size_t>(world.area)],cinematicDef!=nullptr || regional.has_value() || chats.active() || winter.modalActive()) && (ambientText.empty() || ambientTextTicks==0)) { ambientText=brothWalkers.text(presence); ambientTextTicks=bannerDwellTicks(ambientText,240); } // spawn announcement yields to a live banner
    if(ambientTextTicks>0 && --ambientTextTicks==0) ambientText.clear();
    if(world.area==AreaId::KelleySquare) {
     StuggleContext sctx; sctx.raining=weather.raining(); sctx.liberatedRestaurants=sealCount(bossProgress); sctx.maxPlayerLevel=maxPlayerLevel(); sctx.susanoDefeated=bossProgress.susanoDefeated; sctx.chickenNearby=false; sctx.kelleyVisits=world.visits[2];
@@ -5597,11 +5598,11 @@ struct Session {
     // the -3 dialogue is showing.
     else if(showStuggleText && stuggle.currentDialogue==-3 && stuggleRepeatFollowUp) {
      const auto line=memoryDialogue(npcMemory,MemorySubject::Stuggle,memorySnapshot());
-     if(line.line!=nullptr) { ambientText=std::string("STUGGLE BROTHER: \"")+line.line+"\""; ambientTextTicks=240; acknowledgeMemoryLine(MemorySubject::Stuggle,line); stuggleRepeatShown=true; }
+     if(line.line!=nullptr) { ambientText=std::string("STUGGLE BROTHER: \"")+line.line+"\""; ambientTextTicks=bannerDwellTicks(ambientText,240); acknowledgeMemoryLine(MemorySubject::Stuggle,line); stuggleRepeatShown=true; }
      else { ambientText=stuggle.currentText(); ambientTextTicks=60; }
      stuggleRepeatFollowUp=false;
     }
-    else if(showStuggleText && !stuggle.currentText().empty() && stuggle.activity!=StuggleActivity::ShoutVibeCheck && !(stuggle.currentDialogue==-3 && stuggleRepeatShown)) { ambientText=stuggle.currentText(); ambientTextTicks=60; }
+    else if(showStuggleText && !stuggle.currentText().empty() && stuggle.activity!=StuggleActivity::ShoutVibeCheck && !(stuggle.currentDialogue==-3 && stuggleRepeatShown) && (ambientText.empty() || ambientTextTicks==0 || ambientText.rfind("STUGGLE BROTHER",0)==0 || ambientText.rfind("PEDESTRIAN",0)==0)) { ambientText=stuggle.currentText(); ambientTextTicks=60; } // routine ambient line yields to a live banner (text presentation 2026-12-09)
    }
    if(world.area==AreaId::TechnocopiaResearch) { technocopia.discover(); showEngineerMemoryLine(); }
    grantTechnocopiaRewards(presence);
@@ -5627,7 +5628,7 @@ struct Session {
      if(down && !rematchModHeld[mi] && rematchableBossAt(mi)!=BossId::Count) {
       bossModifier=cycleBossModifier(bossModifier);
       ambientText=std::string("CHEF'S SPECIAL ARMED: ")+bossModifierLabel(bossModifier)+" (+25% XP & +2 Bonus Tickets on Win!)";
-      ambientTextTicks=200;
+      ambientTextTicks=bannerDwellTicks(ambientText,200);
      }
      rematchModHeld[mi]=down;
     }
@@ -5682,7 +5683,7 @@ struct Session {
        pendingBossChallenge=challenge; pendingBossChallengeTicks=300; pendingBossChallengeFresh=true;
        const bool known=bossProgress.bosses[static_cast<std::size_t>(challenge)].discovered;
        ambientText=bossShopOrderArmLine(challenge,known);
-       ambientTextTicks=300;
+       ambientTextTicks=bannerDwellTicks(ambientText,300);
        world.requireRelease(); return;
       }
      }
@@ -5701,14 +5702,14 @@ struct Session {
     if(world.area==AreaId::Canal && world.nearPressureHouse(i) && !bossProgress.bosses[static_cast<std::size_t>(BossId::KettleWarden)].defeated) {
      if(startKettleFight(presence)) {
       ambientText="The Kettle Warden seals the vents. The pressure house hums.";
-      ambientTextTicks=240;
+      ambientTextTicks=bannerDwellTicks(ambientText,240);
       world.requireRelease(); return;
      }
     }
     if(world.area==AreaId::PortlandStreet && world.nearLedgerOffice(i) && !bossProgress.bosses[static_cast<std::size_t>(BossId::CensusHen)].defeated) {
      if(startRegionalFight(BossId::CensusHen,presence)) {
       ambientText="The Census Hen audits the ledger office. Every bowl must be counted.";
-      ambientTextTicks=240;
+      ambientTextTicks=bannerDwellTicks(ambientText,240);
       world.requireRelease(); return;
      }
     }
@@ -5724,7 +5725,7 @@ struct Session {
     if(world.area==AreaId::PortlandStreet && world.nearRailPlatform(i) && !bossProgress.bosses[static_cast<std::size_t>(BossId::RailConductor)].defeated) {
      if(startRegionalFight(BossId::RailConductor,presence)) {
       ambientText="The Rail Conductor checks the timetable. You are seven minutes behind schedule.";
-      ambientTextTicks=240;
+      ambientTextTicks=bannerDwellTicks(ambientText,240);
       world.requireRelease(); return;
      }
     }
@@ -5736,7 +5737,7 @@ struct Session {
     if(world.area==AreaId::QuinsigamondLake && world.nearLakeShallows(i) && !bossProgress.bosses[static_cast<std::size_t>(BossId::BrineMatriarch)].defeated) {
      if(startRegionalFight(BossId::BrineMatriarch,presence)) {
       ambientText="The Brine Matriarch tests the broth. Your salinity is 0.3 percent under.";
-      ambientTextTicks=240;
+      ambientTextTicks=bannerDwellTicks(ambientText,240);
       world.requireRelease(); return;
      }
     }
@@ -5756,7 +5757,7 @@ struct Session {
     if(world.area==AreaId::WorcesterCommon && world.nearGeometryHall(i) && !bossProgress.bosses[static_cast<std::size_t>(BossId::ChalkComb)].defeated) {
      if(startRegionalFight(BossId::ChalkComb,presence)) {
       ambientText="The Chalk Comb looks up from its proof. \"You divided by zero. THAT STEP WAS LEFT AS AN EXERCISE.\"";
-      ambientTextTicks=240;
+      ambientTextTicks=bannerDwellTicks(ambientText,240);
       world.requireRelease(); return;
      }
     }
@@ -5772,7 +5773,7 @@ struct Session {
     if(world.area==AreaId::NorwichStreet && world.nearMachineShop(i) && !bossProgress.bosses[static_cast<std::size_t>(BossId::LatticeBantam)].defeated) {
      if(startRegionalFight(BossId::LatticeBantam,presence)) {
       ambientText="The Lattice Bantam does not look up from its lattice. \"Your bowl has a load-bearing error. I have marked it.\"";
-      ambientTextTicks=240;
+      ambientTextTicks=bannerDwellTicks(ambientText,240);
       world.requireRelease(); return;
      }
     }
@@ -5788,7 +5789,7 @@ struct Session {
     if(world.area==AreaId::ElmPark && world.nearElmPark(i) && !bossProgress.bosses[static_cast<std::size_t>(BossId::BlizzardBroody)].defeated) {
      if(startRegionalFight(BossId::BlizzardBroody,presence)) {
       ambientText="The Blizzard Broody does not turn. \"Still warm. ... You've done well. For once, a chicken does not insult the player.\"";
-      ambientTextTicks=240;
+      ambientTextTicks=bannerDwellTicks(ambientText,240);
       world.requireRelease(); return;
      }
     }
@@ -5803,7 +5804,7 @@ struct Session {
     if(world.area==AreaId::QuinsigamondLake && world.nearOrchard(i) && !bossProgress.bosses[static_cast<std::size_t>(BossId::OrchardHen)].defeated) {
      if(startRegionalFight(BossId::OrchardHen,presence)) {
       ambientText="The Orchard Hen answers before you speak. \"The scallions were taken without asking. I have kept the ledger.\"";
-      ambientTextTicks=240;
+      ambientTextTicks=bannerDwellTicks(ambientText,240);
       world.requireRelease(); return;
      }
     }
@@ -5819,7 +5820,7 @@ struct Session {
     if(world.area==AreaId::SouthbridgeStreet && world.nearChimneyworks(i) && !bossProgress.bosses[static_cast<std::size_t>(BossId::ChimneyRooster)].defeated) {
      if(startRegionalFight(BossId::ChimneyRooster,presence)) {
       ambientText="The Chimney Rooster fans the soot with one wing. \"Your flue is reversed. I have marked it.\"";
-      ambientTextTicks=240;
+      ambientTextTicks=bannerDwellTicks(ambientText,240);
       world.requireRelease(); return;
      }
     }
@@ -5836,7 +5837,7 @@ struct Session {
     if(world.area==AreaId::WorcesterCommon && world.nearBellTower(i) && !bossProgress.bosses[static_cast<std::size_t>(BossId::Bellringer)].defeated) {
      if(startRegionalFight(BossId::Bellringer,presence)) {
       ambientText="The Bellringer shrugs. \"You rang. The echo is coming back.\"";
-      ambientTextTicks=240;
+      ambientTextTicks=bannerDwellTicks(ambientText,240);
       world.requireRelease(); return;
      }
     }
@@ -5853,7 +5854,7 @@ struct Session {
     if(world.area==AreaId::KelleySquare && world.nearLibraryStacks(i) && !bossProgress.bosses[static_cast<std::size_t>(BossId::ArchivistChick)].defeated) {
      if(startRegionalFight(BossId::ArchivistChick,presence)) {
       ambientText="The Archivist Chick does not look up. \"I have read your last three moves. Change your pattern.\"";
-      ambientTextTicks=240;
+      ambientTextTicks=bannerDwellTicks(ambientText,240);
       world.requireRelease(); return;
      }
     }
@@ -5869,7 +5870,7 @@ struct Session {
     if(world.area==AreaId::ShrewsburyStreet && world.nearTradingFloor(i) && !bossProgress.bosses[static_cast<std::size_t>(BossId::BrothBroker)].defeated) {
      if(startRegionalFight(BossId::BrothBroker,presence)) {
       ambientText="The Broth Broker drums his belly. \"Broth futures, priced on nothing. A temporary correction, I assure you.\"";
-      ambientTextTicks=240;
+      ambientTextTicks=bannerDwellTicks(ambientText,240);
       world.requireRelease(); return;
      }
     }
@@ -5887,7 +5888,7 @@ struct Session {
     if(world.area==AreaId::PortlandStreet && world.nearLanternHouse(i) && !bossProgress.bosses[static_cast<std::size_t>(BossId::LanternFowl)].defeated) {
      if(startRegionalFight(BossId::LanternFowl,presence)) {
       ambientText="The Lantern Fowl opens its great eye. \"Behold. The lighting is perfect.\"";
-      ambientTextTicks=240;
+      ambientTextTicks=bannerDwellTicks(ambientText,240);
       world.requireRelease(); return;
      }
     }
@@ -5914,21 +5915,21 @@ struct Session {
     if(world.area==AreaId::PortlandStreet && world.nearTechnocopiaEntrance(i)) {
      if(world.enterTechnocopiaLobby(presence)) {
       ambientText="You step into the Technocopia lobby. Reception, a directory, and the elevator to floor 6.";
-      ambientTextTicks=240;
+      ambientTextTicks=bannerDwellTicks(ambientText,240);
       world.requireRelease(); return;
      }
     }
     if(world.area==AreaId::TechnocopiaLobby && world.nearTechnocopiaExit(i)) {
      if(world.exitTechnocopia(presence)) {
       ambientText="You step back out onto Portland Street.";
-      ambientTextTicks=240;
+      ambientTextTicks=bannerDwellTicks(ambientText,240);
       world.requireRelease(); return;
      }
     }
     if(world.inTechnocopia() && world.nearTechnocopiaElevator(i)) {
      if(world.takeElevator(presence)) {
       ambientText=world.area==AreaId::TechnocopiaResearch?"The elevator rises to floor 6. Benches, instruments, and the smell of hot broth.":"The elevator returns to the lobby.";
-      ambientTextTicks=240;
+      ambientTextTicks=bannerDwellTicks(ambientText,240);
       world.requireRelease(); return;
      }
     }
@@ -5940,34 +5941,34 @@ struct Session {
     // guards this branch exactly as the Totality wall and the Common do.
     if(world.area==AreaId::PortlandStreet && world.nearUnionStation(i) && !world.nearGate(i)) {
      unionStation.interact(static_cast<int>(i),world.visits[4],presence);
-     ambientText=unionStation.text(presence); ambientTextTicks=240;
+     ambientText=unionStation.text(presence); ambientTextTicks=bannerDwellTicks(ambientText,240);
      world.requireRelease(); return;
     }
     if(world.area==AreaId::WorcesterCommon && world.nearGlassGarden(i) && !bossProgress.bosses[static_cast<std::size_t>(BossId::Glassbeak)].defeated) {
      if(startRegionalFight(BossId::Glassbeak,presence)) {
       ambientText="Glassbeak refracts the Common. The glass garden glints.";
-      ambientTextTicks=240;
+      ambientTextTicks=bannerDwellTicks(ambientText,240);
       world.requireRelease(); return;
      }
     }
     if(world.area==AreaId::KelleySquare && world.nearPorkHouse(i) && !bossProgress.bosses[static_cast<std::size_t>(BossId::ChashuEmperor)].defeated) {
      if(startRegionalFight(BossId::ChashuEmperor,presence)) {
       ambientText="The Chashu Emperor rules the pork house. The roast is rolling.";
-      ambientTextTicks=240;
+      ambientTextTicks=bannerDwellTicks(ambientText,240);
       world.requireRelease(); return;
      }
     }
     if(world.area==AreaId::Canal && world.nearBrothLab(i) && !bossProgress.bosses[static_cast<std::size_t>(BossId::TonkotsuTitan)].defeated) {
      if(startRegionalFight(BossId::TonkotsuTitan,presence)) {
       ambientText="The Tonkotsu Titan stirs the underground laboratory. The broth is tense.";
-      ambientTextTicks=240;
+      ambientTextTicks=bannerDwellTicks(ambientText,240);
       world.requireRelease(); return;
      }
     }
     if(world.area==AreaId::WorcesterCommon && world.nearTruffleHouse(i) && !bossProgress.bosses[static_cast<std::size_t>(BossId::TruffleTyrant)].defeated) {
      if(startRegionalFight(BossId::TruffleTyrant,presence)) {
       ambientText="The Truffle Tyrant holds court in the truffle house. The critics are watching.";
-      ambientTextTicks=240;
+      ambientTextTicks=bannerDwellTicks(ambientText,240);
       world.requireRelease(); return;
      }
     }
@@ -5989,7 +5990,7 @@ struct Session {
      if(!susanoChoice.active) {
       susanoChoice.offer(static_cast<int>(i));
       bossProgress.susanoDiscovered=true;
-      ambientText=susanoChoice.offerText(presence); ambientTextTicks=240;
+      ambientText=susanoChoice.offerText(presence); ambientTextTicks=bannerDwellTicks(ambientText,240);
       world.requireRelease(); return;
      }
      if(hostConfirms(static_cast<int>(i)) && startSusanoFight(presence)) {
@@ -5998,7 +5999,7 @@ struct Session {
       ambientText=partyView(presence).solo()
        ?"The Susano Chicken wakes in the hidden arena. Five stages stand between you and the crownless bowl."
        :"The Susano Chicken wakes in the hidden arena. Five stages stand between the party and the crownless bowl.";
-      ambientTextTicks=240;
+      ambientTextTicks=bannerDwellTicks(ambientText,240);
       world.requireRelease(); return;
      }
     }
@@ -6017,7 +6018,7 @@ struct Session {
      // return): the host's own press later in the same tick still lands.
      if(!convergence.nextUnlocks() || hostConfirms(static_cast<int>(i))) {
       convergence.interact(static_cast<int>(i),presence,bossProgress,domain);
-      ambientText=convergence.text(presence); ambientTextTicks=240;
+      ambientText=convergence.text(presence); ambientTextTicks=bannerDwellTicks(ambientText,240);
       world.requireRelease(); return;
      }
     }
@@ -6029,7 +6030,7 @@ struct Session {
     if(world.area==AreaId::Market && world.nearGoldenRematch(i) && !world.nearGate(i) && goldenRematchAvailable(bossProgress)) {
      if(startGoldenRematch(presence)) {
       ambientText="The Golden Chicken has returned to the Market. Fourteen seals, one final rematch.";
-      ambientTextTicks=240;
+      ambientTextTicks=bannerDwellTicks(ambientText,240);
       world.requireRelease(); return;
      }
     }
@@ -6045,12 +6046,12 @@ struct Session {
     // gate guard is kept for consistency with the other landmarks.
     if(world.area==AreaId::Market && world.nearGreenHillPark(i) && !world.nearGate(i)) {
      greenHillPark.interact(static_cast<int>(i),world.visits[0],presence);
-     ambientText=greenHillPark.text(presence); ambientTextTicks=240;
+     ambientText=greenHillPark.text(presence); ambientTextTicks=bannerDwellTicks(ambientText,240);
      world.requireRelease(); return;
     }
     if(world.area==AreaId::WorcesterCommon && turtle.nearStatue(world.walkers,i)) {
      turtle.interact(static_cast<int>(i),world.visits[3],presence);
-     ambientText=turtle.text(presence); ambientTextTicks=240;
+     ambientText=turtle.text(presence); ambientTextTicks=bannerDwellTicks(ambientText,240);
      world.requireRelease(); return;
     }
     // Worcester Common (Historical Worcester M9): Square at the City Hall
@@ -6061,7 +6062,7 @@ struct Session {
     // as the Totality wall does.
     if(world.area==AreaId::WorcesterCommon && worcesterCommon.nearCommon(world.walkers,i) && !world.nearGate(i)) {
      worcesterCommon.interact(static_cast<int>(i),world.visits[3],presence);
-     ambientText=worcesterCommon.text(presence); ambientTextTicks=240;
+     ambientText=worcesterCommon.text(presence); ambientTextTicks=bannerDwellTicks(ambientText,240);
      world.requireRelease(); return;
     }
     // Mechanics Hall (Historical Worcester M11): Square on Worcester
@@ -6076,7 +6077,7 @@ struct Session {
     // with the other landmarks.
     if(world.area==AreaId::WorcesterCommon && world.nearMechanicsHall(i) && !world.nearGate(i)) {
      mechanicsHall.interact(static_cast<int>(i),world.visits[3],presence);
-     ambientText=mechanicsHall.text(presence); ambientTextTicks=240;
+     ambientText=mechanicsHall.text(presence); ambientTextTicks=bannerDwellTicks(ambientText,240);
      world.requireRelease(); return;
     }
     // Bancroft Tower (Historical Worcester M13): Square on Worcester
@@ -6092,7 +6093,7 @@ struct Session {
     // Common, the station, and the canal do.
     if(world.area==AreaId::WorcesterCommon && world.nearBancroftTower(i) && !world.nearGate(i)) {
      bancroftTower.interact(static_cast<int>(i),world.visits[3],presence);
-     ambientText=bancroftTower.text(presence); ambientTextTicks=240;
+     ambientText=bancroftTower.text(presence); ambientTextTicks=bannerDwellTicks(ambientText,240);
      world.requireRelease(); return;
     }
     // Miss Ramen (Historical Worcester M3/M4): Square near the diner
@@ -6124,10 +6125,10 @@ struct Session {
       // texts themselves are unchanged). The count is the per-visit
       // counter after this press, capped at the step count; leaving
       // Southbridge Street starts a new visit and restarts it.
-      ambientText=missInterior.text(presence)+"\nTour beat "+std::to_string(std::min(missInterior.interactionsThisVisit,MissRamenInterior::stepCount()))+" of "+std::to_string(MissRamenInterior::stepCount())+". Stay on Southbridge Street until the tour is done; leaving restarts the count."; ambientTextTicks=240;
+      ambientText=missInterior.text(presence)+"\nTour beat "+std::to_string(std::min(missInterior.interactionsThisVisit,MissRamenInterior::stepCount()))+" of "+std::to_string(MissRamenInterior::stepCount())+". Stay on Southbridge Street until the tour is done; leaving restarts the count."; ambientTextTicks=bannerDwellTicks(ambientText,240);
      } else {
       missRamen.interact(static_cast<int>(i),world.visits[7],presence);
-      ambientText=missRamen.text(presence)+"\nExamine "+std::to_string(std::min(missRamen.interactionsThisVisit,MissRamenExterior::stepCount()))+" of "+std::to_string(MissRamenExterior::stepCount())+". Stay on Southbridge Street until the tour is done; leaving restarts the count."; ambientTextTicks=240;
+      ambientText=missRamen.text(presence)+"\nExamine "+std::to_string(std::min(missRamen.interactionsThisVisit,MissRamenExterior::stepCount()))+" of "+std::to_string(MissRamenExterior::stepCount())+". Stay on Southbridge Street until the tour is done; leaving restarts the count."; ambientTextTicks=bannerDwellTicks(ambientText,240);
      }
      world.requireRelease(); return;
     }
@@ -6140,7 +6141,7 @@ struct Session {
     // travels without this guard; the guard stays as belt-and-braces.
     if(world.area==AreaId::SouthbridgeStreet && totalityWall.nearWall(world.walkers,i) && !world.nearGate(i)) {
      totalityWall.interact(static_cast<int>(i),world.visits[7],presence);
-     ambientText=totalityWall.text(presence); ambientTextTicks=240;
+     ambientText=totalityWall.text(presence); ambientTextTicks=bannerDwellTicks(ambientText,240);
      world.requireRelease(); return;
     }
     // Hurricane Betty's (Historical Worcester M5): Square near the
@@ -6154,10 +6155,10 @@ struct Session {
     if(world.area==AreaId::SouthbridgeStreet && bettysExterior.nearBettys(world.walkers,i) && !world.nearGate(i)) {
      if(bettysExterior.sequenceComplete) {
       bettysInterior.interact(static_cast<int>(i),world.visits[7],presence);
-      ambientText=bettysInterior.text(presence); ambientTextTicks=240;
+      ambientText=bettysInterior.text(presence); ambientTextTicks=bannerDwellTicks(ambientText,240);
      } else {
       bettysExterior.interact(static_cast<int>(i),world.visits[7],presence);
-      ambientText=bettysExterior.text(presence); ambientTextTicks=240;
+      ambientText=bettysExterior.text(presence); ambientTextTicks=bannerDwellTicks(ambientText,240);
      }
      world.requireRelease(); return;
     }
@@ -6173,7 +6174,7 @@ struct Session {
     // this branch exactly as Union Station does.
     if(world.area==AreaId::Canal && world.nearBlackstoneCanal(i) && !world.nearGate(i)) {
      blackstoneCanal.interact(static_cast<int>(i),world.visits[1],presence);
-     ambientText=blackstoneCanal.text(presence); ambientTextTicks=240;
+     ambientText=blackstoneCanal.text(presence); ambientTextTicks=bannerDwellTicks(ambientText,240);
      world.requireRelease(); return;
     }
     // American Antiquarian Society (Historical Worcester M14):
@@ -6186,7 +6187,7 @@ struct Session {
     // gate guard is kept for consistency with the other landmarks.
     if(world.area==AreaId::NorwichStreet && world.nearAntiquarianSociety(i) && !world.nearGate(i)) {
      antiquarianSociety.interact(static_cast<int>(i),world.visits[8],presence);
-     ambientText=antiquarianSociety.text(presence); ambientTextTicks=240;
+     ambientText=antiquarianSociety.text(presence); ambientTextTicks=bannerDwellTicks(ambientText,240);
      world.requireRelease(); return;
     }
     // Historical Easter eggs (Historical Worcester M7): Square near a
@@ -6199,7 +6200,7 @@ struct Session {
      const int egg=easterEggs.nearestEgg(world.walkers[i].x,world.walkers[i].z,world.area);
      if(egg>=0) {
       easterEggs.interact(static_cast<int>(i),egg,presence);
-      ambientText=easterEggs.text(presence); ambientTextTicks=240;
+      ambientText=easterEggs.text(presence); ambientTextTicks=bannerDwellTicks(ambientText,240);
       world.requireRelease(); return;
      }
     }
@@ -6239,14 +6240,14 @@ struct Session {
        if(missInterior.sequenceComplete) juneLine="\"Tour's done. Order when you're ready.\"";
        else if(!missRamen.sequenceComplete) juneLine="\"Start with the car outside. Look it over proper, then step inside.\"";
        else { const int left=std::max(0,MissRamenInterior::stepCount()-missInterior.interactionsThisVisit); juneLine="\"Tour beats left inside: "+std::to_string(left)+". Keep going.\""; }
-       ambientText=std::string(southbridgeNpcDef(nearSb).name)+": "+juneLine; ambientTextTicks=240;
+       ambientText=std::string(southbridgeNpcDef(nearSb).name)+": "+juneLine; ambientTextTicks=bannerDwellTicks(ambientText,240);
        world.requireRelease(); return;
       }
       // Historical NPCs (M16): the local's rotating line, then one
       // history remark when they know something about this street.
       std::string talkText=std::string(southbridgeNpcDef(nearSb).name)+": "+southbridgeNpcs.talk(nearSb);
       if(const char* remark=historicalNpcs.remarkFor(nearSb,historicalMap)) { talkText+="\n"; talkText+=remark; }
-      ambientText=withAjitamaLore(talkText,AjitamaSpeakerKind::Southbridge,static_cast<int>(nearSb)); ambientTextTicks=240;
+      ambientText=withAjitamaLore(talkText,AjitamaSpeakerKind::Southbridge,static_cast<int>(nearSb)); ambientTextTicks=bannerDwellTicks(ambientText,240);
       world.requireRelease(); return;
      }
     }
@@ -6257,7 +6258,7 @@ struct Session {
     // resolved pick; a cycled pick skips it like the other branches.
     if(brothWalkers.nearWalker(world.walkers,i) && resolvedKind==TalkCandidateKind::BrothWalker) {
      brothWalkers.interact(static_cast<int>(i),presence);
-     ambientText=brothWalkers.text(presence); ambientTextTicks=240;
+     ambientText=brothWalkers.text(presence); ambientTextTicks=bannerDwellTicks(ambientText,240);
      world.requireRelease(); return;
     }
     // NPC selection (Batch 2): roster talk addresses the resolved
@@ -6270,7 +6271,7 @@ struct Session {
      const auto subject=memorySubjectForNpc(near);
      const auto line=memoryDialogue(npcMemory,subject,memorySnapshot());
      const auto& def=npcDef(near); std::string displayName=def.name; if(def.title!=nullptr && *def.title) { displayName+=" ("; displayName+=def.title; displayName+=")"; }
-     if(line.line!=nullptr) { ambientText=withAjitamaLore(displayName+": "+line.line,AjitamaSpeakerKind::Roster,static_cast<int>(near)); ambientTextTicks=240; acknowledgeMemoryLine(subject,line); world.requireRelease(); return; }
+     if(line.line!=nullptr) { ambientText=withAjitamaLore(displayName+": "+line.line,AjitamaSpeakerKind::Roster,static_cast<int>(near)); ambientTextTicks=bannerDwellTicks(ambientText,240); acknowledgeMemoryLine(subject,line); world.requireRelease(); return; }
      // R1 coherence G4 (design 2.6, pattern P15): stage-gated quest
      // dialogue overrides, consulted after the memory line check and
      // before the rotating lines. The helper applies the quest-stage
@@ -6280,7 +6281,7 @@ struct Session {
      // exist, the override replaces the rotating line for that talk
      // without consuming rotation (see questDialogueOverrideForNpc).
      const QuestDerivationInputs questIn{quests,story,hospital,fortune,winter,world};
-     if(const char* overrideLine=questDialogueOverrideForNpc(near,questIn)) { ambientText=withAjitamaLore(displayName+": "+overrideLine,AjitamaSpeakerKind::Roster,static_cast<int>(near)); ambientTextTicks=240; world.requireRelease(); return; }
+     if(const char* overrideLine=questDialogueOverrideForNpc(near,questIn)) { ambientText=withAjitamaLore(displayName+": "+overrideLine,AjitamaSpeakerKind::Roster,static_cast<int>(near)); ambientTextTicks=bannerDwellTicks(ambientText,240); world.requireRelease(); return; }
      // Intuitiveness (F4): during Recovery, Geno points at the errand
      // instead of rotating roster lines. Derived from objectiveState
      // and the same first-hop direction the guide uses; rotation is
@@ -6289,11 +6290,11 @@ struct Session {
       std::string genoLine;
       if(missInterior.sequenceComplete) genoLine="\"The errand is done. Eat, strengthen your bowl, then challenge the chicken again.\"";
       else { const auto genoDir=firstGateDirection(AreaId::SouthbridgeStreet,false); genoLine="\"The errand first. "+(genoDir.empty()?std::string("Head to Southbridge Street"):genoDir+" toward Southbridge Street")+", and finish the Miss Ramen tour.\""; }
-      ambientText=displayName+": "+genoLine; ambientTextTicks=240; world.requireRelease(); return;
+      ambientText=displayName+": "+genoLine; ambientTextTicks=bannerDwellTicks(ambientText,240); world.requireRelease(); return;
      }
      const char* baseLine=npcs.talk(near);
      const char* tpuLine=npcTpu.consumeDialogueLine(npcBrainSlotForRoster(near),areaLiberatedForBrain(world.area),npcTpu.lastPollMs,static_cast<int>(partyView(presence).total()));
-     ambientText=withAjitamaLore(displayName+": "+(tpuLine!=nullptr?tpuLine:baseLine),AjitamaSpeakerKind::Roster,static_cast<int>(near)); ambientTextTicks=240;
+     ambientText=withAjitamaLore(displayName+": "+(tpuLine!=nullptr?tpuLine:baseLine),AjitamaSpeakerKind::Roster,static_cast<int>(near)); ambientTextTicks=bannerDwellTicks(ambientText,240);
      world.requireRelease(); return;
      }
     }
@@ -6331,14 +6332,14 @@ struct Session {
      const bool firstLib=areaLib && !walkups.liberatedShown[static_cast<std::size_t>(speaker)];
      const char* baseLine=walkups.talk(speaker,areaLib);
      const char* tpuLine=firstLib?nullptr:npcTpu.consumeDialogueLine(npcBrainSlotForWalkup(speaker),areaLib,npcTpu.lastPollMs,static_cast<int>(partyView(presence).total()));
-     ambientText=withAjitamaLore(std::string(walkupName(speaker))+": "+(tpuLine!=nullptr?tpuLine:baseLine),AjitamaSpeakerKind::Walkup,speaker); ambientTextTicks=240;
+     ambientText=withAjitamaLore(std::string(walkupName(speaker))+": "+(tpuLine!=nullptr?tpuLine:baseLine),AjitamaSpeakerKind::Walkup,speaker); ambientTextTicks=bannerDwellTicks(ambientText,240);
      world.requireRelease(); return;
     }
     if(world.area==AreaId::KelleySquare && stuggle.present && stuggle.nearestPlayerDistance(world.walkers,presence)<=2.f) {
      StuggleContext sctx; sctx.raining=weather.raining(); sctx.liberatedRestaurants=sealCount(bossProgress); sctx.maxPlayerLevel=maxPlayerLevel(); sctx.susanoDefeated=bossProgress.susanoDefeated; sctx.chickenNearby=false; sctx.kelleyVisits=world.visits[2];
      stuggle.interact(sctx);
      syncStuggleMemory();
-     ambientText=stuggle.currentText(); ambientTextTicks=240;
+     ambientText=stuggle.currentText(); ambientTextTicks=bannerDwellTicks(ambientText,240);
      world.requireRelease(); return;
     }
     // LIVING-WORCESTER-2 Phase 2 (D-LW3): Hold Guard (L1) + Confirm at any
@@ -6379,7 +6380,7 @@ struct Session {
       coopEmotes.trigger(static_cast<int>(i),CoopEmoteKind::RamenTime);
       ambientText=chefMilestoneGreeting(shop->chefLine,quests.hasAchievement(kAchievementFifthBowl),kaedama.tier,wooBoxes.allFound(),weather.raining())+" (HP restored | "+std::string(shopBuffLabel(activeShopBuff))+" | "+formatRamenPassport(districtShopsTastedMask)+")";
       if(!unlockNote.empty()) ambientText+="\n"+unlockNote;
-      ambientTextTicks=240;
+      ambientTextTicks=bannerDwellTicks(ambientText,240);
       world.requireRelease(); return;
      }
     }
@@ -6390,7 +6391,7 @@ struct Session {
       const bool liberated=(world.area==AreaId::ShrewsburyStreet && bossProgress.bosses[static_cast<std::size_t>(BossId::BrothBroker)].defeated) ||
                            (world.area==AreaId::ElmPark && bossProgress.bosses[static_cast<std::size_t>(BossId::BlizzardBroody)].defeated);
       ambientText=wave2Residents.talk(w2,liberated);
-      ambientTextTicks=260;
+      ambientTextTicks=bannerDwellTicks(ambientText,260);
       world.requireRelease(); return;
      }
     }
@@ -6400,7 +6401,7 @@ struct Session {
      const int p3=wave3Lore.nearestPlaque(world.area,world.walkers[i].x,world.walkers[i].z);
      if(p3>=0) {
       ambientText=wave3Lore.examine(p3,partyView(presence));
-      ambientTextTicks=300;
+      ambientTextTicks=bannerDwellTicks(ambientText,300);
       progress.changed();
       world.requireRelease(); return;
      }
@@ -6408,7 +6409,7 @@ struct Session {
      if(wb>=0) {
       bool newlyFound=false;
       ambientText=wooBoxes.inspect(wb,newlyFound);
-      ambientTextTicks=300;
+      ambientTextTicks=bannerDwellTicks(ambientText,300);
       if(newlyFound) {
        if(progressionV2Enabled) awardXp(presence,50,false);
        if(completeGameMode) {
@@ -6429,8 +6430,8 @@ struct Session {
       arena.setPresence(presence&4095u);
       for(unsigned p=0;p<12;p++) if((presence&(1u<<p))!=0) arena.players[p].inventory=12;
       targetChallenge.start();
-      ambientText="AJITAMA TOSS CHALLENGE! Hit the moving target — Golden 3X rings pay triple points!";
-      ambientTextTicks=180;
+      ambientText="AJITAMA TOSS CHALLENGE! Hit the moving target, Golden 3X rings pay triple points!";
+      ambientTextTicks=bannerDwellTicks(ambientText,180);
       world.requireRelease(); return;
      }
      if(nearSparringMat(world.area,world.walkers[i].x,world.walkers[i].z)) {
@@ -6440,7 +6441,7 @@ struct Session {
       for(unsigned p=0;p<12;p++) if((presence&(1u<<p))!=0) arena.players[p].inventory=8;
       tutorialBoss.start();
       ambientText=PracticeRoosterTutorial::introLine();
-      ambientTextTicks=240;
+      ambientTextTicks=bannerDwellTicks(ambientText,240);
       world.requireRelease(); return;
      }
     }
@@ -6450,7 +6451,7 @@ struct Session {
      const int petIdx=streetPets.nearestPet(world.walkers[i].x,world.walkers[i].z);
      if(petIdx>=0) {
       ambientText=streetPets.pet(petIdx,static_cast<int>(i),weather.raining());
-      ambientTextTicks=180;
+      ambientTextTicks=bannerDwellTicks(ambientText,180);
       arena.players[i].health=std::min(100,arena.players[i].health+5);
       world.requireRelease(); return;
      }
@@ -6497,7 +6498,7 @@ struct Session {
         pendingGateAmbush.reset();
         lastGateAmbushAt=gateInteractions;
         ambientText="You slip past the ambush and keep moving.";
-        ambientTextTicks=180;
+        ambientTextTicks=bannerDwellTicks(ambientText,180);
         const auto areaBefore=world.area;
         if(world.travel(i,presence,profiler)) { if(world.area!=areaBefore) showArrivalBanner(presence); if(world.crossedGate) progress.changed(); }
         world.requireRelease();
@@ -6527,7 +6528,7 @@ struct Session {
         pendingBossChallenge.reset(); pendingBossChallengeTicks=0;
         if(startRegionalFight(guard,presence)) {
          ambientText="The "+bossShortName(guard)+" blocks the "+std::string(gateSideWord(side))+" gate! Defeat it to pass.";
-         ambientTextTicks=240;
+         ambientTextTicks=bannerDwellTicks(ambientText,240);
          world.requireRelease();
          gateBossStarted=true;
          break;
@@ -6535,7 +6536,7 @@ struct Session {
        } else {
         pendingBossChallenge=guard; pendingBossChallengeTicks=300; pendingBossChallengeFresh=true;
         ambientText="The "+bossShortName(guard)+" blocks the "+std::string(gateSideWord(side))+" gate and points at "+bossShopSpec(guard).shopName+". Press Confirm again to go in and order, or walk away.";
-        ambientTextTicks=300;
+        ambientTextTicks=bannerDwellTicks(ambientText,300);
         world.requireRelease();
         gateBossStarted=true;
         break;
@@ -6546,7 +6547,7 @@ struct Session {
        lastGateAmbushAt=gateInteractions;
        if(startRegionalFight(ambush,presence)) {
         ambientText="Gate ambush! The "+bossShortName(ambush)+" challenges you at the "+std::string(gateSideWord(side))+" gate!";
-        ambientTextTicks=240;
+        ambientTextTicks=bannerDwellTicks(ambientText,240);
         world.requireRelease();
         gateBossStarted=true;
         break;
@@ -6560,7 +6561,7 @@ struct Session {
         pendingGateAmbushArea=world.area;
         pendingBossChallengeFresh=true; // the offer renders before any accept can land
         ambientText="Gate ambush! The "+bossShortName(ambush)+" waits inside "+bossShopSpec(ambush).shopName+" beyond the "+std::string(gateSideWord(side))+" gate. Press Confirm to go in and order, or Dodge (Circle) to slip past.";
-        ambientTextTicks=300;
+        ambientTextTicks=bannerDwellTicks(ambientText,300);
         world.requireRelease();
         gateBossStarted=true;
         break;

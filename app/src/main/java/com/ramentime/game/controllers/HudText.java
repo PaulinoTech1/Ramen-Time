@@ -117,7 +117,7 @@ final class HudText {
    StringBuilder menu=new StringBuilder("Menu\n");
    for(String item:line.substring(6).split("\\|")) {
     java.util.regex.Matcher food=java.util.regex.Pattern.compile("(.+?) (\\d+)t \\+(\\d+)").matcher(item.trim());
-    if(food.matches()) menu.append(food.group(1)).append(" — ").append(food.group(2)).append(food.group(2).equals("1")?" ticket":" tickets").append(", +").append(food.group(3)).append(" fullness\n");
+    if(food.matches()) menu.append(food.group(1)).append(", ").append(food.group(2)).append(food.group(2).equals("1")?" ticket":" tickets").append(", +").append(food.group(3)).append(" fullness\n");
     else if(!item.trim().isEmpty()) menu.append(item.trim()).append('\n');
    }
    return menu.toString().trim();

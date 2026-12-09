@@ -30,17 +30,17 @@ inline std::string districtAtmosphereNote(AreaId area, int hour, bool raining) {
  if (raining) {
   if (area == AreaId::ElmPark) return out + "Raindrops dimple the Elm Park ponds beneath the red footbridges.";
   if (area == AreaId::ShrewsburyStreet) return out + "Red restaurant awnings hiss softly in the Worcester rain.";
-  return out + "Rain slides off Worcester's three-decker porches — prime hot-broth weather.";
+  return out + "Rain slides off Worcester's three-decker porches, prime hot-broth weather.";
  }
  switch (p) {
   case DayPeriod::Morning:
    return out + "Steam rises from morning prep kettles across the 508.";
   case DayPeriod::Midday:
-   return out + "Lunch lines form down every block — watch for the Stuggle Brother in Kelley Square.";
+   return out + "Lunch lines form down every block, watch for the Stuggle Brother in Kelley Square.";
   case DayPeriod::Evening:
    return out + "Neon signs hum over Southbridge and Shrewsbury Street as evening regulars roll in.";
   default:
-   return out + "Quiet wet brick and 18-hour tonkotsu pots simmering — rumors whisper of a 2:13 AM pop-up.";
+   return out + "Quiet wet brick and 18-hour tonkotsu pots simmering, rumors whisper of a 2:13 AM pop-up.";
  }
 }
 
@@ -51,7 +51,7 @@ inline std::string chefMilestoneGreeting(const char* baseChefLine, bool fifthBow
  } else if (kaedamaTier > 0) {
   out += " [Back for a Second Helping across Woostah? Pot's hotter this cycle.]";
  } else if (curatorUnlocked) {
-  out += " [Word is you spotted every WooBox in Worcester — 508 Street Curator!]";
+  out += " [Word is you spotted every WooBox in Worcester, 508 Street Curator!]";
  } else if (raining) {
   out += " [Step out of the Worcester rain and warm up!]";
  }
