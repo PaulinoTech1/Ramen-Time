@@ -126,7 +126,7 @@ inline std::string bowlBuilderText(const BowlBuilder& b,const std::array<Charact
    const int item=list[static_cast<std::size_t>(b.cursor[i]%static_cast<int>(list.size()))];
    if(b.section[i]==0) { const auto& d=kBowls[static_cast<std::size_t>(item)]; text+=std::string(d.name)+" | "+d.specialization+" | Slots "+std::to_string(d.slots)+" | Capacity "+std::to_string(d.capacity); }
    else if(b.section[i]==1) { const auto& d=kIngredients[static_cast<std::size_t>(item)]; text+=std::string(d.name)+" | "+d.effect+" | Cost "+std::to_string(d.capacityCost); }
-   else if(b.section[i]==2) { const auto& d=kTechniques[static_cast<std::size_t>(item)]; text+=std::string(d.name)+" | "+d.effect+" | Min level "+std::to_string(d.minLevel); if(mastery) text+=" | Mastery "+std::string(masteryName(masteryTier((*mastery)[i].xp[static_cast<std::size_t>(item)]))); }
+   else if(b.section[i]==2) { const auto& d=kTechniques[static_cast<std::size_t>(item)]; text+=std::string(d.name)+" | "+d.effect+" | Min level "+std::to_string(d.minLevel); if(mastery) { const int xp=(*mastery)[i].xp[static_cast<std::size_t>(item)]; const int tier=masteryTier(xp); text+=" | Mastery "+std::string(masteryName(tier))+" "+std::to_string(xp)+"/"+std::to_string(tier+1<kMasteryTierCount?kMasteryXpThresholds[static_cast<std::size_t>(tier+1)]:kMasteryMaxXp)+" | "+masteryBonusText(d.id,tier); } }
    else { text+=std::string(kBuilderAttributeNames[static_cast<std::size_t>(item)])+" | "+kBuilderAttributeEffects[static_cast<std::size_t>(item)]+" | "+std::to_string(level.attributes[static_cast<std::size_t>(item)])+"/"+std::to_string(kMaxAttribute)+" | Unspent "+std::to_string(attributePoints(level)); }
    bool equipped=false;
    if(b.section[i]==0) equipped=l.bowl==item;
