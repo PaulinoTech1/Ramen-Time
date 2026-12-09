@@ -33,3 +33,15 @@ Build 0.1.20-m3-touch (com.ramentime.m3act1fix) adds touch Guard and Skip Warm-u
 On the Pixel handheld display, a 200 ms press on Skip Warm-up left Step 1 active. In that run, touch input advanced through the dodge lesson, holding Guard completed Step 4, and landing the final throws returned to the Market arrival with all five steps completed. In a separate scratch campaign, holding Skip Warm-up for 2.4 seconds also returned to the Market arrival. The tutorial buttons disappeared on both exits. The full Act 1 campaign and physical-controller play were not run during this retest.
 
 Android assembleDebug, 8 Java debug unit tests, and the tutorial_refinement and jni_contract host suites passed. Screenshots are in build-host/m3-touch-evidence. The isolated touch test app was left open at the Market arrival.
+
+## Owner playtest handoff
+
+On the Pixel, **Ramen Time M3 Touch** is at the Market arrival after the warm-up. Continue from there to test the opening, the Golden Chicken outcome, and the route to Seal 1. For a clean controller warm-up pass, start a new campaign in that test app. Its package is com.ramentime.m3act1fix and its build is 0.1.20-m3-touch. **Ramen Time M3 Audit** holds the separate pre-Susano checkpoint. RT_2 remains the regular install.
+
+The [five act checkpoints](m2-playtest-checkpoints.zip) are available for selective replay. Record the build, handheld or external display, controller or touch input, and the checkpoint or last action for each issue. The owner playtest covers campaign combat difficulty and control feel. The fullscreen and freeform title backdrop (D2), in-fight GC hitches (D9), and ghost HUD strip (D10) still need runs in their original hardware scenarios.
+
+## Full host regression gate
+
+The first full Release run passed 330 of 332 suites. The merged map comparison removed northbound cross-street descriptions, so street_connectivity could no longer find Main Street from Kelley Square and r1_guidance_map rejected the shorter map. The recorded owner decision in docs/agents/DECISIONS.md keeps both ends of each visited cross-street. Both listings were restored, with the map caps and existing tests retained.
+
+The rebuilt suite passed all 332 tests, including those two regressions and the human-path audit. HOST_BENCH_CHECKSUM remained 3521. The updated Android APK (0.1.20-m3-touch.2, com.ramentime.m3act1fix) built and all 8 Java unit tests passed. It was saved locally as build-host/ramen-time-m3-touch.2.apk. This build was not installed on the Pixel.
