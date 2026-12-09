@@ -86,7 +86,27 @@ final class HudText {
    case "Pause": return "Start";
    case "Map": return "Button 1";
    case "Charge": return "R2";
+   case "Retreat": return "Square"; // Collect outside the Market (C9-1 safe return)
    default: return action;
+  }
+ }
+ /** The on-screen touch button for an action, or null when touch has no
+  * button for it (Throw is "tap the right side" and keeps its authored
+  * touch hint). A touch-only player was told "Press X to continue" and
+  * "Press Circle for moves practice" while the buttons read Interact and
+  * Dodge / Back (emulator touch pass 2026-12-09). Guard and Charge are
+  * the fight and practice bar buttons. */
+ static String touchLabel(String action) {
+  switch(action) {
+   case "Confirm": return "Interact";
+   case "Dodge": return "Dodge / Back";
+   case "Collect": return "Pick Up Eggs";
+   case "Retreat": return "Return to Market";
+   case "Map": return "World Map";
+   case "Pause": return "Pause";
+   case "Guard": return "Guard";
+   case "Charge": return "Charge";
+   default: return null;
   }
  }
  static String readable(String line) { return readable(line,HudText::defaultLabel); }
@@ -110,7 +130,7 @@ final class HudText {
   // the exact authored control phrases. At default bindings every
   // replacement is a no-op except the pre-existing Cross rewrites.
   String confirm=labels.apply("Confirm"),dodge=labels.apply("Dodge"),collect=labels.apply("Collect"),soy=labels.apply("Soy sauce"),throwBtn=labels.apply("Throw"),explore=labels.apply("Explore"),guard=labels.apply("Guard"),map=labels.apply("Map"),pause=labels.apply("Pause"),charge=labels.apply("Charge");
-  return line.replace("Cross/R1","Press "+confirm+" / "+throwBtn).replace("Cross to","Press "+confirm+" to").replace("Cross:","Press "+confirm+":").replace("Cross or","Press "+confirm+" or").replace("Circle:",dodge+":").replace("Square picks",collect+" picks").replace("Square or CANAL MOMENT",collect+" or CANAL MOMENT").replace("Square (or RAMEN COUNTER again):",collect+" (or RAMEN COUNTER again):").replace("Square / RAMEN COUNTER:",collect+" / RAMEN COUNTER:").replace("Square still observes",collect+" still observes").replace("Square: ramen counter",collect+": ramen counter").replace("Press X to","Press "+confirm+" to").replace("Triangle (Soy sauce binding)",soy+" (Soy sauce binding)").replace("L2: explore",explore+": explore").replaceAll(" #[0-9A-Fa-f]{6}","")
+  return line.replace("Cross/R1","Press "+confirm+" / "+throwBtn).replace("Cross to","Press "+confirm+" to").replace("Cross:","Press "+confirm+":").replace("Cross or","Press "+confirm+" or").replace("Circle:",dodge+":").replace("Square picks",collect+" picks").replace("Square or CANAL MOMENT",collect+" or CANAL MOMENT").replace("Square (or RAMEN COUNTER again):",collect+" (or RAMEN COUNTER again):").replace("Square / RAMEN COUNTER:",collect+" / RAMEN COUNTER:").replace("Square still observes",collect+" still observes").replace("Square: ramen counter",collect+": ramen counter").replace("Press Square to return to the Market","Press "+labels.apply("Retreat")+" to return to the Market").replace("Press X to","Press "+confirm+" to").replace("Triangle (Soy sauce binding)",soy+" (Soy sauce binding)").replace("L2: explore",explore+": explore").replaceAll(" #[0-9A-Fa-f]{6}","")
    .replace("{Confirm}",confirm).replace("{Dodge}",dodge).replace("{Collect}",collect).replace("{Soy sauce}",soy).replace("{Throw}",throwBtn).replace("{Guard}",guard).replace("{Explore}",explore).replace("{Map}",map).replace("{Pause}",pause).replace("{Charge}",charge)
    .replaceAll("\\[(SHOUT|EXCITED|WHISPER|LAUGH|THOUGHTFUL|NEUTRAL)\\] ?","")
    .replace(" | ","  ·  ").replaceAll("^>+ ?","› ");
