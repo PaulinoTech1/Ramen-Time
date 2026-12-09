@@ -145,19 +145,19 @@ int main() {
   // Market: the Broth Broker is the only regional on the Market.
   DistrictWorld w; w.enter(15); w.area=AreaId::Market;
   const auto market=worldText(w,15,false,false,false,false,false,false,false,false,false,false,false,false,false,0,false,false,false,false,false,false,false,false,false,false,false,true,false);
-  require(market.find("Press Confirm twice to challenge it")==std::string::npos,"a fully liberated Market offers no challenge");
+  require(market.find("press Confirm twice to order")==std::string::npos,"a fully liberated Market offers no challenge");
   // Portland Street: the Census Hen, the Rail Conductor, and the Lantern Fowl.
   DistrictWorld p; p.enter(15); p.area=AreaId::PortlandStreet;
   const auto portland=worldText(p,15,false,true,false,false,false,false,false,false,false,false,false,false,false,0,false,false,true,false,false,false,false,false,false,false,false,false,true);
-  require(portland.find("Press Confirm twice to challenge it")==std::string::npos,"a fully liberated Portland Street offers no challenge");
+  require(portland.find("press Confirm twice to order")==std::string::npos,"a fully liberated Portland Street offers no challenge");
   // Worcester Common: the Glassbeak, the Chalk Comb, the Blizzard Broody, and the Bellringer.
   DistrictWorld c; c.enter(15); c.area=AreaId::WorcesterCommon;
   const auto common=worldText(c,15,false,false,true,false,true,false,false,false,false,false,false,false,false,0,false,false,false,false,true,false,true,false,false,true,false,false,false);
-  require(common.find("Press Confirm twice to challenge it")==std::string::npos,"a fully liberated Worcester Common offers no challenge");
+  require(common.find("press Confirm twice to order")==std::string::npos,"a fully liberated Worcester Common offers no challenge");
   // Kelley Square: the Chashu Emperor and the Archivist Chick.
   DistrictWorld k; k.enter(15); k.area=AreaId::KelleySquare;
   const auto kelley=worldText(k,15,false,false,false,false,false,true,false,false,false,false,false,false,false,false,false,false,false,false,false,false,false,false,false,false,true,false,false);
-  require(kelley.find("Press Confirm twice to challenge it")==std::string::npos,"a fully liberated Kelley Square offers no challenge");
+  require(kelley.find("press Confirm twice to order")==std::string::npos,"a fully liberated Kelley Square offers no challenge");
  }
  std::cout<<"fourteen_seals_integration checks="<<checks<<" PASS; all fourteen regional bosses work together (the sweep, the seal count, nextSealBoss, the Golden rematch, the Convergence gate, RTBOSS round-trip); no device tests\n";
  return 0;

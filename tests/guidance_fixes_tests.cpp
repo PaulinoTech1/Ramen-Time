@@ -160,15 +160,15 @@ int main() {
  {
   HEAP_SESSION(s); exploreIn(s,AreaId::Market,1); s.progress.openingVictory=true;
   defeatRecord(s,BossId::KettleWarden); defeatRecord(s,BossId::CensusHen); defeatRecord(s,BossId::Glassbeak);
-  require(s.explorationGoal()=="Next: A seal holder waits at Union Station, on Portland Street. Seals 3/14. Take the west gate.","undiscovered next seal names district + area, no boss name");
+  require(s.explorationGoal()=="Next: A seal holder waits at Union Station, on Portland Street. Seals 3/14. Take the west gate A boss waits just inside. Press Square to return to the Market if you need to leave.","undiscovered next seal names district + area, no boss name");
   s.bossProgress.bosses[static_cast<std::size_t>(BossId::RailConductor)].discovered=true;
-  require(s.explorationGoal()=="Next: The Rail Conductor holds a seal at Union Station, on Portland Street. Seals 3/14. Take the west gate.","discovered next seal names the holder, district + area");
+  require(s.explorationGoal()=="Next: The Rail Conductor holds a seal at Union Station, on Portland Street. Seals 3/14. Take the west gate A boss waits just inside. Press Square to return to the Market if you need to leave.","discovered next seal names the holder, district + area");
  }
  {
   HEAP_SESSION(s); exploreIn(s,AreaId::WorcesterCommon,1); s.progress.openingVictory=true;
   for(auto id:{BossId::KettleWarden,BossId::CensusHen,BossId::Glassbeak,BossId::RailConductor,BossId::BrineMatriarch}) defeatRecord(s,id);
   s.bossProgress.bosses[static_cast<std::size_t>(BossId::ChalkComb)].discovered=true;
-  require(s.explorationGoal()=="Next: The Chalk Comb holds a seal at the geometry hall, here on Worcester Common. Seals 5/14. Walk to the geometry hall and press Confirm to challenge it.","in-area seal names the venue and the walk");
+  require(s.explorationGoal()=="Next: The Chalk Comb holds a seal at the geometry hall, here on Worcester Common. Seals 5/14. Step inside Geometry Hall Ramen Lecture and press Confirm twice to order the Axiom Chalk-Dusted Shoyu.","in-area seal names the venue and the walk");
   s.bossProgress.bosses[static_cast<std::size_t>(BossId::ChalkComb)].discovered=false;
   const auto hidden=s.explorationGoal();
   require(has(hidden,"A seal holder waits at the geometry hall, here on Worcester Common. Seals 5/14."),"undiscovered in-area seal names the venue only");
@@ -176,9 +176,9 @@ int main() {
  }
  {
   HEAP_SESSION(s); exploreIn(s,AreaId::Canal,1); s.progress.openingVictory=true;
-  require(s.explorationGoal()=="Next: A seal holder waits at the pressure house, here in the Canal District. Seals 0/14. Walk to the pressure house and press Confirm to challenge it.","undiscovered Kettle in-area names the pressure house");
+  require(s.explorationGoal()=="Next: A seal holder waits at the pressure house, here in the Canal District. Seals 0/14. Walk to the pressure house, step inside its ramen shop, and press Confirm twice to order.","undiscovered Kettle in-area names the pressure house");
   s.world.area=AreaId::Market;
-  require(s.explorationGoal()=="Next: A seal holder waits in Canal District. Seals 0/14. Take the east gate.","same-name district/area keeps the district-only form");
+  require(s.explorationGoal()=="Next: A seal holder waits in Canal District. Seals 0/14. Take the east gate A boss waits just inside. Press Square to return to the Market if you need to leave.","same-name district/area keeps the district-only form");
  }
  {
   // C2 sweep: each seal holder as the undiscovered next seal, from the
@@ -215,11 +215,11 @@ int main() {
  };
  {
   const auto inMarket=domainChargeState(AreaId::Market,true,false);
-  require(inMarket=="Next: The Domain is awake. Challenge the Golden Chicken again here in the Market, and press Confirm during the fight to spend the Domain charge. Winning with the charge spent opens the secret gate. The Domain already woke at your first victory, so the Convergence ritual is not needed to open the gate.","charge available in Market names the rematch, the input, the gate, and the early-unlock note");
+  require(inMarket=="Next: The Domain is awake. Order The Four-Ajitama Bowl again at the Kuru Kuru Ramen Counter here in the Market, and press Confirm during the fight to spend the Domain charge. Winning with the charge spent opens the secret gate. The Domain already woke at your first victory, so the Convergence ritual is not needed to open the gate.","charge available in Market names the rematch, the input, the gate, and the early-unlock note");
   const auto remote=domainChargeState(AreaId::WorcesterCommon,true,false);
-  require(has(remote,"Return to the Worcester Public Market, challenge the Golden Chicken again, and press Confirm during the fight to spend the Domain charge.") && has(remote,"Take the east gate.") && has(remote,"The Domain already woke at your first victory"),"charge available elsewhere names the return, the input, the hop, and the note");
+  require(has(remote,"Return to the Worcester Public Market, order The Four-Ajitama Bowl again at the Kuru Kuru Ramen Counter, and press Confirm during the fight to spend the Domain charge.") && has(remote,"Take the east gate.") && has(remote,"The Domain already woke at your first victory"),"charge available elsewhere names the return, the input, the hop, and the note");
   const auto spent=domainChargeState(AreaId::Market,false,false);
-  require(has(spent,"The Domain charge is spent for today. Rest until morning at the ramen counter to restore it, then challenge the Golden Chicken again and press Confirm during the fight to spend it.") && has(spent,"The Domain already woke"),"spent charge names rest and keeps the note");
+  require(has(spent,"The Domain charge is spent for today. Rest until morning at the ramen counter to restore it, then order The Four-Ajitama Bowl again at the Kuru Kuru Ramen Counter and press Confirm during the fight to spend it.") && has(spent,"The Domain already woke"),"spent charge names rest and keeps the note");
   const auto ritualUnlock=domainChargeState(AreaId::Market,true,true);
   require(lacks(ritualUnlock,"already woke"),"ritual-unlocked Domain shows no early-unlock note");
   const auto spentRitual=domainChargeState(AreaId::Market,false,true);

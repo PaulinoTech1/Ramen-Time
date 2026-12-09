@@ -105,7 +105,7 @@ int main() {
  { HEAP_SESSION(s); exploreIn(s,AreaId::Market); s.progress.openingVictory=true; s.progress.victories=1; setStage(s.quests,4,2); s.story.visits=4;
    const auto lines=linesOf(s.explorationGuideText(15));
    require(lines.size()>=2,"m4 story: guide has a head");
-   require(lines[0]=="Next: A seal holder waits in Canal District. Seals 0/14. Take the east gate.","m4 story: the objective line stays first (wayfinding re-pin: the east hop warns of the pocket)");
+   require(lines[0]=="Next: A seal holder waits in Canal District. Seals 0/14. Take the east gate A boss waits just inside. Press Square to return to the Market if you need to leave.","m4 story: the objective line stays first (wayfinding re-pin: the east hop warns of the pocket)");
    require(lines[1]=="Story quest: The Topology of Rain. The mathematician predicts rain. Hear the model, check the log, and decide what to say.","m4 story: the story line rides directly after the objective"); }
  { HEAP_SESSION(s); exploreIn(s,AreaId::Market); setStage(s.quests,4,2); s.story.visits=4;
    const auto lines=linesOf(s.explorationGuideText(15));

@@ -320,21 +320,9 @@ inline BossId hopArrivalGuard(AreaId from,AreaId to,const BossProgress& progress
  const int side=mapHopSide(from,to);
  return side==0?BossId::Count:livingGateGuard(to,-side,progress);
 }
-// A pocket: every street exit of this area is held by a living guard,
-// so walking in leaves no walkable way out (Collect retreat is the
-// escape valve). Technocopia interiors are not street pockets.
-inline bool areaIsExitSealed(AreaId area,const BossProgress& progress) {
- if(area==AreaId::Count || area==AreaId::TechnocopiaLobby || area==AreaId::TechnocopiaResearch) return false;
- const auto& def=kAreas[static_cast<std::size_t>(area)];
- int exits=0,sealed=0;
- auto check=[&](AreaId dest,int side){ if(dest==AreaId::Count) return; ++exits; if(livingGateGuard(area,side,progress)!=BossId::Count) ++sealed; };
- check(def.west,-1); check(def.east,1); check(def.south,-2); check(def.north,2);
- return exits>0 && sealed==exits;
-}
 // Guard-aware route toward the current objective. Prefers a walkable
-// path that does not pass through a shut origin-side boss gate and
-// does not enter a dead-end pocket unless the destination is in that
-// pocket. If the objective is only reachable through a guard, the
+// path that does not pass through a shut origin-side boss gate.
+// If the objective is only reachable through a guard, the
 // path includes that hop and firstOriginGuard names the requirement.
 // firstArrivalGuard names a boss waiting just inside the first hop
 // (Market east into the Canal Titan, Kelley north into the Chalk Comb).
@@ -351,7 +339,6 @@ struct ObjectiveRoute {
  float walkSeconds{};
  float scooterSeconds{};
  bool usesGuardedHop{};
- bool entersPocket{};
  BossId firstOriginGuard{BossId::Count};
  BossId firstArrivalGuard{BossId::Count};
 };
@@ -365,7 +352,7 @@ struct ObjectiveRoute {
 // same route as before.
 inline ObjectiveRoute objectiveRoute(AreaId from,AreaId to,const BossProgress& progress,unsigned knownAreas=(1u<<static_cast<unsigned>(AreaId::Count))-1u,AreaId avoidHop=AreaId::Count) {
  ObjectiveRoute route;
- auto search=[&](bool allowGuarded,bool avoidOptionalPockets)->bool {
+ auto search=[&](bool allowGuarded)->bool {
   route=ObjectiveRoute{};
   if(from==AreaId::Count || to==AreaId::Count) return false;
   if(from==to) { route.path.push_back(from); return true; }
@@ -381,7 +368,6 @@ inline ObjectiveRoute objectiveRoute(AreaId from,AreaId to,const BossProgress& p
     float d=0; if(!mapEdge(cur,next,d)) continue;
     if(avoidHop!=AreaId::Count && cur==from && next==avoidHop) continue;
     if(hopOriginGuard(cur,next,progress)!=BossId::Count && !allowGuarded) continue;
-    if(avoidOptionalPockets && areaIsExitSealed(next,progress) && next!=to) continue;
     prev[static_cast<std::size_t>(next)]=static_cast<int>(cur);
     dist[static_cast<std::size_t>(next)]=dist[static_cast<std::size_t>(cur)]+d;
     q.push(next);
@@ -397,9 +383,7 @@ inline ObjectiveRoute objectiveRoute(AreaId from,AreaId to,const BossProgress& p
   route.scooterSeconds=route.distance/(kScooterSpeedPerTick*60.f);
   return true;
  };
- if(!search(false,true)) {
-  if(!search(false,false)) search(true,false);
- }
+ if(!search(false)) search(true);
  if(route.path.size()>=2) {
   route.firstOriginGuard=hopOriginGuard(route.path[0],route.path[1],progress);
   route.firstArrivalGuard=hopArrivalGuard(route.path[0],route.path[1],progress);
@@ -407,7 +391,6 @@ inline ObjectiveRoute objectiveRoute(AreaId from,AreaId to,const BossProgress& p
   for(std::size_t i=0;i+1<route.path.size();i++)
    if(hopOriginGuard(route.path[i],route.path[i+1],progress)!=BossId::Count)
     route.usesGuardedHop=true;
-  for(std::size_t i=1;i<route.path.size();i++) if(areaIsExitSealed(route.path[i],progress)) route.entersPocket=true;
  }
  return route;
 }
@@ -477,8 +460,8 @@ inline std::string mapText(const DistrictWorld& world,const BossProgress& progre
     if(side!=0) out+="The route above uses visited districts. A route allowing unvisited districts starts at the "+std::string(gateSideWord(side))+" gate.\n";
    }
    // Wayfinding (re-base): the route itself is now guard-aware
-   // (objectiveRoute prefers an unguarded path that avoids optional
-   // pockets; mapRoute stays the pure graph BFS for the first-hop
+   // (objectiveRoute prefers an unguarded path; mapRoute stays the
+   // pure graph BFS for the first-hop
    // derivation and the unvisited-destination line), and every
    // guarded hop on it is annotated on its own line, so the map no
    // longer directs the player into a shut gate with no warning.
@@ -494,7 +477,12 @@ inline std::string mapText(const DistrictWorld& world,const BossProgress& progre
     if(progress.bosses[static_cast<std::size_t>(guard)].discovered) out+="defeat the "+bossShortName(guard)+" first; it guards the "+std::string(gateSideWord(side))+" gate in "+areaShortName(route.path[i])+".\n";
     else out+="defeat the boss guarding the "+std::string(gateSideWord(side))+" gate in "+areaShortName(route.path[i])+" first.\n";
    }
-   if(route.path.size()>=2 && areaIsExitSealed(route.path[1],progress))
+   // Arrival warning (finishability batch, Boss 2026-12-09): the old
+   // pocket warning keyed on an area whose every exit was guarded,
+   // which never occurs on the twelve-area map, so it never fired.
+   // It now keys on the arrival guard: a living boss holding the far
+   // side of the first gate, waiting just inside the next district.
+   if(route.firstArrivalGuard!=BossId::Count)
     out+="A boss waits just inside the next district. Press Square to return to the Market if you need to leave.\n";
   }
   // A19: an empty route is explained, not silent. An unvisited

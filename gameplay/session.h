@@ -923,22 +923,26 @@ struct Session {
   else return "";
   const std::string sideWord=gateSideWord(side);
   const std::string take="take the "+sideWord+" gate"+(via.empty()?"":" via "+via);
-  // Wayfinding (re-base): the first hop warns when it lands in a
-  // sealed pocket (Market east into Canal, Kelley north into the
-  // Common). The warning rides every form, guarded or plain; callers
-  // append "." exactly as before. The guarded forms keep the live
-  // "here in <area>" phrasing (D1 batch), not the patch's shorter
-  // form, so the guard pins read unchanged apart from the warning.
-  const std::string pocketWarn=areaIsExitSealed(route.path[1],bossProgress)?" A boss waits just inside. Press Square to return to the Market if you need to leave":"";
+  // Arrival warning (finishability batch, Boss 2026-12-09): the old
+  // pocket warning keyed on an area whose every exit was guarded,
+  // which never occurs on the twelve-area map, so it never fired.
+  // It now keys on the arrival guard: a living boss holding the far
+  // side of this gate (Market east into the Titan's Canal, Kelley
+  // north into the Chalk Comb's Common), waiting just inside. The
+  // warning rides every form when the guarded district is the
+  // destination itself (a through-route hop does not warn); callers
+  // append "."
+  // exactly as before.
+  const std::string arrivalWarn=(route.path.size()==2 && route.firstArrivalGuard!=BossId::Count)?" A boss waits just inside. Press Square to return to the Market if you need to leave":"";
   const auto guard=livingGateGuard(world.area,side,bossProgress);
-  if(guard==BossId::Count) return "Take the "+sideWord+" gate"+(via.empty()?"":" via "+via)+pocketWarn;
+  if(guard==BossId::Count) return "Take the "+sideWord+" gate"+(via.empty()?"":" via "+via)+arrivalWarn;
   const std::string here=areaShortName(world.area);
   std::string line;
   if(bossProgress.bosses[static_cast<std::size_t>(guard)].discovered)
    line="Defeat the "+bossShortName(guard)+", guarding the "+sideWord+" gate here in "+here+", then "+take;
   else
    line="A boss guards the "+sideWord+" gate here in "+here+". Defeat it first, then "+take;
-  return line+alternativeRouteClause(target,route)+pocketWarn;
+  return line+alternativeRouteClause(target,route)+arrivalWarn;
  }
  // Scooter objective pointer (Boss 2026-12-08): while any present
  // player rides, the guide names the cardinal direction of the first
@@ -1222,11 +1226,20 @@ struct Session {
    const auto sealsText=std::string("Seals ")+std::to_string(sealCount(bossProgress))+"/"+std::to_string(kSealCount)+". ";
    // Defensive fallback (unreachable for regionals: every seal holder
    // has a venue): the old district-only in-area form.
-   if(o.area==world.area && !seal.hasVenue) return std::string("Next: ")+name+(sealKnown?" holds a seal in ":" waits in ")+district+". "+sealsText+"It is here in "+district+". Press Confirm twice to challenge it.";
+   if(o.area==world.area && !seal.hasVenue) return std::string("Next: ")+name+(sealKnown?" holds a seal in ":" waits in ")+district+". "+sealsText+"It is here in "+district+". Step inside its ramen shop and press Confirm twice to order.";
    if(o.area==world.area) {
     // F15: the venue locates the trigger in-area. The venue names a
     // place, never a boss, so the undiscovered form stays C2-safe.
-    return std::string("Next: ")+name+(sealKnown?" holds a seal at the ":" waits at the ")+seal.venue+", here "+areaPhrase+". "+sealsText+"Walk to the "+seal.venue+" and press Confirm to challenge it.";
+    // Finishability batch: the action is the PR #29 order flow, and
+    // a discovered holder's shop and bowl are named so the player
+    // knows exactly where to step in and what to order. An
+    // undiscovered holder keeps the generic shop form (C2: PR #29
+    // hides shop and bowl until discovery).
+    if(sealKnown) {
+     const auto& shop=bossShopSpec(o.seal);
+     return std::string("Next: ")+name+" holds a seal at the "+seal.venue+", here "+areaPhrase+". "+sealsText+"Step inside "+shop.shopName+" and press Confirm twice to order the "+shop.signatureBowl+".";
+    }
+    return std::string("Next: ")+name+" waits at the "+seal.venue+", here "+areaPhrase+". "+sealsText+"Walk to the "+seal.venue+", step inside its ramen shop, and press Confirm twice to order.";
    }
    // F2: the district plus the navigable area name, so the player
    // need not translate vocabularies against the map. When the
@@ -1246,8 +1259,8 @@ struct Session {
    return line;
   }
   if(o.phase==ObjectivePhase::GoldenRematch) {
-   if(o.area==world.area) return "Next: All fourteen seals are collected. The final Golden Chicken rematch waits here in the Market. Press Confirm twice to challenge it again.";
-   std::string line="Next: All fourteen seals are collected. Return to the Worcester Public Market for the final Golden Chicken rematch.";
+   if(o.area==world.area) return "Next: All fourteen seals are collected. The final Golden Chicken rematch waits here in the Market. Step inside the Kuru Kuru Ramen Counter and press Confirm twice to order The Four-Ajitama Bowl again.";
+   std::string line="Next: All fourteen seals are collected. Return to the Worcester Public Market, step inside the Kuru Kuru Ramen Counter, and order The Four-Ajitama Bowl again for the final Golden Chicken rematch.";
    const auto clause=directionClause(o.area);
    if(!clause.empty()) line+=" "+clause;
    return line;
@@ -1271,10 +1284,10 @@ struct Session {
    // the ritual (the domain show), so the player is told the ritual is
    // not needed to open the gate. Composed with F1 in this branch.
    std::string line;
-   if(!canUseDomain(domain)) line="Next: The Domain charge is spent for today. Rest until morning at the ramen counter to restore it, then challenge the Golden Chicken again and press Confirm during the fight to spend it.";
-   else if(o.area==world.area) line="Next: The Domain is awake. Challenge the Golden Chicken again here in the Market, and press Confirm during the fight to spend the Domain charge. Winning with the charge spent opens the secret gate.";
+   if(!canUseDomain(domain)) line="Next: The Domain charge is spent for today. Rest until morning at the ramen counter to restore it, then order The Four-Ajitama Bowl again at the Kuru Kuru Ramen Counter and press Confirm during the fight to spend it.";
+   else if(o.area==world.area) line="Next: The Domain is awake. Order The Four-Ajitama Bowl again at the Kuru Kuru Ramen Counter here in the Market, and press Confirm during the fight to spend the Domain charge. Winning with the charge spent opens the secret gate.";
    else {
-    line="Next: The Domain is awake. Return to the Worcester Public Market, challenge the Golden Chicken again, and press Confirm during the fight to spend the Domain charge. Winning with the charge spent opens the secret gate.";
+    line="Next: The Domain is awake. Return to the Worcester Public Market, order The Four-Ajitama Bowl again at the Kuru Kuru Ramen Counter, and press Confirm during the fight to spend the Domain charge. Winning with the charge spent opens the secret gate.";
     const auto clause=directionClause(o.area);
     if(!clause.empty()) line+=" "+clause;
    }
@@ -1324,14 +1337,14 @@ struct Session {
   if(!seal.resolved || seal.district.empty()) return "First, visit the ramen counter.";
   const bool here=o.area==world.area;
   if(world.area==AreaId::Market) {
-   if(o.area==AreaId::Market && seal.hasVenue) return "First, visit the ramen counter. Then walk to the "+seal.venue+" and press Confirm to challenge it.";
+   if(o.area==AreaId::Market && seal.hasVenue) return "First, visit the ramen counter. Then walk to the "+seal.venue+", step inside its ramen shop, and press Confirm twice to order.";
    std::string place=seal.districtIsAreaName?seal.district:seal.district+", "+seal.areaPhrase;
    std::string line="First, visit the ramen counter. Then go to "+place+".";
    const auto dir=firstGateDirection(o.area);
    if(!dir.empty()) line+=" "+dir+".";
    return line;
   }
-  if(here && seal.hasVenue) return "First, return to the Market and visit the ramen counter. Then walk to the "+seal.venue+" and press Confirm to challenge it.";
+  if(here && seal.hasVenue) return "First, return to the Market and visit the ramen counter. Then walk to the "+seal.venue+", step inside its ramen shop, and press Confirm twice to order.";
   const std::string place=seal.districtIsAreaName?seal.district:seal.district+", "+seal.areaPhrase;
   return "First, return to the Market and visit the ramen counter. Then go to "+place+".";
  }
@@ -1537,11 +1550,11 @@ struct Session {
     // "???"); only the press instruction waits for the disc.
     const std::string prompt=world.gatePromptForSide(side);
     line=playerLabel(i)+" NEAR GATE - "+(prompt.empty()?std::string("gate ahead."):prompt.substr(0,prompt.find(". Press Confirm"))+" ahead.");
-    if(dest!=AreaId::Count && areaIsExitSealed(dest,bossProgress))
+    if(dest!=AreaId::Count && livingGateGuard(dest,-side,bossProgress)!=BossId::Count)
      line+=" A boss waits just inside. Press Square to return to the Market if you need to leave.";
    } else {
     line=world.gateLine(i);
-    if(dest!=AreaId::Count && areaIsExitSealed(dest,bossProgress))
+    if(dest!=AreaId::Count && livingGateGuard(dest,-side,bossProgress)!=BossId::Count)
      line+=" A boss waits just inside. Press Square to return to the Market if you need to leave.";
    }
    out+=line;
