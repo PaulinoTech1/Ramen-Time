@@ -71,3 +71,9 @@ The five act names are 01-after-opening, 02-seal-03, 03-seal-07, 04-seal-14, and
 To put a previous audit save back, exit to the audit lobby and run the same command with --restore followed by the backup XML path instead of --act. The audit package's current file is backed up before a restore as well. The regular RT_2 app and the separate M3 Touch app use different packages.
 
 Loader verification used the disposable x86_64 Android emulator. All five archive entries were written and read back byte for byte. A generated backup restored the original after-opening checkpoint, a malformed input left it intact, and Continue opened the restored campaign. The Pixel was not used for this loader test.
+
+## Touch combat code batch
+
+The Android touch controls now include Guard, Charge, Aim, and Lock-on in boss combat and Field Manual practice. Hold Guard to brace, hold and release Charge to throw, drag from Aim to set facing, and tap Lock-on to toggle the existing target lock. A cancelled charge is sent through the existing input cancellation path. Combat controls leave the screen during cinematic prompts or when a controller owns input. Practice Rooster retains its own Guard and Skip Warm-up controls.
+
+The batch uses the existing Arena input slots. It changes neither campaign save records nor controller bindings. Field Manual text now names the touch controls. The build, automated suites, and Pixel verification are deferred to the test batch. Cover touch-only training and live combat, charge release versus cancellation, draining held inputs on pause and focus loss, and controller joins while touch controls are visible.

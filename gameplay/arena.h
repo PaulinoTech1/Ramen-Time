@@ -28,8 +28,7 @@ constexpr float kStep=1.f/60.f;
 // BlackHole pull, and does not revive or cure. The flag is a held
 // input, not one-shot: the Arena sets Player::guarding from it every
 // tick, and cancelActions clears it on disconnect, stun, or cancel.
-// Touch players have no Guard input (the touch bar has no dodge
-// button either); Guard is controller-only.
+// The Android touch Guard button publishes the same held input as a controller.
 // lockToggle: R3 edge (lock-on toggle); aimHold: L2 held (aim mode). Both act only while a fight target is live (DualSense buttons design, build 1).
 struct Input { float x{},z{},aimX{},aimZ{}; bool fire{},connected{}; bool dodge{},charge{},cancel{},interact{},collect{}; bool guard{}; bool lockToggle{},aimHold{}; };
 inline constexpr float kAimLineMax=8.f;      // the L2 aim line's longest reach, world units

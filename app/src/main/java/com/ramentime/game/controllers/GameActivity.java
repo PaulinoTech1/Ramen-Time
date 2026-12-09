@@ -133,6 +133,10 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private TextView pauseFooter; // pinned pause footer (Large UI FAIL 2): the hints live outside the ScrollView so they are always on glass while paused.
  private HorizontalScrollView actionScroll;
  private Button practiceGuard,practiceSkip;
+ private LinearLayout touchCombatBar;
+ private enum TouchCombatAction { GUARD, CHARGE, AIM }
+ private boolean touchCombatGuard,touchCombatCharge,touchCombatAim;
+ private float touchAimOriginX,touchAimOriginY,touchAimX,touchAimZ;
  private boolean touchPracticeGuard,touchPracticeSkip;
  private volatile boolean walkingScene;
  private final Object inputLock=new Object();
@@ -447,6 +451,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private native String bossSuiteText(); // Batch S1: the select list or results card, built native-side from kBossDefs.
  private native String openingText();
  private native boolean practiceRoosterActive();
+ private native boolean touchCombatActive();
  private native String cinematicText();
  private native String placeText();
  private native boolean useAntidote(int player);
@@ -806,6 +811,20 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   // TextHidePolicy (Boss device finding 2026-11-16): a touch toggle beside Pause; controller players use Create.
   textToggle=new Button(this);textToggle.setAllCaps(false);textToggle.setTextSize(12);textToggle.setText(TextHidePolicy.toggleLabel(false));textToggle.setFocusable(false);textToggle.setTextColor(GlassTextStylePolicy.CREAM_ARGB);textToggle.setBackgroundTintList(android.content.res.ColorStateList.valueOf(GlassTextStylePolicy.BUTTON_ARGB));textToggle.setElevation(Math.round(GlassTextStylePolicy.BUTTON_ELEVATION_DP*getResources().getDisplayMetrics().density));textToggle.setOnClickListener(v->toggleTextHidden());
   FrameLayout.LayoutParams togglePlace=new FrameLayout.LayoutParams(Math.round(104*getResources().getDisplayMetrics().density),Math.round(48*getResources().getDisplayMetrics().density),Gravity.TOP|Gravity.RIGHT);togglePlace.rightMargin=Math.round(84*getResources().getDisplayMetrics().density);layout.addView(textToggle,togglePlace);
+  touchCombatBar=new LinearLayout(this);
+  for(TouchCombatAction action:TouchCombatAction.values()) touchCombatBar.addView(touchCombatButton(action));
+  Button lock=touchControlButton("Lock-on");
+  lock.setOnClickListener(v->{
+   if(!touchCombatInputAllowed()) return;
+   touchPlayer=true;
+   synchronized(inputLock) { pending[11]=1; }
+   publish();
+  });
+  touchCombatBar.addView(lock);
+  touchCombatBar.setVisibility(View.GONE);
+  FrameLayout.LayoutParams combatBarPlace=new FrameLayout.LayoutParams(-2,-2,Gravity.TOP|Gravity.RIGHT);
+  combatBarPlace.topMargin=Math.round(52*getResources().getDisplayMetrics().density);
+  layout.addView(touchCombatBar,combatBarPlace);
   qtePrompt=new Button(this);qtePrompt.setAllCaps(false);qtePrompt.setTextSize(30);qtePrompt.setTextColor(GlassTextStylePolicy.QTE_TEXT_ARGB);qtePrompt.setBackgroundTintList(android.content.res.ColorStateList.valueOf(GlassTextStylePolicy.QTE_ARGB));qtePrompt.setElevation(Math.round(GlassTextStylePolicy.QTE_ELEVATION_DP*getResources().getDisplayMetrics().density));qtePrompt.setVisibility(View.GONE);
   FrameLayout.LayoutParams qteLayout=new FrameLayout.LayoutParams(Math.round(350*getResources().getDisplayMetrics().density),Math.round(180*getResources().getDisplayMetrics().density),Gravity.CENTER);layout.addView(qtePrompt,qteLayout);
   qtePrompt.setOnTouchListener((v,e)->{
@@ -902,11 +921,79 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   });
   return button;
  }
+ private Button touchControlButton(String label) {
+  Button button=new Button(this);
+  button.setText(label);
+  button.setAllCaps(false);
+  button.setTextSize(12);
+  button.setMinHeight(Math.round(48*getResources().getDisplayMetrics().density));
+  button.setFocusable(false);
+  button.setTextColor(GlassTextStylePolicy.CREAM_ARGB);
+  button.setBackgroundTintList(android.content.res.ColorStateList.valueOf(GlassTextStylePolicy.BUTTON_ARGB));
+  return button;
+ }
+ private boolean touchCombatInputAllowed() {
+  return focused && !paused && !videoActive && controllers.assignments.devices[0]<0
+      && touchCombatBar.getVisibility()==View.VISIBLE && qtePrompt.getVisibility()!=View.VISIBLE;
+ }
+ private Button touchCombatButton(TouchCombatAction control) {
+  String label=control==TouchCombatAction.GUARD?"Guard":control==TouchCombatAction.CHARGE?"Charge":"Aim";
+  Button button=touchControlButton(label);
+  button.setContentDescription(control==TouchCombatAction.AIM?"Aim, hold and drag":
+      control==TouchCombatAction.CHARGE?"Charge, hold then release to throw":"Guard, hold to brace");
+  button.setOnTouchListener((v,event)->{
+   int action=event.getActionMasked();
+   boolean down=action==MotionEvent.ACTION_DOWN;
+   boolean up=action==MotionEvent.ACTION_UP || action==MotionEvent.ACTION_CANCEL;
+   if(!down && !up && !(control==TouchCombatAction.AIM && action==MotionEvent.ACTION_MOVE)) return true;
+   if(down && !touchCombatInputAllowed()) return true;
+   if(down) touchPlayer=true;
+   synchronized(inputLock) {
+    if(control==TouchCombatAction.GUARD) touchCombatGuard=down;
+    else if(control==TouchCombatAction.CHARGE) {
+     if(touchCombatCharge && (action==MotionEvent.ACTION_CANCEL || !touchCombatInputAllowed())) pending[8]=1;
+     touchCombatCharge=down;
+    } else if(down) {
+     touchCombatAim=true;
+     touchAimOriginX=event.getRawX();
+     touchAimOriginY=event.getRawY();
+     touchAimX=touchAimZ=0;
+    } else if(up || !touchCombatInputAllowed()) {
+     touchCombatAim=false;
+     touchAimX=touchAimZ=0;
+    } else if(touchCombatAim) {
+     float reach=32*getResources().getDisplayMetrics().density;
+     touchAimX=Math.max(-1,Math.min(1,(event.getRawX()-touchAimOriginX)/reach));
+     touchAimZ=Math.max(-1,Math.min(1,(event.getRawY()-touchAimOriginY)/reach));
+    }
+   }
+   publish();
+   return true;
+  });
+  return button;
+ }
+ private void clearTouchCombatInput() {
+  if(touchCombatCharge || touchCombatGuard) pending[8]=1;
+  touchCombatGuard=touchCombatCharge=touchCombatAim=false;
+  touchAimX=touchAimZ=0;
+ }
  private void showHud(CharSequence text) {
   lastHudSource=text;
   if(worldPause!=null)worldPause.setVisibility(inWorld && !paused?View.VISIBLE:View.GONE);
   boolean touchMode=true; for(int id:controllers.assignments.devices) touchMode&=id<0;
   boolean touchPractice=touchMode && !paused && practiceRoosterActive();
+  boolean touchCombat=touchMode && focused && !paused && !videoActive
+      && qtePrompt.getVisibility()!=View.VISIBLE && !touchPractice
+      && touchCombatActive();
+  touchCombatBar.setVisibility(touchCombat?View.VISIBLE:View.GONE);
+  if(!touchCombat) {
+   boolean released;
+   synchronized(inputLock) {
+    released=touchCombatGuard || touchCombatCharge || touchCombatAim;
+    clearTouchCombatInput();
+   }
+   if(released) publish();
+  }
   if(touchPractice) {
    text=text.toString().replace("Guard ({Guard})","the on-screen Guard button")
        .replace("Hold {Guard} + {Explore} to skip warm-up","Hold Skip Warm-up to skip")
@@ -1003,6 +1090,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   textToggleOffered=TextHidePolicy.offered(textHidden,paused,mapIsOpen,textMenuOpen,text.toString());
   refreshTextToggle();
   hud.controlLabels(action->buttonLabel(controllers.keyCodeFor(-1,action)));
+  if(!hudHidden && touchCombat && liveFight) text=text+"\nTouch: tap the right side to throw. Drag Aim to face your target.";
   if(!hudHidden && HudFocus.touchHintsAllowed(paused,liveFight,touchMode,inWorld,mapIsOpen,text.toString())) { text=text+"\nTouch: tap the right side to throw eggs."; if(lockedSummary!=null) text=text+"\n"+lockedSummary; }
   hud.bossMaximum(fightMaxHealth()); boolean hudChanged=!hud.getText().toString().contentEquals(hudHidden?"":text); if(hudChanged) { hud.setText(hudHidden?"":text); if(liveFight) hudScroll.scrollTo(0,0); }
   // Pause-menu scroll (Boss device finding 2026-11-15: the HUD got in the way when paused and not all options were visible): entering pause or switching panels resets the scroll to the top, the scrollbar never fades while paused, and the selected row scrolls into view on selection moves within a panel. On a reset frame the reset wins and no reveal runs (N-3, G-065): revealing on open scrolled panels down past their head. A pending reveal from an earlier frame is cancelled on reset for the same reason. Unpaused behavior is unchanged.
@@ -1111,8 +1199,10 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    }
    if(touchPlayer && controllers.assignments.devices[0]<0) {
     presence|=1; pending[0]=touchX; pending[1]=touchZ; pending[5]=1;
-    if(touchPracticeGuard || touchPracticeSkip) pending[10]=1;
-    if(touchPracticeSkip) pending[12]=1;
+    if(touchPracticeGuard || touchPracticeSkip || touchCombatGuard) pending[10]=1;
+    if(touchPracticeSkip || touchCombatAim) pending[12]=1;
+    if(touchCombatCharge) pending[7]=1;
+    if(touchCombatAim) { pending[2]=touchAimX; pending[3]=touchAimZ; }
    }
   }
  }
@@ -1142,7 +1232,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   Arrays.fill(menuUpHeld,false); Arrays.fill(menuDownHeld,false); Arrays.fill(menuLeftHeld,false); Arrays.fill(menuRightHeld,false); Arrays.fill(touchMenuNav,0);
   Arrays.fill(interacting,false); Arrays.fill(chargeHeld,false); Arrays.fill(chargeButton,false); Arrays.fill(triggerArmed,false); Arrays.fill(guardHeld,false);
   Arrays.fill(exploreKeyHeld,false);
-  synchronized(inputLock) { touchPracticeGuard=touchPracticeSkip=false; collectPending=0; for(int p=0;p<12;p++) { pending[p*STRIDE+4]=pending[p*STRIDE+6]=pending[p*STRIDE+7]=pending[p*STRIDE+9]=pending[p*STRIDE+10]=pending[p*STRIDE+11]=pending[p*STRIDE+12]=0; pending[p*STRIDE+8]=1; } }
+  synchronized(inputLock) { touchPracticeGuard=touchPracticeSkip=false; clearTouchCombatInput(); collectPending=0; for(int p=0;p<12;p++) { pending[p*STRIDE+4]=pending[p*STRIDE+6]=pending[p*STRIDE+7]=pending[p*STRIDE+9]=pending[p*STRIDE+10]=pending[p*STRIDE+11]=pending[p*STRIDE+12]=0; pending[p*STRIDE+8]=1; } }
   controllers.feedback.stopAll(); controllers.clearInput();
  }
  private void updateRendering() {
@@ -2093,6 +2183,11 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   if(paused!=lastQtePaused || !qte.equals(lastQte)) {lastQte=qte;lastQtePaused=paused;final String display=qte;runOnUiThread(()->{
    String[] parts=display.split("\n",-1);boolean shown=HudFocus.cueShown(paused,FightHudPolicy.isLiveQtePrompt(display),display);
    qtePrompt.setVisibility(shown?View.VISIBLE:View.GONE);
+   if(shown && touchCombatBar.getVisibility()==View.VISIBLE) {
+    touchCombatBar.setVisibility(View.GONE);
+    synchronized(inputLock) { clearTouchCombatInput(); }
+    publish();
+   }
    if(shown) {
     float density=getResources().getDisplayMetrics().density;
     FrameLayout.LayoutParams promptLayout=(FrameLayout.LayoutParams)qtePrompt.getLayoutParams();
