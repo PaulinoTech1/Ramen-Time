@@ -62,6 +62,7 @@
 #include "gameplay/pedestrians.h"
 #include "gameplay/egg_scatter_policy.h"
 #include "gameplay/boss_arenas.h"
+#include "gameplay/boss_shops.h"
 #include "gameplay/walkup_speakers.h"
 #include "gameplay/pause_menu.h"
 #include "gameplay/quest_markers.h" // R1 M4: quest marker lines for the map text JNI below
@@ -2474,6 +2475,31 @@ void drawBossArenaVenue(ramen::BossId id) {
  // Authored architectural landmarks & readable combat lanes
  for (int si = 0; si < spec.structureCount; ++si) {
   const auto& st = spec.structures[static_cast<std::size_t>(si)];
+  box(st.x, st.y, st.z, st.hx, st.hy, st.hz, st.r, st.g, st.b);
+ }
+ // Boss ramen shop (2026-12-08): the fight happens inside the shop.
+ // Counter, menu board, noren, stools, steam pots, shelf, lanterns,
+ // tables, ticket machine along the north wall, the chef behind the
+ // counter, and the boss's named differential props on the floor.
+ // Bounded cost: 18 interior boxes + 6 differential props + chef
+ // head/apron + 4 steam wisps = 30 boxes per fight frame.
+ for (const auto& b : ramen::bossShopInterior(id)) {
+  if (b.kind == ramen::ShopInteriorKind::Shopkeeper) {
+   box(b.x, 0.55f, b.z, 0.30f, 0.55f, 0.25f, b.r, b.g, b.b);          // chef body (whites)
+   box(b.x, 1.35f, b.z, 0.20f, 0.22f, 0.20f, 0.92f, 0.76f, 0.62f);    // chef head
+   box(b.x, 0.70f, b.z + 0.26f, 0.26f, 0.40f, 0.03f, spec.trimR, spec.trimG, spec.trimB); // apron
+   continue;
+  }
+  box(b.x, b.y, b.z, b.hx, b.hy, b.hz, b.r, b.g, b.b);
+  if (b.kind == ramen::ShopInteriorKind::SteamPot) {
+   const std::uint64_t t = session.regionalActive() ? session.regional->arena().ticks : session.arena.ticks;
+   for (int w = 0; w < 2; w++) {
+    const float rise = 0.25f * float((t / 12 + std::uint64_t(w) * 2) % 4);
+    box(b.x + (w ? 0.14f : -0.14f), b.y + 0.45f + rise, b.z, 0.10f, 0.12f, 0.10f, 0.94f, 0.96f, 0.98f);
+   }
+  }
+ }
+ for (const auto& st : ramen::bossShopDifferentialProps(id)) {
   box(st.x, st.y, st.z, st.hx, st.hy, st.hz, st.r, st.g, st.b);
  }
  // AAA Slices 2.2 & 5.1: Live interactive arena hazard telegraphs & ice sheen

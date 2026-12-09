@@ -76,6 +76,7 @@
 #include "wooboxes.h"
 #include "egg_scatter_policy.h"
 #include "boss_arenas.h"
+#include "boss_shops.h"
 #include "arena_mechanics.h"
 #include "living_events.h"
 #include "target_challenge.h"
@@ -1686,7 +1687,7 @@ struct Session {
    std::string line;
    if(spot==BossId::GoldenChicken) {
     if(!goldenRematchAvailable(bossProgress)) continue;
-    line="Press Confirm twice to challenge the Golden Chicken again.";
+    line=bossShopPromptLine(BossId::GoldenChicken,true);
     // F1: in the DomainCharge phase with a live charge, the rematch
     // prompt names the spend input too. When the charge is spent the
     // second sentence would lie (a press spends nothing), so the
@@ -1696,7 +1697,7 @@ struct Session {
     if(bossProgress.bosses[static_cast<std::size_t>(spot)].defeated) continue;
     // C2: an undiscovered boss shows no name; the prompt stays generic
     // so the interaction is discoverable without the spoiler.
-    line=bossProgress.bosses[static_cast<std::size_t>(spot)].discovered?std::string("Press Confirm twice to challenge the ")+bossShortName(spot)+".":"Press Confirm twice to challenge the boss here.";
+    line=bossShopPromptLine(spot,bossProgress.bosses[static_cast<std::size_t>(spot)].discovered);
    }
    if(!out.empty()) out+="\n";
    out+=playerLabel(i)+": "+line;
@@ -5645,8 +5646,7 @@ struct Session {
       } else {
        pendingBossChallenge=challenge; pendingBossChallengeTicks=300; pendingBossChallengeFresh=true;
        const bool known=bossProgress.bosses[static_cast<std::size_t>(challenge)].discovered;
-       ambientText=known?std::string("Challenge the ")+bossShortName(challenge)+"? Press Confirm again to start the fight, or walk away."
-                        :"A boss waits here. Press Confirm again to start the fight, or walk away.";
+       ambientText=bossShopOrderArmLine(challenge,known);
        ambientTextTicks=300;
        world.requireRelease(); return;
       }
@@ -6494,7 +6494,7 @@ struct Session {
         }
        } else {
         pendingBossChallenge=guard; pendingBossChallengeTicks=300; pendingBossChallengeFresh=true;
-        ambientText="The "+bossShortName(guard)+" blocks the "+std::string(gateSideWord(side))+" gate! Press Confirm again to challenge it, or walk away.";
+        ambientText="The "+bossShortName(guard)+" blocks the "+std::string(gateSideWord(side))+" gate and points at "+bossShopSpec(guard).shopName+". Press Confirm again to go in and order, or walk away.";
         ambientTextTicks=300;
         world.requireRelease();
         gateBossStarted=true;
@@ -6519,7 +6519,7 @@ struct Session {
         pendingGateAmbushSide=side;
         pendingGateAmbushArea=world.area;
         pendingBossChallengeFresh=true; // the offer renders before any accept can land
-        ambientText="Gate ambush! The "+bossShortName(ambush)+" waits beyond the "+std::string(gateSideWord(side))+" gate. Press Confirm to fight, or Dodge (Circle) to slip past.";
+        ambientText="Gate ambush! The "+bossShortName(ambush)+" waits inside "+bossShopSpec(ambush).shopName+" beyond the "+std::string(gateSideWord(side))+" gate. Press Confirm to go in and order, or Dodge (Circle) to slip past.";
         ambientTextTicks=300;
         world.requireRelease();
         gateBossStarted=true;
