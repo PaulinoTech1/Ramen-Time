@@ -135,6 +135,29 @@ int main() {
   }
   require(cases>=200,"the prop sweep covers at least 200 approaches");
  }
+ // 4c. Winning the Golden Chicken after a lost opening completes the
+ // opening (human_path_audit, 2026-12-09). Both retries after a loss
+ // ("Cross: retry" on the results screen and "Challenge the Golden
+ // Chicken again" at the counter) call startHungryFight, a Rematch run.
+ // The win used to leave openingVictory clear, so the objective stayed
+ // on Recovery ("challenge the Golden Chicken again") forever and never
+ // pointed at the seals.
+ {
+  HEAP_SESSION(s);
+  s.opening=MarketOpening::afterOrder();
+  s.progress.beginRun(RunKind::Opening); s.progress.result=RunResult::Defeat; s.progress.defeats=1; s.progress.genoGreeted=true;
+  s.missRamen.sequenceComplete=true; s.missInterior.sequenceComplete=true;
+  require(s.objectiveState().phase==Session::ObjectivePhase::Recovery,"a lost opening with the errand done is the Recovery phase");
+  s.startHungryFight(1);
+  require(s.progress.kind==RunKind::Rematch,"the post-loss retry is a Rematch run");
+  s.arena.targetHealth=0; s.arena.boss.phase=3; s.arena.poltriumphDefeated=true;
+  s.step(idle(),1);
+  require(s.progress.result==RunResult::Victory,"the retry is won");
+  require(s.progress.openingVictory,"winning the retry completes the opening");
+  require(s.objectiveState().phase==Session::ObjectivePhase::NextSeal && s.objectiveState().seal==BossId::KettleWarden,"the objective moves on to the first seal");
+  CampaignProgress restored;
+  require(loadProgress(saveProgress(s.progress),restored) && restored.openingVictory,"the completed opening survives a save and load");
+ }
  // 5b. Regional arena camera: exploration pan must not warp the arena.
  {
   HEAP_SESSION(s); exploreIn(s,AreaId::WorcesterCommon);
