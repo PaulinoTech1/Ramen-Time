@@ -1144,7 +1144,7 @@ struct Session {
    if(missInterior.sequenceComplete) {
     // F9: the retry steps name the Collect return and the counter
     // action, not just "retry the chicken".
-    if(world.area==AreaId::Market) line="Next: Strengthen your bowl and equipment: open the Bowl Builder at the ramen counter, eat until Satisfied, then choose \"Challenge the Golden Chicken again\" when ready.";
+    if(world.area==AreaId::Market) line="Next: Press Square (Collect) to open the ramen counter. Strengthen your bowl and equipment in the Bowl Builder, eat until Satisfied, then choose \"Challenge the Golden Chicken again\" when ready.";
     else if(world.inTechnocopia()) line="Next: The errand is done. Exit to Portland Street and return to the Market, then open the Bowl Builder at the ramen counter to strengthen your bowl and equipment, eat until Satisfied, then choose \"Challenge the Golden Chicken again\" when ready.";
     else line="Next: The errand is done. Press Square (Collect) to return to the Market, then open the Bowl Builder at the ramen counter to strengthen your bowl and equipment, eat until Satisfied, then choose \"Challenge the Golden Chicken again\" when ready.";
     // Intuitiveness (F6): while a party member is mid-path to level 2,
@@ -5559,6 +5559,8 @@ struct Session {
     stuggle.step(world.walkers,presence,clock,sctx);
     syncStuggleMemory();
     if(stuggle.currentDialogue!=-3) stuggleRepeatShown=false;
+    // Keep an armed shop or gate prompt visible until the next Confirm or expiry.
+    const bool showStuggleText=!pendingBossChallenge.has_value() || pendingBossChallengeTicks<=1;
     const bool stuggleKnewBefore=knowsFact(npcMemory,MemorySubject::Stuggle,NpcFact::MetBefore);
     if(stuggle.tryVibeCheck(world.walkers,presence,sctx,clock)) {
      recordFact(npcMemory,MemorySubject::Stuggle,NpcFact::MetBefore,NpcKnowledgeSource::Direct,-1,clock.day);
@@ -5568,19 +5570,19 @@ struct Session {
      recordFact(npcMemory,MemorySubject::Stuggle,NpcFact::AttendedPerformance,NpcKnowledgeSource::Witnessed,-1,clock.day);
      for(unsigned p=0;p<12;p++) if((presence&(1u<<p))!=0) { const float dx=world.walkers[p].x-stuggle.x,dz=world.walkers[p].z-stuggle.z; if(dx*dx+dz*dz<=16.f) recordFact(npcMemory,MemorySubject::Stuggle,NpcFact::Introduced,NpcKnowledgeSource::Direct,static_cast<int>(p),clock.day); }
      stuggleRepeatFollowUp=stuggleKnewBefore;
-     ambientText=stuggle.currentText(); ambientTextTicks=150;
+     if(showStuggleText) { ambientText=stuggle.currentText(); ambientTextTicks=150; }
     }
     // A repeat encounter's follow-up, from memory: the mandatory VIBE CHECK
     // still fires first, then the repeat line replaces the generic
     // follow-up once. The generic follow-up must not overwrite it while
     // the -3 dialogue is showing.
-    else if(stuggle.currentDialogue==-3 && stuggleRepeatFollowUp) {
+    else if(showStuggleText && stuggle.currentDialogue==-3 && stuggleRepeatFollowUp) {
      const auto line=memoryDialogue(npcMemory,MemorySubject::Stuggle,memorySnapshot());
      if(line.line!=nullptr) { ambientText=std::string("STUGGLE BROTHER: \"")+line.line+"\""; ambientTextTicks=240; acknowledgeMemoryLine(MemorySubject::Stuggle,line); stuggleRepeatShown=true; }
      else { ambientText=stuggle.currentText(); ambientTextTicks=60; }
      stuggleRepeatFollowUp=false;
     }
-    else if(!stuggle.currentText().empty() && stuggle.activity!=StuggleActivity::ShoutVibeCheck && !(stuggle.currentDialogue==-3 && stuggleRepeatShown)) { ambientText=stuggle.currentText(); ambientTextTicks=60; }
+    else if(showStuggleText && !stuggle.currentText().empty() && stuggle.activity!=StuggleActivity::ShoutVibeCheck && !(stuggle.currentDialogue==-3 && stuggleRepeatShown)) { ambientText=stuggle.currentText(); ambientTextTicks=60; }
    }
    if(world.area==AreaId::TechnocopiaResearch) { technocopia.discover(); showEngineerMemoryLine(); }
    grantTechnocopiaRewards(presence);
@@ -6709,6 +6711,14 @@ struct Session {
   const bool openingWon=arena.poltriumphDefeated && arena.boss.phase==3 && arena.targetHealth==0;
   if((!secondWindHolding || openingWon) && progress.observe(arena,companions.effectivePresence(presence))) {
    if(progress.result==RunResult::Victory) {
+    // A campaign Market win completes the opening however the fight
+    // started. After a lost opening both retries (results "Cross:
+    // retry" and the counter's "Challenge the Golden Chicken again")
+    // run startHungryFight, a Rematch, and observe() sets
+    // openingVictory only for an Opening run, so the campaign stayed
+    // in Recovery forever (human_path_audit, 2026-12-09). The Boss
+    // Suite tail is separate and still leaves openingVictory clear.
+    if(!progress.openingVictory) { progress.openingVictory=true; progress.changed(); }
     // The first opening victory (victoryCount 0->1) plays the domain
     // show; repeat victories show the normal results screen. The
     // record itself stays victoryCount-only, never defeated.

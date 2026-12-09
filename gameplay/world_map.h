@@ -473,6 +473,12 @@ inline std::string mapText(const DistrictWorld& world,const BossProgress& progre
    out+="Route to " + areaShortName(destination) + ": ";
    for(std::size_t i=0;i<route.path.size();i++) { if(i>0) out+=" -> "; out+=areaShortName(route.path[i]); }
    out+=std::string(" | walk ") + std::to_string(static_cast<int>(std::round(route.walkSeconds))) + "s | scooter " + std::to_string(static_cast<int>(std::round(route.scooterSeconds))) + "s\n";
+   // Explain when allowing unvisited streets changes the first hop.
+   const auto guideRoute=objectiveRoute(world.area,destination,progress);
+   if(route.path.size()>=2 && guideRoute.path.size()>=2 && route.path[1]!=guideRoute.path[1]) {
+    const int side=mapHopSide(world.area,guideRoute.path[1]);
+    if(side!=0) out+="The route above uses visited districts. A route allowing unvisited districts starts at the "+std::string(gateSideWord(side))+" gate.\n";
+   }
    // Wayfinding (re-base): the route itself is now guard-aware
    // (objectiveRoute prefers an unguarded path that avoids optional
    // pockets; mapRoute stays the pure graph BFS for the first-hop
