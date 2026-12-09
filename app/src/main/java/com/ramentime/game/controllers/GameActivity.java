@@ -265,6 +265,19 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private native byte[] saveCampaign();
  private native boolean restoreCampaign(byte[] record);
  private native void assignFreshCampaignId(long nonce);
+ // Save slots + shop checkpoints (Boss design 2026-12-09): RTSLOT 1
+ // record in the slot prefs file; canSaveNow refuses mid-fight saves;
+ // applyCheckpointPlacement resumes Continue at the furthest valid
+ // ramen-shop checkpoint.
+ private native byte[] saveSlotMeta(int slot);
+ private native boolean canSaveNow();
+ private native String saveRefusalReason();
+ private native String checkpointLabel();
+ private native void applyCheckpointPlacement(int presence);
+ private int saveSlot=0;
+ private boolean campaignMode=false;
+ private boolean continuePlacementPending=false;
+ private String lastSaveRefusal=null;
  private native byte[] saveCreditLog();
  private native boolean restoreCreditLog(byte[] record);
  private native boolean bindSlotProfile(int slot,long id);
@@ -569,8 +582,27 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   graphicsProbe=getIntent().getBooleanExtra("gfxProbe",false); bossSuite=getIntent().getBooleanExtra("bossSuite",false); power=(android.os.PowerManager)getSystemService(POWER_SERVICE);
   soloCrewEnabled=getIntent().getBooleanExtra("crewEnabled",!graphicsProbe);
   soloSecondWindEnabled=getIntent().getBooleanExtra("secondWindEnabled",false);
-  checkpointName=getIntent().getBooleanExtra("campaign",false)?"market-campaign":"arena-checkpoint";
-  boolean fresh=!bossSuite && !graphicsProbe && saved==null && getIntent().getBooleanExtra("newGame",false); // BOSS SUITE NO-CLEAR GUARD (B6 Layer 1): suite entry must NEVER run the newGame prefs clear below; the !bossSuite term makes that structural, even for an Intent that carries both extras.
+  campaignMode=getIntent().getBooleanExtra("campaign",false);
+  saveSlot=Math.max(0,Math.min(3,getIntent().getIntExtra("saveSlot",0)));
+  checkpointName=campaignMode?"market-campaign-slot"+saveSlot:"arena-checkpoint";
+  // Legacy migration (Boss-approved format extension): a pre-slot
+  // campaign lives in "market-campaign". On first slot-0 entry its
+  // records copy byte-identically into the slot file; the legacy file
+  // is left untouched, and the RTSLOT record is written on first save.
+  if(campaignMode && saveSlot==0) {
+   android.content.SharedPreferences slotPrefs=getSharedPreferences(checkpointName,MODE_PRIVATE);
+   android.content.SharedPreferences legacyPrefs=getSharedPreferences("market-campaign",MODE_PRIVATE);
+   if(slotPrefs.getAll().isEmpty() && !legacyPrefs.getAll().isEmpty()) {
+    android.content.SharedPreferences.Editor migrate=slotPrefs.edit();
+    for(java.util.Map.Entry<String,?> entry:legacyPrefs.getAll().entrySet()) {
+     if(entry.getValue() instanceof String) migrate.putString(entry.getKey(),(String)entry.getValue());
+     else if(entry.getValue() instanceof Boolean) migrate.putBoolean(entry.getKey(),(Boolean)entry.getValue());
+    }
+    migrate.commit();
+   }
+  }
+  boolean fresh=!bossSuite && !graphicsProbe && saved==null && getIntent().getBooleanExtra("newGame",false);
+  continuePlacementPending=campaignMode && !fresh && !bossSuite && !graphicsProbe; // BOSS SUITE NO-CLEAR GUARD (B6 Layer 1): suite entry must NEVER run the newGame prefs clear below; the !bossSuite term makes that structural, even for an Intent that carries both extras.
   if(fresh) {
    if(!getSharedPreferences(checkpointName,MODE_PRIVATE).edit().clear().commit()) { TextView error=new TextView(this); error.setText("New Game save could not be initialized. Return to controllers and retry."); setContentView(error); return; }
    newCampaign();
@@ -2131,6 +2163,10 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    if(restoredCustomer!=null && !restoreCustomer(restoredCustomer)) noteRejected("Customer record rejected; using defaults");
    beginWorldRestore();
    if(restoredWorld!=null && !restoreWorld(restoredWorld)) noteRejected("World record rejected; using Market defaults");
+   // Continue resumes at the furthest valid ramen-shop checkpoint
+   // (Boss design 2026-12-09), never mid-fight and never inside the
+   // shop's order trigger. Fresh games and the suite never place.
+   if(continuePlacementPending) { applyCheckpointPlacement(presence); continuePlacementPending=false; }
    beginWinterRestore();
    if(restoredWinter!=null && !restoreWinter(restoredWinter)) noteRejected("Winter record rejected; using module defaults");
    beginChatRestore();
@@ -2758,6 +2794,11 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private String lockedReason(int tag) { switch(tag) { case 1<<2: return "visit the ramen counter first"; case 1<<3: return "begin a quest first"; case 1<<4: return "visit the ramen counter or explore a district"; case 1<<8: return "wait for the stray cat to arrive"; case 1<<9: return "visit the Canal first"; case 1<<10: return "finish the fight first"; default: return "keep playing to unlock"; } }
  private boolean persistFight() {
   if(!shouldPersist()) return true;
+  // Save rule (Boss design 2026-12-09): saving never happens
+  // mid-fight. A refused save writes nothing; the last checkpoint
+  // save stands and Continue resumes there.
+  if(campaignMode && !canSaveNow()) { lastSaveRefusal=saveRefusalReason(); return true; }
+  lastSaveRefusal=null;
   byte[] state=captureFight(); if(state==null) return true; byte[] market=captureOpening();
   android.content.SharedPreferences.Editor editor=getSharedPreferences(checkpointName,MODE_PRIVATE).edit();
   if(market!=null) editor.putString("opening",android.util.Base64.encodeToString(market,android.util.Base64.NO_WRAP));
@@ -2787,6 +2828,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   byte[] boss=restoredBoss!=null?restoredBoss:resetRequested?null:saveBossProgress(); if(boss!=null) editor.putString("boss",android.util.Base64.encodeToString(boss,android.util.Base64.NO_WRAP));
   byte[] domain=restoredDomain!=null?restoredDomain:resetRequested?null:saveDomain(); if(domain!=null) editor.putString("domain",android.util.Base64.encodeToString(domain,android.util.Base64.NO_WRAP));
   byte[] convergence=restoredConvergence!=null?restoredConvergence:resetRequested?null:saveConvergence(); if(convergence!=null) editor.putString("convergence",android.util.Base64.encodeToString(convergence,android.util.Base64.NO_WRAP));
+  if(campaignMode) { byte[] slotMeta=saveSlotMeta(saveSlot); if(slotMeta!=null) editor.putString("slot",android.util.Base64.encodeToString(slotMeta,android.util.Base64.NO_WRAP)); }
   boolean stored=editor
    .putString("fight",android.util.Base64.encodeToString(state,android.util.Base64.NO_WRAP))
    .putBoolean("paused",paused).putBoolean("touchPlayer",touchPlayer).commit();
@@ -2811,7 +2853,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   super.finish();
  }
  @Override protected void onResume() { super.onResume(); if(vulkanSurface!=null) markVulkanPending(); if(triggers==null) triggers=new DualSenseTriggers(this); triggers.start(); if(power!=null) power.addThermalStatusListener(getMainExecutor(),thermalListener); if(controllers!=null) { controllers.start(); queueRenderEvent(()->{ last=0; accumulator=0; }); if(surface!=null) surface.onResume(); } videoAssertArmed(); videoRestartAfterBackground(); }
- @Override protected void onPause() { clearVulkanPending(); if(triggers!=null) triggers.stop(); videoStopSilent(); framePump=false; qaLabRunner.cancel(); if(telemetryEnabled) telemetryDrainToStore(); Choreographer.getInstance().removeFrameCallback(renderTick); if(power!=null) power.removeThermalStatusListener(thermalListener); if(music!=null) music.active(false); if(voice!=null) voice.stop(); focused=false; if(controllers!=null) { cancelControls(); controllers.close(); if(surface!=null) surface.onPause(); boolean saved=persistFight(); if(!bossSuite) android.widget.Toast.makeText(this,saved?"Saved.":"Save failed; your progress may be lost.",android.widget.Toast.LENGTH_SHORT).show(); /* Suite mode suppresses the toast: the suite deliberately saves nothing, so "Saved." would be a lie. */ } super.onPause(); }
+ @Override protected void onPause() { clearVulkanPending(); if(triggers!=null) triggers.stop(); videoStopSilent(); framePump=false; qaLabRunner.cancel(); if(telemetryEnabled) telemetryDrainToStore(); Choreographer.getInstance().removeFrameCallback(renderTick); if(power!=null) power.removeThermalStatusListener(thermalListener); if(music!=null) music.active(false); if(voice!=null) voice.stop(); focused=false; if(controllers!=null) { cancelControls(); controllers.close(); if(surface!=null) surface.onPause(); boolean saved=persistFight(); if(!bossSuite) android.widget.Toast.makeText(this,lastSaveRefusal!=null?lastSaveRefusal:(saved?"Saved. "+checkpointLabel():"Save failed; your progress may be lost."),android.widget.Toast.LENGTH_SHORT).show(); /* Suite mode suppresses the toast: the suite deliberately saves nothing, so "Saved." would be a lie. */ } super.onPause(); }
  @Override public void onWindowFocusChanged(boolean focus) { super.onWindowFocusChanged(focus); focused=focus; if(focus) immersiveGame(); if(!focus) videoPauseForMenu(); else if(!paused) videoResumeFromMenu(); if(!focus && controllers!=null) cancelControls(); updateRendering(); }
  @Override protected void onDestroy() { if(triggers!=null) { triggers.shutdown(); triggers=null; } videoStopSilent(); if(npcTpuBrain!=null) { npcTpuBrain.close(); npcTpuBrain=null; } if(music!=null) music.close(); if(cues!=null) cues.close(); if(voice!=null) voice.close(); framePacing.detach(); super.onDestroy(); }
  private static byte[] nonEmpty(byte[] record) { return record!=null && record.length>0?record:null; } // Phase H: a suppressed legacy save (empty array) must not reach the Bundle; null falls back to the stored fossil on restore.
