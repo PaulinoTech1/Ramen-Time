@@ -47,13 +47,25 @@ inline constexpr int kWorldAreas=12,kChunksPerArea=4,kWorldChunks=48,kDetailSlot
 // Green Street link is drawn from Southbridge Street's north edge as a
 // condensed-map shortcut: Green Street proper starts at Kelley Square,
 // one area north of where the game draws it. The north gate is z=-8.78
-// and the south gate z=+8.78, both at x=0 and inside the walk edge
-// (z=+/-9.28) so the radius-1 trigger disc is not half-clipped by the
-// clamp; a cross-street gate is the same radius-1 trigger as a
-// west/east gate, and gateSide returns -2 (south) / +2 (north).
+// and the south gate z=+8.78, both at x=0. West/east gates sit at
+// x=+/-6. gateSide is the 1.45 disc plus a mouth cap from the gate
+// centre to the walk bound, across the arch opening, and it returns
+// -1 west, +1 east, -2 south, +2 north.
 struct AreaDefinition { AreaId id; const char* name; AreaId west; AreaId east; float westGateX; float eastGateX; AreaId south; AreaId north; const char* southStreet; const char* northStreet; float southGateZ; float northGateZ; };
 inline constexpr float kGateTriggerRadius=1.45f;
 inline constexpr float kGateTriggerRadiusSq=kGateTriggerRadius*kGateTriggerRadius;
+// Walk clamp in DistrictWorld::step. The mouth cap below runs out to
+// this same edge.
+inline constexpr float kWalkBoundX=7.f;
+inline constexpr float kWalkBoundZ=9.28f;
+// Half-width of a street-gate arch. drawGateArch draws posts at +/-1.35
+// with half-extent 0.14 (outer edge 1.49) and a lintel of half-extent
+// 1.5. 1.65 covers that frame plus a short step past it, and stays
+// clear of the boss spots that sit at |z|=2 one unit inside an
+// east/west gate. An east gate at x=6 only keeps |z|<=1.05 inside the
+// disc at x=7, so a straight push into the frame used to stay on
+// NEAR GATE with Confirm doing nothing.
+inline constexpr float kGateMouthHalf=1.65f;
 inline constexpr std::array<AreaDefinition,12> kAreas{{
  {AreaId::Market,"Worcester Public Ramen Market",AreaId::PortlandStreet,AreaId::Canal,-6.f,6.f,AreaId::QuinsigamondLake,AreaId::Count,"Shrewsbury Street",nullptr,8.78f,0.f},
  {AreaId::Canal,"Canal Ramen District - Green / Harding link",AreaId::Market,AreaId::KelleySquare,-6.f,6.f,AreaId::NorwichStreet,AreaId::Count,"Foster Street",nullptr,8.78f,0.f},
@@ -394,7 +406,7 @@ inline bool resolvePropCollision(AreaId area,float& x,float& z,unsigned walker=0
     float side=std::abs(tang)>1e-4f*mv?(tang>0.f?1.f:-1.f):((walker%2==0)?1.f:-1.f);
     // A prop too close to the walk bound (x +/-7, z +/-9.28) to pass on
     // that side: always go round by the open side, toward the centre.
-    const bool nearWall=7.f-std::abs(c.x)<rr+0.64f || 9.28f-std::abs(c.z)<rr+0.64f;
+    const bool nearWall=kWalkBoundX-std::abs(c.x)<rr+0.64f || kWalkBoundZ-std::abs(c.z)<rr+0.64f;
     if(nearWall && side*(txn*-c.x+tzn*-c.z)<0.f) side=-side;
     x+=0.03f*side*txn; z+=0.03f*side*tzn;
    }
@@ -553,8 +565,10 @@ struct DistrictWorld {
  void returnMarket() { dismountAll(); exploring=false; area=AreaId::Market; unload(); gateCooldown=12; requireRelease(); resetTetherParticipation(); }
  // Which street gate a player stands at: -1 west, +1 east, -2 south,
  // +2 north, 0 none. Interiors have no street gates, so this is always
- // 0 there. Cross-street gates (M8) sit at x=0, z=+/-8.78, radius 1, the
- // same trigger size as the west/east gates.
+ // 0 there. The trigger is the 1.45 disc centred on the gate, plus the
+ // mouth cap: from the gate centre out to the walk bound, across
+ // kGateMouthHalf. The cap is what makes the arch frame reachable.
+ // The disc is checked first, so a point inside it still reports that side.
  // The gateBlockMask / gateGuardName slot for a gateSide code: west 0,
  // east 1, south 2, north 3; -1 for no gate. Session's refresh and the
  // travel block share this mapping, so a side's mask bit and name slot
@@ -568,10 +582,26 @@ struct DistrictWorld {
   if(player>=12) return 0;
   const auto& p=walkers[player];
   const auto& def=kAreas[static_cast<std::size_t>(area)];
-  if(def.west!=AreaId::Count) { const float dx=p.x-def.westGateX; if(dx*dx+p.z*p.z<=kGateTriggerRadiusSq) return -1; }
-  if(def.east!=AreaId::Count) { const float dx=p.x-def.eastGateX; if(dx*dx+p.z*p.z<=kGateTriggerRadiusSq) return 1; }
-  if(def.south!=AreaId::Count) { const float dz=p.z-def.southGateZ; if(p.x*p.x+dz*dz<=kGateTriggerRadiusSq) return -2; }
-  if(def.north!=AreaId::Count) { const float dz=p.z-def.northGateZ; if(p.x*p.x+dz*dz<=kGateTriggerRadiusSq) return 2; }
+  if(def.west!=AreaId::Count) {
+   const float dx=p.x-def.westGateX;
+   if(dx*dx+p.z*p.z<=kGateTriggerRadiusSq) return -1;
+   if(p.x<=def.westGateX && p.x>=-kWalkBoundX && std::abs(p.z)<=kGateMouthHalf) return -1;
+  }
+  if(def.east!=AreaId::Count) {
+   const float dx=p.x-def.eastGateX;
+   if(dx*dx+p.z*p.z<=kGateTriggerRadiusSq) return 1;
+   if(p.x>=def.eastGateX && p.x<=kWalkBoundX && std::abs(p.z)<=kGateMouthHalf) return 1;
+  }
+  if(def.south!=AreaId::Count) {
+   const float dz=p.z-def.southGateZ;
+   if(p.x*p.x+dz*dz<=kGateTriggerRadiusSq) return -2;
+   if(p.z>=def.southGateZ && p.z<=kWalkBoundZ && std::abs(p.x)<=kGateMouthHalf) return -2;
+  }
+  if(def.north!=AreaId::Count) {
+   const float dz=p.z-def.northGateZ;
+   if(p.x*p.x+dz*dz<=kGateTriggerRadiusSq) return 2;
+   if(p.z<=def.northGateZ && p.z>=-kWalkBoundZ && std::abs(p.x)<=kGateMouthHalf) return 2;
+  }
   return 0;
  }
  bool nearGate(unsigned player) const { return gateSide(player)!=0; }
@@ -1129,7 +1159,7 @@ struct DistrictWorld {
    float x=Arena::safe(in[i].x),z=Arena::safe(in[i].z); const float length=std::sqrt(x*x+z*z); if(length>1) { x/=length; z/=length; }
    // Walking is direct; the scooter accelerates and coasts (momentum).
    scooters[i].step(x,z);
-   float nx=std::clamp(walkers[i].x+scooters[i].displacementX(),-7.f,7.f),nz=std::clamp(walkers[i].z+scooters[i].displacementZ(),-9.28f,9.28f);
+   float nx=std::clamp(walkers[i].x+scooters[i].displacementX(),-kWalkBoundX,kWalkBoundX),nz=std::clamp(walkers[i].z+scooters[i].displacementZ(),-kWalkBoundZ,kWalkBoundZ);
    if(area==AreaId::Market && std::abs(nx)<2.95f && nz< -8.38f) { if(walkers[i].z< -8.38f) nx=walkers[i].x; else nz=-8.38f; } // simple counter AABB; buildings are outside walk bounds
    // One radial push-out per prop: a circle's push-out keeps the
    // tangential part of the move, so a walker slides around the prop;
@@ -1186,7 +1216,7 @@ struct DistrictWorld {
   if(!travelled && separateWalkers(walkers,presence,movers)) {
    for(unsigned i=0;i<12;i++) {
     if((presence&(1u<<i))==0) continue;
-    walkers[i].x=std::clamp(walkers[i].x,-7.f,7.f); walkers[i].z=std::clamp(walkers[i].z,-9.28f,9.28f);
+    walkers[i].x=std::clamp(walkers[i].x,-kWalkBoundX,kWalkBoundX); walkers[i].z=std::clamp(walkers[i].z,-kWalkBoundZ,kWalkBoundZ);
     if(area==AreaId::Market && std::abs(walkers[i].x)<2.95f && walkers[i].z< -8.38f) {
      if(std::abs(prePushWalkers[i].x)<2.95f && prePushWalkers[i].z< -8.38f) walkers[i].x=prePushWalkers[i].x; // already inside the counter zone before the push: mirror movement, which freezes x there and lets z run to the bound
      else { const float penZ=-8.38f-walkers[i].z,penX=2.95f-std::abs(walkers[i].x); if(penZ<=penX) walkers[i].z=-8.38f; else walkers[i].x=walkers[i].x<0?-2.95f:2.95f; } // pushed in from outside: exit by the nearer edge, so the clamp never moves a walker farther than the push did
@@ -1203,7 +1233,7 @@ inline bool validWorld(const DistrictWorld& w) {
  const int area=static_cast<int>(w.area);
  if(area<0 || area>=kWorldAreas || (w.visited&~4095u)!=0 || (w.visited&1u)==0 || (w.visited&(1u<<static_cast<unsigned>(area)))==0 || (!w.exploring && area!=0)) return false;
  for(int i=0;i<kWorldAreas;i++) if(w.visits[static_cast<std::size_t>(i)]<0 || w.visits[static_cast<std::size_t>(i)]>100000 || (((w.visited&(1u<<static_cast<unsigned>(i)))!=0)!=(w.visits[static_cast<std::size_t>(i)]>0))) return false;
- for(const auto& p:w.walkers) if(!std::isfinite(p.x) || !std::isfinite(p.z) || std::abs(p.x)>7.f || std::abs(p.z)>9.28f) return false;
+ for(const auto& p:w.walkers) if(!std::isfinite(p.x) || !std::isfinite(p.z) || std::abs(p.x)>kWalkBoundX || std::abs(p.z)>kWalkBoundZ) return false;
  for(const auto& s:w.scooters) if(!validScooter(s)) return false;
  if(w.inTechnocopia()) for(const auto& s:w.scooters) if(s.riding) return false;
  return true;

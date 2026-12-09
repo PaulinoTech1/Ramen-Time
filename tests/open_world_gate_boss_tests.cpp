@@ -66,6 +66,64 @@ int main() {
     require(w.gateSide(0) == 0, "arrivalFormation stays strictly outside the widened gate trigger");
   }
 
+  // 3b. The arch frame at the walk edge is inside the trigger. A straight
+  // push into the side of the arch used to stop on NEAR GATE: the disc at
+  // an east gate only reaches |z|<=1.05 at x=7, and the lintel runs to 1.5.
+  {
+    DistrictWorld w;
+    w.enter(1u);
+    w.area = AreaId::ElmPark;
+    w.gateCooldown = 0;
+    w.walkers[0] = {kWalkBoundX, 1.5f};
+    require(w.gateSide(0) == 1, "Elm east: the walk edge at the arch frame is the east gate");
+    require(std::hypot(kWalkBoundX - 6.f, 1.5f) > kGateTriggerRadius, "the east frame point is outside the disc");
+    require(w.travel(0, 1u), "Confirm from the east frame crosses");
+    require(w.area == AreaId::NorwichStreet, "Elm east frame opens onto Norwich Street");
+
+    w.enter(1u);
+    w.area = AreaId::ElmPark;
+    w.gateCooldown = 0;
+    w.walkers[0] = {1.5f, kWalkBoundZ};
+    require(w.gateSide(0) == -2, "Elm south: the walk edge at the frame is the south gate");
+    require(std::hypot(1.5f, kWalkBoundZ - 8.78f) > kGateTriggerRadius, "the south frame point is outside the disc");
+    require(w.travel(0, 1u), "Confirm from the south frame crosses");
+    require(w.area == AreaId::WorcesterCommon, "Elm south frame opens onto the Common");
+
+    w.enter(1u);
+    w.area = AreaId::ElmPark;
+    w.gateCooldown = 0;
+    w.walkers[0] = {5.f, 1.5f};
+    require(w.gateSide(0) == 0, "starting beside the arch is not yet in the trigger");
+    std::array<Input, 12> in{};
+    in[0].connected = true;
+    in[0].x = 1.f;
+    bool reached = false;
+    for (int t = 0; t < 80 && !reached; ++t) {
+      w.step(in, 1u);
+      reached = w.gateSide(0) == 1;
+    }
+    require(reached, "a straight east push from the side of the arch enters the east gate");
+    require(w.area == AreaId::ElmPark, "walking into the trigger does not cross by itself");
+    w.walkers[0] = {kWalkBoundX, 2.2f};
+    require(w.gateSide(0) == 0, "the walk edge outside the arch is not a gate");
+
+    w.area = AreaId::Market;
+    w.walkers[0] = {-kWalkBoundX, 1.5f};
+    require(w.gateSide(0) == -1, "west frame at the walk edge is the west gate");
+    w.area = AreaId::WorcesterCommon;
+    w.walkers[0] = {1.5f, -kWalkBoundZ};
+    require(w.gateSide(0) == 2, "north frame at the walk edge is the north gate");
+
+    w.area = AreaId::PortlandStreet;
+    w.walkers[0] = {kRailPlatformX, kRailPlatformZ};
+    require(w.gateSide(0) == 0, "the rail platform spot is not the east gate");
+
+    const auto arrived = DistrictWorld::arrivalFormation(1, kAreas[static_cast<std::size_t>(AreaId::NorwichStreet)]);
+    w.area = AreaId::NorwichStreet;
+    w.walkers = arrived;
+    require(w.gateSide(0) == 0, "arrival inside Norwich stays outside the return gate");
+  }
+
   // 4. Interacting with a GUARDED gate challenges the guarding boss
   //    through the same two-press deliberate challenge as a boss
   //    trigger (Boss playtest 2026-12-08 18:32: a gate fight started
