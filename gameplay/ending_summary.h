@@ -63,7 +63,11 @@ inline std::string formatCampaignCompleteSummary(const CampaignRunStats& st, con
         " | Lead Level: " + std::to_string(st.leadLevel) +
         " | Boss Victories: " + std::to_string(st.totalBossVictories) + "\n";
  out += "Reward: The Crownless Bowl (every bowl, ingredient, technique, and soy sauce unlocked).\n";
- out += "Post-game: Worcester is open. Explore freely, challenge optional pigs, or rematch the Golden Chicken at the Market.";
+ if (st.pigsDefeated < 3) {
+  out += "Post-game: Worcester is open. Explore freely, challenge optional pigs, sparring-rematch any liberated venue, rematch the Golden Chicken at the Market, or order Kaedama at the Kuru Kuru counter for a second helping.";
+ } else {
+  out += "Post-game: Worcester is open. Explore freely, sparring-rematch any liberated venue, rematch the Golden Chicken at the Market, or order Kaedama at the Kuru Kuru counter for a second helping.";
+ }
  return out;
 }
 

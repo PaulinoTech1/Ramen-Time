@@ -133,15 +133,32 @@ inline const AjitamaLoreEntry* ajitamaLoreEntry(AjitamaSpeakerKind kind,int key)
  for(const auto& e:kAjitamaLore) if(e.kind==kind && e.key==key) return &e;
  return nullptr;
 }
+// Post-completion coda (endgame polish 2026-12-09): once the Susano
+// Chicken falls the war talk ends. One coda per opinion, so the four
+// ways of seeing Shell Shock each close in character: the poltriology
+// scold counts eggs carefully forever, the challenger savors the quiet
+// roosts, the indifferent notice only the calm, and the hungry finally
+// just get ramen. Replaces the late coda; no new save state, the
+// caller passes the existing susanoDefeated record.
+inline const char* ajitamaCompletionCoda(AjitamaOpinion opinion) {
+ switch(opinion) {
+  case AjitamaOpinion::Challenged: return "\"The roosts are quiet and the shops are open. Challenged, answered, settled. I can live with that ending.\"";
+  case AjitamaOpinion::DontCare: return "\"Heard the big one fell. Streets feel ordinary again. Ordinary is fine by me.\"";
+  case AjitamaOpinion::JustRamen: return "\"No more war over breakfast. Just ramen, the way it should have stayed.\"";
+  default: return "\"Four ajitama started it and somebody finished it. We count eggs carefully in this city now. Poltriology, learned the hard way.\"";
+ }
+}
 // Empty before the Golden Chicken loss and for uncovered speakers.
-// After the loss: the NPC's line, plus a mid coda at 1-6 seals or a
-// late coda at 7+ seals.
-inline std::string ajitamaLoreLine(AjitamaSpeakerKind kind,int key,bool postLoss,int seals) {
+// After the loss: the NPC's line, plus a mid coda at 1-6 seals, a
+// late coda at 7+ seals, or the completion coda once the campaign
+// is complete (Susano defeated).
+inline std::string ajitamaLoreLine(AjitamaSpeakerKind kind,int key,bool postLoss,int seals,bool campaignComplete=false) {
  if(!postLoss) return "";
  const AjitamaLoreEntry* e=ajitamaLoreEntry(kind,key);
  if(e==nullptr) return "";
  std::string out=e->line;
- if(seals>=7) { out+=" "; out+=e->late; }
+ if(campaignComplete) { out+=" "; out+=ajitamaCompletionCoda(e->opinion); }
+ else if(seals>=7) { out+=" "; out+=e->late; }
  else if(seals>=1) { out+=" "; out+=e->mid; }
  return out;
 }
