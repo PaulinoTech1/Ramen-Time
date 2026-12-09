@@ -215,7 +215,9 @@ int main() {
   placeAtGate(s,6.2f,0.6f);
   s.step(press(),15);
   require(s.world.area==AreaId::PortlandStreet,"a press at the guarded gate does not travel while the guard lives");
-  require(s.regionalActive() && s.regional->id()==BossId::RailConductor,"the gate press challenges the guarding Rail Conductor");
+  require(!s.regionalActive(),"the first gate press arms the challenge only (deliberate two-press, 2026-12-08)");
+  s.step(idle(),15); s.step(press(),15);
+  require(s.regionalActive() && s.regional->id()==BossId::RailConductor,"the second gate press challenges the guarding Rail Conductor");
   require(s.bossProgress.bosses[static_cast<std::size_t>(BossId::RailConductor)].discovered,"the gate press discovers the Conductor");
   // After the Conductor falls, a Confirm press at the gate travels.
   Session t; exploreIn(t,AreaId::PortlandStreet,15);

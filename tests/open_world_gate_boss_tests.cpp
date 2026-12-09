@@ -66,7 +66,10 @@ int main() {
     require(w.gateSide(0) == 0, "arrivalFormation stays strictly outside the widened gate trigger");
   }
 
-  // 4. Interacting with a GUARDED gate directly launches the guarding boss fight
+  // 4. Interacting with a GUARDED gate challenges the guarding boss
+  //    through the same two-press deliberate challenge as a boss
+  //    trigger (Boss playtest 2026-12-08 18:32: a gate fight started
+  //    with no transition; the gate path bypassed the arm).
   {
     Session s;
     exploreIn(s, AreaId::Canal);
@@ -78,7 +81,13 @@ int main() {
     in[0].connected = true;
     in[0].interact = true;
     s.step(in, 1u);
-    require(s.regional.has_value(), "pressing Confirm at guarded gate starts a boss fight");
+    require(!s.regional.has_value(), "first Confirm at guarded gate arms only, never starts");
+    require(s.ambientText.find("Press Confirm again") != std::string::npos, "guarded gate arm explains the second press");
+    std::array<Input, 12> rel{};
+    rel[0].connected = true;
+    s.step(rel, 1u);
+    s.step(in, 1u);
+    require(s.regional.has_value(), "second Confirm at guarded gate starts a boss fight");
     require(s.regional->id() == BossId::KettleWarden, "guarded Canal east gate launches Kettle Warden");
     require(s.ambientText.find("blocks the east gate") != std::string::npos, "guarded gate sets gate-block callout");
   }
