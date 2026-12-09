@@ -74,8 +74,14 @@ inline const DistrictRamenShop* openShopAt(AreaId area,float px,float pz,const B
  }
  return nullptr;
 }
+enum class ShopBuffKind : int;
+inline ShopBuffKind shopBuffFor(int shopIdx);
+inline const char* shopBuffLabel(ShopBuffKind k);
 inline std::string districtShopPrompt(const DistrictRamenShop& shop) {
- return std::string("Press Confirm to eat at ")+shop.shopName+" ("+shop.signatureBowl+").";
+ const int shopIdx=static_cast<int>(&shop-kDistrictRamenShops.data());
+ std::string out=std::string("Press Confirm to eat at ")+shop.shopName+" ("+shop.signatureBowl+") - free, +"+std::to_string(shop.healAmount)+" HP party";
+ if(shopIdx>=0 && shopIdx<kDistrictShopCount) out+=std::string(", ")+shopBuffLabel(shopBuffFor(shopIdx));
+ return out+".";
 }
 // AAA Slice 3.2: Signature transient district buffs & Worcester Ramen Passport
 enum class ShopBuffKind : int { None=0, DodgeSnap=1, ChargedThrow=2, ReviveSpeed=3, BonusXp=4, GuardShield=5 };
