@@ -14,11 +14,20 @@ final class GameHudView extends LinearLayout {
  private final LinearLayout counterBar;
  private final TextView counterHint;
  void counterControls(boolean shown,String hint) { counterBar.setVisibility(shown?VISIBLE:GONE); if(!counterHint.getText().toString().equals(hint))counterHint.setText(hint); counterHint.setVisibility(shown?VISIBLE:GONE); }
+ static final int MAP_PREVIOUS=5,MAP_NEXT=6,MAP_OBJECTIVE=7,MAP_CLOSE=8;
+ static final int JOURNAL_PREVIOUS=9,JOURNAL_NEXT=10,JOURNAL_SELECT=11,JOURNAL_MAP=12,JOURNAL_BACK=13;
+ private final LinearLayout navigationBar, journalBar;
  private final LinearLayout menuBar;
  private final TextView menuActor;
  private final Button menuBack;
  private java.util.function.IntConsumer menuAction=command->{};
  void menuAction(java.util.function.IntConsumer action) { menuAction=action; }
+ void navigationControls(boolean map,boolean journal,boolean pickableQuest,boolean mapQuest) {
+  navigationBar.setVisibility(map?VISIBLE:GONE);
+  journalBar.setVisibility(journal?VISIBLE:GONE);
+  journalBar.getChildAt(3).setEnabled(mapQuest);
+  journalBar.getChildAt(1).setEnabled(pickableQuest);
+ }
  void menuControls(boolean shown,boolean back,String actor) { menuBar.setVisibility(shown?VISIBLE:GONE); if(!menuActor.getText().toString().equals(actor))menuActor.setText(actor); menuActor.setVisibility(shown?VISIBLE:GONE); menuBack.setVisibility(back?VISIBLE:GONE); }
  private final ProgressBar bossBar;
  private static final Pattern BOSS_HEALTH=Pattern.compile("(?:PHASE (I{1,3}) )?HP (\\d+)");
@@ -73,10 +82,34 @@ final class GameHudView extends LinearLayout {
   removeView(counterHint); removeView(counterBar); addView(counterHint,1); addView(counterBar,2);
   menuBack=back;
   removeView(menuActor); removeView(menuBar); addView(menuActor,1); addView(menuBar,2);
+  navigationBar=buildNavigationBar(new String[]{"Previous","Next","Guided route","Close"},
+      new int[]{MAP_PREVIOUS,MAP_NEXT,MAP_OBJECTIVE,MAP_CLOSE});
+  journalBar=buildNavigationBar(new String[]{"Up","Set / clear","Down","Show on map","Back"},
+      new int[]{JOURNAL_PREVIOUS,JOURNAL_SELECT,JOURNAL_NEXT,JOURNAL_MAP,JOURNAL_BACK});
+  addView(navigationBar,1);
+  addView(journalBar,2);
   setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
  }
  /** Remediation (51998551 partial Sheet 4): hidden HUD text is fully hidden, accessibility included. While the text toggle hides the panel, the whole HUD subtree leaves the accessibility tree so no hidden text node is published; showing the text restores normal accessibility importance. */
  void setAccessibilityHidden(boolean hidden) { setImportantForAccessibility(hidden?View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS:View.IMPORTANT_FOR_ACCESSIBILITY_YES); }
+ private LinearLayout buildNavigationBar(String[] labels,int[] commands) {
+  LinearLayout bar=new LinearLayout(getContext());
+  bar.setVisibility(GONE);
+  for(int i=0;i<labels.length;i++) {
+   int command=commands[i];
+   Button button=new Button(getContext());
+   button.setText(labels[i]);
+   button.setAllCaps(false);
+   button.setTextSize(11);
+   button.setMinWidth(0);
+   button.setMinimumWidth(0);
+   button.setPadding(dp(2),0,dp(2),0);
+   glassButton(button);
+   button.setOnClickListener(v->menuAction.accept(command));
+   bar.addView(button,new LayoutParams(0,dp(48),1));
+  }
+  return bar;
+ }
  private int dp(int value) { return Math.round(value*getResources().getDisplayMetrics().density); }
  private void glassButton(Button button) { button.setTextColor(GlassTextStylePolicy.CREAM_ARGB); button.setBackgroundTintList(ColorStateList.valueOf(GlassTextStylePolicy.BUTTON_ARGB)); button.setElevation(dp(GlassTextStylePolicy.BUTTON_ELEVATION_DP)); }
  private TextView label(int sp,int color) { TextView v=new TextView(getContext()); v.setTextSize(sp); v.setTextColor(color); v.setFontFeatureSettings("tnum"); return v; }

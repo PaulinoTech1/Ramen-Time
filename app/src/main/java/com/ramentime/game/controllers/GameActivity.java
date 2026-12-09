@@ -24,7 +24,35 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private volatile int counterShortcutActor;
  private boolean menuActive() { return inCounter || inBuilder || inChallenge || inCooking || inSoy || inFortune || (inOpening&&!walkingScene); }
  private void menuTouch(int command) {
-  if(paused || !focused || !menuActive()) return;
+  if(!focused) return;
+  if(command>=GameHudView.JOURNAL_PREVIOUS) {
+   if(!paused || pausePanel!=2 || !touchSlotAvailable()) return;
+   switch(command) {
+    case GameHudView.JOURNAL_PREVIOUS: movePauseSelection(-1); break;
+    case GameHudView.JOURNAL_NEXT: movePauseSelection(1); break;
+    case GameHudView.JOURNAL_SELECT: toggleJournalQuest(); break;
+    case GameHudView.JOURNAL_MAP:
+     touchPlayer=true;
+     publish();
+     runJournalBridge(0);
+     break;
+    case GameHudView.JOURNAL_BACK: pausePanel=0; controllers.reclaim=-1; break;
+   }
+   refreshPauseHud();
+   return;
+  }
+  if(command>=GameHudView.MAP_PREVIOUS) {
+   if(paused || !mapOpen() || mapOwner()!=0 || !touchSlotAvailable()) return;
+   switch(command) {
+    case GameHudView.MAP_PREVIOUS: mapCycle(0,-1); break;
+    case GameHudView.MAP_NEXT: mapCycle(0,1); break;
+    case GameHudView.MAP_OBJECTIVE: mapDestination(12); break;
+    case GameHudView.MAP_CLOSE: toggleMapFor(0); break;
+   }
+   refreshPauseHud();
+   return;
+  }
+  if(paused || !menuActive()) return;
   if(command==2) { counterBackRequested=true; return; }
   if(command==3 || command==4) { counterShortcutActor=MenuControls.actor(controllers.assignments.devices); counterShortcut=command; return; }
   int actor=MenuControls.actor(controllers.assignments.devices);
@@ -132,6 +160,8 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private PauseScrollView hudScroll;
  private TextView pauseFooter; // pinned pause footer (Large UI FAIL 2): the hints live outside the ScrollView so they are always on glass while paused.
  private HorizontalScrollView actionScroll;
+ private LinearLayout touchWorldBar;
+ private Button touchWorldMap,touchWorldJournal;
  private Button practiceGuard,practiceSkip;
  private LinearLayout touchCombatBar;
  private enum TouchCombatAction { GUARD, CHARGE, AIM }
@@ -198,7 +228,6 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private boolean restartArmed=false; // Restart fight needs a second Confirm while armed (Batch B/A2)
  private final MenuNavigation menuNavigation=new MenuNavigation();
  private final android.os.Handler mainHandler=new android.os.Handler(android.os.Looper.getMainLooper()); // delayed masked-impact replay (Batch B/A6)
- private int mapDest=-1; // the map destination (an AreaId ordinal, or -1 for none)
  private List<JournalBridgePolicy.Target> journalTargets=null; // Batch C (R2): S2 cursor list, parsed from questJournalTargets() on journal-panel entry; the sim is frozen while paused, so the list is stable while paused.
  private int journalCursor=-1; // Batch C (R2): index into journalTargets, -1 when the list is empty.
  private boolean journalTargetsLoaded=false; // Batch C (R2): the cursor list is loaded for the current journal-panel visit.
@@ -491,12 +520,10 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private native void clearActiveQuest(); // Batch C (R2): clear the pick on Continue/restore; additive JNI, the 156/139 frame contract is untouched.
  private native boolean mapToggle(int player);
  private native int mapOwner();
+ private native boolean mapCycle(int player,int direction);
  private native boolean mapOpen();
  private native String mapText();
  private native void mapDestination(int area);
- // Day 3 G3: the objective area for the map cursor (-1 when there is no objective). NEEDS ANDROID BUILD + DEVICE CHECK.
- private native int objectiveArea();
- private native int effectiveMapArea(); // Batch C (R2): the native effective map area for the bridge D-pad cursor; additive JNI, the 156/139 frame contract is untouched.
  private native void setReducedMotion(boolean reduced);
  private native void setAccessibilityOptions(boolean reducedMotion,boolean autoCross,boolean holdToMash);
  private native boolean regionalActive();
@@ -776,7 +803,6 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   Button explore=new Button(this); explore.setText("EXPLORE DISTRICT"); explore.setFocusable(false); explore.setOnClickListener(v->{ if(!paused && focused) { exploreRequested=true; hudDirty=true; } }); actions.addView(explore);
   Button winter=new Button(this); winter.setText("CANAL MOMENT"); winter.setFocusable(false); winter.setOnClickListener(v->{ if(!paused && focused) { openWinterRequested=true; hudDirty=true; } }); actions.addView(winter);
   Button chat=new Button(this); chat.setText("NPC CHAT"); chat.setFocusable(false); chat.setOnClickListener(v->{ if(!paused && focused) { npcChatRequested=true; hudDirty=true; } }); actions.addView(chat);
-  Button map=new Button(this); map.setText("WORLD MAP"); map.setFocusable(false); map.setOnClickListener(v->{ if(!paused && focused) { if(mapToggle(0)) { mapDest=mapOpen()?objectiveArea():-1; mapDestination(12); hudDirty=true; } } }); actions.addView(map);
   Button musicButton=new Button(this); musicButton.setText(music==null?"MUSIC UNAVAILABLE":music.muted()?"MUSIC OFF":"MUSIC ON"); musicButton.setFocusable(false);
   musicButton.setOnClickListener(v->{ if(music==null) return; music.toggleMute(); if(voice!=null) voice.setMuted(music.muted()); musicButton.setText(music==null?"MUSIC UNAVAILABLE":music.muted()?"MUSIC OFF":"MUSIC ON"); });
   musicButton.setOnLongClickListener(v->{ new android.app.AlertDialog.Builder(this).setTitle("Music credits (CC0)").setMessage(MusicController.CREDITS).setPositiveButton("OK",null).show(); return true; }); actions.addView(musicButton);
@@ -789,7 +815,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   Button resume=new Button(this); resume.setText("MENU: RESUME"); resume.setFocusable(false); resume.setOnClickListener(v->{ if(paused) togglePause(); }); actions.addView(resume);
   Button character=new Button(this); character.setText("MENU: CHARACTER"); character.setFocusable(false); character.setOnClickListener(v->{ if(paused) { pausePanel=1; controllers.reclaim=-1; refreshPauseHud(); } }); actions.addView(character);
   Button menuBuilder=new Button(this); menuBuilder.setText("MENU: BOWL BUILDER"); menuBuilder.setFocusable(false); menuBuilder.setOnClickListener(v->{ if(paused && PauseMenu.visible(visiblePauseFeatures(),2)) { openBowlBuilderRequested=true; togglePause(); } }); actions.addView(menuBuilder);
-  Button quests=new Button(this); quests.setText("MENU: QUESTS"); quests.setFocusable(false); quests.setOnClickListener(v->{ if(paused && PauseMenu.visible(visiblePauseFeatures(),3)) { pausePanel=2; controllers.reclaim=-1; refreshPauseHud(); } }); actions.addView(quests);
+  Button quests=new Button(this); quests.setText("MENU: QUESTS"); quests.setFocusable(false); quests.setOnClickListener(v->{ if(paused && PauseMenu.visible(visiblePauseFeatures(),3)) { openJournal(); refreshPauseHud(); } }); actions.addView(quests);
   Button settings=new Button(this); settings.setText("MENU: SETTINGS"); settings.setFocusable(false); settings.setOnClickListener(v->{ if(paused) { pausePanel=3; controllers.reclaim=-1; refreshPauseHud(); } }); actions.addView(settings);
   Button qaLab=new Button(this); qaLab.setText("MENU: QA LAB"); qaLab.setFocusable(false); qaLab.setOnClickListener(v->{ if(paused) { pausePanel=5; qaLabSelection=0; controllers.reclaim=-1; refreshPauseHud(); } }); actions.addView(qaLab);
   Button menuControllers=new Button(this); menuControllers.setText("MENU: CONTROLLERS"); menuControllers.setFocusable(false); menuControllers.setOnClickListener(v->{ if(paused) startActivity(new android.content.Intent(this,ControllerActivity.class)); }); actions.addView(menuControllers);
@@ -800,7 +826,6 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    if(actionName.equals("BOWL BUILDER") || actionName.equals("MENU: BOWL BUILDER") || actionName.equals("SOY SAUCES") || actionName.equals("REST UNTIL MORNING")) discovery=1<<2;
    else if(actionName.equals("MENU: QUESTS")) discovery=1<<3;
    else if(actionName.equals("NPC CHAT")) discovery=1<<4;
-   else if(actionName.equals("WORLD MAP")) discovery=1<<4;
    else if(actionName.equals("MARKET CAT")) discovery=1<<8;
    else if(actionName.equals("CANAL MOMENT")) discovery=1<<9;
    else if(actionName.equals("RAMEN COUNTER") || actionName.equals("EXPLORE DISTRICT")) discovery=1<<10;
@@ -815,6 +840,22 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   // TextHidePolicy (Boss device finding 2026-11-16): a touch toggle beside Pause; controller players use Create.
   textToggle=new Button(this);textToggle.setAllCaps(false);textToggle.setTextSize(12);textToggle.setText(TextHidePolicy.toggleLabel(false));textToggle.setFocusable(false);textToggle.setTextColor(GlassTextStylePolicy.CREAM_ARGB);textToggle.setBackgroundTintList(android.content.res.ColorStateList.valueOf(GlassTextStylePolicy.BUTTON_ARGB));textToggle.setElevation(Math.round(GlassTextStylePolicy.BUTTON_ELEVATION_DP*getResources().getDisplayMetrics().density));textToggle.setOnClickListener(v->toggleTextHidden());
   FrameLayout.LayoutParams togglePlace=new FrameLayout.LayoutParams(Math.round(104*getResources().getDisplayMetrics().density),Math.round(48*getResources().getDisplayMetrics().density),Gravity.TOP|Gravity.RIGHT);togglePlace.rightMargin=Math.round(84*getResources().getDisplayMetrics().density);layout.addView(textToggle,togglePlace);
+  touchWorldBar=new LinearLayout(this);
+  touchWorldMap=touchControlButton("World Map");
+  touchWorldMap.setOnClickListener(v->{ if(focused && !paused && touchSlotAvailable()) toggleMapFor(0); });
+  touchWorldJournal=touchControlButton("Journal");
+  touchWorldJournal.setOnClickListener(v->{
+   if(!focused || paused || inOpening || menuActive() || fightActiveCached || mapOpen() || !touchSlotAvailable()
+       || !PauseMenu.visible(visiblePauseFeatures(),3)) return;
+   openJournal();
+   togglePause();
+  });
+  touchWorldBar.addView(touchWorldMap);
+  touchWorldBar.addView(touchWorldJournal);
+  touchWorldBar.setVisibility(View.GONE);
+  FrameLayout.LayoutParams worldBarPlace=new FrameLayout.LayoutParams(-2,-2,Gravity.TOP|Gravity.RIGHT);
+  worldBarPlace.topMargin=Math.round(52*getResources().getDisplayMetrics().density);
+  layout.addView(touchWorldBar,worldBarPlace);
   touchCombatBar=new LinearLayout(this);
   for(TouchCombatAction action:TouchCombatAction.values()) touchCombatBar.addView(touchCombatButton(action));
   Button lock=touchControlButton("Lock-on");
@@ -834,7 +875,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   qtePrompt.setOnTouchListener((v,e)->{
    int action=e.getActionMasked();
    if(action==MotionEvent.ACTION_DOWN) {
-    if(paused || !focused || qtePrompt.getVisibility()!=View.VISIBLE || !touchCueSlotAvailable()) return true;
+    if(paused || !focused || qtePrompt.getVisibility()!=View.VISIBLE || !touchSlotAvailable()) return true;
     synchronized(inputLock) {
      if(touchCueGesture==null) return true;
      touchPlayer=true;
@@ -935,8 +976,10 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   });
   return button;
  }
- private boolean touchCueSlotAvailable() {
-  return controllers.assignments.devices[0]<0 && controllers.assignments.identities[0]==null;
+ private boolean touchSlotAvailable() {
+  // A disconnected P1 can temporarily use touch without replacing the
+  // reserved controller identity, matching combat and menu input.
+  return MenuControls.touchFallback(controllers.assignments.devices[0]);
  }
  private void clearTouchCue() {
   touchCueHeld=touchCuePressed=touchCueCancelled=false;
@@ -947,7 +990,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   int cueLength=touchCueKey.length();
   boolean sameCue=nativeCue.startsWith(touchCueKey)
       && (nativeCue.length()==cueLength || nativeCue.charAt(cueLength)=='\n');
-  if(touchCueGesture==null || !sameCue || !touchCueSlotAvailable() || (mask&1)==0) {
+  if(touchCueGesture==null || !sameCue || !touchSlotAvailable() || (mask&1)==0) {
    clearTouchCue();
    return;
   }
@@ -1051,7 +1094,10 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    String menu=pauseMenuText(); int heading=menu.indexOf('\n');
    // Footer hints are chrome, not scrollable content: they ride the pinned footer view below the ScrollView (PauseScrollPolicy.footerPinned), never the scrolling body, so they stay on glass even when the menu content is taller than the viewport. The panel-2 quest line rides with them; save notices stay in the scrolling body (single-surface rule: they live on the pause menu only).
    pauseFooterText="D-pad: choose. "+"Press "+buttonLabel(controllers.keyCodeFor(-1,"Confirm"))+" to select\n"+buttonLabel(controllers.keyCodeFor(-1,"Dodge"))+": back\nMap button: world map | Dodge in the world: scooter (2x speed)";
-   if(pausePanel==2) pauseFooterText+="\nD-pad: choose quest | "+buttonLabel(controllers.keyCodeFor(-1,"Confirm"))+": set/clear active | "+buttonLabel(controllers.keyCodeFor(-1,"Map"))+": open map";
+   if(pausePanel==2) pauseFooterText=touchMode
+       ?"Up / Down: choose a quest | Set / clear: toggle guidance | Show on map: open route"
+       :pauseFooterText+"\nD-pad: choose quest | "+buttonLabel(controllers.keyCodeFor(-1,"Confirm"))
+        +": set/clear active | "+buttonLabel(controllers.keyCodeFor(-1,"Map"))+": open map";
    String batteries=controllerBatteryLine();
    text="Paused\n"+placeText()+"\n"+pauseWeather+(batteries.isEmpty()?"":"\n"+batteries)+"\n\n"+(heading>=0?menu.substring(heading+1):menu);
    // Single-surface rule (text-bombardment milestone): save notices live on the pause menu only, never appended to a gameplay surface.
@@ -1061,6 +1107,19 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   if(qtePrompt!=null && paused)qtePrompt.setVisibility(View.GONE);
   // Single-surface rule: the map replaces the exploration guide when open and never stacks under another surface; touch hints ride only the plain guide.
   boolean mapIsOpen=mapOpen();
+  boolean showTouchWorld=touchMode && focused && !paused && !inOpening && !mapIsOpen
+      && !fightActiveCached && !menuActive() && !choiceModalCached && !videoActive && !genoSceneShown;
+  int known=visiblePauseFeatures();
+  boolean mapKnown=PauseMenu.visible(known,4);
+  boolean journalKnown=PauseMenu.visible(known,3);
+  touchWorldMap.setVisibility(mapKnown?View.VISIBLE:View.GONE);
+  touchWorldJournal.setVisibility(journalKnown?View.VISIBLE:View.GONE);
+  touchWorldBar.setVisibility(showTouchWorld && (mapKnown || journalKnown)?View.VISIBLE:View.GONE);
+  boolean touchJournal=touchMode && paused && pausePanel==2 && journalKnown;
+  if(touchJournal) ensureJournalTargets();
+  boolean pickableQuest=touchJournal && JournalBridgePolicy.cursorPickable(journalTargets,journalCursor);
+  hud.navigationControls(!paused && mapIsOpen && mapOwner()==0 && touchSlotAvailable(),touchJournal,
+      pickableQuest,pickableQuest && mapKnown);
   if(HudFocus.mapReplacesBranch(paused,liveFight,inWorld,mapIsOpen)) {hudScroll.setVisibility(View.VISIBLE);text=mapText();}
   // TextHidePolicy: there is always a way to clear the text; choices (pause, map, menus, conversations) always show.
   boolean textMenuOpen=inCounter || inSoy || inBuilder || inChallenge || inCooking || inFortune || TextHidePolicy.suiteMenuOpen(bossSuite,fightActiveCached);
@@ -1181,8 +1240,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
     footerParams.width=width; footerParams.height=ViewGroup.LayoutParams.WRAP_CONTENT; footerParams.gravity=gravity; footerParams.setMargins(margin,margin+height,margin,margin); pauseFooter.setLayoutParams(footerParams);
    }
   }
-  int known=visiblePauseFeatures();
-  actionScroll.setVisibility(!assigned?View.VISIBLE:View.GONE);
+  actionScroll.setVisibility(!assigned && (!mapIsOpen || paused)?View.VISIBLE:View.GONE);
   boolean retreatNow=inWorld && retreatAvailable();
   if(!assigned || known!=lastActionBarKnown || assigned!=lastActionBarAssigned || inWorld!=lastActionBarInWorld || paused!=lastActionBarPaused || genoSceneShown!=lastActionBarGeno || retreatNow!=lastActionBarRetreat || snapshot[126]!=lastActionBarOpeningStage) {
    lastActionBarKnown=known; lastActionBarAssigned=assigned; lastActionBarInWorld=inWorld; lastActionBarPaused=paused; lastActionBarGeno=genoSceneShown; lastActionBarRetreat=retreatNow; lastActionBarOpeningStage=snapshot[126];
@@ -1198,7 +1256,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
      ((Button)action).setBackgroundTintList(android.content.res.ColorStateList.valueOf(lockedButton?GlassTextStylePolicy.BUTTON_LOCKED_ARGB:GlassTextStylePolicy.BUTTON_ARGB));
     }
     if(action instanceof Button && ((Button)action).getText().toString().equalsIgnoreCase("restart fight") && !restartable()) action.setVisibility(View.GONE);
-    if(inWorld && action instanceof Button) {String t=((Button)action).getText().toString().toLowerCase(java.util.Locale.ROOT);if(t.equals("pick up eggs")||t.equals("return to market")){((Button)action).setText(retreatNow?"RETURN TO MARKET":"PICK UP EGGS");t=((Button)action).getText().toString().toLowerCase(java.util.Locale.ROOT);}boolean navigation=t.equals("left")||t.equals("right")||t.equals("up")||t.equals("down")||t.equals("interact")||t.equals("npc chat")||t.equals("ramen counter")||t.equals("pick up eggs")||t.equals("return to market")||t.equals("world map")||t.equals("dodge / back")||(paused&&t.startsWith("menu:"));action.setVisibility(navigation?View.VISIBLE:View.GONE);}
+    if(inWorld && action instanceof Button) {String t=((Button)action).getText().toString().toLowerCase(java.util.Locale.ROOT);if(t.equals("pick up eggs")||t.equals("return to market")){((Button)action).setText(retreatNow?"RETURN TO MARKET":"PICK UP EGGS");t=((Button)action).getText().toString().toLowerCase(java.util.Locale.ROOT);}boolean navigation=t.equals("left")||t.equals("right")||t.equals("up")||t.equals("down")||t.equals("interact")||t.equals("npc chat")||t.equals("ramen counter")||t.equals("pick up eggs")||t.equals("return to market")||t.equals("dodge / back")||(paused&&t.startsWith("menu:"));action.setVisibility(navigation?View.VISIBLE:View.GONE);}
     if(action instanceof Button && ((Button)action).getText().toString().equalsIgnoreCase("skip arrival") && snapshot[126]!=1) action.setVisibility(View.GONE);
     if(!assigned && lockedButton && action.getVisibility()==View.VISIBLE && action instanceof Button) { int tag=(Integer)action.getTag(); StringBuilder names=lockedByBit.get(tag); if(names==null) lockedByBit.put(tag,names=new StringBuilder()); if(names.length()>0) names.append(", "); names.append(((Button)action).getText().toString()); }
    }
@@ -1293,6 +1351,27 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private int visiblePauseFeatures() { if(bossSuite) return PauseMenu.suiteMask(fightActiveCached); return (resetRequested?PauseMenu.BASELINE:knownPauseFeatures()) | (restartable()?PauseMenu.RESTART_BIT:0); } // Batch S1: the suite mask is computed in Java from the cached fight flag (fork default F1); Settings and the QA Lab row stay hidden in suite mode.
  private boolean restartable() { return !(bossSuite && !fightActiveCached) && PauseMenu.restartable(inOpening,inCounter,inSoy,inBuilder,inChallenge,inCooking,inWorld,inFortune); } // Batch S0, A7: Restart fight is offered while any fight is paused, opening or regional; the predicate lives in PauseMenu so the Java checks pin it. Batch S1: never offered on the suite select/results screens (no fight is live there).
  private void refreshPauseHud() { hudDirty=true; requestFrame(); }
+ private void toggleMapFor(int player) {
+  if(player==0 && touchSlotAvailable() && !mapOpen()) {
+   touchPlayer=true;
+   publish();
+  }
+  if(mapToggle(player)) {
+   mapHatDir=0;
+   mapDestination(12);
+   refreshPauseHud();
+  }
+ }
+ private void openJournal() {
+  pausePanel=2;
+  journalTargetsLoaded=false;
+  controllers.reclaim=-1;
+ }
+ private void toggleJournalQuest() {
+  ensureJournalTargets();
+  if(JournalBridgePolicy.cursorPickable(journalTargets,journalCursor))
+   toggleActiveQuest(JournalBridgePolicy.cursorQuest(journalTargets,journalCursor));
+ }
  // Batch C (R2): the S2 journal cursor list, loaded once per journal-panel visit (the sim is frozen while paused, so the list is stable while paused) and re-queried on every panel entry. The cursor resets to the first entry on entry and on unpause (see togglePause).
  private void ensureJournalTargets() {
   if(journalTargetsLoaded) { journalCursor=JournalBridgePolicy.clampCursor(journalCursor,journalTargets==null?0:journalTargets.size()); return; }
@@ -1300,7 +1379,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   journalCursor=JournalBridgePolicy.resetCursor(journalTargets.size());
   journalTargetsLoaded=true;
  }
- // Batch C (R2): the journal-to-map bridge. The caller chain guarantees paused, journal panel, fresh ACTION_DOWN, and a bound Map key; this method enforces the assigned-slot and cursor-pickability gates, sets the pick, opens the map with the pressing player as owner (skipping the toggle when the map is already open), clears any manual destination a force-close preserved so the effective default recomputes from the live pick, unpauses, and seeds the D-pad cursor from the native effective area. A failed pick or a refused mapToggle aborts without unpausing; a pick set before a refused toggle stays set (the guidance line now shows the quest). No manual destination is ever set here, so the plotted area can never go stale when the pick invalidates.
+ // Batch C (R2): the journal-to-map bridge. The caller chain guarantees paused, journal panel, fresh ACTION_DOWN, and a bound Map key; this method enforces the assigned-slot and cursor-pickability gates, sets the pick, opens the map with the pressing player as owner (skipping the toggle when the map is already open), clears any manual destination a force-close preserved so the effective default recomputes from the live pick, then unpauses. A failed pick or a refused mapToggle aborts without unpausing; a pick set before a refused toggle stays set (the guidance line now shows the quest). No manual destination is ever set here, so the plotted area can never go stale when the pick invalidates.
  private void runJournalBridge(int p) {
   if(p<0) return;
   ensureJournalTargets();
@@ -1309,7 +1388,6 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   if(!mapOpen() && !mapToggle(p)) return;
   mapDestination(12);
   togglePause();
-  mapDest=effectiveMapArea();
   refreshPauseHud();
  }
  // Voice milestone (C4) Batch 3: the pause menu speaks through the same single voice as the native surfaces. showHud is the choke point: every pause state change funnels through it, and the speakable is derived from the composed menu text, so speech and display cannot drift. The last-spoken dedup mirrors the native VoiceQueue (identical text is a no-op); the mute and the voice toggle gate here exactly as in the native poll.
@@ -1351,8 +1429,8 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    case 0: togglePause(); break;
    case 1: pausePanel=1; hudDirty=true; break;
    case 2: openBowlBuilderRequested=true; togglePause(); break;
-   case 3: pausePanel=2; hudDirty=true; break;
-   case 4: if(mapToggle(0)) { mapDest=-1; togglePause(); } break;
+   case 3: openJournal(); break;
+   case 4: if(mapToggle(0)) { mapDestination(12); togglePause(); } break;
    case 5: pausePanel=3; settingsSelection=0; hudDirty=true; break;
    case 6: pausePanel=4; controllersSelection=0; hudDirty=true; break; // D7: Controller Options is now an in-game panel (reclaim + lobby row); the lobby stays one row away.
    case 7: finish(); break; // in suite mode finish() runs the exitBossSuite hygiene: Return to Main Menu is Exit Suite there (S1).
@@ -1641,10 +1719,12 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  // not repeat. The key path (D-pad left/right) is unchanged.
  private void mapHatAxis(int deviceId) {
   if(!mapOpen()) { mapHatDir=0; return; }
+  int player=controllers.assignments.slot(deviceId);
+  if(player!=mapOwner()) return;
   Map<Integer,Float> a=controllers.axes.getOrDefault(deviceId,Collections.emptyMap());
   float hat=a.getOrDefault(MotionEvent.AXIS_HAT_X,0f);
   int dir=hat>.5f?1:hat<-.5f?-1:0;
-  if(dir!=0 && dir!=mapHatDir) { mapDest=(mapDest+(dir>0?1:11))%12; mapDestination(mapDest); hudDirty=true; }
+  if(dir!=0 && dir!=mapHatDir && mapCycle(player,dir)) hudDirty=true;
   mapHatDir=dir;
  }
  @Override public boolean dispatchKeyEvent(KeyEvent e) {
@@ -1670,7 +1750,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
      else if(pausePanel==3) { if(settingsSelection==0) cycleUiScale(); else if(settingsSelection==1) cycleRenderQuality(); else if(settingsSelection==2) toggleReducedMotion(); else if(settingsSelection==4 && voice!=null) voice.toggleEnabled(); else if(settingsSelection==5 && voice!=null) { voice.cycleVoice(); hudDirty=true; } else if(settingsSelection==6 && voice!=null) { voice.toggleCharacterVoices(); hudDirty=true; } else if(settingsSelection==7) toggleTelemetry(); else if(settingsSelection==8) { pausePanel=5; qaLabSelection=0; hudDirty=true; } else if(settingsSelection==9) { final int pres; synchronized(inputLock) { pres=Math.max(1,presence); } queueRenderEvent(()->startFieldManual(pres)); togglePause(); } }
      else if(pausePanel==4) activateControllerPanel();
      else if(pausePanel==5) activateQaLabRow();
-     else if(pausePanel==2) { ensureJournalTargets(); if(JournalBridgePolicy.cursorPickable(journalTargets,journalCursor)) toggleActiveQuest(JournalBridgePolicy.cursorQuest(journalTargets,journalCursor)); } // G-1 Ruling 1 (Boss, 2026-11-18): Confirm toggles the active quest (sets, or clears when the cursor entry is already picked) and stays in the journal; Dodge remains the exit path. The Map bridge still calls setActiveQuest, never the toggle.
+     else if(pausePanel==2) toggleJournalQuest(); // G-1 Ruling 1 (Boss, 2026-11-18): Confirm toggles the active quest (sets, or clears when the cursor entry is already picked) and stays in the journal; Dodge remains the exit path. The Map bridge still calls setActiveQuest, never the toggle.
      else { pausePanel=0; controllers.reclaim=-1; }
     } else if(controllers.isBackKey(e.getDeviceId(),key)) { int target=PauseMenu.back(pausePanel,qaLabRunner.isRunning()); if(target==5) qaLabRunner.cancel(); else if(target==PauseMenu.BACK_RESUME) togglePause(); else { pausePanel=target; controllers.reclaim=-1; } } // F3: Back never strands on a remapped profile (isBackKey falls back to the physical Circle button); every panel backs out, the menu list resumes, and the Lab backs out to Settings. D7: leaving a panel disarms the pause-menu reclaim; Dodge during a Lab check cancels the check
     else if(pausePanel==2 && controllers.keyCodeFor(e.getDeviceId(),"Map")!=0 && key==controllers.keyCodeFor(e.getDeviceId(),"Map")) runJournalBridge(p); // Batch C (R2): the journal-to-map bridge; Map in other paused panels keeps its current behavior (consumed, no effect).
@@ -1711,14 +1791,14 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    if(e.getKeyCode()==controllers.keyCodeFor(e.getDeviceId(),"Guard")) { guardHeld[p]=down; publish(); } // L1 Guard is held, not one-shot (D6)
    if(e.getKeyCode()==controllers.keyCodeFor(e.getDeviceId(),"Explore")) { exploreKeyHeld[p]=down; publish(); } // L2 held: aim-hold in fights
    if(down && e.getRepeatCount()==0) {
-    if(e.getKeyCode()==controllers.keyCodeFor(e.getDeviceId(),"Pause")) { togglePause(); if(!paused) { mapDest=-1; mapDestination(12); } }
+    if(e.getKeyCode()==controllers.keyCodeFor(e.getDeviceId(),"Pause")) { togglePause(); if(!paused) mapDestination(12); }
     else if(mapOpen()) { // the map is open: D-pad left/right cycles the destination, Dodge or Map closes it (owner only)
-     if(e.getKeyCode()==KeyEvent.KEYCODE_DPAD_LEFT && p==mapOwner()) { mapDest=(mapDest+11)%12; mapDestination(mapDest); hudDirty=true; }
-     else if(e.getKeyCode()==KeyEvent.KEYCODE_DPAD_RIGHT && p==mapOwner()) { mapDest=(mapDest+1)%12; mapDestination(mapDest); hudDirty=true; }
-     else if(controllers.isBackKey(e.getDeviceId(),e.getKeyCode())) { if(mapToggle(p)) { mapDest=-1; mapDestination(12); hudDirty=true; } }
-     else if(e.getKeyCode()==controllers.keyCodeFor(e.getDeviceId(),"Map")) { if(mapToggle(p)) { mapDest=-1; mapDestination(12); hudDirty=true; } }
+     if(e.getKeyCode()==KeyEvent.KEYCODE_DPAD_LEFT) { if(mapCycle(p,-1)) hudDirty=true; }
+     else if(e.getKeyCode()==KeyEvent.KEYCODE_DPAD_RIGHT) { if(mapCycle(p,1)) hudDirty=true; }
+     else if(controllers.isBackKey(e.getDeviceId(),e.getKeyCode()) ||
+         e.getKeyCode()==controllers.keyCodeFor(e.getDeviceId(),"Map")) toggleMapFor(p);
     }
-    else if(e.getKeyCode()==controllers.keyCodeFor(e.getDeviceId(),"Map")) { if(mapToggle(p)) { mapDest=objectiveArea(); mapDestination(12); hudDirty=true; } }
+    else if(e.getKeyCode()==controllers.keyCodeFor(e.getDeviceId(),"Map")) toggleMapFor(p);
     else if(focused) synchronized(inputLock) {
      if(e.getKeyCode()==controllers.keyCodeFor(e.getDeviceId(),"Soy sauce")) { openSoyRequested=true; hudDirty=true; }
      if(e.getKeyCode()==controllers.keyCodeFor(e.getDeviceId(),"Explore") && !inFight()) { exploreRequested=true; hudDirty=true; } // in a fight L2 aims instead
@@ -2227,7 +2307,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    String[] parts=display.split("\n",-1);boolean shown=HudFocus.cueShown(paused,FightHudPolicy.isLiveQtePrompt(display),display);
    int promptSlot=shown?PromptLabels.targetSlot(parts[0]):-1;
    String rawAction=shown?parts[1]:"";
-   PromptLabels.TouchGesture gesture=shown && promptSlot<=0 && touchCueSlotAvailable()
+   PromptLabels.TouchGesture gesture=shown && promptSlot<=0 && touchSlotAvailable()
        ?PromptLabels.touchGesture(rawAction):null;
    String cueKey=gesture==null?"":parts[0]+"\n"+rawAction;
    synchronized(inputLock) {
