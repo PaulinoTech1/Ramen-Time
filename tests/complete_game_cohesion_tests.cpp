@@ -63,7 +63,7 @@ static void testPhase2UnifiedEconomyAndSaveCompatibility() {
  assert(applyCookingBrothMilestone(0b1111, 1u, s.loadouts, s.meal).find("Chicken Broth") != std::string::npos);
 
  // Verify RTLOADOUT 2 save/load round-trip remains 100% valid at Level 1!
- assert(validLoadout(s.loadouts[0], s.levels[0]));
+ assert(validLoadout(s.levels[0], s.loadouts[0]));
  const std::string saved = saveLoadouts(s.loadouts);
  std::array<PlayerLoadout, 12> loaded{};
  assert(loadLoadouts(saved, s.levels, loaded));
@@ -109,8 +109,10 @@ static void testPhase3TabbedCounterHub() {
 static void testPhase4DiegeticStallsAndBossModifiers() {
  Session s;
  s.setCompleteGameMode(true);
+ s.opening.stage = OpeningStage::Fight;
  s.progress.openingVictory = true;
- s.world.exploring = true;
+ s.progress.result = RunResult::Victory;
+ s.world.enter(1u);
  s.world.area = AreaId::Market;
  s.world.walkers[0].x = kAjitamaBoothX;
  s.world.walkers[0].z = kAjitamaBoothZ;

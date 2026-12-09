@@ -6312,7 +6312,12 @@ struct Session {
     // Feel Alive D1: in a liberated area the first talk shows the
     // speaker's liberation line once per session, from the same
     // durable state the guide and the engineer line read.
-    if(resolvedKind==TalkCandidateKind::Walkup && resolvedId>=0 && resolvedId<kWalkupSpeakerCount && !world.nearGate(i)) {
+    if(resolvedKind==TalkCandidateKind::Walkup && resolvedId>=0 && resolvedId<kWalkupSpeakerCount && !world.nearGate(i) &&
+       !(completeGameMode && (nearAjitamaBooth(world.area,world.walkers[i].x,world.walkers[i].z) ||
+                              nearSparringMat(world.area,world.walkers[i].x,world.walkers[i].z)))) {
+     // A diegetic stall the player is standing at outranks ambient
+     // walk-up talk: Vera's stall overlaps the Ajitama Toss Booth, and
+     // her line used to eat every booth press (triage 2026-12-09).
      const int speaker=resolvedId;
      std::array<bool,static_cast<std::size_t>(kBossCount)> defeatedMask{};
      for(int b=0;b<kBossCount;b++) defeatedMask[static_cast<std::size_t>(b)]=bossProgress.bosses[static_cast<std::size_t>(b)].defeated;

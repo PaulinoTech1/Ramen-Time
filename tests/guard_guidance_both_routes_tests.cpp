@@ -71,19 +71,19 @@ int main() {
  {
   HEAP_SESSION(s); b10Board(s);
   const std::string longWay=" Or take the long way: Canal Ramen District -> Norwich Street -> Worcester Common -> Kelley Square.";
-  require(s.firstGateDirection(AreaId::KelleySquare)=="A boss guards the east gate here in Canal Ramen District. Defeat it first, then take the east gate"+longWay+" A boss guards the south gate in Worcester Common","B10: undiscovered guards stay generic on both routes");
+  require(s.firstGateDirection(AreaId::KelleySquare)=="A boss guards the east gate here in Canal Ramen District. Defeat it first, then take the east gate"+longWay+" A boss guards the south gate in Worcester Common A boss waits just inside. Press Square to return to the Market if you need to leave","B10: undiscovered guards stay generic on both routes");
   require(!has(s.firstGateDirection(AreaId::KelleySquare),"Kettle") && !has(s.firstGateDirection(AreaId::KelleySquare),"Chalk Comb"),"B10: no undiscovered guard is named anywhere");
   s.bossProgress.bosses[static_cast<std::size_t>(BossId::KettleWarden)].discovered=true;
-  require(s.firstGateDirection(AreaId::KelleySquare)=="Defeat the Kettle Warden, guarding the east gate here in Canal Ramen District, then take the east gate"+longWay+" A boss guards the south gate in Worcester Common","B10: discovering the direct guard names it and leaves the long-way guard generic");
+  require(s.firstGateDirection(AreaId::KelleySquare)=="Defeat the Kettle Warden, guarding the east gate here in Canal Ramen District, then take the east gate"+longWay+" A boss guards the south gate in Worcester Common A boss waits just inside. Press Square to return to the Market if you need to leave","B10: discovering the direct guard names it and leaves the long-way guard generic");
   s.bossProgress.bosses[static_cast<std::size_t>(BossId::ChalkComb)].discovered=true;
-  require(s.firstGateDirection(AreaId::KelleySquare)=="Defeat the Kettle Warden, guarding the east gate here in Canal Ramen District, then take the east gate"+longWay+" The Chalk Comb guards the south gate in Worcester Common","B10: discovering both guards names both, one per route");
+  require(s.firstGateDirection(AreaId::KelleySquare)=="Defeat the Kettle Warden, guarding the east gate here in Canal Ramen District, then take the east gate"+longWay+" The Chalk Comb guards the south gate in Worcester Common A boss waits just inside. Press Square to return to the Market if you need to leave","B10: discovering both guards names both, one per route");
   require(countOf(s.firstGateDirection(AreaId::KelleySquare),"Kettle Warden")==1 && countOf(s.firstGateDirection(AreaId::KelleySquare),"Chalk Comb")==1,"B10: each guard is named exactly once (D2 held per hop)");
   require(!has(s.explorationGoal(),".."),"B10: the objective line carries no doubled period");
   // Defeating the direct guard restores the plain direction with no
   // long-way clause: the long way is only named while a guard blocks
   // the direct hop.
   s.bossProgress.bosses[static_cast<std::size_t>(BossId::KettleWarden)].defeated=true;
-  require(s.firstGateDirection(AreaId::KelleySquare)=="Take the east gate","B10: beating the direct guard restores the plain direction");
+  require(s.firstGateDirection(AreaId::KelleySquare)=="Take the east gate A boss waits just inside. Press Square to return to the Market if you need to leave","B10: beating the direct guard restores the plain direction with the arrival warning");
   require(!has(s.explorationGoal(),"long way"),"B10: the objective line drops the long way once the direct hop opens");
  }
  // --- B10 silence: a second route through unvisited ground is
@@ -92,7 +92,7 @@ int main() {
   HEAP_SESSION(s);
   s.world.area=AreaId::Canal; // visited stays {Market} only
   s.progress.openingVictory=true;
-  require(s.firstGateDirection(AreaId::KelleySquare)=="A boss guards the east gate here in Canal Ramen District. Defeat it first, then take the east gate","B10 silence: the long way runs through unvisited ground, so no clause and no only-way claim");
+  require(s.firstGateDirection(AreaId::KelleySquare)=="A boss guards the east gate here in Canal Ramen District. Defeat it first, then take the east gate A boss waits just inside. Press Square to return to the Market if you need to leave","B10 silence: the long way runs through unvisited ground, so no clause and no only-way claim");
   require(!has(s.firstGateDirection(AreaId::KelleySquare),"long way") && !has(s.firstGateDirection(AreaId::KelleySquare),"no other way"),"B10 silence: neither the route nor the denial appears");
  }
  // --- Only-way claims: B10 says "There is no other way in" only when
