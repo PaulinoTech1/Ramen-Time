@@ -19,17 +19,31 @@ inline constexpr float kScooterBrake=0.80f; // tighter coast-down so stopping at
 struct Scooter {
  bool owned{true};
  bool riding{};
+ // Post-dismount coast (depth pass 2): dismounting at speed keeps a
+ // walking-capped velocity that decays over a few ticks instead of a
+ // dead stop. Distinct from walking, which stays direct: releasing
+ // the stick while walking still stops at once.
+ bool coast{};
  float vx{},vz{};
  float speedPerTick() const { return riding?kScooterSpeedPerTick:kWalkSpeedPerTick; }
  // Mount only outdoors (never inside Technocopia or another interior).
- bool mount(bool outdoors) { if(!owned || !outdoors || riding) return false; riding=true; vx=0; vz=0; return true; }
- bool dismount() { if(!riding) return false; riding=false; vx=0; vz=0; return true; }
+ // Momentum carries over: mounting at full walking speed must never
+ // dip slower than walking (measured 0.0264/tick on main).
+ bool mount(bool outdoors) { if(!owned || !outdoors || riding) return false; riding=true; coast=false; capSpeed(kScooterSpeedPerTick); return true; }
+ bool dismount() { if(!riding) return false; riding=false; capSpeed(kWalkSpeedPerTick); coast=speed()>0.f; return true; }
+ // Park fully: interiors, retreat, and the counter end the ride with
+ // no residual motion at all.
+ void park() { riding=false; coast=false; vx=0; vz=0; }
+ void capSpeed(float cap) { const float s=speed(); if(s>cap && s>0.f) { vx*=cap/s; vz*=cap/s; } }
  // Advance one tick. Input (x,z) is already normalized to length <= 1.
  // Walking is direct and responsive; the scooter accelerates toward its
  // target velocity and coasts down when the input is released, which gives
  // it momentum and a wider turning radius than walking.
  void step(float x,float z) {
-  if(!riding) { vx=x*kWalkSpeedPerTick; vz=z*kWalkSpeedPerTick; return; }
+  if(!riding) {
+   if(x==0.f && z==0.f && coast) { vx*=kScooterBrake; vz*=kScooterBrake; if(std::abs(vx)<0.0005f) vx=0; if(std::abs(vz)<0.0005f) vz=0; if(vx==0.f && vz==0.f) coast=false; return; }
+   coast=false; vx=x*kWalkSpeedPerTick; vz=z*kWalkSpeedPerTick; return;
+  }
   const float tx=x*kScooterSpeedPerTick,tz=z*kScooterSpeedPerTick;
   if(x==0.f && z==0.f) { vx*=kScooterBrake; vz*=kScooterBrake; if(std::abs(vx)<0.0005f) vx=0; if(std::abs(vz)<0.0005f) vz=0; }
   else { vx+=(tx-vx)*kScooterAccel; vz+=(tz-vz)*kScooterAccel; }
@@ -42,6 +56,8 @@ inline bool validScooter(const Scooter& s) {
  if(!std::isfinite(s.vx) || !std::isfinite(s.vz)) return false;
  if(std::abs(s.vx)>kScooterSpeedPerTick*1.5f || std::abs(s.vz)>kScooterSpeedPerTick*1.5f) return false;
  if(s.riding && !s.owned) return false;
+ if(s.riding && s.coast) return false;
+ if(!s.riding && s.speed()>kWalkSpeedPerTick*1.5f) return false;
  return true;
 }
 }
