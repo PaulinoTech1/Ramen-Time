@@ -3963,14 +3963,18 @@ struct Session {
  bool restoreProfiles(const std::string& text) { if(!storeRestore(profileStore,text)) return false; dropInvalidBindings(profileStore,slotBindings); revalidateHost(); return true; }
  void confirmProfilesCommitted() { storeConfirmCommitted(profileStore); }
  // Slot bindings (expansion Phase E): see profile_routing.h. Binding
- // derives immediately (all slots, from the current bindings) and
+ // flushes live slot progression into the currently bound profiles
+ // first, so switching a slot's profile (or binding another slot,
+ // whose derivation resets every slot) never loses progression
+ // earned since the last save. Binding then derives immediately
+ // (all slots, from the current bindings) and
  // re-applies builds; unbinding never re-derives (runtime state stands
  // until the next load or derivation). Derivation drops bindings the
  // store no longer resolves, then derives from the rest; with no
  // bindings left the session is ungoverned and nothing derives.
  bool profileGoverned() const { return ::ramen::profileGoverned(slotBindings); }
- bool bindSlotProfile(int slot,ProfileId id) { if(!bindSlot(profileStore,slotBindings,slot,id)) return false; legacyWritesSuppressed=true; if(hostProfileId==kInvalidProfileId) { hostSlot=slot; hostProfileId=id; campaign.hostId=id; } return deriveSlotsFromProfiles(); }
- void unbindSlotProfile(int slot) { unbindSlot(slotBindings,slot); revalidateHost(); }
+ bool bindSlotProfile(int slot,ProfileId id) { flushSlotsToProfiles(); if(!bindSlot(profileStore,slotBindings,slot,id)) return false; legacyWritesSuppressed=true; if(hostProfileId==kInvalidProfileId) { hostSlot=slot; hostProfileId=id; campaign.hostId=id; } return deriveSlotsFromProfiles(); }
+ void unbindSlotProfile(int slot) { flushSlotsToProfiles(); unbindSlot(slotBindings,slot); revalidateHost(); }
  // Name the host profile (the lobby calls this after applying the
  // bindings). The id must be bound to a slot; otherwise nothing
  // changes and the call fails closed.
@@ -4020,7 +4024,7 @@ struct Session {
  // profile and revalidates the host, so no dangling binding survives.
  bool profileCreate(int templateIndex,const std::string& displayName,ProfileId& assignedId) { return storeCreateProfile(profileStore,templateIndex,displayName,assignedId); }
  bool profileRename(ProfileId id,const std::string& newName) { return renameProfile(profileStore.roster,id,newName); }
- bool profileDelete(ProfileId id,bool confirmed) { if(!removeProfile(profileStore.roster,id,confirmed)) return false; dropInvalidBindings(profileStore,slotBindings); revalidateHost(); return true; }
+ bool profileDelete(ProfileId id,bool confirmed) { if(confirmed) flushSlotsToProfiles(); if(!removeProfile(profileStore.roster,id,confirmed)) return false; dropInvalidBindings(profileStore,slotBindings); revalidateHost(); return true; }
  // Roster listing for the lobby UI: one "T" line per template (index,
  // name, blurb) then one "P" line per profile (id, hex name, level).
  // Tab-separated; names are hex-encoded so the lines stay parseable.

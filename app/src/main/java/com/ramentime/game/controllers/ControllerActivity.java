@@ -369,7 +369,9 @@ public final class ControllerActivity extends Activity {
  }
  private void loadRoster() {
   if(!nativeReady) return;
-  if(!profileRosterLoad(readPrefsBytes("profiles","roster"))) charStatus.setText("The roster record was rejected; using an empty roster.");
+  byte[] rosterBytes=readPrefsBytes("profiles","roster");
+  boolean rosterPresent=getSharedPreferences("profiles",MODE_PRIVATE).contains("roster");
+  if(!profileRosterLoad(rosterBytes) || (rosterPresent && rosterBytes==null)) charStatus.setText("The roster record could not be read; using an empty roster.");
   parseProfileList(profileList());
  }
  private void parseProfileList(String text) {

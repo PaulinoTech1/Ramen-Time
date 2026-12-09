@@ -579,134 +579,134 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   setSoloOptions(soloCrewEnabled && !graphicsProbe,soloSecondWindEnabled && !graphicsProbe);
   android.content.SharedPreferences checkpoint=getSharedPreferences(fresh||bossSuite?"new-game-empty":checkpointName,MODE_PRIVATE);
   restoredProgress=saved!=null?saved.getByteArray("progress"):null;
-  if(restoredProgress==null) { try { String record=checkpoint.getString("progress",null); if(record!=null) restoredProgress=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredProgress=null; } }
+  if(restoredProgress==null) { try { String record=checkpoint.getString("progress",null); if(record!=null) restoredProgress=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredProgress=null; noteRejected("Save record could not be read (progress); using defaults"); } }
   restoredLevels=saved!=null?saved.getByteArray("levels"):null;
-  if(restoredLevels==null) { try { String record=checkpoint.getString("levels",null); if(record!=null) restoredLevels=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredLevels=null; } }
+  if(restoredLevels==null) { try { String record=checkpoint.getString("levels",null); if(record!=null) restoredLevels=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredLevels=null; noteRejected("Save record could not be read (levels); using defaults"); } }
   restoredLoadouts=saved!=null?saved.getByteArray("loadouts"):null;
-  if(restoredLoadouts==null) { try { String record=checkpoint.getString("loadouts",null); if(record!=null) restoredLoadouts=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredLoadouts=null; } }
+  if(restoredLoadouts==null) { try { String record=checkpoint.getString("loadouts",null); if(record!=null) restoredLoadouts=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredLoadouts=null; noteRejected("Save record could not be read (loadouts); using defaults"); } }
   restoredMastery=saved!=null?saved.getByteArray("mastery"):null;
-  if(restoredMastery==null) { try { String record=checkpoint.getString("mastery",null); if(record!=null) restoredMastery=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredMastery=null; } }
+  if(restoredMastery==null) { try { String record=checkpoint.getString("mastery",null); if(record!=null) restoredMastery=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredMastery=null; noteRejected("Save record could not be read (mastery); using defaults"); } }
   restoredProfiles=saved!=null?saved.getByteArray("profiles"):null;
-  if(restoredProfiles==null) { try { String record=getSharedPreferences("profiles",MODE_PRIVATE).getString("roster",null); if(record!=null) restoredProfiles=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredProfiles=null; } }
+  if(restoredProfiles==null) { try { String record=getSharedPreferences("profiles",MODE_PRIVATE).getString("roster",null); if(record!=null) restoredProfiles=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredProfiles=null; noteRejected("Save record could not be read (roster); using defaults"); } }
   restoredCampaign=saved!=null?saved.getByteArray("campaign"):null;
-  if(restoredCampaign==null) { try { String record=checkpoint.getString("campaign",null); if(record!=null) restoredCampaign=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredCampaign=null; } }
+  if(restoredCampaign==null) { try { String record=checkpoint.getString("campaign",null); if(record!=null) restoredCampaign=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredCampaign=null; noteRejected("Save record could not be read (campaign); using defaults"); } }
   restoredCreditLog=saved!=null?saved.getByteArray("creditApplied"):null;
-  if(restoredCreditLog==null) { try { String record=getSharedPreferences("profiles",MODE_PRIVATE).getString("creditApplied",null); if(record!=null) restoredCreditLog=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredCreditLog=null; } }
+  if(restoredCreditLog==null) { try { String record=getSharedPreferences("profiles",MODE_PRIVATE).getString("creditApplied",null); if(record!=null) restoredCreditLog=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredCreditLog=null; noteRejected("Save record could not be read (creditApplied); using defaults"); } }
   restoredClock=saved!=null?saved.getByteArray("clock"):null;
-  if(restoredClock==null) { try { String record=checkpoint.getString("clock",null); if(record!=null) restoredClock=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredClock=null; } }
+  if(restoredClock==null) { try { String record=checkpoint.getString("clock",null); if(record!=null) restoredClock=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredClock=null; noteRejected("Save record could not be read (clock); using defaults"); } }
   restoredStuggle=saved!=null?saved.getByteArray("stuggle"):null;
-  if(restoredStuggle==null) { try { String record=checkpoint.getString("stuggle",null); if(record!=null) restoredStuggle=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredStuggle=null; } }
+  if(restoredStuggle==null) { try { String record=checkpoint.getString("stuggle",null); if(record!=null) restoredStuggle=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredStuggle=null; noteRejected("Save record could not be read (stuggle); using defaults"); } }
   restoredTurtle=saved!=null?saved.getByteArray("turtle"):null;
-  if(restoredTurtle==null) { try { String record=checkpoint.getString("turtle",null); if(record!=null) restoredTurtle=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredTurtle=null; } }
+  if(restoredTurtle==null) { try { String record=checkpoint.getString("turtle",null); if(record!=null) restoredTurtle=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredTurtle=null; noteRejected("Save record could not be read (turtle); using defaults"); } }
   restoredMissRamen=saved!=null?saved.getByteArray("missRamen"):null;
-  if(restoredMissRamen==null) { try { String record=checkpoint.getString("missRamen",null); if(record!=null) restoredMissRamen=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredMissRamen=null; } }
+  if(restoredMissRamen==null) { try { String record=checkpoint.getString("missRamen",null); if(record!=null) restoredMissRamen=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredMissRamen=null; noteRejected("Save record could not be read (missRamen); using defaults"); } }
   restoredMissInterior=saved!=null?saved.getByteArray("missInterior"):null;
-  if(restoredMissInterior==null) { try { String record=checkpoint.getString("missInterior",null); if(record!=null) restoredMissInterior=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredMissInterior=null; } }
+  if(restoredMissInterior==null) { try { String record=checkpoint.getString("missInterior",null); if(record!=null) restoredMissInterior=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredMissInterior=null; noteRejected("Save record could not be read (missInterior); using defaults"); } }
   restoredTotalityWall=saved!=null?saved.getByteArray("totalityWall"):null;
-  if(restoredTotalityWall==null) { try { String record=checkpoint.getString("totalityWall",null); if(record!=null) restoredTotalityWall=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredTotalityWall=null; } }
+  if(restoredTotalityWall==null) { try { String record=checkpoint.getString("totalityWall",null); if(record!=null) restoredTotalityWall=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredTotalityWall=null; noteRejected("Save record could not be read (totalityWall); using defaults"); } }
   restoredWorcesterCommon=saved!=null?saved.getByteArray("worcesterCommon"):null;
   restoredUnionStation=saved!=null?saved.getByteArray("unionStation"):null;
-  if(restoredUnionStation==null) { try { String record=checkpoint.getString("unionStation",null); if(record!=null) restoredUnionStation=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredUnionStation=null; } }
+  if(restoredUnionStation==null) { try { String record=checkpoint.getString("unionStation",null); if(record!=null) restoredUnionStation=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredUnionStation=null; noteRejected("Save record could not be read (unionStation); using defaults"); } }
   restoredMechanicsHall=saved!=null?saved.getByteArray("mechanicsHall"):null;
-  if(restoredMechanicsHall==null) { try { String record=checkpoint.getString("mechanicsHall",null); if(record!=null) restoredMechanicsHall=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredMechanicsHall=null; } }
+  if(restoredMechanicsHall==null) { try { String record=checkpoint.getString("mechanicsHall",null); if(record!=null) restoredMechanicsHall=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredMechanicsHall=null; noteRejected("Save record could not be read (mechanicsHall); using defaults"); } }
   restoredBlackstoneCanal=saved!=null?saved.getByteArray("blackstoneCanal"):null;
-  if(restoredBlackstoneCanal==null) { try { String record=checkpoint.getString("blackstoneCanal",null); if(record!=null) restoredBlackstoneCanal=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredBlackstoneCanal=null; } }
+  if(restoredBlackstoneCanal==null) { try { String record=checkpoint.getString("blackstoneCanal",null); if(record!=null) restoredBlackstoneCanal=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredBlackstoneCanal=null; noteRejected("Save record could not be read (blackstoneCanal); using defaults"); } }
   restoredBancroftTower=saved!=null?saved.getByteArray("bancroftTower"):null;
-  if(restoredBancroftTower==null) { try { String record=checkpoint.getString("bancroftTower",null); if(record!=null) restoredBancroftTower=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredBancroftTower=null; } }
+  if(restoredBancroftTower==null) { try { String record=checkpoint.getString("bancroftTower",null); if(record!=null) restoredBancroftTower=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredBancroftTower=null; noteRejected("Save record could not be read (bancroftTower); using defaults"); } }
   restoredGreenHillPark=saved!=null?saved.getByteArray("greenHillPark"):null;
-  if(restoredGreenHillPark==null) { try { String record=checkpoint.getString("greenHillPark",null); if(record!=null) restoredGreenHillPark=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredGreenHillPark=null; } }
+  if(restoredGreenHillPark==null) { try { String record=checkpoint.getString("greenHillPark",null); if(record!=null) restoredGreenHillPark=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredGreenHillPark=null; noteRejected("Save record could not be read (greenHillPark); using defaults"); } }
   restoredAntiquarianSociety=saved!=null?saved.getByteArray("antiquarianSociety"):null;
-  if(restoredAntiquarianSociety==null) { try { String record=checkpoint.getString("antiquarianSociety",null); if(record!=null) restoredAntiquarianSociety=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredAntiquarianSociety=null; } }
-  if(restoredWorcesterCommon==null) { try { String record=checkpoint.getString("worcesterCommon",null); if(record!=null) restoredWorcesterCommon=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredWorcesterCommon=null; } }
+  if(restoredAntiquarianSociety==null) { try { String record=checkpoint.getString("antiquarianSociety",null); if(record!=null) restoredAntiquarianSociety=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredAntiquarianSociety=null; noteRejected("Save record could not be read (antiquarianSociety); using defaults"); } }
+  if(restoredWorcesterCommon==null) { try { String record=checkpoint.getString("worcesterCommon",null); if(record!=null) restoredWorcesterCommon=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredWorcesterCommon=null; noteRejected("Save record could not be read (worcesterCommon); using defaults"); } }
   restoredHistoricalEasterEggs=saved!=null?saved.getByteArray("historicalEasterEggs"):null;
-  if(restoredHistoricalEasterEggs==null) { try { String record=checkpoint.getString("historicalEasterEggs",null); if(record!=null) restoredHistoricalEasterEggs=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredHistoricalEasterEggs=null; } }
+  if(restoredHistoricalEasterEggs==null) { try { String record=checkpoint.getString("historicalEasterEggs",null); if(record!=null) restoredHistoricalEasterEggs=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredHistoricalEasterEggs=null; noteRejected("Save record could not be read (historicalEasterEggs); using defaults"); } }
   restoredHistoricalMap=saved!=null?saved.getByteArray("historicalMap"):null;
-  if(restoredHistoricalMap==null) { try { String record=checkpoint.getString("historicalMap",null); if(record!=null) restoredHistoricalMap=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredHistoricalMap=null; } }
+  if(restoredHistoricalMap==null) { try { String record=checkpoint.getString("historicalMap",null); if(record!=null) restoredHistoricalMap=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredHistoricalMap=null; noteRejected("Save record could not be read (historicalMap); using defaults"); } }
   restoredBettysExterior=saved!=null?saved.getByteArray("bettysExterior"):null;
-  if(restoredBettysExterior==null) { try { String record=checkpoint.getString("bettysExterior",null); if(record!=null) restoredBettysExterior=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredBettysExterior=null; } }
+  if(restoredBettysExterior==null) { try { String record=checkpoint.getString("bettysExterior",null); if(record!=null) restoredBettysExterior=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredBettysExterior=null; noteRejected("Save record could not be read (bettysExterior); using defaults"); } }
   restoredBettysInterior=saved!=null?saved.getByteArray("bettysInterior"):null;
-  if(restoredBettysInterior==null) { try { String record=checkpoint.getString("bettysInterior",null); if(record!=null) restoredBettysInterior=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredBettysInterior=null; } }
+  if(restoredBettysInterior==null) { try { String record=checkpoint.getString("bettysInterior",null); if(record!=null) restoredBettysInterior=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredBettysInterior=null; noteRejected("Save record could not be read (bettysInterior); using defaults"); } }
   restoredSouthbridgeNpcs=saved!=null?saved.getByteArray("southbridgeNpcs"):null;
-  if(restoredSouthbridgeNpcs==null) { try { String record=checkpoint.getString("southbridgeNpcs",null); if(record!=null) restoredSouthbridgeNpcs=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredSouthbridgeNpcs=null; } }
+  if(restoredSouthbridgeNpcs==null) { try { String record=checkpoint.getString("southbridgeNpcs",null); if(record!=null) restoredSouthbridgeNpcs=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredSouthbridgeNpcs=null; noteRejected("Save record could not be read (southbridgeNpcs); using defaults"); } }
   restoredHistoricalNpcs=saved!=null?saved.getByteArray("historicalNpcs"):null;
-  if(restoredHistoricalNpcs==null) { try { String record=checkpoint.getString("historicalNpcs",null); if(record!=null) restoredHistoricalNpcs=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredHistoricalNpcs=null; } }
+  if(restoredHistoricalNpcs==null) { try { String record=checkpoint.getString("historicalNpcs",null); if(record!=null) restoredHistoricalNpcs=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredHistoricalNpcs=null; noteRejected("Save record could not be read (historicalNpcs); using defaults"); } }
   restoredConvergence=saved!=null?saved.getByteArray("convergence"):null;
-  if(restoredConvergence==null) { try { String record=checkpoint.getString("convergence",null); if(record!=null) restoredConvergence=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredConvergence=null; } }
+  if(restoredConvergence==null) { try { String record=checkpoint.getString("convergence",null); if(record!=null) restoredConvergence=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredConvergence=null; noteRejected("Save record could not be read (convergence); using defaults"); } }
   restoredBrothWalkers=saved!=null?saved.getByteArray("brothWalkers"):null;
-  if(restoredBrothWalkers==null) { try { String record=checkpoint.getString("brothWalkers",null); if(record!=null) restoredBrothWalkers=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredBrothWalkers=null; } }
+  if(restoredBrothWalkers==null) { try { String record=checkpoint.getString("brothWalkers",null); if(record!=null) restoredBrothWalkers=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredBrothWalkers=null; noteRejected("Save record could not be read (brothWalkers); using defaults"); } }
   restoredNpcs=saved!=null?saved.getByteArray("npcs"):null;
-  if(restoredNpcs==null) { try { String record=checkpoint.getString("npcs",null); if(record!=null) restoredNpcs=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredNpcs=null; } }
+  if(restoredNpcs==null) { try { String record=checkpoint.getString("npcs",null); if(record!=null) restoredNpcs=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredNpcs=null; noteRejected("Save record could not be read (npcs); using defaults"); } }
   restoredNpcMemory=saved!=null?saved.getByteArray("npcMemory"):null;
-  if(restoredNpcMemory==null) { try { String record=checkpoint.getString("npcMemory",null); if(record!=null) restoredNpcMemory=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredNpcMemory=null; } }
+  if(restoredNpcMemory==null) { try { String record=checkpoint.getString("npcMemory",null); if(record!=null) restoredNpcMemory=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredNpcMemory=null; noteRejected("Save record could not be read (npcMemory); using defaults"); } }
   restoredTechnocopia=saved!=null?saved.getByteArray("technocopia"):null;
-  if(restoredTechnocopia==null) { try { String record=checkpoint.getString("technocopia",null); if(record!=null) restoredTechnocopia=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredTechnocopia=null; } }
+  if(restoredTechnocopia==null) { try { String record=checkpoint.getString("technocopia",null); if(record!=null) restoredTechnocopia=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredTechnocopia=null; noteRejected("Save record could not be read (technocopia); using defaults"); } }
   restoredBoss=saved!=null?saved.getByteArray("boss"):null;
-  if(restoredBoss==null) { try { String record=checkpoint.getString("boss",null); if(record!=null) restoredBoss=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredBoss=null; } }
+  if(restoredBoss==null) { try { String record=checkpoint.getString("boss",null); if(record!=null) restoredBoss=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredBoss=null; noteRejected("Save record could not be read (boss); using defaults"); } }
   restoredDomain=saved!=null?saved.getByteArray("domain"):null;
-  if(restoredDomain==null) { try { String record=checkpoint.getString("domain",null); if(record!=null) restoredDomain=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredDomain=null; } }
+  if(restoredDomain==null) { try { String record=checkpoint.getString("domain",null); if(record!=null) restoredDomain=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredDomain=null; noteRejected("Save record could not be read (domain); using defaults"); } }
   restoredFight=saved!=null?saved.getByteArray("fight"):null;
   if(restoredFight==null) {
    try { String text=checkpoint.getString("fight",null); if(text!=null) restoredFight=android.util.Base64.decode(text,android.util.Base64.NO_WRAP); }
-   catch(IllegalArgumentException ignored) { restoredFight=null; }
+   catch(IllegalArgumentException bad) { restoredFight=null; noteRejected("Save record could not be read (fight); using defaults"); }
   }
   restoredOpening=saved!=null?saved.getByteArray("opening"):null;
   if(restoredOpening==null) {
    try { String text=checkpoint.getString("opening",null); if(text!=null) restoredOpening=android.util.Base64.decode(text,android.util.Base64.NO_WRAP); }
-   catch(IllegalArgumentException ignored) { restoredOpening=null; }
+   catch(IllegalArgumentException bad) { restoredOpening=null; noteRejected("Save record could not be read (opening); using defaults"); }
   }
   restoredMeal=saved!=null?saved.getByteArray("meal"):null;
   if(restoredMeal==null) {
    try { String text=checkpoint.getString("meal",null); if(text!=null) restoredMeal=android.util.Base64.decode(text,android.util.Base64.NO_WRAP); }
-   catch(IllegalArgumentException ignored) { restoredMeal=null; }
+   catch(IllegalArgumentException bad) { restoredMeal=null; noteRejected("Save record could not be read (meal); using defaults"); }
   }
   restoredStory=saved!=null?saved.getByteArray("story"):null;
   if(restoredStory==null) {
    try { String text=checkpoint.getString("story",null); if(text!=null) restoredStory=android.util.Base64.decode(text,android.util.Base64.NO_WRAP); }
-   catch(IllegalArgumentException ignored) { restoredStory=null; }
+   catch(IllegalArgumentException bad) { restoredStory=null; noteRejected("Save record could not be read (story); using defaults"); }
   }
   restoredCat=saved!=null?saved.getByteArray("cat"):null;
   if(restoredCat==null) {
    try { String text=checkpoint.getString("cat",null); if(text!=null) restoredCat=android.util.Base64.decode(text,android.util.Base64.NO_WRAP); }
-   catch(IllegalArgumentException ignored) { restoredCat=null; }
+   catch(IllegalArgumentException bad) { restoredCat=null; noteRejected("Save record could not be read (cat); using defaults"); }
   }
   restoredWeather=saved!=null?saved.getByteArray("weather"):null;
   if(restoredWeather==null) {
    try { String text=checkpoint.getString("weather",null); if(text!=null) restoredWeather=android.util.Base64.decode(text,android.util.Base64.NO_WRAP); }
-   catch(IllegalArgumentException ignored) { restoredWeather=null; }
+   catch(IllegalArgumentException bad) { restoredWeather=null; noteRejected("Save record could not be read (weather); using defaults"); }
   }
   restoredCooking=saved!=null?saved.getByteArray("cooking"):null;
   if(restoredCooking==null) {
    try { String text=checkpoint.getString("cooking",null); if(text!=null) restoredCooking=android.util.Base64.decode(text,android.util.Base64.NO_WRAP); }
-   catch(IllegalArgumentException ignored) { restoredCooking=null; }
+   catch(IllegalArgumentException bad) { restoredCooking=null; noteRejected("Save record could not be read (cooking); using defaults"); }
   }
   restoredCustomer=saved!=null?saved.getByteArray("customer"):null;
   if(restoredCustomer==null) {
    try { String text=checkpoint.getString("customer",null); if(text!=null) restoredCustomer=android.util.Base64.decode(text,android.util.Base64.NO_WRAP); }
-   catch(IllegalArgumentException ignored) { restoredCustomer=null; }
+   catch(IllegalArgumentException bad) { restoredCustomer=null; noteRejected("Save record could not be read (customer); using defaults"); }
   }
   restoredWorld=saved!=null?saved.getByteArray("world"):null;
   if(restoredWorld==null) {
    try { String text=checkpoint.getString("world",null); if(text!=null) restoredWorld=android.util.Base64.decode(text,android.util.Base64.NO_WRAP); }
-   catch(IllegalArgumentException ignored) { restoredWorld=null; }
+   catch(IllegalArgumentException bad) { restoredWorld=null; noteRejected("Save record could not be read (world); using defaults"); }
   }
   restoredWinter=saved!=null?saved.getByteArray("winter"):null;
   if(restoredWinter==null) {
    try { String text=checkpoint.getString("winter",null); if(text!=null) restoredWinter=android.util.Base64.decode(text,android.util.Base64.NO_WRAP); }
-   catch(IllegalArgumentException ignored) { restoredWinter=null; }
+   catch(IllegalArgumentException bad) { restoredWinter=null; noteRejected("Save record could not be read (winter); using defaults"); }
   }
   restoredFortune=saved!=null?saved.getByteArray("fortune"):null;
   byte[] preferenceFortune=null;
   try { String text=checkpoint.getString("fortune",null); if(text!=null) preferenceFortune=android.util.Base64.decode(text,android.util.Base64.NO_WRAP); }
-  catch(IllegalArgumentException ignored) { preferenceFortune=null; }
+  catch(IllegalArgumentException bad) { preferenceFortune=null; noteRejected("Save record could not be read (fortune); using defaults"); }
   restoredFortune=mergeFortune(restoredFortune,preferenceFortune); // validated monotonic high-water ledger
   restoredChats=saved!=null?saved.getByteArray("chats"):null;
   if(restoredChats==null) {
    try { String text=checkpoint.getString("chats",null); if(text!=null) restoredChats=android.util.Base64.decode(text,android.util.Base64.NO_WRAP); }
-   catch(IllegalArgumentException ignored) { restoredChats=null; }
+   catch(IllegalArgumentException bad) { restoredChats=null; noteRejected("Save record could not be read (chats); using defaults"); }
    try { String text=checkpoint.getString("quests",null); if(text!=null) restoredQuests=android.util.Base64.decode(text,android.util.Base64.NO_WRAP); }
-   catch(IllegalArgumentException ignored) { restoredQuests=null; }
+   catch(IllegalArgumentException bad) { restoredQuests=null; noteRejected("Save record could not be read (quests); using defaults"); }
    try { String text=checkpoint.getString("hospital",null); if(text!=null) restoredHospital=android.util.Base64.decode(text,android.util.Base64.NO_WRAP); }
-   catch(IllegalArgumentException ignored) { restoredHospital=null; }
+   catch(IllegalArgumentException bad) { restoredHospital=null; noteRejected("Save record could not be read (hospital); using defaults"); }
   }
   if(restoredFight!=null) Arrays.fill(triggerArmed,false);
   paused=graphicsProbe || (saved!=null?saved.getBoolean("paused"):checkpoint.getBoolean("paused",false));
