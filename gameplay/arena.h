@@ -80,7 +80,7 @@ struct Player {
  bool present{},connected{},evading{};
  int lastPickupDelta{}; // Batch B/A8: eggs gained by the latest pickup (the ACTUAL delta after the cap clips it), for the +N reload display
  std::uint64_t lastPickupTick{}; // arena tick of the latest pickup; the display window is 60 ticks (see Arena::freshPickupDelta)
- unsigned events{}; // pickup=1, throw=2, impact=4, dodge=8, charge ready=16, damage=32, cluck=64, revived=128, reviver=256, scream=512, teleport hit=1024, phase change=2048, poison peck=4096, thrown=8192, cured=16384, ground impact=32768, boss cluck sound=65536 (sound only: Java plays the cluck cue and masks this bit out of haptics; never reuse bit 64, which is the Cluck-attack damage haptic)
+ unsigned events{}; // pickup=1, throw=2, impact=4, dodge=8, charge ready=16, damage=32, cluck=64, revived=128, reviver=256, scream=512, teleport hit=1024, phase change=2048, poison peck=4096, thrown=8192, cured=16384, ground impact=32768, boss cluck sound=65536 (sound only: Java plays the cluck cue and masks this bit out of haptics; never reuse bit 64, which is the Cluck-attack damage haptic), guard block=1<<24
 };
 struct ArenaEgg { float x{},z{},vx{},vz{},age{}; int owner{}; bool active{}; int damage{10}; float targetHeight{.65f},travelTime{1}; bool fullCharge{}; bool bounced{}; // ricochet: true once the egg has bounced off a wall
  bool stacked{}; // charge-stack: released as part of a stack (>= 2 grouped); hit-time 1.5x only; NOT serialized (fullCharge precedent), dropped on save/load
@@ -207,7 +207,7 @@ struct Arena {
   dmg=dmg*build[static_cast<std::size_t>(i)].bossDamagePercent/100;
   if(garlicMarkTicks>0 && garlicMarkCutsDamage) dmg=dmg*90/100;
   if(p.charging && build[static_cast<std::size_t>(i)].chargeShield) dmg=dmg*(100-build[static_cast<std::size_t>(i)].chargeShieldPercent)/100;
-  if(p.guarding) { dmg/=2; ++guardBlocks[static_cast<std::size_t>(i)]; }
+  if(p.guarding) { dmg/=2; ++guardBlocks[static_cast<std::size_t>(i)]; p.events|=kEventGuardBlock; }
   if(reviveCoverActive[static_cast<std::size_t>(i)]) dmg=std::max(1,dmg/2);
   p.health=std::max(0,p.health-dmg); p.events|=32; cancelActions(i);
  }
@@ -553,7 +553,7 @@ struct Arena {
      // More players bring greater attack pressure, not another HP increase.
      // Latch the party size for this fight; losing a teammate does not lower it.
      bossDmg=std::min(80,bossDmg*damageScalePercent(encounterPartySize)/100);
-     bossDmg=bossDmg*build[i].bossDamagePercent/100; if(garlicMarkTicks>0 && garlicMarkCutsDamage) bossDmg=bossDmg*90/100; if(p.charging && build[i].chargeShield) bossDmg=bossDmg*(100-build[i].chargeShieldPercent)/100; if(p.guarding) { bossDmg/=2; ++guardBlocks[static_cast<std::size_t>(i)]; } if(reviveCoverActive[static_cast<std::size_t>(i)]) bossDmg=std::max(1,bossDmg/2); p.health=std::max(0,p.health-bossDmg); p.events|=32; boss.hitMask|=1u<<i; if(p.charging && build[i].chargeShield) grantMastery(i,kTechBrothEmulsification); grantMastery(i,kTechChashuBraise);
+     bossDmg=bossDmg*build[i].bossDamagePercent/100; if(garlicMarkTicks>0 && garlicMarkCutsDamage) bossDmg=bossDmg*90/100; if(p.charging && build[i].chargeShield) bossDmg=bossDmg*(100-build[i].chargeShieldPercent)/100; if(p.guarding) { bossDmg/=2; ++guardBlocks[static_cast<std::size_t>(i)]; p.events|=kEventGuardBlock; } if(reviveCoverActive[static_cast<std::size_t>(i)]) bossDmg=std::max(1,bossDmg/2); p.health=std::max(0,p.health-bossDmg); p.events|=32; boss.hitMask|=1u<<i; if(p.charging && build[i].chargeShield) grantMastery(i,kTechBrothEmulsification); grantMastery(i,kTechChashuBraise);
      if(boss.attack==BossAttack::Cluck) p.events|=64;
      if(boss.attack==BossAttack::Scream) p.events|=512;
      if(boss.attack==BossAttack::Teleport) p.events|=1024;
@@ -590,7 +590,7 @@ struct Arena {
     damage=damage*build[i].bossDamagePercent/100;
     if(garlicMarkTicks>0 && garlicMarkCutsDamage) damage=damage*90/100;
     if(p.charging && build[i].chargeShield) damage=damage*(100-build[i].chargeShieldPercent)/100;
-    if(p.guarding) { damage/=2; ++guardBlocks[static_cast<std::size_t>(i)]; }
+    if(p.guarding) { damage/=2; ++guardBlocks[static_cast<std::size_t>(i)]; p.events|=kEventGuardBlock; }
     if(reviveCoverActive[static_cast<std::size_t>(i)]) damage=std::max(1,damage/2);
     p.health=std::max(0,p.health-damage); p.events|=32; cancelActions(i); f.active=false; break;
    }
@@ -639,7 +639,7 @@ struct Arena {
     damage=damage*build[i].bossDamagePercent/100;
     if(garlicMarkTicks>0 && garlicMarkCutsDamage)damage=damage*90/100;
     if(p.charging && build[i].chargeShield)damage=damage*(100-build[i].chargeShieldPercent)/100;
-    if(p.guarding) { damage/=2; ++guardBlocks[static_cast<std::size_t>(i)]; }
+    if(p.guarding) { damage/=2; ++guardBlocks[static_cast<std::size_t>(i)]; p.events|=kEventGuardBlock; }
     p.health=std::max(0,p.health-damage);cancelActions(i);
    } else if(inPoison) { p.poisonDoses=std::min(soy[i]==Soy::Antivenom?1:2,p.poisonDoses+1); p.events|=4096; p.health=std::max(0,p.health-4); } else { p.health=std::max(0,p.health-(soy[i]==Soy::Hearth?4:8)); if(boss.phase==3) {p.poisonDoses=std::min(2,p.poisonDoses+1);p.events|=4096;} } p.events|=32; hazardCooldown[i]=30; if(p.health==0) { if(!(combat && boss.phase==3)) p.poisonDoses=0; cancelActions(i); } }
   }
