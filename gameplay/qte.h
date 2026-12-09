@@ -176,8 +176,10 @@ struct QteSequence {
   // The named rescuer is caller configuration (set with setRescuePlayer),
   // not sequence state, so it survives the reset that begin() performs.
   const int namedRescue=rescuePlayer;
+  const bool holdMash=holdToMashEnabled; // accessibility config, like the rescuer
   reset();
   rescuePlayer=namedRescue;
+  holdToMashEnabled=holdMash;
   for(int i=0;i<n;i++) prompts[static_cast<std::size_t>(i)]=ps[static_cast<std::size_t>(i)];
   promptCount=n;
   state=skipPrelude?QteState::PromptPreparation:QteState::CinematicStart;

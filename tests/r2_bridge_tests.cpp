@@ -108,7 +108,7 @@ int main() {
     require(h->explorationGoal()==campaignLine,"B-10: campaign line identical across quest states");
     require(h->mapDestinationEffective()==campaignArea,"B-10: campaign map default identical across quest states");
    }
-   require(campaignLine=="Next: A seal holder waits in Canal District. Seals 0/14. Take the east gate.","B-10: campaign line literal");
+   require(campaignLine=="Next: A seal holder waits in Canal District. Seals 0/14. Take the east gate A boss waits just inside. Press Square to return to the Market if you need to leave.","B-10: campaign line literal");
    require(campaignArea==AreaId::Canal,"B-10: campaign map default is the first seal area");
  }
  // B-11: map text agreement plus [ACTIVE]. The JNI composes

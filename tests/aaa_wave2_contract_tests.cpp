@@ -91,7 +91,11 @@ static void testBossStaggerAndBrothFlow() {
  CoopActionState coop;
  coop.triggerSetupOpening(0); // +40
  coop.triggerSetupOpening(1); // +40
- coop.applyReviveCover(a, 0x3u, 0); // +25 => 105 >= 100
+ // Revive cover only applies over a downed teammate in reach.
+ a.players[1].health = 0;
+ a.players[1].x = a.players[0].x;
+ a.players[1].z = a.players[0].z;
+ assert(coop.applyReviveCover(a, 0x3u, 0)); // +25 => 105 >= 100
  assert(coop.brothFlowActive());
  assert(coop.brothFlowTicks == 480);
 }

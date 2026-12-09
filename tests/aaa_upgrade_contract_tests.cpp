@@ -88,7 +88,10 @@ static void testShopBuffsAndRamenPassport() {
  s.activeShopBuffTicks = 600;
  const int xpBefore = s.levels[0].xp;
  s.awardXp(1u, 100, false);
- assert(s.levels[0].xp - xpBefore == 120);
+ // +20% banks 120 XP: level 1->2 consumes the 100-XP threshold and
+ // 20 XP carries into level 2 (xp is progress within the level).
+ assert(s.levels[0].level == 2);
+ assert(s.levels[0].xp - xpBefore == 20);
 }
 
 static void testStreetPetDogFollow() {
@@ -141,7 +144,13 @@ static void testHoldToMashAccessibility() {
 
 static void testAutoCrossOpenStreetsAndLowHpWayfinding() {
  Session s;
- s.world.exploring = true;
+ // A real post-opening exploration state: setting exploring alone
+ // leaves Session in the opening/counter branch, which never reaches
+ // gate travel.
+ s.opening.stage = OpeningStage::Fight;
+ s.progress.openingVictory = true;
+ s.progress.result = RunResult::Victory;
+ s.world.enter(1u);
  s.world.area = AreaId::Market;
  s.world.gateCooldown = 0;
  s.autoCrossOpenStreets = true;
