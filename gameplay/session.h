@@ -2482,7 +2482,7 @@ struct Session {
     head+=playerLabel(i)+": Press Confirm to spar with the Practice Rooster & test your Bowl Loadout.";
    } else {
     const int petIdx=streetPets.nearestPet(world.walkers[i].x,world.walkers[i].z);
-    if(petIdx>=0) {
+    if(petIdx>=0 && streetPets.pets[static_cast<std::size_t>(petIdx)].petCooldown==0) {
      const auto& pet=streetPets.pets[static_cast<std::size_t>(petIdx)];
      if(!head.empty()) head+="\n";
      head+=playerLabel(i)+": Press Confirm to pet "+std::string(pet.name)+" the "+pet.breed+".";
@@ -6449,9 +6449,18 @@ struct Session {
     if(!world.nearGate(i)) {
      const int petIdx=streetPets.nearestPet(world.walkers[i].x,world.walkers[i].z);
      if(petIdx>=0) {
-      ambientText=streetPets.pet(petIdx,static_cast<int>(i),weather.raining());
+      const auto& nearPet=streetPets.pets[static_cast<std::size_t>(petIdx)];
+      if(nearPet.petCooldown>0) {
+       // Cooldown is real: no repeat heal, and the refusal says why.
+       ambientText=std::string("Give ")+nearPet.name+" some space before petting again.";
+       ambientTextTicks=120;
+       world.requireRelease(); return;
+      }
+      ambientText=streetPets.pet(petIdx,static_cast<int>(i),weather.raining(),progress.defeats>0);
       ambientTextTicks=180;
-      arena.players[i].health=std::min(100,arena.players[i].health+5);
+      const int healed=std::min(5,100-arena.players[i].health);
+      arena.players[i].health+=healed;
+      if(healed>0) ambientText+=" (+"+std::to_string(healed)+" HP)";
       world.requireRelease(); return;
      }
     }
