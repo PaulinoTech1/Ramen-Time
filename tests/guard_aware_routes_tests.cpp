@@ -110,7 +110,7 @@ int main() {
    HEAP_SESSION(s);
    s.world.area=g.area;
    if(g.boss==BossId::LanternFowl) { auto& census=s.bossProgress.bosses[static_cast<std::size_t>(BossId::CensusHen)]; census.defeated=true; census.encountered=true; census.bestPhase=1; }
-   auto warn=[&]{ const auto r=objectiveRoute(g.area,dest,s.bossProgress); return (r.path.size()==2 && r.firstArrivalGuard!=BossId::Count)?" A boss waits just inside. Press Square to return to the Market if you need to leave":""; };
+   auto warn=[&]{ const auto r=objectiveRoute(g.area,dest,s.bossProgress); return (r.path.size()==2 && r.firstArrivalGuard!=BossId::Count)?". A boss waits just inside. Press Square to return to the Market if you need to leave":""; };
    if(bypass) {
     require(s.firstGateDirection(dest)==southLoop,"undiscovered guard: a row with an unguarded detour takes it");
     require(!has(s.firstGateDirection(dest),bossShortName(g.boss).c_str()),"undiscovered guard: the bypass direction carries no boss name");
@@ -173,12 +173,12 @@ int main() {
  {
   HEAP_SESSION(s);
   s.world.area=AreaId::Market;
-  require(s.firstGateDirection(AreaId::Canal)=="Take the east gate A boss waits just inside. Press Square to return to the Market if you need to leave","unguarded: Market east warns of the arrival boss inside Canal");
-  require(s.firstGateDirection(AreaId::PortlandStreet)=="Take the west gate A boss waits just inside. Press Square to return to the Market if you need to leave","unguarded: Market west warns of the arrival boss inside Portland");
+  require(s.firstGateDirection(AreaId::Canal)=="Take the east gate. A boss waits just inside. Press Square to return to the Market if you need to leave","unguarded: Market east warns of the arrival boss inside Canal");
+  require(s.firstGateDirection(AreaId::PortlandStreet)=="Take the west gate. A boss waits just inside. Press Square to return to the Market if you need to leave","unguarded: Market west warns of the arrival boss inside Portland");
   s.world.area=AreaId::PortlandStreet;
   require(s.firstGateDirection(AreaId::SouthbridgeStreet)=="Take the south gate via Green Street and Franklin Street","unguarded: Portland south stays plain with its street");
   s.world.area=AreaId::KelleySquare;
-  require(s.firstGateDirection(AreaId::WorcesterCommon)=="Take the north gate via Main Street A boss waits just inside. Press Square to return to the Market if you need to leave","unguarded: Kelley north warns of the arrival boss inside the Common");
+  require(s.firstGateDirection(AreaId::WorcesterCommon)=="Take the north gate via Main Street. A boss waits just inside. Press Square to return to the Market if you need to leave","unguarded: Kelley north warns of the arrival boss inside the Common");
   s.world.area=AreaId::SouthbridgeStreet;
   require(s.firstGateDirection(AreaId::PortlandStreet)=="Take the north gate via Green Street and Franklin Street","unguarded: Southbridge north stays plain");
   require(s.firstGateDirection(AreaId::SouthbridgeStreet).empty(),"same area: no direction");
@@ -193,7 +193,7 @@ int main() {
   // The Chashu Emperor guards the west gate; the route north is open.
   // The Common is no longer a sealed pocket (its north gate to Elm Park
   // is unguarded), so the north hop carries no warning either.
-  require(s.firstGateDirection(AreaId::WorcesterCommon)=="Take the north gate via Main Street A boss waits just inside. Press Square to return to the Market if you need to leave","a guard on another gate does not touch the direction; the arrival warning still rides");
+  require(s.firstGateDirection(AreaId::WorcesterCommon)=="Take the north gate via Main Street. A boss waits just inside. Press Square to return to the Market if you need to leave","a guard on another gate does not touch the direction; the arrival warning still rides");
  }
  // --- Every objective phase that funnels through the direction ---
  // Endgame phases require all fourteen seals, so no regional guard
