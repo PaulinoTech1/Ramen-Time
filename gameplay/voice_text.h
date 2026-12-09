@@ -204,7 +204,7 @@ inline std::string voiceOpeningText(const MarketOpening& o,bool offerDue,unsigne
  } else if(o.stage==OpeningStage::Entrance) {
   if(o.entranceTicks<80) out="THE MARKET GOES QUIET: Four ajitama hit the counter. Every chopstick in the market stops mid-air.";
   else if(o.entranceTicks<160) out="SOMETHING GOLDEN DROPS IN: THE GOLDEN CHICKEN has smelled the ajitama.";
-  else out="EGGS EVERYWHERE: Your four ajitama scatter, and hundreds more eggs spill across the market floor. Square picks them up. Fight!";
+  else out="EGGS EVERYWHERE: Your four ajitama scatter, and hundreds more eggs spill across the market floor. Square picks them up. Throw eggs at it, and dodge its hits. Fight!";
  } else {
   if(o.line<0 || o.line>=kOpeningLineCount) return "";
   const auto& l=kOpeningScript[static_cast<std::size_t>(o.line)];

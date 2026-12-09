@@ -1348,11 +1348,18 @@ struct Session {
    std::string line="First, visit the ramen counter. Then go to "+place+".";
    const auto dir=firstGateDirection(o.area);
    if(!dir.empty()) line+=" "+dir+".";
+   // Opening depth 2: the remote form teaches the same order flow
+   // as the in-area line, so the first seal never assumes a shop
+   // entry the player has not been told about. Venue is place
+   // prose; the undiscovered holder and bowl stay hidden.
+   if(seal.hasVenue) line+=" Walk to the "+seal.venue+", step inside its ramen shop, and press Confirm twice to order.";
    return line;
   }
   if(here && seal.hasVenue) return "First, return to the Market and visit the ramen counter. Then walk to the "+seal.venue+", step inside its ramen shop, and press Confirm twice to order.";
   const std::string place=seal.districtIsAreaName?seal.district:seal.district+", "+seal.areaPhrase;
-  return "First, return to the Market and visit the ramen counter. Then go to "+place+".";
+  std::string line="First, return to the Market and visit the ramen counter. Then go to "+place+".";
+  if(seal.hasVenue) line+=" Walk to the "+seal.venue+", step inside its ramen shop, and press Confirm twice to order.";
+  return line;
  }
  // Batch E (R3), generalized by the teach batch (H-FH-2, M7(c)): the
  // counter-visit next-step lines for the arc quests 0-3, one line per
@@ -4249,13 +4256,15 @@ struct Session {
  // Batch E (R3) decision, documented, no behavior change: the
  // H-FH-1 (Boss 2026-11-21): the tutorial offer is re-offered within
  // a session until the opening fight starts. The offer is due while
- // undecided and the arrival is still showing (any page, not only
- // page 0), or while the opening fight has not started; pressing
- // Confirm past page 0 no longer loses it silently for the session.
- // The tutorial member is never saved, so a Continue re-arms the
- // offer (the decided flag is transient); no "tutorial declined"
+ // undecided on any arrival page and while walking to the counter
+ // (opening depth 2: Confirm-mashing through the pages no longer
+ // loses practice for the session; Dodge accepts, and walking uses
+ // no Dodge, so the accept press collides with nothing). It ends
+ // when the counter dialogue starts: practice never interrupts the
+ // order. The tutorial member is never saved, so a Continue re-arms
+ // the offer (the decided flag is transient); no "tutorial declined"
  // state is persisted (that is a save question, not assumed here).
- bool tutorialOfferDue() const { return !tutorial.active && !tutorial.decided && opening.arrivalActive(); }
+ bool tutorialOfferDue() const { return !tutorial.active && !tutorial.decided && (opening.arrivalActive() || opening.walking()); }
  int counterPanel() const {
   if(!meal.counterOpen) return 0;
   if(cat.menuOpen) return 2;
