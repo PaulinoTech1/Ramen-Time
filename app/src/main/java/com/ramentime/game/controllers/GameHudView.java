@@ -21,6 +21,11 @@ final class GameHudView extends LinearLayout {
  void menuAction(java.util.function.IntConsumer action) { menuAction=action; }
  void menuControls(boolean shown,boolean back,String actor) { menuBar.setVisibility(shown?VISIBLE:GONE); if(!menuActor.getText().toString().equals(actor))menuActor.setText(actor); menuActor.setVisibility(shown?VISIBLE:GONE); menuBack.setVisibility(back?VISIBLE:GONE); }
  private final ProgressBar bossBar;
+ private static final Pattern BOSS_HEALTH=Pattern.compile("(?:PHASE (I{1,3}) )?HP (\\d+)");
+ private static final Pattern PARTY_STATS=Pattern.compile("^(P(1[0-2]|[1-9]) .*?) \\| HP (\\d+) \\| Eggs (\\d+)(.*)$");
+ private static final Pattern SECTION_HEADING=Pattern.compile("(?m)^(Cook|Menu|Kuru Kuru Ramen)$");
+ private static final Pattern MENU_SELECTION=Pattern.compile("(?m)^› .+$");
+ private static final Pattern COMBAT_PROMPT=Pattern.compile("(?m)^.*(?:DODGE!|DODGE LEFT!|DODGE RIGHT!|PRESS CONFIRM!|HOLD, THEN RELEASE!|DODGED!|STRUCK!).*$");
  private final LinearLayout party;
  private final Button pauseControl;
  private CharSequence source="";
@@ -105,7 +110,7 @@ final class GameHudView extends LinearLayout {
   source=value==null?"":value; String raw=source.toString();
   title.setText(HudText.title(raw));
   pauseControl.setText(raw.startsWith("Paused")?"Resume":"Pause");
-  Matcher health=Pattern.compile("(?:PHASE (I{1,3}) )?HP (\\d+)").matcher(raw.split("\n",2)[0]);
+  Matcher health=BOSS_HEALTH.matcher(raw.split("\n",2)[0]);
   boolean combat=health.find(); bossBar.setVisibility(combat?VISIBLE:GONE); bossStatus.setVisibility(combat?VISIBLE:GONE);
   title.setTextSize((combat?14:18)*textScale); body.setTextSize((combat?13:14)*textScale); bossStatus.setTextSize((combat?10:11)*textScale);
   setPadding(dp(combat?10:14),dp(combat?5:10),dp(combat?10:14),dp(combat?6:12));
@@ -118,7 +123,7 @@ final class GameHudView extends LinearLayout {
   LinearLayout.LayoutParams barSize=(LinearLayout.LayoutParams)bossBar.getLayoutParams();
   barSize.height=dp(combat?4:7); barSize.topMargin=dp(combat?2:5); barSize.bottomMargin=dp(combat?4:9); bossBar.setLayoutParams(barSize);
   if(combat) { int hp=Integer.parseInt(health.group(2)); bossStatus.setText((health.group(1)==null?"Boss":("Phase "+health.group(1)))+"     "+hp+" / "+maximum); bossBar.setMax(maximum); bossBar.setProgress(hp); }
-  party.removeAllViews(); StringBuilder content=new StringBuilder();
+  StringBuilder content=new StringBuilder();
   String[] lines=raw.split("\n");
   // Count-aware layout (Phase F, spec section 17): more than four
   // party rows switch to compact sizing (single-line rows, tighter
@@ -129,33 +134,53 @@ final class GameHudView extends LinearLayout {
   // alone (spec section 16).
   int partyCount=0; for(int i=1;i<lines.length;i++) if(HudText.partyLine(lines[i])) partyCount++;
   boolean crowded=FightHudPolicy.compactRows(combat,partyCount);
+  int partyRow=0;
   for(int i=1;i<lines.length;i++) {
    String line=lines[i];
    if(HudText.partyLine(line)) {
-    TextView player=label(12,GlassTextStylePolicy.CREAM_ARGB); player.setPadding(dp(8),dp(crowded?3:5),dp(8),dp(crowded?3:5)); player.setBackgroundColor(GlassTextStylePolicy.ROW_ARGB);
-    Matcher stats=Pattern.compile("^(P(1[0-2]|[1-9]) .*?) \\| HP (\\d+) \\| Eggs (\\d+)(.*)$").matcher(line);
-    if(stats.matches()) {
-     player.setText(stats.group(1)+(combat||crowded?"   ·   ":"\n")+stats.group(3)+" HP   ·   "+stats.group(4)+" eggs"+render(stats.group(5)));
-     player.setTextSize((combat||crowded?11:12)*textScale);
-     if(Integer.parseInt(stats.group(3))==0) player.setTextColor(GlassTextStylePolicy.DOWN_ARGB);
-    } else player.setText(render(line));
-    LayoutParams slot=new LayoutParams(-1,-2); slot.topMargin=dp(crowded?2:3); party.addView(player,slot);
+    TextView player=(TextView)party.getChildAt(partyRow++);
+    if(player==null) {
+     player=label(12,GlassTextStylePolicy.CREAM_ARGB);
+     player.setBackgroundColor(GlassTextStylePolicy.ROW_ARGB);
+     party.addView(player,new LayoutParams(-1,-2));
+    }
+    player.setVisibility(VISIBLE);
+    int rowPadding=dp(crowded?3:5);
+    player.setPadding(dp(8),rowPadding,dp(8),rowPadding);
+    LayoutParams slot=(LayoutParams)player.getLayoutParams();
+    int rowMargin=dp(crowded?2:3);
+    if(slot.topMargin!=rowMargin) {
+     slot.topMargin=rowMargin;
+     player.setLayoutParams(slot);
+    }
+    Matcher stats=PARTY_STATS.matcher(line);
+    boolean hasStats=stats.matches();
+    int color=hasStats && Integer.parseInt(stats.group(3))==0
+        ?GlassTextStylePolicy.DOWN_ARGB:GlassTextStylePolicy.CREAM_ARGB;
+    if(player.getCurrentTextColor()!=color) player.setTextColor(color);
+    if(hasStats) player.setTextSize((combat||crowded?11:12)*textScale);
+    else player.setTextSize(12);
+    String row=hasStats
+        ?stats.group(1)+(combat||crowded?"   \u00b7   ":"\n")+stats.group(3)+" HP   \u00b7   "+stats.group(4)+" eggs"+render(stats.group(5))
+        :render(line);
+    if(!android.text.TextUtils.equals(player.getText(),row)) player.setText(row);
    } else {
     if(content.length()>0) content.append('\n');
     content.append(render(line));
    }
   }
+  for(int i=partyRow;i<party.getChildCount();i++) party.getChildAt(i).setVisibility(GONE);
   selectionStart=-1; selectionEnd=-1;
   SpannableStringBuilder styled=new SpannableStringBuilder(content.toString().trim());
   int[] cursorSpan=HudText.changedSelectionSpan(prevStyled,styled.toString());
   if(cursorSpan!=null) { selectionStart=cursorSpan[0]; selectionEnd=cursorSpan[1]; }
   prevStyled=styled.toString();
-  Matcher section=Pattern.compile("(?m)^(Cook|Menu|Kuru Kuru Ramen)$").matcher(styled);
+  Matcher section=SECTION_HEADING.matcher(styled);
   while(section.find()) {
    styled.setSpan(new ForegroundColorSpan(GlassTextStylePolicy.GOLD_ARGB),section.start(),section.end(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
    styled.setSpan(new StyleSpan(Typeface.BOLD),section.start(),section.end(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
   }
-  Matcher selection=Pattern.compile("(?m)^› .+$").matcher(styled);
+  Matcher selection=MENU_SELECTION.matcher(styled);
   while(selection.find()) {
    styled.setSpan(new android.text.style.BackgroundColorSpan(GlassTextStylePolicy.SELECTION_ARGB),selection.start(),selection.end(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
    styled.setSpan(new ForegroundColorSpan(GlassTextStylePolicy.SELECTION_TEXT_ARGB),selection.start(),selection.end(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
@@ -173,12 +198,12 @@ final class GameHudView extends LinearLayout {
    styled.setSpan(new StyleSpan(Typeface.BOLD),selectionStart,selectionEnd,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
    styled.setSpan(new RelativeSizeSpan(1.3f),selectionStart,selectionEnd,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
   }
-  Matcher prompt=Pattern.compile("(?m)^.*(?:DODGE!|DODGE LEFT!|DODGE RIGHT!|PRESS CONFIRM!|HOLD, THEN RELEASE!|DODGED!|STRUCK!).*$").matcher(styled);
+  Matcher prompt=COMBAT_PROMPT.matcher(styled);
   while(prompt.find()) {
    styled.setSpan(new ForegroundColorSpan(GlassTextStylePolicy.GOLD_ARGB),prompt.start(),prompt.end(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
    styled.setSpan(new RelativeSizeSpan(1.35f),prompt.start(),prompt.end(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
    styled.setSpan(new StyleSpan(Typeface.BOLD),prompt.start(),prompt.end(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
   }
-  body.setText(styled); body.setVisibility(styled.length()==0?GONE:VISIBLE); party.setVisibility(party.getChildCount()==0?GONE:VISIBLE);
+  body.setText(styled); body.setVisibility(styled.length()==0?GONE:VISIBLE); party.setVisibility(partyCount==0?GONE:VISIBLE);
  }
 }
