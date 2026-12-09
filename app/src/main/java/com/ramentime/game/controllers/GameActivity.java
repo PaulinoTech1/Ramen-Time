@@ -2573,7 +2573,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    // suffix moving to the phase line; the phase and skip lines are
    // the only additions. The revive prompt loses its leading blank
    // line (it is no longer last) and gains a trailing newline.
-   StringBuilder boss=new StringBuilder("RAMEN TIME | "+(paused?"PAUSED - Press "+controlName("Confirm")+" to resume":(regional?bossName+" HP ":snapshot[124]>=3?"POLTRIUMPH - PHASE III HP ":snapshot[124]>=2?"PHOENIX FLOWER - PHASE II HP ":"THE GOLDEN CHICKEN - PHASE I HP ")+(int)snapshot[120])+(bossSuite && !paused && fightActiveCached?" | "+FightHudPolicy.suiteTime((int)snapshot[121]):"")+"\n");
+   StringBuilder boss=new StringBuilder("RAMEN TIME | "+(paused?"PAUSED - Press "+controlName("Confirm")+" to resume":(regional?bossName+" HP ":snapshot[124]>=3?"POLTRIUMPH - PHASE III HP ":snapshot[124]>=2?"PHOENIX FLOWER - PHASE II HP ":"THE GOLDEN CHICKEN - PHASE I HP ")+(int)snapshot[120])+(!paused && FightHudPolicy.enraged(regional,bossName,(int)snapshot[120],fightMaxHealth(),(int)snapshot[124])?" ENRAGED":"")+(bossSuite && !paused && fightActiveCached?" | "+FightHudPolicy.suiteTime((int)snapshot[121]):"")+"\n");
    if(snapshot[125]==1 || snapshot[125]==2) {
     String result=progressText(mask); int firstLine=result.indexOf('\n');
     boss.setLength(0);
@@ -2617,7 +2617,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
      boolean isComp=(crewMask&(1<<p))!=0;
      if(isComp) {
       int hp=(int)snapshot[p*10+3];
-      tokens[tokenCount++]=playerName(p)+"(NPC) "+(hp<=0?"DOWN":String.valueOf(hp));
+      tokens[tokenCount++]=FightHudPolicy.companionToken(playerName(p),hp);
      } else {
       tokens[tokenCount++]=FightHudPolicy.partyToken(p,(int)snapshot[p*10+3],(int)snapshot[p*10+2],HudFocus.disconnected(controllers.assignments.identities[p],controllers.assignments.devices[p]),pickupDelta(p),cap);
      }
