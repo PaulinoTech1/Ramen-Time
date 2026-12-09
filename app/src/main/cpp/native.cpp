@@ -1600,6 +1600,57 @@ void drawDistrict(unsigned presence) {
       const auto& mark = look.marks[static_cast<std::size_t>(m)];
       box(mark.x, mark.y, mark.z, mark.sx, mark.sy, mark.sz, mark.r, mark.g, mark.b);
     }
+    // Area-edge representation (audit remainder, 2026-12-09): the
+    // walk bounds read in-world (storefronts, canal/shore rail,
+    // hedge, fence) with gaps only at gate mouths, instead of
+    // invisible stops. Current area only; a neighbour's seam edge is
+    // the same line from the other side and drawing both would
+    // double it. Shape/height/repetition carry the read, never
+    // colour alone. Box count pinned host-side (areaEdgeBoxCount).
+    {
+      const auto drawEdgeSegment = [&](const ramen::AreaEdgeSegment& s) {
+        const bool alongZ = s.hz > s.hx;
+        switch (s.kind) {
+          case ramen::AreaEdgeKind::Storefront:
+            box(s.x, 1.1f, s.z, s.hx, 1.1f, s.hz, look.facadeR, look.facadeG, look.facadeB);
+            box(s.x, 2.28f, s.z, s.hx + 0.06f, 0.08f, s.hz + 0.06f, look.facadeR * 0.7f, look.facadeG * 0.7f, look.facadeB * 0.7f);
+            break;
+          case ramen::AreaEdgeKind::Hedge:
+            box(s.x, 0.45f, s.z, s.hx + 0.1f, 0.45f, s.hz + 0.1f, 0.16f, 0.34f, 0.18f);
+            box(s.x, 0.95f, s.z, s.hx, 0.08f, s.hz, 0.24f, 0.46f, 0.24f);
+            break;
+          case ramen::AreaEdgeKind::Fence:
+          case ramen::AreaEdgeKind::CanalRail:
+          case ramen::AreaEdgeKind::ShoreRail: {
+            const float r = s.kind == ramen::AreaEdgeKind::Fence ? 0.42f : 0.30f;
+            const float g = s.kind == ramen::AreaEdgeKind::Fence ? 0.32f : 0.34f;
+            const float b = s.kind == ramen::AreaEdgeKind::Fence ? 0.22f : 0.38f;
+            box(s.x, 0.72f, s.z, s.hx, 0.07f, s.hz, r, g, b); // top rail
+            box(s.x, 0.36f, s.z, s.hx, 0.05f, s.hz, r, g, b); // mid rail
+            const int posts = ramen::areaEdgePostCount(s);
+            const float length = 2.f * (alongZ ? s.hz : s.hx);
+            for (int p = 0; p < posts; p++) {
+              const float off = posts > 1 ? -length / 2.f + length * float(p) / float(posts - 1) : 0.f;
+              box(s.x + (alongZ ? 0.f : off), 0.45f, s.z + (alongZ ? off : 0.f),
+                  0.09f, 0.45f, 0.09f, r * 0.85f, g * 0.85f, b * 0.85f);
+            }
+            break;
+          }
+        }
+      };
+      const auto edgeSegs = ramen::areaEdgeSegments(world.area);
+      for (int s = 0; s < edgeSegs.count; s++)
+        drawEdgeSegment(edgeSegs.segments[static_cast<std::size_t>(s)]);
+      // Elm Park pond rims: deep water reads as edged water, with a
+      // gap where the footbridge lands.
+      if (world.area == ramen::AreaId::ElmPark) {
+        const auto rim = ramen::pondRimSegments();
+        for (int s = 0; s < rim.count; s++) {
+          const auto& g = rim.segments[static_cast<std::size_t>(s)];
+          box(g.x, 0.14f, g.z, g.hx, 0.14f, g.hz, 0.52f, 0.50f, 0.46f);
+        }
+      }
+    }
     // Detail props and Low boxes for the current area only: a neighbour's
     // slots and chunks are drawn at its offset in the block above, never
     // at area-local coordinates on top of this area.

@@ -8,6 +8,7 @@
 #include <arm_neon.h>
 #endif
 #include "bosses/golden_chicken.h"
+#include "boss_shops.h" // shop prop colliders (data + pure resolve; no fight runs there)
 #include "arena_props.h"
 #include "boss_scaling.h"
 #include "build_types.h"
@@ -156,6 +157,13 @@ struct Arena {
  // charging false->true edge (0 = unset); stackBroken latches when a
  // stack member moves during a charge, until release/cancel.
  bool stackEnabled{};
+ // Arena shop prop collision (audit remainder, 2026-12-09): solid
+ // shop furniture and differential props block player entry in
+ // regional fights. Transient, never serialized; false by default,
+ // set only by RegionalBossEncounter, so direct-Arena fixtures, the
+ // Golden opening arena, and the host bench are unchanged.
+ bool shopCollisionEnabled{};
+ BossId shopBossId{BossId::GoldenChicken};
  std::array<std::uint64_t,12> chargeStartTick{};
  std::array<bool,12> stackBroken{};
  // Grant 1 mastery XP to a player for a technique, if the technique is
@@ -282,6 +290,18 @@ struct Arena {
  }
  void step(const std::array<Input,12>& inputs,Profiler* profiler=nullptr) {
   ++ticks;
+  // Shop prop collision resolves against tick-start positions:
+  // movement, separation, knockback, and pulls all block on entry
+  // and never shove a player who started inside a footprint.
+  std::array<float,12> shopPrevX{},shopPrevZ{};
+  if(shopCollisionEnabled) for(int i=0;i<12;++i) { shopPrevX[static_cast<std::size_t>(i)]=players[static_cast<std::size_t>(i)].x; shopPrevZ[static_cast<std::size_t>(i)]=players[static_cast<std::size_t>(i)].z; }
+  auto resolveShopProps=[&]() {
+   if(!shopCollisionEnabled) return;
+   for(int i=0;i<12;++i) {
+    auto& p=players[static_cast<std::size_t>(i)];
+    if(p.present) resolveBossShopCollision(shopBossId,shopPrevX[static_cast<std::size_t>(i)],shopPrevZ[static_cast<std::size_t>(i)],p.x,p.z,0.32f,false,static_cast<unsigned>(i));
+   }
+  };
   if(combat && !scalingLatched) {
    scalingLatched=true;
    int n=0;
@@ -463,6 +483,7 @@ struct Arena {
     }
    }
   }
+  resolveShopProps(); // separation may push a player into furniture; block the entry
   // A short, bounded sidestep reacts to an approaching projectile. No
   // evasion during telegraphs, execution or recovery: committed attacks
   // and recovery remain reliable punish windows, with unchanged hitboxes.
@@ -673,7 +694,7 @@ struct Arena {
     helper.reviveTicks=0; helper.reviveTarget=-1; helper.events|=256;
    }
   }
-
+  resolveShopProps(); // knockback/pulls this tick block on furniture entry too
  }
 };
 // Thrown-egg presentation (tutorial rework, Boss 2026-11-24): the one
