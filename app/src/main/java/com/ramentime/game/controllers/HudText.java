@@ -15,7 +15,8 @@ final class HudText {
   }
   return first.replace(" - Phase ","  ·  Phase ").replace(" | ","  ·  ");
  }
- static boolean partyLine(String line) { return line.matches("P(1[0-2]|[1-9]) .*\\| HP .*\\| Eggs .*"); }
+ private static final java.util.regex.Pattern PARTY_LINE=java.util.regex.Pattern.compile("P(1[0-2]|[1-9]) .*\\| HP .*\\| Eggs .*");
+ static boolean partyLine(String line) { return PARTY_LINE.matcher(line).matches(); }
  // Cursor span for scroll reveal (hardware finding F3, 2026-11-26): the
  // pause menus mark the selected row with a leading marker line; the
  // Miss Ramen order menu ends with a two-space cursor line; the Kuru

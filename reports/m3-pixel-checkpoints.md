@@ -45,3 +45,13 @@ The [five act checkpoints](m2-playtest-checkpoints.zip) are available for select
 The first full Release run passed 330 of 332 suites. The merged map comparison removed northbound cross-street descriptions, so street_connectivity could no longer find Main Street from Kelley Square and r1_guidance_map rejected the shorter map. The recorded owner decision in docs/agents/DECISIONS.md keeps both ends of each visited cross-street. Both listings were restored, with the map caps and existing tests retained.
 
 The rebuilt suite passed all 332 tests, including those two regressions and the human-path audit. HOST_BENCH_CHECKSUM remained 3521. The updated Android APK (0.1.20-m3-touch.2, com.ramentime.m3act1fix) built and all 8 Java unit tests passed. It was saved locally as build-host/ramen-time-m3-touch.2.apk. This build was not installed on the Pixel.
+
+## Rendering follow-up
+
+| Finding | Software status | Owner retest |
+| --- | --- | --- |
+| D2, title backdrop | The merged lobby already gives the window, scroll container, and content the same backdrop and reapplies immersive mode on focus. The earlier Pixel handheld run showed a continuous backdrop. | Recheck the original 1080p fullscreen and freeform layouts, including the lower viewport and status bar. |
+| D9, GC hitches | The HUD reuses player rows instead of rebuilding the view tree on every text change. The regular expressions used to parse the HUD are compiled once. An Android instrumentation test covers row reuse, downed-color reset, text formatting, and hiding unused rows. | Use the original opening fight and soak conditions. Record the sampled RamenPerf windows, gc_count, and frame spikes. The Pixel GC result remains unmeasured for this build. |
+| D10, ghost HUD strip | The merged HUD scroll container already has a transparent background. The card itself owns the panel background. | Recheck the short exploration card and show/hide transitions on the original display. |
+
+The new HUD view test and the existing renderer smoke test passed on the x86_64 Android emulator. All 332 host suites, 8 Java unit tests, and the standalone Java checks passed. The ARM64 build 0.1.20-m3-touch.3 is available locally as build-host/ramen-time-m3-touch.3.apk. It was not installed on the Pixel.
