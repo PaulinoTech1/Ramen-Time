@@ -1,0 +1,227 @@
+04:22:07 daemon up: external displayId=32 phys=4639601891589404417 port=47233
+04:22:16 pads [1]
+04:22:17 press p1 A
+04:22:17 slept 0.5
+04:22:18 shot 13-pad-joined.png 253953
+04:22:18 focus mCurrentFocus=Window{a35583f u0 com.ramentime.game/com.ramentime.game.controllers.GameActivity}
+04:22:22 WALKING  ·  Portland Street - Union Station link, Technocopia | Pause | Next: The errand: finish the tour at Miss Ramen on Southbridge Street. Take the south gate via Green Street and Franklin Street.&#10;Tip: Dodge mounts your scooter (2x walking speed).&#10;Tip: Press Button 1 to see the world map.&#10;Day 1, 20:33&#10;Press Square (Collect) to return to the Market. | Hide text | PAUSE
+04:22:49 stick p1 -110,90 3.0
+04:22:50 shot 14-west-along-south.png 311103
+04:24:36 stick p1 -100,80 1.7
+04:24:37 shot 15-toward-diner.png 407622
+04:24:40 WALKING  ·  Southbridge Street - Miss Ramen and Hurricane Betty's | Pause | Next: Miss Ramen is the lunch car diner on the west side. Press X to examine it, step inside, and finish the tour. Outside examines left: 5 of 5. Do not leave Southbridge Street until the tour is done.&#10;P1 (June) [LOCKED GATE] Stay on Southbridge Street until the tour is done. Finish the tour to open the gates. Press Square (Collect) to return to the Market if you need to leave.&#10;Tip: Dodge mounts your scooter (2x walking speed).&#10;Tip: Press Button 1 to see the world map.&#10;Day 1, 22:51&#10;Press Square (Collect) to return to the Market. | Hide text | PAUSE
+04:25:29 press p1 A
+04:25:30 slept 0.4
+04:25:31 shot 16-confirm.png 404755
+04:25:34 WALKING  ·  Southbridge Street - Miss Ramen and Hurricane Betty's | Pause | Next: Miss Ramen is the lunch car diner on the west side. Press X to examine it, step inside, and finish the tour. Outside examines left: 5 of 5. Do not leave Southbridge Street until the tour is done.&#10;P1 (June) [LOCKED GATE] Stay on Southbridge Street until the tour is done. Finish the tour to open the gates. Press Square (Collect) to return to the Market if you need to leave.&#10;Tip: Dodge mounts your scooter (2x walking speed).&#10;Tip: Press Button 1 to see the world map.&#10;Day 1, 23:45&#10;Press Square (Collect) to return to the Market. | Hide text | PAUSE
+04:26:01 stick p1 80,-100 1.2
+04:26:01 press p1 A
+04:26:02 slept 0.35
+04:26:03 shot 17-diner-try.png 311025
+04:26:05 Worcester | Pause | Hide text | PAUSE
+04:27:18 stick p1 0,-127 2.3
+04:27:19 shot 18-diner-facade.png 205130
+04:28:19 stick p1 0,127 2.0
+04:28:20 shot 19-back-to-diner.png 348036
+04:28:21 press p1 A
+04:28:21 slept 0.35
+04:28:21 press p1 A
+04:28:22 slept 0.35
+04:28:22 press p1 A
+04:28:22 slept 0.35
+04:28:23 press p1 A
+04:28:23 slept 0.45
+04:28:24 shot 20-examines.png 315915
+04:28:27 Worcester | Pause | Hide text | PAUSE
+04:28:27 focus mCurrentFocus=Window{a35583f u0 com.ramentime.game/com.ramentime.game.controllers.GameActivity}
+04:28:50 press p1 A
+04:28:50 slept 0.6
+04:28:51 shot 21-interior.png 300988
+04:28:54 Worcester | Pause | Hide text | PAUSE
+04:30:22 press p1 A
+04:30:23 slept 0.4
+04:30:23 press p1 A
+04:30:24 slept 0.4
+04:30:24 press p1 A
+04:30:24 slept 0.4
+04:30:25 press p1 A
+04:30:25 slept 0.5
+04:30:26 shot 22-tour-done.png 304159
+04:30:29 Worcester | Pause | Hide text | PAUSE
+04:30:39 press p1 A
+04:30:40 slept 0.5
+04:30:41 shot 23-beat5.png 345121
+04:32:01 stick p1 70,40 0.7
+04:32:02 press p1 A
+04:32:02 slept 0.35
+04:32:03 shot 24-last-beat.png 278666
+04:32:26 stick p1 -127,0 1.8
+04:32:27 shot 25-west-gate.png 376689
+04:32:30 Worcester | Pause | Hide text | PAUSE
+04:33:12 stick p1 -40,120 2.6
+04:33:13 shot 26-kelley-south.png 458708
+04:33:18 WALKING  ·  Kelley Square - the square, the circle, the negotiations | Pause | Hide text | PAUSE
+04:33:33 stick p1 0,100 0.8
+04:33:34 shot 27-kelley-south-close.png 461679
+04:33:38 WALKING  ·  Kelley Square - the square, the circle, the negotiations | Pause | Hide text | PAUSE
+05:35:23 focus mCurrentFocus=Window{9ed1480 u0 com.ramentime.m3act1fix/com.ramentime.game.controllers.GameActivity}
+05:35:24 shot 28-now.png 456087
+05:35:36 WALKING  ·  Kelley Square - the square, the circle, the negotiations | Pause | Hide text | PAUSE
+05:39:01 press p1 START
+05:39:01 slept 0.4
+05:39:03 shot 29-pause.png 448680
+05:39:06 Paused | Resume | D-pad: choose. Press X to select&#10;Circle: back&#10;Map button: world map | Dodge in the world: scooter (2x speed)
+05:39:33 stick p1 0,127 0.16
+05:39:33 slept 0.2
+05:39:33 stick p1 0,127 0.16
+05:39:34 slept 0.2
+05:39:34 stick p1 0,127 0.16
+05:39:34 slept 0.2
+05:39:34 stick p1 0,127 0.16
+05:39:34 slept 0.2
+05:39:35 stick p1 0,127 0.16
+05:39:35 slept 0.3
+05:39:36 shot 30-controller-row.png 449333
+05:39:47 press p1 A
+05:39:48 slept 0.45
+05:39:49 shot 31-controller-options.png 453338
+05:40:05 press p1 B
+05:40:06 slept 0.35
+05:40:06 press p1 B
+05:40:06 slept 0.4
+05:40:07 shot 32-resumed.png 458400
+05:40:11 WALKING  ·  Kelley Square - the square, the circle, the negotiations | Pause | Hide text | PAUSE
+05:40:23 stick p1 0,110 1.2
+05:40:24 shot 33-south.png 460223
+05:40:27 WALKING  ·  Kelley Square - the square, the circle, the negotiations | Pause | Hide text | PAUSE
+05:40:58 stick p1 -120,50 2.2
+05:40:59 shot 34-along-south.png 476847
+05:41:11 stick p1 100,70 2.4
+05:41:12 shot 35-back-center.png 189173
+05:44:29 WALKING  ·  Shrewsbury Street - Restaurant Row, broth bars and red awnings | Pause | Hide text | PAUSE
+05:44:30 shot 36-shrewsbury.png 213960
+05:44:51 stick p1 0,-110 0.8
+05:44:52 shot 37-north-gate.png 455747
+05:45:09 stick p1 40,-120 2.0
+05:45:10 shot 38-toward-stacks.png 345024
+05:45:26 stick p1 90,-70 1.1
+05:45:27 shot 39-stacks-approach.png 305863
+05:45:59 stick p1 -100,-40 0.7
+05:46:00 shot 40-stacks-near.png 307780
+05:46:03 Worcester | Pause | Hide text | PAUSE
+05:46:25 stick p1 0,90 0.4
+05:46:25 stick p1 0,-120 0.0
+05:46:26 slept 0.7
+05:46:27 shot 41-stacks-straight.png 315515
+05:46:27 neutral
+05:46:27 slept 0.2
+05:46:27 stick p1 100,80 0.35
+05:46:27 stick p1 -90,-100 0.0
+05:46:28 slept 0.7
+05:46:29 shot 42-stacks-diagonal.png 676338
+05:46:29 neutral
+05:46:55 stick p1 50,-120 1.3
+05:46:56 shot 43-fountain-approach.png 541425
+05:47:05 stick p1 120,10 0.0
+05:47:05 slept 0.8
+05:47:06 shot 44-fountain-push.png 521918
+05:47:06 neutral
+05:47:07 stick p1 -100,20 0.45
+05:47:07 stick p1 80,-90 0.0
+05:47:08 slept 0.8
+05:47:09 shot 45-fountain-diagonal.png 431835
+05:47:09 neutral
+05:47:31 stick p1 -120,40 1.7
+05:47:32 shot 46-west-toward-norwich.png 520299
+05:47:56 stick p1 0,120 1.1
+05:47:57 shot 47-south-of-northgate.png 539108
+05:48:08 stick p1 -120,15 1.5
+05:48:09 shot 48-west-gate.png 522242
+05:48:28 stick p1 70,120 2.3
+05:48:29 shot 49-toward-kelley.png 687990
+05:48:39 stick p1 0,120 1.0
+05:48:40 shot 50-south-kelley.png 675312
+05:48:57 stick p1 0,-120 2.6
+05:48:58 shot 51-north-again.png 575913
+05:49:10 stick p1 0,-120 1.7
+05:49:11 shot 52-elm-gate.png 490078
+05:49:20 stick p1 0,-120 1.3
+05:49:21 shot 53-enter-elm.png 332595
+05:49:43 stick p1 -80,-120 0.7
+05:49:44 shot 54-sweep-west.png 333163
+05:49:45 stick p1 110,-120 1.2
+05:49:46 shot 54-sweep-east.png 303558
+05:50:04 stick p1 110,-60 1.6
+05:50:05 shot 55-elm-east.png 324281
+05:50:17 stick p1 120,0 0.9
+05:50:17 shot 56-enter-norwich.png 326012
+05:50:34 stick p1 127,0 1.0
+05:50:35 shot 57-east-push.png 325592
+05:51:42 stick p1 30,-110 0.6
+05:51:43 stick p1 127,0 0.4
+05:51:44 shot 58-north-lip.png 295858
+05:51:45 stick p1 30,110 1.0
+05:51:45 stick p1 127,0 0.4
+05:51:46 shot 58-south-lip.png 337721
+05:52:09 stick p1 50,-100 0.8
+05:52:09 press p1 A
+05:52:10 shot 59-confirm-gate.png 325344
+05:52:31 stick p1 -90,120 2.5
+05:52:32 shot 60-toward-common.png 408033
+05:52:42 stick p1 0,120 0.9
+05:52:43 shot 61-enter-common.png 389687
+05:52:56 stick p1 -120,20 0.6
+05:52:57 stick p1 0,127 0.9
+05:52:58 shot 62-around-south.png 521444
+05:53:14 stick p1 120,10 1.8
+05:53:15 shot 63-common-east.png 431553
+07:09:17 focus mCurrentFocus=Window{8d6eeeb u0 com.ramentime.m3act1fix/com.ramentime.game.controllers.GameActivity}
+07:09:18 shot 64-now.png 373037
+07:10:18 stick p1 -90,0 1.2
+07:10:19 shot 65-off-east.png 455057
+07:10:30 stick p1 0,-127 2.4
+07:10:31 shot 66-north.png 286056
+07:10:41 stick p1 70,-127 1.6
+07:10:42 shot 67-sweep-east.png 229090
+07:10:44 stick p1 -70,-127 1.8
+07:10:45 shot 68-sweep-west.png 283476
+07:11:10 stick p1 127,-50 5.0
+07:11:11 shot 69-along-east.png 213244
+07:11:24 stick p1 -127,-55 4.0
+07:11:25 shot 70-along-west.png 235085
+07:11:45 stick p1 0,-127 2.0
+07:11:46 shot 71-elm-north.png 199933
+07:12:01 stick p1 127,0 4.0
+07:12:02 shot 72-elm-east.png 231925
+07:12:14 stick p1 127,0 1.5
+07:12:15 shot 73-into-bridge.png 224121
+07:12:35 WALKING  ·  Elm Park - 1854 Highland Street ponds and red footbridges | Pause | Hide text | PAUSE
+07:12:36 stick p1 100,-80 1.2
+07:12:37 shot 74-bridge-north.png 219142
+07:12:39 stick p1 100,80 2.2
+07:12:40 shot 75-bridge-south.png 254023
+07:13:00 stick p1 30,-127 0.55
+07:13:01 shot 76-center-bridge.png 238461
+07:13:14 stick p1 40,127 0.7
+07:13:15 shot 77-back-south.png 255553
+07:13:34 stick p1 127,0 1.2
+07:13:35 shot 78-full-east.png 254779
+07:14:03 stick p1 127,45 2.0
+07:14:05 shot 79-drift-south.png 254779
+07:14:55 stick p1 127,-40 2.5
+07:14:56 shot 80-drift-north.png 230863
+07:15:28 stick p1 90,127 4.0
+07:15:29 shot 81-long-south.png 434592
+07:15:47 stick p1 0,-127 4.5
+07:15:48 shot 82-norwich-north.png 376762
+07:16:04 stick p1 127,-50 3.5
+07:16:05 shot 83-norwich-gate-east.png 306380
+07:16:22 stick p1 -127,20 3.2
+07:16:23 shot 84-back-west.png 180939
+07:16:39 stick p1 127,-55 4.0
+07:16:40 shot 85-to-canal.png 486753
+07:17:07 stick p1 -127,0 5.0
+07:17:09 shot 86-west-to-market.png 295036
+07:17:43 stick p1 127,0 1.3
+07:17:43 neutral
+07:17:45 shot 87-off-west-lock.png 319492
