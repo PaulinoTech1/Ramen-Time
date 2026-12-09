@@ -12,8 +12,8 @@ public final class RenderBackendGuardChecks {
   check(RenderBackendGuard.blockedAfterStartup(81,79)==81,"a newer open session replaces an old block");
 
   // Backend choice.
-  check(RenderBackendGuard.useVulkan(true,0,80),"Vulkan is primary when nothing is blocked");
-  check(!RenderBackendGuard.useVulkan(false,0,80),"switch off (debug.ramen.vulkan_backend=0) or no Vulkan build: GLES");
+  check(RenderBackendGuard.useVulkan(true,0,80),"opted-in Vulkan runs when nothing is blocked");
+  check(!RenderBackendGuard.useVulkan(false,0,80),"not opted in (the default) or no Vulkan build: GLES");
   check(!RenderBackendGuard.useVulkan(true,80,80),"blocked version: GLES fallback");
   check(RenderBackendGuard.useVulkan(true,79,80),"an app update retries Vulkan");
   check(RenderBackendGuard.useVulkan(true,0,0),"unknown version code still uses Vulkan");

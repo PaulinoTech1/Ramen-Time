@@ -711,7 +711,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   // stripped roster rides back to the lobby through setResult (see below).
   if(fresh) controllers.assignments.releaseReserved();
   videoArmedComputed=videoAssetsAvailable(); // both res/raw/ videos openable: arm the video phase (re-asserted on surface creation + resume)
-  if(chooseVulkanBackend()) { // Vulkan primary, GLES fallback (2026-12-09): chosen once, before surface creation; GLES keeps the GLSurfaceView path
+  if(chooseVulkanBackend()) { // GLES default; Vulkan when opted in (debug.ramen.vulkan_backend=1): chosen once, before surface creation; GLES keeps the GLSurfaceView path
    vulkanSurface=new android.view.SurfaceView(this);
    vulkanSurface.getHolder().addCallback(new android.view.SurfaceHolder.Callback() {
     public void surfaceCreated(android.view.SurfaceHolder holder) { startVulkanRenderThread(holder.getSurface()); }
@@ -1709,8 +1709,8 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   android.util.Log.i("RamenTime","Renderer: Vulkan unavailable, using the OpenGL path");
   clearVulkanPending(); // no longer rendering with Vulkan; error-reported failures retry Vulkan next launch
  }
- // Vulkan primary, GLES fallback: native picks Vulkan unless debug.ramen.vulkan_backend=0
- // or the build lacks it; RenderBackendGuard adds the crash guard (a process killed
+ // Native picks Vulkan only when opted in (debug.ramen.vulkan_backend=1) and the build has
+ // it; RenderBackendGuard adds the crash guard (a process killed
  // inside a fresh Vulkan session makes the next launch of this version use GLES).
  private boolean chooseVulkanBackend() {
   try { appVersionCode=getPackageManager().getPackageInfo(getPackageName(),0).versionCode; } catch(Exception ignored) { appVersionCode=0; }
@@ -1721,7 +1721,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   boolean vulkan=RenderBackendGuard.useVulkan(vulkanBackendSelected(),blocked,appVersionCode);
   prefs.edit().putInt(RenderBackendGuard.KEY_BLOCKED,blocked).putInt(RenderBackendGuard.KEY_PENDING,vulkan?appVersionCode:0).commit(); // commit: the record must be on disk before the driver runs
   vulkanFrames=0;
-  android.util.Log.i("RamenGfx","Render backend: "+(vulkan?"Vulkan (primary)":"OpenGL ES (fallback)"));
+  android.util.Log.i("RamenGfx","Render backend: "+(vulkan?"Vulkan (opt-in)":"OpenGL ES"));
   return vulkan;
  }
  private void markVulkanPending() { vulkanFrames=0; getSharedPreferences(RenderBackendGuard.PREFS,MODE_PRIVATE).edit().putInt(RenderBackendGuard.KEY_PENDING,appVersionCode).commit(); }

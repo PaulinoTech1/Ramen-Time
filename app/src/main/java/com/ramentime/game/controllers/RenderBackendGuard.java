@@ -1,9 +1,11 @@
 package com.ramentime.game.controllers;
 
 /**
- * Vulkan is the primary renderer and OpenGL ES the fallback (owner request,
- * 2026-12-09). The native side already falls back to GLES when Vulkan reports
- * an error (init failure, device lost, a frame exception). This guard covers
+ * OpenGL ES is the default renderer; Vulkan is opt-in research
+ * (debug.ramen.vulkan_backend=1; owner decision 2026-12-09, see
+ * docs/research/vulkan-backend-status.md). When Vulkan is on, the native side
+ * already falls back to GLES when Vulkan reports an error (init failure,
+ * device lost, a frame exception). This guard covers
  * the case it cannot see: a driver crash that kills the process. Without it,
  * every relaunch would pick Vulkan and crash again.
  *

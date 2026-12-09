@@ -18,7 +18,7 @@ android {
   testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   ndk { abiFilters += if (emulatorQa) "x86_64" else "arm64-v8a" }
   if (!directNative) {
-   externalNativeBuild { cmake { cppFlags += listOf("-std=c++20", "-Wall", "-Wextra", "-Werror", "-fstack-protector-strong"); arguments += "-DRAMEN_BUILD_VULKAN_V5=ON" } } // Ship both backends: Vulkan primary, GLES fallback (debug.ramen.vulkan_backend=0 forces GLES; see RenderBackendGuard)
+   externalNativeBuild { cmake { cppFlags += listOf("-std=c++20", "-Wall", "-Wextra", "-Werror", "-fstack-protector-strong"); arguments += "-DRAMEN_BUILD_VULKAN_V5=ON" } } // Ship both backends: GLES default; debug.ramen.vulkan_backend=1 opts in to Vulkan (research, see docs/research/vulkan-backend-status.md)
   }
  }
  signingConfigs {
