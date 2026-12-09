@@ -264,7 +264,7 @@ int main() {
      const std::string line=h->explorationGoal();
      const std::string what="a4 objective in-area: "+std::string(def->displayName);
      require(has(line,"at the "+venue),(what+" in-area line names the venue").c_str());
-     require(has(line,"Walk to the "+venue) || has(line,"Step inside "),(what+" in-area direction names the venue or its shop").c_str());
+     require(has(line,"Walk to the "+venue),(what+" in-area direction names the venue").c_str());
      if(discovered!=0) require(has(line,def->displayName),(what+" discovered names the boss").c_str());
      else {
       require(!namesAnyBoss(line),(what+" undiscovered names no boss").c_str());

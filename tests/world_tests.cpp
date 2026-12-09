@@ -403,7 +403,7 @@ int main() {
   g.bossProgress.bosses[static_cast<std::size_t>(BossId::GoldenChicken)].defeated=true;
   const auto rematchDone=g.explorationGuideText(1);
   require(rematchDone.find("The Golden Chicken is beaten, but it returns for a rematch. Step inside the Kuru Kuru Ramen Counter and press Confirm twice to order The Four-Ajitama Bowl again.")!=std::string::npos,"a beaten Golden Chicken still offers its rematch");
-  require(rematchDone.find("All fourteen seals are collected. press Confirm twice to order for the final rematch.")==std::string::npos,"the rematch line replaces the first-rematch line after defeat");
+  require(rematchDone.find("All fourteen seals are collected. Step inside the Kuru Kuru Ramen Counter and press Confirm twice to order The Four-Ajitama Bowl for the final rematch.")==std::string::npos,"the rematch line replaces the first-rematch line after defeat");
   g.world.area=AreaId::WorcesterCommon; g.world.refresh(1);
   require(g.explorationGuideText(1).find("Convergence circle (east): fourteen seals, one bowl. Press Confirm to begin the Ramen Convergence.")!=std::string::npos,"the completed campaign offers the Convergence in the guide");
   g.convergence.complete=true;
@@ -806,7 +806,7 @@ int main() {
    require(vguide.find("WALKING | Worcester Public Ramen Market")!=std::string::npos,"the guide keeps its area detail below the objective");
    // Standing in the target area names the fight, not a gate.
    v.world.area=AreaId::Canal; v.world.refresh(1);
-   require(v.explorationGoal().find("The Kettle Warden holds a seal at the pressure house, here in the Canal District. Seals 0/14. Step inside Harding Street Pressure Kettle and press Confirm twice to order the Canal Miso-Tonkotsu.")!=std::string::npos,"the objective names the venue and the walk when the player stands in its area");
+   require(v.explorationGoal().find("The Kettle Warden holds a seal at the pressure house, here in the Canal District. Seals 0/14. Walk to the pressure house, step inside Harding Street Pressure Kettle, and press Confirm twice to order the Canal Miso-Tonkotsu.")!=std::string::npos,"the objective names the venue and the walk when the player stands in its area");
    // Out of order: defeating the last seal first does not move the objective.
    HEAP_SESSION(o); o.world.enter(1); o.progress.openingVictory=true;
    o.bossProgress.bosses[static_cast<std::size_t>(BossId::KettleWarden)].discovered=true; // C2

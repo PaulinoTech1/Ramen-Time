@@ -160,15 +160,15 @@ int main() {
  {
   HEAP_SESSION(s); exploreIn(s,AreaId::Market,1); s.progress.openingVictory=true;
   defeatRecord(s,BossId::KettleWarden); defeatRecord(s,BossId::CensusHen); defeatRecord(s,BossId::Glassbeak);
-  require(s.explorationGoal()=="Next: A seal holder waits at Union Station, on Portland Street. Seals 3/14. Take the west gate A boss waits just inside. Press Square to return to the Market if you need to leave.","undiscovered next seal names district + area, no boss name");
+  require(s.explorationGoal()=="Next: A seal holder waits at Union Station, on Portland Street. Seals 3/14. Take the west gate. A boss waits just inside. Press Square to return to the Market if you need to leave.","undiscovered next seal names district + area, no boss name");
   s.bossProgress.bosses[static_cast<std::size_t>(BossId::RailConductor)].discovered=true;
-  require(s.explorationGoal()=="Next: The Rail Conductor holds a seal at Union Station, on Portland Street. Seals 3/14. Take the west gate A boss waits just inside. Press Square to return to the Market if you need to leave.","discovered next seal names the holder, district + area");
+  require(s.explorationGoal()=="Next: The Rail Conductor holds a seal at Union Station, on Portland Street. Seals 3/14. Take the west gate. A boss waits just inside. Press Square to return to the Market if you need to leave.","discovered next seal names the holder, district + area");
  }
  {
   HEAP_SESSION(s); exploreIn(s,AreaId::WorcesterCommon,1); s.progress.openingVictory=true;
   for(auto id:{BossId::KettleWarden,BossId::CensusHen,BossId::Glassbeak,BossId::RailConductor,BossId::BrineMatriarch}) defeatRecord(s,id);
   s.bossProgress.bosses[static_cast<std::size_t>(BossId::ChalkComb)].discovered=true;
-  require(s.explorationGoal()=="Next: The Chalk Comb holds a seal at the geometry hall, here on Worcester Common. Seals 5/14. Step inside Geometry Hall Ramen Lecture and press Confirm twice to order the Axiom Chalk-Dusted Shoyu.","in-area seal names the venue and the walk");
+  require(s.explorationGoal()=="Next: The Chalk Comb holds a seal at the geometry hall, here on Worcester Common. Seals 5/14. Walk to the geometry hall, step inside Geometry Hall Ramen Lecture, and press Confirm twice to order the Axiom Chalk-Dusted Shoyu.","in-area seal names the venue and the walk");
   s.bossProgress.bosses[static_cast<std::size_t>(BossId::ChalkComb)].discovered=false;
   const auto hidden=s.explorationGoal();
   require(has(hidden,"A seal holder waits at the geometry hall, here on Worcester Common. Seals 5/14."),"undiscovered in-area seal names the venue only");
@@ -178,7 +178,7 @@ int main() {
   HEAP_SESSION(s); exploreIn(s,AreaId::Canal,1); s.progress.openingVictory=true;
   require(s.explorationGoal()=="Next: A seal holder waits at the pressure house, here in the Canal District. Seals 0/14. Walk to the pressure house, step inside its ramen shop, and press Confirm twice to order.","undiscovered Kettle in-area names the pressure house");
   s.world.area=AreaId::Market;
-  require(s.explorationGoal()=="Next: A seal holder waits in Canal District. Seals 0/14. Take the east gate A boss waits just inside. Press Square to return to the Market if you need to leave.","same-name district/area keeps the district-only form");
+  require(s.explorationGoal()=="Next: A seal holder waits in Canal District. Seals 0/14. Take the east gate. A boss waits just inside. Press Square to return to the Market if you need to leave.","same-name district/area keeps the district-only form");
  }
  {
   // C2 sweep: each seal holder as the undiscovered next seal, from the
