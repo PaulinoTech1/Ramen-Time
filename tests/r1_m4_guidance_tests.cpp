@@ -62,8 +62,9 @@ static std::string expectedInArea(BossId seal,bool discovered,int seals) {
  const std::string name=discovered&&bdef!=nullptr?bdef->displayName:"A seal holder";
  const char* venue=bossVenue(seal);
  const std::string sealsText="Seals "+std::to_string(seals)+"/"+std::to_string(kSealCount)+". ";
- if(venue==nullptr) return std::string("Next: ")+name+(discovered?" holds a seal in ":" waits in ")+district+". "+sealsText+"It is here in "+district+". Press Confirm twice to challenge it.";
- return std::string("Next: ")+name+(discovered?" holds a seal at the ":" waits at the ")+venue+", here "+areaShortPhrase(area)+". "+sealsText+"Walk to the "+venue+" and press Confirm to challenge it.";
+ if(venue==nullptr) return std::string("Next: ")+name+(discovered?" holds a seal in ":" waits in ")+district+". "+sealsText+"It is here in "+district+". Step inside its ramen shop and press Confirm twice to order.";
+ if(discovered) { const auto& shop=bossShopSpec(seal); return std::string("Next: ")+name+" holds a seal at the "+venue+", here "+areaShortPhrase(area)+". "+sealsText+"Step inside "+shop.shopName+" and press Confirm twice to order the "+shop.signatureBowl+"."; }
+ return std::string("Next: ")+name+" waits at the "+venue+", here "+areaShortPhrase(area)+". "+sealsText+"Walk to the "+venue+", step inside its ramen shop, and press Confirm twice to order.";
 }
 static void requireNoBossName(const std::string& text,const char* what) {
  for(const auto& def:kBossDefs) {
@@ -130,9 +131,9 @@ int main() {
  // Direction pins (the M0 matrix pins all eight; these two anchor
  // the guarded and plain forms beside the re-pointed guidance).
  { auto h=std::make_unique<Session>(); h->world.area=AreaId::Canal;
-   require(h->firstGateDirection(AreaId::KelleySquare)=="A boss guards the east gate here in Canal Ramen District. Defeat it first, then take the east gate","m4: guarded direction unchanged"); }
+   require(h->firstGateDirection(AreaId::KelleySquare)=="A boss guards the east gate here in Canal Ramen District. Defeat it first, then take the east gate A boss waits just inside. Press Square to return to the Market if you need to leave","m4: guarded direction carries the arrival warning"); }
  { auto h=std::make_unique<Session>(); h->world.area=AreaId::Canal; defeatRecord(*h,BossId::KettleWarden);
-   require(h->firstGateDirection(AreaId::KelleySquare)=="Take the east gate","m4: plain direction unchanged"); }
+   require(h->firstGateDirection(AreaId::KelleySquare)=="Take the east gate A boss waits just inside. Press Square to return to the Market if you need to leave","m4: plain direction carries the arrival warning"); }
  // Map: the M0 literal for a fresh world, unchanged by Change 1.
  { DistrictWorld w; BossProgress p;
    require(mapText(w,p)=="WORLD MAP (no fast travel; walk or scooter)\nSeals: 0/14. Defeat the seal holders to open the final Golden Chicken rematch.\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n> Worcester Public Ramen Market\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n","m4: fresh map unchanged");

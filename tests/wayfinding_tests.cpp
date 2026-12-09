@@ -32,12 +32,9 @@ static bool pathIs(const Route& r,std::initializer_list<AreaId> expected) {
 int main() {
  const BossProgress fresh;
  require(kWayfindingArrowSealLimit==kSealCount,"the arrow stays on through all seals, from one constant");
- // Wave 2 map: the Canal south link to Norwich and the Common north
- // link to Elm Park are unguarded, so no area is a pocket any more.
- // The pocket warning in production therefore never fires on this
- // map; that is recorded in the PR for Boss, not redesigned here.
- for(int a=0;a<static_cast<int>(AreaId::Count);a++)
-  require(!areaIsExitSealed(static_cast<AreaId>(a),fresh),"no area is a pocket on the twelve-area map");
+ // Finishability batch (Boss 2026-12-09): the pocket warning keyed
+ // on an area whose every exit was guarded, which never occurs on
+ // the twelve-area map. It now keys on the arrival guard (below).
  require(hopArrivalGuard(AreaId::Market,AreaId::Canal,fresh)==BossId::TonkotsuTitan,"Market east lands beside the Titan");
  require(hopArrivalGuard(AreaId::KelleySquare,AreaId::WorcesterCommon,fresh)==BossId::ChalkComb,"Kelley north lands beside the Chalk Comb");
  require(hopOriginGuard(AreaId::Market,AreaId::Canal,fresh)==BossId::Count && hopOriginGuard(AreaId::Market,AreaId::PortlandStreet,fresh)==BossId::Count,"both Market street exits are unguarded on the origin side");
@@ -47,16 +44,16 @@ int main() {
   require(pathIs(raw,{AreaId::Market,AreaId::Canal,AreaId::KelleySquare}),"mapRoute itself stays the short BFS through Canal");
   const auto errand=objectiveRoute(AreaId::Market,AreaId::SouthbridgeStreet,fresh);
   require(pathIs(errand,{AreaId::Market,AreaId::PortlandStreet,AreaId::SouthbridgeStreet}),"the errand route is the unguarded west path");
-  require(!errand.usesGuardedHop && !errand.entersPocket && errand.firstOriginGuard==BossId::Count,"the errand route has no shut origin gate and no pocket");
-  require(errand.path.size()>=2 && !areaIsExitSealed(errand.path[1],fresh),"Portland, the first hop of the errand, is not a pocket even if the Rail Conductor holds its east gate");
+  require(!errand.usesGuardedHop && errand.firstOriginGuard==BossId::Count,"the errand route has no shut origin gate");
+  require(errand.path.size()>=2 && hopArrivalGuard(errand.path[0],errand.path[1],fresh)==BossId::RailConductor,"Portland, the first hop of the errand, lands beside the Rail Conductor (through-route: no arrival warning)");
   const auto kelley=objectiveRoute(AreaId::Market,AreaId::KelleySquare,fresh);
   require(pathIs(kelley,{AreaId::Market,AreaId::PortlandStreet,AreaId::SouthbridgeStreet,AreaId::KelleySquare}),"Kelley is routed west around guarded Canal");
-  require(!kelley.entersPocket,"the Kelley route does not enter a pocket");
+  require(kelley.firstArrivalGuard==BossId::RailConductor,"the Kelley route first hop lands beside the Rail Conductor in Portland (through-route: no arrival warning)");
   bool throughCanal=false; for(auto id:kelley.path) if(id==AreaId::Canal) throughCanal=true;
   require(!throughCanal,"the Kelley route never enters Canal");
   const auto canal=objectiveRoute(AreaId::Market,AreaId::Canal,fresh);
   require(pathIs(canal,{AreaId::Market,AreaId::Canal}),"the Canal objective still uses Market east, the only hop");
-  require(!canal.entersPocket && canal.firstArrivalGuard==BossId::TonkotsuTitan && canal.firstOriginGuard==BossId::Count,"entering Canal names the arrival-side boss and is no pocket");
+  require(canal.firstArrivalGuard==BossId::TonkotsuTitan && canal.firstOriginGuard==BossId::Count,"entering Canal names the arrival-side boss");
  }
 
  {
@@ -64,7 +61,7 @@ int main() {
   afterWarden.bosses[static_cast<std::size_t>(BossId::KettleWarden)].defeated=true;
   const auto around=objectiveRoute(AreaId::Canal,AreaId::PortlandStreet,afterWarden);
   require(around.path.size()>=2 && around.path[1]==AreaId::KelleySquare,"after the Warden falls, Canal to Portland walks east around the living Titan");
-  require(around.firstOriginGuard==BossId::Count && !around.entersPocket,"that detour is unguarded and does not enter a pocket");
+  require(around.firstOriginGuard==BossId::Count,"that detour is unguarded");
   bool throughMarket=false; for(auto id:around.path) if(id==AreaId::Market) throughMarket=true;
   require(!throughMarket,"the detour does not send the party west through the Titan into the Market");
  }
@@ -72,7 +69,7 @@ int main() {
   HEAP_SESSION(s); exploreIn(s,AreaId::Market,1); s.progress.defeats=1; s.progress.result=RunResult::Defeat; s.progress.openingVictory=false;
   require(has(s.firstGateDirection(AreaId::SouthbridgeStreet),"Take the west gate"),"Recovery direction from the Market is the west gate");
   require(lacks(s.firstGateDirection(AreaId::SouthbridgeStreet),"east gate"),"the errand does not point at the east gate");
-  require(lacks(s.firstGateDirection(AreaId::SouthbridgeStreet),"A boss waits just inside"),"the unguarded west errand hop does not carry the pocket warning");
+  require(lacks(s.firstGateDirection(AreaId::SouthbridgeStreet),"A boss waits just inside"),"the unguarded west errand hop does not carry the arrival warning");
   require(has(s.explorationGoal(),"Take the west gate") && has(s.explorationGoal(),"Miss Ramen"),"the Recovery objective names the errand and the west gate");
   s.ambientText.clear(); s.ambientTextTicks=0; s.world.area=AreaId::PortlandStreet;
   s.showArrivalBanner(1u);
@@ -91,42 +88,42 @@ int main() {
   require(s.objectiveState().phase==Session::ObjectivePhase::NextSeal && s.objectiveArea()==AreaId::Canal,"the first seal stays the Warden in Canal");
   const auto dir=s.firstGateDirection(AreaId::Canal);
   require(has(dir,"Take the east gate"),"the first-seal direction from the Market is the east gate");
-  require(lacks(dir,"A boss waits just inside"),"the first-seal hop carries no pocket warning on the twelve-area map");
+  require(has(dir,"A boss waits just inside"),"the first-seal hop warns of the arrival boss inside Canal");
   s.world.area=AreaId::KelleySquare;
   const auto north=s.firstGateDirection(AreaId::WorcesterCommon);
-  require(has(north,"Take the north gate") && lacks(north,"A boss waits just inside"),"Kelley north toward the Common carries no pocket warning");
+  require(has(north,"Take the north gate") && has(north,"A boss waits just inside"),"Kelley north toward the Common warns of the arrival boss");
  }
 
  {
   HEAP_SESSION(s); exploreIn(s,AreaId::Market,1); s.progress.defeats=1; s.progress.result=RunResult::Defeat; s.refreshGateGuards();
   s.world.gateCooldown=0; s.world.walkers[0].x=kAreas[static_cast<std::size_t>(AreaId::Market)].eastGateX; s.world.walkers[0].z=0.f;
   const auto east=s.gatePromptLines(1);
-  require(lacks(east,"A boss waits just inside"),"standing at Market east carries no pocket warning");
+  require(has(east,"A boss waits just inside"),"standing at Market east warns of the arrival boss inside Canal");
   s.world.area=AreaId::KelleySquare; s.world.visited|=(1u<<static_cast<unsigned>(AreaId::KelleySquare)); s.world.visits[static_cast<std::size_t>(AreaId::KelleySquare)]=1;
   s.refreshGateGuards();
   s.world.walkers[0].x=0.f; s.world.walkers[0].z=kAreas[static_cast<std::size_t>(AreaId::KelleySquare)].northGateZ;
   const auto kn=s.gatePromptLines(1);
-  require(lacks(kn,"A boss waits just inside"),"standing at Kelley north carries no pocket warning");
+  require(has(kn,"A boss waits just inside"),"standing at Kelley north warns of the arrival boss inside the Common");
   s.world.area=AreaId::Market; s.refreshGateGuards();
   s.world.walkers[0].x=kAreas[static_cast<std::size_t>(AreaId::Market)].westGateX; s.world.walkers[0].z=0.f;
-  require(lacks(s.gatePromptLines(1),"A boss waits just inside"),"Market west, the errand hop, has no pocket warning");
+  require(has(s.gatePromptLines(1),"A boss waits just inside"),"Market east gate prompt warns of the arrival boss inside Canal");
   // Challenger round (Finding 1) pinned pocket warnings on every
   // pocket entry; the twelve-area map has no pockets, so none fire.
   s.world.area=AreaId::KelleySquare; s.refreshGateGuards();
   s.world.walkers[0].x=kAreas[static_cast<std::size_t>(AreaId::KelleySquare)].westGateX; s.world.walkers[0].z=0.f;
-  require(lacks(s.gatePromptLines(1),"A boss waits just inside"),"standing at Kelley west carries no pocket warning into Canal");
+  require(has(s.gatePromptLines(1),"A boss waits just inside"),"standing at Kelley west warns of the arrival boss into Canal");
   s.world.area=AreaId::NorwichStreet; s.world.visited|=(1u<<static_cast<unsigned>(AreaId::NorwichStreet)); s.world.visits[static_cast<std::size_t>(AreaId::NorwichStreet)]=1;
   s.refreshGateGuards();
   s.world.walkers[0].x=kAreas[static_cast<std::size_t>(AreaId::NorwichStreet)].eastGateX; s.world.walkers[0].z=0.f;
-  require(lacks(s.gatePromptLines(1),"A boss waits just inside"),"standing at Norwich east carries no pocket warning into the Common");
+  require(has(s.gatePromptLines(1),"A boss waits just inside"),"standing at Norwich east warns of the arrival boss into the Common");
   s.world.area=AreaId::PortlandStreet; s.world.visited|=(1u<<static_cast<unsigned>(AreaId::PortlandStreet)); s.world.visits[static_cast<std::size_t>(AreaId::PortlandStreet)]=1;
   s.refreshGateGuards();
   s.world.walkers[0].x=kAreas[static_cast<std::size_t>(AreaId::PortlandStreet)].westGateX; s.world.walkers[0].z=0.f;
-  require(lacks(s.gatePromptLines(1),"A boss waits just inside"),"standing at Portland west carries no pocket warning into the Common");
+  require(has(s.gatePromptLines(1),"A boss waits just inside"),"standing at Portland west warns of the arrival boss into the Common");
   s.world.area=AreaId::WorcesterCommon; s.world.visited|=(1u<<static_cast<unsigned>(AreaId::WorcesterCommon)); s.world.visits[static_cast<std::size_t>(AreaId::WorcesterCommon)]=1;
   s.refreshGateGuards();
   s.world.walkers[0].x=kAreas[static_cast<std::size_t>(AreaId::WorcesterCommon)].eastGateX; s.world.walkers[0].z=0.f;
-  require(lacks(s.gatePromptLines(1),"A boss waits just inside"),"Common east, toward unsealed Portland, has no pocket warning");
+  require(has(s.gatePromptLines(1),"A boss waits just inside"),"Common east, toward unsealed Portland, warns of the arrival boss");
  }
 
  {

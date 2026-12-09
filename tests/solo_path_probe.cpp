@@ -3,7 +3,7 @@
 // competent scripted combat policy, auditing:
 //   1. Per-boss solo combat outcomes & time-to-knockdown / win rates.
 //   2. Full New Game -> Opening -> Recovery errand -> Rematch -> Seals 1..5 route.
-//   3. Guarded gates, open-gate ambushes, sealed pockets, soft-locks, and
+//   3. Guarded gates, open-gate ambushes, arrival-guard warnings, soft-locks, and
 //      Wave 2 district/area coherence.
 // Not a ctest gate yet (promoted in Phase 4).
 
@@ -480,7 +480,7 @@ RouteAuditResult navigateToArea(Session& s, AreaId target, BossId objectiveSeal,
   const AreaId next = route.path[1];
   const int side = mapHopSide(from, next);
   const BossId guard = livingGateGuard(from, side, s.bossProgress);
-  const bool pocket = areaIsExitSealed(next, s.bossProgress);
+  const bool pocket = hopArrivalGuard(s.world.area,next,s.bossProgress)!=BossId::Count;
 
   std::string hopDesc = "Hop " + areaShortName(from) + " --(" + gateSideWord(side) + ")--> " + areaShortName(next);
   if (guard != BossId::Count) {
@@ -755,7 +755,7 @@ int main() {
      if (i > 0) std::cout << " -> ";
      std::cout << areaShortName(walkBackRoute.path[i]);
     }
-    std::cout << " (usesGuardedHop=" << walkBackRoute.usesGuardedHop << ", entersPocket=" << walkBackRoute.entersPocket << ")\n";
+    std::cout << " (usesGuardedHop=" << walkBackRoute.usesGuardedHop << ")\n";
 
     // Use Collect (Square) to return to Market as instructed by the guide!
     Inputs ret = makeIdle(1u);
@@ -797,7 +797,7 @@ int main() {
     if (i > 0) std::cout << " -> ";
     std::cout << areaShortName(planned.path[i]);
    }
-   std::cout << " (guarded=" << planned.usesGuardedHop << ", pocket=" << planned.entersPocket << ")\n";
+   std::cout << " (guarded=" << planned.usesGuardedHop << ")\n";
 
    auto nav = navigateToArea(*s, obj.area, obj.seal, totalTicks);
    for (const auto& l : nav.log) std::cout << "  " << l << "\n";

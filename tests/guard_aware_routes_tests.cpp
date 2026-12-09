@@ -110,7 +110,7 @@ int main() {
    HEAP_SESSION(s);
    s.world.area=g.area;
    if(g.boss==BossId::LanternFowl) { auto& census=s.bossProgress.bosses[static_cast<std::size_t>(BossId::CensusHen)]; census.defeated=true; census.encountered=true; census.bestPhase=1; }
-   auto warn=[&]{ return areaIsExitSealed(dest,s.bossProgress)?" A boss waits just inside. Press Square to return to the Market if you need to leave":""; };
+   auto warn=[&]{ const auto r=objectiveRoute(g.area,dest,s.bossProgress); return (r.path.size()==2 && r.firstArrivalGuard!=BossId::Count)?" A boss waits just inside. Press Square to return to the Market if you need to leave":""; };
    if(bypass) {
     require(s.firstGateDirection(dest)==southLoop,"undiscovered guard: a row with an unguarded detour takes it");
     require(!has(s.firstGateDirection(dest),bossShortName(g.boss).c_str()),"undiscovered guard: the bypass direction carries no boss name");
@@ -173,12 +173,12 @@ int main() {
  {
   HEAP_SESSION(s);
   s.world.area=AreaId::Market;
-  require(s.firstGateDirection(AreaId::Canal)=="Take the east gate","unguarded: Market east warns of the sealed pocket it lands in");
-  require(s.firstGateDirection(AreaId::PortlandStreet)=="Take the west gate","unguarded: Market west stays plain (rematch excluded)");
+  require(s.firstGateDirection(AreaId::Canal)=="Take the east gate A boss waits just inside. Press Square to return to the Market if you need to leave","unguarded: Market east warns of the arrival boss inside Canal");
+  require(s.firstGateDirection(AreaId::PortlandStreet)=="Take the west gate A boss waits just inside. Press Square to return to the Market if you need to leave","unguarded: Market west warns of the arrival boss inside Portland");
   s.world.area=AreaId::PortlandStreet;
   require(s.firstGateDirection(AreaId::SouthbridgeStreet)=="Take the south gate via Green Street and Franklin Street","unguarded: Portland south stays plain with its street");
   s.world.area=AreaId::KelleySquare;
-  require(s.firstGateDirection(AreaId::WorcesterCommon)=="Take the north gate via Main Street","unguarded: Kelley north stays plain: the Common keeps its open Elm Park exit (Archivist near-miss guards nothing)");
+  require(s.firstGateDirection(AreaId::WorcesterCommon)=="Take the north gate via Main Street A boss waits just inside. Press Square to return to the Market if you need to leave","unguarded: Kelley north warns of the arrival boss inside the Common");
   s.world.area=AreaId::SouthbridgeStreet;
   require(s.firstGateDirection(AreaId::PortlandStreet)=="Take the north gate via Green Street and Franklin Street","unguarded: Southbridge north stays plain");
   require(s.firstGateDirection(AreaId::SouthbridgeStreet).empty(),"same area: no direction");
@@ -193,7 +193,7 @@ int main() {
   // The Chashu Emperor guards the west gate; the route north is open.
   // The Common is no longer a sealed pocket (its north gate to Elm Park
   // is unguarded), so the north hop carries no warning either.
-  require(s.firstGateDirection(AreaId::WorcesterCommon)=="Take the north gate via Main Street","a guard on another gate of the same area does not touch the direction");
+  require(s.firstGateDirection(AreaId::WorcesterCommon)=="Take the north gate via Main Street A boss waits just inside. Press Square to return to the Market if you need to leave","a guard on another gate does not touch the direction; the arrival warning still rides");
  }
  // --- Every objective phase that funnels through the direction ---
  // Endgame phases require all fourteen seals, so no regional guard
@@ -208,7 +208,7 @@ int main() {
   HEAP_SESSION(r);
   r.world.enter(1); r.world.area=AreaId::Canal; r.world.refresh(1);
   r.progress.openingVictory=true; defeatAllRegionals(r.bossProgress);
-  require(has(r.explorationGoal(),"All fourteen seals are collected. Return to the Worcester Public Market for the final Golden Chicken rematch. Take the east gate."),"GoldenRematch: the pig-guarded first hop is bypassed east, not named");
+  require(has(r.explorationGoal(),"All fourteen seals are collected. Return to the Worcester Public Market, step inside the Kuru Kuru Ramen Counter, and order The Four-Ajitama Bowl again for the final Golden Chicken rematch. Take the east gate."),"GoldenRematch: the pig-guarded first hop is bypassed east, not named");
   // Convergence from the Canal: the first hop runs east (Kettle
   // beaten), so the living Titan on the west gate stays silent.
   { auto& gld=r.bossProgress.bosses[static_cast<std::size_t>(BossId::GoldenChicken)]; gld.defeated=true; gld.encountered=true; gld.bestPhase=3; }
@@ -225,7 +225,7 @@ int main() {
   // Merge re-pin (justification: the F1 DomainCharge line now names the
   // rematch-again, the spend input, and the gate condition; the east
   // detour is unchanged, which is what this pin documents).
-  require(has(r.explorationGoal(),"The Domain is awake. Return to the Worcester Public Market, challenge the Golden Chicken again, and press Confirm during the fight to spend the Domain charge. Winning with the charge spent opens the secret gate. Take the east gate."),"DomainCharge: the discovered Titan is bypassed east");
+  require(has(r.explorationGoal(),"The Domain is awake. Return to the Worcester Public Market, order The Four-Ajitama Bowl again at the Kuru Kuru Ramen Counter, and press Confirm during the fight to spend the Domain charge. Winning with the charge spent opens the secret gate. Take the east gate."),"DomainCharge: the discovered Titan is bypassed east");
   // SusanoGate from Kelley: the north hop is open and the Common is no
   // longer sealed: Glassbeak and the Chalk Comb are beaten, so one open
   // exit remains even with the Truffle Tyrant alive; no warning appears.
@@ -299,16 +299,16 @@ int main() {
   DistrictWorld w; w.enter(1); w.area=AreaId::Canal;
   w.walkers[0]={6.5f,0.f};
   w.gateGuardName[1]="Kettle Warden";
-  require(w.gatePrompt(0)=="The Kettle Warden guards the east gate to ???. Press Confirm twice to challenge it.","gate prompt: a named guard still hides an unvisited destination");
+  require(w.gatePrompt(0)=="The Kettle Warden guards the east gate to ???. Step inside its ramen shop and press Confirm twice to order.","gate prompt: a named guard still hides an unvisited destination");
   w.gateGuardName[1]="boss guarding this gate";
-  require(w.gatePrompt(0)=="A boss guards the east gate to ???. Press Confirm twice to challenge it.","gate prompt: the generic guard still hides an unvisited destination");
+  require(w.gatePrompt(0)=="A boss guards the east gate to ???. Step inside its ramen shop and press Confirm twice to order.","gate prompt: the generic guard still hides an unvisited destination");
   w.gateGuardName[1]=nullptr;
   require(w.gatePrompt(0)=="East gate: ???. Press Confirm to go.","gate prompt: the unguarded prompt hides an unvisited destination");
   w.visited|=(1u<<static_cast<unsigned>(AreaId::KelleySquare));
   w.gateGuardName[1]="Kettle Warden";
-  require(w.gatePrompt(0)=="The Kettle Warden guards the east gate to Kelley Square. Press Confirm twice to challenge it.","gate prompt: the named guard names a visited destination");
+  require(w.gatePrompt(0)=="The Kettle Warden guards the east gate to Kelley Square. Step inside its ramen shop and press Confirm twice to order.","gate prompt: the named guard names a visited destination");
   w.gateGuardName[1]="boss guarding this gate";
-  require(w.gatePrompt(0)=="A boss guards the east gate to Kelley Square. Press Confirm twice to challenge it.","gate prompt: the generic guard names a visited destination");
+  require(w.gatePrompt(0)=="A boss guards the east gate to Kelley Square. Step inside its ramen shop and press Confirm twice to order.","gate prompt: the generic guard names a visited destination");
   w.gateGuardName[1]=nullptr;
   require(w.gatePrompt(0)=="East gate: Kelley Square. Press Confirm to go.","gate prompt: the unguarded prompt names a visited destination");
   // Through the real Session derivation: the guide head carries it.
