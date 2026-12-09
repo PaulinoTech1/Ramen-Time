@@ -362,7 +362,9 @@ inline constexpr std::array<PropCollider,28> kPropColliders{{
 // Push a walker out of every solid prop in the area. Returns true if
 // any push happened. A walker exactly at a prop centre is pushed
 // south, so the resolve never divides by zero or leaves them inside.
-inline bool resolvePropCollision(AreaId area,float& x,float& z,unsigned walker=0) {
+// (moveX,moveZ) is the walker's attempted movement this tick; zero means
+// a pure push-out (after separation) with no slide assist.
+inline bool resolvePropCollision(AreaId area,float& x,float& z,unsigned walker=0,float moveX=0.f,float moveZ=0.f) {
  bool pushed=false;
  for(const auto& c:kPropColliders) {
   if(c.area!=area) continue;
@@ -375,12 +377,28 @@ inline bool resolvePropCollision(AreaId area,float& x,float& z,unsigned walker=0
   x=c.x+dx/d*rr; z=c.z+dz/d*rr; pushed=true;
   // Slide assist: a walker pressing dead-centre into a prop has no
   // tangential movement component and would stick forever (the
-  // fountain sits on the Common's east-west path). Nudge sideways,
-  // alternating by walker slot so a party splits around the prop
-  // instead of stacking on one side.
-  const float side=(walker%2==0)?1.f:-1.f;
-  if(std::abs(dz)<0.3f*d) z+=0.03f*side;
-  else if(std::abs(dx)<0.3f*d) x+=0.03f*side;
+  // fountain sits on the Common's east-west path). Only a head-on push
+  // gets a nudge along the prop's edge, toward the side the walker
+  // already leans, or alternating by slot when exactly head-on so a
+  // party splits around the prop. A walker already sliding is left to
+  // slide: the old position-based nudge used a fixed side per slot and
+  // pinned a diagonal walker against the Kelley Square library stacks
+  // forever (playable path 2026-12-09).
+  const float mv=std::sqrt(moveX*moveX+moveZ*moveZ);
+  if(mv>1e-6f) {
+   const float nxn=dx/d,nzn=dz/d;                // outward normal
+   const float txn=-nzn,tzn=nxn;                 // tangent
+   const float into=-(moveX*nxn+moveZ*nzn);      // movement into the prop
+   const float tang=moveX*txn+moveZ*tzn;         // movement along its edge
+   if(into>0.f && std::abs(tang)<0.3f*mv) {
+    float side=std::abs(tang)>1e-4f*mv?(tang>0.f?1.f:-1.f):((walker%2==0)?1.f:-1.f);
+    // A prop too close to the walk bound (x +/-7, z +/-9.28) to pass on
+    // that side: always go round by the open side, toward the centre.
+    const bool nearWall=7.f-std::abs(c.x)<rr+0.64f || 9.28f-std::abs(c.z)<rr+0.64f;
+    if(nearWall && side*(txn*-c.x+tzn*-c.z)<0.f) side=-side;
+    x+=0.03f*side*txn; z+=0.03f*side*tzn;
+   }
+  }
  }
  return pushed;
 }
@@ -1113,10 +1131,14 @@ struct DistrictWorld {
    scooters[i].step(x,z);
    float nx=std::clamp(walkers[i].x+scooters[i].displacementX(),-7.f,7.f),nz=std::clamp(walkers[i].z+scooters[i].displacementZ(),-9.28f,9.28f);
    if(area==AreaId::Market && std::abs(nx)<2.95f && nz< -8.38f) { if(walkers[i].z< -8.38f) nx=walkers[i].x; else nz=-8.38f; } // simple counter AABB; buildings are outside walk bounds
-   // Axis-separated prop resolve so a walker slides around a prop
-   // instead of sticking head-on.
-   { float tx=nx,oz=walkers[i].z; resolvePropCollision(area,tx,oz,i); nx=tx; }
-   resolvePropCollision(area,nx,nz,i);
+   // One radial push-out per prop: a circle's push-out keeps the
+   // tangential part of the move, so a walker slides around the prop;
+   // the slide assist inside handles the exactly head-on case. (An
+   // earlier x-first pass dropped that pass's z correction, which
+   // made a walker steering past the Burnside Fountain lose ground
+   // every tick and stall on its rim; playable path 2026-12-09.)
+   const float moveX=nx-walkers[i].x,moveZ=nz-walkers[i].z;
+   resolvePropCollision(area,nx,nz,i,moveX,moveZ);
    walkers[i].x=nx; walkers[i].z=nz;
    // Player tether (gameplay/tether.h): after movement, before the travel
    // check. At the 6.0 radius the clamp kept a lone player out of the

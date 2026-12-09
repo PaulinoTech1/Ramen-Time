@@ -40,6 +40,15 @@ void pressConfirm(Session& s, int& totalTicks, unsigned presence = 1u) {
  s.step(makeIdle(presence), presence); ++totalTicks;
 }
 
+// Boss fights start on a deliberate two-press challenge (d564ca8): the first
+// Confirm arms it ("Challenge the X? Press Confirm again..."), the second
+// starts the fight. Press once more only when the prompt is armed, as a
+// person reading it would.
+void challengeBoss(Session& s, int& totalTicks, unsigned presence = 1u) {
+ pressConfirm(s, totalTicks, presence);
+ if (!s.regional.has_value() && s.pendingBossChallenge.has_value()) pressConfirm(s, totalTicks, presence);
+}
+
 void pressDodge(Session& s, int& totalTicks, unsigned presence = 1u) {
  s.step(makeIdle(presence), presence); ++totalTicks;
  Inputs p = makeIdle(presence); p[0].dodge = true;
@@ -535,7 +544,7 @@ int main() {
   }
   for (int c = 0; c < 40 && s->world.gateCooldown > 0; ++c) { s->step(makeIdle(1u), 1u); ++totalTicks; }
   walkWorldTo(*s, bx, bz, 0.7f, 600, totalTicks);
-  pressConfirm(*s, totalTicks);
+  challengeBoss(*s, totalTicks);
   if (!s->regional.has_value()) {
    issues.push_back("Confirm at (" + std::to_string(bx) + "," + std::to_string(bz) + ") in " +
                     areaShortName(s->world.area) + " did NOT start " + bossShortName(bid) +
@@ -719,7 +728,7 @@ int main() {
    bossSpotPosition(pid, px, pz);
    for (int c = 0; c < 40 && s->world.gateCooldown > 0; ++c) { s->step(makeIdle(1u), 1u); ++totalTicks; }
    walkWorldTo(*s, px, pz, 0.7f, 600, totalTicks);
-   pressConfirm(*s, totalTicks);
+   challengeBoss(*s, totalTicks);
    if (!s->regional.has_value() || s->regional->id() != pid) {
     issues.push_back("Failed to start optional Pig " + bossShortName(pid));
     std::cout << "FAILED TO START!\n";

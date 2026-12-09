@@ -5,6 +5,7 @@
 // and PR #27 companion guard hold in order form: first Confirm
 // steps inside and reads the menu, second confirms the order;
 // companions never order; one press never starts a fight.
+#include <bit>
 #include <iostream>
 #include <memory>
 #include <set>
@@ -115,7 +116,7 @@ int main() {
   HEAP_SESSION(s); s.setSoloOptions(true,false);
   exploreIn(s,AreaId::WorcesterCommon);
   require(s.companions.mask!=0u,"crew companions are active");
-  const unsigned comp=static_cast<unsigned>(__builtin_ctz(s.companions.mask));
+  const unsigned comp=static_cast<unsigned>(std::countr_zero(s.companions.mask));
   s.world.walkers[0]={-6.f,-6.f};
   s.world.walkers[comp]={kTruffleHouseX,kTruffleHouseZ};
   press(s,comp); s.step(idle(),1); press(s,comp); s.step(idle(),1); press(s,comp);

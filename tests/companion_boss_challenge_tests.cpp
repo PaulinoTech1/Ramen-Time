@@ -5,6 +5,7 @@
 // start a boss fight, on every path: trigger discs, guarded gates,
 // and gate ambushes. Companions must never arm or start a challenge,
 // and a legitimate start plays the entrance transition.
+#include <bit>
 #include <iostream>
 #include <memory>
 #include <string>
@@ -38,7 +39,7 @@ int main() {
   HEAP_SESSION(s); s.setSoloOptions(true,false);
   exploreIn(s,AreaId::WorcesterCommon);
   require(s.companions.mask!=0u,"crew companions are active");
-  const unsigned comp=static_cast<unsigned>(__builtin_ctz(s.companions.mask));
+  const unsigned comp=static_cast<unsigned>(std::countr_zero(s.companions.mask));
   s.world.walkers[0]={-6.f,-6.f}; // human far from the geometry hall
   s.world.walkers[comp]={kGeometryHallX,kGeometryHallZ};
   for(int t=0;t<120;t++) {
@@ -54,7 +55,7 @@ int main() {
  {
   HEAP_SESSION(s); s.setSoloOptions(true,false);
   exploreIn(s,AreaId::WorcesterCommon);
-  const unsigned comp=static_cast<unsigned>(__builtin_ctz(s.companions.mask));
+  const unsigned comp=static_cast<unsigned>(std::countr_zero(s.companions.mask));
   s.world.walkers[0]={-6.f,-6.f};
   s.world.walkers[comp]={kGeometryHallX,kGeometryHallZ};
   press(s,comp); s.step(idle(),1); press(s,comp); s.step(idle(),1); press(s,comp);

@@ -231,7 +231,8 @@ int main() {
   require(s.missRamen.nearDiner(s.world.walkers,0) && s.world.nearGate(0),"the overlap point is inside both triggers");
   press();
   require(s.world.area==AreaId::SouthbridgeStreet && s.missRamen.interactionsThisVisit==1,"the overlap press examines during the stay instead of dying");
-  require(walkTo(kMissRamenX,kMissRamenZ,4000),"the party walks to the diner");
+  // The diner is a solid prop (c651c69); stand inside its trigger on the side away from the west gate.
+  require(walkTo(kMissRamenX+0.9f,kMissRamenZ,4000),"the party walks to the diner");
   require(s.missRamen.nearDiner(s.world.walkers,0) && !s.world.nearGate(0),"the diner trigger holds the walker clear of the gate");
   for(int e=0;e<9;e++) press();
   require(s.missRamen.sequenceComplete && s.missInterior.sequenceComplete,"the walked presses finish the tour");

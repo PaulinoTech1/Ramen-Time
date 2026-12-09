@@ -446,13 +446,13 @@ static void testAmbientAndGeno() {
  // announces the arrival once and nothing more.
  HEAP_SESSION(arr);
  exploreIn(arr,AreaId::Market,15);
- arr.showArrivalBanner();
+ arr.showArrivalBanner(1u);
  require(arr.ambientTextTicks>0,"ambient: the arrival banner arms its timer");
  require(speakableTextAllSurfaces(arr,15)==std::string("Now entering ")+areaShortName(AreaId::Market)+".","ambient: the arrival banner speaks the Now entering line only");
  require(contains(arr.ambientText,"\n"),"ambient: the banner still carries its second line on display");
  HEAP_SESSION(arrCanal);
  exploreIn(arrCanal,AreaId::Canal,15);
- arrCanal.showArrivalBanner();
+ arrCanal.showArrivalBanner(1u);
  require(speakableTextAllSurfaces(arrCanal,15)==std::string("Now entering ")+areaShortName(AreaId::Canal)+".","ambient: the Canal arrival speaks the Now entering line only");
  // A banner whose first line names a DIFFERENT area is not this
  // area's arrival banner and speaks whole.
