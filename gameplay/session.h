@@ -350,9 +350,18 @@ struct Session {
  // started the Rail Conductor; the Chalk Comb was "too easy to
  // start"). The first Confirm at a boss trigger arms the challenge
  // and explains itself; a second Confirm within the window starts
- // the fight. Transient, never saved.
+ // the fight. The same arm gates guarded-gate and gate-ambush
+ // starts (Boss playtest 2026-12-08 18:32: a fight started with no
+ // transition; the gate paths bypassed the arm entirely, and Fire
+ // could start them). Companions never arm or start a challenge:
+ // every challenge route skips companion slots outright, whatever
+ // presence or input plumbing says. An arm is "fresh" for the rest
+ // of its tick, so a second slot pressing on the same tick can
+ // never complete the challenge before the prompt renders.
+ // Transient, never saved.
  std::optional<BossId> pendingBossChallenge{};
  int pendingBossChallengeTicks{};
+ bool pendingBossChallengeFresh{false};
  AreaId regionalWipeRetryArea{AreaId::Market}; // latched at the wipe; travel clears the offer
  // Gate boss encounters (transient, never saved): tracks open-gate crossings so
  // interacting with a gate sometimes triggers a surprise regional boss ambush,
@@ -5598,6 +5607,7 @@ struct Session {
    }
    for(auto& cd:shopCooldownTicks) if(cd>0) --cd;
    if(pendingBossChallengeTicks>0 && --pendingBossChallengeTicks==0) pendingBossChallenge.reset();
+   pendingBossChallengeFresh=false; // an arm from an earlier tick may now be completed
    if(world.area!=npcSelectionArea) { npcSelections={}; npcSelectionArea=world.area; }
    for(unsigned i=0;i<12;i++) if(npcCycleEdge[i]!=0) cycleTalkSelection(i,npcCycleEdge[i]);
    // Interaction routing (interact button, edge-triggered via the world's
@@ -5606,6 +5616,7 @@ struct Session {
    // same press does not also trigger gate travel.
    for(unsigned i=0;i<12;i++) {
     if((presence&(1u<<i))==0 || !in[i].connected || in[i].cancel || !in[i].interact) continue;
+    if(companions.isCompanion(static_cast<int>(i))) continue; // companions never confirm anything in exploration
     const bool down=true,edge=down && !world.confirmHeld[i];
     if(!edge) continue;
     // A8: the regional wipe retry claims the press before every
@@ -5616,7 +5627,7 @@ struct Session {
     // normally. The press is consumed either way, like every
     // handled interaction, so the same press never also travels.
     if(regionalWipeRetry.has_value() && bossChallengeAt(i)==*regionalWipeRetry) {
-     if(!regionalWipeRetryArmed) { regionalWipeRetryArmed=true; world.requireRelease(); return; }
+     if(!regionalWipeRetryArmed || pendingBossChallengeFresh) { regionalWipeRetryArmed=true; pendingBossChallengeFresh=true; world.requireRelease(); return; }
      retryRegionalWipeFight(presence);
      world.requireRelease(); return;
     }
@@ -5628,11 +5639,11 @@ struct Session {
     {
      const BossId challenge=bossChallengeAt(i);
      if(challenge!=BossId::Count && challenge!=BossId::SusanoChicken) {
-      if(pendingBossChallenge.has_value() && *pendingBossChallenge==challenge && pendingBossChallengeTicks>0) {
+      if(pendingBossChallenge.has_value() && *pendingBossChallenge==challenge && pendingBossChallengeTicks>0 && !pendingBossChallengeFresh) {
        pendingBossChallenge.reset(); pendingBossChallengeTicks=0;
        // fall through: the routing branch below starts the fight
       } else {
-       pendingBossChallenge=challenge; pendingBossChallengeTicks=300;
+       pendingBossChallenge=challenge; pendingBossChallengeTicks=300; pendingBossChallengeFresh=true;
        const bool known=bossProgress.bosses[static_cast<std::size_t>(challenge)].discovered;
        ambientText=known?std::string("Challenge the ")+bossShortName(challenge)+"? Press Confirm again to start the fight, or walk away."
                         :"A boss waits here. Press Confirm again to start the fight, or walk away.";
@@ -6424,16 +6435,19 @@ struct Session {
     // can make — the Technocopia entries run in the routing loop above
     // and return before this line, each with its own ambient line — so an
     // area change across this call is exactly one travel. Announce it.
-    // Gate boss interaction: pressing Confirm/Fire while standing at a street
-    // gate either directly challenges the living gate guard (instead of leaving
-    // the player stuck at a locked barrier) OR occasionally offers a regional
-    // boss ambush on an open gate (D-4: always decline-able via Dodge/Circle;
-    // disabled solo until Seal 3 is earned).
+    // Gate boss interaction: pressing Confirm while standing at a street
+    // gate either challenges the living gate guard through the same
+    // two-press deliberate challenge as a boss trigger (instead of
+    // leaving the player stuck at a locked barrier) OR occasionally
+    // offers a regional boss ambush on an open gate (D-4: always
+    // decline-able via Dodge/Circle; disabled solo until Seal 3 is
+    // earned). Fire never offers, arms, or starts a boss fight, and
+    // companion slots never confirm a gate.
     bool gateBossStarted=false;
     if(pendingGateAmbush.has_value()) {
      bool anyoneAtAmbushGate=false;
      for(unsigned i=0;i<12;i++) {
-      if((presence&(1u<<i))==0 || !in[i].connected || in[i].cancel) { ambushDeclineDodgeHeld[i]=false; continue; }
+      if((presence&(1u<<i))==0 || !in[i].connected || in[i].cancel || companions.isCompanion(static_cast<int>(i))) { ambushDeclineDodgeHeld[i]=false; continue; }
       const bool dodgeDown=in[i].dodge;
       const bool dodgeEdge=dodgeDown && !ambushDeclineDodgeHeld[i];
       ambushDeclineDodgeHeld[i]=dodgeDown;
@@ -6459,7 +6473,8 @@ struct Session {
     if(!gateBossStarted && world.gateCooldown==0 && stayInAreaReason().empty()) {
      for(unsigned i=0;i<12;i++) {
       if((presence&(1u<<i))==0 || !in[i].connected || in[i].cancel) continue;
-      const bool down=in[i].interact || in[i].fire;
+      if(companions.isCompanion(static_cast<int>(i))) continue; // companions never challenge a gate
+      const bool down=in[i].interact;
       const bool edge=down && !world.confirmHeld[i];
       if(!edge) continue;
       const int side=world.gateSide(i);
@@ -6468,14 +6483,24 @@ struct Session {
       const auto guard=livingGateGuard(world.area,side,bossProgress);
       if(guard!=BossId::Count) {
        pendingGateAmbush.reset();
-       if(startRegionalFight(guard,presence)) {
-        ambientText="The "+bossShortName(guard)+" blocks the "+std::string(gateSideWord(side))+" gate! Defeat it to pass.";
-        ambientTextTicks=240;
+       if(pendingBossChallenge.has_value() && *pendingBossChallenge==guard && pendingBossChallengeTicks>0 && !pendingBossChallengeFresh) {
+        pendingBossChallenge.reset(); pendingBossChallengeTicks=0;
+        if(startRegionalFight(guard,presence)) {
+         ambientText="The "+bossShortName(guard)+" blocks the "+std::string(gateSideWord(side))+" gate! Defeat it to pass.";
+         ambientTextTicks=240;
+         world.requireRelease();
+         gateBossStarted=true;
+         break;
+        }
+       } else {
+        pendingBossChallenge=guard; pendingBossChallengeTicks=300; pendingBossChallengeFresh=true;
+        ambientText="The "+bossShortName(guard)+" blocks the "+std::string(gateSideWord(side))+" gate! Press Confirm again to challenge it, or walk away.";
+        ambientTextTicks=300;
         world.requireRelease();
         gateBossStarted=true;
         break;
        }
-      } else if(pendingGateAmbush.has_value() && pendingGateAmbushArea==world.area && pendingGateAmbushSide==side) {
+      } else if(pendingGateAmbush.has_value() && pendingGateAmbushArea==world.area && pendingGateAmbushSide==side && !pendingBossChallengeFresh) {
        const BossId ambush=*pendingGateAmbush;
        pendingGateAmbush.reset();
        lastGateAmbushAt=gateInteractions;
@@ -6493,6 +6518,7 @@ struct Session {
         pendingGateAmbush=ambush;
         pendingGateAmbushSide=side;
         pendingGateAmbushArea=world.area;
+        pendingBossChallengeFresh=true; // the offer renders before any accept can land
         ambientText="Gate ambush! The "+bossShortName(ambush)+" waits beyond the "+std::string(gateSideWord(side))+" gate. Press Confirm to fight, or Dodge (Circle) to slip past.";
         ambientTextTicks=300;
         world.requireRelease();

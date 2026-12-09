@@ -1204,20 +1204,17 @@ int main() {
   for(const auto& c:cases) {
    const std::string guardName=bossShortName(c.guard);
    // Blocked at the gate centre while the guard lives: no travel.
-   // The press challenges the guard directly with the blocks-the-gate
-   // banner (except the fully-covering Chalk Comb, whose centre sits
-   // inside its boss trigger, so the two-press arm routes first).
+   // The first press arms the deliberate two-press challenge with
+   // the blocks-the-gate banner; the second press starts the fight
+   // (Boss playtest 2026-12-08 18:32: gate fights started with no
+   // transition, bypassing the arm every trigger disc requires).
    {
     HEAP_SESSION(s); exploreIn(s,c.area,1); drain(s);
     s.world.walkers[0]={c.gx,c.gz}; s.world.gateCooldown=0;
     press(s);
-    if(c.guard==BossId::ChalkComb) {
-     require(!s.regionalActive() && s.world.area==c.area && s.ambientText.find("Press Confirm again")!=std::string::npos,"the fully-covering Chalk Comb arms on the gate-centre press, not travel");
-     s.step(idle(),1); press(s);
-     require(s.regionalActive() && s.world.area==c.area,"the second press starts the Chalk Comb fight");
-    } else {
-     require(s.world.area==c.area && s.regionalActive() && s.ambientText.find("blocks the ")!=std::string::npos,"a press at a guarded gate challenges the guard while it lives");
-    }
+    require(!s.regionalActive() && s.world.area==c.area && s.ambientText.find("Press Confirm again")!=std::string::npos,"the first press at a guarded gate arms the challenge, not travel");
+    s.step(idle(),1); press(s);
+    require(s.world.area==c.area && s.regionalActive() && (c.guard==BossId::ChalkComb || s.ambientText.find("blocks the ")!=std::string::npos),"the second press at a guarded gate challenges the guard while it lives");
    }
    // Blocked from the part of the gate trigger outside the boss
    // trigger: the block covers the whole gate, not just the lens.
@@ -1226,7 +1223,9 @@ int main() {
     s.world.walkers[0]={c.ox,c.oz}; s.world.gateCooldown=0;
     require(s.world.gateSide(0)!=0,"the outside point stands in the gate trigger");
     press(s);
-    require(s.world.area==c.area && s.regionalActive(),"a press outside the boss trigger challenges the guard instead of crossing");
+    require(s.world.area==c.area && !s.regionalActive(),"the first press outside the boss trigger arms instead of crossing");
+    s.step(idle(),1); press(s);
+    require(s.world.area==c.area && s.regionalActive(),"the second press outside the boss trigger challenges the guard instead of crossing");
    }
    // A press in the overlap lens arms the boss challenge, not travel;
    // the second press starts the fight.
@@ -1271,7 +1270,9 @@ int main() {
    s.step(idle(),1);
    require(s.explorationGuideText(1).find("AT GATE - The Census Hen guards the west gate")!=std::string::npos,"Portland west names the Census Hen first");
    press(s);
-   require(s.world.area==AreaId::PortlandStreet && s.regionalActive(),"Portland west press challenges the Census Hen while both guards live");
+   require(s.world.area==AreaId::PortlandStreet && !s.regionalActive(),"Portland west first press arms the Census Hen challenge while both guards live");
+   s.step(idle(),1); press(s);
+   require(s.world.area==AreaId::PortlandStreet && s.regionalActive(),"Portland west second press challenges the Census Hen while both guards live");
    s.regional.reset();
    s.step(idle(),1);
    defeat(s,BossId::CensusHen);
@@ -1279,7 +1280,9 @@ int main() {
    require(s.explorationGuideText(1).find("AT GATE - The Lantern Fowl guards the west gate")!=std::string::npos,"Portland west names the Lantern Fowl once the Census Hen falls");
    s.world.gateCooldown=0;
    press(s);
-   require(s.world.area==AreaId::PortlandStreet && s.regionalActive(),"Portland west press challenges the Lantern Fowl while it lives");
+   require(s.world.area==AreaId::PortlandStreet && !s.regionalActive(),"Portland west first press arms the Lantern Fowl challenge while it lives");
+   s.step(idle(),1); press(s);
+   require(s.world.area==AreaId::PortlandStreet && s.regionalActive(),"Portland west second press challenges the Lantern Fowl while it lives");
    s.regional.reset();
    s.step(idle(),1);
    defeat(s,BossId::LanternFowl);
@@ -1363,6 +1366,8 @@ int main() {
    s.world.walkers[2]={6.02f,-0.64f}; s.world.walkers[3]={6.5f,0.f};
    s.world.gateCooldown=0;
    auto go=idle(); go[0].interact=true; s.step(go,15);
+   require(s.world.area==AreaId::Canal && !s.regionalActive(),"four players at a guarded gate arm the challenge together first");
+   s.step(idle(),15); s.step(go,15);
    require(s.world.area==AreaId::Canal && s.regionalActive(),"four players at a guarded gate challenge the guard together");
    s.regional.reset();
    // A disconnect mid-block changes nothing: the guard is session state.
@@ -1370,6 +1375,8 @@ int main() {
    // edge and the block, not the input hold, is what stops it.)
    s.step(idle(),15);
    auto disc=idle(); disc[0].interact=true; disc[1].connected=false; s.step(disc,15);
+   require(s.world.area==AreaId::Canal && !s.regionalActive(),"the guard challenge arms with a player disconnected");
+   s.step(idle(),15); s.step(disc,15);
    require(s.world.area==AreaId::Canal && s.regionalActive(),"the guard challenge persists with a player disconnected");
    s.regional.reset();
    s.step(idle(),15);
@@ -1468,14 +1475,16 @@ int main() {
    for(const auto id:{AreaId::Market,AreaId::Canal,AreaId::KelleySquare,AreaId::WorcesterCommon,AreaId::PortlandStreet,AreaId::SouthbridgeStreet,AreaId::NorwichStreet,AreaId::QuinsigamondLake}) require((s.world.visited&(1u<<static_cast<unsigned>(id)))!=0,"the walk visits every outdoor area");
    require((s.world.visited&((1u<<5)|(1u<<6)))==0,"the walk stays on street gates and never enters the Technocopia interiors");
   }
-  // Fire also travels gates, so fire challenges the guard at a
-  // guarded gate too; and mashing the press cannot force a crossing.
+  // Fire never challenges a guard (Boss playtest 2026-12-08 18:32:
+  // only a deliberate two-press Confirm starts a boss fight); and
+  // mashing the press cannot force a crossing.
   {
    HEAP_SESSION(s); exploreIn(s,AreaId::Canal,1); drain(s);
    s.world.walkers[0]={6.5f,0.f}; s.world.gateCooldown=0;
    auto fire=idle(); fire[0].fire=true; s.step(fire,1);
-   require(s.world.area==AreaId::Canal && s.regionalActive(),"fire challenges the guard instead of crossing");
-   s.regional.reset();
+   require(s.world.area==AreaId::Canal && !s.regionalActive() && !s.pendingBossChallenge.has_value(),"fire neither challenges nor arms the guard");
+   s.step(idle(),1); s.step(fire,1);
+   require(s.world.area==AreaId::Canal && !s.regionalActive(),"second fire still does not challenge the guard");
    for(int i=0;i<10;i++) { auto mash=idle(); mash[0].interact=true; s.step(mash,1); s.step(idle(),1); }
    require(s.world.area==AreaId::Canal,"mashing the press cannot force a guarded gate");
    require(s.world.gateBlockMask!=0,"the block survives the mash");
@@ -1531,10 +1540,14 @@ int main() {
   {
    HEAP_SESSION(s); exploreIn(s,AreaId::Canal,1); drain(s);
    s.world.walkers[0]={-6.5f,0.f}; s.world.gateCooldown=0; press(s);
+   require(s.world.area==AreaId::Canal && !s.regionalActive(),"the Titan arms first at the Canal west gate");
+   s.step(idle(),1); press(s);
    require(s.world.area==AreaId::Canal && s.regionalActive(),"the Titan still guards the Canal west gate");
    s.regional.reset();
    s.step(idle(),1);
    s.world.walkers[0]={6.5f,0.f}; s.world.gateCooldown=0; press(s);
+   require(s.world.area==AreaId::Canal && !s.regionalActive(),"the Warden arms first at the Canal east gate");
+   s.step(idle(),1); press(s);
    require(s.world.area==AreaId::Canal && s.regionalActive(),"the Warden still guards the Canal east gate");
    s.regional.reset();
    require(!s.openCounter(),"the counter stays Market-only from a pocket");
@@ -1554,10 +1567,14 @@ int main() {
   {
    HEAP_SESSION(s); exploreIn(s,AreaId::WorcesterCommon,1); drain(s);
    s.world.walkers[0]={-6.5f,0.f}; s.world.gateCooldown=0; press(s);
+   require(s.world.area==AreaId::WorcesterCommon && !s.regionalActive(),"the Truffle arms first at the Common west gate");
+   s.step(idle(),1); press(s);
    require(s.world.area==AreaId::WorcesterCommon && s.regionalActive(),"the Truffle still guards the Common west gate");
    s.regional.reset();
    s.step(idle(),1);
    s.world.walkers[0]={6.5f,0.f}; s.world.gateCooldown=0; press(s);
+   require(s.world.area==AreaId::WorcesterCommon && !s.regionalActive(),"Glassbeak arms first at the Common east gate");
+   s.step(idle(),1); press(s);
    require(s.world.area==AreaId::WorcesterCommon && s.regionalActive(),"Glassbeak still guards the Common east gate");
    s.regional.reset();
    require(!s.openCounter(),"the counter stays Market-only from the Common pocket");
