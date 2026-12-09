@@ -94,6 +94,47 @@ int main() {
   const float dx=w.walkers[0].x-kPressureHouseX,dz=w.walkers[0].z-kPressureHouseZ;
   require(std::sqrt(dx*dx+dz*dz)>0.55f,"player cannot walk through the Canal pressure house");
  }
+ // 4b. Solid props never pin a player (playable path 2026-12-09): holding
+ // the stick toward a point past any prop, from any of 16 approach
+ // directions, gets the player around it. The old slide assist nudged
+ // a fixed side per slot and pinned a diagonal walker against the
+ // Kelley Square library stacks forever.
+ {
+  DistrictWorld w; w.enter(1); w.area=AreaId::KelleySquare; w.gateCooldown=0;
+  w.walkers[0]={3.27f,-2.28f};
+  for(int t=0;t<200;t++) { auto in=idle(); in[0].x=-1.f; in[0].z=-1.f; w.step(in,1); }
+  require(w.walkers[0].z< -4.f,"a diagonal push past the Kelley Square library stacks slides around them");
+ }
+ {
+  auto blocked=[](AreaId area,float x,float z,const PropCollider* except) {
+   for(const auto& c:kPropColliders) if(&c!=except && c.area==area && std::hypot(x-c.x,z-c.z)<c.r+0.32f+0.3f) return true;
+   return false;
+  };
+  int cases=0;
+  for(const auto& c:kPropColliders) {
+   for(int k=0;k<16;k++) {
+    const float a=static_cast<float>(k)*0.39269908f;
+    const float ux=std::cos(a),uz=std::sin(a);
+    const float sx=c.x+2.f*ux,sz=c.z+2.f*uz,gx=c.x-2.5f*ux,gz=c.z-2.5f*uz;
+    if(std::abs(sx)>6.8f || std::abs(sz)>9.f || std::abs(gx)>6.8f || std::abs(gz)>9.f) continue; // walk bounds
+    if(blocked(c.area,sx,sz,&c) || blocked(c.area,gx,gz,&c)) continue;                       // another prop in the way
+    // the straight line must not cross a neighbouring prop either
+    bool clear=true; for(int s=1;s<10;s++) { const float f=static_cast<float>(s)/10.f; if(blocked(c.area,sx+(gx-sx)*f,sz+(gz-sz)*f,&c)) clear=false; }
+    if(!clear) continue;
+    DistrictWorld w; w.enter(1); w.area=c.area; w.gateCooldown=0; w.walkers[0]={sx,sz};
+    for(int t=0;t<400 && std::hypot(w.walkers[0].x-gx,w.walkers[0].z-gz)>0.3f;t++) {
+     auto in=idle(); const float dx=gx-w.walkers[0].x,dz=gz-w.walkers[0].z,n=std::hypot(dx,dz);
+     in[0].x=dx/n; in[0].z=dz/n; w.step(in,1);
+    }
+    ++cases;
+    if(std::hypot(w.walkers[0].x-gx,w.walkers[0].z-gz)>0.3f) {
+     std::cerr<<"pinned at "<<c.name<<" approach "<<k<<": ("<<w.walkers[0].x<<","<<w.walkers[0].z<<")\n";
+     require(false,"a player heading past a solid prop always gets around it");
+    }
+   }
+  }
+  require(cases>=200,"the prop sweep covers at least 200 approaches");
+ }
  // 5b. Regional arena camera: exploration pan must not warp the arena.
  {
   HEAP_SESSION(s); exploreIn(s,AreaId::WorcesterCommon);

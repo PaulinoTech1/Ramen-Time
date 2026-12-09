@@ -95,7 +95,7 @@ int main() {
   for(int a=0;a<kWorldAreas;a++) {
    HEAP_SESSION(s); exploreIn(s,static_cast<AreaId>(a),15);
    s.ambientText.clear(); s.ambientTextTicks=0;
-   s.showArrivalBanner();
+   s.showArrivalBanner(1u);
    require(s.ambientTextTicks==240,"the arrival banner runs 240 ticks");
    const auto ls=linesOf(s.ambientText);
    // Two lines, plus the district micro-event line ("[Burnside Fountain Bell] ...") when the area has one today.
@@ -105,7 +105,7 @@ int main() {
   }
   HEAP_SESSION(held); exploreIn(held,AreaId::Market,15);
   held.ambientText="A claimed line."; held.ambientTextTicks=100;
-  held.showArrivalBanner();
+  held.showArrivalBanner(1u);
   require(held.ambientText=="A claimed line.","a claimed transient line is not overwritten by the banner");
  }
  // --- Plain guide first line: never a transient marker ---
@@ -517,7 +517,7 @@ int main() {
   // scene descriptions dominate line length.
   std::size_t ml=0,mc=0,mll=0;
   auto banner=[&](const std::string& ambient) { measureBounds("WORCESTER\n"+ambient,ml,mc,mll); };
-  for(int a=0;a<10;a++) { HEAP_SESSION(s); s.world.exploring=true; s.world.area=static_cast<AreaId>(a); s.showArrivalBanner(); banner(s.ambientText); }
+  for(int a=0;a<10;a++) { HEAP_SESSION(s); s.world.exploring=true; s.world.area=static_cast<AreaId>(a); s.showArrivalBanner(1u); banner(s.ambientText); }
   for(int sp=0;sp<kWalkupSpeakerCount;sp++) for(int lib:{0,1}) { HEAP_SESSION(s); banner(std::string(walkupName(sp))+": "+s.walkups.talk(sp,lib!=0)); }
   for(int dlg=-4;dlg<40;dlg++) for(int enc:{0,1}) { StuggleBrother b; b.currentDialogue=dlg; b.encounterActive=enc!=0; banner(b.currentText()); }
   for(int stage=0;stage<6;stage++) for(int id=0;id<12;id++) for(unsigned presence:{1u,4095u}) { HEAP_SESSION(s); s.brothWalkers.stage=static_cast<BrothWalkerStage>(stage); s.brothWalkers.walker.dialogueId=id; banner(s.brothWalkers.text(presence)); }

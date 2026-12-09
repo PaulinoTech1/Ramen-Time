@@ -75,7 +75,7 @@ int main() {
   require(lacks(s.firstGateDirection(AreaId::SouthbridgeStreet),"A boss waits just inside"),"the unguarded west errand hop does not carry the pocket warning");
   require(has(s.explorationGoal(),"Take the west gate") && has(s.explorationGoal(),"Miss Ramen"),"the Recovery objective names the errand and the west gate");
   s.ambientText.clear(); s.ambientTextTicks=0; s.world.area=AreaId::PortlandStreet;
-  s.showArrivalBanner();
+  s.showArrivalBanner(1u);
   require(has(s.ambientText,"Take the south gate via Green Street and Franklin Street"),"the Portland arrival banner shows the objective direction");
   { const auto nl=s.ambientText.find('\n'); const auto goal=nl==std::string::npos?s.ambientText:s.ambientText.substr(nl+1);
   require(lacks(goal,"Technocopia"),"the Portland arrival banner goal does not advertise Technocopia"); }
