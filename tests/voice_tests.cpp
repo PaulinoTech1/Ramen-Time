@@ -10,6 +10,7 @@
 #include <memory>
 #include <string>
 #include <vector>
+#include "gameplay/boss_dialogue.h"
 #include "gameplay/session.h"
 #include "gameplay/voice_text.h"
 #define HEAP_SESSION(name) auto name##Storage=std::make_unique<Session>(); Session& name=*name##Storage
@@ -1328,6 +1329,59 @@ static void testPresenceAndIntegration() {
  require(p.voice.stopSequence==1,"playthrough: stop counts the one silence");
  require(p.voice.text==voiceCookingText(p.cooking,1),"playthrough: the queue ends on the cooking text");
 }
+// Voice selection: which voice speaks which line. The Java speaker
+// assigns a voice from the speaker prefix before the first colon, so
+// the C++ contract is that the prefix is stable per character: one
+// speaker, one prefix, one voice, across every line that character
+// speaks. Narrator lines carry no prefix and speak as the narrator.
+static void testVoiceSelection() {
+  auto prefix = [](const std::string& line) {
+    const auto colon = line.find(':');
+    return colon == std::string::npos ? std::string() : line.substr(0, colon);
+  };
+  // Chat speakers 0-4: one stable prefix across all three variants.
+  const char* want[5] = {"COOK", "MIRA", "ELI", "TESS", "BRAM"};
+  for (int s = 0; s < 5; ++s) {
+    std::string first;
+    for (int v = 0; v < 3; ++v) {
+      const std::string line =
+          kChatLines[static_cast<std::size_t>(s)][static_cast<std::size_t>(v)];
+      const std::string p = prefix(line);
+      require(!p.empty(), "a chat line carries a speaker prefix");
+      if (v == 0) first = p;
+      require(p == first, "a chat speaker keeps one prefix across variants");
+    }
+    require(first == want[s], "a chat speaker's prefix is its name");
+  }
+  // Speaker 5 is narration: no prefix, so the narrator voice speaks it.
+  for (int v = 0; v < 3; ++v)
+    require(prefix(kChatLines[5][static_cast<std::size_t>(v)]).empty(),
+            "a narration line carries no character prefix");
+  // Boss lines: intro and outro share one prefix per boss, so one voice
+  // speaks both, and the prefix is the boss display name.
+  for (int b = 0; b < kBossCount; ++b) {
+    const auto id = static_cast<BossId>(b);
+    require(prefix(bossIntroLine(id)) == prefix(bossOutroLine(id)),
+            "a boss intro and outro share one speaker prefix");
+    require(prefix(bossIntroLine(id)) == bossDef(id)->displayName,
+            "a boss prefix is its display name");
+  }
+  // The spoken chat line is the authored line, prefix included, so the
+  // Java speaker sees the same speaker the display shows.
+  HEAP_SESSION(s);
+  exploreIn(s, AreaId::Market, 15);
+  for (int speaker = 0; speaker < 5; ++speaker) {
+    s.chats.turn.active = true;
+    s.chats.speaker = speaker;
+    s.chats.variant = 1;
+    s.chats.cookOverride = nullptr;
+    const std::string spoken = voiceChatLine(s.chats);
+    require(prefix(spoken) == want[speaker],
+            "the spoken chat line prefixes its speaker");
+  }
+  s.chats.speaker = 5;
+  require(prefix(voiceChatLine(s.chats)).empty(), "the spoken narration line has no prefix");
+}
 int main() {
  testQueue();
  testQueueDelta();
@@ -1358,6 +1412,7 @@ int main() {
  testPriority();
  testPresenceAndIntegration();
  testDialogueOnly();
+ testVoiceSelection();
  std::cout<<"voice_tests: "<<checks<<" checks passed\n";
  return 0;
 }

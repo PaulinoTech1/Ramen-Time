@@ -43,6 +43,37 @@ preserves the S3 guard invariant (a lone player cannot reach a gate
 while the group is far behind) at every count while giving a 12-player
 lone explorer the same roaming range a 4-player one has.
 
+AMENDED 2026-12-07 (guard fix). Boss decision: fix the guard to work at
+8.0. The position guard above is gone, but the guard intent is restored
+in `DistrictWorld::travel()`, which refuses a crossing from a player
+the tether is holding at the radius circle (`tetherHeld`, recorded by
+`step()` from the participation anchor and recomputed every tick, so
+the hold clears the moment the party regroups). A lone player can
+reach the disc and stand inside it, but cannot cross alone on Confirm;
+a lone driver with idle slots present is never held, and a grouped
+party at the gate is never held, so the traversability and
+seamless-gate crossings are unaffected. The tether suite pins the
+refusal at 4 and 12 players, including a second Confirm from a
+standstill on the circle.
+
+AMENDED 2026-12-06/07. Commit 4607abd2 ("Add open-world gate encounters
+and local voice selection") widened the radius to 8.0 for n <= 4 and
+10*(n-1)/n for n >= 5 (8.0 at 5, 8.33 at 6, 8.75 at 8, 9.17 at 12).
+Boss decision 2026-12-07: update the tests to 8.0 rather than revert
+the radius. The S3 guard invariant above NO LONGER HOLDS at this
+radius: the lone-runner stall for the canonical group-at-(-5)
+arrangement is now x = 5.67 at n <= 4 and x = 5.0 at n >= 5, and both
+points sit INSIDE the east gate trigger disc (edge x = 4.55, gate at
+x = 6 with trigger radius 1.45), so a lone player who reached the disc
+and pressed Confirm crossed alone until the 2026-12-07 guard fix
+above. The tether still clamps (the runner
+stops at the stall point instead of walking to the wall at 7.0), and
+for a pair the lone runner still stalls at the wall (the widest a
+two-player spread can reach is 7.0, inside the 8.0 radius). A fixed
+8.0 would stall the 12-player lone runner at 3.73. The original S3
+derivation and sim table below are kept as the history of the 6.0
+rule; the tether suite pins the 8.0 behavior.
+
 Sim evidence (probe `/tmp/tether_radius_probe.cpp`, production tether
 functions, move+clamp loops replicating `DistrictWorld::step` order,
 0.04/tick walking; log `~/workspace/tether-radius-sims-2026-11-13.log`,

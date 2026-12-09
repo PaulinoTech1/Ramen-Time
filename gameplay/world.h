@@ -406,6 +406,12 @@ struct DistrictWorld {
  // of notice), never saved: the RTWORLD record is unchanged.
  unsigned tetherClampTicks{};
  int lastTetherClampPlayer{-1};
+ // Lone-player gate guard (Boss decision 2026-12-07, fixed at the 8.0
+ // radius): step() records, per player, whether the tether is holding
+ // them at the radius circle (see step()); travel() refuses a crossing
+ // from a held player. Transient, never saved; reset whenever the
+ // party is re-placed (travel, enter, retreat, Technocopia moves).
+ std::array<bool,12> tetherHeld{};
  // Tether participation (traversability fix 2026-12-05): the tether
  // centroid anchors only on players who have given input in the
  // current area. A present-but-never-driven slot (an idle virtual
@@ -429,7 +435,7 @@ struct DistrictWorld {
  // idle or dropped teammate is carried, never abandoned in place.
  static constexpr unsigned kTetherIdleDecayTicks=600;
  std::array<unsigned,12> tetherIdleTicks{};
- void resetTetherParticipation() { tetherParticipated.fill(false); tetherIdleTicks.fill(0); walkCycles={}; }
+ void resetTetherParticipation() { tetherParticipated.fill(false); tetherIdleTicks.fill(0); tetherHeld.fill(false); walkCycles={}; }
  unsigned tetherAnchorMask(unsigned presence,unsigned mover,const std::array<Input,12>& in) const {
   unsigned mask=0;
   for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0 && (i==mover || (tetherParticipated[i] && in[i].connected && tetherIdleTicks[i]<kTetherIdleDecayTicks))) mask|=1u<<i;
@@ -1003,6 +1009,17 @@ struct DistrictWorld {
   // while the guard lives; the mask bit covers the whole gate trigger.
   const int idx=gateSideIndex(side);
   if(idx>=0 && (gateBlockMask&(1u<<static_cast<unsigned>(idx)))!=0) return false;
+  // Lone-player gate guard (Boss decision 2026-12-07, fixed at the 8.0
+  // radius): a player the tether is holding at the radius circle may
+  // not cross a gate alone. At the 6.0 radius the clamp kept a lone
+  // runner out of the trigger disc; at 8.0 the stall point sits inside
+  // the disc, so position alone no longer guards. step() records the
+  // hold from the participation anchor, so a lone driver with idle
+  // slots present is never held, a grouped party at the gate is never
+  // held, and the hold clears the moment the party regroups. This
+  // also covers the Session ambush-dodge path, which calls travel()
+  // directly.
+  if(tetherHeld[static_cast<std::size_t>(player)]) return false;
   const auto& def=kAreas[static_cast<std::size_t>(area)];
   area=side==-1?def.west:side==1?def.east:side==-2?def.south:def.north;
   const auto index=static_cast<std::size_t>(area); visited|=1u<<static_cast<unsigned>(area); visits[index]=std::min(100000,visits[index]+1);
@@ -1092,12 +1109,26 @@ struct DistrictWorld {
    resolvePropCollision(area,nx,nz,i);
    walkers[i].x=nx; walkers[i].z=nz;
    // Player tether (gameplay/tether.h): after movement, before the travel
-   // check, so a lone player at a gate with the group far behind is
-   // clamped short of the gate and cannot cross alone. step() already
+   // check. At the 6.0 radius the clamp kept a lone player out of the
+   // gate trigger disc; at 8.0 the stall point sits inside the disc, so
+   // the clamp alone no longer guards: the held flag below is what
+   // keeps a lone player at a gate with the group far behind from
+   // crossing alone (travel() refuses a held player). step() already
    // returns early while !exploring, so the counter and the opening walk
    // never reach this. Only the player who just moved is clamped; idle
    // players are never moved by the tether.
-   if(clampToTether(walkers,tetherAnchorMask(presence,i,in),i)) { tetherClampTicks=240; lastTetherClampPlayer=static_cast<int>(i); }
+   const unsigned anchor=tetherAnchorMask(presence,i,in);
+   if(clampToTether(walkers,anchor,i)) { tetherClampTicks=240; lastTetherClampPlayer=static_cast<int>(i); }
+   // A player at (or past) the tether circle is held, whether the clamp
+   // moved them this tick or they are standing still on the circle: a
+   // still player on the circle must not cross alone on Confirm either.
+   // Recomputed from the same anchor every tick, so the hold clears the
+   // moment the party regroups and the distance drops below the radius.
+   // The anchor is the participation mask, so idle slots never hold a
+   // driver back. A lone present player is never held: the anchor is
+   // their own position, so the distance is zero.
+   unsigned anchorCount=0; for(unsigned j=0;j<12;j++) if((anchor&(1u<<j))!=0) ++anchorCount;
+   tetherHeld[static_cast<std::size_t>(i)]=tetherDistance(walkers,anchor,i)>=tetherRadiusForCount(anchorCount)-1e-4f;
    walkCycles[i].step(walkers[i].x-preMoveWalkers[i].x,walkers[i].z-preMoveWalkers[i].z,!scooters[i].riding,kWalkSpeedPerTick);
    // Street gates require a fresh Confirm/X press while standing in
    // the trigger (Boss, playtest G-054). Walking in no longer crosses.

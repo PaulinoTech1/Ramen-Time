@@ -1,4 +1,11 @@
-﻿import os, json, subprocess as sp, time, re, pathlib, xml.etree.ElementTree as ET
+﻿import argparse, os, json, subprocess as sp, time, re, pathlib, sys, xml.etree.ElementTree as ET
+_ap = argparse.ArgumentParser()
+_ap.add_argument("--chaos", choices=["JITTER", "STORM", "CHURN"], default=None,
+                 help="seeded chaos profile to run after the 12-pad join check (ramen_chaos.py)")
+_ap.add_argument("--seed", type=int, default=20261207, help="chaos seed (printed and logged)")
+_ap.add_argument("--chaos-ticks", type=int, default=120, help="chaos events to send")
+_chaos_args = _ap.parse_args()
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 adb = os.path.join(os.environ["LOCALAPPDATA"], "Android/Sdk/platform-tools/adb.exe")
 serial = "adb-58270DLCQ004Q8-3o5lJj._adb-tls-connect._tcp"
 base=[adb,"-s",serial]
@@ -63,6 +70,22 @@ with (out/"hid.log").open("wb") as log:
         save("suite-log.txt","logcat","-d","-t","300","-v","brief","-s","RamenPerf:I","RamenGpu:I","RamenFrame:I")
         control=out/"control.txt"
         print("ready",flush=True)
+        if _chaos_args.chaos:
+            import ramen_chaos
+            _evs = ramen_chaos.chaos_events(_chaos_args.chaos, _chaos_args.seed, _chaos_args.chaos_ticks)
+            print(ramen_chaos.describe(_chaos_args.chaos, _chaos_args.seed, _chaos_args.chaos_ticks), flush=True)
+            (out/"chaos.json").write_text(json.dumps({"profile": _chaos_args.chaos, "seed": _chaos_args.seed, "events": _evs}, indent=1))
+            for _ev in _evs:
+                if _ev.get("dropped"):
+                    time.sleep(.20); continue
+                if _ev.get("connect") is True:
+                    event(id=_ev["pad"], command="register", name=f"RT Benchmark Pad {_ev['pad']:02}", vid=4660, pid=16384+_ev["pad"], bus="usb", descriptor=desc)
+                    time.sleep(.20); continue
+                _r = ramen_chaos.to_bench_report(_ev)
+                event(id=_ev["pad"], command="report", report=_r)
+                time.sleep(.20)
+            for _i in range(1, 13): report(_i)
+            print("chaos done", flush=True)
         last=""
         deadline=time.monotonic()+600
         while time.monotonic()<deadline:
