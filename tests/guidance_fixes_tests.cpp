@@ -199,7 +199,7 @@ int main() {
   // Technocopia origin: the Travel fallback, never ". .".
   HEAP_SESSION(s); exploreIn(s,AreaId::TechnocopiaLobby,1); s.progress.openingVictory=true;
   const auto goal=s.explorationGoal();
-  require(has(goal,"Travel to Canal District."),"Technocopia NextSeal falls back to Travel");
+  require(has(goal,"Exit to Portland Street"),"Technocopia NextSeal names the exit (guidance depth 2)");
   require(lacks(goal,". ."),"Technocopia NextSeal has no empty direction");
  }
  // --- DomainCharge (F1) + early-unlock note (F7). ---
@@ -420,7 +420,7 @@ int main() {
    const auto gate=s.explorationGoal();
    require(has(gate,"Exit to Portland Street, then take the west gate.") && lacks(gate,". ."),"SusanoGate from Technocopia names the exit + west hop");
    s.bossProgress.susanoDiscovered=true;
-   require(has(s.explorationGoal(),"Face the Susano Chicken.") && has(s.explorationGoal(),"Exit to Portland Street"),"discovered SusanoGate from Technocopia keeps the exit direction");
+   require(has(s.explorationGoal(),"face the Susano Chicken.") && has(s.explorationGoal(),"Exit to Portland Street"),"discovered SusanoGate from Technocopia keeps the exit direction");
   };
   checkPhase(AreaId::TechnocopiaLobby);
   checkPhase(AreaId::TechnocopiaResearch);

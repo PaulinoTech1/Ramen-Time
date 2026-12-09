@@ -959,10 +959,25 @@ struct Session {
  // +2 north, 0 when the objective is here or there is none. The
  // direction is carried by word, arrow shape, and the gate sentence,
  // never by color alone.
- int objectiveGateSide() const {
+ // Guidance depth 2: the area guidance actually sends the player
+ // to. A picked active quest drives the guide head and the map
+ // default, so the scooter pointer and the wayfinding arrow read
+ // this, not the pure campaign area; otherwise the pointer aimed
+ // at the campaign gate while the objective line named the quest.
+ // Recovery keeps the campaign area (the pick is dormant there),
+ // and a pick without an area falls back to the campaign area.
+ AreaId effectiveObjectiveArea() const {
   const auto o=objectiveState();
-  if(o.area==AreaId::Count || o.area==world.area) return 0;
-  const auto route=objectiveRoute(world.area,o.area,bossProgress);
+  if(o.phase==ObjectivePhase::Recovery) return o.area;
+  const int pick=validatedActiveQuest();
+  if(pick<0) return o.area;
+  const auto resolution=resolveActiveQuest(pick,derivationInputs(),&bossProgress,true);
+  return resolution.resolved.area==AreaId::Count?o.area:resolution.resolved.area;
+ }
+ int objectiveGateSide() const {
+  const AreaId target=effectiveObjectiveArea();
+  if(target==AreaId::Count || target==world.area) return 0;
+  const auto route=objectiveRoute(world.area,target,bossProgress);
   if(route.path.size()<2) return 0;
   const auto next=route.path[1];
   const auto& def=kAreas[static_cast<std::size_t>(world.area)];
@@ -976,14 +991,14 @@ struct Session {
   bool riding=false;
   for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0 && world.scooters[i].riding) riding=true;
   if(!riding) return "";
-  const auto o=objectiveState();
-  if(o.area==AreaId::Count) return "";
-  if(o.area==world.area) return "Scooter -> objective is here in "+std::string(areaShortName(world.area))+".";
+  const AreaId target=effectiveObjectiveArea();
+  if(target==AreaId::Count) return "";
+  if(target==world.area) return "Scooter -> objective is here in "+std::string(areaShortName(world.area))+".";
   const int side=objectiveGateSide();
   if(side==0) return "";
   const char* word=side==1?"EAST":side==-1?"WEST":side==-2?"SOUTH":"NORTH";
   const char* arrow=side==1?">":side==-1?"<":side==-2?"v":"^";
-  return "Scooter -> objective: "+std::string(word)+" "+arrow+". "+firstGateDirection(o.area)+".";
+  return "Scooter -> objective: "+std::string(word)+" "+arrow+". "+firstGateDirection(target)+".";
  }
  // Intuitiveness (F7): the whole route gate by gate, composed from
  // objectiveRoute's path and each hop's gate side, for lines that
@@ -1260,7 +1275,15 @@ struct Session {
    if(!seal.districtIsAreaName) { line+=", "; line+=areaPhrase; }
    line+="."; line+=" "+sealsText;
    const auto dir=firstGateDirection(o.area);
-   if(dir.empty()) { line+="Travel to "+district; if(!seal.districtIsAreaName) { line+=", "; line+=areaPhrase; } line+="."; }
+   if(dir.empty()) {
+    // Guidance depth 2: from the Technocopia interiors there is no
+    // street gate, so firstGateDirection is empty and the line read
+    // "Travel to ..." with no way out named. directionClause knows
+    // the exit; the bare Travel form stays only as a last resort.
+    const auto clause=directionClause(o.area);
+    if(!clause.empty()) line+=clause;
+    else { line+="Travel to "+district; if(!seal.districtIsAreaName) { line+=", "; line+=areaPhrase; } line+="."; }
+   }
    else line+=dir+".";
    return line;
   }
@@ -1290,7 +1313,12 @@ struct Session {
    // the ritual (the domain show), so the player is told the ritual is
    // not needed to open the gate. Composed with F1 in this branch.
    std::string line;
-   if(!canUseDomain(domain)) line="Next: The Domain charge is spent for today. Rest until morning at the ramen counter to restore it, then order The Four-Ajitama Bowl again at the Kuru Kuru Ramen Counter and press Confirm during the fight to spend it.";
+   if(!canUseDomain(domain)) {
+    line="Next: The Domain charge is spent for today. Rest until morning at the ramen counter to restore it, then order The Four-Ajitama Bowl again at the Kuru Kuru Ramen Counter and press Confirm during the fight to spend it.";
+    // Guidance depth 2: the spent branch named no route back from
+    // outside the Market, unlike the unspent remote branch below.
+    if(o.area!=world.area) { const auto clause=directionClause(o.area); if(!clause.empty()) line+=" "+clause; }
+   }
    else if(o.area==world.area) line="Next: The Domain is awake. Order The Four-Ajitama Bowl again at the Kuru Kuru Ramen Counter here in the Market, and press Confirm during the fight to spend the Domain charge. Winning with the charge spent opens the secret gate.";
    else {
     line="Next: The Domain is awake. Return to the Worcester Public Market, order The Four-Ajitama Bowl again at the Kuru Kuru Ramen Counter, and press Confirm during the fight to spend the Domain charge. Winning with the charge spent opens the secret gate.";
@@ -1302,15 +1330,18 @@ struct Session {
   }
   if(o.phase==ObjectivePhase::SusanoGate) {
    // C2: the Susano name shows only once the offer was shown.
+   // Guidance depth 2: name the circle and the press, as the
+   // Convergence objective does; "face what waits" alone left the
+   // player standing in the Common with no action named.
    if(!bossProgress.susanoDiscovered) {
-    if(o.area==world.area) return "Next: The secret gate stands open here at Worcester Common. Face what waits beyond it.";
-    std::string line="Next: The secret gate stands open at Worcester Common. Face what waits beyond it.";
+    if(o.area==world.area) return "Next: The secret gate stands open here at Worcester Common. Press Confirm at the convergence circle on the east side to face what waits beyond it.";
+    std::string line="Next: The secret gate stands open at Worcester Common. Press Confirm at the convergence circle on the east side to face what waits beyond it.";
     const auto clause=directionClause(o.area);
     if(!clause.empty()) line+=" "+clause;
     return line;
    }
-   if(o.area==world.area) return "Next: The secret gate stands open here at Worcester Common. Face the Susano Chicken.";
-   std::string line="Next: The secret gate stands open at Worcester Common. Face the Susano Chicken.";
+   if(o.area==world.area) return "Next: The secret gate stands open here at Worcester Common. Press Confirm at the convergence circle on the east side to face the Susano Chicken.";
+   std::string line="Next: The secret gate stands open at Worcester Common. Press Confirm at the convergence circle on the east side to face the Susano Chicken.";
    const auto clause=directionClause(o.area);
    if(!clause.empty()) line+=" "+clause;
    return line;
@@ -1446,6 +1477,24 @@ struct Session {
   return true;
  }
  bool wayfindingWaypoint(float& x,float& z) const {
+  // Guidance depth 2: with a picked quest driving guidance, the
+  // arrow routes to the pick's area, and in that area it stands
+  // down rather than pointing at the campaign spot.
+  if(activeQuestGuidanceActive()) {
+   const AreaId target=effectiveObjectiveArea();
+   if(target!=AreaId::Count && target!=objectiveState().area) {
+    if(world.inTechnocopia() || target==world.area) return false;
+    const auto pickRoute=objectiveRoute(world.area,target,bossProgress);
+    if(pickRoute.path.size()<2 || pickRoute.firstOriginGuard!=BossId::Count) return false;
+    const int pickSide=mapHopSide(world.area,pickRoute.path[1]);
+    const auto& pickDef=kAreas[static_cast<std::size_t>(world.area)];
+    if(pickSide==-1) { x=pickDef.westGateX; z=0.f; return true; }
+    if(pickSide==1) { x=pickDef.eastGateX; z=0.f; return true; }
+    if(pickSide==-2) { x=0.f; z=pickDef.southGateZ; return true; }
+    if(pickSide==2) { x=0.f; z=pickDef.northGateZ; return true; }
+    return false;
+   }
+  }
   const auto o=objectiveState();
   if(o.phase==ObjectivePhase::None || o.phase==ObjectivePhase::Complete) {
    if(world.area==AreaId::Market) { x=0.f; z=-3.5f; return true; }
@@ -1503,6 +1552,29 @@ struct Session {
   if(o.phase==ObjectivePhase::Recovery && !missInterior.sequenceComplete && world.area==AreaId::SouthbridgeStreet)
    return "Stay on Southbridge Street until the tour is done.";
   return "";
+ }
+ // Guidance depth 2: low HP routed to healing only through the
+ // arrow intent; the guide text never said to heal or where. Below
+ // the 35 HP diamond threshold, name the lowest present player and
+ // the nearest honest heal: an open district shop in this area, or
+ // the Market counter. A shut shop is never named.
+ std::string healGuidanceLine(unsigned presence) const {
+  int lowest=-1;
+  for(unsigned i=0;i<12;i++) {
+   if((presence&(1u<<i))==0) continue;
+   const int hp=arena.players[i].health;
+   if(hp>0 && hp<35 && (lowest<0 || hp<arena.players[static_cast<unsigned>(lowest)].health)) lowest=static_cast<int>(i);
+  }
+  if(lowest<0) return "";
+  std::string line=playerLabel(static_cast<unsigned>(lowest))+" is low on health ("+std::to_string(arena.players[static_cast<unsigned>(lowest)].health)+"). ";
+  for(const auto& shop:kDistrictRamenShops) {
+   if(shop.area!=world.area) continue;
+   if(shop.requiredBoss!=BossId::Count && !bossProgress.bosses[static_cast<std::size_t>(shop.requiredBoss)].defeated) continue;
+   return line+"Eat at "+shop.shopName+" here in "+areaShortName(world.area)+" to recover "+std::to_string(shop.healAmount)+" HP.";
+  }
+  if(world.area==AreaId::Market) return line+"Eat at the ramen counter here in the Market to recover.";
+  if(world.inTechnocopia()) return line+"Exit to Portland Street and return to the Market counter to eat and recover.";
+  return line+"Press Square (Collect) to return to the Market counter and eat to recover.";
  }
  std::string gatePromptLines(unsigned presence) const {
   std::string out;
@@ -2389,6 +2461,8 @@ struct Session {
   if(!goal.empty()) { if(!head.empty()) head+="\n"; head+=goal; }
   const auto scooterLine=scooterObjectiveLine(presence);
   if(!scooterLine.empty()) { if(!head.empty()) head+="\n"; head+=scooterLine; }
+  const auto healLine=healGuidanceLine(presence);
+  if(!healLine.empty()) { if(!head.empty()) head+="\n"; head+=healLine; }
   // M4 Change 2 (design 3.3): the story-quest guidance line. One
   // line, directly after the campaign objective, naming the first
   // due story quest and its current stage objective. It rides the
