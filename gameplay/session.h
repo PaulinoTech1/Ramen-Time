@@ -6389,7 +6389,7 @@ struct Session {
      if(w2>=0) {
       const bool liberated=(world.area==AreaId::ShrewsburyStreet && bossProgress.bosses[static_cast<std::size_t>(BossId::BrothBroker)].defeated) ||
                            (world.area==AreaId::ElmPark && bossProgress.bosses[static_cast<std::size_t>(BossId::BlizzardBroody)].defeated);
-      ambientText=wave2Residents.talk(w2,liberated);
+      ambientText=withAjitamaLore(wave2Residents.talk(w2,liberated),AjitamaSpeakerKind::Wave2,w2);
       ambientTextTicks=260;
       world.requireRelease(); return;
      }
