@@ -63,13 +63,13 @@ struct CompanionState {
  int calloutCooldownTicks{0};
  int calloutCount{0};
  bool calloutWasInFight{false};
- bool calloutBossWasDefeated{false};
  std::array<bool, 12> calloutHumanWasDown{};
 
  void noteCallout(CrewCallout ev) {
   if (!crewEnabled || mask == 0u || ev == CrewCallout::None) return;
   // Urgent beats replace a queued routine line; routine never replaces.
-  const bool urgent = ev == CrewCallout::HumanDown || ev == CrewCallout::HumanRevived;
+  const bool urgent = ev == CrewCallout::HumanDown || ev == CrewCallout::HumanRevived ||
+                      ev == CrewCallout::Victory;
   if (pendingCallout == CrewCallout::None || urgent) pendingCallout = ev;
  }
 
@@ -80,9 +80,6 @@ struct CompanionState {
   if (!crewEnabled || mask == 0u) { pendingCallout = CrewCallout::None; return; }
   if (inFight && !calloutWasInFight) noteCallout(CrewCallout::FightStart);
   calloutWasInFight = inFight;
-  const bool defeated = arena.boss.state == BossState::Defeated;
-  if (inFight && defeated && !calloutBossWasDefeated) noteCallout(CrewCallout::Victory);
-  calloutBossWasDefeated = defeated;
   if (!inFight) { calloutHumanWasDown.fill(false); return; }
   for (int i = 0; i < 12; ++i) {
    if ((humanMask & (1u << static_cast<unsigned>(i))) == 0) continue;
@@ -324,6 +321,10 @@ struct CompanionState {
   outX = tx + ax * 1.05f;
   outZ = tz + az * 1.05f;
   if (!isCombatArena) return false;
+  const float halfWidth = arena.playerHalfWidth();
+  const auto reachable = [halfWidth](float x, float z) {
+   return std::abs(x) <= halfWidth && z >= -4.5f && z <= 5.f;
+  };
   auto inPool = [&](float px, float pz) {
    for (int h = 0; h < 4; ++h) {
     if (!arena.boss.hazardActive[h]) continue;
@@ -333,7 +334,9 @@ struct CompanionState {
    }
    return false;
   };
-  if (!inPool(outX, outZ)) return false;
+  if (reachable(outX, outZ) && !inPool(outX, outZ)) return false;
+  outX = std::clamp(outX, -halfWidth, halfWidth);
+  outZ = std::clamp(outZ, -4.5f, 5.f);
   // Revive range is 1.75 and pool danger radius is 1.55, so a stand
   // point at 1.65 from a target lying in a pool centre channels from
   // dry ground. Try rotated approach points, then the wider ring.
@@ -343,7 +346,7 @@ struct CompanionState {
     const float ca = std::cos(ang), sa = std::sin(ang);
     const float rx = ax * ca - az * sa, rz = ax * sa + az * ca;
     const float px = tx + rx * ring, pz = tz + rz * ring;
-    if (!inPool(px, pz)) { outX = px; outZ = pz; return true; }
+    if (reachable(px, pz) && !inPool(px, pz)) { outX = px; outZ = pz; return true; }
    }
   }
   return true; // pool covers every candidate: least-bad approach point

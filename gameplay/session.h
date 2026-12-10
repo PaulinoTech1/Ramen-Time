@@ -3338,6 +3338,7 @@ struct Session {
   } else drainRegionalMasteryXp();
   if(!suite.active) observeParticipationCredit(); // suite fights earn no campaign credit (S1 per-tick guard)
   if(regional->defeated()) {
+   if(!suite.active) companions.noteCallout(CompanionState::CrewCallout::Victory);
    if(suite.active) { latchSuiteResult(true); regional.reset(); return; } // suite tail: latch before the reset (slot 121 falls back after it); suppress every record* call, the banner, and the gate re-arm
    const std::uint64_t fightTicks=regional->arena().ticks;
    const BossId wonId=regional->id();
@@ -7068,6 +7069,7 @@ struct Session {
   const bool openingWon=arena.poltriumphDefeated && arena.boss.phase==3 && arena.targetHealth==0;
   if((!secondWindHolding || openingWon) && progress.observe(arena,companions.effectivePresence(presence))) {
    if(progress.result==RunResult::Victory) {
+    companions.noteCallout(CompanionState::CrewCallout::Victory);
     // A campaign Market win completes the opening however the fight
     // started. After a lost opening both retries (results "Cross:
     // retry" and the counter's "Challenge the Golden Chicken again")
