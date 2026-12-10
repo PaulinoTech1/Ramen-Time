@@ -143,7 +143,7 @@ inline SaveSlotMeta slotMetaFor(int slot,const BossProgress& progress,int day) {
  meta.occupied=true;
  meta.seals=sealCount(progress);
  meta.checkpointBoss=checkpointBossFor(progress);
- meta.day=day<1?1:day;
+ meta.day=day<1?1:(day>100000?100000:day); // clamp: derived meta must always round-trip
  return meta;
 }
 // Select-screen label. Shape and text carry the state (slot number,
@@ -158,9 +158,13 @@ inline std::string slotLabel(const SaveSlotMeta& meta) {
  return s.str();
 }
 // A slot bundle is the campaign record set for one slot, keyed by
-// prefs key. Validation fails closed: every record magic must be
-// owned, the RTSLOT record must parse and name this slot, and an
-// occupied slot must carry its boss record. Nothing is mutated.
+// prefs key. Validation fails closed: every record is non-empty,
+// owned by the campaign bundle (profile and migration records live
+// elsewhere), and unique by magic; the RTSLOT record must parse and
+// name this slot; an occupied slot's boss record must parse and
+// agree with the metadata (seals and checkpoint derive from it, so
+// disagreement is corruption, e.g. swapped records); an unoccupied
+// slot carries no campaign records. Nothing is mutated.
 inline bool validSlotBundle(const std::map<std::string,std::string>& bundle,int slot) {
  if(slot<0 || slot>=kSaveSlotCount) return false;
  const auto slotIt=bundle.find("slot");
@@ -168,11 +172,21 @@ inline bool validSlotBundle(const std::map<std::string,std::string>& bundle,int 
  SaveSlotMeta meta;
  if(!loadSlotMeta(slotIt->second,meta)) return false;
  if(meta.slot!=slot) return false;
+ std::map<std::string,int> magics;
  for(const auto& entry:bundle) {
-  if(entry.second.empty()) continue;
-  if(recordOwner(recordMagic(entry.second))==SaveRecordOwner::Unknown) return false;
+  if(entry.second.empty()) return false;
+  const std::string magic=recordMagic(entry.second);
+  const SaveRecordOwner owner=recordOwner(magic);
+  if(owner!=SaveRecordOwner::Campaign && owner!=SaveRecordOwner::LegacyPersonal) return false;
+  if(++magics[magic]>1) return false;
  }
- if(meta.occupied && bundle.find("boss")==bundle.end()) return false;
+ if(!meta.occupied) return bundle.size()==1;
+ const auto bossIt=bundle.find("boss");
+ if(bossIt==bundle.end()) return false;
+ BossProgress progress;
+ if(!loadBossProgress(bossIt->second,progress)) return false;
+ if(meta.seals!=sealCount(progress)) return false;
+ if(meta.checkpointBoss!=checkpointBossFor(progress)) return false;
  return true;
 }
 // Legacy migration: a pre-slot bundle (43 records, no RTSLOT) becomes
