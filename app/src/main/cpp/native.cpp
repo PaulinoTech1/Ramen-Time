@@ -3541,14 +3541,16 @@ extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameAct
    else if(session.customer.open) text=ramen::customerText(session.customer);
    else if(session.festival.open()) text=session.festival.text();
    else {
+    session.syncKaedamaOffer();
     text=ramen::restaurantText(meal,masked,session.progress.openingVictory,ramen::sealCount(session.bossProgress),session.bossProgress.susanoDefeated);
     if(session.completeGameMode) {
      int leadCur=0;
      for(unsigned pi=0;pi<12;pi++) if((masked&(1u<<pi))!=0) { leadCur=meal.diners[pi].cursor; break; }
      text+="\n"+ramen::counterTabHeaderLine(leadCur);
      text+="\n"+ramen::formatRamenPassport(session.districtShopsTastedMask);
+     text+="\n"+session.dailyChalkboardText();
      if(session.activeShopBuff!=ramen::ShopBuffKind::None && session.activeShopBuffTicks>0) {
-      text+="  ·  Active Buff: "+std::string(ramen::shopBuffLabel(session.activeShopBuff));
+      text+="  ·  Active Buff: "+std::string(ramen::shopBuffLabel(session.activeShopBuff))+" ("+ramen::shopBuffRemainingText(session.activeShopBuffTicks)+")";
      }
      const std::string ctip=session.contextualTips.takeCounterTip();
      if(!ctip.empty()) text+="\n"+ctip;
@@ -3646,8 +3648,14 @@ extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameAc
  std::lock_guard<std::mutex> lock(arenaMutex); return ramen::loadCat(text,session.cat);
 }
 // Phase 12 independent weather record; no migration/reset of prior records or Domain unlock.
+// Weather depth pass 2: the full line (phase, forecast, intensity,
+// wetness, cosmetic statement) is returned unconditionally. The old
+// outdoors() gate made the counter line always blank (the counter is
+// open exactly when outdoors() is false) and left pause indoors with
+// an empty line, so the detail was displayed nowhere. Interior dry
+// rendering is unchanged; this is menu text for planning the exit.
 extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_weatherText(JNIEnv* env,jobject) {
- std::string text; { std::lock_guard<std::mutex> lock(arenaMutex); text=session.outdoors()?ramen::weatherText(session.weather):""; }
+ std::string text; { std::lock_guard<std::mutex> lock(arenaMutex); text=ramen::weatherText(session.weather); }
  return cachedJString(env,weatherTextCache,text);
 }
 extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_beginWeatherRestore(JNIEnv*,jobject) {
