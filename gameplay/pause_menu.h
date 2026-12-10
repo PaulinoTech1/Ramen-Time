@@ -504,10 +504,9 @@ inline std::string questJournalEntryText(const QuestRecord& rec,const QuestStage
   const ResolvedTarget resolved=resolveQuestTarget(target,targetCtx);
   if(resolved.resolved && !resolved.gated) {
    std::string objective=questObjectiveText(rec,view,resolved);
-   if(!objective.empty()) {
-    if(view.branchPending) objective+=" A choice is waiting.";
-    out+=wrapJournalText("Next: "+objective,"    ",140)+"\n";
-   }
+   // Quest depth 4: the objective already carries the waiting-choice
+   // clause; appending it again duplicated the sentence.
+   if(!objective.empty()) out+=wrapJournalText("Next: "+objective,"    ",140)+"\n";
   }
  }
  return out;
