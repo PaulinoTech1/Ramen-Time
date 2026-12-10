@@ -86,13 +86,21 @@ inline std::string weatherForecastText(const Weather& w) {
  const int minutes=std::max(1,(remaining+59)/60);
  return std::string(next[static_cast<int>(w.phase)])+" in about "+std::to_string(minutes)+" min";
 }
-inline std::string weatherShortText(const Weather& w) {
+// Appends "Phase, next change in about N min" in place (the guide clock
+// line is inside the perf_depth2 allocation ceiling). Same words as the
+// forecast with the phase name folded in: Rain reads "Rain, eases ...".
+inline void appendWeatherShortText(std::string& out,const Weather& w) {
  constexpr const char* names[]={"Clear","Rain gathering","Rain","Rain easing"};
- std::string forecast=weatherForecastText(w);
- const std::string name=names[static_cast<int>(w.phase)];
- if(forecast.rfind(name+" ",0)==0) forecast=forecast.substr(name.size()+1);
- if(forecast[0]>='A' && forecast[0]<='Z') forecast[0]=static_cast<char>(forecast[0]-'A'+'a');
- return name+", "+forecast;
+ constexpr const char* next[]={"rain gathers","full rain","eases","clear"};
+ const int phase=static_cast<int>(w.phase);
+ const int remaining=std::max(1,w.duration()-w.phaseTicks);
+ const int minutes=std::max(1,(remaining+59)/60);
+ out+=names[phase]; out+=", "; out+=next[phase]; out+=" in about "; out+=std::to_string(minutes); out+=" min";
+}
+inline std::string weatherShortText(const Weather& w) {
+ std::string out;
+ appendWeatherShortText(out,w);
+ return out;
 }
 inline std::string weatherText(const Weather& w) {
  constexpr const char* names[]={"CLEAR","RAIN GATHERING","RAIN","RAIN EASING"};
