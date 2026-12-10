@@ -131,6 +131,14 @@ inline bool validQuestLog(const QuestLog& q) {
   if(s<3 && e!=0) return false;
   if(s==0 && e!=0) return false;
   if(q.choices[static_cast<std::size_t>(i)]>5) return false;
+  // A branch choice exists only once a quest is active: a choice
+  // recorded before activation is unreachable legitimately, and it
+  // wedges the quest forever (storySync activates it, but the
+  // branch never opens because a choice is already recorded, so it
+  // can never complete). Marks/chosenAt stay representable at any
+  // stage (the story roundtrip fixture carries chain marks on
+  // undiscovered quests); only the choice wedges.
+  if(s<2 && q.choices[static_cast<std::size_t>(i)]!=0) return false;
  }
  return true;
 }

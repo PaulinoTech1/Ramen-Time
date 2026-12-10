@@ -155,6 +155,7 @@ inline bool questMarkerEligible(const QuestStageView& view,const ResolvedTarget&
 // without a referent. The map adds the indent when it places the
 // line under its area.
 inline std::string questMarkerText(const QuestRecord& rec,const QuestStageView& view,const ResolvedTarget& resolved) {
+ if(rec.title==nullptr || *rec.title==0) return ""; // corrupt record: no marker without a name
  const std::string objective=questObjectiveText(rec,view,resolved);
  if(objective.empty()) return "";
  std::string line=std::string(resolved.marker)+" "+rec.title+": "+objective;

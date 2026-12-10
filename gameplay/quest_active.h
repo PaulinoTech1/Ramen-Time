@@ -69,9 +69,14 @@ inline ActiveQuestResolution resolveActiveQuest(int quest,const QuestDerivationI
 // today. pickEffective already folds validation and the Recovery
 // check; this function never re-derives either.
 inline AreaId activeEffectiveMapDestination(AreaId manualDestination,bool pickEffective,AreaId targetArea,bool targetVisited,AreaId currentArea,AreaId campaignArea) {
- if(manualDestination!=AreaId::Count) return manualDestination;
- if(!pickEffective || targetArea==AreaId::Count) return campaignArea;
- if(!targetVisited) return currentArea;
+ // Corrupt areas fail closed at every precedence level: an invalid
+ // manual destination is ignored, an invalid target or current area
+ // falls to the campaign area, and an invalid campaign area is no
+ // destination at all.
+ const auto valid=[](AreaId a){ return static_cast<int>(a)>=0 && static_cast<int>(a)<kWorldAreas; };
+ if(valid(manualDestination)) return manualDestination;
+ if(!pickEffective || !valid(targetArea)) return valid(campaignArea)?campaignArea:AreaId::Count;
+ if(!targetVisited) return valid(currentArea)?currentArea:(valid(campaignArea)?campaignArea:AreaId::Count);
  return targetArea;
 }
 // The quest line: title, current objective with {target} filled from
