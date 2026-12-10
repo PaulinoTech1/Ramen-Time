@@ -71,17 +71,22 @@ inline constexpr std::array<RegionalShopUnlock, kDistrictShopCount> kRegionalSho
 // announcements never claim tickets the 99 cap silently ate.
 inline int awardPartyTickets(Restaurant& meal, unsigned presence, int tickets) {
  if (tickets <= 0) return 0;
- int granted = tickets;
+ int granted = tickets; bool any = false;
  for (unsigned i = 0; i < 12; ++i) {
   if ((presence & (1u << i)) == 0) continue;
+  any = true;
   const int before = meal.diners[i].tickets;
   meal.diners[i].tickets = std::min(kMaxTickets, before + tickets);
   granted = std::min(granted, meal.diners[i].tickets - before);
  }
- return granted;
+ return any ? granted : 0; // nobody present: nothing granted
 }
 inline std::string ticketCapNote(int promised, int granted) {
  return granted < promised ? " (ticket cap " + std::to_string(kMaxTickets) + " reached)" : "";
+}
+inline std::string ticketGrantPhrase(int actual) {
+ return actual > 0 ? "+" + std::to_string(actual) + " Noodle Tickets"
+                   : std::string("ticket pouch full, no tickets added");
 }
 
 // Grants a regional ingredient + bonus tickets across all loadouts on first taste;
@@ -265,28 +270,29 @@ inline std::string formatBossVictorySummary(
  bool firstDefeat,
  const BossProgress& bpAfter,
  BossModifier modifier,
- int grantedTickets = -1
+ int ticketsGranted = -1 // actual cap-honest grant; -1 keeps nominal
 ) {
  const int nominalTickets = firstDefeat ? 6 : (modifier != BossModifier::Standard ? 4 : 2);
- const int paidTickets = grantedTickets < 0 ? nominalTickets : grantedTickets;
- const std::string ticketText = "+" + std::to_string(paidTickets) + " Tickets" +
-                                ticketCapNote(nominalTickets, paidTickets);
+ const int shownTickets = ticketsGranted >= 0 ? ticketsGranted : nominalTickets;
+ const std::string ticketNote = shownTickets > 0
+  ? "+" + std::to_string(shownTickets) + " Tickets"
+  : std::string("ticket pouch full, no tickets added");
  const int seals = countDefeatedSeals(bpAfter);
  const bool isSeal = (static_cast<int>(wonId) >= 0 && static_cast<int>(wonId) < kSealCount);
  std::string out;
  if (firstDefeat && isSeal) {
-  out = "SEAL " + std::to_string(seals) + "/14 CLAIMED, " + bossShortName(wonId) + " Defeated! District counter & gate liberated (" + ticketText + ")!";
+  out = "SEAL " + std::to_string(seals) + "/14 CLAIMED, " + bossShortName(wonId) + " Defeated! District counter & gate liberated (" + ticketNote + ")!";
   if (seals == 4)      out += "\nCHAPTER UNLOCKED, " + std::string(campaignActTitle(CampaignAct::Act2_BridgesAndLakes)) + "! Kuru Kuru Market hangs your first district banners!";
   else if (seals == 9) out += "\nCHAPTER UNLOCKED, " + std::string(campaignActTitle(CampaignAct::Act3_SevenHills)) + "! Lanterns light up Kuru Kuru Market!";
   else if (seals == 14) out += "\nCHAPTER UNLOCKED, " + std::string(campaignActTitle(CampaignAct::Finale_FifthBowl)) + "! All 14 Seals gathered, return to the Market!";
  } else if (firstDefeat) {
-  out = bossShortName(wonId) + " Defeated! (" + ticketText + ")";
+  out = bossShortName(wonId) + " Defeated! (" + ticketNote + ")";
  } else {
   out = bossShortName(wonId) + " Defeated!";
   if (modifier != BossModifier::Standard) {
-   out += " [" + std::string(bossModifierLabel(modifier)) + " BONUS: +25% XP & " + ticketText + " total!]";
+   out += " [" + std::string(bossModifierLabel(modifier)) + " BONUS: +25% XP & " + ticketNote + " total!]";
   } else {
-   out += " (" + ticketText + ")";
+   out += " (" + ticketNote + ")";
   }
  }
  return out;

@@ -141,6 +141,15 @@ inline const char* shopBuffLabel(ShopBuffKind k) {
   default: return "None";
  }
 }
+// Interiors depth 4: the result banner states the party's actual
+// heal. The pressing player at full HP beside a hurt party read
+// "HP already full" while the party gained HP. Min/max actual gain
+// among present players: uniform reads once, mixed reads the range.
+inline std::string districtShopHealNote(int minActual,int maxActual) {
+ if(maxActual<=0) return "HP already full";
+ if(minActual==maxActual) return "Party HP +"+std::to_string(maxActual);
+ return "Party HP +"+std::to_string(minActual)+" to +"+std::to_string(maxActual);
+}
 // Remaining buff time in player units, rounded up so an active buff
 // never reads 0. The 5-minute duration is exploration and fight time
 // alike: Session ticks it on every step.
@@ -149,6 +158,13 @@ inline std::string shopBuffRemainingText(int ticks) {
  const int seconds=(ticks+59)/60;
  if(seconds>=60) return std::to_string((seconds+59)/60)+" min left";
  return std::to_string(seconds)+" s left";
+}
+// Interiors depth 4: eating at a second shop replaces the active
+// buff. The prompt states the loss before commitment when a
+// different buff is live; a same-buff refresh needs no warning.
+inline std::string districtShopBuffReplaceNote(ShopBuffKind current,int currentTicks,ShopBuffKind next) {
+ if(current==ShopBuffKind::None || currentTicks<=0 || current==next) return "";
+ return "Eating here replaces "+std::string(shopBuffLabel(current))+" ("+shopBuffRemainingText(currentTicks)+").";
 }
 inline std::string formatRamenPassport(unsigned tastedMask) {
  int count = 0;

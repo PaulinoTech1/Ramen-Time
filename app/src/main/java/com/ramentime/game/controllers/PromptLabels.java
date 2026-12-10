@@ -167,6 +167,10 @@ final class PromptLabels {
  static float uiScaleFactor(int uiScale) {
   return uiScale==0?14f/16f:uiScale==2?20f/16f:1f;
  }
+ /** The QTE glyph cap size in dp under a UI Scale setting (accessibility
+  * depth 4): the cap is the primary button representation, so it grows
+  * with the cue text instead of staying 56dp at Large. */
+ static float glyphSizeDp(int uiScale) { return 56f*uiScaleFactor(uiScale); }
  /** The cue text size under a UI Scale setting. */
  static float cueTextSizeSp(String wrappedStatus,int uiScale) {
   return cueTextSizeSp(wrappedStatus)*uiScaleFactor(uiScale);

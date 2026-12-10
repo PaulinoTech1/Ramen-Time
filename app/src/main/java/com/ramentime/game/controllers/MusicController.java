@@ -60,8 +60,8 @@ final class MusicController implements AudioManager.OnAudioFocusChangeListener {
   } else routeKey=next;
  }
  boolean muted() { return muted; }
- void toggleMute() { muted=!muted; suppressed=false; context.getSharedPreferences("music-settings",Context.MODE_PRIVATE).edit().putBoolean("muted",muted).apply(); refresh(); }
- void active(boolean value) { if(active==value) return; active=value; if(value) suppressed=false; refresh(); }
+ void toggleMute() { muted=!muted; suppressed=false; if(AudioRoutePolicy.shouldRetryMusicOnResume(failed,!selected.isEmpty(),active,muted)) failed=false; context.getSharedPreferences("music-settings",Context.MODE_PRIVATE).edit().putBoolean("muted",muted).apply(); refresh(); }
+ void active(boolean value) { if(active==value) return; active=value; if(value) { suppressed=false; if(AudioRoutePolicy.shouldRetryMusicOnResume(failed,!selected.isEmpty(),active,muted)) failed=false; } refresh(); }
  void scene(boolean fight) { select(MusicPolicy.asset(fight)); }
  void silence() { select(""); }
  private void select(String next) {

@@ -23,6 +23,8 @@ final class VoiceSpeaker implements TextToSpeech.OnInitListener {
  private TextToSpeech tts;
  private boolean enabled,characterVoices,muted,ready,failed,closed,loggedMissing;
  private String pending;
+ private float pendingRate=1.0f,pendingPitch=1.0f;
+ private boolean pendingNarrator;
  private final List<Voice> naturalVoices=new ArrayList<>();
  private int activeVoiceIndex=-1;
  VoiceSpeaker(Context owner) {
@@ -75,7 +77,10 @@ final class VoiceSpeaker implements TextToSpeech.OnInitListener {
  private synchronized void speak(String text,float rateScale,float pitchScale,boolean narratorSurface) {
   if(closed || text==null || text.isEmpty()) return;
   if(!enabled || muted) { pending=null; return; }
-  if(!VoicePolicy.shouldSpeak(enabled,muted,ready,closed)) { pending=text; return; }
+  // A line queued before the engine is ready keeps its rate,
+  // pitch, and narrator surface (audio-depth-4): a pause-menu
+  // line spoken after init must not turn into character speech.
+  if(!VoicePolicy.shouldSpeak(enabled,muted,ready,closed)) { pending=text; pendingRate=rateScale; pendingPitch=pitchScale; pendingNarrator=narratorSurface; return; }
   pending=null;
   if(tts==null) return;
   float r=Float.isFinite(rateScale)?Math.max(0.92f,Math.min(1.08f,rateScale)):1.0f;
@@ -157,7 +162,7 @@ final class VoiceSpeaker implements TextToSpeech.OnInitListener {
    tts.setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build());
   } catch(RuntimeException error) { ready=false; failed=true; return; }
   ready=true;
-  if(pending!=null) { String text=pending; pending=null; speak(text); }
+  if(pending!=null) { String text=pending; float r=pendingRate,p=pendingPitch; boolean n=pendingNarrator; pending=null; speak(text,r,p,n); }
  }
  synchronized void close() {
   closed=true;
