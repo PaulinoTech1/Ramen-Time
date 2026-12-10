@@ -30,8 +30,34 @@ inline AreaEdgeKind areaEdgeKind(AreaId area) {
  }
 }
 inline bool areaHasEdgeRepresentation(AreaId area) {
- return area!=AreaId::TechnocopiaLobby && area!=AreaId::TechnocopiaResearch && area!=AreaId::Count;
+ // District visual depth 4: a corrupt area id indexed kAreas out of
+ // bounds in areaEdgeSegments (segfault on base). Only the twelve
+ // real districts carry edges; interiors keep their scene shells.
+ const int id=static_cast<int>(area);
+ return id>=0 && id<static_cast<int>(AreaId::Count) &&
+        area!=AreaId::TechnocopiaLobby && area!=AreaId::TechnocopiaResearch;
 }
+// Edge palette (district visual depth 4): the colours native draws
+// each kind with, derived here so they are pinned host-side. The
+// hedge top sat within 0.04-0.05 luminance-plus-blue of the Common
+// and Elm Park lawns it borders, and the fence within 0.03 of the
+// Kelley Square ground: the edge read as lawn and pavement, not as
+// the thing that stops you. Hedge body deepens and its top lightens
+// past both lawns; the fence darkens past Kelley and Norwich.
+// Storefront edges draw in the district facade colours (native), so
+// their palette entry is unused zeroes.
+struct AreaEdgePalette { float bodyR,bodyG,bodyB,topR,topG,topB; };
+inline AreaEdgePalette areaEdgePalette(AreaEdgeKind kind) {
+ switch(kind) {
+  case AreaEdgeKind::Hedge: return {0.10f,0.26f,0.14f, 0.34f,0.56f,0.28f};
+  case AreaEdgeKind::Fence: return {0.26f,0.20f,0.16f, 0.26f,0.20f,0.16f};
+  case AreaEdgeKind::CanalRail:
+  case AreaEdgeKind::ShoreRail: return {0.48f,0.54f,0.60f, 0.48f,0.54f,0.60f};
+  case AreaEdgeKind::Storefront: break;
+ }
+ return {};
+}
+inline constexpr std::array<float,3> kPondRimColor{0.52f,0.50f,0.46f};
 // Segments along the four bounds. Each bound is one run, split into
 // two runs around the gate mouth when that side has a gate. Segment
 // centres sit 0.18 outside the bound so the inner face is the bound
@@ -72,7 +98,12 @@ inline AreaEdgeSegments areaEdgeSegments(AreaId area) {
 // test so the edge pass stays inside the scene budget.
 inline int areaEdgePostCount(const AreaEdgeSegment& s) {
  if(s.kind==AreaEdgeKind::Hedge || s.kind==AreaEdgeKind::Storefront) return 0;
- const float length=2.f*std::max(s.hx,s.hz);
+ // District visual depth 4: a corrupt segment (NaN or huge extents)
+ // cast NaN/inf to int, undefined behaviour. Non-finite reads as no
+ // length; the count saturates far past any authored segment.
+ const float hx=std::isfinite(s.hx)?std::abs(s.hx):0.f;
+ const float hz=std::isfinite(s.hz)?std::abs(s.hz):0.f;
+ const float length=std::min(2.f*std::max(hx,hz),290.f);
  return static_cast<int>(length/2.9f)+1;
 }
 inline int areaEdgeBoxCount(AreaId area) {
@@ -108,6 +139,15 @@ inline bool insideWaterRect(const WaterRect& r,float x,float z,float radius) {
  return std::abs(x-r.x)<r.hx+radius && std::abs(z-r.z)<r.hz+radius;
 }
 inline bool resolveDeepWater(AreaId area,float prevX,float prevZ,float& x,float& z,float radius=0.32f) {
+ // District visual depth 4: a non-finite walker position passed
+ // every rect test (NaN comparisons are false) and stayed NaN for
+ // the session. Repair to the previous position, or the origin
+ // when that is corrupt too; a corrupt radius reads as the default.
+ if(!std::isfinite(radius) || radius<0.f) radius=0.32f;
+ if(!std::isfinite(x)) x=std::isfinite(prevX)?prevX:0.f;
+ if(!std::isfinite(z)) z=std::isfinite(prevZ)?prevZ:0.f;
+ if(!std::isfinite(prevX)) prevX=x;
+ if(!std::isfinite(prevZ)) prevZ=z;
  bool blocked=false;
  for(const auto& r:kDeepWaterRects) {
   if(r.area!=area) continue;
