@@ -56,6 +56,7 @@
 #include "gameplay/scenes/lake_scene.h"
 #include "gameplay/scenes/technocopia_scene.h"
 #include "gameplay/scenes/norwich_scene.h"
+#include "gameplay/scenes/wave2_scenes.h"
 #include "gameplay/scenes/market_interior.h"
 #include "gameplay/vistas.h"
 #include "gameplay/polish_kit.h"
@@ -807,9 +808,10 @@ ramen::Model buildAreaSceneModel(ramen::AreaId area,float wet,bool highDetail) {
   case ramen::AreaId::QuinsigamondLake: return ramen::buildLakeSceneModel(wet);
   case ramen::AreaId::TechnocopiaLobby: return ramen::buildTechnocopiaLobbyModel();
   case ramen::AreaId::TechnocopiaResearch: return ramen::buildTechnocopiaFloor6Model(highDetail);
-  // Wave 2 districts draw their landmarks through districtLook.
-  case ramen::AreaId::ShrewsburyStreet:
-  case ramen::AreaId::ElmPark:
+  // Wave 2 districts have their own scenes (wave2_scenes.h); their
+  // ponds, footbridge, counter, and kiosk stay districtLook marks.
+  case ramen::AreaId::ShrewsburyStreet: return ramen::buildShrewsburySceneModel();
+  case ramen::AreaId::ElmPark: return ramen::buildElmParkSceneModel();
   case ramen::AreaId::Market: return ramen::Model{};
   case ramen::AreaId::Count: return ramen::Model{};
  }
