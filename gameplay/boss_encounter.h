@@ -44,6 +44,7 @@
 #include "arena.h"
 #include "boss_registry.h"
 #include "boss_scaling.h"
+#include "kaedama_cycle.h"
 #include "bosses/kettle_warden.h"
 #include "bosses/census_hen.h"
 #include "bosses/glassbeak.h"
@@ -82,6 +83,7 @@ struct RegionalBossEncounter {
  BossId id;
  EncounterCapabilities capabilities{};
  int bossHealth{}, bossMaxHealth{};
+ int kaedamaDamagePercent{100}; // NG+ Heat, latched at construction by Session
  bool defeated{}, rewardClaimed{};
  std::uint64_t ticks{};
  // Table-driven construction (Phase G G2): HP comes from
@@ -107,9 +109,22 @@ struct RegionalBossEncounter {
   bossMaxHealth=baseHealth+perPlayer*std::max(0,n-1);
   bossHealth=bossMaxHealth;
   for(int p=0;p<12;p++) { arena.players[static_cast<std::size_t>(p)].inventory=12; arena.players[static_cast<std::size_t>(p)].health=100; }
+  // Nobody starts embedded in shop furniture (arena depth 3).
+  for(auto& pl:arena.players) clearBossShopSpawn(bossId,pl.x,pl.z,0.32f,arena.playerHalfWidth());
  }
  void applyBuilds(const std::array<BuildModifiers,12>& builds) { arena.build=builds; }
  void applySoy(const std::array<Soy,12>& soy) { arena.soy=soy; }
+ // Kaedama Heat (NG+): scale the pristine HP pool and boss damage by
+ // the tier table. Tier 0 is identity, so first-cycle fights and the
+ // host bench stay bit-identical. Called once at construction, before
+ // any damage, so bossHealth stays the full scaled pool.
+ void applyKaedamaHeat(int tier) {
+  if(tier<=0) return;
+  bossMaxHealth=bossMaxHealth*kaedamaHpScalePercent(tier)/100;
+  bossHealth=bossMaxHealth;
+  kaedamaDamagePercent=kaedamaDamageScalePercent(tier);
+  arena.kaedamaDamagePercent=kaedamaDamagePercent;
+ }
  void step(const std::array<Input,12>& inputs) {
   ++ticks;
   if(defeated) { arena.endFightTarget(); return; }
@@ -160,7 +175,7 @@ struct RegionalBossEncounter {
     // Charge-stack (Batch G): the 1.5x applies at HIT time, BEFORE the
     // boss window (stack-then-boss order), so stored e.damage is
     // unchanged; flat bonuses below stay unmultiplied.
-    bossHealth=std::max(0,bossHealth-boss.eggDamageTaken(e.stacked?e.damage*3/2:e.damage,e.fullCharge));
+    bossHealth=std::max(0,bossHealth-boss.eggDamageTaken((e.stacked?e.damage*3/2:e.damage)*arena.modifierDealtPercent/100,e.fullCharge));
     const auto& ob=arena.build[static_cast<std::size_t>(e.owner)];
     if(e.fullCharge && arena.soy[static_cast<std::size_t>(e.owner)]==Soy::OpenBroth) bossHealth=std::max(0,bossHealth-5);
     if(ob.spicyMiso) { const float odx=arena.players[static_cast<std::size_t>(e.owner)].x-boss.x,odz=arena.players[static_cast<std::size_t>(e.owner)].z-boss.z; if(odx*odx+odz*odz<=9.f) bossHealth=std::max(0,bossHealth-ob.synergyBonus(5)); }
@@ -200,10 +215,11 @@ struct RegionalBossEncounter {
     eggProjectileKind=boss.attack==BossAttack::PinballPeck||boss.attack==BossAttack::SpiralPeck;
    }
    int bossDmg=resistantDamage(arena.soy[static_cast<std::size_t>(i)],boss.damage(),fireKind,electricKind,eggProjectileKind);
-   bossDmg=bossDmg*arena.build[static_cast<std::size_t>(i)].bossDamagePercent/100;
+   bossDmg=bossDmg*arena.build[static_cast<std::size_t>(i)].bossDamagePercent/100*arena.modifierTakenPercent/100;
+   bossDmg=bossDmg*kaedamaDamagePercent/100;
    if(arena.garlicMarkTicks>0 && arena.garlicMarkCutsDamage) bossDmg=bossDmg*(100-arena.garlicMarkCutPercent)/100;
    if(p.charging && arena.build[static_cast<std::size_t>(i)].chargeShield) bossDmg=bossDmg*(100-arena.build[static_cast<std::size_t>(i)].chargeShieldPercent)/100;
-   if(p.guarding) { bossDmg/=2; ++arena.guardBlocks[static_cast<std::size_t>(i)]; p.events|=kEventGuardBlock; } // Guard halves direct boss damage (rounded down); poison, burn, and hazards are unaffected
+   bossDmg=arena.applyGuard(bossDmg,i); // Guard halves direct boss damage (rounded down); GuardShield shop buff cuts guarded hits a further 25%; poison, burn, and hazards are unaffected
    p.health=std::max(0,p.health-bossDmg);
    p.events|=32;
    boss.hitMask|=1u<<i;
