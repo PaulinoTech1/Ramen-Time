@@ -52,6 +52,7 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include "district_identity.h"
 #include "mesh.h"
 #include "walkup_speakers.h"
 #include "worcester_npcs.h"
@@ -279,23 +280,31 @@ inline PedestrianCrowd makePedestrianCrowd(AreaId area,int day) {
  return c;
 }
 // Step one pedestrian with clearance enforced. Mirrors the base
-// AmbientPedestrian behaviour (pause countdown, 25 percent pause of
-// 60 to 180 ticks on arrival, 0.03 units per tick toward the waypoint)
-// but the waypoint is always in the pedestrian's own sidewalk band and
+// AmbientPedestrian behaviour (pause countdown, district pause chance
+// of 60 to 180 ticks on arrival, district-scaled walk speed toward
+// the waypoint; Market keeps the original 25 percent and 0.03 units
+// per tick) but the waypoint is always in the pedestrian's own sidewalk band and
 // the next position is checked against pedestrianClear before it is
 // taken: a step that would enter a trigger, a gate, the central lane,
 // or any other keep-out zone is refused and a new waypoint is picked
 // instead, so the pedestrian never occupies a forbidden point.
 inline void stepPedestrian(AreaId area,AmbientPedestrian& p) {
  if(p.pauseTicks>0) { p.pauseTicks--; return; }
+ // District routine pacing (identity pass B): commuter districts
+ // hurry and rarely pause, park districts stroll and linger. Pure
+ // pacing inside the existing clearance rules; count, bands, and
+ // keep-outs are unchanged, so density and graphics budgets hold.
+ const DistrictIdentity* identity=districtIdentity(area);
+ const int pausePercent=identity?identity->pausePercent:25;
+ const float speed=0.03f*(identity?identity->speedScale:1.f);
  const float dx=p.waypointX-p.x,dz=p.waypointZ-p.z;
  const float d=std::sqrt(dx*dx+dz*dz);
  if(d<0.1f) {
-  if((p.nextRand()%100u)<25) { p.pauseTicks=60+static_cast<int>(p.nextRand()%121u); return; }
+  if(static_cast<int>(p.nextRand()%100u)<pausePercent) { p.pauseTicks=60+static_cast<int>(p.nextRand()%121u); return; }
   detail::pickPedestrianWaypoint(area,p);
   return;
  }
- const float nx=p.x+dx/d*0.03f,nz=p.z+dz/d*0.03f;
+ const float nx=p.x+dx/d*speed,nz=p.z+dz/d*speed;
  if(!pedestrianClear(area,nx,nz)) { detail::pickPedestrianWaypoint(area,p); return; }
  float cx=std::clamp(nx,-6.5f,6.5f),cz=std::clamp(nz,-3.5f,3.5f);
  if(!pedestrianClear(area,cx,cz)) { detail::pickPedestrianWaypoint(area,p); return; }

@@ -68,7 +68,7 @@ inline WorcesterLedger computeWorcesterLedger(const BossProgress& bp,
 }
 
 inline std::string formatWorcesterLedger(const WorcesterLedger& l, const KaedamaState& kaedama) {
- std::string out = "WORCESTER 100% FIELD LEDGER — " + std::to_string(l.completionPercent()) + "% COMPLETE";
+ std::string out = "WORCESTER 100% FIELD LEDGER: " + std::to_string(l.completionPercent()) + "% COMPLETE";
  if (kaedama.tier > 0) out += " (" + std::string(kaedamaHeatTitle(kaedama.tier)) + " | Cycles: " + std::to_string(kaedama.completedCycles) + ")";
  out += "\n";
  out += "Seals: " + std::to_string(l.seals) + "/" + std::to_string(l.sealsTotal) +
