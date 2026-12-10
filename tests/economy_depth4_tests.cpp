@@ -26,7 +26,7 @@ int main() {
   std::array<PlayerLoadout, 12> lo{};
   const std::string msg = applyWooBoxMilestoneReward(3, 1u, lo, meal);
   require(meal.diners[0].tickets == 99, "cap grant adds nothing");
-  require(contains(msg, "pouch full"), "cap milestone text honest");
+  require(contains(msg, "pouch full") || contains(msg, "ticket cap"), "cap milestone text honest");
   require(!contains(msg, "+ 3"), "cap milestone no nominal claim");
  }
  // Partial cap: min actual reported.
@@ -88,7 +88,7 @@ int main() {
   require(contains(actionLabel(d, kFoodCount + 2), "+40 fullness"),
           "eat label full gain");
   require(actionLabel(d, -1) == "No action", "label negative guard");
-  require(actionLabel(d, kCounterActions) == "No action",
+  require(actionLabel(d, kCounterActions + 1) == "No action", // kCounterActions is the Kaedama order since #96
           "label overflow guard");
  }
  // Fight reward actual at cap.

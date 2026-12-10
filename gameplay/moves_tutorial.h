@@ -475,7 +475,7 @@ inline std::string tutorialText(const MovesTutorial& t,unsigned presence=1u,bool
  }
  if(t.lesson==TutorialLesson::Done) {
   if(t.qteRan) out+=t.qteSucceeded?"Practice prompts: clean. Every prompt was answered.\n":"Practice prompts: a prompt was missed. In a real fight, a missed prompt means a hit.\n";
-  out+="You know the moves.\nThe campaign: defeat the fourteen seal holders across Worcester, then return for the final Golden Chicken rematch.\n{Map} shows the map. {Explore} leaves the Market. {Dodge} mounts or dismounts the scooter (2x walking speed, outdoors only). {Pause} pauses.\nPress {Confirm} to start lunch.";
+  out+="You know the moves.\nThe campaign: defeat the fourteen seal holders across Worcester, then return for the Golden Chicken rematch.\n{Map} shows the map. {Explore} leaves the Market. {Dodge} mounts or dismounts the scooter (2x walking speed, outdoors only). {Pause} pauses.\nPress {Confirm} to start lunch.";
   return out;
  }
  const int n=static_cast<int>(t.lesson)+1;

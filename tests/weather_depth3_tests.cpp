@@ -69,7 +69,7 @@ int main() {
  // Cosmetic rule stated wherever the full weather line appears.
  for (int phase = 0; phase < 4; phase++) {
   Weather w = make(static_cast<WeatherPhase>(phase), 0, 500);
-  require(has(weatherText(w), "cosmetic; no traction/combat change"), "cosmetic rule stated");
+  require(has(weatherText(w), "cosmetic; no traction, scooter, or combat change"), "cosmetic rule stated");
  }
  std::cout << "weather_depth3 " << checks << " checks pass\n";
  return 0;

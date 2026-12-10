@@ -25,8 +25,12 @@ final class MenuNavigation {
   int direction=s.key!=0?s.key:s.axis;
   if(direction==0) { s.held=0; return 0; }
   if(direction==s.held) return 0;
-  s.held=direction;
+  // Menus depth 3: the throttle delays a fast reversal, it must
+  // not latch held first and eat the step forever. Held latches
+  // only when a step is emitted; a throttled direction still held
+  // on the next hat motion or key repeat steps once 100 ms clears.
   if(s.lastStep>=0 && now-s.lastStep<100) return 0;
+  s.held=direction;
   s.lastStep=now; return direction;
  }
 }
