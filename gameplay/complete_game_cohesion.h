@@ -262,6 +262,9 @@ inline const char* campaignActTitle(CampaignAct act) {
  return "ACT I: LUNCH RUSH ON GREEN STREET";
 }
 
+// grantedTickets is what awardPartyTickets actually paid (the 99 cap
+// can eat some or all of it); -1 keeps the nominal claim for callers
+// that do not grant. The summary never claims tickets not paid.
 inline std::string formatBossVictorySummary(
  BossId wonId,
  bool firstDefeat,
