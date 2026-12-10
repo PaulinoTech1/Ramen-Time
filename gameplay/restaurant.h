@@ -206,8 +206,9 @@ inline std::string actionLabel(const Diner& d,int action) {
 }
 inline std::string resultText(const Diner& d) {
  const char* item=d.lastItem==-2?"Antidote":d.lastItem>=0 && d.lastItem<kFoodCount?kMenu[static_cast<std::size_t>(d.lastItem)].name:d.lastItem>=kFoodCount && d.lastItem<kFoodCount+kMissMenuCount?kMissMenu[static_cast<std::size_t>(d.lastItem-kFoodCount)].name:"";
+ const int cost=d.lastItem==-2?2:d.lastItem>=0 && d.lastItem<kFoodCount?kMenu[static_cast<std::size_t>(d.lastItem)].cost:d.lastItem>=kFoodCount && d.lastItem<kFoodCount+kMissMenuCount?kMissMenu[static_cast<std::size_t>(d.lastItem-kFoodCount)].cost:0;
  switch(d.last) {
-  case MealResult::Ordered: return std::string("Ordered ")+item+".";
+  case MealResult::Ordered: return std::string("Ordered ")+item+" for "+std::to_string(cost)+" ticket"+(cost==1?"":"s")+" ("+std::to_string(d.tickets)+" left).";
   case MealResult::NoTickets: return std::string("Not enough noodle tickets for ")+item+". Win fights to earn tickets.";
   case MealResult::TrayFull: return "Your tray is full (6 items). Eat something first.";
   case MealResult::Ate: return std::string("Ate ")+item+". Fullness "+std::to_string(d.fullness)+".";

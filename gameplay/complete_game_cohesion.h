@@ -86,14 +86,14 @@ inline std::string applyRegionalShopFirstTaste(
  const auto& u = kRegionalShopUnlocks[static_cast<std::size_t>(shopIdx)];
  for (auto& l : loadouts) grantIngredient(l, u.ingredientId);
  awardPartyTickets(meal, presence, u.bonusTickets);
- std::string msg = std::string("Unlocked ") + u.displayName + " for Bowl Builder + " + std::to_string(u.bonusTickets) + " Noodle Tickets!";
+ std::string msg = std::string("Unlocked ") + u.displayName + " for Bowl Builder, +" + std::to_string(u.bonusTickets) + " Noodle Tickets!";
  if ((tastedMaskAfter & ((1u << kDistrictShopCount) - 1u)) == ((1u << kDistrictShopCount) - 1u)) {
   for (auto& l : loadouts) {
    grantBowl(l, "master_chef");
    grantIngredient(l, "double_soup");
   }
   awardPartyTickets(meal, presence, 5);
-  msg += " MASTER TASTER OF THE 508: Master Chef Bowl + Double Soup unlocked!";
+  msg += " MASTER TASTER OF THE 508: Master Chef Bowl + Double Soup unlocked, +5 Noodle Tickets!";
  }
  return msg;
 }
@@ -222,12 +222,9 @@ enum class CampaignAct : int {
 };
 
 inline int countDefeatedSeals(const BossProgress& bp) {
- int seals = 0;
- // Seals are BossIds 1..14 (KettleWarden..LanternFowl)
- for (int b = 1; b <= 14 && b < kBossCount; ++b) {
-  if (bp.bosses[static_cast<std::size_t>(b)].defeated) ++seals;
- }
- return seals;
+ // Seals are the fourteen regional chickens, BossIds 0..13
+ // (KettleWarden..LanternFowl); GoldenChicken is 14, not a seal.
+ return sealCount(bp);
 }
 
 inline CampaignAct campaignActFor(const BossProgress& bp) {
@@ -255,17 +252,21 @@ inline std::string formatBossVictorySummary(
  BossModifier modifier
 ) {
  const int seals = countDefeatedSeals(bpAfter);
- const bool isSeal = (static_cast<int>(wonId) >= 1 && static_cast<int>(wonId) <= 14);
+ const bool isSeal = (static_cast<int>(wonId) >= 0 && static_cast<int>(wonId) < kSealCount);
  std::string out;
  if (firstDefeat && isSeal) {
   out = "SEAL " + std::to_string(seals) + "/14 CLAIMED — " + bossShortName(wonId) + " Defeated! District counter & gate liberated (+6 Tickets)!";
   if (seals == 4)      out += "\nCHAPTER UNLOCKED — " + std::string(campaignActTitle(CampaignAct::Act2_BridgesAndLakes)) + "! Kuru Kuru Market hangs your first district banners!";
   else if (seals == 9) out += "\nCHAPTER UNLOCKED — " + std::string(campaignActTitle(CampaignAct::Act3_SevenHills)) + "! Lanterns light up Kuru Kuru Market!";
   else if (seals == 14) out += "\nCHAPTER UNLOCKED — " + std::string(campaignActTitle(CampaignAct::Finale_FifthBowl)) + "! All 14 Seals gathered — return to the Market!";
+ } else if (firstDefeat) {
+  out = bossShortName(wonId) + " Defeated! (+6 Tickets)";
  } else {
   out = bossShortName(wonId) + " Defeated!";
   if (modifier != BossModifier::Standard) {
-   out += " [" + std::string(bossModifierLabel(modifier)) + " BONUS: +25% XP & +2 Extra Tickets!]";
+   out += " [" + std::string(bossModifierLabel(modifier)) + " BONUS: +25% XP & +4 Tickets total!]";
+  } else {
+   out += " (+2 Tickets)";
   }
  }
  return out;

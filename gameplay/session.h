@@ -529,6 +529,7 @@ struct Session {
   const auto spec=computeDailySpecial(clock.day,bossProgress);
   if(spec.bountyBoss==BossId::Count || spec.bountyBoss!=wonId || kaedama.lastBountyClaimedDay==clock.day) return false;
   kaedama.lastBountyClaimedDay=clock.day;
+  pendingBountyNote="508 SPARRING BOUNTY CLEARED: +3 Noodle Tickets and bonus XP each.";
   awardXp(presence,bossVictoryXp(wonId,kaedama.tier,false),false);
   for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) {
    meal.diners[i].tickets=std::min(kMaxTickets,meal.diners[i].tickets+3);
@@ -3114,8 +3115,10 @@ struct Session {
   // idempotent (grantIngredient only sets the owned bit), so a rematch
   // does not double-grant. Cooking stays optional for combat: the
   // preparation is a topping, not a combat stat.
+  const bool chashuNew=id==BossId::ChashuEmperor && ingredientIndex("emperor_chashu")>=0 && !(loadouts[0].ownedIngredients&(1u<<static_cast<unsigned>(ingredientIndex("emperor_chashu"))));
   if(id==BossId::ChashuEmperor) for(auto& l:loadouts) grantIngredient(l,"emperor_chashu");
   awardVictoryXp(presence,repeat,id,false);
+  if(chashuNew) { lastVictoryXpText+="\nUnlocked: Emperor Chashu for the Bowl Builder."; if(!ambientText.empty()) ambientText+="\nUnlocked: Emperor Chashu for the Bowl Builder."; }
   grantVictoryCredit(id,r.victoryCount,presence,id==BossId::GoldenChicken);
  }
  // Record an opening / hungry-rematch victory against the Golden Chicken.
@@ -3283,6 +3286,7 @@ struct Session {
      full+="\n"+formatBossVictorySummary(wonId,!wasDefeated,bossProgress,bossModifier);
     }
     if(!lastVictoryXpText.empty()) full+="\n"+lastVictoryXpText;
+    if(!pendingBountyNote.empty()) { full+="\n"+pendingBountyNote; pendingBountyNote.clear(); }
     ambientText=full;
     ambientTextTicks=320;
    }
@@ -3606,6 +3610,7 @@ struct Session {
  // unlocks). Transient, never saved. The regional banner appends it;
  // the Susano and opening paths ride ambientText directly.
  std::string lastVictoryXpText{};
+ std::string pendingBountyNote{}; // daily 508 bounty grant, appended to the victory banner so it is never silent
  // The Perfect Pressure cooking-engineering challenge modal: opened when
  // the q7 engineers quest choice is made. It gates the Pressure Extraction
  // technique and Forged Iron Bowl rewards (the Convection Shoyu narrative
@@ -5289,7 +5294,9 @@ struct Session {
    awardPartyTickets(meal,presence,3);
    for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) meal.diners[i].fullness=std::min(kMaxFullness,meal.diners[i].fullness+15);
   }
-  customer.verdict=verdict.line; customer.showVerdict=true; customer.openTalk();
+  customer.verdict=verdict.line;
+  if(verdict.satisfied && completeGameMode) customer.verdict+=" (+3 Noodle Tickets, +15 fullness for the party.)";
+  customer.showVerdict=true; customer.openTalk();
  }
  // The maximum player level (for the Stuggle Brother's high-level line and
  // other level-gated ambient content).
@@ -6542,6 +6549,7 @@ struct Session {
        arena.players[p].health=std::min(100,arena.players[p].health+shop->healAmount);
       }
       std::string unlockNote;
+      int shopXpGranted=0;
       if(shopIdx>=0 && shopIdx<kDistrictShopCount) {
        const unsigned bit=1u<<static_cast<unsigned>(shopIdx);
        const bool firstTaste=(districtShopsTastedMask&bit)==0u;
@@ -6555,12 +6563,13 @@ struct Session {
        }
        if(shopCooldownTicks[static_cast<std::size_t>(shopIdx)]==0) {
         const int xp=progressionV2Enabled?(firstTaste?kDistrictShopFirstXp:kDistrictShopRepeatXp):shop->bonusXp;
+        shopXpGranted=xp;
         awardXp(presence,xp,false);
         shopCooldownTicks[static_cast<std::size_t>(shopIdx)]=3600; // 1 min cooldown on bonus XP
        }
       }
       coopEmotes.trigger(static_cast<int>(i),CoopEmoteKind::RamenTime);
-      ambientText=chefMilestoneGreeting(shop->chefLine,quests.hasAchievement(kAchievementFifthBowl),kaedama.tier,wooBoxes.allFound(),weather.raining())+" (HP restored | "+std::string(shopBuffLabel(activeShopBuff))+" | "+formatRamenPassport(districtShopsTastedMask)+")";
+      ambientText=chefMilestoneGreeting(shop->chefLine,quests.hasAchievement(kAchievementFifthBowl),kaedama.tier,wooBoxes.allFound(),weather.raining())+" (+"+std::to_string(shop->healAmount)+" HP party"+(shopXpGranted>0?" | +"+std::to_string(shopXpGranted)+" XP each":"")+" | "+std::string(shopBuffLabel(activeShopBuff))+" | "+formatRamenPassport(districtShopsTastedMask)+")";
       if(!unlockNote.empty()) ambientText+="\n"+unlockNote;
       ambientTextTicks=240;
       world.requireRelease(); return;
@@ -6963,7 +6972,7 @@ struct Session {
     }
    }
   }
-  if(arena.poltriumphDefeated && !meal.fightRewarded) meal.reward(presence);
+  if(arena.poltriumphDefeated && !meal.fightRewarded) { meal.reward(presence); if(!ambientText.empty()) ambientText+="\n+"+std::to_string(kWinTickets)+" Noodle Tickets each."; }
  }
 };
 }
