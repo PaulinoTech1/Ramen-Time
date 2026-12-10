@@ -78,13 +78,19 @@ int main() {
   w.step(idle(),1);
   require(std::abs(w.walkers[0].x-px)<0.001f,"reconnect with no input does not launch the rider");
  }
- // --- Reconnect dodge press is a fresh edge, not a stale latch ---
+ // --- Reconnect dodge: held through disconnect is not a press ---
+ // Depth 5 supersedes the depth 2 pin: a button held across the
+ // disconnect/reconnect never produced a fresh press, so it must
+ // not toggle the ride (joiner rule). Release, then press, toggles.
  {
   DistrictWorld w=ridingEast();
   auto in=idle(); in[0].connected=false; in[0].dodge=true;
   for(int t=0;t<10;t++) w.step(in,1);
   in=idle(); in[0].dodge=true; w.step(in,1);
-  require(!w.scooters[0].riding,"first dodge press after reconnect dismounts");
+  require(w.scooters[0].riding,"dodge held through reconnect does not dismount");
+  w.step(idle(),1);
+  w.step(in,1);
+  require(!w.scooters[0].riding,"fresh dodge press after release dismounts");
  }
  // --- Twelve riders, independent momentum ---
  {

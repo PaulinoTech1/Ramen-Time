@@ -42,7 +42,8 @@ struct Scooter {
  void step(float x,float z) {
   if(!std::isfinite(x)) x=0.f; // non-finite input fails closed (depth pass 4)
   if(!std::isfinite(z)) z=0.f;
-  const float length=std::sqrt(x*x+z*z);
+  capSpeed(riding?kScooterSpeedPerTick:kWalkSpeedPerTick); // corrupt velocity in state fails closed too (depth 5): NaN zeroes, overspeed caps, before it can reach the walker
+  const float length=std::hypot(x,z); // hypot: huge finite input keeps direction instead of overflowing to zero (depth 5)
   if(length>1.f) { x/=length; z/=length; } // diagonal input never exceeds cruising speed (depth pass 3)
   if(!riding) {
    if(x==0.f && z==0.f && coast) { vx*=kScooterBrake; vz*=kScooterBrake; if(std::abs(vx)<0.0005f) vx=0; if(std::abs(vz)<0.0005f) vz=0; if(vx==0.f && vz==0.f) coast=false; return; }
@@ -62,6 +63,7 @@ inline bool validScooter(const Scooter& s) {
  if(s.speed()>kScooterSpeedPerTick*1.05f) return false; // diagonal over-speed is not a reachable state (depth pass 3)
  if(s.riding && !s.owned) return false;
  if(s.riding && s.coast) return false;
+ if(s.coast && (!s.owned || s.speed()==0.f)) return false; // coast is a dismount remnant: owned and moving (depth 5)
  if(!s.riding && s.speed()>kWalkSpeedPerTick*1.5f) return false;
  return true;
 }

@@ -1094,6 +1094,7 @@ struct Session {
   // Guidance depth 4: suite mode names its own next step in the
   // guide goal; a campaign scooter pointer under it contradicts it.
   if(suite.active) return "";
+  if(world.inTechnocopia()) return ""; // scooters stay outside; a corrupt indoor riding state gets no pointer (depth 5)
   int rider=-1;
   for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0 && world.scooters[i].riding) { rider=static_cast<int>(i); break; }
   if(rider<0) return "";
@@ -1109,6 +1110,7 @@ struct Session {
    if(wayfindingWaypoint(wx,wz)) {
     const float dx=wx-world.walkers[static_cast<std::size_t>(rider)].x;
     const float dz=wz-world.walkers[static_cast<std::size_t>(rider)].z;
+    if(!std::isfinite(dx) || !std::isfinite(dz)) return ""; // no direction or "here" claim from a corrupt position (depth 5)
     if(std::hypot(dx,dz)>2.f) {
      static constexpr const char* kWords[8]={"EAST","NORTH-EAST","NORTH","NORTH-WEST","WEST","SOUTH-WEST","SOUTH","SOUTH-EAST"};
      static constexpr const char* kArrows[8]={">","^>","^","<^","<","<v","v","v>"};
@@ -7805,6 +7807,7 @@ struct Session {
      const auto areaBefore=world.area;
      world.step(in,presence,profiler,stayInAreaReason().empty());
      if(world.mountRefusedIndoors) { ambientText="Scooters stay outside. Dodge mounts your scooter outdoors only."; ambientTextTicks=240; }
+     else if(world.mountRefusedUnowned) { ambientText="You have no scooter to mount."; ambientTextTicks=240; }
      if(companions.mask!=0u) companions.stepExplorationFormation(world,presence);
      if(world.area!=areaBefore) showArrivalBanner(presence);
      if(world.crossedGate) progress.changed();

@@ -663,6 +663,7 @@ struct DistrictWorld {
  // Session can explain the refusal instead of Dodge doing nothing.
  // Transient, never saved, same pattern as crossedGate.
  bool mountRefusedIndoors{};
+ bool mountRefusedUnowned{}; // depth 5: outdoor unowned refusal, same lifecycle
  // Feel Alive A5: transient tether-clamp observation for the guide.
  // Set when clampToTether holds a mover at the party edge (240 ticks
  // of notice), never saved: the RTWORLD record is unchanged.
@@ -1373,10 +1374,10 @@ struct DistrictWorld {
  }
  bool takeElevator(unsigned presence,Profiler* profiler=nullptr) {
   if(!exploring || presence==0) return false;
+  if(area!=AreaId::TechnocopiaLobby && area!=AreaId::TechnocopiaResearch) return false; // refusal mutates nothing: parking ran before this check and dismounted outdoor riders (depth 5)
   dismountAll(); // no scooters in the elevator or on the research floor.
   if(area==AreaId::TechnocopiaLobby) area=AreaId::TechnocopiaResearch;
-  else if(area==AreaId::TechnocopiaResearch) area=AreaId::TechnocopiaLobby;
-  else return false;
+  else area=AreaId::TechnocopiaLobby;
   bumpVisit();
   walkers=elevatorFormation();
   gateCooldown=30; requireRelease(); resetTetherParticipation(); refresh(presence,profiler); return true;
@@ -1409,7 +1410,7 @@ struct DistrictWorld {
  void step(const std::array<Input,12>& in,unsigned presence,Profiler* profiler=nullptr,bool allowStreetTravel=true) {
   if(!exploring) return;
   crossedGate=false;
-  mountRefusedIndoors=false;
+  mountRefusedIndoors=false; mountRefusedUnowned=false;
   gateCooldown=std::max(0,gateCooldown-1);
   if(tetherClampTicks>0) --tetherClampTicks;
   bool travelled=false;
@@ -1427,7 +1428,7 @@ struct DistrictWorld {
     // frozen and launch on the reconnect tick with no input. Riding
     // itself is kept, so the scooter is never lost; the dodge latch
     // re-arms so the first press after reconnect is a fresh edge.
-    scooters[i].vx=0; scooters[i].vz=0; scooters[i].coast=false; scooterHeld[i]=false;
+    scooters[i].vx=0; scooters[i].vz=0; scooters[i].coast=false; scooterHeld[i]=true; // depth 5: a slot joining/reconnecting already holding Dodge must release first, like every joiner edge; a fresh press after release still toggles
     walkCycles[i].step(0.f,0.f,!scooters[i].riding,kWalkSpeedPerTick); continue;
    }
    // Scooter mount/dismount on the dodge button (free in exploration).
@@ -1435,7 +1436,7 @@ struct DistrictWorld {
    const bool scooterDown=in[i].dodge, scooterEdge=scooterDown && !scooterHeld[i]; scooterHeld[i]=scooterDown;
    if(scooterEdge) {
     if(scooters[i].riding) scooters[i].dismount();
-    else if(!scooters[i].mount(!inTechnocopia())) mountRefusedIndoors=inTechnocopia(); // an unowned refusal outdoors must not claim scooters stay outside (depth pass 4)
+    else if(!scooters[i].mount(!inTechnocopia())) { mountRefusedIndoors=inTechnocopia(); mountRefusedUnowned=!inTechnocopia() && !scooters[i].owned; } // refusal explains itself: indoors vs unowned, never silent, never the wrong reason (depth 4/5)
    }
    float x=Arena::safe(in[i].x),z=Arena::safe(in[i].z); const float length=std::sqrt(x*x+z*z); if(length>1) { x/=length; z/=length; }
    // Walking is direct; the scooter accelerates and coasts (momentum).
