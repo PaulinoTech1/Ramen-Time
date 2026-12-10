@@ -350,9 +350,9 @@ int main() {
   // E: the None phase names the counter) and the first-time hints; with
   // both hints cleared the guide is the opening line plus the clock
   // line plus the default world text.
-  require(market=="Next: Order at the counter. Press Confirm to continue.\n"+snr.hintLines()+"\n"+clockText(snr.clock)+"\n"+worldText(snr.world,1),"a fresh session's guide is the opening line plus the hints plus the clock line plus the default world text");
+  require(market=="Next: Order at the counter.\nPress Confirm (X) to continue.\n"+snr.hintLines()+"\n"+clockText(snr.clock)+"\n"+worldText(snr.world,1),"a fresh session's guide is the opening line plus the hints plus the clock line plus the default world text");
   snr.scooterMountedThisSession=true; snr.mapOpenedThisSession=true;
-  require(snr.explorationGuideText(1)=="Next: Order at the counter. Press Confirm to continue.\n"+clockText(snr.clock)+"\n"+worldText(snr.world,1),"with both hints cleared the guide is the opening line plus the clock line plus the default world text");
+  require(snr.explorationGuideText(1)=="Next: Order at the counter.\nPress Confirm (X) to continue.\n"+clockText(snr.clock)+"\n"+worldText(snr.world,1),"with both hints cleared the guide is the opening line plus the clock line plus the default world text");
   require(market.find("WALKING | Worcester Public Ramen Market")!=std::string::npos,"the guide names the area");
   require(market.find("East gate (right, cyan): ???.")!=std::string::npos,"D7-4: the guide names ??? for the unvisited east gate destination");
   require(market.find("press Confirm twice to order")==std::string::npos,"a fresh guide names no undiscovered boss challenge (C2)");
@@ -789,11 +789,11 @@ int main() {
    HEAP_SESSION(f); f.world.enter(1);
    // Batch E: the None phase names the current opening step (the
    // default session is mid-dialogue), and plots the Market.
-   require(f.explorationGoal()=="Next: Order at the counter. Press Confirm to continue.","a fresh game names the opening step: order at the counter");
+   require(f.explorationGoal()=="Next: Order at the counter. Press Confirm (X) to continue.","a fresh game names the opening step: order at the counter");
    require(f.objectiveArea()==AreaId::Market && f.mapDestinationEffective()==AreaId::Market,"a fresh game plots the Market as the default destination");
    // Day 3 G9/G10: with the opening line heading the guide, the hints
    // and the clock follow it, then the world text.
-   require(f.explorationGuideText(1)=="Next: Order at the counter. Press Confirm to continue.\n"+f.hintLines()+"\n"+clockText(f.clock)+"\n"+worldText(f.world,1),"the fresh guide is the opening line plus the hints plus the clock line plus the world text");
+   require(f.explorationGuideText(1)=="Next: Order at the counter.\nPress Confirm (X) to continue.\n"+f.hintLines()+"\n"+clockText(f.clock)+"\n"+worldText(f.world,1),"the fresh guide is the opening line plus the hints plus the clock line plus the world text");
    // Victory, no seals: the first seal is the Kettle Warden, east of the Market.
    HEAP_SESSION(v); v.world.enter(1); v.progress.openingVictory=true;
    v.bossProgress.bosses[static_cast<std::size_t>(BossId::KettleWarden)].discovered=true; // C2: the objective names the Warden only once discovered
@@ -802,11 +802,12 @@ int main() {
    require(first.find("Take the east gate")!=std::string::npos,"the objective points east from the Market to the Canal");
    require(v.objectiveArea()==AreaId::Canal && v.mapDestinationEffective()==AreaId::Canal,"the objective area is the Canal and the map plots it by default");
    const auto vguide=v.explorationGuideText(1);
-   require(vguide.find(first)==0,"the objective is the first line of the in-world guide");
+   // Guide head is sentence-per-line: the objective sentences lead.
+   require(vguide.rfind("Next: The Kettle Warden holds a seal in Canal District.\nSeals 0/14.\n",0)==0,"the objective sentences are the first lines of the in-world guide");
    require(vguide.find("WALKING | Worcester Public Ramen Market")!=std::string::npos,"the guide keeps its area detail below the objective");
    // Standing in the target area names the fight, not a gate.
    v.world.area=AreaId::Canal; v.world.refresh(1);
-   require(v.explorationGoal().find("The Kettle Warden holds a seal at the pressure house, here in the Canal District. Seals 0/14. Walk to the pressure house, step inside Harding Street Pressure Kettle, and press Confirm twice to order the Canal Miso-Tonkotsu.")!=std::string::npos,"the objective names the venue and the walk when the player stands in its area");
+   require(v.explorationGoal().find("The Kettle Warden holds a seal at the pressure house, here in the Canal District. Seals 0/14. Walk to the pressure house, step inside Harding Street Pressure Kettle, and press Confirm (X) twice to order the Canal Miso-Tonkotsu.")!=std::string::npos,"the objective names the venue and the walk when the player stands in its area");
    // Out of order: defeating the last seal first does not move the objective.
    HEAP_SESSION(o); o.world.enter(1); o.progress.openingVictory=true;
    o.bossProgress.bosses[static_cast<std::size_t>(BossId::KettleWarden)].discovered=true; // C2
@@ -993,6 +994,25 @@ int main() {
   idleW.walkers[0]={0.f,0.f}; idleW.walkers[1]={0.f,0.f};
   idleW.step(east,3);
   require(idleW.walkers[0].x==0.f && idleW.walkers[1].x==0.f,"separation: a non-exploring step never separates");
+ }
+ // Deferred counter branch: a collapsed debate (or restaurant/
+ // competition/late-night deferral) is not re-offered until the next
+ // visit, and visits advance only at the counter, so exploration must
+ // not refuse on it or the party soft-locks at the counter.
+ for(int quest:{6,15,23,13}) {
+  HEAP_SESSION(s); s.opening=MarketOpening::afterOrder(); s.progress.result=RunResult::Victory;
+  s.story.visits=30; s.quests.stages[static_cast<std::size_t>(quest)]=2; s.meal.counterOpen=true;
+  if(quest==6) s.storyQuests.debate.closedAt=30;
+  if(quest==15) s.storyQuests.restaurant.deferredAt=30;
+  if(quest==23) s.storyQuests.competition.deferredAt=30;
+  if(quest==13) s.storyQuests.lateNight.deferredAt=30;
+  require(s.exploreRefusalReason().empty(),"deferred counter branch does not refuse exploration");
+  require(s.beginExploration(1),"deferred counter branch lets the party walk again");
+ }
+ { // Control: an undeferred pending branch still waits.
+  HEAP_SESSION(s); s.opening=MarketOpening::afterOrder(); s.progress.result=RunResult::Victory;
+  s.story.visits=30; s.quests.stages[6]=2; s.meal.counterOpen=true;
+  require(!s.beginExploration(1),"undeferred pending branch still blocks exploration");
  }
  std::cout<<"world checks="<<checks<<" PASS; areas=10, detail slots=2, high props=8, mid props=2; no hardware/FPS measurement\n";
 }

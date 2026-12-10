@@ -165,7 +165,7 @@ int main() {
  {
   HEAP_SESSION(s); s.opening=MarketOpening::newGame();
   require(s.objectiveState().phase==Session::ObjectivePhase::None,"none: fresh game phase is None");
-  require(s.explorationGoal()=="Next: Finish the arrival story, then go inside and find the counter.","none: arrival line names the step");
+  require(s.explorationGoal()=="Next: Press Confirm (X) to finish the arrival story, then go inside and find the counter.","none: arrival line names the step");
   require(s.objectiveArea()==AreaId::Market,"none: objective area is the Market");
   require(s.mapDestinationEffective()==AreaId::Market,"none: map plots the Market by default");
   s.map.destination=AreaId::Canal;
@@ -176,11 +176,11 @@ int main() {
   // undecided; it ends only when answered or the fight starts.
   turnArrivalPage(s);
   require(s.opening.arrivalPage==1,"none: first page turn lands on page 1");
-  require(s.explorationGoal()=="Next: Finish the arrival story, then go inside and find the counter.","none: arrival line holds on page 1");
+  require(s.explorationGoal()=="Next: Press Confirm (X) to finish the arrival story, then go inside and find the counter.","none: arrival line holds on page 1");
   require(s.tutorialOfferDue(),"H-FH-1: the tutorial offer is re-offered on page 1");
   turnArrivalPage(s);
   require(s.opening.arrivalPage==2,"none: second page turn lands on page 2");
-  require(s.explorationGoal()=="Next: Finish the arrival story, then go inside and find the counter.","none: arrival line holds on page 2");
+  require(s.explorationGoal()=="Next: Press Confirm (X) to finish the arrival story, then go inside and find the counter.","none: arrival line holds on page 2");
   require(s.tutorialOfferDue(),"H-FH-1: the tutorial offer is re-offered on page 2");
   turnArrivalPage(s);
   require(s.opening.arrivalPage==kArrivalPages && !s.opening.arrivalActive(),"none: third page turn ends the arrival");
@@ -192,20 +192,20 @@ int main() {
   auto walk=idle(); walk[0].z=-1.0f;
   int ticks=0; for(;ticks<400 && s.opening.stage==OpeningStage::OutsideMarket;ticks++) s.step(walk,1);
   require(s.opening.stage==OpeningStage::InsideMarket,"none: the driven walk reaches the Market interior");
-  require(s.explorationGoal()=="Next: Walk to the ramen counter at the far end and press Confirm to order.","none: inside line names the counter");
+  require(s.explorationGoal()=="Next: Walk to the ramen counter at the far end and press Confirm (X) to order.","none: inside line names the counter");
   auto north=idle(); north[0].z=-1.0f;
   ticks=0; for(;ticks<300 && !s.opening.nearCounter(0);ticks++) s.step(north,1);
   require(s.opening.nearCounter(0),"none: the driven walk reaches the counter");
   pressConfirm(s);
   require(s.opening.stage==OpeningStage::Dialogue,"none: Confirm at the counter opens the order");
-  require(s.explorationGoal()=="Next: Order at the counter. Press Confirm to continue.","none: order line names the order");
+  require(s.explorationGoal()=="Next: Order at the counter. Press Confirm (X) to continue.","none: order line names the order");
   // Drive the order: nine lines, one Confirm edge each with the min-tick gap.
   for(int line=0;line<kOpeningLineCount;line++) {
    for(int i=0;i<25;i++) s.step(idle(),1);
    pressConfirm(s);
   }
   require(s.opening.stage==OpeningStage::Entrance,"none: the driven order reaches the entrance");
-  require(s.explorationGoal()=="Next: Watch for the prompt, then fight.","none: entrance line names the prompt and the fight");
+  require(s.explorationGoal()=="Next: Square picks up eggs, R1 throws, Circle dodges, hold R2 to charge, L1 guards. Then fight.","none: entrance line names the prompt and the fight");
   ticks=0; for(;ticks<2000 && !s.opening.fightReady();ticks++) s.step(idle(),1);
   require(s.opening.fightReady(),"none: the driven entrance reaches the fight");
   require(s.explorationGoal()=="Next: Fight.","none: fight line names the fight");
@@ -214,15 +214,15 @@ int main() {
  // --- None phase: constructed stages, including the default session shape. ---
  {
   HEAP_SESSION(d); // Default session: Dialogue stage, line 0 (the M0 freeze shape).
-  require(d.explorationGoal()=="Next: Order at the counter. Press Confirm to continue.","none: default session reads as mid-order");
+  require(d.explorationGoal()=="Next: Order at the counter. Press Confirm (X) to continue.","none: default session reads as mid-order");
   HEAP_SESSION(e); e.opening.stage=OpeningStage::Entrance; e.opening.entranceTicks=100;
-  require(e.explorationGoal()=="Next: Watch for the prompt, then fight.","none: mid-entrance reads the entrance line");
+  require(e.explorationGoal()=="Next: Square picks up eggs, R1 throws, Circle dodges, hold R2 to charge, L1 guards. Then fight.","none: mid-entrance reads the entrance line");
   HEAP_SESSION(f); f.opening=MarketOpening::afterOrder();
   require(f.explorationGoal()=="Next: Fight.","none: legacy fight checkpoint reads the fight line");
  }
  // --- None phase: no boss name, no undiscovered place, no em dash, no Geno mention. ---
  {
-  const char* lines[]={"Next: Finish the arrival story, then go inside and find the counter.","Next: Walk through the lit center doorway into the Market.","Next: Walk to the ramen counter at the far end and press Confirm to order.","Next: Order at the counter. Press Confirm to continue.","Next: Watch for the prompt, then fight.","Next: Fight."};
+  const char* lines[]={"Next: Press Confirm (X) to finish the arrival story, then go inside and find the counter.","Next: Walk through the lit center doorway into the Market.","Next: Walk to the ramen counter at the far end and press Confirm (X) to order.","Next: Order at the counter. Press Confirm (X) to continue.","Next: Square picks up eggs, R1 throws, Circle dodges, hold R2 to charge, L1 guards. Then fight.","Next: Fight."};
   for(const char* line:lines) {
    for(int b=0;b<static_cast<int>(BossId::Count);b++) require(lacks(line,bossShortName(static_cast<BossId>(b))),"none: no boss name in the opening lines");
    require(lacks(line,"???"),"none: no suppressed place marker in the opening lines");
@@ -255,7 +255,7 @@ int main() {
   HEAP_SESSION(o); o.opening.stage=OpeningStage::Dialogue; o.opening.line=2; o.opening.selection=0; o.opening.ajitama=0;
   const auto oRec=saveOpeningState(o.opening);
   HEAP_SESSION(o2); require(loadOpeningState(oRec,o2.opening),"continue: mid-order opening restores");
-  require(o2.explorationGoal()=="Next: Order at the counter. Press Confirm to continue.","continue: mid-order restore keeps the order line");
+  require(o2.explorationGoal()=="Next: Order at the counter. Left stick up/down to choose, press Confirm (X) to answer.","continue: mid-order restore keeps the order line");
  }
  // --- None phase: the line ignores transient and presence state. ---
  {

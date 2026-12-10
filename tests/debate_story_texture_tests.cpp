@@ -32,8 +32,8 @@ static DebateOutcome argue(int position,int support,Debate& d) {
 }
 int main() {
  // --- Ajitama lore: coverage and diversity on main ---
- // 20 speakers over the 10 areas main covers (Shrewsbury Street and
- // Elm Park speakers ride PR #61, unmerged at audit time).
+ // 24 speakers over all 12 areas (Shrewsbury Street and Elm Park
+ // speakers landed with the in-world pass).
  require(validAjitamaLore(),"ajitama lore table is structurally valid");
  int perOpinion[4]={}; int perName[5]={};
  std::set<std::string> codas;
@@ -44,11 +44,11 @@ int main() {
   require(codas.insert(e.late).second,"every late coda is distinct");
   require(std::string(e.mid)!=e.late,"mid and late codas differ per speaker");
  }
- for(int o=0;o<4;o++) require(perOpinion[o]==5,"five speakers per opinion");
- require(perName[static_cast<int>(AjitamaEventName::ShellShock)]==13,"Shell Shock is the majority name");
+ for(int o=0;o<4;o++) require(perOpinion[o]==6,"six speakers per opinion");
+ require(perName[static_cast<int>(AjitamaEventName::ShellShock)]==16,"Shell Shock is the majority name");
  require(perName[static_cast<int>(AjitamaEventName::HumanitysLastBowl)]==1,"the nihilist name stays rare");
  // No covered area argues with one voice: its two speakers differ.
- for(int a=0;a<10;a++) {
+ for(int a=0;a<12;a++) {
   int seen=-1; int count=0;
   for(const auto& e:kAjitamaLore) if(static_cast<int>(e.area)==a) {
    count++;
