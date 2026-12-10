@@ -137,9 +137,9 @@ int main() {
  // Direction pins (the M0 matrix pins all eight; these two anchor
  // the guarded and plain forms beside the re-pointed guidance).
  { auto h=std::make_unique<Session>(); h->world.area=AreaId::Canal;
-   require(h->firstGateDirection(AreaId::KelleySquare)=="A boss guards the east gate here in Canal Ramen District. Defeat it first, then take the east gate. A boss waits just inside. Press Square to return to the Market if you need to leave","m4: guarded direction carries the arrival warning"); }
+   require(h->firstGateDirection(AreaId::KelleySquare)=="A boss guards the east gate here in Canal Ramen District. Defeat it first, then take the east gate. A boss waits just inside; the house challenge is optional, no seal hangs on it. Press Square to return to the Market if you need to leave","m4: guarded direction carries the arrival warning"); }
  { auto h=std::make_unique<Session>(); h->world.area=AreaId::Canal; defeatRecord(*h,BossId::KettleWarden);
-   require(h->firstGateDirection(AreaId::KelleySquare)=="Take the east gate. A boss waits just inside. Press Square to return to the Market if you need to leave","m4: plain direction carries the arrival warning"); }
+   require(h->firstGateDirection(AreaId::KelleySquare)=="Take the east gate. A boss waits just inside; the house challenge is optional, no seal hangs on it. Press Square to return to the Market if you need to leave","m4: plain direction carries the arrival warning"); }
  // Map: the M0 literal for a fresh world, unchanged by Change 1.
  { DistrictWorld w; BossProgress p;
    require(mapText(w,p)=="WORLD MAP (no fast travel; walk or scooter)\nSeals: 0/14. Defeat the seal holders to open the final Golden Chicken rematch.\nLegend: > you are here. (destination) mark. [ACTIVE] pick.\nBosses: (seal) counts to 14; (optional) no seal; (rematch) final.\nSchematic: cube you; frame destination; spike challenge; slab beaten; post site.\nOwner D-pad left/right: pick visited destination. Owner Map/Dodge: close.\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n> Worcester Public Ramen Market\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n","m4: fresh map unchanged");

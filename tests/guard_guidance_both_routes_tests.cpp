@@ -70,7 +70,8 @@ int main() {
  // --- B10: both routes, exact wording, C2 over both guards ---
  {
   HEAP_SESSION(s); b10Board(s);
-  const std::string warn=". A boss waits just inside. Press Square to return to the Market if you need to leave";
+  // Pigs depth 2: the arrival guard here is the Chashu Emperor (pig).
+  const std::string warn=". A boss waits just inside; the house challenge is optional, no seal hangs on it. Press Square to return to the Market if you need to leave";
   const std::string longWay=". Or take the long way: Canal Ramen District -> Norwich Street -> Worcester Common -> Kelley Square.";
   require(s.firstGateDirection(AreaId::KelleySquare)=="A boss guards the east gate here in Canal Ramen District. Defeat it first, then take the east gate"+warn+longWay+" A boss guards the south gate in Worcester Common","B10: undiscovered guards stay generic on both routes");
   require(!has(s.firstGateDirection(AreaId::KelleySquare),"Kettle") && !has(s.firstGateDirection(AreaId::KelleySquare),"Chalk Comb"),"B10: no undiscovered guard is named anywhere");
@@ -93,7 +94,7 @@ int main() {
   HEAP_SESSION(s);
   s.world.area=AreaId::Canal; // visited stays {Market} only
   s.progress.openingVictory=true;
-  require(s.firstGateDirection(AreaId::KelleySquare)=="A boss guards the east gate here in Canal Ramen District. Defeat it first, then take the east gate. A boss waits just inside. Press Square to return to the Market if you need to leave","B10 silence: the long way runs through unvisited ground, so no clause and no only-way claim");
+  require(s.firstGateDirection(AreaId::KelleySquare)=="A boss guards the east gate here in Canal Ramen District. Defeat it first, then take the east gate. A boss waits just inside; the house challenge is optional, no seal hangs on it. Press Square to return to the Market if you need to leave","B10 silence: the long way runs through unvisited ground, so no clause and no only-way claim");
   require(!has(s.firstGateDirection(AreaId::KelleySquare),"long way") && !has(s.firstGateDirection(AreaId::KelleySquare),"no other way"),"B10 silence: neither the route nor the denial appears");
  }
  // --- Only-way claims: B10 says "There is no other way in" only when
