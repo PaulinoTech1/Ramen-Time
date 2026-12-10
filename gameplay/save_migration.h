@@ -371,6 +371,10 @@ enum class ConfirmResult { Ok, NothingConfirmed, Invalid };
 // template baseline (no fabricated credits or achievements).
 inline ConfirmResult confirmMigration(const MigrationProposal& proposal,const std::array<SlotConfirmation,12>& confirmations,const CharacterRoster& roster,MigrationCommit& out) {
  const int slotCount=proposal.legacy.slotCount;
+ // parseLegacyTexts only ever produces 4 (v1) or 12 (v2); a corrupt
+ // hand-built proposal must not index past the confirmation/level
+ // arrays. Refusal mutates nothing.
+ if(slotCount!=4 && slotCount!=12) return ConfirmResult::Invalid;
  int confirmedCount=0;
  for(int i=0;i<slotCount;i++) if(confirmations[static_cast<std::size_t>(i)].confirmed) ++confirmedCount;
  if(confirmedCount==0) return ConfirmResult::NothingConfirmed;
