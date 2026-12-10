@@ -532,6 +532,10 @@ inline std::vector<MapCrossLink> mapCrossStreetLinks(unsigned visited) {
 // unvisited areas never print, because the area loop skips unvisited
 // areas before reaching them.
 inline std::string mapText(const DistrictWorld& world,const BossProgress& progress,AreaId destination=AreaId::Count,const HistoricalMap* hist=nullptr,const std::vector<MapQuestMarker>* questMarkers=nullptr,int kaedamaTier=0,const char* kaedamaTitle=nullptr,bool susanoGateAvailable=false) {
+ // Guidance depth 5: a corrupt destination is no destination; the
+ // route section indexed the area table and shifted the visited
+ // mask with it.
+ if(static_cast<int>(destination)<0 || static_cast<int>(destination)>=kWorldAreas) destination=AreaId::Count;
  std::string out; out.reserve(1024); out="WORLD MAP (no fast travel; walk or scooter)\n";
  // A Kaedama cycle names itself in the header: seals and boss lines
  // reset with the cycle while discovery carries over, so without the
