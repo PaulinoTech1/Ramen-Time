@@ -179,7 +179,10 @@ struct Cooking {
   oilOptions.push_back(-1);
   for(int i=3;i<8;i++) if(owns(i)) oilOptions.push_back(i);
   toppingOptions.push_back(-1);
-  for(int i=8;i<15;i++) if(owns(i)) toppingOptions.push_back(i);
+  // Category scan, not a fixed range: the Emperor Chashu (index 28) is a
+  // Topping and a culinary trophy, so owning it must offer it here.
+  for(int i=0;i<static_cast<int>(kIngredients.size());i++)
+   if(kIngredients[static_cast<std::size_t>(i)].category==IngredientCategory::Topping && owns(i)) toppingOptions.push_back(i);
   // The starting loadout owns Shoyu Tare and Nori, so the tare and topping
   // lists are never empty; the pantry stocks every noodle. The broth list
   // always holds at least the house Chintan. Guard anyway: a modal with an
@@ -370,12 +373,25 @@ inline std::string cookingText(const Cooking& c,unsigned presence) {
    ?"STAGE 1 OF 5: BROTH | Up/Down: choose | Confirm: next | Circle: leave\nPick the broth foundation. Your owned broths are listed"
    :"STAGE 1 OF 5: BROTH | Up/Down: choose | Confirm: next | Circle: leave\nPick the broth foundation. The party's owned broths are listed";
   text+=c.houseLesson?" (the cook offers a house Chintan lesson for your first bowl; finishing with it teaches you Chintan).":".";
-  text+="\n"+listLine(c.brothOptions,c.cursor)+"\n";
+  // Milestone stated before commitment: the first finished bowl with a
+  // broth foundation pays 25 XP to each present player, once per broth.
+  text+="\n";
+  for(std::size_t i=0;i<c.brothOptions.size();i++) {
+   const int idx=c.brothOptions[i];
+   const auto& d=kIngredients[static_cast<std::size_t>(idx)];
+   text+=(static_cast<int>(i)==c.cursor?"> ":"  ")+std::string(d.name)+" | "+d.effect;
+   const int bit=cookingBrothBit(d.id);
+   if(bit>=0 && (c.firstCookedMask&(1<<bit))==0) text+=" | first bowl +25 XP";
+   text+="\n";
+  }
  } else if(c.stage==CookingStage::Noodles) {
   text+="STAGE 2 OF 5: NOODLES | Up/Down: noodle | Left/Right: target texture | Confirm: next | Circle: leave\nThe pantry stocks every noodle. Pick one, then pick how you want it cooked.\nTarget texture: "+std::string(cookingTextureName(c.textureTarget))+"\n";
   std::string noodles;
   static constexpr const char* names[4]={"Thin Alkaline Noodles","Thick Wavy Noodles","High-Hydration Noodles","Firm Low-Hydration Noodles"};
-  for(int i=0;i<4;i++) { noodles+=(i==c.cursor%4?"> ":"  ")+std::string(names[i]); if(i<3) noodles+="\n"; }
+  static constexpr const char* ids[4]={"thin_alkaline_noodles","thick_wavy_noodles","high_hydration_noodles","firm_low_hydration_noodles"};
+  // Ideal texture stated per noodle: Texture is judged against it, so
+  // the target choice is informed, not a guess.
+  for(int i=0;i<4;i++) { noodles+=(i==c.cursor%4?"> ":"  ")+std::string(names[i])+" | cooks best "+cookingTextureName(cookingNoodleIdeal(ids[i])); if(i<3) noodles+="\n"; }
   text+=noodles+"\n";
   if(c.notice==2) text+="The last pot scorched past saving. The cook shakes her head, tips it out, and hands you fresh noodles. Try again.\n";
  } else if(c.stage==CookingStage::Heat) {
@@ -388,6 +404,17 @@ inline std::string cookingText(const Cooking& c,unsigned presence) {
   text+="Keep the broth in the band while the noodles cook. Doneness rises only in the band; above the band the pot scorches (it recovers if you cool it down).\n";
  } else if(c.stage==CookingStage::Tare) {
   text+="STAGE 4 OF 5: TARE AND SEASONING | Up/Down: tare | Left/Right: aromatic oil | Confirm: next | Circle: leave\nPick the tare. Left/Right picks an oil from your pantry, or none.\n";
+  // Pairing stated before commitment: Balance is judged on the broth
+  // and tare pairing, and the cook says which pairings she favors.
+  if(c.chosenBroth>=0 && c.chosenBroth<static_cast<int>(kIngredients.size())) {
+   const auto& brothDef=kIngredients[static_cast<std::size_t>(c.chosenBroth)];
+   std::string favored;
+   for(int tareIdx:{1,0,2}) {
+    const auto& tareDef=kIngredients[static_cast<std::size_t>(tareIdx)];
+    if(cookingHarmonious(brothDef.id,tareDef.id)) { if(!favored.empty()) favored+=" or "; favored+=tareDef.name; }
+   }
+   if(!favored.empty()) text+="The cook: "+std::string(brothDef.name)+" pairs best with "+favored+". Any tare still cooks; the pairing is judged on Balance.\n";
+  }
   text+=listLine(c.tareOptions,c.cursor)+"\nOil: ";
   const int oil=c.selectedOil();
   if(oil<0) text+="none";
@@ -395,7 +422,7 @@ inline std::string cookingText(const Cooking& c,unsigned presence) {
   text+="\n";
   if(c.notice==1) text+="Noodles ready. The cook nods at the pot.\n";
  } else if(c.stage==CookingStage::Assembly) {
-  text+="STAGE 5 OF 5: ASSEMBLY | Up/Down: topping | Confirm: finish the bowl | Circle: leave\nPick a topping, or none, then finish. The bowl is judged on what you actually chose and how you cooked it.\n";
+  text+="STAGE 5 OF 5: ASSEMBLY | Up/Down: topping | Confirm: finish the bowl | Circle: leave\nPick a topping, or none, then finish. The bowl is judged on what you actually chose.\nComposition rises with an oil and a topping together; none is a plainer bowl, not a failed one.\n";
   text+=listLine(c.toppingOptions,c.cursor,"No topping")+"\n";
  } else {
   const auto& e=c.evaluation;

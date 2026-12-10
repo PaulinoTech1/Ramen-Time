@@ -7,7 +7,7 @@
 #pragma once
 #include <array>
 #include <cmath>
-#include <queue>
+#include <algorithm>
 #include <string>
 #include <vector>
 #include "boss_progress.h"
@@ -19,6 +19,12 @@ namespace ramen {
 // map and owns it; only the owner's Map press (or Dodge) closes it.
 // Other players' Map presses are ignored while it is open.
 struct MapState { bool open{}; int owner{-1}; AreaId destination{AreaId::Count}; };
+// The map order: the outdoor chain west to east, then the Technocopia
+// interiors. One home for the text map rows and destination cycling,
+// so cycling steps through districts in the order the map shows them
+// (numeric AreaId order jumps Market -> Canal -> Kelley -> Common ->
+// Portland -> lobby, which reads as random against the schematic).
+inline constexpr std::array<AreaId,12> kMapOrder{{AreaId::ElmPark,AreaId::NorwichStreet,AreaId::WorcesterCommon,AreaId::PortlandStreet,AreaId::Market,AreaId::Canal,AreaId::KelleySquare,AreaId::SouthbridgeStreet,AreaId::QuinsigamondLake,AreaId::ShrewsburyStreet,AreaId::TechnocopiaLobby,AreaId::TechnocopiaResearch}};
 // A map destination index from Java: 0..9 are the ten areas, 10 is
 // AreaId::Count (clear the destination). The JNI used to accept only
 // 0..9, so "clear" (9) set the destination to Quinsigamond Lake after
@@ -38,17 +44,19 @@ inline bool toggleMap(MapState& m,int player) {
  if(m.open) return closeMap(m,player);
  return openMap(m,player);
 }
-// Cycle through visited districts only. Input from another player cannot
-// change the owner's manual destination.
+// Cycle through visited districts only, in map order. Input from
+// another player cannot change the owner's manual destination.
 inline bool cycleMapDestination(MapState& map,int player,AreaId start,unsigned visited,int direction) {
  if(!map.open || map.owner!=player || (direction!=1 && direction!=-1)) return false;
- constexpr int count=static_cast<int>(AreaId::Count);
- int index=static_cast<int>(start);
- if(index<0 || index>=count) index=direction>0?count-1:0;
+ constexpr int count=static_cast<int>(kMapOrder.size());
+ int index=-1;
+ for(int i=0;i<count;i++) if(kMapOrder[static_cast<std::size_t>(i)]==start) index=i;
+ if(index<0) index=direction>0?count-1:0;
  for(int step=0;step<count;++step) {
   index=(index+direction+count)%count;
-  if((visited&(1u<<static_cast<unsigned>(index)))==0) continue;
-  map.destination=static_cast<AreaId>(index);
+  const AreaId next=kMapOrder[static_cast<std::size_t>(index)];
+  if((visited&(1u<<static_cast<unsigned>(next)))==0) continue;
+  map.destination=next;
   return true;
  }
  return false;
@@ -115,9 +123,10 @@ inline MapRoute mapRoute(AreaId from,AreaId to,unsigned knownAreas=(1u<<static_c
  if(from==to) { route.path.push_back(from); return route; }
  std::array<int,kWorldAreas> prev{}; prev.fill(-1);
  std::array<float,kWorldAreas> dist{}; dist.fill(0);
- std::queue<AreaId> q; q.push(from); prev[static_cast<std::size_t>(from)]=static_cast<int>(from);
- while(!q.empty()) {
-  const auto cur=q.front(); q.pop();
+ std::array<AreaId,kWorldAreas> q{}; std::size_t qHead=0,qTail=0;
+ q[qTail++]=from; prev[static_cast<std::size_t>(from)]=static_cast<int>(from);
+ while(qHead<qTail) {
+  const auto cur=q[qHead++];
   for(int i=0;i<kWorldAreas;i++) {
    const auto next=static_cast<AreaId>(i);
    if((knownAreas&(1u<<static_cast<unsigned>(i)))==0) continue;
@@ -125,14 +134,16 @@ inline MapRoute mapRoute(AreaId from,AreaId to,unsigned knownAreas=(1u<<static_c
    float d=0; if(!mapEdge(cur,next,d)) continue;
    prev[static_cast<std::size_t>(next)]=static_cast<int>(cur);
    dist[static_cast<std::size_t>(next)]=dist[static_cast<std::size_t>(cur)]+d;
-   q.push(next);
+   q[qTail++]=next;
   }
  }
  if(prev[static_cast<std::size_t>(to)]<0) return route; // unreachable
+ route.path.reserve(kWorldAreas);
  for(AreaId cur=to;;cur=static_cast<AreaId>(prev[static_cast<std::size_t>(cur)])) {
-  route.path.insert(route.path.begin(),cur);
+  route.path.push_back(cur);
   if(cur==from) break;
  }
+ std::reverse(route.path.begin(),route.path.end());
  route.distance=dist[static_cast<std::size_t>(to)];
  route.walkSeconds=route.distance/(kWalkSpeedPerTick*60.f);
  route.scooterSeconds=route.distance/(kScooterSpeedPerTick*60.f);
@@ -373,9 +384,12 @@ inline ObjectiveRoute objectiveRoute(AreaId from,AreaId to,const BossProgress& p
   if(from==to) { route.path.push_back(from); return true; }
   std::array<int,kWorldAreas> prev{}; prev.fill(-1);
   std::array<float,kWorldAreas> dist{}; dist.fill(0);
-  std::queue<AreaId> q; q.push(from); prev[static_cast<std::size_t>(from)]=static_cast<int>(from);
-  while(!q.empty()) {
-   const auto cur=q.front(); q.pop();
+  // Perf depth 2: fixed ring instead of std::queue (deque chunks
+  // allocated per search); at most kWorldAreas areas ever queue.
+  std::array<AreaId,kWorldAreas> q{}; std::size_t qHead=0,qTail=0;
+  q[qTail++]=from; prev[static_cast<std::size_t>(from)]=static_cast<int>(from);
+  while(qHead<qTail) {
+   const auto cur=q[qHead++];
    for(int i=0;i<kWorldAreas;i++) {
     const auto next=static_cast<AreaId>(i);
     if((knownAreas&(1u<<static_cast<unsigned>(i)))==0) continue;
@@ -385,14 +399,16 @@ inline ObjectiveRoute objectiveRoute(AreaId from,AreaId to,const BossProgress& p
     if(hopOriginGuard(cur,next,progress)!=BossId::Count && !allowGuarded) continue;
     prev[static_cast<std::size_t>(next)]=static_cast<int>(cur);
     dist[static_cast<std::size_t>(next)]=dist[static_cast<std::size_t>(cur)]+d;
-    q.push(next);
+    q[qTail++]=next;
    }
   }
   if(prev[static_cast<std::size_t>(to)]<0) return false;
+  route.path.reserve(kWorldAreas);
   for(AreaId cur=to;;cur=static_cast<AreaId>(prev[static_cast<std::size_t>(cur)])) {
-   route.path.insert(route.path.begin(),cur);
+   route.path.push_back(cur);
    if(cur==from) break;
   }
+  std::reverse(route.path.begin(),route.path.end());
   route.distance=dist[static_cast<std::size_t>(to)];
   route.walkSeconds=route.distance/(kWalkSpeedPerTick*60.f);
   route.scooterSeconds=route.distance/(kScooterSpeedPerTick*60.f);
@@ -417,6 +433,70 @@ inline ObjectiveRoute objectiveRoute(AreaId from,AreaId to,const BossProgress& p
 // are additive: boss lines render exactly as before, and a null
 // marker list renders the map byte-identical to the no-marker form.
 struct MapQuestMarker { AreaId area; std::string line; };
+// Schematic geometry (map legibility batch, 2026-12-09): the 3D map
+// schematic's layout and marker shapes live here, host-tested, so the
+// native draw cannot drift from the text map and no marker meaning
+// rides on hue alone.
+struct MapSchematicPos { float x; float z; };
+inline MapSchematicPos mapSchematicPos(AreaId id) {
+ for(int i=0;i<12;i++) if(kMapOrder[static_cast<std::size_t>(i)]==id) {
+  if(id==AreaId::TechnocopiaLobby) return {-7.2f+1.6f*3.f,1.35f}; // Portland Street's x (chain index 3), computed identically so the spur aligns exactly
+  if(id==AreaId::TechnocopiaResearch) return {-7.2f+1.6f*3.f,3.1f};
+  return {-7.2f+1.6f*static_cast<float>(i),-1.2f};
+ }
+ return {0.f,0.f};
+}
+// A marker box relative to its district block centre (dx/dz offsets,
+// absolute y, half-extents, matching the native box() convention).
+struct MapMarkerBox { float dx; float y; float dz; float halfX; float halfY; float halfZ; };
+// District block: unvisited is short, visited taller, current
+// tallest, so state reads by height with colour redundant.
+inline MapMarkerBox mapAreaBlock(bool visited,bool current) {
+ if(current) return {0.f,0.5f,0.f,0.68f,0.45f,0.72f};
+ if(visited) return {0.f,0.25f,0.f,0.68f,0.45f,0.72f};
+ return {0.f,0.22f,0.f,0.68f,0.22f,0.72f};
+}
+// The player is a cube floating clear above the current block; the
+// destination is a flat frame wider than the block, a rim around its
+// base. The two never intersect, even at the current district.
+inline MapMarkerBox mapPlayerMarker() { return {0.f,1.25f,0.f,0.28f,0.28f,0.28f}; }
+inline MapMarkerBox mapDestinationMarker() { return {0.f,0.06f,0.f,0.86f,0.06f,0.90f}; }
+// Boss markers along the block's front edge, one slot per discovered
+// boss in the district (slot/count over discovered bosses only, so
+// an undiscovered boss leaves no gap that would leak its existence).
+// A challenge is a tall spike, a beaten boss a flat slab: shape and
+// height carry it, never red versus green alone. At most four
+// bosses share a district (Worcester Common), and four slots fit.
+inline MapMarkerBox mapBossMarker(int slot,int count,bool defeated,bool current) {
+ const float top=current?0.95f:0.70f;
+ const float dx=(static_cast<float>(slot)-static_cast<float>(count-1)/2.f)*0.34f;
+ if(defeated) return {dx,top+0.08f,0.52f,0.15f,0.08f,0.15f};
+ return {dx,top+0.34f,0.52f,0.13f,0.34f,0.13f};
+}
+// A discovered historical site is a post at the block's back-left
+// corner, clear of the boss row on the front edge.
+inline MapMarkerBox mapHistoricalMarker(bool current) {
+ const float top=current?0.95f:0.70f;
+ return {-0.48f,top+0.30f,-0.48f,0.10f,0.30f,0.10f};
+}
+// Cross-street links for the schematic: the six north/south joins,
+// each once, drawn only when both ends are visited, the text map's
+// rule, so the schematic never reveals a shortcut to an unvisited
+// district. The native draw renders them dotted, distinct from the
+// solid chain rail by pattern.
+struct MapCrossLink { AreaId a; AreaId b; };
+inline std::vector<MapCrossLink> mapCrossStreetLinks(unsigned visited) {
+ std::vector<MapCrossLink> links;
+ for(int i=0;i<kWorldAreas;i++) {
+  const auto id=static_cast<AreaId>(i);
+  const auto south=kAreas[static_cast<std::size_t>(i)].south;
+  if(south==AreaId::Count) continue;
+  if((visited&(1u<<static_cast<unsigned>(id)))==0) continue;
+  if((visited&(1u<<static_cast<unsigned>(south)))==0) continue;
+  links.push_back({id,south});
+ }
+ return links;
+}
 // The text map (M12): the areas west-to-east, the player's current area,
 // the boss markers per area (a boss shows as its name once discovered,
 // as "???" before, and as "beaten" once defeated), and the route to the
@@ -427,8 +507,14 @@ struct MapQuestMarker { AreaId area; std::string line; };
 // passed, render under their areas after the boss lines; markers for
 // unvisited areas never print, because the area loop skips unvisited
 // areas before reaching them.
-inline std::string mapText(const DistrictWorld& world,const BossProgress& progress,AreaId destination=AreaId::Count,const HistoricalMap* hist=nullptr,const std::vector<MapQuestMarker>* questMarkers=nullptr) {
+inline std::string mapText(const DistrictWorld& world,const BossProgress& progress,AreaId destination=AreaId::Count,const HistoricalMap* hist=nullptr,const std::vector<MapQuestMarker>* questMarkers=nullptr,int kaedamaTier=0,const char* kaedamaTitle=nullptr,bool susanoGateAvailable=false) {
  std::string out="WORLD MAP (no fast travel; walk or scooter)\n";
+ // A Kaedama cycle names itself in the header: seals and boss lines
+ // reset with the cycle while discovery carries over, so without the
+ // cycle line the map reads as a fresh campaign that somehow knows
+ // every boss. The caller passes the tier and its heat title (the
+ // single home is kaedama_cycle.h; this header stays light).
+ if(kaedamaTier>0 && kaedamaTitle!=nullptr) out+="Kaedama cycle: "+std::string(kaedamaTitle)+" (Heat tier "+std::to_string(kaedamaTier)+").\n";
  // F2: the seal count rides the map header, so the remaining set is
  // visible without opening the pause menu. The purpose sentence runs
  // only while seals remain: once all fourteen are collected the
@@ -438,13 +524,25 @@ inline std::string mapText(const DistrictWorld& world,const BossProgress& progre
  out+="Seals: "+std::to_string(sealCount(progress))+"/"+std::to_string(kSealCount);
  if(!allSealsCollected(progress)) out+=". Defeat the seal holders to open the final Golden Chicken rematch";
  out+=".\n";
- // The outdoor chain west to east, then the Technocopia interiors.
- static constexpr AreaId order[12]={AreaId::ElmPark,AreaId::NorwichStreet,AreaId::WorcesterCommon,AreaId::PortlandStreet,AreaId::Market,AreaId::Canal,AreaId::KelleySquare,AreaId::SouthbridgeStreet,AreaId::QuinsigamondLake,AreaId::ShrewsburyStreet,AreaId::TechnocopiaLobby,AreaId::TechnocopiaResearch};
- for(const auto id:order) {
+ // Map depth 2: the legend and controls ride the map itself, so no
+ // marker needs colour or prior knowledge to read. Boss kinds are
+ // named in the boss lines below; the legend states what they mean
+ // for planning (seal progress vs optional vs the final rematch).
+ out+="Legend: > you are here. (destination) mark. [ACTIVE] pick.\n";
+ out+="Bosses: (seal) counts to 14; (optional) no seal; (rematch) final.\n";
+ out+="Left/right: pick visited destination. Map/Dodge: close.\n";
+ // The outdoor chain west to east, then the Technocopia interiors:
+ // kMapOrder, shared with the schematic so the surfaces cannot drift.
+ for(const auto id:kMapOrder) {
   const auto& def=kAreas[static_cast<std::size_t>(id)];
   const bool visited=(world.visited&(1u<<static_cast<unsigned>(id)))!=0;
   const bool current=world.area==id;
-  out+=std::string(current?"> ":"  ") + (visited?def.name:"??? (unvisited)") + "\n";
+  out+=std::string(current?"> ":"  ") + (visited?def.name:"??? (unvisited)");
+  // The plotted destination is marked in the list itself, not only in
+  // the route line below. An unvisited destination is never marked:
+  // the mark would leak which ??? row it is.
+  if(visited && destination==id) out+=current?" (destination: you are here)":" (destination)";
+  out+="\n";
   if(!visited) continue;
   for(int b=0;b<kBossCount;b++) {
    const auto bid=static_cast<BossId>(b);
@@ -452,7 +550,11 @@ inline std::string mapText(const DistrictWorld& world,const BossProgress& progre
    const auto& rec=progress.bosses[static_cast<std::size_t>(b)];
    if(!rec.discovered) continue; // an undiscovered boss is hidden entirely; the map never leaks that one is there
    const auto& bdef=bossDef(bid);
-   out+=std::string("    ") + bdef->displayName + (rec.defeated?" (beaten)":" (challenge)") + "\n";
+   // Kind plus state, from the registry tier: a seal holder, an
+   // optional pig, and the Golden rematch plan differently, so the
+   // line says which it is instead of a bare challenge/beaten.
+   const char* kind=bdef->seal[0]!=0?"seal":(bid==BossId::GoldenChicken?"rematch":"optional");
+   out+=std::string("    ") + bdef->displayName + " (" + kind + (rec.defeated?" beaten)":" challenge)") + "\n";
   }
   if(questMarkers!=nullptr) for(const auto& m:*questMarkers) if(m.area==id) out+=std::string("    ")+m.line+"\n";
   if(id==AreaId::NorwichStreet) out+="    Filming location: Dead City (2024).\n";
@@ -460,8 +562,18 @@ inline std::string mapText(const DistrictWorld& world,const BossProgress& progre
   if(def.south!=AreaId::Count && (world.visited&(1u<<static_cast<unsigned>(def.south)))) out+=std::string("    Cross-street: ")+def.southStreet+" to "+kAreas[static_cast<std::size_t>(def.south)].name+".\n";
   if(def.north!=AreaId::Count && (world.visited&(1u<<static_cast<unsigned>(def.north)))) out+=std::string("    Cross-street: ")+def.northStreet+" to "+kAreas[static_cast<std::size_t>(def.north)].name+".\n";
  }
- if(progress.susanoDiscovered) out+="    The Susano Chicken (hidden arena; discovered)\n";
+ // The Susano line states its state like every boss line: discovered,
+ // gate open while the current campaign permits entry, beaten after the fall
+ // (a Kaedama cycle resets defeated, so the line follows the cycle).
+ if(progress.susanoDiscovered) out+=std::string("    The Susano Chicken (hidden arena; ")+(progress.susanoDefeated?"beaten":susanoGateAvailable?"gate open":"discovered")+")\n";
  if(hist!=nullptr) out+=historicalMapText(*hist,world);
+ // A destination at the current district is stated, not silent:
+ // cycling the destination onto the district the party stands in
+ // (or the objective default resolving here) otherwise changed
+ // nothing in the text. The current district is visited by
+ // definition, so naming it leaks nothing.
+ if(destination!=AreaId::Count && destination==world.area)
+  out+="Destination: "+areaShortName(destination)+" (you are here).\n";
  if(destination!=AreaId::Count && destination!=world.area) {
   const auto route=objectiveRoute(world.area,destination,progress,world.visited);
   if(!route.path.empty()) {
@@ -502,13 +614,14 @@ inline std::string mapText(const DistrictWorld& world,const BossProgress& progre
   }
   // A19: an empty route is explained, not silent. An unvisited
   // destination is never named (the map shows "???" for it); a visited
-  // but unreachable one is named, since the map already shows its name.
-  // F8: for an unvisited destination the map now gives the first hop
-  // from the full graph (the plain first-hop derivation), naming no
-  // unvisited area.
+  // one is named, since the map already shows its name, but "No route"
+  // would be false when the full graph reaches it through unvisited
+  // streets: the visited-only planner found nothing, the walk still
+  // exists. Both cases give the first hop from the full graph (the
+  // plain first-hop derivation), naming no unvisited area.
   // Interiors have no street gate: the first hop there is the
   // elevator or the exit, from the full route's second node.
-  else if((world.visited&(1u<<static_cast<unsigned>(destination)))==0) {
+  else {
    std::string hop=firstHopGateText(world.area,destination);
    if(hop.empty() && world.inTechnocopia()) {
     const auto full=mapRoute(world.area,destination);
@@ -518,14 +631,14 @@ inline std::string mapText(const DistrictWorld& world,const BossProgress& progre
      else if(full.path[1]==AreaId::PortlandStreet) hop="Exit to Portland Street";
     }
    }
-   out+="No route yet: that district is unvisited.";
+   if((world.visited&(1u<<static_cast<unsigned>(destination)))==0) out+="No route yet: that district is unvisited.";
+   else out+="No visited-street route to "+areaShortName(destination)+" yet; the way runs through unvisited districts.";
    if(!hop.empty()) {
     if(hop[0]>='A' && hop[0]<='Z') hop[0]=static_cast<char>(hop[0]-'A'+'a');
     out+=" From here, "+hop+".";
    }
    out+="\n";
   }
-  else out+="No route to "+std::string(kAreas[static_cast<std::size_t>(destination)].name)+".\n";
  }
  return out;
 }

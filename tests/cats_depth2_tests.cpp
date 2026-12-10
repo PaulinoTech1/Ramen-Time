@@ -42,10 +42,10 @@ int main(){
  {
   StreetPets pets; pets.rebuildForArea(AreaId::ElmPark,1);
   require(pets.count>=2,"Elm Park has multiple pets");
-  pets.pet(0,0,false,12,false);
-  const std::string other=pets.pet(1,0,false,12,false);
+  pets.pet(0,0,false,false,12,false);
+  const std::string other=pets.pet(1,0,false,false,12,false);
   require(other.find("remembers") == std::string::npos,"different pet does not claim recognition");
-  const std::string again=pets.pet(0,0,false,12,false);
+  const std::string again=pets.pet(0,0,false,false,12,false);
   require(again.find("remembers your last visit") != std::string::npos,"same pet recognizes");
   const int idx=pets.pets[0].catalogIndex;
   require(idx>=0,"catalog identity recorded");
@@ -64,17 +64,17 @@ int main(){
  // Night and completion lines state their state; day lines unchanged shape.
  {
   StreetPets pets; pets.rebuildForArea(AreaId::WorcesterCommon,1);
-  const std::string night=pets.pet(0,0,false,3,false);
+  const std::string night=pets.pet(0,0,false,false,3,false);
   require(night.find("wakes") != std::string::npos,"night petting names the wake");
-  const std::string done=pets.pet(0,0,false,12,true);
+  const std::string done=pets.pet(0,0,false,false,12,true);
   require(done.find("settled") != std::string::npos,"completion petting names the settled city");
-  const std::string day=pets.pet(1,0,false,12,false);
+  const std::string day=pets.pet(1,0,false,false,12,false);
   require(!day.empty(),"day petting still speaks");
  }
  // Day rollover: rebuild records the new day, recognition survives.
  {
   StreetPets pets; pets.rebuildForArea(AreaId::ElmPark,1);
-  pets.pet(0,0,false,12,false);
+  pets.pet(0,0,false,false,12,false);
   const unsigned mask=pets.befriendedPetsMask;
   pets.rebuildForArea(AreaId::ElmPark,2);
   require(pets.day==2,"rebuild records day");
