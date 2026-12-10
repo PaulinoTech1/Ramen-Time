@@ -39,8 +39,8 @@ struct PracticeRoosterTutorial {
  float bossX{0.f}, bossZ{-2.2f};
  int telegraphTicks{};
  int recoveryTicks{};
- int ticks{};
- int stepTicks{};
+ std::uint64_t ticks{}; // soak depth 4: an idle tutorial accrues forever; widen like arena ticks
+ std::uint64_t stepTicks{};
  int skipHoldTicks{};
  bool skipFresh{};
  int lastHitPlayer{-1};

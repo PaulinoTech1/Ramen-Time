@@ -86,6 +86,7 @@ struct BlackstoneCanal {
  }
  void stepInteraction() {
   if(!active) return;
+  dialogueTicks=std::clamp(dialogueTicks,0,100000); // soak depth 4: corrupt ticks cannot overflow or pin the dialogue
   if(--dialogueTicks<=0) { active=false; activePlayer=-1; }
  }
  // The current dialogue text. The initiating player is PLAYER N; a second

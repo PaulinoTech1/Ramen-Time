@@ -170,6 +170,7 @@ struct BrothWalkers {
  void stepInteraction() {
   if(stage==BrothWalkerStage::Inactive) return;
   if(stage==BrothWalkerStage::PlayerInteraction) {
+   dialogueTicks=std::clamp(dialogueTicks,0,100000); // soak depth 4
    if(--dialogueTicks<=0) {
     // The bowl is shared, the posture straightens, the speed returns to
     // the ordinary pedestrian value. Fed exactly once per event.
@@ -179,7 +180,7 @@ struct BrothWalkers {
    }
    return;
   }
-  ++stageTicks;
+  if(stageTicks<100000) ++stageTicks; // soak depth 4: saturate like the other modal tick counters
   if((stage==BrothWalkerStage::Shuffling || stage==BrothWalkerStage::BrothRequest) && stageTicks>=600) {
    // Ignored for 600 ticks: the walkers head for the ramen shop and the
    // encounter resolves offscreen. No quest, no penalty.
@@ -241,7 +242,7 @@ inline bool validBrothWalkers(const BrothWalkers& b) {
  if(!std::isfinite(b.walker.x) || !std::isfinite(b.walker.z) || std::abs(b.walker.x)>7.f || std::abs(b.walker.z)>9.28f) return false;
  if(b.walker.speed<0.001f || b.walker.speed>0.04f) return false;
  if(b.walker.dialogueId<0 || b.walker.dialogueId>5) return false;
- if(b.stageTicks<0 || b.dialogueTicks<0) return false;
+ if(b.stageTicks<0 || b.stageTicks>100000 || b.dialogueTicks<0 || b.dialogueTicks>100000) return false;
  if(b.activePlayer<-1 || b.activePlayer>11) return false;
  if(b.lastRollVisit<-1 || b.lastRollVisit>100000) return false;
  return true;

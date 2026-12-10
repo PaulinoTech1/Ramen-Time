@@ -49,7 +49,7 @@ struct TargetChallenge {
 
  void step(Arena& arena, unsigned presence, bool reducedMotion = false) {
   if (!active) return;
-  ++ticksElapsed;
+  if(ticksElapsed<100000) ++ticksElapsed; // soak depth 4: corrupt round length cannot overflow the clock
   if (ticksRemaining > 0) --ticksRemaining;
   // Golden 3x window for 150 ticks every 420 ticks
   goldenWindow = ((ticksElapsed % 420) >= 270);

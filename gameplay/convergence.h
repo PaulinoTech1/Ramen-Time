@@ -86,6 +86,7 @@ struct Convergence {
  }
  void stepInteraction() {
   if(!active) return;
+  dialogueTicks=std::clamp(dialogueTicks,0,100000); // soak depth 4: corrupt ticks cannot pin the dialogue
   if(dialogueTicks<=1) { dialogueTicks=0; active=false; activePlayer=-1; return; }
   --dialogueTicks;
  }
