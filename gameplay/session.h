@@ -6006,6 +6006,18 @@ struct Session {
   if(world.exploring && !regional.has_value() && !cinematicActive() && arena.boss.state!=ramen::BossState::Transition && !reducedMotion) camera.followExploration(world,[&]{ unsigned m=0; for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0 && in[i].connected) m|=1u<<i; return m!=0u?m:presence; }()); // a disconnected walker's stale position must not pull the party camera; a regional fight draws arena coordinates: the exploration pan (the trigger spot) warped every Common arena (Boss playtest 2026-12-08)
   weather.step(); // One active fixed tick; opening/dialogue included, Android pause excluded.
   clock.step(); // The world clock advances with gameplay (1 in-game minute per 60 ticks).
+  // Soak depth 2: second-scale timers tick with the clock on every sim
+  // tick, not only in exploration. The banner dwell, the boss-order arm
+  // window, and the district-shop XP cooldown used to freeze for whole
+  // fights and modal visits (a 90-tick TEAM OPENING banner stayed up for
+  // an entire fight; an armed order outlived a Bowl Builder visit and
+  // confirmed stale on return; the shop cooldown text promised seconds
+  // that never elapsed outside exploration). Suite and video returns
+  // above consume no sim ticks, so they stay frozen there by design;
+  // tutorial/epilogue keep their own decrement before their returns.
+  if(ambientTextTicks>0 && --ambientTextTicks==0) ambientText.clear();
+  if(pendingBossChallengeTicks>0 && --pendingBossChallengeTicks==0) { pendingBossChallenge.reset(); pendingBossChallengeBy=-1; }
+  for(auto& cd:shopCooldownTicks) if(cd>0) --cd;
   syncDomainDay(domain,clock); // The Domain day follows the WorldClock (Susano M8): a new day restores the charge when unlocked.
   advanceMemoryDay(npcMemory,clock.day); // NPC memory recency: a new day re-arms acknowledged lines.
   if(fortuneBlocking()) {
@@ -6265,7 +6277,6 @@ struct Session {
    brothWalkers.step(world.walkers,presence);
    brothWalkers.stepInteraction();
    if(brothWalkers.maybeSpawn(world.area,clock.day,world.visits[static_cast<std::size_t>(world.area)],cinematicDef!=nullptr || regional.has_value() || chats.active() || winter.modalActive()) && (ambientText.empty() || ambientTextTicks==0)) { ambientText=brothWalkers.text(presence); ambientTextTicks=bannerDwellTicks(ambientText,240); } // spawn announcement yields to a live banner
-   if(ambientTextTicks>0 && --ambientTextTicks==0) ambientText.clear();
    if(world.area==AreaId::KelleySquare) {
     StuggleContext sctx; sctx.raining=weather.raining(); sctx.liberatedRestaurants=sealCount(bossProgress); sctx.maxPlayerLevel=maxPlayerLevel(); sctx.susanoDefeated=bossProgress.susanoDefeated; sctx.chickenNearby=false; sctx.kelleyVisits=world.visits[2];
     stuggle.step(world.walkers,presence,clock,sctx);
@@ -6330,8 +6341,6 @@ struct Session {
      }
     }
    }
-   for(auto& cd:shopCooldownTicks) if(cd>0) --cd;
-   if(pendingBossChallengeTicks>0 && --pendingBossChallengeTicks==0) { pendingBossChallenge.reset(); pendingBossChallengeBy=-1; }
    pendingBossChallengeFresh=false; // an arm from an earlier tick may now be completed
    if(world.area!=npcSelectionArea) { npcSelections={}; npcSelectionArea=world.area; }
    for(unsigned i=0;i<12;i++) if(npcCycleEdge[i]!=0) cycleTalkSelection(i,npcCycleEdge[i]);
