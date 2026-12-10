@@ -40,6 +40,8 @@ struct Scooter {
  // target velocity and coasts down when the input is released, which gives
  // it momentum and a wider turning radius than walking.
  void step(float x,float z) {
+  const float length=std::sqrt(x*x+z*z);
+  if(length>1.f) { x/=length; z/=length; } // diagonal input never exceeds cruising speed (depth pass 3)
   if(!riding) {
    if(x==0.f && z==0.f && coast) { vx*=kScooterBrake; vz*=kScooterBrake; if(std::abs(vx)<0.0005f) vx=0; if(std::abs(vz)<0.0005f) vz=0; if(vx==0.f && vz==0.f) coast=false; return; }
    coast=false; vx=x*kWalkSpeedPerTick; vz=z*kWalkSpeedPerTick; return;
@@ -55,6 +57,7 @@ struct Scooter {
 inline bool validScooter(const Scooter& s) {
  if(!std::isfinite(s.vx) || !std::isfinite(s.vz)) return false;
  if(std::abs(s.vx)>kScooterSpeedPerTick*1.5f || std::abs(s.vz)>kScooterSpeedPerTick*1.5f) return false;
+ if(s.speed()>kScooterSpeedPerTick*1.05f) return false; // diagonal over-speed is not a reachable state (depth pass 3)
  if(s.riding && !s.owned) return false;
  if(s.riding && s.coast) return false;
  if(!s.riding && s.speed()>kWalkSpeedPerTick*1.5f) return false;
