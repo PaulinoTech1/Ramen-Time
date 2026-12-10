@@ -181,6 +181,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private int touchGuardPointers,touchChargePointers,touchAimPointer=-1; // touch depth 4: per-pointer held counts, lifting one finger never clears another finger's hold
  private float touchAimOriginX,touchAimOriginY,touchAimX,touchAimZ;
  private boolean touchPracticeGuard,touchPracticeSkip;
+ private final int[] touchPracticePointers=new int[2]; // touch depth 5: practice holds count pointers like move/interact/combat
  private volatile boolean walkingScene;
  private final Object inputLock=new Object();
   // JNI frame contract (expansion Phase D): 12 players x 13 input floats
@@ -529,6 +530,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private String touchCueKey="";
  private PromptLabels.TouchGesture touchCueGesture;
  private boolean touchCueHeld,touchCuePressed,touchCueCancelled;
+ private int touchCuePointers; // touch depth 5: QTE hold counts pointers, one lift never clears another finger
  private volatile boolean genoSceneShown;
  private native int fightMaxHealth();
  private native int pickupDelta(int player); // Batch B/A8: the latest pickup's actual delta while fresh, else 0
@@ -943,24 +945,28 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   FrameLayout.LayoutParams qteLayout=new FrameLayout.LayoutParams(Math.round(350*getResources().getDisplayMetrics().density),Math.round(180*getResources().getDisplayMetrics().density),Gravity.CENTER);layout.addView(qtePrompt,qteLayout);
   qtePrompt.setOnTouchListener((v,e)->{
    int action=e.getActionMasked();
-   if(action==MotionEvent.ACTION_DOWN) {
+   boolean down=action==MotionEvent.ACTION_DOWN || action==MotionEvent.ACTION_POINTER_DOWN;
+   boolean up=action==MotionEvent.ACTION_UP || action==MotionEvent.ACTION_POINTER_UP || action==MotionEvent.ACTION_CANCEL;
+   if(down) {
     if(paused || !focused || qtePrompt.getVisibility()!=View.VISIBLE || !touchSlotAvailable()) return true;
     synchronized(inputLock) {
      if(touchCueGesture==null) return true;
      touchPlayer=true;
-     touchCueHeld=true;
+     touchCuePointers=MenuControls.touchPointerCount(touchCuePointers,true,false,false);
+     touchCueHeld=touchCuePointers>0;
      touchCuePressed=true;
     }
     publish();
-   } else if(action==MotionEvent.ACTION_UP || action==MotionEvent.ACTION_CANCEL) {
+   } else if(up) {
     synchronized(inputLock) {
      if(action==MotionEvent.ACTION_CANCEL) {
       touchCueCancelled=touchCueCancelled || touchCueHeld || touchCuePressed;
       touchCuePressed=false;
      }
-     touchCueHeld=false;
+     touchCuePointers=MenuControls.touchPointerCount(touchCuePointers,false,true,action==MotionEvent.ACTION_CANCEL);
+     touchCueHeld=touchCuePointers>0;
     }
-    if(action==MotionEvent.ACTION_UP) v.performClick();
+    if(action==MotionEvent.ACTION_UP && touchCuePointers==0) v.performClick();
    }
    return true;
   });
@@ -1034,8 +1040,15 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   button.setVisibility(View.GONE);
   button.setOnTouchListener((v,e)->{
    int action=e.getActionMasked();
-   if(action!=MotionEvent.ACTION_DOWN && action!=MotionEvent.ACTION_UP && action!=MotionEvent.ACTION_CANCEL) return true;
-   boolean held=action==MotionEvent.ACTION_DOWN && focused && !paused && v.getVisibility()==View.VISIBLE
+   boolean down=action==MotionEvent.ACTION_DOWN || action==MotionEvent.ACTION_POINTER_DOWN;
+   boolean up=action==MotionEvent.ACTION_UP || action==MotionEvent.ACTION_POINTER_UP || action==MotionEvent.ACTION_CANCEL;
+   if(!down && !up) return true;
+   int slot=skip?1:0;
+   if(down && !(focused && !paused && v.getVisibility()==View.VISIBLE && touchSlotAvailable())) return true;
+   synchronized(inputLock) {
+    touchPracticePointers[slot]=MenuControls.touchPointerCount(touchPracticePointers[slot],down,up,action==MotionEvent.ACTION_CANCEL);
+   }
+   boolean held=touchPracticePointers[slot]>0 && focused && !paused && v.getVisibility()==View.VISIBLE
        && touchSlotAvailable();
    if(held) touchPlayer=true;
    v.getParent().requestDisallowInterceptTouchEvent(held);
@@ -1054,7 +1067,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   return MenuControls.touchFallbackActive(controllers.assignments.devices,controllers.assignments.identities,touchPlayer);
  }
  private void clearTouchCue() {
-  touchCueHeld=touchCuePressed=touchCueCancelled=false;
+  touchCueHeld=touchCuePressed=touchCueCancelled=false; touchCuePointers=0;
  }
  // Called under inputLock after copying pending, so unrelated publish() calls
  // cannot erase a held cue and a tap never leaks to exploration or another prompt.
@@ -1113,19 +1126,21 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
      touchChargePointers=MenuControls.touchPointerCount(touchChargePointers,down,up,action==MotionEvent.ACTION_CANCEL);
      if(touchCombatCharge && touchChargePointers==0 && (action==MotionEvent.ACTION_CANCEL || !touchCombatInputAllowed())) pending[8]=1;
      touchCombatCharge=touchChargePointers>0;
-    } else if(down && touchAimPointer<0) {
+    } else if(down && touchAimPointer<0 && MenuControls.touchPointerIndexValid(event.getActionIndex(),event.getPointerCount())) {
+     // Origin is the aiming finger's own press point, not pointer 0
+     // when a second finger starts the aim (touch depth 5).
      touchCombatAim=true; touchAimPointer=event.getPointerId(event.getActionIndex());
-     touchAimOriginX=event.getRawX();
-     touchAimOriginY=event.getRawY();
+     touchAimOriginX=event.getRawX(event.getActionIndex());
+     touchAimOriginY=event.getRawY(event.getActionIndex());
      touchAimX=touchAimZ=0;
-    } else if((up && event.getPointerId(event.getActionIndex())==touchAimPointer) || !touchCombatInputAllowed()) {
+    } else if((up && MenuControls.touchPointerIndexValid(event.getActionIndex(),event.getPointerCount()) && event.getPointerId(event.getActionIndex())==touchAimPointer) || !touchCombatInputAllowed()) {
      touchCombatAim=false; touchAimPointer=-1;
      touchAimX=touchAimZ=0;
     } else if(touchCombatAim && action==MotionEvent.ACTION_MOVE) {
      float reach=32*getResources().getDisplayMetrics().density;
      int aimIndex=event.findPointerIndex(touchAimPointer);
-     if(aimIndex>=0) { touchAimX=Math.max(-1,Math.min(1,(event.getRawX(aimIndex)-touchAimOriginX)/reach));
-     touchAimZ=Math.max(-1,Math.min(1,(event.getRawY(aimIndex)-touchAimOriginY)/reach)); }
+     if(aimIndex>=0) { touchAimX=MenuControls.touchAimAxis(event.getRawX(aimIndex)-touchAimOriginX,reach);
+     touchAimZ=MenuControls.touchAimAxis(event.getRawY(aimIndex)-touchAimOriginY,reach); }
     }
    }
    publish();
@@ -1366,7 +1381,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    boolean released;
    synchronized(inputLock) {
     released=touchPracticeGuard || touchPracticeSkip;
-    touchPracticeGuard=touchPracticeSkip=false;
+    touchPracticeGuard=touchPracticeSkip=false; touchPracticePointers[0]=touchPracticePointers[1]=0;
    }
    if(released) publish();
   }
@@ -2116,14 +2131,20 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
      touchX=MenuControls.touchAxisX(touchDirectionMask); touchZ=MenuControls.touchAxisZ(touchDirectionMask);
     }
    } else if(MenuControls.surfaceTapAllowed(focused,paused,mapOpen(),videoActive) && touchSlotAvailable()) {
-    float x=e.getX(index),y=e.getY(index);
-    if((action==MotionEvent.ACTION_DOWN || action==MotionEvent.ACTION_POINTER_DOWN) && x>v.getWidth()/2f && (touchPlayer || inOpening || inCounter || inWorld || inFortune)) { touchPlayer=true; synchronized(inputLock) { pending[4]=1; } }
-    else if(x<v.getWidth()/2f && MenuControls.surfaceMoveAllowed(focused,paused,mapOpen(),videoActive,menuActive()) && (action==MotionEvent.ACTION_DOWN || action==MotionEvent.ACTION_POINTER_DOWN || (action==MotionEvent.ACTION_MOVE && pointerId==surfaceDragPointer))) {
-     if(action!=MotionEvent.ACTION_MOVE && surfaceDragPointer<0) surfaceDragPointer=pointerId;
-     if(pointerId==surfaceDragPointer) {
-      touchPlayer=true;
-      touchX=Math.max(-1,Math.min(1,(x/v.getWidth()-.25f)*6));
-      touchZ=Math.max(-1,Math.min(1,(y/v.getHeight()-.6f)*4));
+    // MOVE reports action index 0, not the drag finger: read the drag
+    // pointer's own coordinates, and never index a corrupt table
+    // (touch depth 5).
+    int readIndex=action==MotionEvent.ACTION_MOVE?e.findPointerIndex(surfaceDragPointer):index;
+    if(MenuControls.touchPointerIndexValid(readIndex,e.getPointerCount())) {
+     float x=e.getX(readIndex),y=e.getY(readIndex);
+     if((action==MotionEvent.ACTION_DOWN || action==MotionEvent.ACTION_POINTER_DOWN) && x>v.getWidth()/2f && (touchPlayer || inOpening || inCounter || inWorld || inFortune)) { touchPlayer=true; synchronized(inputLock) { pending[4]=1; } }
+     else if(x<v.getWidth()/2f && MenuControls.surfaceMoveAllowed(focused,paused,mapOpen(),videoActive,menuActive()) && (action==MotionEvent.ACTION_DOWN || action==MotionEvent.ACTION_POINTER_DOWN || action==MotionEvent.ACTION_MOVE)) {
+      if(action!=MotionEvent.ACTION_MOVE && surfaceDragPointer<0) surfaceDragPointer=pointerId;
+      if(action==MotionEvent.ACTION_MOVE || pointerId==surfaceDragPointer) {
+       touchPlayer=true;
+       touchX=MenuControls.touchSurfaceAxis(x,v.getWidth(),.25f,6);
+       touchZ=MenuControls.touchSurfaceAxis(y,v.getHeight(),.6f,4);
+      }
      }
     }
    }
