@@ -22,11 +22,11 @@ struct DistrictRamenShop {
  int healAmount;
  int bonusXp;
 };
-inline constexpr int kDistrictShopCount=10;
+inline constexpr int kDistrictShopCount=12;
 inline constexpr std::array<DistrictRamenShop,kDistrictShopCount> kDistrictRamenShops{{
  {AreaId::ShrewsburyStreet, 5.f, 3.f, BossId::BrothBroker,
   "Shrewsbury Exchange Noodle Bar", "Chef Elena", "Golden Tare Exchange Bowl",
-  "Chef Elena: Welcome to Shrewsbury Street! Here's a steaming Golden Tare Exchange Bowl — on the house for Worcester's finest.",
+  "Chef Elena: Welcome to Shrewsbury Street! Here's a steaming Golden Tare Exchange Bowl, on the house for Worcester's finest.",
   35, 15},
  {AreaId::Canal, 5.f, -2.f, BossId::KettleWarden,
   "Harding Street Pressure Kettle", "Chef Marco", "Canal Miso-Tonkotsu",
@@ -34,11 +34,11 @@ inline constexpr std::array<DistrictRamenShop,kDistrictShopCount> kDistrictRamen
   40, 15},
  {AreaId::PortlandStreet, -5.f, 2.f, BossId::CensusHen,
   "Union Express Ramen Counter", "Chef Priya", "Commuter Shoyu Express",
-  "Chef Priya: Hot off the Union Station line — crisp bamboo shoots and clear shoyu broth to keep you moving!",
+  "Chef Priya: Hot off the Union Station line: crisp bamboo shoots and clear shoyu broth to keep you moving!",
   35, 15},
  {AreaId::WorcesterCommon, 5.f, 2.f, BossId::Glassbeak,
   "Burnside Heritage Broth House", "Chef Hannah", "1669 Common Shio Classic",
-  "Chef Hannah: Sunlight through the glass garden and a crystal-clear Shio bowl — pure Worcester Common comfort.",
+  "Chef Hannah: Sunlight through the glass garden and a crystal-clear Shio bowl, pure Worcester Common comfort.",
   40, 15},
  {AreaId::KelleySquare, -5.f, -2.f, BossId::ChashuEmperor,
   "Peanut Roundabout Chashu Kitchen", "Chef Sal", "Seven-Way Garlic Chashu",
@@ -50,7 +50,7 @@ inline constexpr std::array<DistrictRamenShop,kDistrictShopCount> kDistrictRamen
   40, 15},
  {AreaId::NorwichStreet, 3.f, 3.f, BossId::LatticeBantam,
   "Dead City Midnight Broth Stand", "Chef Dev", "After-Hours Spicy Tantanmen",
-  "Chef Dev: Quiet night on Norwich Street — nothing warms you up like toasted sesame and chili oil tantanmen!",
+  "Chef Dev: Quiet night on Norwich Street. Nothing warms you up like toasted sesame and chili oil tantanmen!",
   40, 15},
  {AreaId::QuinsigamondLake, kLakeShallowsX, kLakeShallowsZ, BossId::BrineMatriarch,
   "Regatta Point Brine Shack", "Chef Lin", "2000m Rowing Shio-Brine",
@@ -64,6 +64,20 @@ inline constexpr std::array<DistrictRamenShop,kDistrictShopCount> kDistrictRamen
   "Highland Footbridge Ramen Kiosk", "Chef Mei", "1854 Park Yuzu-Shio",
   "Chef Mei: Take a breather by the red footbridge! Bright yuzu-shio ramen tastes best in the Elm Park breeze.",
   45, 15},
+ // Optional pig venues (pig-bosses depth, 2026-12-09): the Chashu
+ // kitchen above already served after liberation; the broth lab and
+ // the truffle house now do too, so every pig venue is a place the
+ // party returns to, not only a sparring trigger. Appended at the
+ // end so existing shop indices (tasted mask, buff table, unlock
+ // table) keep their meaning in old saves.
+ {AreaId::Canal, kBrothLabX, kBrothLabZ, BossId::TonkotsuTitan,
+  "Underground Broth Laboratory Ramen", "Chef Ingrid", "Titan Paitan, Vessel Nine",
+  "Chef Ingrid: The vessels hold steady now. Vessel Nine, emulsified under laboratory conditions, served without incident.",
+  45, 20},
+ {AreaId::WorcesterCommon, kTruffleHouseX, kTruffleHouseZ, BossId::TruffleTyrant,
+  "Luxury Truffle Tasting Room", "Chef Auguste", "Truffle Mayu, Critic's Portion",
+  "Chef Auguste: The court is adjourned and the table is yours. One bowl, judged kindly this time.",
+  45, 20},
 }};
 inline const DistrictRamenShop* openShopAt(AreaId area,float px,float pz,const BossProgress& progress) {
  for(const auto& shop:kDistrictRamenShops) {
@@ -74,8 +88,36 @@ inline const DistrictRamenShop* openShopAt(AreaId area,float px,float pz,const B
  }
  return nullptr;
 }
-inline std::string districtShopPrompt(const DistrictRamenShop& shop) {
- return std::string("Press Confirm to eat at ")+shop.shopName+" ("+shop.signatureBowl+").";
+enum class ShopBuffKind : int;
+inline ShopBuffKind shopBuffFor(int shopIdx);
+inline const char* shopBuffLabel(ShopBuffKind k);
+// Interiors depth 3: a chef line must not claim a time or weather that
+// is not true. Dev's quiet night, Hannah's sunlight, Mei's park breeze,
+// and Lin's fresh-off-the-lake rowing each hold only in their condition;
+// outside it the same chef says the honest version. Every other line is
+// condition-neutral and rides unchanged.
+inline std::string districtShopChefLine(int shopIdx,int hour,bool raining) {
+ if(shopIdx<0 || shopIdx>=kDistrictShopCount) return "";
+ const bool night=hour>=22 || hour<6;
+ switch(shopIdx) {
+  case 3: // Chef Hannah, Burnside Heritage Broth House
+   if(raining) return "Chef Hannah: Rain on the glass garden roof, and a crystal-clear Shio bowl inside. Pure Worcester Common comfort.";
+   if(night) return "Chef Hannah: Lamplight through the glass garden and a crystal-clear Shio bowl. Pure Worcester Common comfort.";
+   break;
+  case 6: // Chef Dev, Dead City Midnight Broth Stand
+   if(!night) return "Chef Dev: Daylight on Norwich Street, same answer. Nothing warms you up like toasted sesame and chili oil tantanmen!";
+   break;
+  case 7: // Chef Lin, Regatta Point Brine Shack
+   if(raining) return "Chef Lin: Rain over Lake Quinsigamond, hot broth under the shack roof. Sea-salt and crisp scallions for the whole crew.";
+   if(night) return "Chef Lin: The lake is dark and quiet. Sea-salt broth and crisp scallions for the whole crew.";
+   break;
+  case 9: // Chef Mei, Highland Footbridge Ramen Kiosk
+   if(raining) return "Chef Mei: Shelter by the red footbridge a minute. Bright yuzu-shio ramen tastes best out of the rain.";
+   if(night) return "Chef Mei: Quiet by the red footbridge tonight. Bright yuzu-shio ramen, best eaten warm.";
+   break;
+  default: break;
+ }
+ return kDistrictRamenShops[static_cast<std::size_t>(shopIdx)].chefLine;
 }
 // AAA Slice 3.2: Signature transient district buffs & Worcester Ramen Passport
 enum class ShopBuffKind : int { None=0, DodgeSnap=1, ChargedThrow=2, ReviveSpeed=3, BonusXp=4, GuardShield=5 };
@@ -95,9 +137,18 @@ inline const char* shopBuffLabel(ShopBuffKind k) {
   case ShopBuffKind::ChargedThrow: return "+15% Charged Throw Damage";
   case ShopBuffKind::ReviveSpeed: return "+20% Revive & Recovery Speed";
   case ShopBuffKind::BonusXp: return "+20% XP Gain";
-  case ShopBuffKind::GuardShield: return "Broth Guard Resilience";
+  case ShopBuffKind::GuardShield: return "Guard Resilience: guarded hits -25%";
   default: return "None";
  }
+}
+// Remaining buff time in player units, rounded up so an active buff
+// never reads 0. The 5-minute duration is exploration and fight time
+// alike: Session ticks it on every step.
+inline std::string shopBuffRemainingText(int ticks) {
+ if(ticks<=0) return "expired";
+ const int seconds=(ticks+59)/60;
+ if(seconds>=60) return std::to_string((seconds+59)/60)+" min left";
+ return std::to_string(seconds)+" s left";
 }
 inline std::string formatRamenPassport(unsigned tastedMask) {
  int count = 0;
@@ -105,5 +156,10 @@ inline std::string formatRamenPassport(unsigned tastedMask) {
  std::string out = "Worcester Ramen Passport: " + std::to_string(count) + "/" + std::to_string(kDistrictShopCount) + " shops sampled";
  if (count == kDistrictShopCount) out += " [MASTER TASTER OF THE 508!]";
  return out;
+}
+inline std::string districtShopPrompt(const DistrictRamenShop& shop) {
+ const int shopIdx=static_cast<int>(&shop-kDistrictRamenShops.data());
+ return std::string("Press Confirm to eat at ")+shop.shopName+" ("+shop.signatureBowl+", on the house: +"+
+  std::to_string(shop.healAmount)+" HP, "+shopBuffLabel(shopBuffFor(shopIdx))+" for 5 min).";
 }
 } // namespace ramen

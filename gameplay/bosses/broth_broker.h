@@ -16,7 +16,7 @@
 // and steps out of the trade.
 //   MARGIN CALL: the Broker calls in a margin (a margin zone, a
 //     circle, radius 2) at the target's position. At execute tick 45
-//     the margin call discharges (15 damage, once). Counterplay: step
+//     the margin call discharges (25 damage, once). Counterplay: step
 //     out of the margin zone (pay the margin by moving). The margin
 //     zone is a shape, not a color.
 //   VOLATILITY HALT: the Broker halts trading (a halt zone, a circle,

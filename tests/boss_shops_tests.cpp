@@ -153,7 +153,8 @@ int main() {
   require(has(golden,"Four-Ajitama"),"Golden rematch order is the four-ajitama bowl");
   const auto& susano=bossShopSpec(BossId::SusanoChicken);
   require(std::string(susano.signatureBowl)=="THE FIFTH BOWL","Susano order is THE FIFTH BOWL");
-  require(has(bossShopOrderAcceptedLine(BossId::Glassbeak),"Shell Shock"),"accepted order carries the Shell Shock weight");
+  require(has(bossShopOrderAcceptedLine(BossId::Glassbeak,true),"Shell Shock"),"accepted order carries the Shell Shock weight");
+  require(!has(bossShopOrderAcceptedLine(BossId::Glassbeak,false),"Shell Shock"),"accepted order claims no Shell Shock before the loss");
  }
  std::cout<<"boss_shops: "<<checks<<" checks passed\n";
  return 0;

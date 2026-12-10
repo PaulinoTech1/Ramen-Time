@@ -160,9 +160,9 @@ int main() {
   for(const auto& def:kBossDefs) if(std::string(def.tier)=="regional") defeat(r,def.id);
   { auto& gld=r.bossProgress.bosses[static_cast<std::size_t>(BossId::GoldenChicken)]; gld.defeated=true; gld.encountered=true; gld.bestPhase=3; }
   r.domain.domainUnlocked=true; r.domain.domainActivatedOnFinalGolden=true; r.domain.domainLastSpentDay=1;
-  require(r.explorationGoal().find("Face what waits beyond it.")!=std::string::npos && r.explorationGoal().find("Susano")==std::string::npos,"the SusanoGate objective hides the name until the offer was shown");
+  require(r.explorationGoal().find("face what waits beyond it.")!=std::string::npos && r.explorationGoal().find("Susano")==std::string::npos,"the SusanoGate objective hides the name until the offer was shown");
   r.bossProgress.susanoDiscovered=true;
-  require(r.explorationGoal().find("Face the Susano Chicken.")!=std::string::npos,"the SusanoGate objective names Susano once discovered");
+  require(r.explorationGoal().find("face the Susano Chicken.")!=std::string::npos,"the SusanoGate objective names Susano once discovered");
  }
  // --- A5: the tether clamp surfaces, solo parties hear nothing. ---
  {

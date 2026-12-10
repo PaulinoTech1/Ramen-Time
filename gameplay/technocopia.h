@@ -117,6 +117,20 @@ inline constexpr int kRatioSuccessThreshold=70;
 // Overfitted Broth: 0 not started, 1 talked, 2 diagnosed, 3 done (scientific), 4 done (absurd).
 // Ph of Happiness: 0 not started, 1 measured, 2 done (better research), 3 done (absurd), 4 done (ambiguous).
 // Ramen.exe: 0 not started, 1 observed, 2 diagnosed, 3 done (chef collaboration), 4 done (technically perfect), 5 done (components).
+// Interiors depth 3: the rooms notice the hour and the campaign. The
+// lobby and floor 6 arrival lines name the night when it is night and
+// the settled city after Susano; the exit and elevator stay named in
+// every variant so wayfinding never depends on the flavor.
+inline std::string technocopiaLobbyLine(int hour,bool complete) {
+ if(complete) return "You step into the Technocopia lobby. Reception, a directory, and the elevator to floor 6. The settled city hums outside; the benches upstairs still tinker.";
+ if(hour>=22 || hour<6) return "You step into the Technocopia lobby at night. Reception is dark, the directory glows, and the elevator to floor 6 waits.";
+ return "You step into the Technocopia lobby. Reception, a directory, and the elevator to floor 6.";
+}
+inline std::string technocopiaFloor6Line(int hour,bool complete) {
+ if(complete) return "The elevator rises to floor 6. Benches, instruments, and the smell of hot broth. The settled city below, the questions upstairs unchanged.";
+ if(hour>=22 || hour<6) return "The elevator rises to floor 6 at night. Benches under task lamps, instruments idling, and the smell of hot broth.";
+ return "The elevator rises to floor 6. Benches, instruments, and the smell of hot broth.";
+}
 struct Technocopia {
  bool discovered{};
  PhMiniGame ph{};

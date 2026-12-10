@@ -146,16 +146,16 @@ static void testPhase4DiegeticStallsAndBossModifiers() {
 static void testPhase5FourActPacingAndVictorySummaries() {
  BossProgress bp{};
  assert(campaignActFor(bp) == CampaignAct::Act1_GreenStreet);
- for (int b = 1; b <= 4; ++b) bp.bosses[static_cast<std::size_t>(b)].defeated = true;
+ for (int b = 0; b <= 3; ++b) bp.bosses[static_cast<std::size_t>(b)].defeated = true; // seals are BossIds 0..13
  assert(campaignActFor(bp) == CampaignAct::Act2_BridgesAndLakes);
  const std::string s4 = formatBossVictorySummary(BossId::RailConductor, true, bp, BossModifier::Standard);
  assert(s4.find("SEAL 4/14 CLAIMED") != std::string::npos);
  assert(s4.find("ACT II") != std::string::npos);
 
- for (int b = 5; b <= 9; ++b) bp.bosses[static_cast<std::size_t>(b)].defeated = true;
+ for (int b = 4; b <= 8; ++b) bp.bosses[static_cast<std::size_t>(b)].defeated = true;
  assert(campaignActFor(bp) == CampaignAct::Act3_SevenHills);
 
- for (int b = 10; b <= 14; ++b) bp.bosses[static_cast<std::size_t>(b)].defeated = true;
+ for (int b = 9; b <= 13; ++b) bp.bosses[static_cast<std::size_t>(b)].defeated = true;
  assert(campaignActFor(bp) == CampaignAct::Finale_FifthBowl);
  const std::string s14 = formatBossVictorySummary(BossId::LanternFowl, true, bp, BossModifier::Standard);
  assert(s14.find("FINALE: THE FIFTH BOWL") != std::string::npos);
