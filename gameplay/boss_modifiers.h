@@ -11,7 +11,11 @@ enum class BossModifier : std::uint8_t {
 
 inline constexpr int kBossModifierCount = 4;
 
+inline bool validBossModifier(BossModifier mod) {
+ return static_cast<int>(mod) >= 0 && static_cast<int>(mod) < kBossModifierCount;
+}
 inline BossModifier cycleBossModifier(BossModifier current) {
+ if (!validBossModifier(current)) return BossModifier::Standard;
  return static_cast<BossModifier>((static_cast<int>(current) + 1) % kBossModifierCount);
 }
 

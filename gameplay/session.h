@@ -625,7 +625,7 @@ struct Session {
   if(id==BossId::SusanoChicken && !bossProgress.susanoDefeated) return false;
   const bool allowSpecial=(id==BossId::GoldenChicken || id==BossId::SusanoChicken);
   if(!constructEncounter(id,presence,allowSpecial)) return false;
-  activeSparringModifier=completeGameMode?bossModifier:BossModifier::Standard;
+  activeSparringModifier=(completeGameMode && validBossModifier(bossModifier))?bossModifier:BossModifier::Standard;
   if(activeSparringModifier==BossModifier::ExtraSpicy) {
    regional->arena().modifierDealtPercent=125;
    regional->arena().modifierTakenPercent=125;
@@ -633,7 +633,7 @@ struct Session {
   auto& r=bossProgress.bosses[static_cast<std::size_t>(id)];
   r.discovered=true; r.encountered=true;
   if(id==BossId::SusanoChicken) {
-   bossProgress.susanoAttemptCount=std::min(100000,bossProgress.susanoAttemptCount+1);
+   bossProgress.susanoAttemptCount=std::min(100000,std::clamp(bossProgress.susanoAttemptCount,0,100000)+1);
    bossProgress.susanoDomainUsedThisAttempt=false;
   }
   // Sparring opens with the boss's rematch line, not the
@@ -3531,7 +3531,7 @@ struct Session {
  // +600 per extra player. Returns false when a fight is already active or
  // the seals are incomplete.
  bool startGoldenRematch(unsigned presence) {
-  if(regional.has_value()) return false;
+  if(regional.has_value() || (presence&4095u)==0u) return false; // no human, no fight
   if(!goldenRematchAvailable(bossProgress)) return false;
   clearRegionalWipeRetry(); // A8: a fight starting ends the wipe return
   if(!constructEncounter(BossId::GoldenChicken,presence,true)) return false;
@@ -3556,14 +3556,14 @@ struct Session {
  // is no rematch. HP: 2000 solo, +500 per extra player. Each attempt
  // counts, and the Domain flag resets for the new attempt.
  bool startSusanoFight(unsigned presence) {
-  if(regional.has_value()) return false;
+  if(regional.has_value() || (presence&4095u)==0u) return false; // no human, no fight
   if(!susanoGateOpen(bossProgress,domain)) return false;
   if(bossProgress.susanoDefeated) return false;
   clearRegionalWipeRetry(); // A8: a fight starting ends the wipe return
   if(!constructEncounter(BossId::SusanoChicken,presence,true)) return false;
   auto& r=bossProgress.bosses[static_cast<std::size_t>(BossId::SusanoChicken)];
   r.discovered=true; r.encountered=true;
-  bossProgress.susanoAttemptCount=std::min(100000,bossProgress.susanoAttemptCount+1);
+  bossProgress.susanoAttemptCount=std::min(100000,std::clamp(bossProgress.susanoAttemptCount,0,100000)+1);
   bossProgress.susanoDomainUsedThisAttempt=false;
   resetRegionalParticipationSeen();
   forceCloseMap(map); // A19: a fight starting closes the map, so the overlay never hides a live fight.

@@ -81,6 +81,7 @@ inline bool loadBossProgress(const std::string& text,BossProgress& destination) 
  if(d<0 || d>1 || u<0 || u>1 || f<0 || f>1 || c<0 || c>1 || du<0 || du>1) return false;
  p.susanoDiscovered=d==1; p.susanoChallengeUnlocked=u==1; p.susanoDefeated=f==1; p.susanoRewardClaimed=c==1; p.susanoDomainUsedThisAttempt=du==1;
  s>>std::ws; if(!s.eof() || !validBossProgress(p)) return false;
+ if(saveBossProgress(p)!=text) return false; // canonicality, like RTCLOCK
  destination=p; return true;
 }
 // How many of the fourteen regional seals are collected (defeated regional chickens).
@@ -133,6 +134,7 @@ inline bool loadDomainState(const std::string& text,DomainState& destination) {
  if(u<0 || u>1 || a<0 || a>1 || g<0 || g>1) return false;
  d.domainUnlocked=u==1; d.domainChargeAvailable=a==1; d.domainActivatedOnFinalGolden=g==1;
  s>>std::ws; if(!s.eof() || !validDomainState(d)) return false;
+ if(saveDomainState(d)!=text) return false; // canonicality, like RTCLOCK
  destination=d; return true;
 }
 // The Domain unlock gate. This is the ONLY place the lock is enforced.
@@ -158,7 +160,7 @@ inline bool unlockDomain(DomainState& d) {
 // Can the party use Limitless Ajitama right now? Requires the unlock and
 // an unspent charge for today. The charge is party-wide (shared by all
 // four players), so one use consumes it for everyone.
-inline bool canUseDomain(const DomainState& d) { return d.domainUnlocked && d.domainChargeAvailable; }
+inline bool canUseDomain(const DomainState& d) { return validDomainState(d) && d.domainUnlocked && d.domainChargeAvailable; }
 // Spend the party's daily Domain charge. Returns false when no charge is
 // available (locked, already spent, or not unlocked). Spending is
 // persistent: it is saved in RTDOMAIN, so save/load cannot restore it.
@@ -174,6 +176,7 @@ inline bool spendDomainCharge(DomainState& d) {
 // flag is a bool, so at most one charge exists at any time).
 inline bool restForNewDay(DomainState& d,bool atCounter,bool inBossEncounter,bool modalOpen) {
  if(!atCounter || inBossEncounter || modalOpen) return false;
+ if(!validDomainState(d)) return false; // corrupt day grants no charge
  if(d.worldDay>=100000) return false;
  ++d.worldDay;
  if(d.domainUnlocked) d.domainChargeAvailable=true;
