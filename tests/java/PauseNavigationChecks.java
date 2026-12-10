@@ -146,6 +146,9 @@ public final class PauseNavigationChecks {
   check(PauseMenu.settingsRowActs(7,false)==false,"voice rows do not act when voice is unavailable");
   check(PauseMenu.settingsRowActs(7,true)==true,"voice rows act when voice is available");
   check(PauseMenu.settingsRowActs(0,false)==true,"UI Scale row always acts");
+  check(PauseMenu.settingsRowActs(8,true,false)==false,"voice style row does not act with one usable voice");
+  check(PauseMenu.settingsRowActs(8,true,true)==true,"voice style row acts when voices can cycle");
+  check(PauseMenu.settingsMove(5,0)==5,"settings zero direction does not move");
   // Settings rows (menus refinement 2026-12-09): the accessibility
   // options that already existed in prefs and the engine (hold to
   // mash, auto-cross streets, high contrast) must be reachable rows.

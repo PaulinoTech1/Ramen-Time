@@ -268,9 +268,11 @@ inline bool storyModalBranchText(const QuestLog& log,int quest,int clock,const D
   else if(!debate->open() && debate->closedAt==clock) { out="\n["+title+"] The debate continues. Come back on another visit."; return true; }
   const std::array<const char*,3> positions{{kQuestOptions[static_cast<std::size_t>(branchDef->optionsOffset)].text,kQuestOptions[static_cast<std::size_t>(branchDef->optionsOffset+1)].text,kQuestOptions[static_cast<std::size_t>(branchDef->optionsOffset+2)].text}};
   out=(openOnly?"":std::string("\n"))+debate->text(positions);
-  // Only the sound argument grants Dialectic Shoyu; a collapse earns
-  // nothing and retries next visit. Stated before arguing.
-  if(debate->stage!=DebateStage::Collapsed) storyInsertConsequenceNote(out,"Only a sound argument earns the reward.");
+  // A sound argument settles the debate for good, but only the best
+  // reasoning (one of the three positions) grants Dialectic Shoyu; a
+  // collapse earns nothing and retries next visit. Both stated
+  // before arguing, without naming which position is best.
+  if(debate->stage!=DebateStage::Collapsed) storyInsertConsequenceNote(out,"A sound argument settles the debate for good. Only the best reasoning earns the Dialectic Shoyu.");
   return true;
  }
  if(quest==15 && restaurant!=nullptr) {

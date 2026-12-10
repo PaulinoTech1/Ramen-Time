@@ -154,7 +154,8 @@ struct Cooking {
  BowlEvaluation evaluation{};
  // Choices, recorded as each stage is left: the cursor is shared across
  // stages, so the finished bowl reads these, never the live cursor.
- int chosenBroth{-1},chosenNoodle{-1},chosenTare{-1};
+ int chosenBroth{-1},chosenNoodle{-1},chosenTare{-1},chosenOil{-1},chosenTopping{-1};
+ std::string grantNote{}; // set by the Session on Completed: what the bowl actually granted, shown on the Done screen
  std::array<bool,12> confirmHeld{},navHeld{},xHeld{};
  // Persistent state (RTCOOK 1). The modal itself is never saved.
  bool firstBowlDone{};
@@ -198,14 +199,15 @@ struct Cooking {
   stage=CookingStage::Broth; cursor=0; oilCursor=0; textureTarget=1;
   temperature=80; doneness=0; scorch=0; peakScorch=0; inBandTicks=0; heatTicks=0; heatParity=0;
   notice=0; completedBroth=-1; completedTare=-1; completedWasHouseLesson=false; evaluation=BowlEvaluation{};
-  chosenBroth=-1; chosenNoodle=-1; chosenTare=-1;
+  chosenBroth=-1; chosenNoodle=-1; chosenTare=-1; chosenOil=-1; chosenTopping=-1; grantNote.clear();
   open=true; requireRelease();
  }
  void close() { open=false; serveOffered=false; orderHint.clear(); restaurantEntry=false; competitionEntry=false; festivalEntry=false; lateNightEntry=false; requireRelease(); }
- int selectedBroth() const { return brothOptions.empty()?-1:brothOptions[static_cast<std::size_t>(cursor%static_cast<int>(brothOptions.size()))]; }
- int selectedTare() const { return tareOptions.empty()?-1:tareOptions[static_cast<std::size_t>(cursor%static_cast<int>(tareOptions.size()))]; }
- int selectedTopping() const { return toppingOptions.empty()?-1:toppingOptions[static_cast<std::size_t>(cursor%static_cast<int>(toppingOptions.size()))]; }
- int selectedOil() const { return oilOptions.empty()?-1:oilOptions[static_cast<std::size_t>(oilCursor%static_cast<int>(oilOptions.size()))]; }
+ static int wrapIndex(int cursorValue,std::size_t size) { const int n=static_cast<int>(size); return ((cursorValue%n)+n)%n; }
+ int selectedBroth() const { return brothOptions.empty()?-1:brothOptions[static_cast<std::size_t>(wrapIndex(cursor,brothOptions.size()))]; }
+ int selectedTare() const { return tareOptions.empty()?-1:tareOptions[static_cast<std::size_t>(wrapIndex(cursor,tareOptions.size()))]; }
+ int selectedTopping() const { return toppingOptions.empty()?-1:toppingOptions[static_cast<std::size_t>(wrapIndex(cursor,toppingOptions.size()))]; }
+ int selectedOil() const { return oilOptions.empty()?-1:oilOptions[static_cast<std::size_t>(wrapIndex(oilCursor,oilOptions.size()))]; }
  // One heat tick: the gauge drifts toward the band only while Confirm is
  // held, and only every other tick, so the band takes real feathering.
  // Returns true when the stage just completed or just ruined the bowl.
@@ -231,10 +233,13 @@ struct Cooking {
   completedBroth=broth;
   completedTare=chosenTare;
   completedWasHouseLesson=houseLesson && broth==22;
+  chosenOil=selectedOil(); chosenTopping=selectedTopping();
+  const int catalog=static_cast<int>(kIngredients.size());
+  if(broth<0 || broth>=catalog || noodle<0 || noodle>=catalog || chosenTare<0 || chosenTare>=catalog) { evaluation=BowlEvaluation{}; evaluation.grade=cookingGrade(0); stage=CookingStage::Done; return; }
   const auto& brothDef=kIngredients[static_cast<std::size_t>(broth)];
   const auto& noodleDef=kIngredients[static_cast<std::size_t>(noodle)];
   const auto& tareDef=kIngredients[static_cast<std::size_t>(chosenTare)];
-  evaluation=evaluateBowl(brothDef.id,noodleDef.id,textureTarget,tareDef.id,selectedOil()>=0,selectedTopping()>=0,peakScorch,inBandTicks,heatTicks);
+  evaluation=evaluateBowl(brothDef.id,noodleDef.id,textureTarget,tareDef.id,chosenOil>=0,chosenTopping>=0,peakScorch,inBandTicks,heatTicks);
   stage=CookingStage::Done;
  }
  // Step the modal. The head cook's confirm edges advance stages; in the
@@ -299,6 +304,7 @@ struct Cooking {
    navHeld[i]=std::abs(z)>.3f;
    if(edge) {
     if(stage==CookingStage::Done) {
+     if(!isHead) continue; // serving is the head cook's commitment; anyone may still dodge out (keep it)
      // Phase 3: with an order active, Confirm serves the bowl to the
      // customer (the Session evaluates it); Dodge keeps it and closes.
      // Without an order, Confirm just closes, as before.
@@ -401,7 +407,7 @@ inline std::string cookingText(const Cooking& c,unsigned presence) {
   // gauge below the fold (2026-11-28 device finding), so the line the
   // player must watch sits directly under the stage header.
   text+="Heat ["+bar+"] "+std::to_string(c.temperature)+" | Band "+std::to_string(cookingHeatBandMin(c.chosenBroth))+"-"+std::to_string(cookingHeatBandMax(c.chosenBroth))+" | Doneness "+std::to_string(c.doneness)+"% | Scorch "+std::to_string(c.scorch)+"%\n";
-  text+="Keep the broth in the band while the noodles cook. Doneness rises only in the band; above the band the pot scorches (it recovers if you cool it down).\n";
+  text+="Keep the broth in the band while the noodles cook. Doneness rises only in the band; above the band the pot scorches (cool below the band to recover scorch; sitting in the band does not).\n";
  } else if(c.stage==CookingStage::Tare) {
   text+="STAGE 4 OF 5: TARE AND SEASONING | Up/Down: tare | Left/Right: aromatic oil | Confirm: next | Circle: leave\nPick the tare. Left/Right picks an oil from your pantry, or none.\n";
   // Pairing stated before commitment: Balance is judged on the broth
@@ -423,13 +429,22 @@ inline std::string cookingText(const Cooking& c,unsigned presence) {
   if(c.notice==1) text+="Noodles ready. The cook nods at the pot.\n";
  } else if(c.stage==CookingStage::Assembly) {
   text+="STAGE 5 OF 5: ASSEMBLY | Up/Down: topping | Confirm: finish the bowl | Circle: leave\nPick a topping, or none, then finish. The bowl is judged on what you actually chose.\nComposition rises with an oil and a topping together; none is a plainer bowl, not a failed one.\n";
+  { // Restate the pot so the topping choice is made against the actual bowl, oil included.
+   auto nameOf=[](int idx,const char* none){ return idx>=0 && idx<static_cast<int>(kIngredients.size())?kIngredients[static_cast<std::size_t>(idx)].name:none; };
+   text+="In the pot: "+std::string(nameOf(c.chosenBroth,"no broth"))+", "+nameOf(c.chosenNoodle,"no noodles")+" ("+cookingTextureName(c.textureTarget)+"), "+nameOf(c.chosenTare,"no tare")+", oil: "+nameOf(c.selectedOil(),"none")+".\n";
+  }
   text+=listLine(c.toppingOptions,c.cursor,"No topping")+"\n";
  } else {
   const auto& e=c.evaluation;
   text+="YOUR BOWL | "+std::string(e.grade)+" | Overall "+std::to_string(e.overall)+"/100\n";
   text+="Texture "+std::to_string(e.texture)+" | Balance "+std::to_string(e.balance)+" | Temperature "+std::to_string(e.temperature)+" | Composition "+std::to_string(e.composition)+" | Technique "+std::to_string(e.technique)+"\n";
   text+="Bowls cooked: "+std::to_string(c.bowlsCooked)+" | Best score: "+(c.bestScore<0?"none":std::to_string(c.bestScore))+"\n";
-  text+="The cook tastes it, nods once, and writes nothing down. That is high praise here.\n";
+  { auto nameOf=[](int idx,const char* none){ return idx>=0 && idx<static_cast<int>(kIngredients.size())?kIngredients[static_cast<std::size_t>(idx)].name:none; };
+    text+="The bowl: "+std::string(nameOf(c.chosenBroth,"no broth"))+", "+nameOf(c.chosenNoodle,"no noodles")+" ("+cookingTextureName(c.textureTarget)+"), "+nameOf(c.chosenTare,"no tare")+", oil: "+nameOf(c.chosenOil,"none")+", topping: "+nameOf(c.chosenTopping,"none")+".\n"; }
+  if(!c.grantNote.empty()) text+=c.grantNote+"\n";
+  text+=e.overall>=75?"The cook tastes it, nods once, and writes nothing down. That is high praise here.\n"
+       :e.overall>=40?"The cook tastes it and shrugs, kindly. It eats fine; the pot can do better.\n"
+       :"The cook tastes it, winces, and reaches for the water. The next pot starts clean.\n";
   text+=c.serveOffered?"Confirm: serve it to Mabel | Circle: keep it, back to the counter.\n":"Confirm or Circle: back to the counter.\n";
  }
  (void)presence;

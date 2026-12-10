@@ -67,10 +67,20 @@ struct CompanionState {
 
  void noteCallout(CrewCallout ev) {
   if (!crewEnabled || mask == 0u || ev == CrewCallout::None) return;
-  // Urgent beats replace a queued routine line; routine never replaces.
-  const bool urgent = ev == CrewCallout::HumanDown || ev == CrewCallout::HumanRevived ||
-                      ev == CrewCallout::Victory;
-  if (pendingCallout == CrewCallout::None || urgent) pendingCallout = ev;
+  // Queue priority: urgent beats (down/revived/victory) replace
+  // anything, a fight start replaces district routine, and a routine
+  // line never replaces a queued beat. Equal priority: latest wins.
+  const auto priority = [](CrewCallout e) {
+   switch (e) {
+    case CrewCallout::HumanDown:
+    case CrewCallout::HumanRevived:
+    case CrewCallout::Victory: return 3;
+    case CrewCallout::FightStart: return 2;
+    case CrewCallout::NewDistrict: return 1;
+    default: return 0;
+   }
+  };
+  if (priority(ev) >= priority(pendingCallout)) pendingCallout = ev;
  }
 
  // Observe fight beats once per session step. Pure edge detection on
@@ -80,6 +90,15 @@ struct CompanionState {
   if (!crewEnabled || mask == 0u) { pendingCallout = CrewCallout::None; return; }
   if (inFight && !calloutWasInFight) noteCallout(CrewCallout::FightStart);
   calloutWasInFight = inFight;
+  // Stale beats expire: fight beats queued behind a busy banner do
+  // not surface after the fight ends, and district routine does not
+  // surface mid-fight. Victory stays valid after the fight.
+  if (!inFight && (pendingCallout == CrewCallout::FightStart ||
+                   pendingCallout == CrewCallout::HumanDown ||
+                   pendingCallout == CrewCallout::HumanRevived))
+   pendingCallout = CrewCallout::None;
+  if (inFight && pendingCallout == CrewCallout::NewDistrict)
+   pendingCallout = CrewCallout::None;
   if (!inFight) { calloutHumanWasDown.fill(false); return; }
   for (int i = 0; i < 12; ++i) {
    if ((humanMask & (1u << static_cast<unsigned>(i))) == 0) continue;
@@ -107,25 +126,78 @@ struct CompanionState {
   calloutCooldownTicks = kCrewCalloutCooldownTicks;
   ++calloutCount;
   const std::string name = playerName(static_cast<unsigned>(speaker));
-  const bool theo = speaker == 1;
-  switch (ev) {
-   case CrewCallout::FightStart:
-    return name + (theo ? ": Order's in. Watch the wings, I have your flank."
-                        : ": Bowl's ordered, thesis defended. Stay in my sight line.");
-   case CrewCallout::HumanDown:
-    return name + (theo ? ": Down! Hold on, I am coming to you."
-                        : ": You are down. Do not move, I am already moving.");
-   case CrewCallout::HumanRevived:
-    return name + (theo ? ": Back up. Eat first, heroics second."
-                        : ": Revived. For the record, that was statistically close.");
-   case CrewCallout::Victory:
-    return name + (theo ? ": Shop's ours. Checkpoint earned, bowl's on the house."
-                        : ": Seal taken. I am citing this fight in my next paper.");
-   case CrewCallout::NewDistrict:
-    return name + (theo ? ": New streets. I know a counter near here, probably."
-                        : ": New district. Noting every ramen shop we pass.");
-   default: return {};
-  }
+  // One line per identity per beat: the crew fills whichever slots
+  // the humans left free, so no companion speaks another person's
+  // voice under their own name (crew_voice.h holds the same rule for
+  // victory/wipe/arrival/counter moments).
+  static constexpr std::array<std::array<const char*, 5>, 12> kLines{{
+   {{"Order is in. First bowl of the day, make it count.",
+     "Down! Stay with me, I am right here.",
+     "Back up. Morning is not over yet.",
+     "Shop is ours. Same time tomorrow.",
+     "New street. I know where the regulars sit."}},
+   {{"Order's in. Watch the wings, I have your flank.",
+     "Down! Hold on, I am coming to you.",
+     "Back up. Eat first, heroics second.",
+     "Shop's ours. Checkpoint earned, bowl's on the house.",
+     "New streets. I know a counter near here, probably."}},
+   {{"Bowl's ordered, thesis defended. Stay in my sight line.",
+     "You are down. Do not move, I am already moving.",
+     "Revived. For the record, that was statistically close.",
+     "Seal taken. I am citing this fight in my next paper.",
+     "New district. Noting every ramen shop we pass."}},
+   {{"Still awake. Point me at the boss, I will handle the rest.",
+     "Down? Not on my watch. Coming.",
+     "Up again. The night is still young.",
+     "Won. Now somebody owes me a 2 AM bowl.",
+     "Quiet streets. My favorite kind of new."}},
+   {{"Delivery route ends here. Bowl first, boss second. Actually boss first.",
+     "Down! Fastest route to you, already on it.",
+     "Back up. No tip required.",
+     "Delivered: one victory, still hot.",
+     "New district. I can find any address here by steam."}},
+   {{"Measured the arena twice. Throw when I call it.",
+     "Down. Calculating the shortest path to you.",
+     "Revived. Tolerances held, barely.",
+     "Victory within spec. The numbers never lied.",
+     "New district. Mapping broth density as we walk."}},
+   {{"This fight has composition. Let us make it art.",
+     "Down! Hold that pose, I am coming.",
+     "Back up. The piece is not finished.",
+     "Gallery-worthy. Preferably with noodles.",
+     "New corner, new light. And probably ramen."}},
+   {{"Inspecting the boss. Standards apply, even here.",
+     "Down. Unacceptable. I am fixing it.",
+     "Revived. Do not make me grade that again.",
+     "Acceptable performance. High praise, from me.",
+     "New district. The standards travel with me."}},
+   {{"Notebook open. I have seen this pattern before.",
+     "Down! I marked your position, coming now.",
+     "Back up. Writing down what hit you.",
+     "Noted and underlined. Twice.",
+     "New page. Sketching the landmarks as we go."}},
+   {{"Five-star potential here. Do not embarrass the review.",
+     "Down! One star for that hit. Coming to fix it.",
+     "Revived. The review continues.",
+     "Five stars. Pending only the bowl itself.",
+     "New neighborhood. Reviewing it before the menu."}},
+   {{"Same stool energy, new boss. Let us eat.",
+     "Down? Same crew, same rescue. Coming.",
+     "Back up. Yesterday's ending was worse.",
+     "Better ending than yesterday. Again tomorrow.",
+     "Unfamiliar stool territory. Proceeding with respect."}},
+   {{"Hypothesis: we win. Let us test it.",
+     "Down! Variables changed. Adjusting, coming to you.",
+     "Revived. Experiment continues.",
+     "Hypothesis confirmed. Broth remains undefeated.",
+     "Fresh variables. Excellent. Observe the broth."}},
+  }};
+  const int beat = ev == CrewCallout::FightStart ? 0
+      : ev == CrewCallout::HumanDown ? 1
+      : ev == CrewCallout::HumanRevived ? 2
+      : ev == CrewCallout::Victory ? 3 : 4;
+  return name + ": " + kLines[static_cast<std::size_t>(speaker)]
+                             [static_cast<std::size_t>(beat)];
  }
 
  void resetForFight(int bossMaxHp) {
@@ -224,6 +296,34 @@ struct CompanionState {
  bool canDeal(const Arena& arena, int amount, int reservedThisTick) const {
   if (fightBossMaxHealth <= 0) return true;
   return projectedDamage(arena) + reservedThisTick + amount <= maxAllowedDamage();
+ }
+
+ // Worst-case damage one companion egg can commit, mirroring the
+ // arena's egg construction (soy, build percent, full-charge
+ // multipliers) plus impact flats and the stacked 1.5x. The cap gate
+ // reserves this, not the nominal 10/30: a build-scaled or stacked
+ // egg committed past the gate overshoots the 35% protagonist cap
+ // before observeBossDamage ever sees it land.
+ static int worstEggDamage(const Arena& arena, int slot, bool fullCharge,
+                           bool stacked) {
+  const auto& b = arena.build[static_cast<std::size_t>(slot)];
+  int dmg = eggDamage(arena.soy[static_cast<std::size_t>(slot)],
+                      fullCharge ? 30 : 10) *
+            b.eggDamagePercent / 100;
+  if (fullCharge) {
+   if (b.tareReduction) dmg = dmg * 125 / 100;
+   if (b.masteryChargedDamage > 0) dmg = dmg * (100 + b.masteryChargedDamage) / 100;
+   if (b.darkTare) dmg = dmg * (100 + b.synergyBonus(15)) / 100;
+   if (b.grandEmulsion) dmg = dmg * (100 + b.synergyBonus(25)) / 100;
+   if (b.heavyNoodle) dmg = dmg * 115 / 100;
+   if (b.heavyMiso) dmg = dmg * (100 + b.synergyBonus(15)) / 100;
+   if (b.pressureDouble) dmg *= 2;
+   if (b.thunderingShoyu) dmg += b.synergyBonus(5);
+   if (b.garlicMark) dmg += 3;
+  }
+  if (b.spicyMiso) dmg += b.synergyBonus(5);
+  if (stacked) dmg = (dmg * 3 + 1) / 2;
+  return dmg;
  }
 
  // Signed safety margin at a point against the drawn telegraph zones:
@@ -417,7 +517,10 @@ struct CompanionState {
    // Union with companion refinement: a leftover companion covers
    // instead of piling onto the single downed human; only the
    // assigned (nearest) companion channels.
-   // Cure triage mirrors revive: distinct poisoned humans, nearest crew.
+   // Cure triage mirrors revive: distinct poisoned humans, nearest
+   // crew. The revive-assigned companion is excluded: it channels
+   // the revive first, so assigning it the cure too left the other
+   // companion idle and the poisoned human uncured.
    std::array<bool, 12> cureClaimed{};
    cureClaimed.fill(false);
    for (int i = 0; i < 12; ++i) {
@@ -427,7 +530,8 @@ struct CompanionState {
     int best = -1;
     float bestDist = 1e18f;
     for (int c = 0; c < 12; ++c) {
-     if (!isCompanion(c) || cureClaimed[static_cast<std::size_t>(c)]) continue;
+     if (!isCompanion(c) || cureClaimed[static_cast<std::size_t>(c)] ||
+         claimed[static_cast<std::size_t>(c)]) continue;
      const auto& cp = arena.players[static_cast<std::size_t>(c)];
      if (cp.health <= 0) continue;
      const float dx = hp.x - cp.x, dz = hp.z - cp.z;
@@ -588,6 +692,10 @@ struct CompanionState {
      in.z = 0.f;
      in.interact = true;
     }
+    // A held charge diverted to this channel: guard defers its
+    // release (the arena never lets an egg leave a guarding hand)
+    // instead of firing it unreserved while channeling.
+    if (me.charging) in.guard = true;
     inputs[static_cast<std::size_t>(c)] = in;
     continue;
    }
@@ -643,6 +751,7 @@ struct CompanionState {
      in.z = 0.f;
      in.interact = true;
     }
+    if (me.charging) in.guard = true; // defer held charge, see Priority 1a
     inputs[static_cast<std::size_t>(c)] = in;
     continue;
    }
@@ -666,6 +775,7 @@ struct CompanionState {
      in.z = 0.f;
      in.interact = true;
     }
+    if (me.charging) in.guard = true; // defer held charge, see Priority 1a
     inputs[static_cast<std::size_t>(c)] = in;
     continue;
    }
@@ -674,9 +784,14 @@ struct CompanionState {
    // stack can still form: members must be touching and start within
    // kChargeStackStartWindowTicks of the seed. Chasing a closed
    // window clusters the crew for area damage and wastes the throw.
-   // A low-HP companion does not cluster either.
+   // A low-HP companion does not cluster either. Starting a charge
+   // reserves its stacked worst case against the cap, so both
+   // companions joining the same stack cannot each pass the gate
+   // alone and overshoot together; a charge already held is kept
+   // (and reserved) rather than released early by a failed gate.
+   const int stackWorst = worstEggDamage(arena, c, true, true);
    if (chargingHuman >= 0 && !lowHp && (me.inventory > 0 || arena.domainActive) &&
-       canDeal(arena, 30, reservedDamage)) {
+       (me.charging || canDeal(arena, stackWorst, reservedDamage))) {
     const auto& ch = arena.players[static_cast<std::size_t>(chargingHuman)];
     const float dx = ch.x - me.x;
     const float dz = ch.z - me.z;
@@ -688,9 +803,13 @@ struct CompanionState {
         std::ceil(std::max(0.f, d - 0.95f) / (4.f / 60.f)));
     if (d <= 2.6f &&
         (me.charging || chargeAge + arrivalTicks <= kChargeStackStartWindowTicks)) {
+     reservedDamage += stackWorst;
      if (d > 0.95f) {
       in.x = dx / d;
       in.z = dz / d;
+      // Walking to the stack with a held charge: guard defers the
+      // release instead of letting the egg go solo mid-approach.
+      if (me.charging) in.guard = true;
      } else {
       in.x = 0.f;
       in.z = 0.f;
@@ -703,16 +822,21 @@ struct CompanionState {
 
    // Priority 4b: Domain (unlimited eggs) is spent on full charges,
    // not uncharged taps. The 35% cap still bounds the crew share;
-   // release reserves the stacked worst case against it.
+   // release reserves the stacked worst case against it. A held
+   // charge the cap cannot pay for stays held, never released past
+   // the cap by falling through to the flank branch.
    if (arena.domainActive && !lowHp && bstate != BossState::Transition &&
-       distB < 8.f && canDeal(arena, 45, reservedDamage)) {
-    if (me.charging && me.chargeTicks >= 60) {
+       distB < 8.f &&
+       (me.charging || canDeal(arena, stackWorst, reservedDamage))) {
+    if (me.charging && me.chargeTicks >= 60 &&
+        canDeal(arena, stackWorst, reservedDamage)) {
      in.charge = false;  // release the full charge
-     reservedDamage += 45;
+     reservedDamage += stackWorst;
     } else {
      in.x = 0.f;
      in.z = 0.f;
      in.charge = true;
+     if (me.charging) reservedDamage += stackWorst;
     }
     inputs[static_cast<std::size_t>(c)] = in;
     continue;
@@ -767,15 +891,28 @@ struct CompanionState {
    const float mz = desiredZ - me.z;
    const float md = std::sqrt(mx * mx + mz * mz);
    if (md > 0.5f) { in.x = mx / md; in.z = mz / md; }
-   if (me.charging && arena.domainActive) in.charge = true;
+   // A held charge reaching the flank branch releases only if the
+   // cap can pay its stacked worst case (reserved for companions
+   // synthesized later this tick); otherwise it stays held instead
+   // of releasing past the cap by default input.
+   if (me.charging) {
+    if (canDeal(arena, stackWorst, reservedDamage)) {
+     in.charge = false;
+     reservedDamage += stackWorst;
+    } else {
+     in.charge = true;
+     reservedDamage += stackWorst;
+    }
+   }
 
    if (throwCooldownTicks[static_cast<std::size_t>(c)] > 0) --throwCooldownTicks[static_cast<std::size_t>(c)];
-   if (canDeal(arena, 10, reservedDamage) && (me.inventory > 0 || arena.domainActive) &&
+   const int tapWorst = worstEggDamage(arena, c, false, false);
+   if (canDeal(arena, tapWorst, reservedDamage) && (me.inventory > 0 || arena.domainActive) &&
        me.throwCooldown <= 0.f && !me.charging &&
        throwCooldownTicks[static_cast<std::size_t>(c)] <= 0 &&
        bstate != BossState::Transition && distB < 8.f) {
     in.fire = true;
-    reservedDamage += 10;
+    reservedDamage += tapWorst;
     throwCooldownTicks[static_cast<std::size_t>(c)] = kCrewThrowIntervalTicks + (myOrd * 11);
    }
    inputs[static_cast<std::size_t>(c)] = in;

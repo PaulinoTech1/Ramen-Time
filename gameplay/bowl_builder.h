@@ -40,7 +40,8 @@ inline constexpr std::array<const char*,kAttributeCount> kBuilderAttributeEffect
 }};
 // Notice codes: 0 none, 1 equipped, 2 cannot equip, 3 unequipped,
 // 4 no free slot, 5 capacity exceeded, 6 attribute allocated,
-// 7 no attribute points, 8 attribute at maximum.
+// 7 no attribute points, 8 attribute at maximum,
+// 9 bowl equipped and ingredients that no longer fit were unequipped.
 struct BowlBuilder {
  bool open{};
  // Per-player: section (0 bowl, 1 ingredients, 2 techniques, 3 attributes),
@@ -59,6 +60,7 @@ struct BowlBuilder {
   return attributes;
  }
  void select(unsigned player,int item,CharacterLevel& level,PlayerLoadout& l) {
+  if(player>=12) return;
   notice[player]=0;
   if(section[player]==3) { // Allocate exactly one earned attribute point.
    if(item<0 || item>=kAttributeCount) { notice[player]=2; return; }
@@ -68,11 +70,14 @@ struct BowlBuilder {
    return;
   }
   const int bowl=l.bowl>=0 && l.bowl<static_cast<int>(kBowls.size())?l.bowl:0;
-  if(section[player]==0) { // Bowl: equip the owned bowl.
-   if(equipBowl(l,item)) notice[player]=1; else notice[player]=2;
+  if(section[player]==0) { // Bowl: equip the owned bowl. A smaller bowl
+   // unequips what no longer fits (notice 9) instead of leaving a
+   // loadout the fight trims and the save rejects.
+   if(equipBowl(l,item)) notice[player]=trimIngredientsToBowl(l)>0?9:1; else notice[player]=2;
    return;
   }
   if(section[player]==1) { // Ingredient: confirm toggles equip/unequip.
+   if(item<0 || item>=static_cast<int>(kIngredients.size())) { notice[player]=2; return; }
    for(int s=0;s<8;s++) if(l.ingredients[static_cast<std::size_t>(s)]==item) { l.ingredients[static_cast<std::size_t>(s)]=-1; notice[player]=3; return; }
    const int slots=kBowls[static_cast<std::size_t>(bowl)].slots;
    int slot=-1; for(int s=0;s<slots;s++) if(l.ingredients[static_cast<std::size_t>(s)]<0) { slot=s; break; }
@@ -83,6 +88,7 @@ struct BowlBuilder {
    return;
   }
   // Technique: confirm toggles equip/unequip.
+  if(item<0 || item>=static_cast<int>(kTechniques.size())) { notice[player]=2; return; }
   for(int s=0;s<5;s++) if(l.techniques[static_cast<std::size_t>(s)]==item) { l.techniques[static_cast<std::size_t>(s)]=-1; notice[player]=3; return; }
   const int slots=techniqueSlotsForLevel(level.level);
   int slot=-1; for(int s=0;s<slots;s++) if(l.techniques[static_cast<std::size_t>(s)]<0) { slot=s; break; }
@@ -101,13 +107,16 @@ struct BowlBuilder {
    if(xDirection!=0 && !xHeld[i]) { section[i]=(section[i]+xDirection+4)%4; cursor[i]=0; notice[i]=0; }
    xHeld[i]=std::abs(x)>.3f;
    const auto list=currentList(loadouts[i],section[i]);
+   // A stale cursor (owned list shrank under the open builder) wraps
+   // into the list; the text already modulo-guarded, select did not.
+   if(!list.empty()) cursor[i]=((cursor[i]%static_cast<int>(list.size()))+static_cast<int>(list.size()))%static_cast<int>(list.size());
    const float z=active?Arena::safe(in[i].z):0.f;
    const int zDirection=z<-.5f?-1:z>.5f?1:0;
    if(zDirection!=0 && !navHeld[i] && !list.empty()) cursor[i]=(cursor[i]+zDirection+static_cast<int>(list.size()))%static_cast<int>(list.size());
    navHeld[i]=std::abs(z)>.3f;
    if(edge && !list.empty()) {
     select(i,list[static_cast<std::size_t>(cursor[i])],levels[i],loadouts[i]);
-    changed=changed || notice[i]==1 || notice[i]==3 || notice[i]==6;
+    changed=changed || notice[i]==1 || notice[i]==3 || notice[i]==6 || notice[i]==9;
    }
   }
   return changed;
@@ -134,6 +143,7 @@ inline std::string bowlBuilderText(const BowlBuilder& b,const std::array<Charact
     // floor. Say so where the point would be spent.
     if(item==static_cast<int>(Attribute::Endurance) && build.stunPercent<=50) text+=" | Stun already at its floor; more Endurance changes nothing";
     if(item==static_cast<int>(Attribute::Agility) && build.dodgeCooldownPercent<=50) text+=" | Dodge cooldown at its floor; walk speed still gains";
+    if(item==static_cast<int>(Attribute::CulinaryMastery) && build.synergyPercent>=200) text+=" | Synergy effectiveness at its cap; more Culinary Mastery changes nothing";
    }
    bool equipped=false;
    if(b.section[i]==0) equipped=l.bowl==item;
@@ -180,6 +190,7 @@ inline std::string bowlBuilderText(const BowlBuilder& b,const std::array<Charact
   if(b.notice[i]==6) text+=" | Attribute improved";
   if(b.notice[i]==7) text+=" | No attribute points available";
   if(b.notice[i]==8) text+=" | Attribute at maximum";
+  if(b.notice[i]==9) text+=" | Equipped; ingredients that no longer fit were unequipped";
   text+='\n';
  }
  return text;
