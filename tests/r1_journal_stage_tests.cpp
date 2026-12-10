@@ -366,7 +366,7 @@ static void reloadIdentityTests() {
  // Save/reload of every derivation driver leaves the context
  // journal byte-identical: the journal reads persisted state only.
  Bundle b;
- for(int q=0;q<kQuestCount;q++) { const int stage=q%4; b.log.stages[static_cast<std::size_t>(q)]=static_cast<std::uint8_t>(stage); b.log.endings[static_cast<std::size_t>(q)]=static_cast<std::uint8_t>(stage==3?(q%5)+1:0); b.log.choices[static_cast<std::size_t>(q)]=static_cast<std::uint8_t>(q%3); b.log.marks[static_cast<std::size_t>(q)]=static_cast<std::uint8_t>(q%2); }
+ for(int q=0;q<kQuestCount;q++) { const int stage=q%4; b.log.stages[static_cast<std::size_t>(q)]=static_cast<std::uint8_t>(stage); b.log.endings[static_cast<std::size_t>(q)]=static_cast<std::uint8_t>(stage==3?(q%5)+1:0); b.log.choices[static_cast<std::size_t>(q)]=static_cast<std::uint8_t>(stage>=2?q%3:0) /* quest depth 6: a choice exists only once a quest is active */; b.log.marks[static_cast<std::size_t>(q)]=static_cast<std::uint8_t>(q%2); }
  b.narrative.visits=7; b.narrative.stage=4; b.narrative.events=15; b.narrative.flags=kAskedSpecials; // a valid acknowledged narrative: events == (1<<stage)-1
  b.hospital.stage=HospitalStage::Changed; b.hospital.observations=3; // Changed requires at least 3 observations
  b.fortune.page=2;

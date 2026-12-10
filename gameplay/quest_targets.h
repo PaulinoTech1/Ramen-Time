@@ -99,11 +99,13 @@ struct QuestTargetContext {
  bool directed=false;
 };
 inline bool targetAreaVisited(const QuestTargetContext& ctx,AreaId area) {
- if(ctx.world==nullptr || area==AreaId::Count) return false;
+ // A corrupt area is never visited: shifting the mask by it is UB.
+ if(ctx.world==nullptr || static_cast<int>(area)<0 || static_cast<int>(area)>=kWorldAreas) return false;
  return (ctx.world->visited&(1u<<static_cast<unsigned>(area)))!=0;
 }
 inline bool targetBossDiscovered(const QuestTargetContext& ctx,BossId id) {
  if(ctx.bosses==nullptr) return false;
+ if(static_cast<int>(id)<0 || static_cast<int>(id)>=kBossCount) return false;
  if(id==BossId::SusanoChicken) return ctx.bosses->susanoDiscovered || ctx.bosses->bosses[static_cast<std::size_t>(id)].discovered;
  return ctx.bosses->bosses[static_cast<std::size_t>(id)].discovered;
 }
@@ -247,7 +249,9 @@ inline ResolvedTarget resolveQuestTarget(const QuestTarget& t,const QuestTargetC
     }
     case 4: {
      if(t.key==nullptr || *t.key==0) return r;
-     name=t.key; area=ctx.legacyArea;
+     name=t.key;
+     // A corrupt legacy area carries no place, like Count.
+     area=static_cast<int>(ctx.legacyArea)>=0 && static_cast<int>(ctx.legacyArea)<kWorldAreas?ctx.legacyArea:AreaId::Count;
      break;
     }
     default: return r;

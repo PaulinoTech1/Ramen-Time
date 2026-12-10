@@ -183,7 +183,7 @@ inline StoryQuestState storyQuestState(const QuestLog& log,int quest,int clock) 
  const int lifecycle=static_cast<int>(log.stages[q]);
  const int choice=static_cast<int>(log.choices[q]);
  const int chosenAt=static_cast<int>(log.chosenAt[q]);
- return {lifecycle,choice,chosenAt,static_cast<int>(log.marks[q]),storyAtBranch(quest,clock,log),lifecycle==3 && clock==chosenAt+1 && choice>0};
+ return {lifecycle,choice,chosenAt,static_cast<int>(log.marks[q]),storyAtBranch(quest,clock,log),lifecycle==3 && clock==chosenAt+1 && choice>=1 && choice<=storyOptionCount(quest)};
 }
 // The single modal-branch renderer, shared by the full story text
 // and the open-modal-only entry. It renders one quest's modal content
