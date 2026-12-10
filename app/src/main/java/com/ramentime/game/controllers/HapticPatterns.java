@@ -88,4 +88,36 @@ public final class HapticPatterns {
    default: return new int[]{230};
   }
  }
+
+ /** Total waveform length in ms; the router protects edge
+  * outcomes for this long and delays masked-impact replays by
+  * it (haptics depth 4). */
+ public static long durationMs(Feedback.Event event) {
+  long sum=0; for(long t:timings(event)) sum+=t; return sum;
+ }
+
+ private static float clampScale(float scale) {
+  if(!Float.isFinite(scale) || scale<=0) return 0f;
+  return Math.min(1f,scale);
+ }
+
+ /** Timings scaled for fixed-amplitude pads, which cannot scale
+  * intensity and so scale duration instead. Every segment
+  * scales, pauses included: scaling only the pulses turned a
+  * low-intensity Revived into mostly silence and destroyed the
+  * shape (haptics depth 4). */
+ public static long[] scaledTimings(Feedback.Event event,float scale) {
+  float s=clampScale(scale); long[] raw=timings(event); long[] out=new long[raw.length];
+  for(int i=0;i<raw.length;i++) out[i]=Math.max(1,Math.round(raw[i]*s));
+  return out;
+ }
+
+ /** Amplitudes scaled for amplitude-control pads. Pauses stay
+  * zero; a zero or non-finite scale is silence (all zero),
+  * never a faint buzz. */
+ public static int[] scaledAmplitudes(Feedback.Event event,float scale) {
+  float s=clampScale(scale); int[] raw=amplitudes(event); int[] out=new int[raw.length];
+  for(int i=0;i<raw.length;i++) out[i]=raw[i]>0 && s>0?Math.max(1,Math.round(raw[i]*s)):0;
+  return out;
+ }
 }
