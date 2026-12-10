@@ -2505,7 +2505,20 @@ struct Session {
   const auto wipeRetry=regionalWipeRetryLine(presence);
   if(!wipeRetry.empty()) head=wipeRetry;
   const auto goal=explorationGoal();
-  if(!goal.empty()) { if(!head.empty()) head+="\n"; head+=goal; }
+  // Text depth 2: the goal is one derivation but several sentences;
+  // in the guide it reads one sentence per line so the head line
+  // fits the HUD title and the rest wraps as body text. The goal
+  // string itself (pause place line, journal, map) is unchanged.
+  if(!goal.empty()) {
+   if(!head.empty()) head+="\n";
+   std::size_t at=0;
+   while(true) {
+    const auto dot=goal.find(". ",at);
+    if(dot==std::string::npos) { head+=goal.substr(at); break; }
+    head+=goal.substr(at,dot-at+1)+"\n";
+    at=dot+2;
+   }
+  }
   const auto scooterLine=scooterObjectiveLine(presence);
   if(!scooterLine.empty()) { if(!head.empty()) head+="\n"; head+=scooterLine; }
   // M4 Change 2 (design 3.3): the story-quest guidance line. One
