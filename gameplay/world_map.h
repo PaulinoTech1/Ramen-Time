@@ -629,8 +629,11 @@ inline std::string mapText(const DistrictWorld& world,const BossProgress& progre
     if(guard==BossId::Count) continue;
     const int side=mapHopSide(route.path[i],route.path[i+1]);
     out+="Guarded gate: ";
-    if(progress.bosses[static_cast<std::size_t>(guard)].discovered) { out+="defeat the "; out+=bossShortNameView(guard); out+=" first; it guards the "; out+=gateSideWord(side); out+=" gate in "; out+=areaShortNameView(route.path[i]); out+=".\n"; }
-    else { out+="defeat the boss guarding the "; out+=gateSideWord(side); out+=" gate in "; out+=areaShortNameView(route.path[i]); out+=" first.\n"; }
+    // Pigs depth 2: a pig guard reads optional on the map too,
+    // discovered or not (the clause names no boss, C2-safe).
+    const char* pigClause=bossIsOptionalPig(guard)?kOptionalPigClause:"";
+    if(progress.bosses[static_cast<std::size_t>(guard)].discovered) { out+="defeat the "; out+=bossShortNameView(guard); out+=" first; it guards the "; out+=gateSideWord(side); out+=" gate in "; out+=areaShortNameView(route.path[i]); out+="."; out+=pigClause; out+="\n"; }
+    else { out+="defeat the boss guarding the "; out+=gateSideWord(side); out+=" gate in "; out+=areaShortNameView(route.path[i]); out+=" first."; out+=pigClause; out+="\n"; }
    }
    // Arrival warning (finishability batch, Boss 2026-12-09): the old
    // pocket warning keyed on an area whose every exit was guarded,
@@ -638,7 +641,7 @@ inline std::string mapText(const DistrictWorld& world,const BossProgress& progre
    // It now keys on the arrival guard: a living boss holding the far
    // side of the first gate, waiting just inside the next district.
    if(route.firstArrivalGuard!=BossId::Count)
-    out+="A boss waits just inside the next district. Press Square to return to the Market if you need to leave.\n";
+    out+="A boss waits just inside the next district."+std::string(bossIsOptionalPig(route.firstArrivalGuard)?kOptionalPigClause:"")+" Press Square to return to the Market if you need to leave.\n";
   }
   // A19: an empty route is explained, not silent. An unvisited
   // destination is never named (the map shows "???" for it); a visited

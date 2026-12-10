@@ -985,6 +985,9 @@ struct Session {
     out+="The "; out+=bossShortNameView(altGuard); out+=" guards the ";
    } else out+="A boss guards the ";
    out+=gateSideWord(side2); out+=" gate in "; out+=areaShortNameView(alt.path[hop]);
+   // Pigs depth 2: an optional pig guarding the long way reads
+   // optional there too (no trailing period; the caller appends it).
+   if(bossIsOptionalPig(altGuard)) out+="; the house challenge is optional, no seal hangs on it";
    return out;
   }
   const auto anyAlt=objectiveRoute(world.area,target,bossProgress,(1u<<static_cast<unsigned>(AreaId::Count))-1u,route.path[1]);
@@ -1019,7 +1022,10 @@ struct Session {
   // (2026-12-09: the bare join read "Take the east gate A boss waits
   // just inside" on the first seal's objective line) and follows the
   // direct-route instruction it is about, before any long-way clause.
-  const std::string arrivalWarn=(withArrivalWarning && route.path.size()==2 && route.firstArrivalGuard!=BossId::Count)?". A boss waits just inside. Press Square to return to the Market if you need to leave":"";
+  // Pigs depth 2: a pig waiting inside is an optional house
+  // challenge, not a mandatory fight on arrival. Semicolon join
+  // keeps the goal sentence-per-line count unchanged.
+  const std::string arrivalWarn=(withArrivalWarning && route.path.size()==2 && route.firstArrivalGuard!=BossId::Count)?std::string(". A boss waits just inside")+(bossIsOptionalPig(route.firstArrivalGuard)?"; the house challenge is optional, no seal hangs on it":"")+". Press Square to return to the Market if you need to leave":"";
   const auto guard=livingGateGuard(world.area,side,bossProgress);
   if(guard==BossId::Count) { std::string out="Take the "; out+=sideWord; out+=" gate"; if(via[0]!=0) { out+=" via "; out+=via; } out+=arrivalWarn; return out; }
   const std::string_view here=areaShortNameView(world.area);
@@ -1029,7 +1035,12 @@ struct Session {
   } else line="A boss guards the ";
   line+=sideWord; line+=" gate here in "; line+=here;
   line+=bossProgress.bosses[static_cast<std::size_t>(guard)].discovered?", then ":". Defeat it first, then ";
-  line+=take; line+=arrivalWarn; line+=alternativeRouteClause(target,route);
+  line+=take;
+  // Pigs depth 2: the pigs guard gates but no seal hangs on them;
+  // the direction must not read as a required campaign step. No
+  // trailing period: arrivalWarn/alternative/caller supplies it.
+  if(bossIsOptionalPig(guard)) line+="; the house challenge is optional, no seal hangs on it";
+  line+=arrivalWarn; line+=alternativeRouteClause(target,route);
   return line;
  }
  // Scooter objective pointer (Boss 2026-12-08): while any present
@@ -1838,10 +1849,10 @@ struct Session {
    } else if(dest==AreaId::Market && guard!=BossId::Count) {
     // The walk back is shut, but Collect is the intended way home.
     // Do not tell the player they must defeat the boss to reach the Market.
-    line=playerLabel(i)+" [LOCKED GATE] A boss guards the "+std::string(gateSideWord(side))+" gate. Press Square (Collect) to return to the Market.";
+    line=playerLabel(i)+" [LOCKED GATE] A boss guards the "+std::string(gateSideWord(side))+" gate."+(bossIsOptionalPig(guard)?kOptionalPigClause:"")+" Press Square (Collect) to return to the Market.";
    } else if(guard!=BossId::Count && nearSide==0) {
     const bool known=bossProgress.bosses[static_cast<std::size_t>(guard)].discovered;
-    line=playerLabel(i)+" [LOCKED GATE] Defeat the "+(known?bossShortName(guard):std::string("boss guarding this gate"))+" to open the "+gateSideWord(side)+" gate.";
+    line=playerLabel(i)+" [LOCKED GATE] Defeat the "+(known?bossShortName(guard):std::string("boss guarding this gate"))+" to open the "+gateSideWord(side)+" gate."+(bossIsOptionalPig(guard)?kOptionalPigClause:"");
    } else if(nearSide==0) {
     // Gate audit 2026-12-08: an open gate names its destination on
     // approach too, not only inside the trigger disc, so the passage
@@ -1851,11 +1862,11 @@ struct Session {
     const std::string prompt=world.gatePromptForSide(side);
     line=playerLabel(i)+" NEAR GATE - "+(prompt.empty()?std::string("gate ahead."):prompt.substr(0,prompt.find(". Press Confirm"))+" ahead.");
     if(dest!=AreaId::Count && livingGateGuard(dest,-side,bossProgress)!=BossId::Count)
-     line+=" A boss waits just inside. Press Square to return to the Market if you need to leave.";
+     line+=" A boss waits just inside."+std::string(bossIsOptionalPig(livingGateGuard(dest,-side,bossProgress))?kOptionalPigClause:"")+" Press Square to return to the Market if you need to leave.";
    } else {
     line=world.gateLine(i);
     if(dest!=AreaId::Count && livingGateGuard(dest,-side,bossProgress)!=BossId::Count)
-     line+=" A boss waits just inside. Press Square to return to the Market if you need to leave.";
+     line+=" A boss waits just inside."+std::string(bossIsOptionalPig(livingGateGuard(dest,-side,bossProgress))?kOptionalPigClause:"")+" Press Square to return to the Market if you need to leave.";
    }
    out+=line;
   }
@@ -1876,12 +1887,14 @@ struct Session {
  void refreshGateGuards() {
   world.gateBlockMask=0;
   world.gateGuardName.fill(nullptr);
+  world.gateGuardOptional.fill(false);
   static constexpr int sides[4]={-1,1,-2,2};
   for(int s=0;s<4;s++) {
    const auto guard=livingGateGuard(world.area,sides[static_cast<std::size_t>(s)],bossProgress);
    if(guard==BossId::Count) continue;
    world.gateBlockMask|=1u<<static_cast<unsigned>(s);
    world.gateGuardName[static_cast<std::size_t>(s)]=bossProgress.bosses[static_cast<std::size_t>(guard)].discovered?bossShortNameCStr(guard):"boss guarding this gate";
+   world.gateGuardOptional[static_cast<std::size_t>(s)]=bossIsOptionalPig(guard);
   }
  }
  // NPC soft position awareness (NPC milestone Batch 1): the drawn
@@ -2144,12 +2157,14 @@ struct Session {
   if(!regionalWipeRetry.has_value()) return {};
   const auto* def=bossDef(*regionalWipeRetry);
   const std::string name=def!=nullptr && def->displayName!=nullptr?def->displayName:"";
-  if(regionalWipeRetryArmed) return std::string("Press Confirm again to retry the fight against ")+name+". No progress was lost.";
+  // Pigs depth 2: a pig wipe offer is an offer, not an obligation.
+  const char* pigClause=bossIsOptionalPig(*regionalWipeRetry)?kOptionalPigClause:"";
+  if(regionalWipeRetryArmed) return std::string("Press Confirm again to retry the fight against ")+name+". No progress was lost."+pigClause;
   // The boss's own wipe line closes the offer (boss roster depth,
   // 2026-12-09): the actionable retry clause still leads, and the
   // boss who just won gets the last word. C2-safe for the same
   // reason as the name: the wiped boss was just fought.
-  return std::string(partyView(presence).solo()?"You fell to ":"The party fell to ")+name+". No progress was lost. Press Confirm to retry the fight. "+bossWipeFor(*regionalWipeRetry,partyView(presence));
+  return std::string(partyView(presence).solo()?"You fell to ":"The party fell to ")+name+". No progress was lost. Press Confirm to retry the fight."+pigClause+" "+bossWipeFor(*regionalWipeRetry,partyView(presence));
  }
  // F16: one prompt line per present player standing at the convergence
  // circle while the ritual or the secret-gate choice is live, mirroring
@@ -3066,12 +3081,23 @@ struct Session {
   const std::string actPrefix=completeGameMode?(std::string(campaignActTitle(campaignActFor(bossProgress)))+"  ·  "):"";
   // District identity pass B: the banner closes with the district's
   // own time-of-day (and rain) atmosphere line from the identity
-  // table, so arrival reads as this district at this hour. Interiors
-  // have no weather, matching localWeather.
-  const std::string detail=districtArrivalDetail(world.area,world.visits[static_cast<std::size_t>(world.area)]<=1,bossProgress.susanoDefeated);
-  ambientText=actPrefix+"Now entering "+areaShortName(world.area)+".\n"+line+"\n"+districtAtmosphereNote(world.area,clock.hour(),localWeather())+detail;
+  // table, so arrival reads as this district at this hour. Interior
+  // districts read the outdoor weather through their authored
+  // inside lines (roof, footprints, windows); district depth 4.
+  const unsigned areaBit=1u<<static_cast<unsigned>(world.area);
+  const bool showSign=world.visits[static_cast<std::size_t>(world.area)]<=2 && (districtSignShownMask&areaBit)==0;
+  const bool showSettled=bossProgress.susanoDefeated && (districtSettledShownMask&areaBit)==0;
+  const std::string detail=districtArrivalDetail(world.area,showSign,showSettled);
+  if(showSign) districtSignShownMask|=areaBit;
+  if(showSettled) districtSettledShownMask|=areaBit;
+  ambientText=actPrefix+"Now entering "+areaShortName(world.area)+".\n"+line+"\n"+districtAtmosphereNote(world.area,clock.hour(),weather,inInterior())+detail;
   if(world.visits[static_cast<std::size_t>(world.area)]<=1) { const std::string crew=crewMomentText(CrewMoment::Arrival,companions.mask,static_cast<int>(world.area),areaShortName(world.area)); if(!crew.empty()) ambientText+="\n"+crew; }
-  ambientTextTicks=detail.empty()?240:420;
+  // District depth 4: the detail banner carries new information
+  // (sign, landmark, routine) at 341-424 chars, which the fixed
+  // 420 ticks ran at 49-61 chars/sec. Detail dwell follows the
+  // reading budget; the repeat banner keeps its authored 240,
+  // extended by the Longer prompts setting.
+  ambientTextTicks=detail.empty()?(longerPrompts?360:240):bannerDwellTicks(ambientText,420);
   if(world.visits[static_cast<std::size_t>(world.area)]>1) companions.noteCallout(CompanionState::CrewCallout::NewDistrict);
  }
  bool cinematicActive() const { return (cinematicDef!=nullptr && cinematic.active()) || transitionCutscene.active(); }
@@ -3102,6 +3128,15 @@ struct Session {
  // record (save-format changes need Boss's word).
  bool scooterMountedThisSession{};
  bool mapOpenedThisSession{};
+ // District depth pass 4: arrival-detail shown masks. Transient,
+ // never saved, like the hints above. The sign/landmark detail shows
+ // once per session while a district is still new (visits<=2: the
+ // Market starts at visits=1 and its first return reads 2, and a
+ // banner that yielded to a claimed line retries on the next
+ // arrival instead of losing the detail forever). The settled-city
+ // routine shows once per district per session, not every arrival.
+ unsigned districtSignShownMask{};
+ unsigned districtSettledShownMask{};
  // The Fourth Egg triggers when the chicken has arrived (entrance text
  // beat "SOMETHING GOLDEN DROPS IN", ticks 80-160) and raises its wing.
  static constexpr int kFourthEggTriggerTick=135;

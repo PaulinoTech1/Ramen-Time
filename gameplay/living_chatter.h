@@ -61,9 +61,21 @@ inline std::string districtArrivalDetail(AreaId area, bool firstVisit, bool comp
 // at or above half, the district rain line is honest. Clear with
 // residual wetness names the wet ground. Cosmetic only, as weather.h
 // states: no traction, scooter, or combat change follows from it.
-inline std::string districtAtmosphereNote(AreaId area, int hour, const Weather& weather) {
+// District depth pass 4: interior districts (Market hall, Technocopia
+// lobby and Floor 6) author rain lines meant to be read from inside
+// (roof drums, wet footprints, rain on windows), but the banner fed
+// localWeather(), which is clear indoors, so all three lines were
+// dead. The interior form takes the outdoor weather and claims only
+// felt rain: no wet-ground clause, no gathering/easing transition
+// chatter through the walls.
+inline std::string districtAtmosphereNote(AreaId area, int hour, const Weather& weather, bool interior) {
  const DayPeriod p = dayPeriodForHour(hour);
  const DistrictIdentity* d = districtIdentity(area);
+ if (interior) {
+  if (d && weather.intensity() >= 500)
+   return std::string("[") + dayPeriodLabel(p) + " | Rain] " + d->rain;
+  if (d) return std::string("[") + dayPeriodLabel(p) + "] " + districtPeriodLine(*d, p);
+ }
  const char* tag = "";
  switch (weather.phase) {
   case WeatherPhase::Gathering: tag = " | Rain gathering"; break;
@@ -86,6 +98,10 @@ inline std::string districtAtmosphereNote(AreaId area, int hour, const Weather& 
  else if (weather.phase == WeatherPhase::Easing) out += " The rain is easing off.";
  else if (weather.phase == WeatherPhase::Clear && weather.groundWet()) out += " The ground is still wet from the rain.";
  return out;
+}
+
+inline std::string districtAtmosphereNote(AreaId area, int hour, const Weather& weather) {
+ return districtAtmosphereNote(area, hour, weather, false);
 }
 
 inline std::string districtAtmosphereNote(AreaId area, int hour, bool raining) {
