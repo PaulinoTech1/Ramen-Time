@@ -19,4 +19,16 @@ inline int bannerDwellTicks(std::string_view text,int floorTicks) {
  const int reading=90+3*static_cast<int>(visible);
  return std::max(floorTicks,std::min(600,reading));
 }
+// Longer prompts (accessibility depth 5): the setting extended only
+// the arrival repeat banner and the QTE window, while every
+// reading-budget banner ignored it. Longer stretches the glance
+// allowance and the per-character budget by half again and raises
+// the floor and cap the same way; off is byte-identical above.
+inline int bannerDwellTicks(std::string_view text,int floorTicks,bool longerPrompts) {
+ if(!longerPrompts) return bannerDwellTicks(text,floorTicks);
+ std::size_t visible=0;
+ for(char c:text) if(c!='\n') ++visible;
+ const int reading=135+5*static_cast<int>(visible);
+ return std::max(floorTicks*3/2,std::min(900,reading));
+}
 }

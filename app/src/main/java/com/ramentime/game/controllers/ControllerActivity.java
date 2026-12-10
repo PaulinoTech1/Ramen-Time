@@ -48,6 +48,12 @@ public final class ControllerActivity extends Activity {
  private native String migrationRecover(String roster,String journal,String backup,String applied,int mask);
  private native boolean migrationVerify(String bundle,String roster,String applied,boolean journalPresent);
  private void schedule() { if(!pending) { pending=true; handler.postDelayed(render,100); } }
+ // Accessibility depth 5: the lobby reads UI Scale and high contrast
+ // from the same display prefs the pause settings write, so the first
+ // screen honors the setting instead of fixed 16/20sp glass.
+ private int lobbyUiScale=1;
+ private boolean lobbyHighContrast=false;
+ private float lobbySp(float base) { return base*PromptLabels.uiScaleFactor(lobbyUiScale); }
  // Pre-Android 11 (SDK<30) has no WindowInsets.Type: the legacy
  // system-window insets are the only API on those devices, deprecated
  // since API 30. Suppressed here so the lobby adds no new deprecation
@@ -59,6 +65,9 @@ public final class ControllerActivity extends Activity {
  }
  @Override public void onCreate(Bundle state) {
   super.onCreate(state);
+  android.content.SharedPreferences display=getSharedPreferences("display",MODE_PRIVATE);
+  lobbyUiScale=Math.max(0,Math.min(2,display.getInt("uiScale",1)));
+  lobbyHighContrast=display.getBoolean("highContrastUi",false);
   controllers=new Controllers(this,this::schedule);
   if(state!=null) {
    session=state.getBoolean("session");
@@ -94,13 +103,13 @@ public final class ControllerActivity extends Activity {
    return insets;
   });
   root.setBackgroundColor(0xff141720);
-  TextView gameTitle=text("Ramen Time"); gameTitle.setTextSize(34); gameTitle.setTextColor(0xffffd27d); gameTitle.setTypeface(android.graphics.Typeface.create("sans-serif-medium",android.graphics.Typeface.BOLD)); gameTitle.setPadding(0,4,0,2);
-  TextView subTitle=text("A Worcester, MA Culinary Co-op Adventure  ·  1–12 Players"); subTitle.setTextSize(14); subTitle.setTextColor(0xffc9bfa8); subTitle.setPadding(0,0,0,8);
-  saveBanner=text(""); saveBanner.setTextSize(15); saveBanner.setTextColor(0xffeaa04c); saveBanner.setPadding(12,8,12,8);
+  TextView gameTitle=text("Ramen Time"); gameTitle.setTextSize(lobbySp(34)); gameTitle.setTextColor(0xffffd27d); gameTitle.setTypeface(android.graphics.Typeface.create("sans-serif-medium",android.graphics.Typeface.BOLD)); gameTitle.setPadding(0,4,0,2);
+  TextView subTitle=text("A Worcester, MA Culinary Co-op Adventure  ·  1–12 Players"); subTitle.setTextSize(lobbySp(14)); subTitle.setTextColor(0xffc9bfa8); subTitle.setPadding(0,0,0,8);
+  saveBanner=text(""); saveBanner.setTextSize(lobbySp(15)); saveBanner.setTextColor(0xffeaa04c); saveBanner.setPadding(12,8,12,8);
   android.graphics.drawable.GradientDrawable bannerBg=new android.graphics.drawable.GradientDrawable();
-  bannerBg.setColor(0xff1f2533); bannerBg.setCornerRadius(14*getResources().getDisplayMetrics().density); bannerBg.setStroke(Math.max(1,Math.round(getResources().getDisplayMetrics().density)),0x66e8dfc8);
+  bannerBg.setColor(lobbyHighContrast?GlassTextStylePolicy.PANEL_HIGH_CONTRAST_ARGB:0xff1f2533); bannerBg.setCornerRadius(14*getResources().getDisplayMetrics().density); bannerBg.setStroke(Math.max(1,Math.round(getResources().getDisplayMetrics().density)),0x66e8dfc8);
   saveBanner.setBackground(bannerBg);
-  heading=text("Ready to play solo"); heading.setTextSize(15); heading.setPadding(0,8,0,8);
+  heading=text("Ready to play solo"); heading.setTextSize(lobbySp(15)); heading.setPadding(0,8,0,8);
   continueButton=button("Continue game",()->showSlotDialog(false));
   newGameButton=button("New game",this::onNewGamePressed);
   root.post(()->{ Button primary=hasSavedCampaign()?continueButton:newGameButton; if(primary!=null) primary.requestFocus(); });
@@ -307,7 +316,7 @@ public final class ControllerActivity extends Activity {
   intent.putExtra("campaign",false);
   startActivityForResult(intent,701);
  }
- private TextView text(String value) { TextView t=new TextView(this); t.setText(value); t.setTextColor(0xfffff5df); t.setTextSize(16); t.setLineSpacing(6,1.05f); t.setPadding(0,12,0,12); root.addView(t); return t; }
+ private TextView text(String value) { TextView t=new TextView(this); t.setText(value); t.setTextColor(0xfffff5df); t.setTextSize(lobbySp(16)); t.setLineSpacing(6,1.05f); t.setPadding(0,12,0,12); root.addView(t); return t; }
  private TextView textIn(LinearLayout parent,String value) { LinearLayout prev=root; root=parent; TextView t=text(value); root=prev; return t; }
  // F2 device path (C1): every lobby button is focusable in touch mode.
  // The lobby runs in touch mode on a real device after any touch
@@ -330,13 +339,13 @@ public final class ControllerActivity extends Activity {
  // twice to activate (first tap focuses); controller navigation is
  // the supported path (touch-only play is not supported), so the
  // controller menu working on device outranks the extra tap.
- private Button button(String value,Runnable action) { Button b=new Button(this); b.setText(value); b.setAllCaps(false); b.setTextSize(20); b.setTypeface(android.graphics.Typeface.DEFAULT_BOLD); b.setTextColor(0xfffff5df); b.setTag(value.equals("Continue game")?0xff2e6b50:0xff33485f); b.setBackgroundTintList(android.content.res.ColorStateList.valueOf((Integer)b.getTag())); b.setMinimumHeight(Math.round(56*getResources().getDisplayMetrics().density)); b.setFocusable(true); b.setFocusableInTouchMode(true); b.setOnFocusChangeListener((v,has)->{ int base=(v.getTag() instanceof Integer)?(Integer)v.getTag():0xff33485f; v.setBackgroundTintList(android.content.res.ColorStateList.valueOf(has?0xffb5892e:base)); b.setText(MenuControls.focusedLabel(b.getText().toString(),has)); }); /* Focus reads by marker text as well as background color. */ b.setOnClickListener(v->action.run()); root.addView(b); return b; }
+ private Button button(String value,Runnable action) { Button b=new Button(this); b.setText(value); b.setAllCaps(false); b.setTextSize(lobbySp(20)); b.setTypeface(android.graphics.Typeface.DEFAULT_BOLD); b.setTextColor(0xfffff5df); b.setTag(GlassTextStylePolicy.lobbyButtonArgb(lobbyHighContrast,value.equals("Continue game"))); b.setBackgroundTintList(android.content.res.ColorStateList.valueOf((Integer)b.getTag())); b.setMinimumHeight(Math.round(56*getResources().getDisplayMetrics().density)); b.setFocusable(true); b.setFocusableInTouchMode(true); b.setOnFocusChangeListener((v,has)->{ int base=(v.getTag() instanceof Integer)?(Integer)v.getTag():0xff33485f; v.setBackgroundTintList(android.content.res.ColorStateList.valueOf(has?GlassTextStylePolicy.lobbyFocusArgb(lobbyHighContrast):base)); b.setText(MenuControls.focusedLabel(b.getText().toString(),has)); }); /* Focus reads by marker text as well as background color. */ b.setOnClickListener(v->action.run()); root.addView(b); return b; }
  private void buttonIn(LinearLayout parent,String value,Runnable action) { LinearLayout prev=root; root=parent; button(value,action); root=prev; }
  // Lobby checkboxes (menus depth 4): crew/second-wind/rumble rows
  // were focusable with no focus marker, so focus read by the
  // framework highlight alone while buttons carry the > marker.
  // One helper gives every checkbox the same text marker.
- private CheckBox checkBox(String value,boolean checked) { CheckBox b=new CheckBox(this); b.setText(value); b.setTextColor(0xfffff5df); b.setChecked(checked); b.setFocusable(true); b.setFocusableInTouchMode(true); b.setOnFocusChangeListener((v,has)->b.setText(MenuControls.focusedLabel(b.getText().toString(),has))); root.addView(b); return b; }
+ private CheckBox checkBox(String value,boolean checked) { CheckBox b=new CheckBox(this); b.setText(value); b.setTextColor(0xfffff5df); b.setTextSize(lobbySp(16)); b.setChecked(checked); b.setFocusable(true); b.setFocusableInTouchMode(true); b.setOnFocusChangeListener((v,has)->b.setText(MenuControls.focusedLabel(b.getText().toString(),has))); root.addView(b); return b; }
  private void slider(int initial,java.util.function.IntConsumer change) { SeekBar s=new SeekBar(this); s.setMax(100); s.setProgress(initial); root.addView(s); s.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() { public void onProgressChanged(SeekBar b,int n,boolean user){ if(user) change.accept(n); } public void onStartTrackingTouch(SeekBar b){} public void onStopTrackingTouch(SeekBar b){} }); }
  private String buildSaveSummary() {
   if(!hasSavedCampaign()) {
