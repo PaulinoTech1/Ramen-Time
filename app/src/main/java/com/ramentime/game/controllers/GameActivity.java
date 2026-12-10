@@ -954,6 +954,8 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private long lastDialogueShownMs=0L;
  private long activeDialogueUntilMs=0L;
  private int lastBossCueCode=-1;
+ private int lastPartyJoinedMask=-1,lastPartyDisconnectedMask,lastLowHpMask; // audio-depth-2 party/low-HP cue edges; -1 seeds silently
+ private boolean saveFailureWarned; // one toast+cue per autosave failure streak
  private int lastTutorialHitCue=-1;
  private long hitAccentUntilMs=0L;
  private int hitAccentColor=LiquidGlassDialoguePolicy.DIALOGUE_RIM_ARGB;
@@ -1194,6 +1196,14 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    }
   }
   lastBossCueCode=bossCue;
+  // Audio-depth-2: join/leave/disconnect cues from the assignment
+  // masks. Paused still cues (joins and drops matter in pause);
+  // the notice, lobby rows, and DISCONNECTED token are the twins.
+  { int joinedMask=0,disconnectedMask=0;
+   for(int p=0;p<Assignments.LIMIT;p++) if(controllers.assignments.identities[p]!=null) { if(controllers.assignments.devices[p]>=0) joinedMask|=1<<p; else disconnectedMask|=1<<p; }
+   CueMixer.Kind partyCue=CueMixer.partyCue(lastPartyJoinedMask,lastPartyDisconnectedMask,joinedMask,disconnectedMask);
+   lastPartyJoinedMask=joinedMask; lastPartyDisconnectedMask=disconnectedMask;
+   if(partyCue!=null && focused && !videoActive && cues!=null) { if(partyCue==CueMixer.Kind.PLAYER_DISCONNECT) cues.playPlayerDisconnect(); else if(partyCue==CueMixer.Kind.PLAYER_JOIN) cues.playPlayerJoin(); else cues.playPlayerLeave(); } }
   hud.setAccessibilityHidden(TextHidePolicy.accessibilityHidden(textHidden,paused,mapIsOpen,textMenuOpen,text.toString()));
   textToggleOffered=TextHidePolicy.offered(textHidden,paused,mapIsOpen,textMenuOpen,text.toString());
   refreshTextToggle();
@@ -1407,6 +1417,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  }
  private void movePauseSelection(int direction) {
   if(direction==0) return;
+  if(cues!=null) cues.playMenuMove(); // menu navigation was silent; the selection text and TTS carry the same news
   restartArmed=false;
   if(pausePanel==0) pauseSelection=PauseMenu.move(pauseSelection,direction,visiblePauseFeatures());
   else if(pausePanel==3) settingsSelection=(settingsSelection+direction+10)%10;
@@ -1750,7 +1761,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
     movePauseSelection(menuNavigation.key(e.getDeviceId(),key==KeyEvent.KEYCODE_DPAD_UP?-1:1,down,android.os.SystemClock.uptimeMillis()));
    } else if(down && e.getRepeatCount()==0) {
     if(key==controllers.keyCodeFor(e.getDeviceId(),"Pause")) togglePause();
-    else if(key==controllers.keyCodeFor(e.getDeviceId(),"Confirm")) {
+    else if(key==controllers.keyCodeFor(e.getDeviceId(),"Confirm")) { if(cues!=null) cues.playMenuConfirm();
      if(reclaimArmed && slotBefore<0 && pausePanel==4) { /* this press answered the armed reclaim in controllers.key(e): consume it, no menu action */ }
      else if(pausePanel==0) activatePauseEntry();
      else if(pausePanel==3) { if(settingsSelection==0) cycleUiScale(); else if(settingsSelection==1) cycleRenderQuality(); else if(settingsSelection==2) toggleReducedMotion(); else if(settingsSelection==4 && voice!=null) voice.toggleEnabled(); else if(settingsSelection==5 && voice!=null) { voice.cycleVoice(); hudDirty=true; } else if(settingsSelection==6 && voice!=null) { voice.toggleCharacterVoices(); hudDirty=true; } else if(settingsSelection==7) toggleTelemetry(); else if(settingsSelection==8) { pausePanel=5; qaLabSelection=0; hudDirty=true; } else if(settingsSelection==9) { final int pres; synchronized(inputLock) { pres=Math.max(1,presence); } queueRenderEvent(()->startFieldManual(pres)); togglePause(); } }
@@ -1758,7 +1769,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
      else if(pausePanel==5) activateQaLabRow();
      else if(pausePanel==2) toggleJournalQuest(); // G-1 Ruling 1 (Boss, 2026-11-18): Confirm toggles the active quest (sets, or clears when the cursor entry is already picked) and stays in the journal; Dodge remains the exit path. The Map bridge still calls setActiveQuest, never the toggle.
      else { pausePanel=0; controllers.reclaim=-1; }
-    } else if(controllers.isBackKey(e.getDeviceId(),key)) { int target=PauseMenu.back(pausePanel,qaLabRunner.isRunning()); if(target==5) qaLabRunner.cancel(); else if(target==PauseMenu.BACK_RESUME) togglePause(); else { pausePanel=target; controllers.reclaim=-1; } } // F3: Back never strands on a remapped profile (isBackKey falls back to the physical Circle button); every panel backs out, the menu list resumes, and the Lab backs out to Settings. D7: leaving a panel disarms the pause-menu reclaim; Dodge during a Lab check cancels the check
+    } else if(controllers.isBackKey(e.getDeviceId(),key)) { if(cues!=null) cues.playMenuCancel(); int target=PauseMenu.back(pausePanel,qaLabRunner.isRunning()); if(target==5) qaLabRunner.cancel(); else if(target==PauseMenu.BACK_RESUME) togglePause(); else { pausePanel=target; controllers.reclaim=-1; } } // F3: Back never strands on a remapped profile (isBackKey falls back to the physical Circle button); every panel backs out, the menu list resumes, and the Lab backs out to Settings. D7: leaving a panel disarms the pause-menu reclaim; Dodge during a Lab check cancels the check
     else if(pausePanel==2 && controllers.keyCodeFor(e.getDeviceId(),"Map")!=0 && key==controllers.keyCodeFor(e.getDeviceId(),"Map")) runJournalBridge(p); // Batch C (R2): the journal-to-map bridge; Map in other paused panels keeps its current behavior (consumed, no effect).
     refreshPauseHud();
    }
@@ -2431,10 +2442,16 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   inCooking=cookingStatus()!=0;
   counterPanel=counterPanel();
   // Haptic event loops cover all 12 players (controller Stage F); the sound/flash loops below grew to 12 in Phase F.
-  if((progress&3)==2 && lastRunResult!=2) { final int participants=mask; runOnUiThread(()->{ if(focused&&!paused) for(int p=0;p<Assignments.LIMIT;p++) if(HapticRouter.isParticipant(participants,p)) controllers.feedback.play(p,Feedback.Event.BossDefeated); }); }
-  if((progress&3)==1 && lastRunResult!=1) { final int participants=mask; runOnUiThread(()->{ if(focused&&!paused) for(int p=0;p<Assignments.LIMIT;p++) if(HapticRouter.isParticipant(participants,p)) controllers.feedback.play(p,Feedback.Event.PartyDefeated); }); } // defeat edge (RunResult::Defeat=1): the wipe is felt, not only read
+  if((progress&3)==2 && lastRunResult!=2) { final int participants=mask; runOnUiThread(()->{ if(focused&&!paused) { for(int p=0;p<Assignments.LIMIT;p++) if(HapticRouter.isParticipant(participants,p)) controllers.feedback.play(p,Feedback.Event.BossDefeated); if(cues!=null) cues.playVictory(); } }); }
+  if((progress&3)==1 && lastRunResult!=1) { final int participants=mask; runOnUiThread(()->{ if(focused&&!paused) { for(int p=0;p<Assignments.LIMIT;p++) if(HapticRouter.isParticipant(participants,p)) controllers.feedback.play(p,Feedback.Event.PartyDefeated); if(!videoActive&&cues!=null) cues.playDefeat(); } }); } // defeat edge: wipe is felt and heard, banner carries same news
   lastRunResult=progress&3;
-  if(progress/8!=lastProgressRevision) { long saveStart=System.nanoTime(); boolean saved=persistFight(); android.util.Log.i("RamenSave","progress revision "+lastProgressRevision+"->"+progress/8+" saved="+saved+" ms="+(System.nanoTime()-saveStart)/1000000); lastProgressRevision=progress/8; hudDirty=true; }
+  if(progress/8!=lastProgressRevision) { long saveStart=System.nanoTime(); boolean saved=persistFight(); android.util.Log.i("RamenSave","progress revision "+lastProgressRevision+"->"+progress/8+" saved="+saved+" ms="+(System.nanoTime()-saveStart)/1000000); lastProgressRevision=progress/8; hudDirty=true;
+   // Audio-depth-2: an autosave failure was log-only. Warn once
+   // per failure streak with the same toast onPause uses, plus
+   // the save-failed cue; success re-arms. Suite saves nothing
+   // and never warns (persistFight is guarded there).
+   if(saved) saveFailureWarned=false;
+   else if(!bossSuite && !saveFailureWarned) { saveFailureWarned=true; runOnUiThread(()->{ android.widget.Toast.makeText(this,"Save failed; your progress may be lost.",android.widget.Toast.LENGTH_SHORT).show(); if(focused && !videoActive && cues!=null) cues.playSaveFailed(); }); } }
   if(fortuneWasActive && !inFortune) persistFortuneNow();
   if(profiling && focused && !paused && interval>0) {
    profileCallbacks=(profileCallbacks+1)%600;
@@ -2466,6 +2483,21 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   if((impactEvents&HapticRouter.PROP_LAUNCH_BIT)!=0) runOnUiThread(()->{ if(focused&&!paused&&!videoActive&&cues!=null) cues.playPropLaunch(); });
   if((impactEvents&HapticRouter.PROP_LANDING_BIT)!=0) runOnUiThread(()->{ if(focused&&!paused&&!videoActive&&cues!=null) cues.playPropLanding(); });
   if((impactEvents&8)!=0) runOnUiThread(()->{ if(focused&&!paused&&!videoActive&&cues!=null) cues.playDodge(); });
+  // Audio cue audit 2026-12-09: these arena event bits had haptics
+  // and visuals but no sound. 16 charge-ready, 128 revived / 256
+  // helper (the revive chime recipe existed unwired), 2048 boss
+  // phase change, 4096 poison dose. One shared cue per frame each;
+  // CuePlayer throttles bound 12-player bursts.
+  if((impactEvents&16)!=0) runOnUiThread(()->{ if(focused&&!paused&&!videoActive&&cues!=null) cues.playChargeReady(); });
+  if((impactEvents&(128|256))!=0) runOnUiThread(()->{ if(focused&&!paused&&!videoActive&&cues!=null) cues.playReviveChime(); });
+  if((impactEvents&2048)!=0) runOnUiThread(()->{ if(focused&&!paused&&!videoActive&&cues!=null) cues.playPhaseChime(); });
+  if((impactEvents&4096)!=0) runOnUiThread(()->{ if(focused&&!paused&&!videoActive&&cues!=null) cues.playPoison(); });
+  // Audio-depth-2: low-HP warning on the crossing edge only
+  // (below the 35 HP diamond threshold, live fight, present
+  // players); staying low never retriggers, healing re-arms.
+  { int lowMask=0; if(fight) for(int p=0;p<Assignments.LIMIT;p++) { int hp=(int)snapshot[p*10+3]; if((mask&(1<<p))!=0 && hp>0 && hp<35) lowMask|=1<<p; }
+   if(CueMixer.lowHpEdge(lastLowHpMask,lowMask)) runOnUiThread(()->{ if(focused&&!paused&&!videoActive&&cues!=null) cues.playLowHp(); });
+   lastLowHpMask=lowMask; }
   walkingScene=!inFortune && (int)snapshot[126]>=3; inOpening=(int)snapshot[126]!=2; inCounter=!inOpening && snapshot[130]>0; inWorld=!inOpening && snapshot[125]==3;
   final int musicScene=MusicPolicy.scene(inFortune,(int)snapshot[126],inCounter,inWorld,(int)snapshot[125],snapshot[120]>0);
   // Video cutscene (Q4): silence game music while a video is up, for
@@ -2532,7 +2564,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    // below the fold, and read the frame input flags, which report a
    // touch-driven P1 as connected even after its pad dropped.
    final String label=HudFocus.withDisconnected(worldContent,controllers.assignments.identities,controllers.assignments.devices);
-   runOnUiThread(()->{ boolean changed=!label.equals(lastWorldContent); showHud(label); String scrollKey=shownMapText!=null?"MAP\n"+shownMapText:label; if(!scrollKey.equals(lastWorldScrollKey)) hudScroll.scrollTo(0,0); lastWorldScrollKey=scrollKey; if(changed && worldContent.startsWith("CONVERSATION") && cues!=null) { int cue=chatCue(); if(cue!=0) cues.playChatCue(cue>>>16,cue&0xffff); } lastWorldContent=label; });
+   runOnUiThread(()->{ boolean changed=!label.equals(lastWorldContent); showHud(label); String scrollKey=shownMapText!=null?"MAP\n"+shownMapText:label; if(!scrollKey.equals(lastWorldScrollKey)) hudScroll.scrollTo(0,0); lastWorldScrollKey=scrollKey; if(changed && cues!=null) { if(worldContent.startsWith("CONVERSATION")) { int cue=chatCue(); if(cue!=0) cues.playChatCue(cue>>>16,cue&0xffff); } if(worldContent.contains("Press Confirm again to confirm the order")) cues.playChefChime(); if(worldContent.contains("reached level")) cues.playLevelUp(); if(worldContent.contains("Quest complete:")) cues.playQuestComplete(); if(worldContent.contains("Unlocked:")) cues.playUnlock(); } lastWorldContent=label; });
   }
   else if(!inFortune && !inWorld && inCounter && (hudDirty || ++frames%10==0)) {
    hudDirty=false; boolean counterWasRefused=counterRefused; counterRefused=false;

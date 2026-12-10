@@ -235,6 +235,114 @@ inline std::array<ArenaStructure,kBossShopDifferentialCount> bossShopDifferentia
  }
  return out;
 }
+// Arena shop prop collision (audit remainder, 2026-12-09): the shop
+// interior and differential props are drawn solid, so they impose
+// physically in the fight. Solidity rule, derived from the drawn
+// boxes themselves so drawing and collision cannot drift: a prop
+// collides when its base sits on the floor (y-hy <= 0.12) and its
+// top rises at least 0.35 (counter, tables, ticket machine, rails,
+// shards, posts, crates, stacks...). Flat floor marks (track
+// sleepers, chalk triangles, braising/fifth-bowl rings) and
+// overhead or wall dressing (steam pipes, menu board, noren, shelf,
+// lanterns, steam pots on the counter) do not collide; eggs fly
+// over furniture and are not collided either. Stools are low
+// step-over furniture and the chef stands behind the counter where
+// nobody can reach: neither collides (stool/counter wedges pinned
+// both player and boss in the balance probe). The boss is blocked
+// only by the counter: a grounded boss chasing through its own
+// differential layout wedged behind rails and stands, breaking
+// pathing and the balance band (probe 2026-12-09); the counter
+// still keeps it out of the kitchen. Resolution pushes a mover
+// who entered from outside back out along the least-penetration
+// axis (so they slide along the furniture), while a mover who
+// starts inside a footprint
+// (several spawn pads and the boss spawn overlap differential
+// footprints by design) may walk out freely and is never shoved.
+struct ShopPropCollider { float x,z,hx,hz; const char* what; bool blocksBoss; };
+inline constexpr int kBossShopColliderMax=24;
+struct BossShopColliders { std::array<ShopPropCollider,kBossShopColliderMax> props{}; int count{}; };
+inline BossShopColliders bossShopColliders(BossId id) {
+ BossShopColliders out{};
+ auto add=[&](float x,float z,float hx,float hz,const char* what,bool blocksBoss=false) {
+  if(out.count<kBossShopColliderMax) out.props[static_cast<std::size_t>(out.count++)]={x,z,hx,hz,what,blocksBoss};
+ };
+ for(const auto& b:bossShopInterior(id)) {
+  const char* what=nullptr;
+  bool blocksBoss=false;
+  switch(b.kind) {
+   case ShopInteriorKind::Counter: what="shop counter"; blocksBoss=true; break;
+   case ShopInteriorKind::Table: what="shop table"; break;
+   case ShopInteriorKind::TicketMachine: what="ticket machine"; break;
+   default: break; // stools step-over; chef behind counter; menu/noren/shelf/lantern/steam pot dressing
+  }
+  if(what) add(b.x,b.z,b.hx,b.hz,what,blocksBoss);
+ }
+ for(const auto& st:bossShopDifferentialProps(id)) {
+  if(st.y-st.hy<=0.12f && st.y+st.hy>=0.35f)
+   add(st.x,st.z,st.hx,st.hz,bossShopSpec(id).differentialName);
+ }
+ return out;
+}
+inline bool insideShopProp(const ShopPropCollider& c,float x,float z,float radius) {
+ return std::abs(x-c.x)<c.hx+radius && std::abs(z-c.z)<c.hz+radius;
+}
+// Block entry into solid shop props. (prevX,prevZ) is where the mover
+// stood before this tick's displacement; (x,z) is where they would
+// end. Each axis is reverted independently when it would carry the
+// mover from outside a prop to inside it, so pressing diagonally
+// slides along the furniture. Returns true when an axis was blocked.
+// Block entry into solid shop props. (prevX,prevZ) is where the mover
+// stood before this tick's displacement; (x,z) is where they would
+// end. A mover who started outside a prop is pushed out along the
+// axis of least penetration, so pressing diagonally slides along
+// the furniture instead of wedging in its corners (axis-revert
+// pinned both player and boss in the balance probe). A mover who
+// started inside a footprint is left alone to walk out. Returns
+// true when a push happened.
+inline bool resolveBossShopCollision(BossId id,float prevX,float prevZ,float& x,float& z,float radius,bool boss=false,unsigned slot=0) {
+ const auto colliders=bossShopColliders(id);
+ const float moveX=x-prevX,moveZ=z-prevZ;
+ const float mv=std::sqrt(moveX*moveX+moveZ*moveZ);
+ bool pushed=false;
+ for(int pass=0;pass<3;pass++) {
+  bool moved=false;
+  for(int i=0;i<colliders.count;i++) {
+   const auto& c=colliders.props[static_cast<std::size_t>(i)];
+   if(boss && !c.blocksBoss) continue;
+   if(insideShopProp(c,prevX,prevZ,radius)) continue; // started inside: free to leave
+   if(!insideShopProp(c,x,z,radius)) continue;
+   const float penX=(c.hx+radius)-std::abs(x-c.x);
+   const float penZ=(c.hz+radius)-std::abs(z-c.z);
+   float nx=0.f,nz=0.f; // outward normal of the push
+   if(penX<penZ) { nx=x<c.x?-1.f:1.f; x=c.x+nx*(c.hx+radius); }
+   else { nz=z<c.z?-1.f:1.f; z=c.z+nz*(c.hz+radius); }
+   pushed=moved=true;
+   // Slide assist (world prop precedent): a head-on press has no
+   // tangential component and would stick forever; nudge along the
+   // prop edge toward the lean, or alternating by slot, when the
+   // nudge destination is itself clear.
+   if(mv>1e-6f && std::max(c.hx,c.hz)<=2.5f) { // not the counter: pressing it must not slide you into the kitchen
+    const float tx=-nz,tz=nx;
+    const float into=-(moveX*nx+moveZ*nz);
+    const float tang=moveX*tx+moveZ*tz;
+    if(into>0.f && std::abs(tang)<0.3f*mv) {
+     const float side=std::abs(tang)>1e-4f*mv?(tang>0.f?1.f:-1.f):((slot%2==0)?1.f:-1.f);
+     const float candX=x+0.05f*side*tx,candZ=z+0.05f*side*tz;
+     bool clear=true;
+     for(int j=0;j<colliders.count;j++) {
+      const auto& o=colliders.props[static_cast<std::size_t>(j)];
+      if(boss && !o.blocksBoss) continue;
+      if(insideShopProp(o,prevX,prevZ,radius)) continue;
+      if(insideShopProp(o,candX,candZ,radius)) { clear=false; break; }
+     }
+     if(clear) { x=candX; z=candZ; }
+    }
+   }
+  }
+  if(!moved) break;
+ }
+ return pushed;
+}
 // Order-flow text. The first Confirm steps inside and reads the menu
 // (the arm); the second confirms the order and the fight begins.
 // Wording keeps intent unmistakable and preserves the PR #21/#27

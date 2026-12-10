@@ -93,6 +93,13 @@ inline int masteryIndex(const char* id) {
 // Each player line has exactly 13 bounded integers (0-150). Older saves
 // without mastery initialize all-zero (Apprentice everywhere); a missing
 // record is not an error, it is a fresh start.
+// Canonicality (2026-12-09 save/load soak): this is the only record with
+// no payload hash, so load additionally requires the text to be exactly
+// what the writer produces for the parsed value. Appended garbage,
+// leading zeros, plus signs, and separator abuse are rejected. A
+// digit-to-digit payload flip remains indistinguishable from a different
+// legitimate state; closing that needs a hashed v3 (save-format change,
+// Boss decision), pinned in tests/save_load_soak_tests.cpp.
 inline std::string saveMastery(const std::array<TechniqueMastery,12>& party) {
  std::string out="RTMASTERY 2\n";
  for(const auto& m:party) {
@@ -120,6 +127,19 @@ inline bool loadMastery(const std::string& text,std::array<TechniqueMastery,12>&
    parsed[static_cast<std::size_t>(p)].xp[static_cast<std::size_t>(i)]=v;
    pos=end+1;
   }
+ }
+ // Canonicality: the whole text must be exactly the writer's output for
+ // the parsed value (v2), or the exact legacy v1 rendering of its first
+ // four lines. Anything else was not written by saveMastery.
+ if(lineCount==12) {
+  if(saveMastery(parsed)!=text) return false;
+ } else {
+  std::string canonical="RTMASTERY 1\n";
+  for(int p=0;p<4;p++) {
+   for(int i=0;i<13;i++) { if(i) canonical+=' '; canonical+=std::to_string(parsed[static_cast<std::size_t>(p)].xp[static_cast<std::size_t>(i)]); }
+   canonical+='\n';
+  }
+  if(canonical!=text) return false;
  }
  out=parsed;
  return true;

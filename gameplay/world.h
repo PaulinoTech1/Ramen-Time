@@ -60,12 +60,18 @@ inline constexpr float kWalkBoundX=7.f;
 inline constexpr float kWalkBoundZ=9.28f;
 // Half-width of a street-gate arch. drawGateArch draws posts at +/-1.35
 // with half-extent 0.14 (outer edge 1.49) and a lintel of half-extent
-// 1.5. 1.65 covers that frame plus a short step past it, and stays
-// clear of the boss spots that sit at |z|=2 one unit inside an
-// east/west gate. An east gate at x=6 only keeps |z|<=1.05 inside the
-// disc at x=7, so a straight push into the frame used to stay on
-// NEAR GATE with Confirm doing nothing.
-inline constexpr float kGateMouthHalf=1.65f;
+// 1.5. 1.80 is that frame plus the player radius (0.32): a walker
+// pushing straight into a post slides around its collider disc
+// (post radius 0.08 + player radius) and ends at lateral 1.75 with
+// its body still touching the frame, so a narrower cap left that
+// push outside the trigger at the walk bound (Elm Park east,
+// open_world_gate_boss, 2026-12-09). It stays clear of the boss
+// spots that sit at |z|=2 one unit inside an east/west gate: the
+// cap only runs from the gate centre outward. An east gate at x=6
+// only keeps |z|<=1.05 inside the disc at x=7, so a straight push
+// into the frame used to stay on NEAR GATE with Confirm doing
+// nothing.
+inline constexpr float kGateMouthHalf=1.80f;
 inline constexpr std::array<AreaDefinition,12> kAreas{{
  {AreaId::Market,"Worcester Public Ramen Market",AreaId::PortlandStreet,AreaId::Canal,-6.f,6.f,AreaId::QuinsigamondLake,AreaId::Count,"Shrewsbury Street",nullptr,8.78f,0.f},
  {AreaId::Canal,"Canal Ramen District - Green / Harding link",AreaId::Market,AreaId::KelleySquare,-6.f,6.f,AreaId::NorwichStreet,AreaId::Count,"Foster Street",nullptr,8.78f,0.f},
@@ -101,6 +107,7 @@ inline std::pair<float,float> areaNeighborOffset(AreaId from,AreaId to) {
  if(to==def.north) return {0.f,-21.56f};
  return {0.f,0.f};
 }
+#include "area_edges.h" // edge representation + deep-water rects (inside namespace ramen)
 inline constexpr std::array<const char*,8> kWorldShops{{
  "Worcester Public Ramen Market","Kuru Kuru Ramen","BirchTree Ramen Broth Company","George's Coney Ramen",
  "Bay State Ramen and Soup Room","Armsby Ramen Abbey","Polar Ramen Park","Union Ramen Station"
@@ -341,7 +348,7 @@ struct ChunkDetail { int chunk{-1},count{}; WorldLod lod{WorldLod::Unloaded}; st
 // Hill, Golden rematch, Bancroft miniature), gate plates, and
 // facade rows outside the walk bounds are deliberately not colliders.
 struct PropCollider { AreaId area; float x; float z; float r; const char* name; };
-inline constexpr std::array<PropCollider,144> kPropColliders{{
+inline constexpr std::array<PropCollider,163> kPropColliders{{
  {AreaId::WorcesterCommon,0.f,0.f,1.25f,"Burnside Fountain basin"},
  {AreaId::WorcesterCommon,-6.8f,3.4f,0.5f,"Common tree planter"},
  {AreaId::WorcesterCommon,6.8f,3.4f,0.5f,"Common tree planter"},
@@ -370,6 +377,13 @@ inline constexpr std::array<PropCollider,144> kPropColliders{{
  {AreaId::NorwichStreet,kAntiquarianX,kAntiquarianZ,0.45f,"Antiquarian Society marker"},
  {AreaId::QuinsigamondLake,kOrchardX,kOrchardZ,0.45f,"orchard marker"},
  {AreaId::ShrewsburyStreet,kTradingFloorX,kTradingFloorZ,0.45f,"trading floor"},
+ // Union of PR #56 dressing props and PR #57 host audit (2026-12-09):
+ // #56 entries win on overlap (arrival-clearance radius caps kept);
+ // #57-only props imposed except street-sign posts and the Bancroft
+ // miniature, which stay decorative per #56 proof (pin pocket at the
+ // gate arch post; examiner pushed into the Truffle Tyrant disc).
+ // #57 tasting-counter side discs dropped: with #56 centre disc they
+ // form a pocket that pins the approach (playability_fixes).
  // Dressing props (Boss, 2026-12-09): the PR #21 gap closed. Every
  // solid-looking dressing prop inside the walk bounds is imposed:
  // planters, pedestals, islands, counters, tables, furniture, cabinets.
@@ -498,6 +512,26 @@ inline constexpr std::array<PropCollider,144> kPropColliders{{
  {AreaId::ElmPark,6.00f,1.35f,0.08f,"gate arch post"},
  {AreaId::ElmPark,-1.35f,8.78f,0.08f,"gate arch post"},
  {AreaId::ElmPark,1.35f,8.78f,0.08f,"gate arch post"},
+ // PR #57 host-audit additions not already imposed above:
+ {AreaId::Canal,-3.0f,2.2f,0.45f,"Copper Spoon table"},
+ {AreaId::KelleySquare,-4.25f,0.9f,0.25f,"Kelley planter"},
+ {AreaId::KelleySquare,-4.25f,-0.5f,0.25f,"Kelley planter"},
+ {AreaId::KelleySquare,-1.3f,-0.7f,0.25f,"Kelley planter"},
+ {AreaId::KelleySquare,-1.3f,1.1f,0.25f,"Kelley planter"},
+ {AreaId::KelleySquare,4.25f,-0.9f,0.25f,"Kelley planter"},
+ {AreaId::KelleySquare,4.25f,0.5f,0.25f,"Kelley planter"},
+ {AreaId::KelleySquare,1.3f,0.7f,0.25f,"Kelley planter"},
+ {AreaId::KelleySquare,1.3f,-1.1f,0.25f,"Kelley planter"},
+ {AreaId::WorcesterCommon,-3.6f,0.f,0.3f,"Common wall"},
+ {AreaId::WorcesterCommon,-0.3f,-3.5f,0.20f,"snowfield block"},
+ {AreaId::WorcesterCommon,0.3f,-3.5f,0.20f,"snowfield block"},
+ {AreaId::QuinsigamondLake,2.0f,1.4f,0.45f,"Lake dock"},
+ {AreaId::QuinsigamondLake,-4.2f,8.6f,0.55f,"Lake shoreline rocks"},
+ {AreaId::QuinsigamondLake,-3.1f,8.8f,0.55f,"Lake shoreline rocks"},
+ {AreaId::QuinsigamondLake,3.2f,4.2f,0.45f,"brine shack counter"},
+ {AreaId::ElmPark,0.f,-3.5f,0.45f,"snowfield kiosk counter"},
+ {AreaId::WorcesterCommon,-4.f,9.98f,0.45f,"bell tower counter"},
+ {AreaId::Market,-5.f,-2.f,0.45f,"Golden rematch counter"},
 }};
 // Push a walker out of every solid prop in the area. Returns true if
 // any push happened. A walker exactly at a prop centre is pushed
@@ -505,11 +539,12 @@ inline constexpr std::array<PropCollider,144> kPropColliders{{
 // (moveX,moveZ) is the walker's attempted movement this tick; zero means
 // a pure push-out (after separation) with no slide assist.
 inline bool resolvePropCollision(AreaId area,float& x,float& z,unsigned walker=0,float moveX=0.f,float moveZ=0.f) {
- bool pushed=false; int pushCount=0;
+ bool pushed=false; int pushCount=0; int contacts=0; float contactX=0.f,contactZ=0.f;
  auto resolveOne=[&](float cx,float cz,float r) {
   const float rr=r+0.32f;
   float dx=x-cx,dz=z-cz;
   const float d2=dx*dx+dz*dz;
+  if(d2<=(rr+0.15f)*(rr+0.15f)) { contacts++; contactX+=cx; contactZ+=cz; }
   if(d2>rr*rr+0.000001f) return; // touching counts: the slide assist needs the contact
   if(d2<0.0001f) { dx=0.f; dz=1.f; }
   const float d=std::sqrt(dx*dx+dz*dz);
@@ -561,6 +596,26 @@ inline bool resolvePropCollision(AreaId area,float& x,float& z,unsigned walker=0
  // they sit 0.43 from a gate arch post, and the two discs form a
  // concave pocket that pins a walker heading past (geometry hall
  // sweep, 2026-12-09). Thin posts are brushed past, not imposed.
+ // Wedge escape (host audit 2026-12-09): pressing into the pocket
+ // between two overlapping colliders (multi-circle counters, a boss
+ // counter beside a gate post) is a local minimum: each push-out
+ // lands in the other circle and the slide nudges cancel. A walker
+ // in contact with two or more props while pressing gets a steady
+ // sideways step, alternating by slot, until it rounds one side.
+ const float mv2=std::sqrt(moveX*moveX+moveZ*moveZ);
+ if(contacts>=2 && mv2>1e-6f) {
+  const float px=-moveZ/mv2,pz=moveX/mv2;
+  const float lean=px*(x-contactX/static_cast<float>(contacts))+pz*(z-contactZ/static_cast<float>(contacts));
+  const float side=std::abs(lean)>1e-4f?(lean>0.f?1.f:-1.f):((walker%2==0)?1.f:-1.f);
+  x+=0.02f*side*px; z+=0.02f*side*pz;
+  for(const auto& c:kPropColliders) {
+   if(c.area!=area) continue;
+   const float rr=c.r+0.32f; float dx=x-c.x,dz=z-c.z; const float d2=dx*dx+dz*dz;
+   if(d2>rr*rr) continue;
+   if(d2<0.0001f) { dx=0.f; dz=1.f; }
+   const float d=std::sqrt(dx*dx+dz*dz); x=c.x+dx/d*rr; z=c.z+dz/d*rr;
+  }
+ }
  return pushed;
 }
 struct DistrictWorld {
@@ -1240,6 +1295,16 @@ struct DistrictWorld {
   // crossedGate for the autosave trigger, but only step()'s Confirm
   // path used to set it, so walking through an open gate never saved.
   crossedGate=true;
+  // Host audit 2026-12-09: with the full prop collision table, some
+  // formation slots land inside a solid prop (Kelley planters, the
+  // Common wall and pedestals, the Canal WooBox, the Lake dock).
+  // Push each slot radially clear of colliders so nobody arrives
+  // embedded in furniture; slots already clear do not move.
+  for(int pass=0;pass<3;pass++) for(auto& wk:walkers) for(const auto& c:kPropColliders) {
+   if(c.area!=area) continue;
+   const float dx=wk.x-c.x,dz=wk.z-c.z,d=std::hypot(dx,dz),need=c.r+0.33f;
+   if(d<need) { const float ux=d>0.001f?dx/d:1.f,uz=d>0.001f?dz/d:0.f; wk.x=c.x+ux*need; wk.z=c.z+uz*need; }
+  }
   gateCooldown=15; requireRelease(); resetTetherParticipation(); refresh(presence,profiler); return true;
  }
  // Technocopia interiors are entered by interaction, not by a street gate.
@@ -1323,6 +1388,7 @@ struct DistrictWorld {
    // every tick and stall on its rim; playable path 2026-12-09.)
    const float moveX=nx-walkers[i].x,moveZ=nz-walkers[i].z;
    resolvePropCollision(area,nx,nz,i,moveX,moveZ);
+   resolveDeepWater(area,walkers[i].x,walkers[i].z,nx,nz); // deep ponds block; footbridge/shallows cross
    walkers[i].x=nx; walkers[i].z=nz;
    // Player tether (gameplay/tether.h): after movement, before the travel
    // check. At the 6.0 radius the clamp kept a lone player out of the
@@ -1379,7 +1445,10 @@ struct DistrictWorld {
   }
   // Separation can push a walker into a prop; resolve again so no
   // walker ends a tick inside solid geometry.
-  if(!travelled) for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) resolvePropCollision(area,walkers[i].x,walkers[i].z,i);
+  if(!travelled) for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) {
+   resolvePropCollision(area,walkers[i].x,walkers[i].z,i);
+   resolveDeepWater(area,prePushWalkers[i].x,prePushWalkers[i].z,walkers[i].x,walkers[i].z);
+  }
   if(!travelled) refresh(presence,profiler);
  }
 };
