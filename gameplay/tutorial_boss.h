@@ -339,7 +339,7 @@ struct PracticeRoosterTutorial {
    if (stepTicks >= 20 && actor >= 0) {
     helpOrRecoverOk = true;
     for (unsigned i = 0; i < 12; ++i)
-     if ((presence & (1u << i)) != 0) arena.players[i].health = std::min(100, arena.players[i].health + 15);
+     if ((presence & (1u << i)) != 0) arena.players[i].health = std::min(arena.build[i].maxHealth, arena.players[i].health + 15);
     recordStepCompletion(TutorialStep::HelpOrRecover, actor, TutorialStep::WinAndContinue, in);
    }
   } else if (step == TutorialStep::WinAndContinue) {
