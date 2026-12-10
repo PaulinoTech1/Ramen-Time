@@ -564,7 +564,10 @@ struct Session {
    bossProgress.susanoAttemptCount=std::min(100000,bossProgress.susanoAttemptCount+1);
    bossProgress.susanoDomainUsedThisAttempt=false;
   }
-  ambientText=std::string("House Sparring Rematch! ")+bossIntroFor(id,partyView(presence));
+  // Sparring opens with the boss's rematch line, not the
+  // first-fight intro: the boss remembers the party (boss roster
+  // depth, 2026-12-09).
+  ambientText=std::string("House Sparring Rematch! ")+bossRematchLine(id);
   ambientTextTicks=240;
   return true;
  }
@@ -2019,7 +2022,11 @@ struct Session {
   const auto* def=bossDef(*regionalWipeRetry);
   const std::string name=def!=nullptr && def->displayName!=nullptr?def->displayName:"";
   if(regionalWipeRetryArmed) return std::string("Press Confirm again to retry the fight against ")+name+". No progress was lost.";
-  return std::string(partyView(presence).solo()?"You fell to ":"The party fell to ")+name+". No progress was lost. Press Confirm to retry the fight.";
+  // The boss's own wipe line closes the offer (boss roster depth,
+  // 2026-12-09): the actionable retry clause still leads, and the
+  // boss who just won gets the last word. C2-safe for the same
+  // reason as the name: the wiped boss was just fought.
+  return std::string(partyView(presence).solo()?"You fell to ":"The party fell to ")+name+". No progress was lost. Press Confirm to retry the fight. "+bossWipeLine(*regionalWipeRetry);
  }
  // F16: one prompt line per present player standing at the convergence
  // circle while the ritual or the secret-gate choice is live, mirroring
@@ -3593,6 +3600,11 @@ struct Session {
      full+="\n"+formatBossVictorySummary(wonId,!wasDefeated,bossProgress,bossModifier);
     }
     if(!lastVictoryXpText.empty()) full+="\n"+lastVictoryXpText;
+    // The chef reaction closes the banner (boss roster depth,
+    // 2026-12-09): the shop is liberated and serving again. The
+    // Susano path above keeps its pinned Fifth Bowl banner; its
+    // chef line is authored for the sparring rematch surface.
+    full+="\n"+bossChefReactionLine(wonId);
     if(!pendingBountyNote.empty()) { full+="\n"+pendingBountyNote; pendingBountyNote.clear(); }
     { const unsigned banked=regionalParticipantMask&~presence&4095u;
       for(unsigned i=0;i<12;i++) if((banked&(1u<<i))!=0) full+="\n"+playerLabel(i)+" left before the win; victory rewards banked to their slot."; }
