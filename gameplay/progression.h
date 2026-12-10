@@ -9,7 +9,7 @@ struct CampaignProgress {
  RunKind kind{RunKind::Opening}; RunResult result{RunResult::Active};
  int victories{},defeats{}; bool openingVictory{}; bool genoGreeted{}; // Chef Geno's post-defeat greeting has fired (once)
  int revision{}; void changed() { revision=(revision+1)%1000000; }
- bool shopOpen{}; std::array<int,12> cursor{},notice{}; std::array<bool,12> confirmHeld{},navHeld{};
+ bool shopOpen{}; std::array<int,12> cursor{},notice{},lastPaid{}; std::array<bool,12> confirmHeld{},navHeld{};
  bool retryArmed{}; // Feel Alive A28: the post-fight retry is armed by a first Confirm edge and fired by a second. Transient, never saved: leaving the post-fight screen (counter, exploration, a new run) disarms via requireRelease.
  void requireRelease() { confirmHeld.fill(true); navHeld.fill(true); retryArmed=false; }
  void close() { shopOpen=false; requireRelease(); }
@@ -37,7 +37,7 @@ struct CampaignProgress {
  bool select(unsigned player,int selection,Restaurant& meal) {
   if(player>=12 || selection<0 || selection>=18) return false;
   const unsigned bit=1u<<selection; auto& diner=meal.diners[player];
-  if(!(owned[player]&bit)) { if(kSoy[static_cast<std::size_t>(selection)].quest[0]!=0) { notice[player]=3; return false; } int cost=kSoy[static_cast<std::size_t>(selection)].price; if(diner.tickets<cost) { notice[player]=1; return false; } diner.tickets-=cost; owned[player]|=bit; }
+  if(!(owned[player]&bit)) { if(kSoy[static_cast<std::size_t>(selection)].quest[0]!=0) { notice[player]=3; return false; } int cost=kSoy[static_cast<std::size_t>(selection)].price; if(diner.tickets<cost) { notice[player]=1; return false; } diner.tickets-=cost; owned[player]|=bit; equipped[player]=static_cast<Soy>(selection); notice[player]=4; lastPaid[player]=cost; changed(); return true; }
   equipped[player]=static_cast<Soy>(selection); notice[player]=2; changed(); return true;
  }
  void grantSoy(Soy s) { if(!validSoy(s) || s==Soy::None) return; for(auto& o:owned) o|=1u<<static_cast<unsigned>(s); changed(); }
@@ -84,9 +84,11 @@ inline std::string progressText(const CampaignProgress& p,const Restaurant& meal
  std::string text=p.shopOpen?"SOY SAUCE CASE | Left stick: choose | Confirm: buy/equip | Circle: close\n":"";
  if(p.shopOpen) for(unsigned i=0;i<12;i++) if(presence&(1u<<i)) {
   const auto& item=kSoy[static_cast<std::size_t>(p.cursor[i])]; text+=playerLabel(i)+" | Tickets "+std::to_string(meal.diners[i].tickets)+" | "+item.name+" | "+item.effect;
-  text+=(p.owned[i]&(1u<<p.cursor[i]))?" | Owned":item.quest[0]!=0?std::string(" | Earned by completing ")+item.quest:" | Cost "+std::to_string(item.price);
+  if(p.owned[i]&(1u<<p.cursor[i])) text+=static_cast<int>(p.equipped[i])==p.cursor[i]?" | Owned, equipped now":" | Owned (equip free)";
+  else if(item.quest[0]!=0) text+=std::string(" | Earned by completing ")+item.quest;
+  else { text+=" | Cost "+std::to_string(item.price); if(meal.diners[i].tickets<item.price) text+=" (need "+std::to_string(item.price-meal.diners[i].tickets)+" more)"; }
   text+=" | Equipped: "+std::string(kSoy[static_cast<std::size_t>(p.equipped[i])].name);
-  if(p.notice[i]==1) text+=" | Not enough tickets"; if(p.notice[i]==2) text+=" | Equipped"; if(p.notice[i]==3) text+=" | Earned by completing a quest, not bought"; text+='\n';
+  if(p.notice[i]==1) text+=" | Not enough tickets"; if(p.notice[i]==2) text+=" | Equipped"; if(p.notice[i]==3) text+=" | Earned by completing a quest, not bought"; if(p.notice[i]==4) text+=" | Bought for "+std::to_string(p.lastPaid[i])+" tickets ("+std::to_string(meal.diners[i].tickets)+" left), equipped"; text+='\n';
  }
  if(!p.shopOpen) {
   if(p.result==RunResult::Victory) text+=p.openingVictory&&p.kind==RunKind::Opening?"SECRET OPENING VICTORY | You won. Your victory is saved.\n":"VICTORY RECORDED | The chicken leaves.\n";
