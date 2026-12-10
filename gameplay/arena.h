@@ -324,6 +324,17 @@ struct Arena {
  }
  void step(const std::array<Input,12>& inputs,Profiler* profiler=nullptr,bool separateFightTarget=false) {
   ++ticks;
+  // Arena depth 5: a corrupt non-finite player position persisted
+  // forever (every clamp passes NaN) and separation spread it to
+  // healthy teammates. Repair to the spawn pad / default facing at
+  // tick start; valid state is untouched.
+  for(int i=0;i<12;++i) { auto& p=players[static_cast<std::size_t>(i)];
+   if(!std::isfinite(p.x)) p.x=pad(i); if(!std::isfinite(p.z)) p.z=padZ(i);
+   if(!std::isfinite(p.facingX)||!std::isfinite(p.facingZ)) { p.facingX=0; p.facingZ=-1; }
+   if(!std::isfinite(p.dodgeX)) p.dodgeX=p.facingX; if(!std::isfinite(p.dodgeZ)) p.dodgeZ=p.facingZ;
+   if(!std::isfinite(p.dodgeTime)||p.dodgeTime<0) p.dodgeTime=0;
+  }
+  if(combat) { if(!std::isfinite(boss.x)) boss.x=0; if(!std::isfinite(boss.z)) boss.z=-2; }
   // Shop prop collision resolves against tick-start positions:
   // movement, separation, knockback, and pulls all block on entry
   // and never shove a player who started inside a footprint.
@@ -555,6 +566,10 @@ struct Arena {
   }
   for(std::uint64_t em=activeEggMask;em;em&=(em-1ull)) {
    auto& e=eggs[static_cast<std::size_t>(std::countr_zero(em))];
+   // Arena depth 5: a corrupt owner indexed build/soy/players out of
+   // bounds on hit and ricochet (UBSan bool load); a non-finite egg
+   // never lands. Both fail closed: the egg leaves play, no damage.
+   if(e.owner<0||e.owner>=12||!std::isfinite(e.x)||!std::isfinite(e.z)||!std::isfinite(e.vx)||!std::isfinite(e.vz)||!std::isfinite(e.age)||!std::isfinite(e.targetHeight)||!std::isfinite(e.travelTime)) { e.active=false; continue; }
    const float nx=e.x+e.vx*kStep,nz=e.z+e.vz*kStep;
    const float nextHeight=e.heightAt(e.age+kStep);
    if(combat && boss.orbitBlocks(nx,nz)) { e.active=false; ++boss.telemetry.eggsBlocked; continue; } // Golden Egg Orbit intercepts the throw
@@ -752,7 +767,7 @@ struct Arena {
 struct ThrownEggDraw { float x{},y{},z{}; bool fullCharge{}; };
 inline int thrownEggDraws(const Arena& a,std::array<ThrownEggDraw,64>& out) {
  int n=0;
- for(const auto& e:a.eggs) if(e.active) out[static_cast<std::size_t>(n++)]={e.x,e.heightAt(e.age),e.z,e.fullCharge};
+ for(const auto& e:a.eggs) if(e.active && std::isfinite(e.x) && std::isfinite(e.z) && std::isfinite(e.age) && std::isfinite(e.targetHeight) && std::isfinite(e.travelTime)) out[static_cast<std::size_t>(n++)]={e.x,e.heightAt(e.age),e.z,e.fullCharge}; // arena depth 5: never draw a non-finite egg
  return n;
 }
 // The L2 aim line's far end: from the player along their facing to the
@@ -760,13 +775,17 @@ inline int thrownEggDraws(const Arena& a,std::array<ThrownEggDraw,64>& out) {
 // kAimLineMax. Presentation only; the renderer dots the segment.
 inline std::pair<float,float> aimLineEnd(const Arena& a,int player) {
  const auto& p=a.players[static_cast<std::size_t>(std::clamp(player,0,11))];
- const float fx=p.facingX,fz=p.facingZ;
+ // Arena depth 5: corrupt position/facing rendered a NaN aim line,
+ // and a position outside the walls returned an endpoint outside.
+ const float px=std::isfinite(p.x)?std::clamp(p.x,-a.playerHalfWidth(),a.playerHalfWidth()):0.f;
+ const float pz=std::isfinite(p.z)?std::clamp(p.z,-4.5f,5.f):0.f;
+ const float fx=std::isfinite(p.facingX)?p.facingX:0.f,fz=std::isfinite(p.facingZ)?p.facingZ:0.f;
  float t=kAimLineMax;
  const float hw=a.playerHalfWidth();
- if(fx>1e-6f) t=std::min(t,(hw-p.x)/fx); else if(fx<-1e-6f) t=std::min(t,(-hw-p.x)/fx);
- if(fz>1e-6f) t=std::min(t,(5.f-p.z)/fz); else if(fz<-1e-6f) t=std::min(t,(-4.5f-p.z)/fz);
+ if(fx>1e-6f) t=std::min(t,(hw-px)/fx); else if(fx<-1e-6f) t=std::min(t,(-hw-px)/fx);
+ if(fz>1e-6f) t=std::min(t,(5.f-pz)/fz); else if(fz<-1e-6f) t=std::min(t,(-4.5f-pz)/fz);
  t=std::max(0.f,t);
- return {p.x+fx*t,p.z+fz*t};
+ return {px+fx*t,pz+fz*t};
 }
 // Concentric lock rings under the boss: the n-th locked player (by slot order) gets the n-th ring.
 inline float lockRingRadius(int lockedOrdinal) { return 0.9f+0.12f*static_cast<float>(std::clamp(lockedOrdinal,0,11)); }
@@ -845,6 +864,8 @@ inline void stepChickenPressure(Arena& a) {
    a.pressureHit(i,GoldenChicken::kWingShockDamage); b.wingShockMask|=bit;
   }
   if(a.flingTicks[s]>0) { // knockback flight with a wall bounce: the hit component reflects and keeps 70%
+   if(!std::isfinite(a.flingVx[s])||!std::isfinite(a.flingVz[s])||!std::isfinite(p.x)||!std::isfinite(p.z)) { a.flingVx[s]=a.flingVz[s]=0; a.flingTicks[s]=0; clampPlayer(p.x,p.z,hw); } // arena depth 5: corrupt fling ends in place, never NaN position
+   else {
    float nx=p.x+a.flingVx[s],nz=p.z+a.flingVz[s];
    if(nx>hw) { nx=hw-(nx-hw); a.flingVx[s]=-a.flingVx[s]*GoldenChicken::kWingBounceKeep; if(a.wallBounces<100000) ++a.wallBounces; }
    else if(nx<-hw) { nx=-hw+(-hw-nx); a.flingVx[s]=-a.flingVx[s]*GoldenChicken::kWingBounceKeep; if(a.wallBounces<100000) ++a.wallBounces; }
@@ -852,6 +873,7 @@ inline void stepChickenPressure(Arena& a) {
    else if(nz<-4.5f) { nz=-4.5f+(-4.5f-nz); a.flingVz[s]=-a.flingVz[s]*GoldenChicken::kWingBounceKeep; if(a.wallBounces<100000) ++a.wallBounces; }
    p.x=std::clamp(nx,-hw,hw); p.z=std::clamp(nz,-4.5f,5.f);
    a.flingVx[s]*=GoldenChicken::kWingFlingDecay; a.flingVz[s]*=GoldenChicken::kWingFlingDecay; --a.flingTicks[s];
+   }
   }
   if((b.wingCaughtMask&bit)!=0 && b.wingSuckActive()) {
    if(p.evading) { b.wingCaughtMask&=~bit; if(a.wingEscapes<100000) ++a.wingEscapes; } // the dodge breaks the hold for the rest of the attack
