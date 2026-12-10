@@ -55,7 +55,7 @@ inline ScalingTable encounterScaling(BossId id) {
   case BossId::TonkotsuTitan: return {600,350,false};
   case BossId::TruffleTyrant: return {650,350,false};
   case BossId::SusanoChicken: return {2000,500,false};
-  default: return {600,350,false};
+  default: return {0,0,false}; // corrupt id fabricates no boss bar (pigs depth 4)
  }
 }
 // The Golden Chicken OPENING fight (Arena combat path): 600 HP per phase
@@ -66,7 +66,9 @@ inline ScalingTable goldenOpeningScaling() { return {600,450,true}; }
 // to 1..12 (the latch clamp); the formula is linear, never a naive x12.
 inline int scalingHealthFor(const ScalingTable& table,int partySize) {
  const int n=std::clamp(partySize,1,12);
- return table.baseHealth+table.perPlayerHealth*(n-1);
+ // Saturating: a corrupt table cannot overflow or go negative.
+ const long long hp=static_cast<long long>(table.baseHealth)+static_cast<long long>(table.perPlayerHealth)*(n-1);
+ return static_cast<int>(std::clamp(hp,0LL,static_cast<long long>(2147483647)));
 }
 // Incoming-damage scale, in percent, for a party of partySize players
 // on the Golden opening path. D6 DECIDED (Boss, 2026-11-13 11:49

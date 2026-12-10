@@ -126,7 +126,7 @@ struct TonkotsuTitan {
    case EmulsionState::Unstable: return "Unstable";
    case EmulsionState::Separating: return "Separating";
   }
-  return "Mixing";
+  return ""; // corrupt emulsion names nothing (pigs depth 4)
  }
  // The cage widens in Unstable (radius 2.5 -> 3.0); the weak opening
  // stays a 90-degree sector at any state.
@@ -137,7 +137,8 @@ struct TonkotsuTitan {
  // while the emulsion is still Unstable, and the window it opens pays
  // the eggs that follow.
  int eggDamageTaken(int baseDamage,bool) const {
-  if(emulsion==EmulsionState::Separating) return baseDamage*3/2;
+  if(baseDamage<=0) return 0;
+  if(emulsion==EmulsionState::Separating) return static_cast<int>(std::min(2147483647LL,static_cast<long long>(baseDamage)*3/2));
   return baseDamage;
  }
  // Only a fully-charged egg disrupts the cycle, and only while the
@@ -163,6 +164,7 @@ struct TonkotsuTitan {
  bool grabs() const { return false; }
  bool danger(float px,float pz) const {
   if(state!=BossState::Execute || !impact) return false;
+  if(!std::isfinite(px) || !std::isfinite(pz) || !std::isfinite(x) || !std::isfinite(z) || !std::isfinite(cageX) || !std::isfinite(cageZ)) return false;
   if(attack==TonkotsuAttack::CollagenCage) {
    if(!cageActive) return false;
    const float r=cageRadius();
@@ -174,9 +176,11 @@ struct TonkotsuTitan {
    // opening is readable for the whole execution.
    if(d2>0.25f) {
     const float ang=std::atan2(pz-cageZ,px-cageX)*180.f/3.14159265f;
-    float diff=ang-static_cast<float>(cageWeakAngle);
-    while(diff>180.f) diff-=360.f;
-    while(diff<-180.f) diff+=360.f;
+    // Normalize in O(1): a corrupt weak angle looped millions of
+    // 360-degree steps (pigs depth 4).
+    float diff=std::fmod(ang-static_cast<float>(cageWeakAngle%360),360.f);
+    if(diff>180.f) diff-=360.f;
+    if(diff<-180.f) diff+=360.f;
     if(std::fabs(diff)<=45.f) return false;
    }
    return true;
@@ -186,7 +190,7 @@ struct TonkotsuTitan {
   }
   if(attack==TonkotsuAttack::EmulsionFailure) {
    if(!slickActive) return false;
-   for(int i=0;i<slickCount;i++) if(distance2(px,pz,slickX[i],slickZ[i])<=2.25f) return true;
+   for(int i=0;i<std::clamp(slickCount,0,3);i++) if(distance2(px,pz,slickX[i],slickZ[i])<=2.25f) return true;
    return false;
   }
   return false;
@@ -199,13 +203,14 @@ struct TonkotsuTitan {
  VisibleZones visibleZones() const {
   VisibleZones out;
   if(state!=BossState::Telegraph && state!=BossState::Execute) return out;
+  if(!std::isfinite(x) || !std::isfinite(z) || !std::isfinite(cageX) || !std::isfinite(cageZ)) return out;
   if(attack==TonkotsuAttack::CollagenCage && cageActive) {
    const float r=cageRadius();
    out.add({ZoneKind::Circle,false,cageX,cageZ,r});
    const float a=static_cast<float>(cageWeakAngle)*3.14159265f/180.f;
    out.add({ZoneKind::Wedge,true,cageX,cageZ,r,std::cos(a),std::sin(a),0.70710678f});
   } else if(attack==TonkotsuAttack::BrothTension) out.add({ZoneKind::Circle,false,x,z,3.f});
-  else if(attack==TonkotsuAttack::EmulsionFailure && slickActive) for(int i=0;i<slickCount;i++) out.add({ZoneKind::Circle,false,slickX[i],slickZ[i],1.5f});
+  else if(attack==TonkotsuAttack::EmulsionFailure && slickActive) for(int i=0;i<std::clamp(slickCount,0,3);i++) if(std::isfinite(slickX[i]) && std::isfinite(slickZ[i])) out.add({ZoneKind::Circle,false,slickX[i],slickZ[i],1.5f});
   return out;
  }
  int damage() const {
@@ -223,6 +228,7 @@ inline TonkotsuAttack tonkotsuSelectAttack(TonkotsuTitan& w,const std::array<Com
  struct Choice { TonkotsuAttack attack; int weight; };
  Choice pool[3]; int n=0;
  auto add=[&](TonkotsuAttack a,int weight) { if(weight>0) pool[n++]={a,weight}; };
+ if(tgt<0 || tgt>=12) return TonkotsuAttack::CollagenCage;
  float td=std::sqrt(TonkotsuTitan::distance2(w.x,w.z,players[static_cast<std::size_t>(tgt)].x,players[static_cast<std::size_t>(tgt)].z));
  bool far=td>6.f, near=td<3.f;
  add(TonkotsuAttack::CollagenCage,near?5:3);
@@ -241,6 +247,11 @@ inline TonkotsuAttack tonkotsuSelectAttack(TonkotsuTitan& w,const std::array<Com
 inline void TonkotsuTitan::step(const std::array<CombatantView,12>& players) {
  impact=false;
  if(state==BossState::Defeated) return;
+ if(!std::isfinite(x) || !std::isfinite(z)) { x=0; z=-2; }
+ if(attack!=TonkotsuAttack::CollagenCage && attack!=TonkotsuAttack::BrothTension && attack!=TonkotsuAttack::EmulsionFailure) { attack=TonkotsuAttack::CollagenCage; state=BossState::Approach; timer=60; }
+ if(state!=BossState::Approach && state!=BossState::Telegraph && state!=BossState::Execute && state!=BossState::Recovery) { state=BossState::Approach; timer=60; }
+ timer=std::clamp(timer,0,100000); elapsed=std::clamp(elapsed,0,100000);
+ separatingTicks=std::clamp(separatingTicks,0,100000); slickCount=std::clamp(slickCount,0,3);
  std::array<int,12> alive{}; int count=0;
  for(int i=0;i<12;i++) if(players[static_cast<std::size_t>(i)].active) alive[static_cast<std::size_t>(count++)]=i;
  if(count==0) return;
