@@ -23,6 +23,7 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <utility>
 #include <vector>
 
 namespace ramen {
@@ -117,7 +118,7 @@ inline unsigned separationHash(unsigned x) {
 
 template <typename ClearFn>
 std::array<SeparationOffset, kSeparationSlots> solveNpcSeparation(
-    const std::vector<SeparationFigure>& figures, ClearFn&& clear) {
+    const SeparationFigure* figures, std::size_t figureCount, ClearFn&& clear) {
   std::array<SeparationOffset, kSeparationSlots> out{};
   // Stack-allocated filtering + insertion sort by slot: zero heap allocations,
   // O(N) when inputs arrive in slot order (Session::separationFigures).
@@ -126,7 +127,8 @@ std::array<SeparationOffset, kSeparationSlots> solveNpcSeparation(
   std::size_t n = 0;
   bool sorted = true;
   int lastSlot = -1;
-  for (const auto& f : figures) {
+  for (std::size_t fi = 0; fi < figureCount; ++fi) {
+    const auto& f = figures[fi];
     if (f.slot < 0 || f.slot >= kSeparationSlots) continue;
     if (!std::isfinite(f.x) || !std::isfinite(f.z)) continue;
     const std::uint64_t bit = std::uint64_t(1) << static_cast<unsigned>(f.slot);
@@ -274,4 +276,15 @@ std::array<SeparationOffset, kSeparationSlots> solveNpcSeparation(
   }
   return out;
 }
+// Vector form kept for tests and one-off callers; the per-tick path
+// uses the pointer/count form above so exploration ticks allocate
+// nothing (host perf audit 2026-12-09: the vector form cost 4 heap
+// allocations, 240 bytes, every exploring tick).
+template <typename ClearFn>
+std::array<SeparationOffset, kSeparationSlots> solveNpcSeparation(
+    const std::vector<SeparationFigure>& figures, ClearFn&& clear) {
+  return solveNpcSeparation(figures.data(), figures.size(),
+                            std::forward<ClearFn>(clear));
+}
+
 }  // namespace ramen

@@ -103,3 +103,25 @@ docs/validation/m1-test-triage.md):
   the fight_hud full-map cap to 55. The map scrolls; each cross-street
   stays listed under both of its ends.
 - HOST_BENCH_CHECKSUM stays 3521.
+
+## Save slots + shop checkpoints; save format extended (Boss, 2026-12-09)
+
+Boss design (08:35 EST): multiple saves per player, different save
+states; saving cannot happen mid-fight; Continue goes to a
+checkpoint; the ramen shops are the checkpoints; a boss must be
+defeated for that checkpoint to be valid there. Boss decision
+(08:43 EST): extend the save format for slots, lifting the
+no-save-format-change invariant for this batch only, migration
+required.
+
+Implementation: four slots, each its own prefs file
+(market-campaign-slot0..3). The campaign bundle gains one record,
+RTSLOT 1 (slot, occupied, seals, checkpoint boss, day), 43 -> 44
+records. Legacy bundles migrate losslessly: records copy
+byte-identically, slot metadata derives from RTBOSS. Saving is
+refused during a boss fight, gate ambush, or QTE cinematic; the
+last checkpoint save stands. Continue places the party at the
+furthest valid shop checkpoint, outside its order trigger; before
+any boss falls, Continue resumes at the Market start. Susano never
+anchors a checkpoint; the Golden Chicken anchors Kuru Kuru only on
+a real defeat, never the scripted opening loss.

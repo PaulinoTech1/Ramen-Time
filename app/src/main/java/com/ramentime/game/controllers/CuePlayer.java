@@ -145,6 +145,31 @@ final class CuePlayer {
  void playReviveChime() { offer(CueMixer.Kind.REVIVE_CHIME,0,0); }
  void playTargetHit(boolean charged) { offer(CueMixer.Kind.TARGET_HIT,charged?1:0,0); }
  void playStaggerChime() { offer(CueMixer.Kind.STAGGER_CHIME,0,0); }
+ // Audio cue audit 2026-12-09: charge-ready, poison, phase change,
+ // victory, defeat, level-up, quest complete, and menu navigation
+ // were silent; revive and chef chimes existed but were never called.
+ void playChargeReady() { offer(CueMixer.Kind.CHARGE_READY,0,0); }
+ void playPoison() { offer(CueMixer.Kind.POISON,0,0); }
+ void playPhaseChime() { offer(CueMixer.Kind.PHASE_CHIME,0,0); }
+ void playVictory() { offer(CueMixer.Kind.VICTORY,0,0); }
+ void playDefeat() { offer(CueMixer.Kind.DEFEAT,0,0); }
+ void playLevelUp() { offer(CueMixer.Kind.LEVEL_UP,0,0); }
+ void playQuestComplete() { offer(CueMixer.Kind.QUEST_COMPLETE,0,0); }
+ void playMenuMove() { offer(CueMixer.Kind.MENU_MOVE,0,0); }
+ void playMenuConfirm() { offer(CueMixer.Kind.MENU_CONFIRM,0,0); }
+ void playMenuCancel() { offer(CueMixer.Kind.MENU_CANCEL,0,0); }
+ /** Party state (audio-depth-2): rising join, falling leave,
+  * low double-tap disconnect. Visual twins: notice, lobby rows,
+  * DISCONNECTED token. */
+ void playPlayerJoin() { offer(CueMixer.Kind.PLAYER_JOIN,0,0); }
+ void playPlayerLeave() { offer(CueMixer.Kind.PLAYER_LEAVE,0,0); }
+ void playPlayerDisconnect() { offer(CueMixer.Kind.PLAYER_DISCONNECT,0,0); }
+ /** Unlock banner chime; the banner line is the visual twin. */
+ void playUnlock() { offer(CueMixer.Kind.UNLOCK,0,0); }
+ /** Low-HP warning double pulse; party token/diamond are twins. */
+ void playLowHp() { offer(CueMixer.Kind.LOW_HP,0,0); }
+ /** Autosave failure sweep; paired with the save-failure toast. */
+ void playSaveFailed() { offer(CueMixer.Kind.SAVE_FAILED,0,0); }
  /** Caller-thread dispatch: throttle gate plus bounded-queue offer under
   * one short lock, then a Handler post. No synthesis and no AudioTrack
   * work runs here, so a cue can never stall the UI thread in audioserver. */
