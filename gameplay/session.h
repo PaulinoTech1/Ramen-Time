@@ -3315,7 +3315,7 @@ struct Session {
   forceCloseMap(map); // A19: a fight starting closes the map, so the overlay never hides a live fight.
   const std::string memory=bossMemoryLine(id,r.defeatCount);
   const std::string intro=memory.empty()?bossIntroFor(id,partyView(presence)):memory;
-  ambientText=(intro.empty()?"":intro+" ")+bossShopOrderAcceptedLine(id,progress.defeats>0);
+  ambientText=(intro.empty()?"":intro+" ")+bossShopOrderAcceptedLine(id,progress.defeats>0,bossProgress.susanoDefeated);
   ambientTextTicks=bannerDwellTicks(ambientText,240);
   return true;
  }
@@ -3338,7 +3338,7 @@ struct Session {
   forceCloseMap(map); // A19: a fight starting closes the map, so the overlay never hides a live fight.
   const std::string memory=bossMemoryLine(BossId::GoldenChicken,r.defeatCount);
   const std::string intro=memory.empty()?bossIntroFor(BossId::GoldenChicken,partyView(presence)):memory;
-  ambientText=(intro.empty()?"":intro+" ")+bossShopOrderAcceptedLine(BossId::GoldenChicken,progress.defeats>0);
+  ambientText=(intro.empty()?"":intro+" ")+bossShopOrderAcceptedLine(BossId::GoldenChicken,progress.defeats>0,bossProgress.susanoDefeated);
   ambientTextTicks=bannerDwellTicks(ambientText,240);
   return true;
  }
@@ -6545,14 +6545,14 @@ struct Session {
     const int resolvedId=resolvedTalk>=0?talkCands[static_cast<std::size_t>(resolvedTalk)].id:-1;
     if(world.area==AreaId::Canal && world.nearPressureHouse(i) && !bossProgress.bosses[static_cast<std::size_t>(BossId::KettleWarden)].defeated) {
      if(startKettleFight(presence)) {
-      ambientText=std::string("The Kettle Warden seals the vents. The pressure house hums.")+" "+bossShopOrderAcceptedLine(BossId::KettleWarden,progress.defeats>0);
+      ambientText=std::string("The Kettle Warden seals the vents. The pressure house hums.")+" "+bossShopOrderAcceptedLine(BossId::KettleWarden,progress.defeats>0,bossProgress.susanoDefeated);
       ambientTextTicks=bannerDwellTicks(ambientText,240);
       world.requireRelease(); return;
      }
     }
     if(world.area==AreaId::PortlandStreet && world.nearLedgerOffice(i) && !bossProgress.bosses[static_cast<std::size_t>(BossId::CensusHen)].defeated) {
      if(startRegionalFight(BossId::CensusHen,presence)) {
-      ambientText=std::string("The Census Hen audits the ledger office. Every bowl must be counted.")+" "+bossShopOrderAcceptedLine(BossId::CensusHen,progress.defeats>0);
+      ambientText=std::string("The Census Hen audits the ledger office. Every bowl must be counted.")+" "+bossShopOrderAcceptedLine(BossId::CensusHen,progress.defeats>0,bossProgress.susanoDefeated);
       ambientTextTicks=bannerDwellTicks(ambientText,240);
       world.requireRelease(); return;
      }
@@ -6568,7 +6568,7 @@ struct Session {
     // beaten the platform is quiet and the examine works.
     if(world.area==AreaId::PortlandStreet && world.nearRailPlatform(i) && !bossProgress.bosses[static_cast<std::size_t>(BossId::RailConductor)].defeated) {
      if(startRegionalFight(BossId::RailConductor,presence)) {
-      ambientText=std::string("The Rail Conductor checks the timetable. You are seven minutes behind schedule.")+" "+bossShopOrderAcceptedLine(BossId::RailConductor,progress.defeats>0);
+      ambientText=std::string("The Rail Conductor checks the timetable. You are seven minutes behind schedule.")+" "+bossShopOrderAcceptedLine(BossId::RailConductor,progress.defeats>0,bossProgress.susanoDefeated);
       ambientTextTicks=bannerDwellTicks(ambientText,240);
       world.requireRelease(); return;
      }
@@ -6580,7 +6580,7 @@ struct Session {
     // Matriarch is beaten the shallows are quiet.
     if(world.area==AreaId::QuinsigamondLake && world.nearLakeShallows(i) && !bossProgress.bosses[static_cast<std::size_t>(BossId::BrineMatriarch)].defeated) {
      if(startRegionalFight(BossId::BrineMatriarch,presence)) {
-      ambientText=std::string("The Brine Matriarch tests the broth. Your salinity is 0.3 percent under.")+" "+bossShopOrderAcceptedLine(BossId::BrineMatriarch,progress.defeats>0);
+      ambientText=std::string("The Brine Matriarch tests the broth. Your salinity is 0.3 percent under.")+" "+bossShopOrderAcceptedLine(BossId::BrineMatriarch,progress.defeats>0,bossProgress.susanoDefeated);
       ambientTextTicks=bannerDwellTicks(ambientText,240);
       world.requireRelease(); return;
      }
@@ -6600,7 +6600,7 @@ struct Session {
     // the hall is quiet.
     if(world.area==AreaId::WorcesterCommon && world.nearGeometryHall(i) && !bossProgress.bosses[static_cast<std::size_t>(BossId::ChalkComb)].defeated) {
      if(startRegionalFight(BossId::ChalkComb,presence)) {
-      ambientText=std::string("The Chalk Comb looks up from its proof. \"You divided by zero. THAT STEP WAS LEFT AS AN EXERCISE.\"")+" "+bossShopOrderAcceptedLine(BossId::ChalkComb,progress.defeats>0);
+      ambientText=std::string("The Chalk Comb looks up from its proof. \"You divided by zero. THAT STEP WAS LEFT AS AN EXERCISE.\"")+" "+bossShopOrderAcceptedLine(BossId::ChalkComb,progress.defeats>0,bossProgress.susanoDefeated);
       ambientTextTicks=bannerDwellTicks(ambientText,240);
       world.requireRelease(); return;
      }
@@ -6616,7 +6616,7 @@ struct Session {
     // shop is quiet.
     if(world.area==AreaId::NorwichStreet && world.nearMachineShop(i) && !bossProgress.bosses[static_cast<std::size_t>(BossId::LatticeBantam)].defeated) {
      if(startRegionalFight(BossId::LatticeBantam,presence)) {
-      ambientText=std::string("The Lattice Bantam does not look up from its lattice. \"Your bowl has a load-bearing error. I have marked it.\"")+" "+bossShopOrderAcceptedLine(BossId::LatticeBantam,progress.defeats>0);
+      ambientText=std::string("The Lattice Bantam does not look up from its lattice. \"Your bowl has a load-bearing error. I have marked it.\"")+" "+bossShopOrderAcceptedLine(BossId::LatticeBantam,progress.defeats>0,bossProgress.susanoDefeated);
       ambientTextTicks=bannerDwellTicks(ambientText,240);
       world.requireRelease(); return;
      }
@@ -6632,7 +6632,7 @@ struct Session {
     // Broody is beaten the snowfield is quiet.
     if(world.area==AreaId::ElmPark && world.nearElmPark(i) && !bossProgress.bosses[static_cast<std::size_t>(BossId::BlizzardBroody)].defeated) {
      if(startRegionalFight(BossId::BlizzardBroody,presence)) {
-      ambientText=std::string("The Blizzard Broody does not turn. \"Still warm. ... You've done well. For once, a chicken does not insult the player.\"")+" "+bossShopOrderAcceptedLine(BossId::BlizzardBroody,progress.defeats>0);
+      ambientText=std::string("The Blizzard Broody does not turn. \"Still warm. ... You've done well. For once, a chicken does not insult the player.\"")+" "+bossShopOrderAcceptedLine(BossId::BlizzardBroody,progress.defeats>0,bossProgress.susanoDefeated);
       ambientTextTicks=bannerDwellTicks(ambientText,240);
       world.requireRelease(); return;
      }
@@ -6647,7 +6647,7 @@ struct Session {
     // After the Hen is beaten the orchard is quiet.
     if(world.area==AreaId::QuinsigamondLake && world.nearOrchard(i) && !bossProgress.bosses[static_cast<std::size_t>(BossId::OrchardHen)].defeated) {
      if(startRegionalFight(BossId::OrchardHen,presence)) {
-      ambientText=std::string("The Orchard Hen answers before you speak. \"The scallions were taken without asking. I have kept the ledger.\"")+" "+bossShopOrderAcceptedLine(BossId::OrchardHen,progress.defeats>0);
+      ambientText=std::string("The Orchard Hen answers before you speak. \"The scallions were taken without asking. I have kept the ledger.\"")+" "+bossShopOrderAcceptedLine(BossId::OrchardHen,progress.defeats>0,bossProgress.susanoDefeated);
       ambientTextTicks=bannerDwellTicks(ambientText,240);
       world.requireRelease(); return;
      }
@@ -6663,7 +6663,7 @@ struct Session {
     // After the Rooster is beaten the flue is clear.
     if(world.area==AreaId::SouthbridgeStreet && world.nearChimneyworks(i) && !bossProgress.bosses[static_cast<std::size_t>(BossId::ChimneyRooster)].defeated) {
      if(startRegionalFight(BossId::ChimneyRooster,presence)) {
-      ambientText=std::string("The Chimney Rooster fans the soot with one wing. \"Your flue is reversed. I have marked it.\"")+" "+bossShopOrderAcceptedLine(BossId::ChimneyRooster,progress.defeats>0);
+      ambientText=std::string("The Chimney Rooster fans the soot with one wing. \"Your flue is reversed. I have marked it.\"")+" "+bossShopOrderAcceptedLine(BossId::ChimneyRooster,progress.defeats>0,bossProgress.susanoDefeated);
       ambientTextTicks=bannerDwellTicks(ambientText,240);
       world.requireRelease(); return;
      }
@@ -6680,7 +6680,7 @@ struct Session {
     // beaten the echo is still.
     if(world.area==AreaId::WorcesterCommon && world.nearBellTower(i) && !bossProgress.bosses[static_cast<std::size_t>(BossId::Bellringer)].defeated) {
      if(startRegionalFight(BossId::Bellringer,presence)) {
-      ambientText=std::string("The Bellringer shrugs. \"You rang. The echo is coming back.\"")+" "+bossShopOrderAcceptedLine(BossId::Bellringer,progress.defeats>0);
+      ambientText=std::string("The Bellringer shrugs. \"You rang. The echo is coming back.\"")+" "+bossShopOrderAcceptedLine(BossId::Bellringer,progress.defeats>0,bossProgress.susanoDefeated);
       ambientTextTicks=bannerDwellTicks(ambientText,240);
       world.requireRelease(); return;
      }
@@ -6697,7 +6697,7 @@ struct Session {
     // Archivist is beaten the record is closed.
     if(world.area==AreaId::KelleySquare && world.nearLibraryStacks(i) && !bossProgress.bosses[static_cast<std::size_t>(BossId::ArchivistChick)].defeated) {
      if(startRegionalFight(BossId::ArchivistChick,presence)) {
-      ambientText=std::string("The Archivist Chick does not look up. \"I have read your last three moves. Change your pattern.\"")+" "+bossShopOrderAcceptedLine(BossId::ArchivistChick,progress.defeats>0);
+      ambientText=std::string("The Archivist Chick does not look up. \"I have read your last three moves. Change your pattern.\"")+" "+bossShopOrderAcceptedLine(BossId::ArchivistChick,progress.defeats>0,bossProgress.susanoDefeated);
       ambientTextTicks=bannerDwellTicks(ambientText,240);
       world.requireRelease(); return;
      }
@@ -6713,7 +6713,7 @@ struct Session {
     // conflict exists. After the Broker is beaten the chart is still.
     if(world.area==AreaId::ShrewsburyStreet && world.nearTradingFloor(i) && !bossProgress.bosses[static_cast<std::size_t>(BossId::BrothBroker)].defeated) {
      if(startRegionalFight(BossId::BrothBroker,presence)) {
-      ambientText=std::string("The Broth Broker drums his belly. \"Broth futures, priced on nothing. A temporary correction, I assure you.\"")+" "+bossShopOrderAcceptedLine(BossId::BrothBroker,progress.defeats>0);
+      ambientText=std::string("The Broth Broker drums his belly. \"Broth futures, priced on nothing. A temporary correction, I assure you.\"")+" "+bossShopOrderAcceptedLine(BossId::BrothBroker,progress.defeats>0,bossProgress.susanoDefeated);
       ambientTextTicks=bannerDwellTicks(ambientText,240);
       world.requireRelease(); return;
      }
@@ -6731,7 +6731,7 @@ struct Session {
     // once both are beaten. After the Fowl is beaten the lantern is dark.
     if(world.area==AreaId::PortlandStreet && world.nearLanternHouse(i) && !bossProgress.bosses[static_cast<std::size_t>(BossId::LanternFowl)].defeated) {
      if(startRegionalFight(BossId::LanternFowl,presence)) {
-      ambientText=std::string("The Lantern Fowl opens its great eye. \"Behold. The lighting is perfect.\"")+" "+bossShopOrderAcceptedLine(BossId::LanternFowl,progress.defeats>0);
+      ambientText=std::string("The Lantern Fowl opens its great eye. \"Behold. The lighting is perfect.\"")+" "+bossShopOrderAcceptedLine(BossId::LanternFowl,progress.defeats>0,bossProgress.susanoDefeated);
       ambientTextTicks=bannerDwellTicks(ambientText,240);
       world.requireRelease(); return;
      }
@@ -6802,28 +6802,28 @@ struct Session {
     }
     if(world.area==AreaId::WorcesterCommon && world.nearGlassGarden(i) && !bossProgress.bosses[static_cast<std::size_t>(BossId::Glassbeak)].defeated) {
      if(startRegionalFight(BossId::Glassbeak,presence)) {
-      ambientText=std::string("Glassbeak refracts the Common. The glass garden glints.")+" "+bossShopOrderAcceptedLine(BossId::Glassbeak,progress.defeats>0);
+      ambientText=std::string("Glassbeak refracts the Common. The glass garden glints.")+" "+bossShopOrderAcceptedLine(BossId::Glassbeak,progress.defeats>0,bossProgress.susanoDefeated);
       ambientTextTicks=bannerDwellTicks(ambientText,240);
       world.requireRelease(); return;
      }
     }
     if(world.area==AreaId::KelleySquare && world.nearPorkHouse(i) && !bossProgress.bosses[static_cast<std::size_t>(BossId::ChashuEmperor)].defeated) {
      if(startRegionalFight(BossId::ChashuEmperor,presence)) {
-      ambientText=std::string("The Chashu Emperor rules the pork house. The roast is rolling.")+" "+bossShopOrderAcceptedLine(BossId::ChashuEmperor,progress.defeats>0);
+      ambientText=std::string("The Chashu Emperor rules the pork house. The roast is rolling.")+" "+bossShopOrderAcceptedLine(BossId::ChashuEmperor,progress.defeats>0,bossProgress.susanoDefeated);
       ambientTextTicks=bannerDwellTicks(ambientText,240);
       world.requireRelease(); return;
      }
     }
     if(world.area==AreaId::Canal && world.nearBrothLab(i) && !bossProgress.bosses[static_cast<std::size_t>(BossId::TonkotsuTitan)].defeated) {
      if(startRegionalFight(BossId::TonkotsuTitan,presence)) {
-      ambientText=std::string("The Tonkotsu Titan stirs the underground laboratory. The broth is tense.")+" "+bossShopOrderAcceptedLine(BossId::TonkotsuTitan,progress.defeats>0);
+      ambientText=std::string("The Tonkotsu Titan stirs the underground laboratory. The broth is tense.")+" "+bossShopOrderAcceptedLine(BossId::TonkotsuTitan,progress.defeats>0,bossProgress.susanoDefeated);
       ambientTextTicks=bannerDwellTicks(ambientText,240);
       world.requireRelease(); return;
      }
     }
     if(world.area==AreaId::WorcesterCommon && world.nearTruffleHouse(i) && !bossProgress.bosses[static_cast<std::size_t>(BossId::TruffleTyrant)].defeated) {
      if(startRegionalFight(BossId::TruffleTyrant,presence)) {
-      ambientText=std::string("The Truffle Tyrant holds court in the truffle house. The critics are watching.")+" "+bossShopOrderAcceptedLine(BossId::TruffleTyrant,progress.defeats>0);
+      ambientText=std::string("The Truffle Tyrant holds court in the truffle house. The critics are watching.")+" "+bossShopOrderAcceptedLine(BossId::TruffleTyrant,progress.defeats>0,bossProgress.susanoDefeated);
       ambientTextTicks=bannerDwellTicks(ambientText,240);
       world.requireRelease(); return;
      }
