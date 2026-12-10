@@ -55,9 +55,11 @@ struct Policy {
       const auto& a = s.regional->arena();
       const auto& p = a.players[static_cast<std::size_t>(i)];
       px = p.x; pz = p.z; hp = p.health; inventory = p.inventory;
-      bx = a.boss.x; bz = a.boss.z;
-      telegraph = a.boss.state == BossState::Telegraph ||
-                  a.boss.state == BossState::Execute;
+      bx = s.regional->bossX(); bz = s.regional->bossZ();
+      telegraph = s.regional->bossState() ==
+                      static_cast<int>(BossState::Telegraph) ||
+                  s.regional->bossState() ==
+                      static_cast<int>(BossState::Execute);
     } else {
       px = s.world.walkers[static_cast<std::size_t>(i)].x;
       pz = s.world.walkers[static_cast<std::size_t>(i)].z;
