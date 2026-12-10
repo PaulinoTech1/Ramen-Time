@@ -59,7 +59,7 @@ final class GameHudView extends LinearLayout {
  private final TextView damageLabel;
  private long damageUntil;
  void damage(int mask,boolean reducedMotion) {
-  if(reducedMotion) return; // Reduced motion suppresses the transient hit flash; the damage cue and health readouts still report the hit.
+  // Reduced motion does not suppress this label: it is static text naming who was hit, not motion, and removing it would remove the hit confirmation itself (fight readability pass 2).
   StringBuilder names=new StringBuilder(); for(int i=0;i<12;i++) if((mask&(1<<i))!=0) { if(names.length()>0) names.append(" / "); names.append("P").append(i+1); }
   damageLabel.setText(names+" hit!"); damageLabel.setVisibility(VISIBLE); damageUntil=android.os.SystemClock.uptimeMillis()+350;
   postDelayed(()->{ if(android.os.SystemClock.uptimeMillis()>=damageUntil) damageLabel.setVisibility(GONE); },360);
@@ -167,7 +167,7 @@ final class GameHudView extends LinearLayout {
   pauseControl.setMinHeight(0); pauseControl.setMinimumHeight(0); pauseControl.setPadding(dp(4),0,dp(4),0);
   LinearLayout.LayoutParams barSize=(LinearLayout.LayoutParams)bossBar.getLayoutParams();
   barSize.height=dp(combat?4:7); barSize.topMargin=dp(combat?2:5); barSize.bottomMargin=dp(combat?4:9); bossBar.setLayoutParams(barSize);
-  if(combat) { int hp=Integer.parseInt(health.group(2)); bossStatus.setText((health.group(1)==null?"Boss":("Phase "+health.group(1)))+"     "+hp+" / "+maximum); bossBar.setMax(maximum); bossBar.setProgress(hp); }
+  if(combat) { int hp=Integer.parseInt(health.group(2)); bossStatus.setText(FightHudPolicy.bossStatusText(health.group(1),hp,maximum)); bossBar.setMax(maximum); bossBar.setProgress(hp); }
   StringBuilder content=new StringBuilder();
   String[] lines=raw.split("\n");
   // Count-aware layout (Phase F, spec section 17): more than four
