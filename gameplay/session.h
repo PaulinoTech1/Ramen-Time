@@ -96,6 +96,7 @@
 #include "camera.h"
 #include "market_space.h"
 #include "world_map.h"
+#include "midgame_pacing.h"
 #include "cinematic.h"
 #include "boss_suite.h"
 #include "companions.h"
@@ -1289,7 +1290,7 @@ struct Session {
    const std::string name=seal.name;
    const std::string district=seal.district;
    const std::string areaPhrase=seal.areaPhrase;
-   const auto sealsText=std::string("Seals ")+std::to_string(sealCount(bossProgress))+"/"+std::to_string(kSealCount)+". ";
+   const auto sealsText=std::string("Seals ")+std::to_string(sealCount(bossProgress))+"/"+std::to_string(kSealCount)+"."+sealMilestoneClause(sealCount(bossProgress))+" ";
    // Defensive fallback (unreachable for regionals: every seal holder
    // has a venue): the old district-only in-area form.
    if(o.area==world.area && !seal.hasVenue) return std::string("Next: ")+name+(sealKnown?" holds a seal in ":" waits in ")+district+". "+sealsText+"It is here in "+district+". Step inside its ramen shop and press Confirm (X) twice to order.";
@@ -1327,6 +1328,11 @@ struct Session {
    const auto dir=directionClause(o.area);
    if(dir.empty()) { line+="Travel to "+district; if(!seal.districtIsAreaName) { line+=", "; line+=areaPhrase; } line+="."; }
    else line+=dir;
+   // Midgame pacing: a leg of three or more districts names its
+   // length, the visited districts on the way, and an eat/rest stop
+   // when one exists, so the longest legs read as journeys with
+   // stops instead of one gate at a time.
+   line+=longRouteClause(objectiveRoute(world.area,o.area,bossProgress).path,world.visited);
    return line;
   }
   if(o.phase==ObjectivePhase::GoldenRematch) {
@@ -3392,7 +3398,7 @@ struct Session {
   const auto* def=bossDef(id);
   const std::string name=def&&def->displayName?def->displayName:"";
   if(domainWon && gateJustOpened) return "The secret gate stands open at Worcester Common. Face what waits beyond it.";
-  if(def!=nullptr && std::string(def->tier)=="regional") return name+" is beaten. Seals "+std::to_string(sealCount(bossProgress))+"/"+std::to_string(kSealCount)+".";
+  if(def!=nullptr && std::string(def->tier)=="regional") return name+" is beaten. Seals "+std::to_string(sealCount(bossProgress))+"/"+std::to_string(kSealCount)+"."+sealMilestoneClause(sealCount(bossProgress));
   if(def!=nullptr && std::string(def->tier)=="pig") {
    bool guarded=false,open=true;
    for(const auto& g:kGateGuards) if(g.boss==id) { guarded=true; if(livingGateGuard(g.area,g.side,bossProgress)!=BossId::Count) open=false; }
