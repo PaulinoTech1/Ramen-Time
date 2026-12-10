@@ -3541,6 +3541,7 @@ extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameAct
    else if(session.customer.open) text=ramen::customerText(session.customer);
    else if(session.festival.open()) text=session.festival.text();
    else {
+    session.syncKaedamaOffer();
     text=ramen::restaurantText(meal,masked,session.progress.openingVictory,ramen::sealCount(session.bossProgress),session.bossProgress.susanoDefeated);
     if(session.completeGameMode) {
      int leadCur=0;
