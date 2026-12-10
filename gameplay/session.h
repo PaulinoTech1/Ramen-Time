@@ -928,7 +928,7 @@ struct Session {
  ObjectiveState objectiveState() const {
   ObjectiveState o;
   if(!progress.openingVictory) {
-   if(progress.defeats==0) { o.area=AreaId::Market; return o; } // None: the opening step names the next move (openingGuidanceLine); the Market is where every opening step happens
+   if(progress.defeats<=0) { o.area=AreaId::Market; return o; } // None: the opening step names the next move (openingGuidanceLine); the Market is where every opening step happens. Midgame depth 5: a corrupt negative count never fabricates the Recovery errand
    o.phase=ObjectivePhase::Recovery;
    // Boss 2026-11-15: after losing the first boss, the next step is
    // world building, not another boss fight. Geno's errand sends the
@@ -1291,7 +1291,11 @@ struct Session {
   if(suite.active) return false;
   const auto phase=objectiveState().phase;
   if(phase==ObjectivePhase::Recovery) return true;
-  return phase==ObjectivePhase::NextSeal && validatedActiveQuest()<0;
+  // Midgame depth 5: every campaign phase past the opening keeps
+  // the entry, not only NextSeal. Past the last seal the journal
+  // fell back to counts and "No quests discovered yet" while the
+  // guide named the rematch, the ritual, the charge, and the gate.
+  return phase!=ObjectivePhase::None && validatedActiveQuest()<0;
  }
  std::string recoveryObjectiveShort() const {
   if(!recoveryObjectiveActive()) return "";
@@ -4771,10 +4775,25 @@ struct Session {
   // statistic counts at the first played tick after the bind (see
   // the playTicks producer in step).
   if(!canBindSlot(profileStore,slotBindings,slot,id)) return false;
+  // Profile depth 4: refuse before any side effect when the resulting
+  // bindings would still be invalid (a corrupt duplicate elsewhere),
+  // so a refused bind never flushes or half-binds. Rebinding one slot
+  // of a duplicate pair repairs it and stays allowed.
+  SlotBindings candidate=slotBindings; candidate.slot[static_cast<std::size_t>(slot)]=id;
+  if(!validSlotBindings(profileStore,candidate)) return false;
   flushSlotsToProfiles();
   if(!bindSlot(profileStore,slotBindings,slot,id)) return false;
   profileSessionCounted[static_cast<std::size_t>(slot)]=false;
-  legacyWritesSuppressed=true; if(hostProfileId==kInvalidProfileId) { hostSlot=slot; hostProfileId=id; campaign.hostId=id; } return deriveSlotsFromProfiles();
+  legacyWritesSuppressed=true;
+  if(hostProfileId==kInvalidProfileId) { hostSlot=slot; hostProfileId=id; campaign.hostId=id; }
+  else {
+   // Binding over the host's slot displaces the host profile: host
+   // confirmation must follow a bound slot, never the stale id.
+   bool hostStillBound=false;
+   for(int i=0;i<12;i++) if(slotBindings.slot[static_cast<std::size_t>(i)]==hostProfileId) hostStillBound=true;
+   if(!hostStillBound) revalidateHost();
+  }
+  return deriveSlotsFromProfiles();
  }
  void unbindSlotProfile(int slot) {
   // Profile depth 3: unbinding a slot that holds no binding is a
@@ -4802,10 +4821,20 @@ struct Session {
  }
  // May this slot's confirm resolve an irreversible decision? Always
  // yes when ungoverned (legacy rule); only the host slot when governed.
- bool hostConfirms(int slot) const { return !profileGoverned() || slot==hostSlot; }
+ // Profile depth 4: the effective host slot derives from the bindings
+ // themselves, so a corrupt hostSlot (out of range, or naming an
+ // unbound slot) can neither lock every slot out of host confirmation
+ // nor hand it to a slot with no profile. Valid state is unchanged:
+ // revalidateHost keeps hostSlot on the host binding.
+ int effectiveHostSlot() const {
+  if(hostProfileId!=kInvalidProfileId) for(int i=0;i<12;i++) if(slotBindings.slot[static_cast<std::size_t>(i)]==hostProfileId) return i;
+  for(int i=0;i<12;i++) if(slotBindings.slot[static_cast<std::size_t>(i)]!=kInvalidProfileId) return i;
+  return 0;
+ }
+ bool hostConfirms(int slot) const { return !profileGoverned() || slot==effectiveHostSlot(); }
  // The hostSlot argument for storyStep: the host slot when governed,
  // -1 (legacy any-player rule) when ungoverned.
- int storyHostSlot() const { return profileGoverned()?hostSlot:-1; }
+ int storyHostSlot() const { return profileGoverned()?effectiveHostSlot():-1; }
  void setViewAspect(float aspect) { viewAspect=std::isfinite(aspect) && aspect>0.f?aspect:0.f; }
  // Party camera accommodation (Phase F): fit every present player in
  // the fixed oblique view by moving the camera's gameplay base (pan
@@ -4851,9 +4880,13 @@ struct Session {
  bool profileCreate(int templateIndex,const std::string& displayName,ProfileId& assignedId) { return storeCreateProfile(profileStore,templateIndex,displayName,assignedId); }
  bool profileRename(ProfileId id,const std::string& newName) { return renameProfile(profileStore.roster,id,newName); }
  bool profileDelete(ProfileId id,bool confirmed) {
+  // Profile depth 4: validate before any side effect. A refused
+  // delete (unconfirmed, invalid or unknown id, corrupt roster) must
+  // not flush unflushed slot earnings into profiles.
+  if(!confirmed || id==kInvalidProfileId || !validRoster(profileStore.roster) || !findProfile(profileStore.roster,id)) return false;
   int boundSlot=-1;
   for(int i=0;i<12;i++) if(slotBindings.slot[static_cast<std::size_t>(i)]==id) boundSlot=i;
-  if(confirmed) flushSlotsToProfiles();
+  flushSlotsToProfiles();
   if(!removeProfile(profileStore.roster,id,confirmed)) return false;
   dropInvalidBindings(profileStore,slotBindings); revalidateHost();
   // Profile depth 2: the deleted character does not keep playing
@@ -4868,7 +4901,7 @@ struct Session {
  std::string profileListText() const {
   std::string out;
   for(int i=0;i<kCharacterTemplateCount;i++) { const auto& t=kCharacterTemplates[static_cast<std::size_t>(i)]; out+='T'; out+='\t'; out+=std::to_string(i); out+='\t'; out+=t.name; out+='\t'; out+=t.blurb; out+='\n'; }
-  for(const auto& p:profileStore.roster.profiles) { if(!validProfile(p)) continue; out+='P'; out+='\t'; out+=std::to_string(p.id); out+='\t'; out+=hexEncodeName(p.displayName); out+='\t'; out+=std::to_string(p.level.level); out+='\n'; } // profile depth 3: the lobby never offers a corrupt profile
+  for(std::size_t pi=0;pi<profileStore.roster.profiles.size();pi++) { const auto& p=profileStore.roster.profiles[pi]; if(!validProfile(p)) continue; if(p.id>=profileStore.roster.nextId) continue; bool dup=false; for(std::size_t pj=0;pj<pi;pj++) if(profileStore.roster.profiles[pj].id==p.id) dup=true; if(dup) continue; out+='P'; out+='\t'; out+=std::to_string(p.id); out+='\t'; out+=hexEncodeName(p.displayName); out+='\t'; out+=std::to_string(p.level.level); out+='\n'; } // profile depth 3: the lobby never offers a corrupt profile
   return out;
  }
  bool deriveSlotsFromProfiles() { dropInvalidBindings(profileStore,slotBindings); if(!profileGoverned()) return false; if(!deriveSlotProgression(profileStore,slotBindings,levels,loadouts,mastery)) return false; applyBuilds(); return true; }
@@ -4902,9 +4935,15 @@ struct Session {
   if(slot<0 || slot>=12) return;
   const ProfileId id=slotBindings.slot[static_cast<std::size_t>(slot)];
   if(id==kInvalidProfileId) return;
+  if(kind!=CreditKind::Revive && kind!=CreditKind::Support && kind!=CreditKind::Guard) return;
   const CharacterProfile* p=findProfile(profileStore.roster,id);
   if(!p) return;
-  const int counter=kind==CreditKind::Revive?p->statistics.revives:kind==CreditKind::Support?p->statistics.supports:p->statistics.guards;
+  // Profile depth 4: clamp a corrupt counter before the ordinal +1
+  // (INT_MAX overflowed), and skip a saturated counter entirely: the
+  // act grant's only effect is that counter, already at its cap.
+  const int rawCounter=kind==CreditKind::Revive?p->statistics.revives:kind==CreditKind::Support?p->statistics.supports:p->statistics.guards;
+  if(rawCounter>100000) return; // corrupt past cap; exactly-at-cap still grants/records as before
+  const int counter=rawCounter<0?0:rawCounter;
   grantCredit(slot,kind,-1,actCreditEventId(campaign.campaignId,id,kind,counter+1),false);
  }
  // One victory grant per present bound slot: kind Damage (a
@@ -4942,9 +4981,13 @@ struct Session {
    // step and re-sync the baseline DOWN to the current value, so
    // post-reset acts grant normally instead of being swallowed by
    // the stale high-water mark.
-   const int revDelta=arena.reviveCompletions[idx]>=lastRev[idx]?arena.reviveCompletions[idx]-lastRev[idx]:0;
-   const int cureDelta=arena.cureCompletions[idx]>=lastCure[idx]?arena.cureCompletions[idx]-lastCure[idx]:0;
-   const int guardDelta=arena.guardBlocks[idx]>=lastGuard[idx]?arena.guardBlocks[idx]-lastGuard[idx]:0;
+   // Profile depth 4: deltas in 64-bit, clamped to the counter cap,
+   // so a corrupt baseline or arena counter can neither overflow the
+   // subtraction nor loop billions of grants.
+   auto delta=[](int current,int last){ const long long d=static_cast<long long>(current)-static_cast<long long>(last); return d<=0?0:(d>100000?100000:static_cast<int>(d)); };
+   const int revDelta=delta(arena.reviveCompletions[idx],lastRev[idx]);
+   const int cureDelta=delta(arena.cureCompletions[idx],lastCure[idx]);
+   const int guardDelta=delta(arena.guardBlocks[idx],lastGuard[idx]);
    lastRev[idx]=arena.reviveCompletions[idx];
    lastCure[idx]=arena.cureCompletions[idx];
    lastGuard[idx]=arena.guardBlocks[idx];
@@ -5778,7 +5821,7 @@ struct Session {
    suite.fightRow=suiteTimeRowFor(kind,id); // S3: the persisted-times row; 14 is the Opening row
    suite.fightTier=suite.tier;
    suite.fightPartySize=std::max(1,countPresence(presence));
-   suite.openingAttempts++;
+   suite.openingAttempts=std::min(100000,suite.openingAttempts+1); // soak depth 4: attempt counters saturate
    return true;
   }
   installSuitePreset(suite.tier);
@@ -5789,7 +5832,7 @@ struct Session {
   suite.fightRow=suiteTimeRowFor(kind,id); // S3: the persisted-times row
   suite.fightTier=suite.tier;
   suite.fightPartySize=std::max(1,countPresence(presence));
-  suite.attempts[static_cast<std::size_t>(id)]++;
+  suite.attempts[static_cast<std::size_t>(id)]=std::min(100000,suite.attempts[static_cast<std::size_t>(id)]+1); // soak depth 4
   return true;
  }
  // Restart the live suite fight (the restartSuiteFight JNI, from
@@ -5808,7 +5851,7 @@ struct Session {
    suite.fightRow=suiteTimeRowFor(suite.fightKind,suite.fightBoss); // S3: restart re-fights the same row; re-derived so restart never depends on launch state
    suite.fightTier=suite.tier;
    suite.fightPartySize=std::max(1,countPresence(presence));
-   suite.openingAttempts++;
+   suite.openingAttempts=std::min(100000,suite.openingAttempts+1); // soak depth 4: attempt counters saturate
    return true;
   }
   if(!regional.has_value()) return false;
@@ -5821,7 +5864,7 @@ struct Session {
   suite.fightRow=suiteTimeRowFor(suite.fightKind,suite.fightBoss); // S3: restart re-fights the same row; re-derived so restart never depends on launch state
   suite.fightTier=suite.tier;
   suite.fightPartySize=std::max(1,countPresence(presence));
-  suite.attempts[static_cast<std::size_t>(id)]++;
+  suite.attempts[static_cast<std::size_t>(id)]=std::min(100000,suite.attempts[static_cast<std::size_t>(id)]+1); // soak depth 4
   return true;
  }
  // Abandon the live suite fight back to the select screen (the
@@ -6540,6 +6583,11 @@ struct Session {
    if((presence&(1u<<i))==0 || companions.isCompanion(static_cast<int>(i))) continue;
    const ProfileId id=slotBindings.slot[static_cast<std::size_t>(i)];
    if(id==kInvalidProfileId) continue;
+   // Profile depth 4: a corrupt duplicate binding accrues once, from
+   // the first slot, never double sessions/playTicks per tick.
+   bool duplicate=false;
+   for(unsigned j=0;j<i;j++) if(slotBindings.slot[static_cast<std::size_t>(j)]==id) duplicate=true;
+   if(duplicate) continue;
    if(CharacterProfile* p=findProfile(profileStore.roster,id); p) {
     // Profile depth 3: clamp corrupt counters back into range so
     // the tick never leaves an unloadable profile behind.
