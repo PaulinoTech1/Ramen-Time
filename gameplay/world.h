@@ -1549,10 +1549,10 @@ inline std::string worldText(const DistrictWorld& w,unsigned presence,bool canal
   // The "via" street clause stays: the street links are published in
   // the schematic sentence above and name no destination.
   const auto gateDestName=[&w](AreaId dest) -> const char* { return (w.visited&(1u<<static_cast<unsigned>(dest)))!=0?kAreas[static_cast<std::size_t>(dest)].name:"???"; };
-  if(def.west!=AreaId::Count) text+=std::string("West gate (left, cyan): ")+gateDestName(def.west)+".\n";
-  if(def.east!=AreaId::Count) text+=std::string("East gate (right, cyan): ")+gateDestName(def.east)+".\n";
-  if(def.south!=AreaId::Count) text+=std::string("South gate (bottom, amber): ")+gateDestName(def.south)+" via "+def.southStreet+".\n";
-  if(def.north!=AreaId::Count) text+=std::string("North gate (top, amber): ")+gateDestName(def.north)+" via "+def.northStreet+".\n";
+  if(def.west!=AreaId::Count) { text+="West gate (left, cyan): "; text+=gateDestName(def.west); text+=".\n"; }
+  if(def.east!=AreaId::Count) { text+="East gate (right, cyan): "; text+=gateDestName(def.east); text+=".\n"; }
+  if(def.south!=AreaId::Count) { text+="South gate (bottom, amber): "; text+=gateDestName(def.south); text+=" via "; text+=def.southStreet; text+=".\n"; }
+  if(def.north!=AreaId::Count) { text+="North gate (top, amber): "; text+=gateDestName(def.north); text+=" via "; text+=def.northStreet; text+=".\n"; }
   if(w.area==AreaId::Market) { text+=areaArrivalLine(w.area,missRamenEnterable,bossDiscovered); text+="\n"; }
   if(w.area==AreaId::Market) {
    if(goldenDefeated) text+="The Golden Chicken is beaten, but it returns for a rematch. Step inside the Kuru Kuru Ramen Counter and press Confirm twice to order The Four-Ajitama Bowl again.\n";

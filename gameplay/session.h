@@ -1413,8 +1413,13 @@ struct Session {
    return line;
   }
   if(here && seal.hasVenue) return "First, return to the Market and visit the ramen counter. Then walk to the "+seal.venue+", step inside its ramen shop, and press Confirm twice to order.";
-  const std::string place=seal.districtIsAreaName?seal.district:seal.district+", "+seal.areaPhrase;
-  return "First, return to the Market and visit the ramen counter. Then go to "+place+".";
+  std::string line;
+  line.reserve(80+seal.district.size()+seal.areaPhrase.size());
+  line="First, return to the Market and visit the ramen counter. Then go to ";
+  line+=seal.district;
+  if(!seal.districtIsAreaName) { line+=", "; line+=seal.areaPhrase; }
+  line+='.';
+  return line;
  }
  // Batch E (R3), generalized by the teach batch (H-FH-2, M7(c)): the
  // counter-visit next-step lines for the arc quests 0-3, one line per
@@ -1669,34 +1674,48 @@ struct Session {
  // relative to the couple slot. Chat speakers, the Stuggle Brother,
  // and the Broth Walker are not drawn and contribute nothing.
  // Transient: rebuilt every exploring tick, never saved.
- std::vector<SeparationFigure> separationFigures() const {
-  std::vector<SeparationFigure> figures;
+ // Stack form for the per-tick path: fills `figures`, returns the
+ // count. At most kSeparationSlots figures exist by construction
+ // (9 roster + 4 Southbridge + 38 walk-up + 2 Market + 4 pedestrians
+ // = 57 slots), so the fixed array can never overflow; the bound
+ // check is belt-and-braces, dropping extras the solver would skip
+ // as duplicate/out-of-range slots anyway.
+ int separationFiguresInto(std::array<SeparationFigure,kSeparationSlots>& figures) const {
+  int count=0;
+  auto push=[&](SeparationFigure f) { if(count<kSeparationSlots) figures[static_cast<std::size_t>(count++)]=f; };
   for(int i=0;i<kNpcCount;i++) {
    const auto id=static_cast<NpcId>(i);
    if(!npcs.present(id)) continue;
    const auto& def=npcDef(id);
-   figures.push_back(SeparationFigure{kSeparationRosterBase+i,def.x,def.z,true});
+   push(SeparationFigure{kSeparationRosterBase+i,def.x,def.z,true});
   }
   for(int i=0;i<kSouthbridgeNpcCount;i++) {
    const auto id=static_cast<SouthbridgeNpcId>(i);
    if(!southbridgeNpcs.present(id)) continue;
    const auto& def=southbridgeNpcDef(id);
-   figures.push_back(SeparationFigure{kSeparationSouthbridgeBase+i,def.x,def.z,true});
+   push(SeparationFigure{kSeparationSouthbridgeBase+i,def.x,def.z,true});
   }
   for(int s=0;s<kWalkupSpeakerCount;s++) {
    const auto& spot=kWalkupSpots[static_cast<std::size_t>(s)];
    if(spot.area!=world.area) continue;
-   figures.push_back(SeparationFigure{kSeparationWalkupBase+s,spot.x,spot.z,true});
+   push(SeparationFigure{kSeparationWalkupBase+s,spot.x,spot.z,true});
   }
   if(world.area==AreaId::Market) {
-   figures.push_back(SeparationFigure{kSeparationMarketRegular,kMarketRegularX,kMarketRegularZ,true});
-   figures.push_back(SeparationFigure{kSeparationMarketCook,kMarketCookX,kMarketCookZ,true});
+   push(SeparationFigure{kSeparationMarketRegular,kMarketRegularX,kMarketRegularZ,true});
+   push(SeparationFigure{kSeparationMarketCook,kMarketCookX,kMarketCookZ,true});
   }
   for(int i=0;i<pedestrians.count;i++) {
    const auto& p=pedestrians.pedestrians[static_cast<std::size_t>(i)];
-   figures.push_back(SeparationFigure{kSeparationPedestrianBase+i,p.x,p.z,false});
+   push(SeparationFigure{kSeparationPedestrianBase+i,p.x,p.z,false});
   }
-  return figures;
+  return count;
+ }
+ // Vector form kept for tests; the per-tick refresh uses the stack
+ // form above so exploration ticks allocate nothing.
+ std::vector<SeparationFigure> separationFigures() const {
+  std::array<SeparationFigure,kSeparationSlots> stack{};
+  const int count=separationFiguresInto(stack);
+  return std::vector<SeparationFigure>(stack.begin(),stack.begin()+count);
  }
  // Whether a figure may DRAW at (x, z): outside every trigger ring,
  // gate plate, and the Market counter zone, and inside the district
@@ -1721,7 +1740,9 @@ struct Session {
   return true;
  }
  void refreshNpcSeparation() {
-  npcSeparation=solveNpcSeparation(separationFigures(),[this](float x,float z) { return separationClear(x,z); });
+  std::array<SeparationFigure,kSeparationSlots> figures{};
+  const int count=separationFiguresInto(figures);
+  npcSeparation=solveNpcSeparation(figures.data(),static_cast<std::size_t>(count),[this](float x,float z) { return separationClear(x,z); });
  }
  SeparationOffset npcSeparationOffset(int slot) const {
   if(slot<0 || slot>=kSeparationSlots) return SeparationOffset{};
@@ -2086,31 +2107,36 @@ struct Session {
  // chat wins there during her hours and the NPC prompt would lie).
  std::string npcPromptLines(unsigned presence) const {
   std::string out;
+  std::array<std::string,kSouthbridgeNpcCount+kNpcCount> awayLines;
   for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) {
    if(talkPromptSuppressedBySelection(i)) continue;
    if(chatWinsForPlayer(i)) continue;
-   std::string name;
+   const char* name=nullptr;
+   const char* title=nullptr;
    if(world.area==AreaId::SouthbridgeStreet) {
     const auto nearSb=southbridgeNpcs.nearestNpc(world.walkers[i].x,world.walkers[i].z);
     if(nearSb!=SouthbridgeNpcId::Count && !world.nearGate(i)) name=southbridgeNpcDef(nearSb).name;
    }
-   if(name.empty()) {
+   if(name==nullptr) {
     const auto near=npcs.nearestNpc(world.walkers[i].x,world.walkers[i].z);
-    if(near!=NpcId::Count && !world.nearGate(i)) { const auto& def=npcDef(near); name=def.name; if(def.title!=nullptr && *def.title) { name+=" ("; name+=def.title; name+=")"; } }
+    if(near!=NpcId::Count && !world.nearGate(i)) { const auto& def=npcDef(near); name=def.name; title=def.title; }
    }
-   if(name.empty() && !world.nearGate(i)) {
+   if(name==nullptr && !world.nearGate(i)) {
     // NPC schedules depth: standing at a windowed NPC's spot outside
     // their hours reads the away line with the return hour instead of
     // silence. Nearest absent spot within the talk radius wins; no
     // Confirm is offered for someone who is not here.
-    std::string away; float bestD=4.f;
+    int awayId=-1;
+    const char* awayName=nullptr;
+    int awayStart=0,awayEnd=0;
+    float bestD=4.f;
     if(world.area==AreaId::SouthbridgeStreet) {
      for(int k=0;k<kSouthbridgeNpcCount;k++) {
       const auto id=static_cast<SouthbridgeNpcId>(k);
       if(southbridgeNpcs.present(id)) continue;
       const auto& def=southbridgeNpcDef(id);
       const float dx=world.walkers[i].x-def.x,dz=world.walkers[i].z-def.z,d=dx*dx+dz*dz;
-      if(d<=bestD) { bestD=d; away=scheduleAwayText(def.name,def.startHour,def.endHour,clock.hour()); }
+      if(d<=bestD) { bestD=d; awayId=k; awayName=def.name; awayStart=def.startHour; awayEnd=def.endHour; }
      }
     }
     for(int k=0;k<kNpcCount;k++) {
@@ -2119,18 +2145,29 @@ struct Session {
      const auto& def=npcDef(id);
      if(def.area!=world.area) continue;
      const float dx=world.walkers[i].x-def.x,dz=world.walkers[i].z-def.z,d=dx*dx+dz*dz;
-     if(d<=bestD) { bestD=d; away=scheduleAwayText(def.name,def.startHour,def.endHour,clock.hour()); }
+     if(d<=bestD) { bestD=d; awayId=kSouthbridgeNpcCount+k; awayName=def.name; awayStart=def.startHour; awayEnd=def.endHour; }
     }
-    if(!away.empty()) {
-     if(!out.empty()) out+="\n";
-     out+=playerLabel(i)+": "+away;
-     continue;
+    if(awayId>=0) {
+     auto& away=awayLines[static_cast<std::size_t>(awayId)];
+     if(away.empty()) away=scheduleAwayText(awayName,awayStart,awayEnd,clock.hour());
+     if(!away.empty()) {
+      if(out.empty()) out.reserve(64*std::popcount(presence&4095u));
+      else out+='\n';
+      out+=playerLabel(i);
+      out+=": ";
+      out+=away;
+     }
     }
     continue;
    }
-   if(name.empty()) continue;
-   if(!out.empty()) out+="\n";
-   out+=playerLabel(i)+": Press Confirm to talk to "+name+".";
+   if(name==nullptr) continue;
+   if(out.empty()) out.reserve(64*std::popcount(presence&4095u));
+   else out+='\n';
+   out+=playerLabel(i);
+   out+=": Press Confirm to talk to ";
+   out+=name;
+   if(title!=nullptr && *title) { out+=" ("; out+=title; out+=')'; }
+   out+='.';
   }
   // Batch F (R5): the story signal rides the prompt block when a
   // prompt line was emitted, so the indicator appears exactly when
@@ -2502,7 +2539,7 @@ struct Session {
   // moment a walker enters a trigger and clears the moment they leave,
   // because the guide is re-derived live from walker positions.
   std::string head;
-  head.reserve(1024); // perf depth 2: guide head growth reallocations
+  head.reserve(1024+(completeGameMode?0:guide.size()));
   // A8: the wipe-retry line reads first, ahead of the objective:
   // it is the standing offer for the wiped boss, and the wiped
   // boss's own challenge prompt is suppressed below while the
@@ -2521,8 +2558,9 @@ struct Session {
    std::size_t at=0;
    while(true) {
     const auto dot=goal.find(". ",at);
-    if(dot==std::string::npos) { head+=goal.substr(at); break; }
-    head+=goal.substr(at,dot-at+1)+"\n";
+    if(dot==std::string::npos) { head.append(goal,at,std::string::npos); break; }
+    head.append(goal,at,dot-at+1);
+    head+='\n';
     at=dot+2;
    }
   }
@@ -2696,7 +2734,11 @@ struct Session {
    const std::string areaHeader=(nl==std::string::npos)?guide:guide.substr(0,nl);
    return dedupeRepeatedLine(areaHeader+"\n"+head,counterSignalLine());
   }
-  return dedupeRepeatedLine(head+"\n"+guide,counterSignalLine());
+  head+='\n';
+  head+=guide;
+  const auto signal=counterSignalLine();
+  if(signal.empty()) return head;
+  return dedupeRepeatedLine(head,signal);
  }
  // Day 3 G5: the arrival banner. Rides the existing transient-text path
  // (ambientText, 240 ticks = 4 s): the worldText JNI shows it while its
