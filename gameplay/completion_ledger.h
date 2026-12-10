@@ -27,11 +27,20 @@ struct WorcesterLedger {
  int plaquesFound{}, plaquesTotal{kHistoricalEasterEggCount + kWave3LandmarkCount};
  int wooBoxesFound{}, wooBoxesTotal{kWooBoxCount};
 
+ // Corrupt fields clamp per category (0..total) before summing, so
+ // no sum or product can overflow; valid ledgers are unchanged.
  int earnedPoints() const {
-  return seals + pigs + endgameBosses + districts + questsDone + soysOwned + brothsCooked + shopsTasted + plaquesFound + wooBoxesFound;
+  const auto part = [](int v, int total) { return std::clamp(v, 0, std::max(0, total)); };
+  return part(seals, sealsTotal) + part(pigs, pigsTotal) + part(endgameBosses, endgameTotal) +
+         part(districts, districtsTotal) + part(questsDone, questsTotal) + part(soysOwned, soysTotal) +
+         part(brothsCooked, brothsTotal) + part(shopsTasted, shopsTotal) +
+         part(plaquesFound, plaquesTotal) + part(wooBoxesFound, wooBoxesTotal);
  }
  int totalPoints() const {
-  return sealsTotal + pigsTotal + endgameTotal + districtsTotal + questsTotal + soysTotal + brothsTotal + shopsTotal + plaquesTotal + wooBoxesTotal;
+  const auto total = [](int v) { return std::max(0, v); };
+  return total(sealsTotal) + total(pigsTotal) + total(endgameTotal) + total(districtsTotal) +
+         total(questsTotal) + total(soysTotal) + total(brothsTotal) + total(shopsTotal) +
+         total(plaquesTotal) + total(wooBoxesTotal);
  }
  int completionPercent() const {
   const int tot = totalPoints();
