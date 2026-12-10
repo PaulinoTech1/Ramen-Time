@@ -400,6 +400,11 @@ struct Session {
  std::array<int,kDistrictShopCount> shopCooldownTicks{};
  // Transient presence mirror for display-only text renderers (never saved).
  unsigned lastPresenceMask{1u};
+ // Co-op depth 2: human slots that have taken part in the live regional
+ // fight (present at construction or joined since). Victory XP/tickets
+ // bank to participants, so leaving before the killing blow is not a
+ // silent reward loss. Transient, never saved.
+ unsigned regionalParticipantMask{};
  // Co-op party flow (2026-12-09): previous tick's human presence, for
  // join/leave detection. Seeded on the first step so the starting party
  // is never announced as joining. Transient, never saved.
@@ -3069,6 +3074,7 @@ struct Session {
   regional->applySoy(soy);
   for(unsigned i=0;i<12;i++) if((effPresence&(1u<<i))!=0) { auto& p=regional->arena().players[i]; p.x=-1.5f+static_cast<float>(i%4); p.z=3.f-1.5f*static_cast<float>(i/4); }
   companions.resetForFight(regional->bossMaxHealth());
+  regionalParticipantMask=presence&4095u;
   return true;
  }
  // Start a regional boss fight from its world trigger. The party spawns
@@ -3224,10 +3230,11 @@ struct Session {
   // slots do not change: the bowl's slots/capacity and the technique
   // level slots still gate what is equipped (computeBuild is the
   // authority). The bits persist in RTLOADOUT and RTPROGRESS.
-  for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) grantAllItems(loadouts[i]);
-  progress.grantAllSoy(presence);
-  awardVictoryXp(presence,repeat,BossId::SusanoChicken,false);
-  grantVictoryCredit(BossId::SusanoChicken,r.victoryCount,presence,false);
+  const unsigned rewardMask=presence|regionalParticipantMask;
+  for(unsigned i=0;i<12;i++) if((rewardMask&(1u<<i))!=0) grantAllItems(loadouts[i]);
+  progress.grantAllSoy(rewardMask);
+  awardVictoryXp(rewardMask,repeat,BossId::SusanoChicken,false);
+  grantVictoryCredit(BossId::SusanoChicken,r.victoryCount,rewardMask,false);
  }
  // Record the best Susano stage reached (a wipe or a victory): the
  // Susano gate fields and the per-boss record both keep the max.
@@ -3279,9 +3286,9 @@ struct Session {
   // preparation is a topping, not a combat stat.
   const bool chashuNew=id==BossId::ChashuEmperor && ingredientIndex("emperor_chashu")>=0 && !(loadouts[0].ownedIngredients&(1u<<static_cast<unsigned>(ingredientIndex("emperor_chashu"))));
   if(id==BossId::ChashuEmperor) for(auto& l:loadouts) grantIngredient(l,"emperor_chashu");
-  awardVictoryXp(presence,repeat,id,false);
+  awardVictoryXp(presence|regionalParticipantMask,repeat,id,false);
   if(chashuNew) { lastVictoryXpText+="\nUnlocked: Emperor Chashu for the Bowl Builder."; if(!ambientText.empty()) ambientText+="\nUnlocked: Emperor Chashu for the Bowl Builder."; }
-  grantVictoryCredit(id,r.victoryCount,presence,id==BossId::GoldenChicken);
+  grantVictoryCredit(id,r.victoryCount,presence|regionalParticipantMask,id==BossId::GoldenChicken);
  }
  // Record an opening / hungry-rematch victory against the Golden Chicken.
  // The opening fight IS the Golden Chicken, so its wins count toward the
@@ -3430,7 +3437,7 @@ struct Session {
     auto& best=openWorldBestTicks[static_cast<std::size_t>(wonId)];
     if(best==0 || fightTicks<best) best=fightTicks;
    }
-   claimDaily508BountyIfMatched(wonId,presence);
+   claimDaily508BountyIfMatched(wonId,presence|regionalParticipantMask);
    // The secret-gate condition (Susano M10+): the Domain defeated the
    // final Golden Chicken. domainActive is only set when the party spent
    // its daily charge in this fight, so a Domain victory is exactly a
@@ -3449,9 +3456,9 @@ struct Session {
     const bool wasDefeated=wonId!=BossId::Count && bossProgress.bosses[static_cast<std::size_t>(wonId)].defeated;
     recordRegionalVictory(wonId,presence);
     if(completeGameMode) {
-     awardPartyTickets(meal,presence,wasDefeated?(bossModifier!=BossModifier::Standard?4:2):6);
+     awardPartyTickets(meal,presence|regionalParticipantMask,wasDefeated?(bossModifier!=BossModifier::Standard?4:2):6);
      if(wasDefeated && bossModifier!=BossModifier::Standard && progressionV2Enabled) {
-      awardXp(presence,bossVictoryXp(wonId,kaedama.tier,false)/4,true);
+      awardXp(presence|regionalParticipantMask,bossVictoryXp(wonId,kaedama.tier,false)/4,true);
      }
     }
     if(domainWon) recordDomainOnFinalGolden(domain);
@@ -3463,6 +3470,8 @@ struct Session {
     }
     if(!lastVictoryXpText.empty()) full+="\n"+lastVictoryXpText;
     if(!pendingBountyNote.empty()) { full+="\n"+pendingBountyNote; pendingBountyNote.clear(); }
+    { const unsigned banked=regionalParticipantMask&~presence&4095u;
+      for(unsigned i=0;i<12;i++) if((banked&(1u<<i))!=0) full+="\n"+playerLabel(i)+" left before the win; victory rewards banked to their slot."; }
     { const std::string crew=crewMomentText(CrewMoment::Victory,companions.mask,sealCount(bossProgress)); if(!crew.empty()) full+="\n"+crew; }
     ambientText=full;
     ambientTextTicks=320;
@@ -5559,8 +5568,29 @@ struct Session {
   presenceSeeded=true;
   {
    const bool inLiveFight=regional.has_value() || bossFightActive();
+   if(regional.has_value()) regionalParticipantMask|=presence;
    const unsigned prevMask=companions.mask;
    companions.syncSlots(presence,inLiveFight);
+   // Co-op depth 2: a human joining into a companion's slot mid-fight
+   // displaced the companion but inherited its body: downed, poisoned,
+   // stunned, mid-charge. The joiner starts fresh instead (full build
+   // health, brief revive protection, clean status), at the slot's
+   // current position so the party picture does not jump.
+   if(inLiveFight) {
+    const unsigned displaced=prevMask&presence&~companions.mask;
+    if(displaced!=0u) {
+     Arena& fightArena=regional.has_value()?regional->arena():arena;
+     for(unsigned i=0;i<12;i++) if((displaced&(1u<<i))!=0) {
+      auto& pl=fightArena.players[i];
+      const float px=pl.x,pz=pl.z;
+      pl=Player{};
+      pl.x=px; pl.z=pz; pl.present=true; pl.connected=in[i].connected;
+      pl.health=fightArena.build[i].maxHealth>0?fightArena.build[i].maxHealth:100;
+      pl.lockPrevHealth=pl.health;
+      pl.reviveProtectionTicks=60;
+     }
+    }
+   }
    if(joined!=0u || left!=0u || companions.crewEnabled || companions.mask!=prevMask) {
     if(regional.has_value()) {
      regional->arena().companionMask=companions.mask;
@@ -5733,7 +5763,7 @@ struct Session {
   // follow defers to a return blend or shake inside followExploration.
   // Reduced motion wins: the follow is gated off here, and update()
   // above already pinned the fixed gameplay frame.
-  if(world.exploring && !regional.has_value() && !cinematicActive() && arena.boss.state!=ramen::BossState::Transition && !reducedMotion) camera.followExploration(world,presence); // a regional fight draws arena coordinates: the exploration pan (the trigger spot) warped every Common arena (Boss playtest 2026-12-08)
+  if(world.exploring && !regional.has_value() && !cinematicActive() && arena.boss.state!=ramen::BossState::Transition && !reducedMotion) camera.followExploration(world,[&]{ unsigned m=0; for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0 && in[i].connected) m|=1u<<i; return m!=0u?m:presence; }()); // a disconnected walker's stale position must not pull the party camera; a regional fight draws arena coordinates: the exploration pan (the trigger spot) warped every Common arena (Boss playtest 2026-12-08)
   weather.step(); // One active fixed tick; opening/dialogue included, Android pause excluded.
   clock.step(); // The world clock advances with gameplay (1 in-game minute per 60 ticks).
   syncDomainDay(domain,clock); // The Domain day follows the WorldClock (Susano M8): a new day restores the charge when unlocked.
