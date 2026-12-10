@@ -16,7 +16,8 @@ final class GameHudView extends LinearLayout {
  void counterControls(boolean shown,String hint) { counterBar.setVisibility(shown?VISIBLE:GONE); if(!counterHint.getText().toString().equals(hint))counterHint.setText(hint); counterHint.setVisibility(shown?VISIBLE:GONE); }
  static final int MAP_PREVIOUS=5,MAP_NEXT=6,MAP_OBJECTIVE=7,MAP_CLOSE=8;
  static final int JOURNAL_PREVIOUS=9,JOURNAL_NEXT=10,JOURNAL_SELECT=11,JOURNAL_MAP=12,JOURNAL_BACK=13;
- private final LinearLayout navigationBar, journalBar;
+ static final int PAUSE_PREVIOUS=14,PAUSE_SELECT=15,PAUSE_NEXT=16,PAUSE_BACK=17;
+ private final LinearLayout navigationBar, journalBar, pauseBar;
  private final LinearLayout menuBar;
  private final TextView menuActor;
  private final Button menuBack;
@@ -35,6 +36,7 @@ final class GameHudView extends LinearLayout {
   button.setEnabled(enabled);
   button.setAlpha(enabled?1f:0.4f);
  }
+ void pauseControls(boolean shown) { pauseBar.setVisibility(shown?VISIBLE:GONE); }
  void menuControls(boolean shown,boolean back,String actor) { menuBar.setVisibility(shown?VISIBLE:GONE); if(!menuActor.getText().toString().equals(actor))menuActor.setText(actor); menuActor.setVisibility(shown?VISIBLE:GONE); menuBack.setVisibility(back?VISIBLE:GONE); }
  private final ProgressBar bossBar;
  private static final Pattern BOSS_HEALTH=Pattern.compile("(?:PHASE (I{1,3}) )?HP (\\d+)");
@@ -57,17 +59,56 @@ final class GameHudView extends LinearLayout {
  private final TextView damageLabel;
  private long damageUntil;
  void damage(int mask,boolean reducedMotion) {
-  if(reducedMotion) return; // Reduced motion suppresses the transient hit flash; the damage cue and health readouts still report the hit.
+  // Reduced motion does not suppress this label: it is static text naming who was hit, not motion, and removing it would remove the hit confirmation itself (fight readability pass 2).
   StringBuilder names=new StringBuilder(); for(int i=0;i<12;i++) if((mask&(1<<i))!=0) { if(names.length()>0) names.append(" / "); names.append("P").append(i+1); }
   damageLabel.setText(names+" hit!"); damageLabel.setVisibility(VISIBLE); damageUntil=android.os.SystemClock.uptimeMillis()+350;
   postDelayed(()->{ if(android.os.SystemClock.uptimeMillis()>=damageUntil) damageLabel.setVisibility(GONE); },360);
  }
  private int maximum=600;
  private float textScale=1;
- void setTextSize(float sp) { textScale=sp/16f; setText(source); }
+ private boolean highContrast;
+ private GradientDrawable panelDrawable;
+ // UI Scale reaches every text surface in the card (accessibility
+ // depth 3): title/body/boss/party rows size in setText, the bars,
+ // pause control, actor line, counter hint, and damage label size
+ // here. Before this only title/body/boss/party-with-stats scaled,
+ // so Large left the touch bars at 11sp.
+ void setTextSize(float sp) {
+  textScale=sp/16f;
+  pauseControl.setTextSize(HudText.scaledSp(11f,textScale));
+  menuActor.setTextSize(HudText.scaledSp(11f,textScale));
+  counterHint.setTextSize(HudText.scaledSp(13f,textScale));
+  damageLabel.setTextSize(HudText.scaledSp(14f,textScale));
+  scaleBar(menuBar,11f); scaleBar(navigationBar,11f); scaleBar(journalBar,11f); scaleBar(counterBar,12f);
+  setText(source);
+ }
+ private void scaleBar(LinearLayout bar,float baseSp) {
+  for(int i=0;i<bar.getChildCount();i++) {
+   View child=bar.getChildAt(i);
+   if(child instanceof TextView) ((TextView)child).setTextSize(HudText.scaledSp(baseSp,textScale));
+  }
+ }
+ // High contrast reaches the whole card (accessibility depth 3): it
+ // previously changed only the dialogue background. Idempotent, so
+ // the activity can apply it whenever the preference is read.
+ void setHighContrast(boolean value) {
+  if(highContrast==value && panelDrawable!=null) return;
+  highContrast=value;
+  if(panelDrawable!=null) panelDrawable.setColor(GlassTextStylePolicy.panelArgb(highContrast));
+  tintBar(menuBar); tintBar(navigationBar); tintBar(journalBar); tintBar(counterBar);
+  pauseControl.setBackgroundTintList(ColorStateList.valueOf(GlassTextStylePolicy.buttonArgb(highContrast)));
+  for(int i=0;i<party.getChildCount();i++) party.getChildAt(i).setBackgroundColor(GlassTextStylePolicy.rowArgb(highContrast));
+  setText(source);
+ }
+ private void tintBar(LinearLayout bar) {
+  for(int i=0;i<bar.getChildCount();i++) {
+   View child=bar.getChildAt(i);
+   if(child instanceof Button) ((Button)child).setBackgroundTintList(ColorStateList.valueOf(GlassTextStylePolicy.buttonArgb(highContrast)));
+  }
+ }
  GameHudView(Context context) {
   super(context); setOrientation(VERTICAL); setPadding(dp(14),dp(10),dp(14),dp(12));
-  GradientDrawable panel=new GradientDrawable(); panel.setColor(GlassTextStylePolicy.PANEL_ARGB); panel.setCornerRadius(dp(GlassTextStylePolicy.PANEL_CORNER_DP)); panel.setStroke(dp(GlassTextStylePolicy.PANEL_STROKE_DP),GlassTextStylePolicy.PANEL_STROKE_ARGB); setBackground(panel); setElevation(dp(GlassTextStylePolicy.PANEL_ELEVATION_DP));
+  GradientDrawable panel=new GradientDrawable(); panelDrawable=panel; panel.setColor(GlassTextStylePolicy.PANEL_ARGB); panel.setCornerRadius(dp(GlassTextStylePolicy.PANEL_CORNER_DP)); panel.setStroke(dp(GlassTextStylePolicy.PANEL_STROKE_DP),GlassTextStylePolicy.PANEL_STROKE_ARGB); setBackground(panel); setElevation(dp(GlassTextStylePolicy.PANEL_ELEVATION_DP));
   LinearLayout heading=new LinearLayout(context); heading.setGravity(android.view.Gravity.CENTER_VERTICAL); addView(heading);
   title=label(18,GlassTextStylePolicy.GOLD_ARGB); title.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL)); heading.addView(title,new LinearLayout.LayoutParams(0,-2,1));
   pauseControl=new Button(context); pauseControl.setAllCaps(false); pauseControl.setTextSize(11); pauseControl.setFocusable(false); pauseControl.setMinWidth(0); pauseControl.setMinimumWidth(0); glassButton(pauseControl); heading.addView(pauseControl,new LinearLayout.LayoutParams(dp(76),dp(48)));
@@ -93,8 +134,11 @@ final class GameHudView extends LinearLayout {
       new int[]{MAP_PREVIOUS,MAP_NEXT,MAP_OBJECTIVE,MAP_CLOSE});
   journalBar=buildNavigationBar(new String[]{"Up","Set / clear","Down","Show on map","Back"},
       new int[]{JOURNAL_PREVIOUS,JOURNAL_SELECT,JOURNAL_NEXT,JOURNAL_MAP,JOURNAL_BACK});
+  pauseBar=buildNavigationBar(new String[]{"Up","Select","Down","Back"},
+      new int[]{PAUSE_PREVIOUS,PAUSE_SELECT,PAUSE_NEXT,PAUSE_BACK});
   addView(navigationBar,1);
   addView(journalBar,2);
+  addView(pauseBar,3);
   setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
  }
  /** Remediation (51998551 partial Sheet 4): hidden HUD text is fully hidden, accessibility included. While the text toggle hides the panel, the whole HUD subtree leaves the accessibility tree so no hidden text node is published; showing the text restores normal accessibility importance. */
@@ -152,7 +196,7 @@ final class GameHudView extends LinearLayout {
   pauseControl.setText(raw.startsWith("Paused")?"Resume":"Pause");
   Matcher health=BOSS_HEALTH.matcher(raw.split("\n",2)[0]);
   boolean combat=health.find(); bossBar.setVisibility(combat?VISIBLE:GONE); bossStatus.setVisibility(combat?VISIBLE:GONE);
-  title.setTextSize((combat?14:18)*textScale); body.setTextSize((combat?13:14)*textScale); bossStatus.setTextSize((combat?10:11)*textScale);
+  title.setTextSize(HudText.scaledSp(combat?14f:18f,textScale)); body.setTextSize(HudText.scaledSp(combat?13f:14f,textScale)); bossStatus.setTextSize(HudText.scaledSp(combat?10f:11f,textScale));
   setPadding(dp(combat?10:14),dp(combat?5:10),dp(combat?10:14),dp(combat?6:12));
   LinearLayout.LayoutParams pauseSize=(LinearLayout.LayoutParams)pauseControl.getLayoutParams();
   // Feel Alive A35: the pause target is 48dp tall in both modes (it was
@@ -162,7 +206,7 @@ final class GameHudView extends LinearLayout {
   pauseControl.setMinHeight(0); pauseControl.setMinimumHeight(0); pauseControl.setPadding(dp(4),0,dp(4),0);
   LinearLayout.LayoutParams barSize=(LinearLayout.LayoutParams)bossBar.getLayoutParams();
   barSize.height=dp(combat?4:7); barSize.topMargin=dp(combat?2:5); barSize.bottomMargin=dp(combat?4:9); bossBar.setLayoutParams(barSize);
-  if(combat) { int hp=Integer.parseInt(health.group(2)); bossStatus.setText((health.group(1)==null?"Boss":("Phase "+health.group(1)))+"     "+hp+" / "+maximum); bossBar.setMax(maximum); bossBar.setProgress(hp); }
+  if(combat) { int hp=Integer.parseInt(health.group(2)); bossStatus.setText(FightHudPolicy.bossStatusText(health.group(1),hp,maximum)); bossBar.setMax(maximum); bossBar.setProgress(hp); }
   StringBuilder content=new StringBuilder();
   String[] lines=raw.split("\n");
   // Count-aware layout (Phase F, spec section 17): more than four
@@ -198,8 +242,8 @@ final class GameHudView extends LinearLayout {
     int color=hasStats && Integer.parseInt(stats.group(3))==0
         ?GlassTextStylePolicy.DOWN_ARGB:GlassTextStylePolicy.CREAM_ARGB;
     if(player.getCurrentTextColor()!=color) player.setTextColor(color);
-    if(hasStats) player.setTextSize((combat||crowded?11:12)*textScale);
-    else player.setTextSize(12);
+    player.setBackgroundColor(GlassTextStylePolicy.rowArgb(highContrast));
+    player.setTextSize(HudText.scaledSp(hasStats&&(combat||crowded)?11f:12f,textScale));
     String row=hasStats
         ?stats.group(1)+(combat||crowded?"   \u00b7   ":"\n")+stats.group(3)+" HP   \u00b7   "+stats.group(4)+" eggs"+render(stats.group(5))
         :render(line);
@@ -222,7 +266,7 @@ final class GameHudView extends LinearLayout {
   }
   Matcher selection=MENU_SELECTION.matcher(styled);
   while(selection.find()) {
-   styled.setSpan(new android.text.style.BackgroundColorSpan(GlassTextStylePolicy.SELECTION_ARGB),selection.start(),selection.end(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+   styled.setSpan(new android.text.style.BackgroundColorSpan(GlassTextStylePolicy.selectionArgb(highContrast)),selection.start(),selection.end(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
    styled.setSpan(new ForegroundColorSpan(GlassTextStylePolicy.SELECTION_TEXT_ARGB),selection.start(),selection.end(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
    styled.setSpan(new StyleSpan(Typeface.BOLD),selection.start(),selection.end(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
    styled.setSpan(new RelativeSizeSpan(1.3f),selection.start(),selection.end(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
@@ -233,7 +277,7 @@ final class GameHudView extends LinearLayout {
   // the cue, never hue alone.
   int[] recordedSpan=selectionStart>=0?new int[]{selectionStart,selectionEnd}:null;
   if(HudText.styleSelectionSpan(styled.toString(),recordedSpan)) {
-   styled.setSpan(new android.text.style.BackgroundColorSpan(GlassTextStylePolicy.SELECTION_ARGB),selectionStart,selectionEnd,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+   styled.setSpan(new android.text.style.BackgroundColorSpan(GlassTextStylePolicy.selectionArgb(highContrast)),selectionStart,selectionEnd,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
    styled.setSpan(new ForegroundColorSpan(GlassTextStylePolicy.SELECTION_TEXT_ARGB),selectionStart,selectionEnd,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
    styled.setSpan(new StyleSpan(Typeface.BOLD),selectionStart,selectionEnd,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
    styled.setSpan(new RelativeSizeSpan(1.3f),selectionStart,selectionEnd,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
