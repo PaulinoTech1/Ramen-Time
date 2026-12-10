@@ -519,7 +519,14 @@ struct Session {
  bool holdToMash{false};
  std::array<std::uint64_t,kBossCount> openWorldBestTicks{};
  std::string dailyChalkboardText() const {
-  return formatDailyChalkboard(clock.day,bossProgress,kaedama);
+  // Cookable means the cooking modal would offer today's broth: owned
+  // by some loadout, or the house Chintan lesson (cooking.h).
+  const auto spec=computeDailySpecial(clock.day,bossProgress);
+  const int idx=ingredientIndex(spec.brothId);
+  bool cookable=std::string(spec.brothId)=="chintan_broth";
+  if(!cookable && idx>=0) for(const auto& l:loadouts)
+   if((l.ownedIngredients&(1u<<static_cast<unsigned>(idx)))!=0) { cookable=true; break; }
+  return formatDailyChalkboard(clock.day,bossProgress,kaedama,cookable);
  }
  // The counter offer derives from campaign state each time it is read:
  // Kaedama appears only once Susano has fallen, so the secret cycle is
@@ -554,8 +561,14 @@ struct Session {
   if(res.satisfied) {
    customer.lastRegularDay=clock.day;
    customer.regularsServed=std::min(100000,customer.regularsServed+1);
-   awardXp(presence,res.xpAwarded,false);
+   // Result states the actual grant: effective XP under the Bonus XP
+   // buff (awardXp banks it from the nominal amount), tickets the cap
+   // actually let through.
+   const int nominalXp=res.xpAwarded;
+   res.xpAwarded=effectiveXpGrant(nominalXp,false);
+   awardXp(presence,nominalXp,false);
    res.ticketsAwarded=awardPartyTickets(meal,presence,res.ticketsAwarded);
+   res.line+=" (+"+std::to_string(res.xpAwarded)+" XP each, "+ticketGrantPhrase(res.ticketsAwarded)+")";
    progress.changed();
   }
   return res;
@@ -5812,12 +5825,12 @@ struct Session {
   // stated bonus once per day. Missed days never punish; the bonus
   // simply waits for the next serve. Gated with the chalkboard itself
   // (completeGameMode), like the cooking milestones above.
-  if(completeGameMode && kaedama.lastDailyBrothDay!=clock.day &&
+  if(completeGameMode && (presence&4095u)!=0u && kaedama.lastDailyBrothDay!=clock.day &&
      id==computeDailySpecial(clock.day,bossProgress).brothId) {
    kaedama.lastDailyBrothDay=clock.day;
    awardXp(presence,kDailyBrothBonusXp,false);
    progress.changed();
-   const std::string daily="Daily Broth Special served: +"+std::to_string(kDailyBrothBonusXp)+" XP each.";
+   const std::string daily="Daily Broth Special served: +"+std::to_string(effectiveXpGrant(kDailyBrothBonusXp,false))+" XP each.";
    cookMsg=cookMsg.empty()?daily:cookMsg+" "+daily;
   }
   if(!cookMsg.empty()) { ambientText=cookMsg; ambientTextTicks=bannerDwellTicks(ambientText,240); }
