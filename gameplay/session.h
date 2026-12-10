@@ -2076,8 +2076,8 @@ struct Session {
     // so the interaction is discoverable without the spoiler.
     line=bossShopPromptLine(spot,bossProgress.bosses[static_cast<std::size_t>(spot)].discovered);
    }
-   if(!out.empty()) out+="\n";
-   out+=playerLabel(i)+": "+line;
+   if(out.empty()) out.reserve(80*std::popcount(presence&4095u)); else out+='\n'; // perf depth 4: lazy reserve, empty stays allocation-free
+   appendPlayerLabel(out,i); out+=": "; out+=line;
   }
   return out;
  }
@@ -2231,8 +2231,8 @@ struct Session {
    } else {
     line="The host offers the seventh bowl.";
    }
-   if(!out.empty()) out+="\n";
-   out+=playerLabel(i)+": "+line;
+   if(out.empty()) out.reserve(80*std::popcount(presence&4095u)); else out+='\n'; // perf depth 4: lazy reserve, empty stays allocation-free
+   appendPlayerLabel(out,i); out+=": "; out+=line;
   }
   return out;
  }
@@ -2267,8 +2267,8 @@ struct Session {
    else if(world.area==AreaId::SouthbridgeStreet && bettysExterior.nearBettys(world.walkers,i) && !world.nearGate(i))
     line=bettysExterior.sequenceComplete&&bettysInterior.sequenceComplete?"Press Confirm for a return visit to Hurricane Betty's.":bettysExterior.sequenceComplete?"Press Confirm to step inside Hurricane Betty's.":"Press Confirm to examine Hurricane Betty's.";
    else continue;
-   if(!out.empty()) out+="\n";
-   out+=playerLabel(i)+": "+line;
+   if(out.empty()) out.reserve(80*std::popcount(presence&4095u)); else out+='\n'; // perf depth 4: lazy reserve, empty stays allocation-free
+   appendPlayerLabel(out,i); out+=": "; out+=line;
   }
   return out;
  }
@@ -2350,8 +2350,8 @@ struct Session {
    if(talkPromptSuppressedBySelection(i)) continue;
    const int id=chatBranchId(i);
    if(id<0 || interactClaimedAboveChats(i)) continue;
-   if(!out.empty()) out+="\n";
-   out+=playerLabel(i)+": Press Confirm to chat with "+std::string(kChatNames[static_cast<std::size_t>(id)])+".";
+   if(out.empty()) out.reserve(80*std::popcount(presence&4095u)); else out+='\n'; // perf depth 4: lazy reserve, empty stays allocation-free
+   appendPlayerLabel(out,i); out+=": Press Confirm to chat with "; out+=kChatNames[static_cast<std::size_t>(id)]; out+='.';
   }
   // Batch F (R5): the story signal rides the prompt block when a
   // prompt line was emitted, so the indicator appears exactly when
@@ -2424,7 +2424,7 @@ struct Session {
      if(!away.empty()) {
       if(out.empty()) out.reserve(64*std::popcount(presence&4095u));
       else out+='\n';
-      out+=playerLabel(i);
+      appendPlayerLabel(out,i);
       out+=": ";
       out+=away;
      }
@@ -2434,7 +2434,7 @@ struct Session {
    if(name==nullptr) continue;
    if(out.empty()) out.reserve(64*std::popcount(presence&4095u));
    else out+='\n';
-   out+=playerLabel(i);
+   appendPlayerLabel(out,i);
    out+=": Press Confirm to talk to ";
    out+=name;
    if(title!=nullptr && *title) { out+=" ("; out+=title; out+=')'; }
@@ -2499,8 +2499,8 @@ struct Session {
    if(talkPromptSuppressedBySelection(i)) continue;
    const int speaker=walkupBranchIndex(i);
    if(speaker<0 || interactClaimedAboveWalkups(i)) continue;
-   if(!out.empty()) out+="\n";
-   out+=playerLabel(i)+": Press Confirm to talk to "+std::string(walkupName(speaker))+".";
+   if(out.empty()) out.reserve(80*std::popcount(presence&4095u)); else out+='\n'; // perf depth 4: lazy reserve, empty stays allocation-free
+   appendPlayerLabel(out,i); out+=": Press Confirm to talk to "; out+=walkupName(speaker); out+='.';
   }
   // Batch F (R5): the story signal rides the prompt block when a
   // prompt line was emitted, so the indicator appears exactly when
@@ -2619,8 +2619,8 @@ struct Session {
  // routing), walk-ups via the spot table plus the gate guard and the
  // active-chat guard from walkupBranchIndex. Pure: the loop, the
  // cycling, and the prompt all derive from this one list.
- std::vector<TalkCandidate> talkCandidates(unsigned i) const {
-  std::vector<TalkCandidate> out;
+ TalkCandidateList talkCandidates(unsigned i) const {
+  TalkCandidateList out;
   if(i>=12) return out;
   const float px=world.walkers[i].x,pz=world.walkers[i].z;
   const int chatId=chatBranchId(i);
@@ -2628,43 +2628,47 @@ struct Session {
   // Within-branch ordering: nearest-first, later index first on ties.
   // The sort key is a total order (ids are unique), so the result is
   // deterministic and its head equals the nearest-pick winner.
-  auto appendNearestFirst=[&](TalkCandidateKind kind,const std::vector<std::pair<float,int>>& found) {
-   std::vector<std::pair<float,int>> sorted=found;
-   std::sort(sorted.begin(),sorted.end(),[](const std::pair<float,int>& a,const std::pair<float,int>& b) { return a.first<b.first || (a.first==b.first && a.second>b.second); });
-   for(const auto& f:sorted) out.push_back(TalkCandidate{kind,f.second,f.first});
+  // Perf depth 4: found lists are stack arrays (branch sizes are
+  // bounded by their tables), sorted in place, zero heap.
+  auto appendNearestFirst=[&](TalkCandidateKind kind,std::pair<float,int>* found,int foundCount) {
+   std::sort(found,found+foundCount,[](const std::pair<float,int>& a,const std::pair<float,int>& b) { return a.first<b.first || (a.first==b.first && a.second>b.second); });
+   for(int k=0;k<foundCount;k++) out.push_back(TalkCandidate{kind,found[k].second,found[k].first});
   };
   if(world.area==AreaId::SouthbridgeStreet && !world.nearGate(i)) {
-   std::vector<std::pair<float,int>> found;
+   std::array<std::pair<float,int>,kSouthbridgeNpcCount> found{};
+   int foundCount=0;
    for(int k=0;k<kSouthbridgeNpcCount;k++) {
     const auto id=static_cast<SouthbridgeNpcId>(k);
     if(!southbridgeNpcs.present(id)) continue;
     const auto& def=southbridgeNpcDef(id);
     const float dx=px-def.x,dz=pz-def.z,d=dx*dx+dz*dz;
-    if(d<=4.f) found.push_back({d,k});
+    if(d<=4.f) found[static_cast<std::size_t>(foundCount++)]={d,k};
    }
-   appendNearestFirst(TalkCandidateKind::Southbridge,found);
+   appendNearestFirst(TalkCandidateKind::Southbridge,found.data(),foundCount);
   }
   if(brothWalkers.nearWalker(world.walkers,i)) out.push_back(TalkCandidate{TalkCandidateKind::BrothWalker,0,0.f});
   if(!world.nearGate(i)) {
-   std::vector<std::pair<float,int>> found;
+   std::array<std::pair<float,int>,kNpcCount> found{};
+   int foundCount=0;
    for(int k=0;k<kNpcCount;k++) {
     const auto id=static_cast<NpcId>(k);
     if(!npcs.present(id)) continue;
     const auto& def=npcDef(id);
     const float dx=px-def.x,dz=pz-def.z,d=dx*dx+dz*dz;
-    if(d<=4.f) found.push_back({d,k});
+    if(d<=4.f) found[static_cast<std::size_t>(foundCount++)]={d,k};
    }
-   appendNearestFirst(TalkCandidateKind::Roster,found);
+   appendNearestFirst(TalkCandidateKind::Roster,found.data(),foundCount);
   }
   if(!world.nearGate(i) && !chats.active()) {
-   std::vector<std::pair<float,int>> found;
+   std::array<std::pair<float,int>,kWalkupSpeakerCount> found{};
+   int foundCount=0;
    for(int s=0;s<kWalkupSpeakerCount;s++) {
     const auto& spot=kWalkupSpots[static_cast<std::size_t>(s)];
     if(spot.area!=world.area) continue;
     const float dx=px-spot.x,dz=pz-spot.z,d=dx*dx+dz*dz;
-    if(d<=4.f) found.push_back({d,s});
+    if(d<=4.f) found[static_cast<std::size_t>(foundCount++)]={d,s};
    }
-   appendNearestFirst(TalkCandidateKind::Walkup,found);
+   appendNearestFirst(TalkCandidateKind::Walkup,found.data(),foundCount);
   }
   return out;
  }
@@ -2718,8 +2722,8 @@ struct Session {
    const auto cands=talkCandidates(i);
    const int resolved=resolveTalkSelectionIndex(npcSelections[i],cands);
    if(resolved<0) continue;
-   if(!out.empty()) out+="\n";
-   out+=playerLabel(i)+": ["+std::to_string(resolved+1)+"/"+std::to_string(cands.size())+"] "+talkCandidateName(cands[static_cast<std::size_t>(resolved)])+". Flick the right stick to choose, Confirm to talk.";
+   if(out.empty()) out.reserve(80*std::popcount(presence&4095u)); else out+='\n'; // perf depth 4: lazy reserve, empty stays allocation-free
+   appendPlayerLabel(out,i); out+=": ["; out+=std::to_string(resolved+1); out+='/'; out+=std::to_string(cands.size()); out+="] "; out+=talkCandidateName(cands[static_cast<std::size_t>(resolved)]); out+=". Flick the right stick to choose, Confirm to talk.";
   }
   return out;
  }
@@ -2854,7 +2858,7 @@ struct Session {
    const int unspent=attributePoints(levels[i]);
    if(unspent<=0) continue;
    if(!head.empty()) head+="\n";
-   head+=playerLabel(i)+": "+std::to_string(unspent)+" unspent attribute point"+(unspent==1?"":"s")+". Spend "+(unspent==1?"it":"them")+" in the Bowl Builder at the ramen counter.";
+   appendPlayerLabel(head,i); head+=": "; head+=std::to_string(unspent); head+=" unspent attribute point"; if(unspent!=1) head+='s'; head+=". Spend "; head+=unspent==1?"it":"them"; head+=" in the Bowl Builder at the ramen counter.";
   }
   const auto scooterLine=scooterObjectiveLine(presence);
   if(!scooterLine.empty()) { if(!head.empty()) head+="\n"; head+=scooterLine; }
@@ -2959,17 +2963,17 @@ struct Session {
    };
    if(const auto* shop=openShopAt(world.area,world.walkers[i].x,world.walkers[i].z,bossProgress)) {
     if(!head.empty()) head+="\n";
-    head+=playerLabel(i)+": "+districtShopPrompt(*shop);
+    appendPlayerLabel(head,i); head+=": "; head+=districtShopPrompt(*shop);
     // Interiors depth 4: a live different buff is replaced by eating
     // here; state the loss before the press, not after. Own line,
     // like the sparring suffix, for the guide line cap.
     { const int shopIdx=static_cast<int>(shop-kDistrictRamenShops.data());
       const std::string replaceNote=districtShopBuffReplaceNote(activeShopBuff,activeShopBuffTicks,shopBuffFor(shopIdx));
-      if(!replaceNote.empty()) head+="\n"+playerLabel(i)+": "+replaceNote; }
-    if(rematchId!=BossId::Count) head+="\n"+playerLabel(i)+": "+rematchSuffix(rematchId); // own line: shop prompt plus sparring suffix outgrew the 200-char guide line cap
+      if(!replaceNote.empty()) { head+='\n'; appendPlayerLabel(head,i); head+=": "; head+=replaceNote; } }
+    if(rematchId!=BossId::Count) { head+='\n'; appendPlayerLabel(head,i); head+=": "; head+=rematchSuffix(rematchId); } // own line: shop prompt plus sparring suffix outgrew the 200-char guide line cap
    } else if(rematchId!=BossId::Count) {
     if(!head.empty()) head+="\n";
-    head+=playerLabel(i)+": "+rematchSuffix(rematchId);
+    appendPlayerLabel(head,i); head+=": "; head+=rematchSuffix(rematchId);
    } else if(const int w2=wave2Residents.nearest(world.area,world.walkers[i].x,world.walkers[i].z); w2>=0) {
     // Named NPC depth (2026-12-09): the resident prompt outranks the
     // plaque and WooBox prompts, matching the routing loop, where
@@ -2978,19 +2982,19 @@ struct Session {
     // bridges, Tessa/WooBox), so the old order prompted "read the
     // plaque" for a press that talked to the resident.
     if(!head.empty()) head+="\n";
-    head+=playerLabel(i)+": Press Confirm to talk to "+std::string(kWave2Residents[static_cast<std::size_t>(w2)].name)+".";
+    appendPlayerLabel(head,i); head+=": Press Confirm to talk to "; head+=kWave2Residents[static_cast<std::size_t>(w2)].name; head+='.';
    } else if(const int p3=wave3Lore.nearestPlaque(world.area,world.walkers[i].x,world.walkers[i].z); p3>=0) {
     if(!head.empty()) head+="\n";
-    head+=playerLabel(i)+": Press Confirm to read "+std::string(kWave3Plaques[static_cast<std::size_t>(p3)].title)+".";
+    appendPlayerLabel(head,i); head+=": Press Confirm to read "; head+=kWave3Plaques[static_cast<std::size_t>(p3)].title; head+='.';
    } else if(const int wb=wooBoxes.nearestWooBox(world.area,world.walkers[i].x,world.walkers[i].z); wb>=0) {
     if(!head.empty()) head+="\n";
-    head+=playerLabel(i)+": Press Confirm to inspect WooBox \""+std::string(kWooBoxes[static_cast<std::size_t>(wb)].title)+"\" ("+(wooBoxes.foundMask&(1u<<static_cast<unsigned>(wb))?"already found, ":"")+std::to_string(wooBoxes.foundCount())+"/10).";
+    appendPlayerLabel(head,i); head+=": Press Confirm to inspect WooBox \""; head+=kWooBoxes[static_cast<std::size_t>(wb)].title; head+="\" ("; if((wooBoxes.foundMask&(1u<<static_cast<unsigned>(wb)))!=0) head+="already found, "; head+=std::to_string(wooBoxes.foundCount()); head+="/10).";
    } else if(completeGameMode && nearAjitamaBooth(world.area,world.walkers[i].x,world.walkers[i].z)) {
     if(!head.empty()) head+="\n";
-    head+=playerLabel(i)+": Press Confirm for the 30s Ajitama Toss Challenge (earn Noodle Tickets & Golden Crown!).";
+    appendPlayerLabel(head,i); head+=": Press Confirm for the 30s Ajitama Toss Challenge (earn Noodle Tickets & Golden Crown!).";
    } else if(completeGameMode && nearSparringMat(world.area,world.walkers[i].x,world.walkers[i].z)) {
     if(!head.empty()) head+="\n";
-    head+=playerLabel(i)+": Press Confirm to spar with the Practice Rooster & test your Bowl Loadout.";
+    appendPlayerLabel(head,i); head+=": Press Confirm to spar with the Practice Rooster & test your Bowl Loadout.";
    } else if(talkCandidates(i).empty()) {
     // Cats depth 4: talk branches route before pets, so beside a
     // talk candidate the press talks; prompting a pet press there
@@ -3001,14 +3005,14 @@ struct Session {
      if(!head.empty()) head+="\n";
      // Prompt and press agree: during cooldown a press explains itself,
      // so the guide names the wait instead of going silent.
-     if(pet.petCooldown>0) head+=playerLabel(i)+": Give "+std::string(pet.name)+" some space before petting again.";
+     if(pet.petCooldown>0) { appendPlayerLabel(head,i); head+=": Give "; head+=pet.name; head+=" some space before petting again."; }
      else {
       // State the heal the press grants, actuals only: at full HP
       // there is no gain to claim (cats depth 4).
       const int heal=std::min(5,std::max(0,arena.build[i].maxHealth-arena.players[i].health));
-      head+=playerLabel(i)+": Press Confirm to pet "+std::string(pet.name)+" the "+pet.breed+
-       (heal>0?" (+"+std::to_string(heal)+" HP)":"")+
-       (StreetPets::nightRest(clock.hour())?" (sleeping; pet gently).":".");
+      appendPlayerLabel(head,i); head+=": Press Confirm to pet "; head+=pet.name; head+=" the "; head+=pet.breed;
+      if(heal>0) { head+=" (+"; head+=std::to_string(heal); head+=" HP)"; }
+      head+=StreetPets::nightRest(clock.hour())?" (sleeping; pet gently).":".";
      }
     }
    }
@@ -3849,11 +3853,14 @@ struct Session {
     recordSusanoVictory(presence);
     if(sparringWin && completeGameMode) {
      const int tickets=activeSparringModifier!=BossModifier::Standard?4:2;
-     const int grantedTickets=awardPartyTickets(meal,presence,tickets);
+     // Endgame depth 4: sparring rewards bank to participants who
+     // left before the win, exactly as regional sparring does.
+     const unsigned rewardMask=presence|regionalParticipantMask;
+     const int grantedTickets=awardPartyTickets(meal,rewardMask,tickets);
      std::string line="Sparring win: +"+std::to_string(grantedTickets)+" tickets each"+ticketCapNote(tickets,grantedTickets)+".";
      if(activeSparringModifier!=BossModifier::Standard && progressionV2Enabled) {
       const int bonusXp=bossVictoryXp(BossId::SusanoChicken,kaedama.tier,false)/4;
-      awardXp(presence,bonusXp,true);
+      awardXp(rewardMask,bonusXp,true);
       line+=" Chef's Special bonus: +"+std::to_string(effectiveXpGrant(bonusXp,true))+" XP each.";
      }
      ambientText+="\n"+line;

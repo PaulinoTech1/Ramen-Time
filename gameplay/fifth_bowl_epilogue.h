@@ -13,12 +13,18 @@ struct FifthBowlEpilogue {
  bool active{false};
  int card{0};
  std::array<bool, 12> confirmHeld{}, dodgeHeld{};
+ // Slots seen present+connected on a previous tick. A slot that
+ // joins or returns holding Confirm/Dodge (mashing to join) must
+ // release first, so it never advances or skips a card unread
+ // (endgame depth 4, the debate depth 3 joiner rule).
+ std::array<bool, 12> seen{};
 
  void open() {
   active = true;
   card = 0;
   confirmHeld.fill(true);
   dodgeHeld.fill(true);
+  seen.fill(false);
  }
  void close() {
   active = false;
@@ -29,13 +35,16 @@ struct FifthBowlEpilogue {
   if (!active) return false;
   bool confirm = false, dodge = false;
   for (unsigned i = 0; i < 12; ++i) {
-   const bool ok = (presence & (1u << i)) != 0 && in[i].connected && !in[i].cancel;
+   const bool present = (presence & (1u << i)) != 0 && in[i].connected;
+   const bool ok = present && !in[i].cancel;
    const bool cDown = ok && (in[i].interact || in[i].fire);
    const bool dDown = ok && in[i].dodge;
+   if (present && !seen[i]) { confirmHeld[i] = true; dodgeHeld[i] = true; }
    if (cDown && !confirmHeld[i]) confirm = true;
    if (dDown && !dodgeHeld[i]) dodge = true;
    confirmHeld[i] = cDown;
    dodgeHeld[i] = dDown;
+   seen[i] = present;
   }
   if (dodge) { close(); return true; }
   if (confirm) {
@@ -45,6 +54,7 @@ struct FifthBowlEpilogue {
  }
 
  std::string cardText(int index, const PartyView& party, const WorcesterLedger& ledger, const KaedamaState& kaedama, int regularsServed) const {
+  if (index < 0 || index >= kCardCount) return "";  // corrupt card fails closed, never the post-game card
   if (index == 0) {
    return "THE FIFTH BOWL: EPILOGUE (1/4)\n" +
           namesOf(party) + (party.solo() ? " stood alone and defeated " : " stood together and defeated ") +
@@ -52,10 +62,11 @@ struct FifthBowlEpilogue {
           "Press Confirm: next | Dodge: return to Worcester";
   }
   if (index == 1) {
+   const auto count = [](int v) { return std::to_string(std::max(0, v)); };
    return "WOOSTAH ROLL CALL (2/4)\n"
-          "Seals: " + std::to_string(ledger.seals) + "/14 | Pigs: " + std::to_string(ledger.pigs) + "/3 | Districts: " +
-          std::to_string(ledger.districts) + "/12 | Worcester Ledger: " + std::to_string(ledger.completionPercent()) + "%\n"
-          "WooBoxes: " + std::to_string(ledger.wooBoxesFound) + "/10 | Counter Regulars Fed: " + std::to_string(regularsServed) +
+          "Seals: " + count(ledger.seals) + "/" + count(ledger.sealsTotal) + " | Pigs: " + count(ledger.pigs) + "/" + count(ledger.pigsTotal) + " | Districts: " +
+          count(ledger.districts) + "/" + count(ledger.districtsTotal) + " | Worcester Ledger: " + std::to_string(ledger.completionPercent()) + "%\n"
+          "WooBoxes: " + count(ledger.wooBoxesFound) + "/" + count(ledger.wooBoxesTotal) + " | Counter Regulars Fed: " + count(regularsServed) +
           " | Cycle: " + std::string(kaedamaHeatTitle(kaedama.tier)) + "\n"
           "Press Confirm: next | Dodge: return to Worcester";
   }

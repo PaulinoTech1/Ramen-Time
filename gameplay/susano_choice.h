@@ -54,7 +54,7 @@ struct SusanoChoice {
  }
  // The offer text: the five stages, the reward, the warning.
  std::string offerText(unsigned presence) const {
-  if(!active) return "";
+  if(!active || activePlayer<0 || activePlayer>=12) return "";
   const std::string p="PLAYER "+std::to_string(activePlayer+1);
   const bool multiplayer=(presence&~ (1u<<static_cast<unsigned>(activePlayer)))!=0;
   const std::string second=companionLabel(presence,activePlayer);
@@ -64,6 +64,7 @@ struct SusanoChoice {
 };
 inline bool validSusanoChoice(const SusanoChoice& c) {
  if(c.activePlayer<-1 || c.activePlayer>11) return false;
+ if(c.active && c.activePlayer<0) return false; // an active offer always has its player
  if(c.confirmedBy<-1 || c.confirmedBy>11) return false;
  if(c.dialogueTicks<0) return false;
  return true;

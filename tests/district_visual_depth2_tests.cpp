@@ -72,7 +72,10 @@ int main() {
    require(covered,"every solid district mark has collider coverage");
   }
  }
- require(solidMarks>=8,"solid district marks audited across all twelve areas");
+ // District visual depth 3 removed the never-drawn Technocopia
+ // marks (scene shells own the interiors), dropping the solid
+ // count from 10 to 7; the floor follows the audited set.
+ require(solidMarks>=7,"solid district marks audited across all twelve areas");
  std::cout<<"district-visual-depth2 checks="<<checks<<" adjacentPairs="<<adjacentPairs
           <<" solidMarks="<<solidMarks<<" PASS\n";
 }
