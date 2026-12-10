@@ -394,6 +394,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private int lastProgressRevision,lastRunResult; private int autosaveFailures; private long autosaveNextRetryMs; // Save robustness 2: failed autosave commits retry with backoff; the watermark advances only on success
  private MusicController music;
  private CuePlayer cues;
+ private final CueMixer.TextCueEdges textCueEdges=new CueMixer.TextCueEdges(); // audio-depth-4: text markers cue on appearance, not on every label change
  private VoiceSpeaker voice;
  // Option 1B Tensor G5 SRAM-resident NPC Social Brain (6.30 MiB INT8, <=4 Hz governor cap).
  // Owned by GameActivity like VoiceSpeaker/MusicController; fail-closed on non-Tensor devices.
@@ -2530,7 +2531,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   inCooking=cookingStatus()!=0;
   counterPanel=counterPanel();
   // Haptic event loops cover all 12 players (controller Stage F); the sound/flash loops below grew to 12 in Phase F.
-  if((progress&3)==2 && lastRunResult!=2) { final int participants=mask; runOnUiThread(()->{ if(focused&&!paused) { for(int p=0;p<Assignments.LIMIT;p++) if(HapticRouter.isParticipant(participants,p)) controllers.feedback.play(p,Feedback.Event.BossDefeated); if(cues!=null) cues.playVictory(); } }); }
+  if((progress&3)==2 && lastRunResult!=2) { final int participants=mask; runOnUiThread(()->{ if(focused&&!paused) { for(int p=0;p<Assignments.LIMIT;p++) if(HapticRouter.isParticipant(participants,p)) controllers.feedback.play(p,Feedback.Event.BossDefeated); if(!videoActive&&cues!=null) cues.playVictory(); } }); }
   if((progress&3)==1 && lastRunResult!=1) { final int participants=mask; runOnUiThread(()->{ if(focused&&!paused) { for(int p=0;p<Assignments.LIMIT;p++) if(HapticRouter.isParticipant(participants,p)) controllers.feedback.play(p,Feedback.Event.PartyDefeated); if(!videoActive&&cues!=null) cues.playDefeat(); } }); } // defeat edge: wipe is felt and heard, banner carries same news
   lastRunResult=progress&3;
   if(AutosaveRetryPolicy.due(progress/8,lastProgressRevision,android.os.SystemClock.uptimeMillis(),autosaveNextRetryMs)) { long saveStart=System.nanoTime(); boolean saved=persistFight(); android.util.Log.i("RamenSave","progress revision "+lastProgressRevision+"->"+progress/8+" saved="+saved+" ms="+(System.nanoTime()-saveStart)/1000000); if(saved) { lastProgressRevision=progress/8; autosaveFailures=0; autosaveNextRetryMs=0; saveFailureWarned=false; } else { autosaveFailures++; autosaveNextRetryMs=AutosaveRetryPolicy.nextRetryAfterFailure(android.os.SystemClock.uptimeMillis(),autosaveFailures); android.util.Log.w("RamenTime","Autosave failed; retry "+autosaveFailures+" scheduled, progress not yet saved"); if(!bossSuite && !saveFailureWarned) { saveFailureWarned=true; runOnUiThread(()->{ android.widget.Toast.makeText(this,"Save failed; your progress may be lost.",android.widget.Toast.LENGTH_SHORT).show(); if(focused && !videoActive && cues!=null) cues.playSaveFailed(); }); } } hudDirty=true; }
@@ -2646,7 +2647,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    // below the fold, and read the frame input flags, which report a
    // touch-driven P1 as connected even after its pad dropped.
    final String label=HudFocus.withDisconnected(worldContent,controllers.assignments.identities,controllers.assignments.devices);
-   runOnUiThread(()->{ boolean changed=!label.equals(lastWorldContent); showHud(label); String scrollKey=shownMapText!=null?"MAP\n"+shownMapText:label; if(!scrollKey.equals(lastWorldScrollKey)) hudScroll.scrollTo(0,0); lastWorldScrollKey=scrollKey; if(changed && cues!=null) { if(worldContent.startsWith("CONVERSATION")) { int cue=chatCue(); if(cue!=0) cues.playChatCue(cue>>>16,cue&0xffff); } if(worldContent.contains("Press Confirm again to confirm the order")) cues.playChefChime(); if(worldContent.contains("reached level")) cues.playLevelUp(); if(worldContent.contains("Quest complete:")) cues.playQuestComplete(); if(worldContent.contains("Unlocked:")) cues.playUnlock(); } lastWorldContent=label; });
+   runOnUiThread(()->{ boolean changed=!label.equals(lastWorldContent); showHud(label); String scrollKey=shownMapText!=null?"MAP\n"+shownMapText:label; if(!scrollKey.equals(lastWorldScrollKey)) hudScroll.scrollTo(0,0); lastWorldScrollKey=scrollKey; java.util.EnumSet<CueMixer.Kind> textCues=textCueEdges.updateWorld(worldContent); if(cues!=null && CueMixer.gameplayCueAudible(focused,paused,videoActive)) { if(textCues.contains(CueMixer.Kind.CHAT)) { int cue=chatCue(); if(cue!=0) cues.playChatCue(cue>>>16,cue&0xffff); } if(textCues.contains(CueMixer.Kind.CHEF_CHIME)) cues.playChefChime(); if(textCues.contains(CueMixer.Kind.LEVEL_UP)) cues.playLevelUp(); if(textCues.contains(CueMixer.Kind.QUEST_COMPLETE)) cues.playQuestComplete(); if(textCues.contains(CueMixer.Kind.UNLOCK)) cues.playUnlock(); if(textCues.contains(CueMixer.Kind.GATE)) cues.playGate(); } lastWorldContent=label; });
   }
   else if(!inFortune && !inWorld && inCounter && (hudDirty || ++frames%10==0)) {
    hudDirty=false; boolean counterWasRefused=counterRefused; counterRefused=false;
@@ -2660,7 +2661,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    else if(exploreReason.isEmpty()) text.append("\nPress "+controlName("Explore")+" to leave the market.");
    if(catRefused) text.append("\nCat interaction needs an open counter, the stray to have arrived, and customer dialogue closed.");
    if(counterWasRefused) { String reason=counterRefusalText(); if(!reason.isEmpty()) text.append("\n").append(reason); }
-   final String label=profileLabel(HudFocus.withDisconnected(text.toString(),controllers.assignments.identities,controllers.assignments.devices)); runOnUiThread(()->{ if(!hud.getText().toString().equals(label)) { boolean changed=!counterContent.equals(lastCounterContent); showHud(label); if(changed) { hudScroll.scrollTo(0,0); if(counterContent.contains("Ate ") && cues!=null) cues.playSlurp(); } lastCounterContent=counterContent; } });
+   final String label=profileLabel(HudFocus.withDisconnected(text.toString(),controllers.assignments.identities,controllers.assignments.devices)); runOnUiThread(()->{ if(!hud.getText().toString().equals(label)) { boolean changed=!counterContent.equals(lastCounterContent); showHud(label); if(changed) { hudScroll.scrollTo(0,0); if(textCueEdges.updateCounter(counterContent) && cues!=null && CueMixer.gameplayCueAudible(focused,paused,videoActive)) cues.playSlurp(); } lastCounterContent=counterContent; } });
   }
   else if(!inFortune && !inWorld && !inCounter && inOpening && (hudDirty || ++frames%10==0)) {
    hudDirty=false;
