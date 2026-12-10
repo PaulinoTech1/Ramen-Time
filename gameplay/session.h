@@ -4433,13 +4433,26 @@ struct Session {
   regional.reset();
   world.area=place.area;
   world.enter(presence);
+  // Formation is radial: rows step AWAY from the shop along the
+  // shop-to-anchor direction, across is perpendicular. A fixed
+  // +z back offset walked a full party into the order trigger at
+  // 15 of 18 checkpoint shops (save depth pass 2026-12-10).
+  float awayX=0.f,awayZ=1.f;
+  if(place.shopCheckpoint) {
+   float sx=0.f,sz=0.f;
+   if(bossSpotPosition(place.boss,sx,sz)) {
+    const float dx=place.x-sx,dz=place.z-sz;
+    const float len=std::sqrt(dx*dx+dz*dz);
+    if(len>0.001f) { awayX=dx/len; awayZ=dz/len; }
+   }
+  }
   int placed=0;
   for(unsigned i=0;i<12;i++) {
    if(!(presence&(1u<<i))) continue;
    const float across=(placed%4-1.5f)*0.6f;
    const float back=(placed/4)*0.8f;
-   world.walkers[i].x=std::max(-kWalkBoundX,std::min(kWalkBoundX,place.x+across));
-   world.walkers[i].z=std::max(-kWalkBoundZ,std::min(kWalkBoundZ,place.z+back));
+   world.walkers[i].x=std::max(-kWalkBoundX,std::min(kWalkBoundX,place.x-awayZ*across+awayX*back));
+   world.walkers[i].z=std::max(-kWalkBoundZ,std::min(kWalkBoundZ,place.z+awayX*across+awayZ*back));
    ++placed;
   }
   if(placed==0) { world.walkers[0].x=place.x; world.walkers[0].z=place.z; }

@@ -189,12 +189,11 @@ public final class ControllerActivity extends Activity {
  private static final int SAVE_SLOTS=4;
  private String slotPrefsName(int slot) { return "market-campaign-slot"+slot; }
  private boolean slotOccupied(int slot) {
-  SharedPreferences camp=getSharedPreferences(slotPrefsName(slot),MODE_PRIVATE);
-  if(camp.contains("opening") || camp.contains("world") || camp.contains("boss")) return true;
-  if(slot==0) {
-   SharedPreferences legacy=getSharedPreferences("market-campaign",MODE_PRIVATE);
-   return legacy.contains("opening") || legacy.contains("world") || legacy.contains("boss");
-  }
+  // Any record occupies the slot (SaveSlotPolicy): a slot holding
+  // campaign records other than opening/world/boss must still get
+  // the overwrite confirmation, never a silent erase.
+  if(SaveSlotPolicy.occupied(getSharedPreferences(slotPrefsName(slot),MODE_PRIVATE).getAll().size())) return true;
+  if(slot==0) return SaveSlotPolicy.occupied(getSharedPreferences("market-campaign",MODE_PRIVATE).getAll().size());
   return false;
  }
  private String slotSummary(int slot) {
@@ -203,18 +202,13 @@ public final class ControllerActivity extends Activity {
   if(getSharedPreferences(prefs,MODE_PRIVATE).getAll().isEmpty()) prefs="market-campaign";
   int seals=0,day=1;
   byte[] slotBytes=readPrefsBytes(prefs,"slot");
-  if(slotBytes!=null) {
-   try {
-    String[] tok=new String(slotBytes,java.nio.charset.StandardCharsets.UTF_8).trim().split("\\s+");
-    // RTSLOT 1 <hash> <slot> <occupied> <seals> <checkpointBoss> <day>
-    if(tok.length>=8 && "RTSLOT".equals(tok[0])) { seals=Integer.parseInt(tok[5]); day=Math.max(1,Integer.parseInt(tok[7])); }
-   } catch(Exception ignored) {}
-  }
-  if(seals==0) {
+  SaveSlotPolicy.Summary summary=slotBytes==null?null:SaveSlotPolicy.parseSummary(slot,new String(slotBytes,java.nio.charset.StandardCharsets.UTF_8));
+  if(summary!=null) { seals=summary.seals; day=summary.day; }
+  else {
    byte[] bossBytes=readPrefsBytes(prefs,"boss");
    if(bossBytes!=null) {
     try {
-     String[] lines=new String(bossBytes,java.nio.charset.StandardCharsets.UTF_8).trim().split("\n");
+     String[] lines=new String(bossBytes,java.nio.charset.StandardCharsets.UTF_8).trim().split("\\n");
      for(int i=1;i<Math.min(lines.length,15);i++) {
       String[] tok=lines[i].trim().split("\\s+");
       if(tok.length>=3 && "1".equals(tok[2])) seals++;

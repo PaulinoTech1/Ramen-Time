@@ -603,7 +603,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   // campaign lives in "market-campaign". On first slot-0 entry its
   // records copy byte-identically into the slot file; the legacy file
   // is left untouched, and the RTSLOT record is written on first save.
-  if(campaignMode && saveSlot==0) {
+  if(campaignMode && saveSlot==0 && !getIntent().getBooleanExtra("newGame",false)) { // never migrate into a slot the player just confirmed overwriting
    android.content.SharedPreferences slotPrefs=getSharedPreferences(checkpointName,MODE_PRIVATE);
    android.content.SharedPreferences legacyPrefs=getSharedPreferences("market-campaign",MODE_PRIVATE);
    if(slotPrefs.getAll().isEmpty() && !legacyPrefs.getAll().isEmpty()) {
@@ -612,12 +612,16 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
      if(entry.getValue() instanceof String) migrate.putString(entry.getKey(),(String)entry.getValue());
      else if(entry.getValue() instanceof Boolean) migrate.putBoolean(entry.getKey(),(Boolean)entry.getValue());
     }
-    migrate.commit();
+    if(!migrate.commit()) { TextView error=new TextView(this); error.setText("Saved campaign could not be migrated to its slot. Return to controllers and retry; your save is untouched."); setContentView(error); return; } // fail closed: playing on would save over the slot and orphan the legacy campaign
    }
   }
   boolean fresh=!bossSuite && !graphicsProbe && saved==null && getIntent().getBooleanExtra("newGame",false);
   continuePlacementPending=campaignMode && !fresh && !bossSuite && !graphicsProbe; // BOSS SUITE NO-CLEAR GUARD (B6 Layer 1): suite entry must NEVER run the newGame prefs clear below; the !bossSuite term makes that structural, even for an Intent that carries both extras.
   if(fresh) {
+   // Slot 1 overwrite erases the legacy pre-slot file too, first:
+   // leaving it would resurrect the erased campaign on the next
+   // Continue (migration copies it back into the empty slot).
+   if(saveSlot==0 && !getSharedPreferences("market-campaign",MODE_PRIVATE).edit().clear().commit()) { TextView error=new TextView(this); error.setText("New Game save could not be initialized. Return to controllers and retry."); setContentView(error); return; }
    if(!getSharedPreferences(checkpointName,MODE_PRIVATE).edit().clear().commit()) { TextView error=new TextView(this); error.setText("New Game save could not be initialized. Return to controllers and retry."); setContentView(error); return; }
    newCampaign();
   }
