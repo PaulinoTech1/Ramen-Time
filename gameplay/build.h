@@ -90,20 +90,37 @@ inline BuildModifiers computeBuild(const CharacterLevel& level,const Loadout& lo
  const bool equilibrium=hasTech("ajitama_equilibrium");
  // Scale only the ingredient/synergy part of a percent bonus by 1.25.
  auto scaled=[&](int ingredientPart) { return equilibrium?ingredientPart*125/100:ingredientPart; };
+ // Synergy effectiveness: +2% per Culinary Mastery; Kombu, Double Soup and
+ // Layered Umami scale; bowl and Double Soup technique parts do not. Cap 200.
+ // Ajitama Equilibrium mastery adds +5% per tier. Computed first because
+ // every synergy-derived magnitude below scales by it (synScaled, the
+ // identity at 100%); without this, Culinary Mastery and every synergy-
+ // effectiveness source fed a number nothing consumed.
+ int ingSyn=0;
+ if(hasIng("kombu")) ingSyn+=25;
+ if(hasIng("double_soup")) ingSyn+=25;
+ if(hasSyn("layered_umami")) ingSyn+=25;
+ int bowlSyn=0;
+ if(bowlId=="master_chef") bowlSyn+=10;
+ if(bowlId=="legendary_worcester") bowlSyn+=10;
+ const int techSyn=hasTech("double_soup_tech")?25+masteryBonus("double_soup_tech",masteryTierFor("double_soup_tech")):0;
+ const int eqMastery=equilibrium?masteryBonus("ajitama_equilibrium",masteryTierFor("ajitama_equilibrium")):0;
+ m.synergyPercent=std::min(200,100+2*at(Attribute::CulinaryMastery)+scaled(ingSyn)+bowlSyn+techSyn+eqMastery);
+ auto synScaled=[&](int synergyPart) { return synergyPart*m.synergyPercent/100; };
  // maxHealth: 100 + 4 per Vitality, bowl bonuses, synergy bonuses.
  // Paitan Broth adds +5 (its Rich Foundation synergy with Chashu adds +10 more).
  int health=100+4*at(Attribute::Vitality);
  if(hasIng("paitan_broth")) health+=5;
  if(bowlId=="reinforced_street") health+=5;
  if(bowlId=="imperial" || bowlId=="legendary_worcester") health+=10;
- if(hasSyn("rich_foundation")) health+=10;
- if(hasSyn("iron_chef")) health+=15;
+ if(hasSyn("rich_foundation")) health+=synScaled(10);
+ if(hasSyn("iron_chef")) health+=synScaled(15);
  m.maxHealth=health;
  // Egg damage: +2% per Strength; Shoyu Tare and Umami Concentration are
  // ingredient-derived (scaled by equilibrium); bowl bonuses are not.
  int ingEgg=0;
  if(hasIng("shoyu_tare")) ingEgg+=10;
- if(hasSyn("umami_concentration")) ingEgg+=15;
+ if(hasSyn("umami_concentration")) ingEgg+=synScaled(15);
  int bowlEgg=0;
  if(bowlId=="artisan") bowlEgg+=5;
  if(bowlId=="imperial") bowlEgg+=5;
@@ -116,16 +133,16 @@ inline BuildModifiers computeBuild(const CharacterLevel& level,const Loadout& lo
  if(hasIng("wood_ear")) ingWalk+=5;
  if(hasIng("high_hydration_noodles")) ingWalk+=5;
  if(hasIng("vegetable_broth")) ingWalk+=5;
- if(hasSyn("swift_garnish")) ingWalk+=5;
- if(hasSyn("noodle_flow")) ingWalk+=10;
+ if(hasSyn("swift_garnish")) ingWalk+=synScaled(5);
+ if(hasSyn("noodle_flow")) ingWalk+=synScaled(10);
  m.walkPercent=100+2*at(Attribute::Agility)+scaled(ingWalk);
  // Dodge cooldown: -2% per Agility; ingredient/synergy reductions scale,
  // the Noodle Hydration technique reduction does not. Floor 50.
  int ingDodge=0;
  if(hasIng("nori")) ingDodge+=10;
  if(hasIng("chicken_fat_oil")) ingDodge+=10;
- if(hasSyn("featherlight_bowl")) ingDodge+=15;
- if(hasSyn("swift_garnish")) ingDodge+=10;
+ if(hasSyn("featherlight_bowl")) ingDodge+=synScaled(15);
+ if(hasSyn("swift_garnish")) ingDodge+=synScaled(10);
  const int techDodge=hasTech("noodle_hydration")?15+masteryBonus("noodle_hydration",masteryTierFor("noodle_hydration")):0;
  m.dodgeCooldownPercent=std::max(50,100-2*at(Attribute::Agility)-scaled(ingDodge)-techDodge);
  // Charge speed: +2% per Technique; Pressure Extraction mastery charges
@@ -139,8 +156,8 @@ inline BuildModifiers computeBuild(const CharacterLevel& level,const Loadout& lo
  if(hasIng("sesame_oil")) ingStun+=10;
  if(hasIng("menma")) ingStun+=10;
  if(hasIng("firm_low_hydration_noodles")) ingStun+=10;
- if(hasSyn("braised_fortress")) ingStun+=10;
- if(hasSyn("iron_texture")) ingStun+=10;
+ if(hasSyn("braised_fortress")) ingStun+=synScaled(10);
+ if(hasSyn("iron_texture")) ingStun+=synScaled(10);
  m.stunPercent=std::max(50,100-2*at(Attribute::Endurance)-scaled(ingStun));
  // Boss damage taken: ingredient/synergy reductions scale; the Forged Iron
  // bowl and Chashu Braise technique do not. Floor 30 (~70% resistance ceiling).
@@ -148,8 +165,8 @@ inline BuildModifiers computeBuild(const CharacterLevel& level,const Loadout& lo
  int ingBoss=0;
  if(hasIng("chashu")) ingBoss+=10;
  if(hasIng("tonkotsu_broth")) ingBoss+=5;
- if(hasSyn("braised_fortress")) ingBoss+=10;
- if(hasSyn("iron_chef")) ingBoss+=10;
+ if(hasSyn("braised_fortress")) ingBoss+=synScaled(10);
+ if(hasSyn("iron_chef")) ingBoss+=synScaled(10);
  const int bowlBoss=bowlId=="forged_iron"?10:0;
  const int techBoss=hasTech("chashu_braise")?15+masteryBonus("chashu_braise",masteryTierFor("chashu_braise")):0;
  m.bossDamagePercent=std::max(30,100-scaled(ingBoss)-bowlBoss-techBoss);
@@ -163,23 +180,10 @@ inline BuildModifiers computeBuild(const CharacterLevel& level,const Loadout& lo
  if(hasIng("thin_alkaline_noodles")) ingSpeed+=10;
  if(hasIng("calibrated_tare")) ingSpeed+=5;
  if(hasIng("chintan_broth")) ingSpeed+=10;
- if(hasSyn("crystal_broth")) ingSpeed+=15;
- if(hasSyn("precision_broth")) ingSpeed+=10;
+ if(hasSyn("crystal_broth")) ingSpeed+=synScaled(15);
+ if(hasSyn("precision_broth")) ingSpeed+=synScaled(10);
  const int techSpeed=hasTech("chintan_clarification")?10+masteryBonus("chintan_clarification",masteryTierFor("chintan_clarification")):0;
  m.eggSpeedPercent=100+2*at(Attribute::Precision)+scaled(ingSpeed)+techSpeed;
- // Synergy effectiveness: +2% per Culinary Mastery; Kombu, Double Soup and
- // Layered Umami scale; bowl and Double Soup technique parts do not. Cap 200.
- // Ajitama Equilibrium mastery adds +5% per tier.
- int ingSyn=0;
- if(hasIng("kombu")) ingSyn+=25;
- if(hasIng("double_soup")) ingSyn+=25;
- if(hasSyn("layered_umami")) ingSyn+=25;
- int bowlSyn=0;
- if(bowlId=="master_chef") bowlSyn+=10;
- if(bowlId=="legendary_worcester") bowlSyn+=10;
- const int techSyn=hasTech("double_soup_tech")?25+masteryBonus("double_soup_tech",masteryTierFor("double_soup_tech")):0;
- const int eqMastery=equilibrium?masteryBonus("ajitama_equilibrium",masteryTierFor("ajitama_equilibrium")):0;
- m.synergyPercent=std::min(200,100+2*at(Attribute::CulinaryMastery)+scaled(ingSyn)+bowlSyn+techSyn+eqMastery);
  // Flat bonuses and flags.
  m.pickupBonus=hasTech("kaedama")?1+masteryBonus("kaedama",masteryTierFor("kaedama")):0;
  m.healOnPickup=hasIng("ajitama")?2:0;

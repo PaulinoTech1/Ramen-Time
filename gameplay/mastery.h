@@ -82,6 +82,32 @@ inline int masteryBonus(const char* techId,int tier) {
  if(id=="ajitama_equilibrium") return 5*tier;
  return 0;
 }
+// Player-facing mastery bonus, derived from masteryBonus so the words
+// cannot drift from the numbers. Tier 0 (and Kaedama below Skilled)
+// states plainly that no bonus has landed yet, and when the first does.
+inline std::string masteryBonusText(const char* techId,int tier) {
+ const std::string id=techId?techId:"";
+ const int bonus=masteryBonus(techId,tier);
+ if(bonus==0) {
+  if(id=="kaedama" && tier>0 && tier<2) return "no mastery bonus yet (first at Skilled)";
+  return "no mastery bonus yet";
+ }
+ const std::string n=std::to_string(bonus);
+ if(id=="mise_en_place") return "-"+n+"% egg pickup cooldown (mastery)";
+ if(id=="tare_reduction") return "+"+n+"% fully charged egg damage (mastery)";
+ if(id=="broth_emulsification") return "+"+n+"% charge shield (mastery)";
+ if(id=="chintan_clarification") return "+"+n+"% egg speed (mastery)";
+ if(id=="pressure_extraction") return "+"+n+"% charge speed (mastery)";
+ if(id=="wok_hei") return "+"+n+"% dodge speed (mastery)";
+ if(id=="noodle_fold") return "+"+n+"% ricochet egg damage (mastery)";
+ if(id=="chashu_braise") return "-"+n+"% boss damage (mastery)";
+ if(id=="blanch_and_shock") return "+"+std::to_string(bonus/60)+"s poison immunity after a dodge-cure (mastery)";
+ if(id=="double_soup_tech") return "+"+n+"% synergy effectiveness (mastery)";
+ if(id=="kaedama") return "+"+n+" egg"+(bonus==1?"":"s")+" per pickup (mastery)";
+ if(id=="noodle_hydration") return "-"+n+"% dodge cooldown (mastery)";
+ if(id=="ajitama_equilibrium") return "+"+n+"% synergy effectiveness (mastery)";
+ return "no mastery bonus yet";
+}
 inline int masteryIndex(const char* id) {
  for(int i=0;i<13;i++) if(std::string(kTechniques[static_cast<std::size_t>(i)].id)==(id?id:"")) return i;
  return -1;
@@ -93,6 +119,13 @@ inline int masteryIndex(const char* id) {
 // Each player line has exactly 13 bounded integers (0-150). Older saves
 // without mastery initialize all-zero (Apprentice everywhere); a missing
 // record is not an error, it is a fresh start.
+// Canonicality (2026-12-09 save/load soak): this is the only record with
+// no payload hash, so load additionally requires the text to be exactly
+// what the writer produces for the parsed value. Appended garbage,
+// leading zeros, plus signs, and separator abuse are rejected. A
+// digit-to-digit payload flip remains indistinguishable from a different
+// legitimate state; closing that needs a hashed v3 (save-format change,
+// Boss decision), pinned in tests/save_load_soak_tests.cpp.
 inline std::string saveMastery(const std::array<TechniqueMastery,12>& party) {
  std::string out="RTMASTERY 2\n";
  for(const auto& m:party) {
@@ -120,6 +153,19 @@ inline bool loadMastery(const std::string& text,std::array<TechniqueMastery,12>&
    parsed[static_cast<std::size_t>(p)].xp[static_cast<std::size_t>(i)]=v;
    pos=end+1;
   }
+ }
+ // Canonicality: the whole text must be exactly the writer's output for
+ // the parsed value (v2), or the exact legacy v1 rendering of its first
+ // four lines. Anything else was not written by saveMastery.
+ if(lineCount==12) {
+  if(saveMastery(parsed)!=text) return false;
+ } else {
+  std::string canonical="RTMASTERY 1\n";
+  for(int p=0;p<4;p++) {
+   for(int i=0;i<13;i++) { if(i) canonical+=' '; canonical+=std::to_string(parsed[static_cast<std::size_t>(p)].xp[static_cast<std::size_t>(i)]); }
+   canonical+='\n';
+  }
+  if(canonical!=text) return false;
  }
  out=parsed;
  return true;

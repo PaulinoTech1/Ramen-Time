@@ -183,21 +183,21 @@ inline std::string openingText(const MarketOpening& o,unsigned presence=1u,unsig
   // A23: the page number and the read-gate state are visible, so the
   // wait reads as a wait instead of unresponsive input.
   std::string footer="\n\nPage "+std::to_string(o.arrivalPage+1)+" of "+std::to_string(kArrivalPages)+" - ";
-  if(o.arrivalTicks>=kArrivalReadTicks) footer+="Press X to continue.";
+  if(o.arrivalTicks>=kArrivalReadTicks) footer+="Press Confirm (X) to continue.";
   else if(o.arrivalConfirmQueued) footer+="press received, turning the page...";
   else footer+="reading...";
   return std::string(kArrivalStory[static_cast<std::size_t>(o.arrivalPage)])+footer;
  }
  if(o.stage==OpeningStage::Fight) return "";
  if(o.walking()) {
-  if(o.stage==OpeningStage::OutsideMarket) return "160 GREEN STREET | Walk through the lit center doorway.";
+  if(o.stage==OpeningStage::OutsideMarket) return "160 GREEN STREET | Walk with the left stick through the lit center doorway.";
   bool near=false; for(unsigned i=0;i<12;i++) near=near||o.nearCounter(i);
-  return near?"KURU KURU RAMEN\nPress X to order one bowl.":"Find the north ramen counter. South doorway: return outside.";
+  return near?"KURU KURU RAMEN\nPress Confirm (X) to order one bowl.":"Walk to the ramen counter at the far end. The doorway behind you returns outside.";
  }
  if(o.stage==OpeningStage::Entrance) {
   if(o.entranceTicks<80) return "THE MARKET GOES QUIET: Four ajitama hit the counter. Every chopstick in the market stops mid-air.";
   if(o.entranceTicks<160) return "SOMETHING GOLDEN DROPS IN: THE GOLDEN CHICKEN has smelled the ajitama.";
-  return "EGGS EVERYWHERE: Your four ajitama scatter, and hundreds more eggs spill across the market floor. Square picks them up. Fight!";
+  return "EGGS EVERYWHERE: Your four ajitama scatter, and hundreds more eggs spill across the market floor. Square picks them up, R1 throws, Circle dodges, hold R2 to charge, L1 guards. Fight!";
  }
  const auto& l=kOpeningScript[static_cast<std::size_t>(o.line)];
  const PartyView view=makePartyView(presence,companions);
@@ -206,6 +206,7 @@ inline std::string openingText(const MarketOpening& o,unsigned presence=1u,unsig
   text+=std::string("\n")+(i==o.selection?" > ":"   ");
   text+=o.line==kOpeningFirstChoiceLine?kOpeningFirstOptions[static_cast<std::size_t>(i)]:kOpeningSecondOptions[static_cast<std::size_t>(i)];
  }
+ if(l.choices>0) text+="\nLeft stick up/down to choose. Press Confirm (X) to answer.";
  text+="\nOrder so far: "+std::to_string(o.ajitama)+" ajitama";
  return text;
 }

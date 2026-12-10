@@ -21,7 +21,7 @@ final class VoiceSpeaker implements TextToSpeech.OnInitListener {
  private static final int MAX_VOICES=6;
  private final Context context;
  private TextToSpeech tts;
- private boolean enabled,characterVoices,muted,ready,closed,loggedMissing;
+ private boolean enabled,characterVoices,muted,ready,failed,closed,loggedMissing;
  private String pending;
  private final List<Voice> naturalVoices=new ArrayList<>();
  private int activeVoiceIndex=-1;
@@ -29,9 +29,12 @@ final class VoiceSpeaker implements TextToSpeech.OnInitListener {
   context=owner;
   enabled=owner.getSharedPreferences(PREFS,Context.MODE_PRIVATE).getBoolean("enabled",true);
   characterVoices=owner.getSharedPreferences(PREFS,Context.MODE_PRIVATE).getBoolean(PREF_CHAR_VOICES,true);
-  try { tts=new TextToSpeech(owner,this); } catch(RuntimeException error) { tts=null; Log.w("RamenVoice","TextToSpeech unavailable: "+error.getClass().getSimpleName()); }
+  try { tts=new TextToSpeech(owner,this); } catch(RuntimeException error) { tts=null; failed=true; Log.w("RamenVoice","TextToSpeech unavailable: "+error.getClass().getSimpleName()); }
  }
  synchronized boolean enabled() { return enabled; }
+ synchronized boolean ready() { return ready; }
+ synchronized boolean failed() { return failed; }
+ synchronized int voiceCount() { return naturalVoices.size(); }
  synchronized boolean characterVoicesEnabled() { return characterVoices; }
  synchronized void toggleEnabled() {
   enabled=!enabled;
@@ -60,7 +63,16 @@ final class VoiceSpeaker implements TextToSpeech.OnInitListener {
  synchronized void speak(String text) {
   speak(text,1.0f,1.0f);
  }
+ /** Narrator surfaces (the pause menu): UI text speaks whole in the
+  * one reading voice, never character-voiced and never stripped of
+  * its label. */
+ synchronized void speakNarrator(String text) {
+  speak(text,1.0f,1.0f,true);
+ }
  synchronized void speak(String text,float rateScale,float pitchScale) {
+  speak(text,rateScale,pitchScale,false);
+ }
+ private synchronized void speak(String text,float rateScale,float pitchScale,boolean narratorSurface) {
   if(closed || text==null || text.isEmpty()) return;
   if(!enabled || muted) { pending=null; return; }
   if(!VoicePolicy.shouldSpeak(enabled,muted,ready,closed)) { pending=text; return; }
@@ -70,7 +82,7 @@ final class VoiceSpeaker implements TextToSpeech.OnInitListener {
   float p=Float.isFinite(pitchScale)?Math.max(0.92f,Math.min(1.08f,pitchScale)):1.0f;
   String toSpeak=text;
   try {
-   String speaker=characterVoices?VoicePolicy.extractSpeaker(text):"";
+   String speaker=VoicePolicy.characterSpeaker(text,characterVoices,narratorSurface);
    if(!speaker.isEmpty() && !naturalVoices.isEmpty()) {
     int slot=VoicePolicy.characterVoiceSlot(speaker,naturalVoices.size());
     tts.setVoice(naturalVoices.get(slot));
@@ -129,7 +141,7 @@ final class VoiceSpeaker implements TextToSpeech.OnInitListener {
  @Override public synchronized void onInit(int status) {
   if(closed) return;
   if(status!=TextToSpeech.SUCCESS || tts==null) {
-   ready=false;
+   ready=false; failed=true;
    if(!loggedMissing) { loggedMissing=true; Log.w("RamenVoice","No on-device TTS engine; the game stays silent and fully playable."); }
    return;
   }
@@ -143,7 +155,7 @@ final class VoiceSpeaker implements TextToSpeech.OnInitListener {
    tts.setSpeechRate(VoicePolicy.SPEECH_RATE);
    tts.setPitch(VoicePolicy.BASE_PITCH);
    tts.setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build());
-  } catch(RuntimeException error) { ready=false; return; }
+  } catch(RuntimeException error) { ready=false; failed=true; return; }
   ready=true;
   if(pending!=null) { String text=pending; pending=null; speak(text); }
  }

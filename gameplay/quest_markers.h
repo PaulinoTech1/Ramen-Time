@@ -51,6 +51,14 @@ inline std::string questObjectiveText(const QuestRecord& rec,const QuestStageVie
  const std::string key="{target}";
  std::size_t pos=0;
  while((pos=out.find(key,pos))!=std::string::npos) { out.replace(pos,key.size(),resolved.name); pos+=resolved.name.size(); }
+ // Quest depth pass 2: a waiting branch choice is not an ordinary
+ // beat. The objective names it wherever the objective rides (guide
+ // line, map marker, active-quest line), so the player knows a
+ // decision, not another visit, is what the quest waits on.
+ if(view.branchPending) {
+  if(!out.empty() && out.back()!='.' && out.back()!='!' && out.back()!='?') out+=".";
+  out+=" A choice is waiting.";
+ }
  return out;
 }
 // Teach batch (H-FH-2, M7(c)): the shared next-step pointer for the
@@ -149,7 +157,11 @@ inline bool questMarkerEligible(const QuestStageView& view,const ResolvedTarget&
 inline std::string questMarkerText(const QuestRecord& rec,const QuestStageView& view,const ResolvedTarget& resolved) {
  const std::string objective=questObjectiveText(rec,view,resolved);
  if(objective.empty()) return "";
- return std::string(resolved.marker)+" "+rec.title+": "+objective;
+ std::string line=std::string(resolved.marker)+" "+rec.title+": "+objective;
+ // Quest depth 3: a branch-pending marker says the choice is
+ // waiting, matching the guidance objective; beat markers unchanged.
+ if(view.branchPending) line+=" A choice is waiting.";
+ return line;
 }
 // All quest markers for the map, in registry order. Each active
 // quest contributes at most one marker, positioned by its resolved
