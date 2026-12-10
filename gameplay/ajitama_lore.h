@@ -31,11 +31,12 @@ enum class AjitamaEventName { ShellShock, TareNightmare, InevitableRevolt, FourI
 enum class AjitamaSpeakerKind { Roster, Walkup, Southbridge, Wave2 };
 inline const char* ajitamaEventNameText(AjitamaEventName n) {
  switch(n) {
+  case AjitamaEventName::ShellShock: return "Shell Shock";
   case AjitamaEventName::TareNightmare: return "Tare Nightmare of the Sunken Sky";
   case AjitamaEventName::InevitableRevolt: return "The Inevitable Revolt";
   case AjitamaEventName::FourIsTheCharm: return "Four is the charm";
   case AjitamaEventName::HumanitysLastBowl: return "Humanity's Last Bowl";
-  default: return "Shell Shock";
+  default: return ""; // corrupt tier names nothing, never the majority name
  }
 }
 struct AjitamaLoreEntry {
@@ -215,6 +216,10 @@ inline bool validAjitamaLore() {
   if(e.npc==nullptr || !*e.npc || e.line==nullptr || !*e.line) return false;
   if(e.mid==nullptr || !*e.mid || e.late==nullptr || !*e.late || e.settled==nullptr || !*e.settled) return false;
   if(static_cast<int>(e.area)<0 || static_cast<int>(e.area)>=12) return false;
+  if(static_cast<int>(e.kind)<0 || static_cast<int>(e.kind)>3) return false;
+  if(static_cast<int>(e.opinion)<0 || static_cast<int>(e.opinion)>3) return false;
+  if(static_cast<int>(e.eventName)<0 || static_cast<int>(e.eventName)>4) return false;
+  if(e.key<0) return false;
   perArea[static_cast<int>(e.area)]++;
   for(const auto& other:kAjitamaLore) {
    if(&other==&e) continue;

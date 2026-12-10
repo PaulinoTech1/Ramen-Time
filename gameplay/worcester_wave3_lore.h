@@ -113,7 +113,13 @@ inline const char* districtZipCode(AreaId area) {
   case AreaId::QuinsigamondLake:
   case AreaId::ShrewsburyStreet: return "01604";
   case AreaId::ElmPark: return "01609";
-  default: return "01608";
+  case AreaId::WorcesterCommon:
+  case AreaId::PortlandStreet:
+  case AreaId::TechnocopiaLobby:
+  case AreaId::TechnocopiaResearch:
+  case AreaId::SouthbridgeStreet:
+  case AreaId::NorwichStreet: return "01608";
+  default: return ""; // corrupt area fabricates no ZIP
  }
 }
 
@@ -144,7 +150,7 @@ struct Wave3LoreState {
   const auto& p = kWave3Plaques[static_cast<std::size_t>(idx)];
   const bool reread = (foundMask & (1u << static_cast<unsigned>(idx))) != 0;
   foundMask = static_cast<std::uint8_t>(foundMask | (1u << static_cast<unsigned>(idx)));
-  totalExamined = std::min(100000, totalExamined + 1);
+  totalExamined = std::min(100000, std::max(0, totalExamined) + 1);
   std::string out = std::string(p.title) + (reread ? " (in Field Guide): " : " [NEW 508 LORE]: ");
   out += p.body;
   out += ", ";
@@ -160,6 +166,11 @@ inline bool validWave3Landmarks() {
   if (!l.id || !*l.id || !l.realName || !*l.realName || !l.fact || !*l.fact || !l.source || !*l.source) return false;
   if (l.verification != HistoricalVerification::SourceVerified) return false;
   if (std::strstr(l.fact, "currently operating") != nullptr || std::strstr(l.fact, "open now") != nullptr) return false;
+  const auto& p = kWave3Plaques[static_cast<std::size_t>(i)];
+  if (p.index != i || !p.id || std::strcmp(p.id, l.id) != 0) return false;
+  if (static_cast<int>(p.area) < 0 || static_cast<int>(p.area) >= 12) return false;
+  if (!p.title || !*p.title || !p.body || !*p.body || !p.quip || !*p.quip) return false;
+  if (!(p.x == p.x) || !(p.z == p.z)) return false;
  }
  return true;
 }
@@ -189,6 +200,13 @@ inline bool loadWave3Lore(const std::string& text, Wave3LoreState& destination) 
  if (!(s >> mask >> total) || mask < 0 || mask > 255 || total < 0 || total > 100000) return false;
  s >> std::ws;
  if (!s.eof()) return false;
+ // Canonical payload only, and a pair play can produce: every found
+ // plaque was examined at least once.
+ if (payload != std::to_string(mask) + " " + std::to_string(total)) return false;
+ int found = 0;
+ for (int i = 0; i < kWave3LandmarkCount; ++i) if ((mask & (1 << i)) != 0) ++found;
+ if (total < found) return false;
+ if (text.substr(0, nl) != "RTWORCESTER 1 " + std::to_string(hash)) return false;
  destination.foundMask = static_cast<std::uint8_t>(mask);
  destination.totalExamined = total;
  return true;
