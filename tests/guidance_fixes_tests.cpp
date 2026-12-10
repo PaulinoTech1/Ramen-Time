@@ -518,10 +518,15 @@ int main() {
  // --- Ticket earning path (F18). ---
  {
   Diner d; d.last=MealResult::NoTickets; d.lastItem=0;
-  require(resultText(d)=="Not enough noodle tickets for "+std::string(kMenu[0].name)+". Win fights to earn tickets.","counter NoTickets names the earning path");
+  // Economy depth 5: the line also states the shortfall.
+  const std::string nt=resultText(d);
+  require(nt.rfind("Not enough noodle tickets for "+std::string(kMenu[0].name)+": need ",0)==0,"counter NoTickets states the shortfall");
+  require(nt.find("Win fights to earn tickets.")!=std::string::npos,"counter NoTickets names the earning path");
   d.last=MealResult::Ordered;
   require(lacks(resultText(d),"Win fights"),"other results stay unchanged");
-  require(MissRamenInterior::missResultText(MealResult::NoTickets,0,d)=="Not enough noodle tickets for "+std::string(kMissMenu[0].name)+". Win fights to earn tickets.","Miss Ramen NoTickets names the earning path");
+  const std::string mt=MissRamenInterior::missResultText(MealResult::NoTickets,0,d);
+  require(mt.rfind("Not enough noodle tickets for "+std::string(kMissMenu[0].name)+": need ",0)==0,"Miss Ramen NoTickets states the shortfall");
+  require(mt.find("Win fights to earn tickets.")!=std::string::npos,"Miss Ramen NoTickets names the earning path");
  }
  // --- Journal total (F19). ---
  {

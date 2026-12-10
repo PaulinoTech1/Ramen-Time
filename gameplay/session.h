@@ -2931,7 +2931,7 @@ struct Session {
     if(best>0) s+=" (Best this session: "+formatSuiteTime(best)+")";
     if(completeGameMode) {
      s+=" [R3: "+std::string(bossModifierLabel(bossModifier))+"]";
-     s+=bossModifier!=BossModifier::Standard?" (win: +4 tickets and +25% XP each)":" (win: +2 tickets each)";
+     s+=bossModifier!=BossModifier::Standard?" (win: up to +4 tickets and +25% XP each)":" (win: up to +2 tickets each)";
     }
     return s+".";
    };
@@ -6009,7 +6009,7 @@ struct Session {
    if(!note.empty()) note+=" ";
    note+="First bowl with "+std::string(kIngredients[static_cast<std::size_t>(broth)].name)+": +"+std::to_string(xp)+" XP to each present player.";
    if(completeGameMode) {
-    cookMsg=applyCookingBrothMilestone(cooking.firstCookedMask,presence,loadouts,meal);
+    cookMsg=applyCookingBrothMilestone(cooking.firstCookedMask,presence,loadouts,meal,xp);
     applyBuilds();
    }
   }
@@ -6102,10 +6102,11 @@ struct Session {
   // Economy depth 4: only the first satisfied service pays tickets and
   // fullness, like the XP. Repeat bowls still earn her verdict, but
   // cooking the same bowl forever is not a ticket farm.
-  int mabelGranted=0; int mabelFullness=15;
+  int mabelGranted=0; int mabelFullness=15; bool mabelAny=false;
   if(firstSatisfied && completeGameMode) {
    mabelGranted=awardPartyTickets(meal,presence,3);
-   for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) { const int before=meal.diners[i].fullness; meal.diners[i].fullness=std::min(kMaxFullness,meal.diners[i].fullness+15); mabelFullness=std::min(mabelFullness,meal.diners[i].fullness-before); }
+   for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) { mabelAny=true; const int before=meal.diners[i].fullness; if(before<kMaxFullness) meal.diners[i].fullness=std::min(kMaxFullness,before+15); mabelFullness=std::min(mabelFullness,meal.diners[i].fullness-before); }
+   if(!mabelAny) mabelFullness=0;
   }
   customer.verdict=verdict.line;
   if(firstSatisfied && completeGameMode) customer.verdict+=" ("+ticketGrantPhrase(mabelGranted)+", +"+std::to_string(mabelFullness)+" fullness for the party.)";
@@ -6718,7 +6719,7 @@ struct Session {
      const bool down=(presence&(1u<<mi))!=0 && in[mi].connected && !in[mi].cancel && in[mi].lockToggle;
      if(down && !rematchModHeld[mi] && rematchableBossAt(mi)!=BossId::Count) {
       bossModifier=cycleBossModifier(bossModifier);
-      ambientText=std::string("CHEF'S SPECIAL ARMED: ")+bossModifierLabel(bossModifier)+(bossModifier!=BossModifier::Standard?" (+25% XP & +2 Bonus Tickets on a sparring-rematch win!)":" (standard sparring rewards)");
+      ambientText=std::string("CHEF'S SPECIAL ARMED: ")+bossModifierLabel(bossModifier)+(bossModifier!=BossModifier::Standard?" (+25% XP & up to +2 Bonus Tickets on a sparring-rematch win!)":" (standard sparring rewards)");
       ambientTextTicks=bannerDwellTicks(ambientText,200,longerPrompts);
      }
      rematchModHeld[mi]=down;
@@ -7535,7 +7536,7 @@ struct Session {
       ambientText=wooBoxes.inspect(wb,newlyFound);
       ambientTextTicks=bannerDwellTicks(ambientText,300,longerPrompts);
       if(newlyFound) {
-       if(progressionV2Enabled) { awardXp(presence,50,false); ambientText+=" (+50 XP each)"; }
+       if(progressionV2Enabled) { awardXp(presence,50,false); ambientText+=" (+"+std::to_string(effectiveXpGrant(50,false))+" XP each)"; }
        if(completeGameMode) {
         int found=0;
         for(int b=0;b<10;b++) if((wooBoxes.foundMask&(1u<<static_cast<unsigned>(b)))!=0u) ++found;
