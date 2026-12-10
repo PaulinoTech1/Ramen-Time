@@ -491,6 +491,11 @@ struct Session {
  TargetChallenge targetChallenge{};
  CoopEmotes coopEmotes{};
  BossModifier bossModifier{BossModifier::Standard};
+ // Endgame doors audit: the Chef's Special latched for the live sparring
+ // rematch only. bossModifier is the player's standing selection (R3 at a
+ // sparring venue); it applies and pays only in the rematch it was armed
+ // for, never leaking into a first-defeat or Golden order fight.
+ BossModifier activeSparringModifier{BossModifier::Standard};
  // Complete-Game Cohesion (Phases 1.2 - 5): default false in bare host Session{}
  // so legacy unit tests & HOST_BENCH_CHECKSUM=3329 stay bit-identical; enabled in Android initialize().
  bool completeGameMode{false};
@@ -583,6 +588,11 @@ struct Session {
   if(id==BossId::Count) return false;
   const bool allowSpecial=(id==BossId::GoldenChicken || id==BossId::SusanoChicken);
   if(!constructEncounter(id,presence,allowSpecial)) return false;
+  activeSparringModifier=completeGameMode?bossModifier:BossModifier::Standard;
+  if(activeSparringModifier==BossModifier::ExtraSpicy) {
+   regional->arena().modifierDealtPercent=125;
+   regional->arena().modifierTakenPercent=125;
+  }
   auto& r=bossProgress.bosses[static_cast<std::size_t>(id)];
   r.discovered=true; r.encountered=true;
   if(id==BossId::SusanoChicken) {
@@ -641,7 +651,7 @@ struct Session {
    if((p.events&8u)!=0 && targetArena.boss.state==BossState::Telegraph) {
     coop.triggerSetupOpening(static_cast<int>(i));
     coopEmotes.trigger(static_cast<int>(i),CoopEmoteKind::NiceDodge);
-    const int bonusPct=(bossModifier==BossModifier::DoubleSetup)?50:kCoopSetupBonusPercent;
+    const int bonusPct=(activeSparringModifier==BossModifier::DoubleSetup)?50:kCoopSetupBonusPercent;
     targetArena.teamSetupBonusPercent=bonusPct;
     targetArena.teamSetupCreator=static_cast<int>(i);
     ambientText="TEAM OPENING +"+std::to_string(bonusPct)+"%!";
@@ -652,18 +662,14 @@ struct Session {
    ambientText="BROTH FLOW ACTIVE! Party throws & stagger surging!";
    ambientTextTicks=150;
   }
-  if(bossModifier==BossModifier::SpeedBroth && targetArena.bossStaggerTicks==0 && (targetArena.ticks%20u)==0u) {
+  if(activeSparringModifier==BossModifier::SpeedBroth && targetArena.bossStaggerTicks==0 && (targetArena.ticks%20u)==0u) {
    targetArena.bossStaggerMeter=std::min(99,targetArena.bossStaggerMeter+2);
   }
-  if(coop.setupWindowTicks>0) {
-   targetArena.teamSetupBonusPercent=(bossModifier==BossModifier::DoubleSetup)?50:kCoopSetupBonusPercent;
-   targetArena.teamSetupCreator=coop.setupCreator;
-  } else {
-   targetArena.teamSetupBonusPercent=0;
-   targetArena.teamSetupCreator=-1;
-  }
+  // Endgame doors audit: a second copy of this block used to overwrite
+  // the Double Setup 50% window with the base percent every tick, so
+  // Double Setup never actually doubled anything.
   if(coop.setupWindowTicks>0 && coop.setupCreator>=0) {
-   targetArena.teamSetupBonusPercent=kCoopSetupBonusPercent;
+   targetArena.teamSetupBonusPercent=(activeSparringModifier==BossModifier::DoubleSetup)?50:kCoopSetupBonusPercent;
    targetArena.teamSetupCreator=coop.setupCreator;
   } else {
    targetArena.teamSetupBonusPercent=0;
@@ -2790,8 +2796,11 @@ struct Session {
     if(id==BossId::Count) return "";
     std::string s="Hold Guard + Confirm to sparring-rematch "+bossShortName(id);
     const std::uint64_t best=openWorldBestTicks[static_cast<std::size_t>(id)];
-    if(best>0) s+=" (Best: "+formatSuiteTime(best)+")";
-    if(completeGameMode) s+=" [R3: "+std::string(bossModifierLabel(bossModifier))+"]";
+    if(best>0) s+=" (Best this session: "+formatSuiteTime(best)+")";
+    if(completeGameMode) {
+     s+=" [R3: "+std::string(bossModifierLabel(bossModifier))+"]";
+     s+=bossModifier!=BossModifier::Standard?" (win: +4 tickets and +25% XP each)":" (win: +2 tickets each)";
+    }
     return s+".";
    };
    if(const auto* shop=openShopAt(world.area,world.walkers[i].x,world.walkers[i].z,bossProgress)) {
@@ -3202,6 +3211,7 @@ struct Session {
  // Susano, pinned by golden_rematch_tests) and true for the
  // rematch, Susano, and suite paths.
  bool constructEncounter(BossId id,unsigned presence,bool allowGoldenAndSusano) {
+  activeSparringModifier=BossModifier::Standard; // only startOpenWorldRematch re-latches it
   bossAnnouncedPhase=id==BossId::SusanoChicken?1:(id==BossId::GoldenChicken?1:0); bossAnnouncedEnraged=false;
   regionalCinematicDoneThisFight=false; // re-arm the entrance cinematic where the boss has an intro def; Susano has no intro def, so startRegionalIntro starts nothing for Susano (the suite overrides after construction)
   domainUseHeld=true; // the Square press that challenged the boss must be released first
@@ -3612,7 +3622,19 @@ struct Session {
    // records through its own path (no restaurant to liberate, best stage
    // 5, the crownless bowl).
    if(regional->id()==BossId::SusanoChicken) {
+    const bool sparringWin=bossProgress.susanoDefeated; // already fallen: this was the circle rematch
     recordSusanoVictory(presence);
+    if(sparringWin && completeGameMode) {
+     const int tickets=activeSparringModifier!=BossModifier::Standard?4:2;
+     awardPartyTickets(meal,presence,tickets);
+     std::string line="Sparring win: +"+std::to_string(tickets)+" tickets each.";
+     if(activeSparringModifier!=BossModifier::Standard && progressionV2Enabled) {
+      const int bonusXp=bossVictoryXp(BossId::SusanoChicken,kaedama.tier,false)/4;
+      awardXp(presence,bonusXp,true);
+      line+=" Chef's Special bonus: +"+std::to_string(effectiveXpGrant(bonusXp,true))+" XP each.";
+     }
+     ambientText+="\n"+line;
+    }
     const std::string outro=bossOutroFor(BossId::SusanoChicken,partyView(presence));
     if(!outro.empty()) { ambientText=outro+"\n"+ambientText; }
     if(bountyPaid && !pendingBountyNote.empty()) { ambientText+="\n"+pendingBountyNote; pendingBountyNote.clear(); } // FULL-RUN-1 (Batch D): preserve THE FIFTH BOWL banner and 240-tick fade pinned by secret_ending_tests
@@ -3622,10 +3644,15 @@ struct Session {
     const auto wonId=regional->id();
     const bool wasDefeated=wonId!=BossId::Count && bossProgress.bosses[static_cast<std::size_t>(wonId)].defeated;
     recordRegionalVictory(wonId,presence);
+    std::string sparringLine;
     if(completeGameMode) {
-     awardPartyTickets(meal,presence|regionalParticipantMask,wasDefeated?(bossModifier!=BossModifier::Standard?4:2):6);
-     if(wasDefeated && bossModifier!=BossModifier::Standard && progressionV2Enabled) {
-      awardXp(presence|regionalParticipantMask,bossVictoryXp(wonId,kaedama.tier,false)/4,true);
+     const int tickets=wasDefeated?(activeSparringModifier!=BossModifier::Standard?4:2):6;
+     awardPartyTickets(meal,presence|regionalParticipantMask,tickets);
+     if(wasDefeated) sparringLine="Sparring win: +"+std::to_string(tickets)+" tickets each.";
+     if(wasDefeated && activeSparringModifier!=BossModifier::Standard && progressionV2Enabled) {
+      const int bonusXp=bossVictoryXp(wonId,kaedama.tier,false)/4;
+      awardXp(presence|regionalParticipantMask,bonusXp,true);
+      sparringLine+=" Chef's Special bonus: +"+std::to_string(effectiveXpGrant(bonusXp,true))+" XP each.";
      }
     }
     if(domainWon) recordDomainOnFinalGolden(domain);
@@ -3633,8 +3660,9 @@ struct Session {
     const std::string outro=bossOutroFor(wonId,partyView(presence));
     std::string full=!outro.empty()?(outro+"\n"+banner):banner;
     if(completeGameMode) {
-     full+="\n"+formatBossVictorySummary(wonId,!wasDefeated,bossProgress,bossModifier);
+     full+="\n"+formatBossVictorySummary(wonId,!wasDefeated,bossProgress,activeSparringModifier);
     }
+    if(!sparringLine.empty()) full+="\n"+sparringLine;
     if(!lastVictoryXpText.empty()) full+="\n"+lastVictoryXpText;
     // The chef reaction closes the banner (boss roster depth,
     // 2026-12-09): the shop is liberated and serving again. The
@@ -6286,7 +6314,7 @@ struct Session {
      const bool down=(presence&(1u<<mi))!=0 && in[mi].connected && !in[mi].cancel && in[mi].lockToggle;
      if(down && !rematchModHeld[mi] && rematchableBossAt(mi)!=BossId::Count) {
       bossModifier=cycleBossModifier(bossModifier);
-      ambientText=std::string("CHEF'S SPECIAL ARMED: ")+bossModifierLabel(bossModifier)+" (+25% XP & +2 Bonus Tickets on Win!)";
+      ambientText=std::string("CHEF'S SPECIAL ARMED: ")+bossModifierLabel(bossModifier)+(bossModifier!=BossModifier::Standard?" (+25% XP & +2 Bonus Tickets on a sparring-rematch win!)":" (standard sparring rewards)");
       ambientTextTicks=200;
      }
      rematchModHeld[mi]=down;
