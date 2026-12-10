@@ -162,6 +162,7 @@ struct RegionalFight {
  int bossHealth() const { return std::visit([](const auto& e){ return e.bossHealth; },enc); }
  void setBossHealth(int hp) { std::visit([hp](auto& e){ e.bossHealth=hp; },enc); }
  int bossMaxHealth() const { return std::visit([](const auto& e){ return e.bossMaxHealth; },enc); }
+ void applyKaedamaHeat(int tier) { std::visit([tier](auto& e){ e.applyKaedamaHeat(tier); },enc); }
  Arena& arena() { return std::visit([](auto& e) -> Arena& { return e.arena; },enc); }
  const Arena& arena() const { return std::visit([](const auto& e) -> const Arena& { return e.arena; },enc); }
  float bossX() const { return std::visit([](const auto& e){ return e.boss.x; },enc); }
@@ -513,6 +514,18 @@ struct Session {
  std::array<std::uint64_t,kBossCount> openWorldBestTicks{};
  std::string dailyChalkboardText() const {
   return formatDailyChalkboard(clock.day,bossProgress,kaedama);
+ }
+ // The counter offer derives from campaign state each time it is read:
+ // Kaedama appears only once Susano has fallen, so the secret cycle is
+ // never named at the counter before the epilogue reveals it.
+ void syncKaedamaOffer() {
+  meal.kaedamaOffered=canStartKaedamaCycle(bossProgress);
+  const int next=std::min(kMaxKaedamaTier,kaedama.tier+1);
+  meal.kaedamaNextTier=next;
+  meal.kaedamaNextTitle=kaedamaHeatTitle(next);
+  meal.kaedamaNextHpPercent=kaedamaHpScalePercent(next);
+  meal.kaedamaNextDamagePercent=kaedamaDamageScalePercent(next);
+  if(!meal.kaedamaOffered) meal.disarmKaedama();
  }
  bool startKaedamaCycle(unsigned presence) {
   if(!beginKaedamaCycle(kaedama,bossProgress,quests,domain)) return false;
@@ -3216,6 +3229,7 @@ struct Session {
   else if(id==BossId::GoldenChicken && allowGoldenAndSusano) regional.emplace(GoldenChickenEncounter{id,presence,cmask});
   else if(id==BossId::SusanoChicken && allowGoldenAndSusano) regional.emplace(SusanoChickenEncounter{id,presence,cmask});
   else return false;
+  regional->applyKaedamaHeat(kaedama.tier);
   regional->applyBuilds(arena.build);
   // Boss fights are inside ramen shops (Boss 2026-12-08): scooters park
   // outside, like every interior. Without this the party returned from
@@ -4783,6 +4797,7 @@ struct Session {
   else if(diner.cursor==kActionFestival) selected+="Super Bowl Ramen Festival";
   else if(diner.cursor==kActionAntidote) selected+="Buy Antidote (2 tickets)";
   else if(diner.cursor==kActionRest) selected+="Rest until morning";
+  else if(diner.cursor==kActionKaedama) selected+="Order Kaedama: "+meal.kaedamaNextTitle+(meal.kaedamaArmed?" (press Confirm again to begin the cycle)":" (Second Helping, NG+)");
   else selected+="Talk to Mabel";
   selected+="\n";
   if(diner.fullness>=kTooFullToEat) return selected+"You're full. Fight option selects the chicken challenge.";
@@ -7340,8 +7355,10 @@ struct Session {
     cooking.openCooking(loadouts,presence,meal.lastActor);
     meal.requireRelease(); if(meal.openTicks<100000) ++meal.openTicks; return;
    }
+   syncKaedamaOffer();
    const auto action=meal.step(in,presence);
    if(action==CounterAction::Leave) { story.close(); progress.requireRelease(); }
+   if(action==CounterAction::Kaedama) { if(startKaedamaCycle(presence)) { story.close(); progress.requireRelease(); } }
    if(action==CounterAction::FightAgain) startHungryFight(presence);
    if(action==CounterAction::Talk) customer.openTalk();
    if(action==CounterAction::Festival) { refreshFestivalContext(); festival.begin(FestivalStage::Hub); meal.requireRelease(); }
