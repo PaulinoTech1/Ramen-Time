@@ -4,6 +4,7 @@
 #include <locale>
 #include <sstream>
 #include <string>
+#include <string_view>
 #include <vector>
 #include "levels.h"
 #include "bowls.h"
@@ -27,9 +28,9 @@ struct PlayerLoadout {
  unsigned ownedIngredients{0};
  unsigned ownedTechniques{0};
 };
-inline int bowlIndex(const char* id) { for(std::size_t i=0;i<kBowls.size();i++) if(std::string(kBowls[i].id)==id) return static_cast<int>(i); return -1; }
-inline int ingredientIndex(const char* id) { for(std::size_t i=0;i<kIngredients.size();i++) if(std::string(kIngredients[i].id)==id) return static_cast<int>(i); return -1; }
-inline int techniqueIndex(const char* id) { for(std::size_t i=0;i<kTechniques.size();i++) if(std::string(kTechniques[i].id)==id) return static_cast<int>(i); return -1; }
+inline int bowlIndex(const char* id) { if(id==nullptr) return -1; const std::string_view want(id); for(std::size_t i=0;i<kBowls.size();i++) if(std::string_view(kBowls[i].id)==want) return static_cast<int>(i); return -1; }
+inline int ingredientIndex(const char* id) { if(id==nullptr) return -1; const std::string_view want(id); for(std::size_t i=0;i<kIngredients.size();i++) if(std::string_view(kIngredients[i].id)==want) return static_cast<int>(i); return -1; }
+inline int techniqueIndex(const char* id) { if(id==nullptr) return -1; const std::string_view want(id); for(std::size_t i=0;i<kTechniques.size();i++) if(std::string_view(kTechniques[i].id)==want) return static_cast<int>(i); return -1; }
 // The starting loadout: Ordinary Ceramic (2 slots, 3 capacity), Shoyu Tare
 // + Nori (the two starting ingredients), Mise en Place (starting technique).
 inline PlayerLoadout startingLoadout() {
