@@ -72,7 +72,9 @@ struct HurricaneBettysInterior {
  // The current dialogue text. The initiating player is PLAYER N; a second
  // present player supplies the companion line at step 2.
  std::string text(unsigned presence) const {
-  if(!active) return "";
+  // Interiors depth 5: no active player, no beat; the shift below
+  // must never see a negative or oversize slot.
+  if(!active || activePlayer<0 || activePlayer>=12) return "";
   const std::string p="PLAYER "+std::to_string(activePlayer+1);
   const bool multiplayer=(presence&~ (1u<<static_cast<unsigned>(activePlayer)))!=0;
   const std::string second=companionLabel(presence,activePlayer);

@@ -111,6 +111,9 @@ struct MissRamenInterior {
  }
  void closeOrder() { ordering=false; orderPlayer=-1; }
  static std::string missResultText(MealResult r,int item,const Diner& d) {
+  // Interiors depth 5: a corrupt item fails closed instead of
+  // indexing the menu out of bounds (ASan/UBSan confirmed).
+  if(item<0 || item>=kMissMenuCount) return "";
   const auto& f=kMissMenu[static_cast<std::size_t>(item)];
   switch(r) {
    case MealResult::Ordered: return std::string("Ordered ")+f.name+" for "+std::to_string(f.cost)+" ticket"+(f.cost==1?"":"s")+" ("+std::to_string(d.tickets)+" left).";
@@ -122,11 +125,17 @@ struct MissRamenInterior {
    default: return "";
   }
  }
- static std::string missActionLabel(const Diner& d,int action) {
+ static std::string missActionLabel(const Diner& d,int action,bool claimState=true) {
   if(action==missLeaveAction()) return "Step back outside";
+  // Interiors depth 5: a corrupt action fails closed; the order
+  // label claims tray/ticket state only when the ordering player is
+  // the sole possible confirmer (claimState), because any present
+  // player confirms on their own tickets and tray. Depth 4 fixed
+  // the eat label; the order label still claimed both.
+  if(action<0 || action>missLeaveAction()) return "No action";
   const int item=action%kMissMenuCount;
   const auto& f=kMissMenu[static_cast<std::size_t>(item)];
-  if(action<kMissMenuCount) { std::string label=std::string("Order ")+f.name+" - "+std::to_string(f.cost)+" ticket"+(f.cost==1?"":"s")+", +"+std::to_string(f.fullness)+" fullness ("+f.blurb+")"; if(d.trayCount()+d.missTrayCount()>=kTrayCapacity) label+=" (tray full)"; else if(d.tickets<f.cost) label+=" (need "+std::to_string(f.cost-d.tickets)+" more)"; return label; }
+  if(action<kMissMenuCount) { std::string label=std::string("Order ")+f.name+" - "+std::to_string(f.cost)+" ticket"+(f.cost==1?"":"s")+", +"+std::to_string(f.fullness)+" fullness ("+f.blurb+")"; if(claimState && d.trayCount()+d.missTrayCount()>=kTrayCapacity) label+=" (tray full)"; else if(claimState && d.tickets<f.cost) label+=" (need "+std::to_string(f.cost-d.tickets)+" more)"; return label; }
   // Interiors depth 4: any present player confirms on their own
   // tray, so the shared cursor label claims no count; the per-player
   // tray lines above carry the counts.
@@ -139,6 +148,9 @@ struct MissRamenInterior {
  // tray of the player who confirms.
  MissOrderResult stepOrder(const std::array<Input,12>& in,unsigned presence,Restaurant& meal) {
   if(!ordering) return MissOrderResult::None;
+  // Interiors depth 5: a corrupt shared cursor normalizes instead
+  // of indexing the menu out of bounds on confirm.
+  orderCursor=((orderCursor%missActionCount())+missActionCount())%missActionCount();
   if(orderTicks<100000) ++orderTicks;
   MissOrderResult result=MissOrderResult::None;
   for(unsigned i=0;i<12;i++) {
@@ -185,7 +197,11 @@ struct MissRamenInterior {
    if(empty) text+=" empty";
   }
   const int labelPlayer=orderPlayer>=0 && orderPlayer<12?orderPlayer:0;
-  text+="\n  > "+missActionLabel(meal.diners[static_cast<std::size_t>(labelPlayer)],orderCursor);
+  // Interiors depth 5: tray/ticket claims ride only when the
+  // ordering player is the sole present confirmer.
+  int presentCount=0; for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) ++presentCount;
+  const bool claimState=presentCount==1 && (presence&(1u<<static_cast<unsigned>(labelPlayer)))!=0;
+  text+="\n  > "+missActionLabel(meal.diners[static_cast<std::size_t>(labelPlayer)],orderCursor,claimState);
   if(!lastOrderResult.empty()) text+="\n  "+lastOrderResult;
   // Interiors depth 2: the menu states its own controls. Dodge leaves
   // (stepOrder), the Leave cursor is not the only exit, and neither was
@@ -196,7 +212,9 @@ struct MissRamenInterior {
  // The current dialogue text. The initiating player is PLAYER N; a second
  // present player supplies the companion line at step 2.
  std::string text(unsigned presence) const {
-  if(!active) return "";
+  // Interiors depth 5: no active player, no beat; the shift below
+  // must never see a negative or oversize slot.
+  if(!active || activePlayer<0 || activePlayer>=12) return "";
   const std::string p="PLAYER "+std::to_string(activePlayer+1);
   const bool multiplayer=(presence&~ (1u<<static_cast<unsigned>(activePlayer)))!=0;
   const std::string second=companionLabel(presence,activePlayer);
