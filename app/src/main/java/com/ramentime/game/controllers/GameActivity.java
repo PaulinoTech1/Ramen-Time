@@ -198,6 +198,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private volatile boolean abandonSuiteFightRequested; // Batch S1: Back to Boss Select, consumed on the GL thread in onDrawFrame.
  private boolean touchPlayer;
  private long antidoteArmedAtMs; // touch antidote two-tap arm (MenuControls.antidoteTapArms)
+ private long restArmMs,lobbyArmMs; private Button restButton,lobbyButton; // two-tap arms for consequential bar buttons (MenuControls.confirmTap)
  private float touchX,touchZ;
  private int touchDirectionMask; // held touch-move buttons (LEFT=1, UP=2, DOWN=4, RIGHT=8); recomputed on release so one button cannot zero another held direction
  private final boolean[] guardHeld=new boolean[12]; // Guard (L1) is a held input; publish() copies it into pending slot 10 per player
@@ -795,8 +796,8 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   LinearLayout actions=new LinearLayout(this);
   String[] moveLabels={"LEFT","UP","DOWN","RIGHT"};
   for(int direction=0;direction<4;direction++) { final int d=direction; Button move=new Button(this); move.setText(moveLabels[d]); move.setFocusable(false);
-   move.setOnTouchListener((v,e)->{ if(controllers.assignments.devices[0]>=0 || paused || !focused) return false;
-    int action=e.getActionMasked(); boolean down=action==MotionEvent.ACTION_DOWN || action==MotionEvent.ACTION_POINTER_DOWN,up=action==MotionEvent.ACTION_UP || action==MotionEvent.ACTION_POINTER_UP || action==MotionEvent.ACTION_CANCEL;
+   move.setOnTouchListener((v,e)->{ int action=e.getActionMasked(); boolean down=action==MotionEvent.ACTION_DOWN || action==MotionEvent.ACTION_POINTER_DOWN,up=action==MotionEvent.ACTION_UP || action==MotionEvent.ACTION_POINTER_UP || action==MotionEvent.ACTION_CANCEL;
+    if(!up && (controllers.assignments.devices[0]>=0 || paused || !focused)) return false; // release always clears: a pad joining mid-hold must not strand a direction
     if(down) { touchPlayer=true; if(v.getParent()!=null) v.getParent().requestDisallowInterceptTouchEvent(true); touchDirectionMask|=1<<d; }
     else if(up) { touchDirectionMask&=~(1<<d); if(touchDirectionMask==0 && v.getParent()!=null) v.getParent().requestDisallowInterceptTouchEvent(false); }
     else return true;
@@ -806,14 +807,14 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   practiceGuard=practiceHoldButton("GUARD",false); actions.addView(practiceGuard);
   practiceSkip=practiceHoldButton("SKIP WARM-UP",true); actions.addView(practiceSkip);
   Button restart=new Button(this); restart.setText("RESTART FIGHT"); restart.setFocusable(false); restart.setOnClickListener(v->showRestartDialog()); actions.addView(restart);
-  Button collect=new Button(this); collect.setText("PICK UP EGGS"); collect.setFocusable(false); collect.setOnClickListener(v->{ if(!paused && focused) synchronized(inputLock) { if(touchPlayer && controllers.assignments.devices[0]<0) collectPending|=1; } }); actions.addView(collect);
-  Button interact=new Button(this); interact.setText("INTERACT"); interact.setFocusable(false); interact.setOnTouchListener((v,e)->{ if(controllers.assignments.devices[0]>=0 || paused || !focused) return false; boolean down=e.getActionMasked()==MotionEvent.ACTION_DOWN,up=e.getActionMasked()==MotionEvent.ACTION_UP || e.getActionMasked()==MotionEvent.ACTION_CANCEL; if(!down && !up) return true; touchPlayer=true; synchronized(inputLock) { interacting[0]=down; } publish(); if(up) v.performClick(); return true; }); actions.addView(interact);
+  Button collect=new Button(this); collect.setText("PICK UP EGGS"); collect.setFocusable(false); collect.setOnClickListener(v->{ if(!paused && focused && controllers.assignments.devices[0]<0) { touchPlayer=true; synchronized(inputLock) { collectPending|=1; } publish(); } }); actions.addView(collect);
+  Button interact=new Button(this); interact.setText("INTERACT"); interact.setFocusable(false); interact.setOnTouchListener((v,e)->{ boolean down=e.getActionMasked()==MotionEvent.ACTION_DOWN,up=e.getActionMasked()==MotionEvent.ACTION_UP || e.getActionMasked()==MotionEvent.ACTION_CANCEL; if(!up && (controllers.assignments.devices[0]>=0 || paused || !focused)) return false; if(!down && !up) return true; if(down) touchPlayer=true; synchronized(inputLock) { interacting[0]=down; } publish(); if(up) v.performClick(); return true; }); actions.addView(interact);
   Button dodge=new Button(this); dodge.setText("DODGE / BACK"); dodge.setFocusable(false); dodge.setOnClickListener(v->{ if(!paused && focused) { touchPlayer=controllers.assignments.devices[0]<0; synchronized(inputLock) { if(touchPlayer) { if(inCounter && counterPanel>=2 && counterPanel<=4) counterBackRequested=true; else pending[6]=1; } } hudDirty=true; publish(); } }); actions.addView(dodge);
   // Ramen Counter sits right after the core actions so it is never cut off at the end of the scrolling bar (Boss 2026-11-15).
   Button counter=new Button(this); counter.setText("RAMEN COUNTER"); counter.setFocusable(false); counter.setOnClickListener(v->{ if(!paused && focused) { openCounterRequested=true; hudDirty=true; } }); actions.addView(counter);
   Button skip=new Button(this); skip.setText("SKIP ARRIVAL"); skip.setFocusable(false); skip.setOnClickListener(null); skip.setOnTouchListener((v,e)->{ if(e.getAction()==android.view.MotionEvent.ACTION_DOWN){ skipArrivalDownMs=android.os.SystemClock.uptimeMillis(); return true; } if(e.getAction()==android.view.MotionEvent.ACTION_UP || e.getAction()==android.view.MotionEvent.ACTION_CANCEL){ if(e.getAction()==android.view.MotionEvent.ACTION_UP && !paused && focused && skipArrivalDownMs>0 && android.os.SystemClock.uptimeMillis()-skipArrivalDownMs>=1000L){ queueRenderEvent(()->skipArrival()); requestFrame(); } skipArrivalDownMs=0; return true; } return false; }); actions.addView(skip);
   Button market=new Button(this); market.setText("MARKET OPENING"); market.setFocusable(false); market.setOnClickListener(v->replayOpening()); actions.addView(market);
-  Button rest=new Button(this); rest.setText("REST UNTIL MORNING"); rest.setFocusable(false); rest.setOnClickListener(v->{ if(!paused && focused) { restRequested=true; hudDirty=true; } }); actions.addView(rest);
+  Button rest=new Button(this); restButton=rest; rest.setText("REST UNTIL MORNING"); rest.setFocusable(false); rest.setOnClickListener(v->{ if(paused || !focused) return; long now=android.os.SystemClock.uptimeMillis(); if(MenuControls.confirmTap(restArmMs,now)) { restArmMs=0; rest.setText("Rest until morning"); restRequested=true; } else { restArmMs=now; rest.setText("Tap again: rest"); } hudDirty=true; }); actions.addView(rest);
   Button sauces=new Button(this); sauces.setText("SOY SAUCES"); sauces.setFocusable(false); sauces.setOnClickListener(v->{ if(!paused&&focused) { openSoyRequested=true; hudDirty=true; } }); actions.addView(sauces);
   Button builder=new Button(this); builder.setText("BOWL BUILDER"); builder.setFocusable(false); builder.setOnClickListener(v->{ if(!paused&&focused) { openBowlBuilderRequested=true; hudDirty=true; } }); actions.addView(builder);
   Button cat=new Button(this); cat.setText("MARKET CAT"); cat.setFocusable(false); cat.setOnClickListener(v->{ if(!paused && focused) { openCatRequested=true; hudDirty=true; } }); actions.addView(cat);
@@ -837,7 +838,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   Button qaLab=new Button(this); qaLab.setText("MENU: QA LAB"); qaLab.setFocusable(false); qaLab.setOnClickListener(v->{ if(paused) { pausePanel=5; qaLabSelection=0; controllers.reclaim=-1; refreshPauseHud(); } }); actions.addView(qaLab);
   Button menuControllers=new Button(this); menuControllers.setText("MENU: CONTROLLERS"); menuControllers.setFocusable(false); menuControllers.setOnClickListener(v->{ if(paused) startActivity(new android.content.Intent(this,ControllerActivity.class)); }); actions.addView(menuControllers);
   Button exit=new Button(this); exit.setText("MENU: EXIT TO MAIN MENU"); exit.setFocusable(false); exit.setOnClickListener(v->{ if(paused) finish(); }); actions.addView(exit);
-  Button lobby=new Button(this); lobby.setText("CONTROLLERS"); lobby.setFocusable(false); lobby.setOnClickListener(v->finish()); actions.addView(lobby);
+  Button lobby=new Button(this); lobbyButton=lobby; lobby.setText("CONTROLLERS"); lobby.setFocusable(false); lobby.setOnClickListener(v->{ long now=android.os.SystemClock.uptimeMillis(); if(MenuControls.confirmTap(lobbyArmMs,now)) finish(); else { lobbyArmMs=now; lobby.setText("Tap again: controllers"); } }); actions.addView(lobby);
   for(int i=0;i<actions.getChildCount();i++) if(actions.getChildAt(i) instanceof Button) {
    Button action=(Button)actions.getChildAt(i); String actionName=action.getText().toString(); int discovery=0;
    if(actionName.equals("BOWL BUILDER") || actionName.equals("MENU: BOWL BUILDER") || actionName.equals("SOY SAUCES") || actionName.equals("REST UNTIL MORNING")) discovery=1<<2;
@@ -996,9 +997,9 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   return button;
  }
  private boolean touchSlotAvailable() {
-  // A disconnected P1 can temporarily use touch without replacing the
-  // reserved controller identity, matching combat and menu input.
-  return MenuControls.touchFallback(controllers.assignments.devices[0]);
+  // One derivation (touch depth 2 supersedes the touch-audit slot
+  // rule): bars, hints, and prompt names all read touchFallbackActive.
+  return MenuControls.touchFallbackActive(controllers.assignments.devices,controllers.assignments.identities,touchPlayer);
  }
  private void clearTouchCue() {
   touchCueHeld=touchCuePressed=touchCueCancelled=false;
@@ -1086,7 +1087,11 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private void showHud(CharSequence text) {
   lastHudSource=text;
   if(worldPause!=null)worldPause.setVisibility(inWorld && !paused?View.VISIBLE:View.GONE);
-  boolean touchMode=true; for(int id:controllers.assignments.devices) touchMode&=id<0;
+  long armNow=android.os.SystemClock.uptimeMillis();
+  if(restArmMs>0 && !MenuControls.confirmTap(restArmMs,armNow) && armNow>restArmMs) { restArmMs=0; if(restButton!=null) restButton.setText("Rest until morning"); }
+  if(lobbyArmMs>0 && !MenuControls.confirmTap(lobbyArmMs,armNow) && armNow>lobbyArmMs) { lobbyArmMs=0; if(lobbyButton!=null) lobbyButton.setText("Controllers"); }
+  boolean touchMode=MenuControls.touchFallbackActive(controllers.assignments.devices,controllers.assignments.identities,touchPlayer);
+  if(!touchMode && (touchDirectionMask!=0 || touchX!=0 || touchZ!=0 || interacting[0])) { touchDirectionMask=0; touchX=touchZ=0; interacting[0]=false; publish(); } // a pad taking P1 over never inherits a held touch direction
   boolean touchPractice=touchMode && !paused && practiceRoosterActive();
   boolean touchCombat=touchSlotAvailable() && focused && !paused && !videoActive
       && qtePrompt.getVisibility()!=View.VISIBLE && !touchPractice
@@ -1307,8 +1312,8 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    if(released) publish();
   }
   int touchActor=MenuControls.actor(controllers.assignments.devices);
-  hud.menuControls(!paused&&menuActive(),counterPanel>=2&&counterPanel<=4,"Touch: P"+(touchActor+1)+" "+playerName(touchActor));
-  hud.counterControls(!paused&&inCounter&&counterPanel==1,!paused&&inCounter?counterMenuHint(touchActor):"");
+  hud.menuControls(touchMode&&!paused&&menuActive(),counterPanel>=2&&counterPanel<=4,"Touch: P"+(touchActor+1)+" "+playerName(touchActor));
+  hud.counterControls(touchMode&&!paused&&inCounter&&counterPanel==1,!paused&&inCounter?counterMenuHint(touchActor):"");
  }
  private void publish() {
   if(controllers==null) return;
@@ -1989,12 +1994,17 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  }
  private void installSurfaceTouchListener(android.view.View target) { // the surface touch path (touch move + tap-to-interact), shared by onCreate and the GLES fallback view
   target.setOnTouchListener((v,e)->{
-   if(e.getActionMasked()==MotionEvent.ACTION_UP || e.getActionMasked()==MotionEvent.ACTION_CANCEL) { touchX=touchZ=0; }
-   else if(e.getActionMasked()==MotionEvent.ACTION_DOWN && e.getX()>v.getWidth()/2f && (touchPlayer || inOpening || inCounter || inWorld || inFortune) && controllers.assignments.devices[0]<0) { touchPlayer=true; synchronized(inputLock) { pending[4]=1; } }
-   else if(e.getX()<v.getWidth()/2f && controllers.assignments.devices[0]<0) {
-    touchPlayer=true;
-    touchX=Math.max(-1,Math.min(1,(e.getX()/v.getWidth()-.25f)*6));
-    touchZ=Math.max(-1,Math.min(1,(e.getY()/v.getHeight()-.6f)*4));
+   int action=e.getActionMasked();
+   if(action==MotionEvent.ACTION_UP || action==MotionEvent.ACTION_CANCEL) { if(e.getPointerCount()<=1) touchX=touchZ=0; }
+   else if(MenuControls.surfaceTapAllowed(focused,paused,mapOpen(),videoActive) && controllers.assignments.devices[0]<0) {
+    int index=e.getActionIndex();
+    float x=e.getX(index),y=e.getY(index);
+    if((action==MotionEvent.ACTION_DOWN || action==MotionEvent.ACTION_POINTER_DOWN) && x>v.getWidth()/2f && (touchPlayer || inOpening || inCounter || inWorld || inFortune)) { touchPlayer=true; synchronized(inputLock) { pending[4]=1; } }
+    else if(x<v.getWidth()/2f && (action==MotionEvent.ACTION_DOWN || action==MotionEvent.ACTION_POINTER_DOWN || action==MotionEvent.ACTION_MOVE)) {
+     touchPlayer=true;
+     touchX=Math.max(-1,Math.min(1,(x/v.getWidth()-.25f)*6));
+     touchZ=Math.max(-1,Math.min(1,(y/v.getHeight()-.6f)*4));
+    }
    }
    publish(); return true;
   });
@@ -2195,13 +2205,14 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  // Cinematic prompt: the C++ side emits TITLE / ACTION / SECONDS. The
  // ACTION is mapped here to the player's configured button label, so a
  // remapped controller shows its own button (Section 4).
- // The name a player should press for an action. A touch-only party (no
- // controller assigned) gets the on-screen button name where touch has one
- // (HudText.touchLabel); everyone else gets the bound controller button.
- // The controller-mapping panel still lists real bindings via buttonLabel.
- private boolean touchOnly() { for(int id:controllers.assignments.devices) if(id>=0) return false; return true; }
+ // The name a player should press for an action. A live touch fallback
+ // (touch-only, or P1 disconnected beside assigned pads) gets the on-screen
+ // button name where touch has one (HudText.touchLabel); everyone else
+ // gets the bound controller button. The controller-mapping panel still
+ // lists real bindings via buttonLabel.
+ private boolean touchFallback() { return MenuControls.touchFallbackActive(controllers.assignments.devices,controllers.assignments.identities,touchPlayer); }
  private String controlName(String action) {
-  String touch=touchOnly()?HudText.touchLabel(action):null;
+  String touch=touchFallback()?HudText.touchLabel(action):null;
   if(touch!=null) return touch;
   return buttonLabel(controllers.keyCodeFor(-1,"Retreat".equals(action)?"Collect":action));
  }
@@ -2614,7 +2625,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    // during unpaused walking too, so declining the tutorial offer
    // never leaves movement unnamed.
    if(snapshot[126]>=3) text.append("Left stick: walk | Confirm: interact");
-   else if(!walkingScene || paused) text.append(snapshot[126]<1?"Press "+controlName("Confirm")+" or "+controlName("Throw")+" (touch: tap right side): continue | Left stick up/down: choose":snapshot[126]==1?(touchOnly()?"Hold SKIP ARRIVAL to skip the entrance. "+controlName("Confirm")+" still only advances dialogue.":"Hold "+controlName("Charge")+" to skip the entrance (touch: hold SKIP ARRIVAL). Confirm still only advances dialogue."):"");
+   else if(!walkingScene || paused) text.append(snapshot[126]<1?"Press "+controlName("Confirm")+" or "+controlName("Throw")+" (touch: tap right side): continue | Left stick up/down: choose":snapshot[126]==1?(touchFallback()?"Hold SKIP ARRIVAL to skip the entrance. "+controlName("Confirm")+" still only advances dialogue.":"Hold "+controlName("Charge")+" to skip the entrance (touch: hold SKIP ARRIVAL). Confirm still only advances dialogue."):"");
    // Single-surface rule: the opening names disconnected players only; ready players state nothing (the lobby already taught assignments). The token rides under the title line, as in the world branch (DEV-131).
    final String label=profileLabel(HudFocus.withDisconnected(text.toString(),controllers.assignments.identities,controllers.assignments.devices)); runOnUiThread(()->showHud(label));
   }
