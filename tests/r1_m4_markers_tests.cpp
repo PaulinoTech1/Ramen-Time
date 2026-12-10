@@ -70,7 +70,7 @@ int main() {
  { HEAP_SESSION(s); exploreIn(s,AreaId::Market); setStage(s.quests,4,2); s.story.visits=5;
    require(storyLineCount(s)==1,"m4 story: second beat reached shows the line"); }
  { HEAP_SESSION(s); exploreIn(s,AreaId::Market); setStage(s.quests,4,2); s.story.visits=6;
-   require(storyLineOf(s)=="Story quest: The Topology of Rain. The mathematician predicts rain. Hear the model, check the log, and decide what to say.","m4 story: at the branch shows the same objective line"); }
+   require(storyLineOf(s)=="Story quest: The Topology of Rain. The mathematician predicts rain. Hear the model, check the log, and decide what to say. A choice is waiting.","m4 story: at the branch the objective names the waiting choice"); }
  { HEAP_SESSION(s); exploreIn(s,AreaId::Market); setStage(s.quests,4,3); s.quests.endings[4]=3; s.story.visits=6;
    require(storyLineCount(s)==0,"m4 story: completed quest shows no line"); }
  { HEAP_SESSION(s); exploreIn(s,AreaId::Market); setStage(s.quests,4,1); s.story.visits=6;
@@ -81,7 +81,7 @@ int main() {
    require(lacks(s.explorationGuideText(15),"Story quest:"),"m4 story: not exploring shows no line"); }
  { HEAP_SESSION(s); exploreIn(s,AreaId::Market); setStage(s.quests,4,2); setStage(s.quests,5,2); s.story.visits=9;
    require(storyLineCount(s)==1,"m4 story: two due quests still show one line");
-   require(storyLineOf(s)=="Story quest: The Topology of Rain. The mathematician predicts rain. Hear the model, check the log, and decide what to say.","m4 story: the first due quest in registry order wins");
+   require(storyLineOf(s)=="Story quest: The Topology of Rain. The mathematician predicts rain. Hear the model, check the log, and decide what to say. A choice is waiting.","m4 story: the first due quest in registry order wins");
    require(lacks(s.explorationGuideText(15),"The Last Noodle"),"m4 story: the second due quest is not named"); }
  { HEAP_SESSION(s); exploreIn(s,AreaId::Market); setStage(s.quests,1,2); s.story.visits=4;
    require(storyLineCount(s)==0,"m4 story: hand-built quests never qualify"); }
