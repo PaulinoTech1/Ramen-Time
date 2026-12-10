@@ -36,7 +36,9 @@ struct Result {
   int ticks{}, bossStart{};
 };
 Result runFight(BossId boss, Archetype kind, int party, std::uint32_t seed) {
-  const unsigned presence = party == 1 ? 1u : (party == 4 ? 15u : 4095u);
+  // Presence derives from party size (balance depth 5): the old
+  // 1/4/12 ternary silently ran any other size as 12P.
+  const unsigned presence = party == 12 ? 4095u : ((1u << party) - 1u);
   auto s = std::make_unique<Session>();
   s->setSoloOptions(false, false);
   skipToExploring(*s, presence);
