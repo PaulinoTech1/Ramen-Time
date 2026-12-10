@@ -2653,7 +2653,7 @@ struct Session {
   // Technocopia entrance) must not hide the next gate for four seconds.
   line=explorationGoal();
   if(line.empty()) line=areaArrivalLine(world.area,missRamen.sequenceComplete,discoveredBossMask());
-  const auto ev=evaluateLivingEvent(world.area,clock.minuteOfDay);
+  const auto ev=evaluateLivingEvent(world.area,clock.minuteOfDay,weather.raining());
   if(ev.active) line+=std::string("\n[")+ev.title+"] "+ev.description;
   const std::string actPrefix=completeGameMode?(std::string(campaignActTitle(campaignActFor(bossProgress)))+"  ·  "):"";
   // District identity pass B: the banner closes with the district's
