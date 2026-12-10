@@ -16,7 +16,8 @@ final class GameHudView extends LinearLayout {
  void counterControls(boolean shown,String hint) { counterBar.setVisibility(shown?VISIBLE:GONE); if(!counterHint.getText().toString().equals(hint))counterHint.setText(hint); counterHint.setVisibility(shown?VISIBLE:GONE); }
  static final int MAP_PREVIOUS=5,MAP_NEXT=6,MAP_OBJECTIVE=7,MAP_CLOSE=8;
  static final int JOURNAL_PREVIOUS=9,JOURNAL_NEXT=10,JOURNAL_SELECT=11,JOURNAL_MAP=12,JOURNAL_BACK=13;
- private final LinearLayout navigationBar, journalBar;
+ static final int PAUSE_PREVIOUS=14,PAUSE_SELECT=15,PAUSE_NEXT=16,PAUSE_BACK=17;
+ private final LinearLayout navigationBar, journalBar, pauseBar;
  private final LinearLayout menuBar;
  private final TextView menuActor;
  private final Button menuBack;
@@ -35,6 +36,7 @@ final class GameHudView extends LinearLayout {
   button.setEnabled(enabled);
   button.setAlpha(enabled?1f:0.4f);
  }
+ void pauseControls(boolean shown) { pauseBar.setVisibility(shown?VISIBLE:GONE); }
  void menuControls(boolean shown,boolean back,String actor) { menuBar.setVisibility(shown?VISIBLE:GONE); if(!menuActor.getText().toString().equals(actor))menuActor.setText(actor); menuActor.setVisibility(shown?VISIBLE:GONE); menuBack.setVisibility(back?VISIBLE:GONE); }
  private final ProgressBar bossBar;
  private static final Pattern BOSS_HEALTH=Pattern.compile("(?:PHASE (I{1,3}) )?HP (\\d+)");
@@ -57,7 +59,7 @@ final class GameHudView extends LinearLayout {
  private final TextView damageLabel;
  private long damageUntil;
  void damage(int mask,boolean reducedMotion) {
-  if(reducedMotion) return; // Reduced motion suppresses the transient hit flash; the damage cue and health readouts still report the hit.
+  // Reduced motion does not suppress this label: it is static text naming who was hit, not motion, and removing it would remove the hit confirmation itself (fight readability pass 2).
   StringBuilder names=new StringBuilder(); for(int i=0;i<12;i++) if((mask&(1<<i))!=0) { if(names.length()>0) names.append(" / "); names.append("P").append(i+1); }
   damageLabel.setText(names+" hit!"); damageLabel.setVisibility(VISIBLE); damageUntil=android.os.SystemClock.uptimeMillis()+350;
   postDelayed(()->{ if(android.os.SystemClock.uptimeMillis()>=damageUntil) damageLabel.setVisibility(GONE); },360);
@@ -132,8 +134,11 @@ final class GameHudView extends LinearLayout {
       new int[]{MAP_PREVIOUS,MAP_NEXT,MAP_OBJECTIVE,MAP_CLOSE});
   journalBar=buildNavigationBar(new String[]{"Up","Set / clear","Down","Show on map","Back"},
       new int[]{JOURNAL_PREVIOUS,JOURNAL_SELECT,JOURNAL_NEXT,JOURNAL_MAP,JOURNAL_BACK});
+  pauseBar=buildNavigationBar(new String[]{"Up","Select","Down","Back"},
+      new int[]{PAUSE_PREVIOUS,PAUSE_SELECT,PAUSE_NEXT,PAUSE_BACK});
   addView(navigationBar,1);
   addView(journalBar,2);
+  addView(pauseBar,3);
   setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
  }
  /** Remediation (51998551 partial Sheet 4): hidden HUD text is fully hidden, accessibility included. While the text toggle hides the panel, the whole HUD subtree leaves the accessibility tree so no hidden text node is published; showing the text restores normal accessibility importance. */
@@ -201,7 +206,7 @@ final class GameHudView extends LinearLayout {
   pauseControl.setMinHeight(0); pauseControl.setMinimumHeight(0); pauseControl.setPadding(dp(4),0,dp(4),0);
   LinearLayout.LayoutParams barSize=(LinearLayout.LayoutParams)bossBar.getLayoutParams();
   barSize.height=dp(combat?4:7); barSize.topMargin=dp(combat?2:5); barSize.bottomMargin=dp(combat?4:9); bossBar.setLayoutParams(barSize);
-  if(combat) { int hp=Integer.parseInt(health.group(2)); bossStatus.setText((health.group(1)==null?"Boss":("Phase "+health.group(1)))+"     "+hp+" / "+maximum); bossBar.setMax(maximum); bossBar.setProgress(hp); }
+  if(combat) { int hp=Integer.parseInt(health.group(2)); bossStatus.setText(FightHudPolicy.bossStatusText(health.group(1),hp,maximum)); bossBar.setMax(maximum); bossBar.setProgress(hp); }
   StringBuilder content=new StringBuilder();
   String[] lines=raw.split("\n");
   // Count-aware layout (Phase F, spec section 17): more than four

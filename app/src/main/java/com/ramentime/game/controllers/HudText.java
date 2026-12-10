@@ -101,7 +101,9 @@ final class HudText {
   * touch hint). A touch-only player was told "Press X to continue" and
   * "Press Circle for moves practice" while the buttons read Interact and
   * Dodge / Back (emulator touch pass 2026-12-09). Guard and Charge are
-  * the fight and practice bar buttons. */
+  * the fight and practice bar buttons; Explore and Soy sauce are the
+  * Explore District and Soy Sauces action-bar buttons (touch audit
+  * 2026-12-09: both rendered the controller label L2/Triangle). */
  static String touchLabel(String action) {
   switch(action) {
    case "Confirm": return "Interact";
@@ -112,6 +114,8 @@ final class HudText {
    case "Pause": return "Pause";
    case "Guard": return "Guard";
    case "Charge": return "Charge";
+   case "Explore": return "Explore District";
+   case "Soy sauce": return "Soy Sauces";
    default: return null;
   }
  }
