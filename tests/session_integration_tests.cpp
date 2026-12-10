@@ -964,14 +964,15 @@ int main() {
   require(s.ambientText.find("Now entering Portland Street.")!=std::string::npos,"the banner names the area just entered");
   require(s.ambientText.find("Next: Fight.")!=std::string::npos,"the banner carries the objective line, not the generic arrival line (wayfinding re-pin: the objective direction now leads on arrival)");
   require(s.ambientText.find("Technocopia entrance (44 Portland Street)")==std::string::npos,"the Technocopia line no longer hides the objective on arrival");
-  require(s.ambientTextTicks==240,"the banner lasts four seconds");
+  require(s.ambientTextTicks==420,"first-visit banner lasts seven seconds for sign and landmark");
+  require(s.ambientText.find("Sign: PORTLAND STREET")!=std::string::npos,"first visit reads the street sign");
   // It fires exactly once: sixty idle ticks later the same banner is still
   // showing with its timer decayed, not re-fired to a fresh 240.
   for(int t=0;t<60;t++) { auto i0=idle(); s.step(i0,1); }
-  require(s.ambientTextTicks==180 && s.ambientText.find("Portland Street")!=std::string::npos,"the banner does not re-fire while the party stays");
+  require(s.ambientTextTicks==360 && s.ambientText.find("Portland Street")!=std::string::npos,"the banner does not re-fire while the party stays");
   // It expires: after the full 240 ticks the guide returns.
-  for(int t=0;t<180;t++) { auto i0=idle(); s.step(i0,1); }
-  require(s.ambientText.empty() && s.ambientTextTicks==0,"the banner clears after four seconds");
+  for(int t=0;t<360;t++) { auto i0=idle(); s.step(i0,1); }
+  require(s.ambientText.empty() && s.ambientTextTicks==0,"the banner clears after seven seconds");
   require(s.explorationGuideText(1).find("Portland Street")!=std::string::npos,"the guide names the area after the banner expires");
   // Rapid crossings: back to the Market, the banner fires again, once.
   // The Rail Conductor guards the Portland east gate, so it must fall
@@ -1258,7 +1259,7 @@ int main() {
     s.world.walkers[0]={c.gx,c.gz}; s.world.gateCooldown=0;
     press(s);
     require(s.world.area==c.dest,"the gate opens once its guard falls");
-    require(s.ambientText.find(std::string("Now entering ")+areaShortName(c.dest)+".")!=std::string::npos && s.ambientTextTicks==240,"the arrival banner fires on travel after the guard falls");
+    require(s.ambientText.find(std::string("Now entering ")+areaShortName(c.dest)+".")!=std::string::npos && (s.ambientTextTicks==240||s.ambientTextTicks==420),"the arrival banner fires on travel after the guard falls");
    }
   }
   // Portland Street's west gate has two guards: blocked while either
