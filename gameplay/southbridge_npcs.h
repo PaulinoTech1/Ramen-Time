@@ -40,13 +40,24 @@ inline constexpr std::array<SouthbridgeNpcDef,4> kSouthbridgeNpcDefs{{
  {SouthbridgeNpcId::EddieRegular,"eddie_regular","Eddie (Betty's regular)",4.f,1.f,12,20,"Content, certain, a one-bowl man. Has opinions about menus.",
   {"\"One bowl. That's the whole menu. That's the whole point.\"","\"SAVING THE WORLD ONE BOWL AT A TIME. You read the sign, right?\"","\"People come here to stop choosing. One bowl, no decisions.\"","\"I tried the ramen places. Too many choices. I came back.\""}},
 }};
-inline const SouthbridgeNpcDef& southbridgeNpcDef(SouthbridgeNpcId id) { return kSouthbridgeNpcDefs[static_cast<std::size_t>(id)]; }
+inline const SouthbridgeNpcDef& southbridgeNpcDef(SouthbridgeNpcId id) {
+ // Corrupt id fails closed to an empty def (depth 6).
+ static constexpr SouthbridgeNpcDef kEmpty{SouthbridgeNpcId::Count,"","",0.f,0.f,0,0,"",{"","","",""}};
+ return (id>=static_cast<SouthbridgeNpcId>(0) && id<SouthbridgeNpcId::Count) ? kSouthbridgeNpcDefs[static_cast<std::size_t>(id)] : kEmpty;
+}
 inline bool validSouthbridgeNpcId(SouthbridgeNpcId id) { return id>=static_cast<SouthbridgeNpcId>(0) && id<SouthbridgeNpcId::Count; }
 // Schedule legibility (weather/time refinement 2026-12-09): same away
 // line contract as the main roster, so a local's empty spot names the
 // hour they return.
-inline bool southbridgeNpcPresentAtHour(const SouthbridgeNpcDef& def,int hour) { return hour>=def.startHour && hour<def.endHour; }
+inline bool southbridgeNpcPresentAtHour(const SouthbridgeNpcDef& def,int hour) {
+ // One derivation with the locals step (depth 6).
+ return hourWindowPresent(def.startHour,def.endHour,hour);
+}
 inline std::string southbridgeNpcAwayLine(const SouthbridgeNpcDef& def) {
+ // Null name crashed and a corrupt window fabricated the return
+ // hour (depth 6, scheduleAwayText parity).
+ if(def.name==nullptr || !*def.name) return "";
+ if(def.startHour<0 || def.endHour<=def.startHour || def.endHour>24) return "";
  const auto pad=[](int v) { return (v<10?"0":"")+std::to_string(v); };
  return std::string(def.name)+" is away. Back at "+pad(def.startHour)+":00.";
 }
@@ -140,6 +151,7 @@ inline bool loadSouthbridgeNpcs(const std::string& text,SouthbridgeNpcs& destina
  SouthbridgeNpcs r;
  for(int i=0;i<4;i++) { auto& st=r.npcs[static_cast<std::size_t>(i)]; if(!(s>>st.familiarity>>st.lineIndex)) return false; st.present=false; }
  s>>std::ws; if(!s.eof() || !validSouthbridgeNpcs(r)) return false;
+ if(text!=saveSouthbridgeNpcs(r)) return false; // canonical only (depth 6)
  destination=r; return true;
 }
 } // namespace ramen

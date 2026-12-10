@@ -80,7 +80,9 @@ inline const NpcLook& npcLook(NpcId id) {
   // Chef Geno: gold, white apron, tall chef hat, red headband, spoon.
   {0.85f,0.75f,0.40f, 0.95f,0.95f,0.95f, 0.85f,0.85f,0.85f, 1.06f,0.f, NpcHeadwear::ChefHat,NpcFront::Apron,NpcBack::Spoon, 0.80f,0.15f,0.15f},
  }};
- return kLooks[static_cast<std::size_t>(id)];
+ // Corrupt id fails closed to the default look (depth 6).
+ static constexpr NpcLook kEmpty{};
+ return validNpcId(id) ? kLooks[static_cast<std::size_t>(id)] : kEmpty;
 }
 // Ben, the second half of the Established Couple. He stands to Ana's
 // right and faces her (west). His body colour is a warm tan, not the
@@ -101,7 +103,8 @@ inline const NpcLook& southbridgeNpcLook(SouthbridgeNpcId id) {
   // Eddie (Betty's regular): khaki, grey hair, flat cap.
   {0.62f,0.58f,0.40f, 0.75f,0.70f,0.55f, 0.70f,0.70f,0.70f, 0.98f,0.f, NpcHeadwear::FlatCap,NpcFront::None,NpcBack::None},
  }};
- return kLooks[static_cast<std::size_t>(id)];
+ static constexpr NpcLook kEmpty{};
+ return validSouthbridgeNpcId(id) ? kLooks[static_cast<std::size_t>(id)] : kEmpty;
 }
 // The Market regular at (5, 2): Tess, the bowl runner, in her bubble
 // orange (kChatBubbleStyles[3]), pale apron, cap, satchel.
@@ -334,8 +337,26 @@ inline bool npcFigureValid(const Model& m) {
 // verbatim legacy figure otherwise, so an NPC can never render
 // blank or crash the frame on a bad mesh.
 inline Model buildNpcModel(float x,float z,const NpcLook& look,int ticks) {
- Model m=buildAnimeNpcModel(x,z,look,ticks);
+ // Corrupt inputs sanitize before either builder (depth 6): a NaN
+ // height/colour/position poisoned every vertex, and the legacy
+ // fallback inherited the same NaN. Authored looks pass unchanged.
+ NpcLook clean=look;
+ auto channel=[](float v) { return std::isfinite(v) ? std::clamp(v,0.f,1.f) : 0.f; };
+ clean.r=channel(clean.r); clean.g=channel(clean.g); clean.b=channel(clean.b);
+ clean.sr=channel(clean.sr); clean.sg=channel(clean.sg); clean.sb=channel(clean.sb);
+ clean.hr=channel(clean.hr); clean.hg=channel(clean.hg); clean.hb=channel(clean.hb);
+ clean.headbandR=channel(clean.headbandR); clean.headbandG=channel(clean.headbandG); clean.headbandB=channel(clean.headbandB);
+ clean.height=std::isfinite(clean.height) ? std::clamp(clean.height,0.5f,1.5f) : 1.f;
+ clean.facing=std::isfinite(clean.facing) ? clean.facing : 0.f;
+ // A non-finite position keeps the verbatim legacy fallback
+ // contract (anime_qa pin); only the look sanitizes.
+ if(!std::isfinite(x) || !std::isfinite(z)) {
+  Model m=buildAnimeNpcModel(x,z,look,ticks);
+  if(npcFigureValid(m)) return m;
+  return buildLegacyNpcModel(x,z,look,ticks);
+ }
+ Model m=buildAnimeNpcModel(x,z,clean,ticks);
  if(npcFigureValid(m)) return m;
- return buildLegacyNpcModel(x,z,look,ticks);
+ return buildLegacyNpcModel(x,z,clean,ticks);
 }
 } // namespace ramen
