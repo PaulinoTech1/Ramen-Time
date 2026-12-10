@@ -46,6 +46,14 @@ public final class AudioRoutePolicyChecks {
   check(AudioRoutePolicy.resumePositionMs(65000,60000)==5000,"the resume position wraps inside the loop");
   check(AudioRoutePolicy.resumePositionMs(45000,0)==0,"an unknown duration restarts the loop");
   check(AudioRoutePolicy.resumePositionMs(-5,60000)==0,"a negative position restarts the loop");
+  // Audio depth 3: a failed player has nothing to rebuild, so a route
+  // change is its one retry; every other cell stays silent.
+  check(AudioRoutePolicy.shouldRetryMusicAfterRoute(true,true,true,false,speaker,external),"a failed selection retries on a route switch");
+  check(!AudioRoutePolicy.shouldRetryMusicAfterRoute(false,true,true,false,speaker,external),"a healthy player does not retry");
+  check(!AudioRoutePolicy.shouldRetryMusicAfterRoute(true,false,true,false,speaker,external),"silence selected means nothing to retry");
+  check(!AudioRoutePolicy.shouldRetryMusicAfterRoute(true,true,false,false,speaker,external),"an inactive game does not retry");
+  check(!AudioRoutePolicy.shouldRetryMusicAfterRoute(true,true,true,true,speaker,external),"a muted game does not retry");
+  check(!AudioRoutePolicy.shouldRetryMusicAfterRoute(true,true,true,false,both,bothReordered),"the same sink set is not new evidence");
   Path root=repoRoot();
   String cue=read(root,"app/src/main/java/com/ramentime/game/controllers/CuePlayer.java");
   check(cue.contains("Process.THREAD_PRIORITY_AUDIO"),"the cue pump runs at audio thread priority");
@@ -57,6 +65,7 @@ public final class AudioRoutePolicyChecks {
   check(music.contains("registerAudioDeviceCallback"),"the music controller watches route changes");
   check(music.contains("AudioRoutePolicy.shouldRebuildMusic"),"the music rebuild decision comes from the policy");
   check(music.contains("AudioRoutePolicy.resumePositionMs"),"the music rebuild resumes at the loop position");
+  check(music.contains("AudioRoutePolicy.shouldRetryMusicAfterRoute"),"the failed-music retry decision comes from the policy");
   System.out.println("AudioRoutePolicy checks="+checks+" PASS");
  }
 }

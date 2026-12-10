@@ -39,6 +39,19 @@ final class GlassTextStylePolicy {
  static final int SELECTION_TEXT_ARGB=0xFF9EF5CE;
  static final int LOCKED_TEXT_ARGB=0xFFD4D4D4;
  static final int QTE_TEXT_ARGB=0xFF11151B;
+ /** High-contrast fills (accessibility depth 3): opaque near-black
+  * variants of the glass fills. The setting previously reached only
+  * the dialogue background; the HUD panel, party rows, selection, and
+  * buttons stayed translucent glass. Every HUD text colour clears
+  * 7:1 on these over both scene extremes. */
+ static final int PANEL_HIGH_CONTRAST_ARGB=0xFF0B0D12;
+ static final int ROW_HIGH_CONTRAST_ARGB=0xFF161A22;
+ static final int SELECTION_HIGH_CONTRAST_ARGB=0xFF1D2A3A;
+ static final int BUTTON_HIGH_CONTRAST_ARGB=0xFF14181F;
+ static int panelArgb(boolean highContrast) { return highContrast?PANEL_HIGH_CONTRAST_ARGB:PANEL_ARGB; }
+ static int rowArgb(boolean highContrast) { return highContrast?ROW_HIGH_CONTRAST_ARGB:ROW_ARGB; }
+ static int selectionArgb(boolean highContrast) { return highContrast?SELECTION_HIGH_CONTRAST_ARGB:SELECTION_ARGB; }
+ static int buttonArgb(boolean highContrast) { return highContrast?BUTTON_HIGH_CONTRAST_ARGB:BUTTON_ARGB; }
  static final int PANEL_CORNER_DP=16;
  static final int PANEL_STROKE_DP=1;
  static final int PANEL_ELEVATION_DP=4;
@@ -66,27 +79,32 @@ final class GlassTextStylePolicy {
   return (Math.max(a,b)+0.05)/(Math.min(a,b)+0.05);
  }
  /** Contrast of opaque text on the glass panel over a scene colour. */
- static double panelContrast(int textArgb,int sceneRgb) {
-  return contrast(textArgb&0xffffff,compositeOver(PANEL_ARGB,sceneRgb));
+ static double panelContrast(int textArgb,int sceneRgb) { return panelContrast(textArgb,sceneRgb,false); }
+ static double panelContrast(int textArgb,int sceneRgb,boolean highContrast) {
+  return contrast(textArgb&0xffffff,compositeOver(panelArgb(highContrast),sceneRgb));
  }
  /** Contrast of opaque text on a party row: row fill over panel fill over the scene. */
- static double rowContrast(int textArgb,int sceneRgb) {
-  return contrast(textArgb&0xffffff,compositeOver(ROW_ARGB,compositeOver(PANEL_ARGB,sceneRgb)));
+ static double rowContrast(int textArgb,int sceneRgb) { return rowContrast(textArgb,sceneRgb,false); }
+ static double rowContrast(int textArgb,int sceneRgb,boolean highContrast) {
+  return contrast(textArgb&0xffffff,compositeOver(rowArgb(highContrast),compositeOver(panelArgb(highContrast),sceneRgb)));
  }
  /** Contrast of opaque text on the selection fill inside the panel. */
- static double selectionContrast(int textArgb,int sceneRgb) {
-  return contrast(textArgb&0xffffff,compositeOver(SELECTION_ARGB,compositeOver(PANEL_ARGB,sceneRgb)));
+ static double selectionContrast(int textArgb,int sceneRgb) { return selectionContrast(textArgb,sceneRgb,false); }
+ static double selectionContrast(int textArgb,int sceneRgb,boolean highContrast) {
+  return contrast(textArgb&0xffffff,compositeOver(selectionArgb(highContrast),compositeOver(panelArgb(highContrast),sceneRgb)));
  }
  /** Contrast of opaque text on a translucent fill over a scene colour. */
  static double fillContrast(int textArgb,int fillArgb,int sceneRgb) {
   return contrast(textArgb&0xffffff,compositeOver(fillArgb,sceneRgb));
  }
  /** Worst contrast over the two scene extremes, black and white. */
- static double worstPanelContrast(int textArgb) {
-  return Math.min(panelContrast(textArgb,0x000000),panelContrast(textArgb,0xffffff));
+ static double worstPanelContrast(int textArgb) { return worstPanelContrast(textArgb,false); }
+ static double worstPanelContrast(int textArgb,boolean highContrast) {
+  return Math.min(panelContrast(textArgb,0x000000,highContrast),panelContrast(textArgb,0xffffff,highContrast));
  }
- static double worstRowContrast(int textArgb) {
-  return Math.min(rowContrast(textArgb,0x000000),rowContrast(textArgb,0xffffff));
+ static double worstRowContrast(int textArgb) { return worstRowContrast(textArgb,false); }
+ static double worstRowContrast(int textArgb,boolean highContrast) {
+  return Math.min(rowContrast(textArgb,0x000000,highContrast),rowContrast(textArgb,0xffffff,highContrast));
  }
  static double worstFillContrast(int textArgb,int fillArgb) {
   return Math.min(fillContrast(textArgb,fillArgb,0x000000),fillContrast(textArgb,fillArgb,0xffffff));

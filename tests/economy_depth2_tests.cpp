@@ -60,7 +60,7 @@ int main() {
   std::array<PlayerLoadout,12> loadouts{};
   const std::string msg=applyRegionalShopFirstTaste(0,1u,1,loadouts,meal);
   require(meal.diners[0].tickets==99,"first taste still caps at 99");
-  require(has(msg,"+ 1 Noodle Tickets") && !has(msg,"+ 2 Noodle Tickets"),
+  require(has(msg,", +1 Noodle Tickets") && !has(msg,", +2 Noodle Tickets"),
           "first-taste message claims only tickets actually granted");
   require(has(msg,"cap"),"first-taste message names the cap when it eats tickets");
  }
