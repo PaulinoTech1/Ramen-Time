@@ -1542,7 +1542,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private String controllerPanelText() {
   int[] slots=controllerReclaimSlots(); int rows=slots.length+1;
   if(controllersSelection>=rows) controllersSelection=rows-1; if(controllersSelection<0) controllersSelection=0;
-  StringBuilder m=new StringBuilder("CONTROLLER OPTIONS (D-pad: move | Press "+controlName("Confirm")+": select | "+controlName("Dodge")+": back)\n");
+  StringBuilder m=new StringBuilder(touchOnly()?"CONTROLLER OPTIONS (Up / Down: move | Select: choose | Back: back)\n":"CONTROLLER OPTIONS (D-pad: move | Press "+controlName("Confirm")+": select | "+controlName("Dodge")+": back)\n");
   for(String action:MappingProfile.ACTIONS) m.append(action).append(": ").append(buttonLabel(controllers.keyCodeFor(-1,action))).append('\n');
   m.append("Rebind from the controller lobby (main menu).\n");
   if(slots.length==0) m.append("   No disconnected reserved slots.\n");
@@ -1564,7 +1564,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  // re-applies to the live session, like Reduced motion.
  private void toggleHoldToMash() { holdToMash=!holdToMash; saveDisplaySettings(); setAccessibilityOptions(controllers.reducedMotion,autoCrossStreets,holdToMash,controllers.longerPrompts); hudDirty=true; }
  private void toggleAutoCrossStreets() { autoCrossStreets=!autoCrossStreets; saveDisplaySettings(); setAccessibilityOptions(controllers.reducedMotion,autoCrossStreets,holdToMash,controllers.longerPrompts); hudDirty=true; }
- private void toggleHighContrastUi() { highContrastUi=!highContrastUi; saveDisplaySettings(); hudDirty=true; }
+ private void toggleHighContrastUi() { highContrastUi=!highContrastUi; saveDisplaySettings(); applyUiScale(); hudDirty=true; } // menus depth 3: applyUiScale carries setHighContrast to the HUD card; without it the row read ON while panels stayed unchanged until a UI Scale cycle
  // Display settings (Operation Big Screen D8/D11): UI scale and render
  // quality live in a "display" prefs file, not the fight checkpoint.
  // UI Scale changes the HUD text size (Small 14sp, Normal 16sp, Large
@@ -1641,7 +1641,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   if(settingsSelection==6) s.append("   Informational only: Confirm changes nothing here.\n   Use Android Quick Settings > Screen cast. It mirrors the\n   whole screen, not just the game, and shares notifications.\n   App-only casting (Ramen Time Cast) is not built yet.\n");
   if(settingsSelection>=7 && settingsSelection<=9 && voice==null) s.append("   Voice is unavailable on this device; Confirm\n   changes nothing on this row.\n");
   if(settingsSelection==7 && music!=null && music.muted()) s.append("   Music is muted, and the reading voice honors the music mute.\n");
-  if(settingsSelection==8) s.append(voice!=null&&VoicePolicy.voiceStyleActs(voice.voiceCount(),voice.ready())?"   Picks the highest-quality local neural voice on this device.\n   "+(touchOnly()?"Select cycles":"Press "+buttonLabel(controllers.keyCodeFor(-1,"Confirm"))+" to cycle")+" through installed natural voices.\n":"   Only one usable voice is installed on this device,\n   so there is nothing to cycle through.\n");
+  if(settingsSelection==8 && voice!=null) s.append(VoicePolicy.voiceStyleActs(voice.voiceCount(),voice.ready())?"   Picks the highest-quality local neural voice on this device.\n   "+(touchOnly()?"Select cycles":"Press "+buttonLabel(controllers.keyCodeFor(-1,"Confirm"))+" to cycle")+" through installed natural voices.\n":"   Only one usable voice is installed on this device,\n   so there is nothing to cycle through.\n");
   if(settingsSelection==9) s.append("   Gives NPCs, ramen chefs, and bosses their own distinct voices.\n");
   if(settingsSelection==10) s.append("   Records frame and thermal summaries on this device only.\n   Nothing leaves the device.\n");
   if(settingsSelection==11) s.append("   One-tap checks that run only when you tap them.\n   Nothing runs on its own; your save is never touched.\n");

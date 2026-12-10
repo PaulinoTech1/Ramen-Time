@@ -60,8 +60,15 @@ final class PauseMenu {
  // when no voice engine is available; the panel footnotes say so
  // instead of letting Confirm press silently do nothing.
  static boolean settingsRowActs(int row,boolean voiceAvailable) {
+  return settingsRowActs(row,voiceAvailable,true);
+ }
+ // Menus depth 3: voice style (row 8) acts only when voices can
+ // actually cycle; with one usable voice Confirm changes nothing
+ // and the row model must say so, matching its footnote.
+ static boolean settingsRowActs(int row,boolean voiceAvailable,boolean voiceStyleActs) {
   if(row==6) return false;
-  if(row>=7 && row<=9) return voiceAvailable;
+  if(row==8) return voiceAvailable && voiceStyleActs;
+  if(row==7 || row==9) return voiceAvailable;
   return row>=0 && row<SETTINGS_ROWS;
  }
  // Settings panel rows (menus refinement 2026-12-09): the row model
@@ -78,6 +85,7 @@ final class PauseMenu {
  static final int SETTINGS_CHARACTER_VOICES=9,SETTINGS_TELEMETRY=10;
  static final int SETTINGS_QA_LAB=11,SETTINGS_FIELD_MANUAL=12,SETTINGS_LONGER_PROMPTS=13;
  static int settingsMove(int row,int direction) {
+  if(direction==0) return row<0||row>=SETTINGS_ROWS?0:row;
   int next=row<0||row>=SETTINGS_ROWS?0:row;
   return (next+(direction<0?SETTINGS_ROWS-1:1))%SETTINGS_ROWS;
  }

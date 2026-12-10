@@ -383,7 +383,7 @@ public final class ControllerActivity extends Activity {
   boolean hasSave=hasSavedCampaign();
   if(continueButton!=null) continueButton.setVisibility(hasSave?View.VISIBLE:View.GONE);
   if(newGameButton!=null) {
-   newGameButton.setText(hasSave?"New game":"Start new game");
+   newGameButton.setText(MenuControls.focusedLabel(hasSave?"New game":"Start new game",newGameButton.hasFocus())); // menus depth 3: a label rewrite must not strip the focus marker while focused
    int base=hasSave?0xff33485f:0xff2e6b50;
    newGameButton.setTag(base);
    newGameButton.setBackgroundTintList(android.content.res.ColorStateList.valueOf(newGameButton.hasFocus()?0xffb5892e:base));
@@ -680,13 +680,18 @@ public final class ControllerActivity extends Activity {
   // Lobby focus navigation (Batch B/A9): Confirm activates the focused
   // control, Dodge closes the settings panel. Reclaim and remap capture
   // take precedence; unassigned devices fall through to join handling.
+  // Menus depth 3: Back closes an open drawer for any pad, joined
+  // or not; focus navigation needs no joined slot, so escaping a
+  // drawer must not either. The unjoined press is consumed here
+  // without controllers.key, so closing a drawer never joins.
+  if(controllers!=null && controllers.reclaim<0 && controllers.binding==null && Controllers.gamepad(InputDevice.getDevice(e.getDeviceId())) && e.getAction()==KeyEvent.ACTION_DOWN && e.getRepeatCount()==0 && controllers.isBackKey(e.getDeviceId(),e.getKeyCode())) {
+   boolean joined=controllers.assignments.slot(e.getDeviceId())>=0;
+   if(diagnostics!=null && diagnostics.getVisibility()==View.VISIBLE) { if(joined) controllers.key(e); diagnostics.setVisibility(View.GONE); if(settingsButton!=null) settingsButton.requestFocus(); return true; }
+   if(partyDrawer!=null && partyDrawer.getVisibility()==View.VISIBLE) { if(joined) controllers.key(e); partyDrawer.setVisibility(View.GONE); if(partyButton!=null) partyButton.requestFocus(); return true; }
+   if(extrasDrawer!=null && extrasDrawer.getVisibility()==View.VISIBLE) { if(joined) controllers.key(e); extrasDrawer.setVisibility(View.GONE); if(extrasButton!=null) extrasButton.requestFocus(); return true; }
+  }
   if(controllers!=null && controllers.reclaim<0 && controllers.binding==null && Controllers.gamepad(InputDevice.getDevice(e.getDeviceId())) && e.getAction()==KeyEvent.ACTION_DOWN && e.getRepeatCount()==0 && controllers.assignments.slot(e.getDeviceId())>=0) {
    if(e.getKeyCode()==controllers.keyCodeFor(e.getDeviceId(),"Confirm")) { View focus=getCurrentFocus(); if(focus!=null && focus.isFocusable()) { controllers.key(e); focus.performClick(); return true; } }
-   else if(controllers.isBackKey(e.getDeviceId(),e.getKeyCode())) {
-    if(diagnostics!=null && diagnostics.getVisibility()==View.VISIBLE) { controllers.key(e); diagnostics.setVisibility(View.GONE); if(settingsButton!=null) settingsButton.requestFocus(); return true; }
-    if(partyDrawer!=null && partyDrawer.getVisibility()==View.VISIBLE) { controllers.key(e); partyDrawer.setVisibility(View.GONE); if(partyButton!=null) partyButton.requestFocus(); return true; }
-    if(extrasDrawer!=null && extrasDrawer.getVisibility()==View.VISIBLE) { controllers.key(e); extrasDrawer.setVisibility(View.GONE); if(extrasButton!=null) extrasButton.requestFocus(); return true; }
-   }
   }
   // N-4 (G-065): an unassigned pad's Confirm on a focused reclaim button arms the reclaim WITHOUT joining, like the pause-panel pre-check in GameActivity: controllers.key(e) below would join it to a fresh slot first, and a device holding a slot can never answer the reclaim it just armed. The click arms via armReclaim (which refuses a held or never-reserved slot, so a stale click after a completed reclaim is a no-op); the press is consumed here so key() never sees it. Other buttons keep the join-then-click path: an unjoined pad joins with X on Continue.
   if(controllers!=null && controllers.reclaim<0 && controllers.binding==null && Controllers.gamepad(InputDevice.getDevice(e.getDeviceId())) && e.getAction()==KeyEvent.ACTION_DOWN && e.getRepeatCount()==0 && e.getKeyCode()==controllers.keyCodeFor(e.getDeviceId(),"Confirm") && controllers.assignments.slot(e.getDeviceId())<0 && isReclaimButton(getCurrentFocus())) { getCurrentFocus().performClick(); return true; }
