@@ -8,6 +8,13 @@ struct RingVertex { float x,y,z; };
 inline constexpr int kRingSegments=32;
 using RingVertices=std::array<RingVertex,kRingSegments*6>;
 inline RingVertices telegraphRing(float x,float z,float radius) {
+ // Fight readability depth 4: a corrupt NaN centre or radius drew
+ // NaN vertices and a negative radius inverted the annulus. The
+ // ring fails closed to a degenerate ring at the origin; valid
+ // inputs are byte-identical.
+ if(!std::isfinite(x)) x=0.f;
+ if(!std::isfinite(z)) z=0.f;
+ radius=std::isfinite(radius)?std::max(0.f,radius):0.f;
  struct RingLut {
   std::array<float,static_cast<std::size_t>(kRingSegments+1)> c{}, s{};
  };
