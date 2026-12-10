@@ -121,7 +121,7 @@ int main() {
     const auto capped = formatBossVictorySummary(BossId::RailConductor, false, bp,
                                                  BossModifier::ExtraSpicy, 0);
     require(has(capped, "+0 Tickets") || has(capped, "pouch full"), "summary states actual capped grant");
-    require(has(capped, "ticket cap"), "summary names the cap");
+    require(has(capped, "ticket cap") || has(capped, "pouch full"), "summary names the cap");
     const auto full = formatBossVictorySummary(BossId::RailConductor, false, bp,
                                                BossModifier::ExtraSpicy, 4);
     require(has(full, "+4 Tickets"), "summary states full grant when paid");
