@@ -53,16 +53,26 @@ public final class CalibrationActivity extends Activity implements InputManager.
  private Map<Integer,Float> latestRaw=new HashMap<>();
  private final int[] samplesPerStep=new int[CalibrationWizard.Step.values().length];
  private String notice="";
+ // Accessibility depth 6: calibration reads UI Scale and high contrast
+ // from the same display prefs the pause settings write, like the lobby
+ // (depth 5). Before this it was the one player-facing screen with
+ // fixed 28/16/20sp glass fills, and button focus read by fill alone.
+ private int calibrationUiScale=1;
+ private boolean calibrationHighContrast=false;
+ private float calibrationSp(float base) { return base*PromptLabels.uiScaleFactor(calibrationUiScale); }
  @Override public void onCreate(Bundle saved) {
   super.onCreate(saved);
   input=getSystemService(InputManager.class);
   prefs=getSharedPreferences("controllers",MODE_PRIVATE);
+  android.content.SharedPreferences display=getSharedPreferences("display",MODE_PRIVATE);
+  calibrationUiScale=Math.max(0,Math.min(2,display.getInt("uiScale",1)));
+  calibrationHighContrast=display.getBoolean("highContrastUi",false);
   profiles=new ProfileStore(Controllers.DEFAULT_KEYS);
   profiles.loadFrom(prefs.getAll());
   ScrollView scroll=new ScrollView(this);
   LinearLayout root=new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL); root.setPadding(20,20,20,20);
-  root.setBackgroundColor(0xff191b22); scroll.addView(root); setContentView(scroll);
-  TextView title=new TextView(this); title.setText("Calibrate controller"); title.setTextSize(28); title.setTextColor(0xffffd27d); title.setTypeface(android.graphics.Typeface.create("sans-serif-medium",android.graphics.Typeface.NORMAL)); root.addView(title);
+  root.setBackgroundColor(calibrationHighContrast?GlassTextStylePolicy.PANEL_HIGH_CONTRAST_ARGB:0xff191b22); scroll.addView(root); setContentView(scroll);
+  TextView title=new TextView(this); title.setText("Calibrate controller"); title.setTextSize(calibrationSp(28)); title.setTextColor(0xffffd27d); title.setTypeface(android.graphics.Typeface.create("sans-serif-medium",android.graphics.Typeface.NORMAL)); root.addView(title);
   pickerLayout=new LinearLayout(this); pickerLayout.setOrientation(LinearLayout.VERTICAL); root.addView(pickerLayout);
   pickerNotice=textIn(pickerLayout,"Choose a connected controller to calibrate. Calibration is per controller: other controllers keep their own settings.");
   pickerList=new LinearLayout(this); pickerList.setOrientation(LinearLayout.VERTICAL); pickerLayout.addView(pickerList);
@@ -85,8 +95,8 @@ public final class CalibrationActivity extends Activity implements InputManager.
   buttonIn(summaryLayout,"DISCARD",this::onDiscard);
   showPicker();
  }
- private TextView textIn(LinearLayout parent,String value) { TextView t=new TextView(this); t.setText(value); t.setTextColor(0xfffff5df); t.setTextSize(16); t.setLineSpacing(6,1.05f); t.setPadding(0,12,0,12); parent.addView(t); return t; }
- private Button buttonIn(LinearLayout parent,String value,Runnable action) { Button b=new Button(this); b.setText(value); b.setAllCaps(false); b.setTextSize(20); b.setTypeface(android.graphics.Typeface.DEFAULT_BOLD); b.setTextColor(0xfffff5df); b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xff33485f)); b.setMinimumHeight(Math.round(56*getResources().getDisplayMetrics().density)); b.setFocusable(true); b.setOnFocusChangeListener((v,has)->v.setBackgroundTintList(android.content.res.ColorStateList.valueOf(has?0xffb5892e:0xff33485f))); b.setOnClickListener(v->action.run()); parent.addView(b); return b; }
+ private TextView textIn(LinearLayout parent,String value) { TextView t=new TextView(this); t.setText(value); t.setTextColor(0xfffff5df); t.setTextSize(calibrationSp(16)); t.setLineSpacing(6,1.05f); t.setPadding(0,12,0,12); parent.addView(t); return t; }
+ private Button buttonIn(LinearLayout parent,String value,Runnable action) { Button b=new Button(this); b.setText(value); b.setAllCaps(false); b.setTextSize(calibrationSp(20)); b.setTypeface(android.graphics.Typeface.DEFAULT_BOLD); b.setTextColor(0xfffff5df); b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(GlassTextStylePolicy.lobbyButtonArgb(calibrationHighContrast,false))); b.setMinimumHeight(Math.round(56*getResources().getDisplayMetrics().density)); b.setFocusable(true); b.setOnFocusChangeListener((v,has)->{ v.setBackgroundTintList(android.content.res.ColorStateList.valueOf(has?GlassTextStylePolicy.lobbyFocusArgb(calibrationHighContrast):GlassTextStylePolicy.lobbyButtonArgb(calibrationHighContrast,false))); b.setText(MenuControls.focusedLabel(b.getText().toString(),has)); }); /* Focus reads by marker text as well as background color. */ b.setOnClickListener(v->action.run()); parent.addView(b); return b; }
  private void showPicker() {
   targetId=-1; targetIdentity=null; targetName=null; wizard=null; startProfile=null;
   Arrays.fill(samplesPerStep,0); latestRaw=new HashMap<>();
