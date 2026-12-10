@@ -14,10 +14,14 @@ namespace ramen {
 // dwell pins (arrival 240, victory 320, ending 240, Geno lesson 1200)
 // keep their authored ticks and do not call this.
 inline int bannerDwellTicks(std::string_view text,int floorTicks) {
+ // Text depth 4: a corrupt floor or a huge string must not pin the
+ // surface past the cap (floor 10000 returned 10000) or overflow the
+ // reading budget; the floor clamps into the authored range and the
+ // visible count saturates past the cap threshold.
  std::size_t visible=0;
- for(char c:text) if(c!='\n') ++visible;
+ for(char c:text) if(c!='\n' && visible<200) ++visible;
  const int reading=90+3*static_cast<int>(visible);
- return std::max(floorTicks,std::min(600,reading));
+ return std::max(std::clamp(floorTicks,0,600),std::min(600,reading));
 }
 // Longer prompts (accessibility depth 5): the setting extended only
 // the arrival repeat banner and the QTE window, while every
@@ -27,8 +31,8 @@ inline int bannerDwellTicks(std::string_view text,int floorTicks) {
 inline int bannerDwellTicks(std::string_view text,int floorTicks,bool longerPrompts) {
  if(!longerPrompts) return bannerDwellTicks(text,floorTicks);
  std::size_t visible=0;
- for(char c:text) if(c!='\n') ++visible;
+ for(char c:text) if(c!='\n' && visible<200) ++visible;
  const int reading=135+5*static_cast<int>(visible);
- return std::max(floorTicks*3/2,std::min(900,reading));
+ return std::max(std::clamp(floorTicks,0,600)*3/2,std::min(900,reading));
 }
 }

@@ -75,14 +75,24 @@ inline int awardPartyTickets(Restaurant& meal, unsigned presence, int tickets) {
  for (unsigned i = 0; i < 12; ++i) {
   if ((presence & (1u << i)) == 0) continue;
   any = true;
-  const int before = meal.diners[i].tickets;
-  if (before < kMaxTickets) meal.diners[i].tickets = std::min(kMaxTickets, before + tickets);
-  granted = std::min(granted, meal.diners[i].tickets - before);
+  // Economy depth 6: corrupt negative tickets repair to 0 before
+  // the grant (a +6 claim must not leave the pouch negative), the
+  // room computation never overflows on a huge grant, and an
+  // over-cap pouch is preserved exactly (depth 5).
+  const int before = std::max(0, meal.diners[i].tickets);
+  meal.diners[i].tickets = before;
+  const int room = before < kMaxTickets ? kMaxTickets - before : 0;
+  const int paid = std::min(tickets, room);
+  meal.diners[i].tickets = before + paid;
+  granted = std::min(granted, paid);
  }
  return any ? granted : 0; // nobody present: nothing granted
 }
-inline std::string ticketCapNote(int promised, int granted) {
- return granted < promised ? " (ticket cap " + std::to_string(kMaxTickets) + " reached)" : "";
+inline std::string ticketCapNote(int promised, int granted, unsigned presence = 4095u) {
+ if (granted >= promised) return "";
+ // Nobody present is not the cap: the grant had no recipient.
+ if ((presence & 4095u) == 0u) return " (nobody present)";
+ return " (ticket cap " + std::to_string(kMaxTickets) + " reached)";
 }
 inline std::string ticketGrantPhrase(int actual) {
  return actual > 0 ? "+" + std::to_string(actual) + " Noodle Tickets"
@@ -102,14 +112,14 @@ inline std::string applyRegionalShopFirstTaste(
  const auto& u = kRegionalShopUnlocks[static_cast<std::size_t>(shopIdx)];
  for (auto& l : loadouts) grantIngredient(l, u.ingredientId);
  const int granted = awardPartyTickets(meal, presence, u.bonusTickets);
- std::string msg = std::string("Unlocked ") + u.displayName + " for Bowl Builder, +" + std::to_string(granted) + " Noodle Tickets" + ticketCapNote(u.bonusTickets, granted) + "!";
+ std::string msg = std::string("Unlocked ") + u.displayName + " for Bowl Builder, +" + std::to_string(granted) + " Noodle Tickets" + ticketCapNote(u.bonusTickets, granted, presence) + "!";
  if ((tastedMaskAfter & ((1u << kDistrictShopCount) - 1u)) == ((1u << kDistrictShopCount) - 1u)) {
   for (auto& l : loadouts) {
    grantBowl(l, "master_chef");
    grantIngredient(l, "double_soup");
   }
   const int masterGranted = awardPartyTickets(meal, presence, 5);
-  msg += " MASTER TASTER OF THE 508: Master Chef Bowl + Double Soup unlocked, +" + std::to_string(masterGranted) + " Noodle Tickets" + ticketCapNote(5, masterGranted) + "!";
+  msg += " MASTER TASTER OF THE 508: Master Chef Bowl + Double Soup unlocked, +" + std::to_string(masterGranted) + " Noodle Tickets" + ticketCapNote(5, masterGranted, presence) + "!";
  }
  return msg;
 }
@@ -124,17 +134,17 @@ inline std::string applyWooBoxMilestoneReward(
  if (foundCount == 3) {
   for (auto& l : loadouts) grantIngredient(l, "ajitama");
   const int granted = awardPartyTickets(meal, presence, 3);
-  return "WOOBOX MILESTONE (3/10): Unlocked Ajitama Topping + " + std::to_string(granted) + " Noodle Tickets" + ticketCapNote(3, granted) + "!";
+  return "WOOBOX MILESTONE (3/10): Unlocked Ajitama Topping + " + std::to_string(granted) + " Noodle Tickets" + ticketCapNote(3, granted, presence) + "!";
  }
  if (foundCount == 6) {
   for (auto& l : loadouts) grantBowl(l, "artisan");
   const int granted = awardPartyTickets(meal, presence, 4);
-  return "WOOBOX MILESTONE (6/10): Unlocked Artisan Ramen Bowl + " + std::to_string(granted) + " Noodle Tickets" + ticketCapNote(4, granted) + "!";
+  return "WOOBOX MILESTONE (6/10): Unlocked Artisan Ramen Bowl + " + std::to_string(granted) + " Noodle Tickets" + ticketCapNote(4, granted, presence) + "!";
  }
  if (foundCount == 10) {
   for (auto& l : loadouts) grantBowl(l, "imperial");
   const int granted = awardPartyTickets(meal, presence, 6);
-  return "ALL 10 WOOBOXES FOUND: Unlocked Imperial Ramen Bowl + " + std::to_string(granted) + " Noodle Tickets" + ticketCapNote(6, granted) + "!";
+  return "ALL 10 WOOBOXES FOUND: Unlocked Imperial Ramen Bowl + " + std::to_string(granted) + " Noodle Tickets" + ticketCapNote(6, granted, presence) + "!";
  }
  return "";
 }
@@ -152,7 +162,7 @@ inline std::string applyCookingBrothMilestone(
 ) {
  (void)xpGranted; // stated by the caller, never re-claimed here
  const int granted = awardPartyTickets(meal, presence, 2);
- const std::string grantText = "+" + std::to_string(granted) + " Tickets" + ticketCapNote(2, granted);
+ const std::string grantText = "+" + std::to_string(granted) + " Tickets" + ticketCapNote(2, granted, presence);
  int count = 0;
  for (int b = 0; b < 8; ++b) if ((firstCookedMask & (1 << b)) != 0) ++count;
  if (count == 2) {
@@ -163,7 +173,7 @@ inline std::string applyCookingBrothMilestone(
   for (auto& l : loadouts) grantIngredient(l, "chicken_broth");
   return "KITCHEN MILESTONE: Unlocked Chicken Broth for Bowl Builder (" + grantText + ")!";
  }
- return "First bowl with this broth: +" + std::to_string(granted) + " Noodle Tickets" + ticketCapNote(2, granted) + " from fresh house broth!";
+ return "First bowl with this broth: +" + std::to_string(granted) + " Noodle Tickets" + ticketCapNote(2, granted, presence) + " from fresh house broth!";
 }
 
 // --- Phase 3: 4-Category Counter Hub Tabs ---
@@ -277,8 +287,9 @@ inline std::string formatBossVictorySummary(
  BossModifier modifier,
  int ticketsGranted = -1 // actual cap-honest grant; -1 keeps nominal
 ) {
+ if (bossDef(wonId) == nullptr) return ""; // corrupt id claims no victory
  const int nominalTickets = firstDefeat ? 6 : (modifier != BossModifier::Standard ? 4 : 2);
- const int shownTickets = ticketsGranted >= 0 ? ticketsGranted : nominalTickets;
+ const int shownTickets = ticketsGranted >= 0 ? std::min(ticketsGranted, nominalTickets) : nominalTickets;
  const std::string ticketNote = shownTickets > 0
   ? "+" + std::to_string(shownTickets) + " Tickets"
   : std::string("ticket pouch full, no tickets added");

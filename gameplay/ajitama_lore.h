@@ -1,4 +1,5 @@
 #pragma once
+#include <algorithm>
 #include <array>
 #include <string>
 namespace ramen {
@@ -194,9 +195,19 @@ inline std::string ajitamaLoreLine(AjitamaSpeakerKind kind,int key,bool postLoss
 // proportion to its length (about 15 chars a second at 60 Hz),
 // capped so one talk never holds the banner hostage.
 inline int ajitamaLoreDwellTicks(const std::string& text) {
- const int byLength=static_cast<int>(text.size())*4;
+ const int byLength=static_cast<int>(std::min<std::size_t>(text.size(),300))*4;
  if(byLength<240) return 240;
  return byLength>900?900:byLength;
+}
+// Text depth 4: the lore talk banner was the one reading-budget dwell
+// Longer prompts never reached (five talk sites). Longer stretches
+// floor, per-character budget, and cap by half again, like
+// bannerDwellTicks; off is byte-identical above.
+inline int ajitamaLoreDwellTicks(const std::string& text,bool longerPrompts) {
+ if(!longerPrompts) return ajitamaLoreDwellTicks(text);
+ const int byLength=static_cast<int>(std::min<std::size_t>(text.size(),300))*6;
+ if(byLength<360) return 360;
+ return byLength>1350?1350:byLength;
 }
 inline bool validAjitamaLore() {
  int perArea[12]={};
