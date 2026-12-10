@@ -105,8 +105,9 @@ struct MovesTutorial {
  bool offerStep(const std::array<Input,12>& in,unsigned presence) {
   bool accept=false;
   for(unsigned i=0;i<12;i++) {
-   const bool connected=(presence&(1u<<i))!=0 && in[i].connected && !in[i].cancel;
-   const bool down=connected && in[i].dodge;
+   const bool present=(presence&(1u<<i))!=0 && in[i].connected;
+   if(!present) { offerDodgeHeld[i]=true; continue; } // a joiner holding Dodge must release first
+   const bool down=!in[i].cancel && in[i].dodge;
    accept=accept||(down && !offerDodgeHeld[i]); offerDodgeHeld[i]=down;
   }
   return accept;

@@ -235,7 +235,7 @@ static void testOpening() {
  // Entrance bands: three texts, stable within each band.
  s.opening.stage=OpeningStage::Entrance;
  const char* bands[3]={"THE MARKET GOES QUIET","SOMETHING GOLDEN DROPS IN","EGGS EVERYWHERE"};
- const int edges[4]={0,80,160,100000};
+ const int edges[4]={0,80,160,241}; // depth5: past the entrance clock is corrupt and fails closed, not a fourth band
  for(int b=0;b<3;b++) {
   std::string first;
   for(int t=edges[b];t<edges[b+1];t+=37) {

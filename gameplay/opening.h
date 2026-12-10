@@ -55,7 +55,9 @@ struct MarketOpening {
  void stepArrival(const std::array<Input,12>& in,unsigned presence) {
   bool any=false,confirm=false;
   for(unsigned i=0;i<12;i++) {
-   const bool active=(presence&(1u<<i)) && in[i].connected && !in[i].cancel;
+   const bool present=(presence&(1u<<i)) && in[i].connected;
+   if(!present) { confirmHeld[i]=true; continue; } // a joiner holding Confirm must release first
+   const bool active=present && !in[i].cancel;
    any=any||active;const bool pressed=active && (in[i].interact || in[i].fire);
    confirm=confirm || (pressed && !confirmHeld[i]);confirmHeld[i]=pressed;
   }
@@ -73,6 +75,7 @@ struct MarketOpening {
  bool dialogueConfirmQueued{}; // a Confirm during the line read gate is remembered, like the arrival A23 queue. Transient, never saved.
  std::array<bool,12> confirmHeld{},navHeld{};
  std::array<int,12> skipHold{}; // Charge hold ticks; transient, never saved
+ std::array<bool,12> chargeHeld{}; // joiner latch for the skip hold; transient, never saved
  struct Walker { float x{},z{3.5f}; };
  std::array<WalkCycle,12> walkCycles{};
  int walkTicks{};
@@ -99,8 +102,10 @@ struct MarketOpening {
   walkTicks=(walkTicks+1)%3600;
   doorCooldown=std::max(0,doorCooldown-1);
   for(unsigned i=0;i<12;i++) {
-   const auto& input=in[i]; const bool active=(presence&(1u<<i))!=0 && input.connected && !input.cancel;
-   const bool pressed=active && (input.interact || input.fire),edge=pressed && !confirmHeld[i]; confirmHeld[i]=pressed;
+   const auto& input=in[i]; const bool present=(presence&(1u<<i))!=0 && input.connected;
+   if(!present) confirmHeld[i]=true; // a joiner holding Confirm must release first
+   const bool active=present && !input.cancel;
+   const bool pressed=active && (input.interact || input.fire),edge=pressed && !confirmHeld[i]; if(present) confirmHeld[i]=pressed;
    if(!active) { walkCycles[i].step(0.f,0.f,true,.05f); continue; }
    float x=Arena::safe(input.x),z=Arena::safe(input.z),length=std::sqrt(x*x+z*z); if(length>1) { x/=length; z/=length; }
    const auto before=walkers[i];
@@ -118,7 +123,7 @@ struct MarketOpening {
  bool fightReady() const { return stage==OpeningStage::Fight; }
  // Only for resuming a fight checkpoint written before the opening existed. The order is still recorded as four ajitama.
  static MarketOpening afterOrder() { MarketOpening o; o.stage=OpeningStage::Fight; o.line=kOpeningLineCount; o.firstChoice=0; o.secondChoice=0; o.ajitama=4; o.entranceTicks=kOpeningEntranceTicks; return o; }
- void requireRelease() { confirmHeld.fill(true); navHeld.fill(true); skipHold.fill(0); dialogueConfirmQueued=false; }
+ void requireRelease() { confirmHeld.fill(true); navHeld.fill(true); skipHold.fill(0); chargeHeld.fill(true); dialogueConfirmQueued=false; }
  // Advances one 60 Hz tick. Returns true only on the tick the existing fight should begin.
  bool step(const std::array<Input,12>& in,unsigned presence) {
   if(arrivalActive()) {stepArrival(in,presence);return false;}
@@ -132,11 +137,12 @@ struct MarketOpening {
    bool skip=false;
    for(unsigned i=0;i<12;i++) {
     const bool active=(presence&(1u<<i))!=0 && in[i].connected;
-    const bool pressed=active && !in[i].cancel && (in[i].interact || in[i].fire);
+    if(!active) { confirmHeld[i]=true; chargeHeld[i]=true; skipHold[i]=0; continue; } // a joiner holding Charge must release first
+    const bool pressed=!in[i].cancel && (in[i].interact || in[i].fire);
     confirmHeld[i]=pressed;
-    const bool charge=active && !in[i].cancel && in[i].charge;
-    if(charge) { if(skipHold[i]<100000) ++skipHold[i]; if(skipHold[i]>=kOpeningSkipHoldTicks) skip=true; }
-    else skipHold[i]=0;
+    const bool charge=!in[i].cancel && in[i].charge;
+    if(charge && !chargeHeld[i]) { if(skipHold[i]<100000) ++skipHold[i]; if(skipHold[i]>=kOpeningSkipHoldTicks) skip=true; }
+    else if(!charge) { skipHold[i]=0; chargeHeld[i]=false; }
    }
    if(skip) skipEntrance();
    if(++entranceTicks>=kOpeningEntranceTicks) { entranceTicks=kOpeningEntranceTicks; stage=OpeningStage::Fight; return true; }
@@ -147,10 +153,11 @@ struct MarketOpening {
   bool confirm=false; int nav=0;
   for(unsigned i=0;i<12;i++) {
    const bool active=(presence&(1u<<i))!=0 && in[i].connected;
-   const bool pressed=active && !in[i].cancel && (in[i].interact || in[i].fire);
+   if(!active) { confirmHeld[i]=true; navHeld[i]=true; continue; } // a joiner holding Confirm or stick must release first
+   const bool pressed=!in[i].cancel && (in[i].interact || in[i].fire);
    if(pressed && !confirmHeld[i]) confirm=true;
    confirmHeld[i]=pressed;
-   const float z=active?Arena::safe(in[i].z):0.f;
+   const float z=Arena::safe(in[i].z);
    const int direction=z< -.5f?-1:z>.5f?1:0;
    if(direction!=0 && !navHeld[i] && nav==0) nav=direction;
    navHeld[i]=std::abs(z)>.3f;
@@ -202,10 +209,11 @@ inline std::string openingText(const MarketOpening& o,unsigned presence=1u,unsig
  if(o.stage==OpeningStage::Fight) return "";
  if(o.walking()) {
   if(o.stage==OpeningStage::OutsideMarket) return "160 GREEN STREET | Walk with the left stick through the lit center doorway.";
-  bool near=false; for(unsigned i=0;i<12;i++) near=near||o.nearCounter(i);
+  bool near=false; for(unsigned i=0;i<12;i++) near=near||((presence&(1u<<i))!=0 && o.nearCounter(i));
   return near?"KURU KURU RAMEN\nPress Confirm (X) to order one bowl.":"Walk to the ramen counter at the far end. The doorway behind you returns outside.";
  }
  if(o.stage==OpeningStage::Entrance) {
+  if(o.entranceTicks<0 || o.entranceTicks>kOpeningEntranceTicks) return ""; // corrupt entrance clock fails closed
   if(o.entranceTicks<80) return "THE MARKET GOES QUIET: Four ajitama hit the counter. Every chopstick in the market stops mid-air.";
   if(o.entranceTicks<160) return "SOMETHING GOLDEN DROPS IN: THE GOLDEN CHICKEN has smelled the ajitama.";
   return "EGGS EVERYWHERE: Your four ajitama scatter, and hundreds more eggs spill across the market floor. Square picks them up, R1 throws, Circle dodges, hold R2 to charge, L1 guards. Fight!";
@@ -273,6 +281,7 @@ inline bool loadOpeningState(const std::string& text,MarketOpening& destination)
  candidate.stage=static_cast<OpeningStage>(stage);
  if(version<3) for(const auto& p:candidate.walkers) if(std::abs(p.x)>6.6f) return false;
  if(!validOpening(candidate)) return false;
+ if(version==5 && saveOpeningState(candidate)!=text) return false; // canonical v5 payload, like the other records; legacy versions keep their shapes
  candidate.requireRelease(); // a button held across an Activity restart must not confirm a line
  destination=candidate; return true;
 }

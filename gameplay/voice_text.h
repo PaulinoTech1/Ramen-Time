@@ -198,10 +198,11 @@ inline std::string voiceOpeningText(const MarketOpening& o,bool offerDue,unsigne
   if(o.stage==OpeningStage::OutsideMarket) out="160 GREEN STREET | Walk with the left stick through the lit center doorway.";
   else {
    bool near=false;
-   for(unsigned i=0;i<12;i++) near=near||o.nearCounter(i);
+   for(unsigned i=0;i<12;i++) near=near||((presence&(1u<<i))!=0 && o.nearCounter(i));
    out=near?"KURU KURU RAMEN\nPress Confirm (X) to order one bowl.":"Walk to the ramen counter at the far end. The doorway behind you returns outside.";
   }
  } else if(o.stage==OpeningStage::Entrance) {
+  if(o.entranceTicks<0 || o.entranceTicks>kOpeningEntranceTicks) return "";
   if(o.entranceTicks<80) out="THE MARKET GOES QUIET: Four ajitama hit the counter. Every chopstick in the market stops mid-air.";
   else if(o.entranceTicks<160) out="SOMETHING GOLDEN DROPS IN: THE GOLDEN CHICKEN has smelled the ajitama.";
   else out="EGGS EVERYWHERE: Your four ajitama scatter, and hundreds more eggs spill across the market floor. Square picks them up, R1 throws, Circle dodges, hold R2 to charge, L1 guards. Fight!";
