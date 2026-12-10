@@ -196,10 +196,11 @@ int main() {
   }
  }
  {
-  // Technocopia origin: the Travel fallback, never ". .".
+  // Technocopia origin: guidance hardening (2026-12-09) replaced
+  // the bare Travel fallback with the exit step, never ". .".
   HEAP_SESSION(s); exploreIn(s,AreaId::TechnocopiaLobby,1); s.progress.openingVictory=true;
   const auto goal=s.explorationGoal();
-  require(has(goal,"Travel to Canal District."),"Technocopia NextSeal falls back to Travel");
+  require(has(goal,"Exit to Portland Street, then take the east gate."),"Technocopia NextSeal names the exit step");
   require(lacks(goal,". ."),"Technocopia NextSeal has no empty direction");
  }
  // --- DomainCharge (F1) + early-unlock note (F7). ---
