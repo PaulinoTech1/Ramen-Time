@@ -43,7 +43,9 @@ struct TechniqueMastery {
 inline bool grantMasteryXp(TechniqueMastery& m,int techIndex,int amount) {
  if(techIndex<0 || techIndex>=13 || amount<=0) return false;
  const int before=masteryTier(m.xp[static_cast<std::size_t>(techIndex)]);
- m.xp[static_cast<std::size_t>(techIndex)]=std::min(kMasteryMaxXp,m.xp[static_cast<std::size_t>(techIndex)]+amount);
+ // A corrupt negative XP normalizes to zero before the grant lands,
+ // instead of the grant being spent climbing back to zero.
+ m.xp[static_cast<std::size_t>(techIndex)]=std::min(kMasteryMaxXp,std::max(0,m.xp[static_cast<std::size_t>(techIndex)])+amount);
  return masteryTier(m.xp[static_cast<std::size_t>(techIndex)])>before;
 }
 // Mastery bonus per technique per tier (tier 0 = Apprentice = 0 bonus).
@@ -65,7 +67,8 @@ inline bool grantMasteryXp(TechniqueMastery& m,int techIndex,int amount) {
 //   noodle_hydration:    dodge cooldown -3% per tier
 //   ajitama_equilibrium: synergy effectiveness +5% per tier
 inline int masteryBonus(const char* techId,int tier) {
- if(tier<=0 || tier>=kMasteryTierCount) return 0;
+ if(tier<=0) return 0;
+ if(tier>=kMasteryTierCount) tier=kMasteryTierCount-1; // clamp like masteryName
  const std::string id=techId?techId:"";
  if(id=="mise_en_place") return 5*tier;
  if(id=="tare_reduction") return 5*tier;
