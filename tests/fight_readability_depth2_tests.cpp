@@ -55,9 +55,9 @@ int main() {
   {
     const std::string callout = "[!] PRESSURE DEBT! Step off the marked panels before they burst.";
     auto merged = mergeTelegraphCallout("", 0, callout);
-    require(merged.first == callout && merged.second == 150, "empty banner takes the callout");
+    require(merged.first == callout && merged.second == bannerDwellTicks(callout,150), "empty banner takes the callout (text depth 4: reading-budget dwell, was fixed 150)");
     merged = mergeTelegraphCallout("routine line", 90, callout);
-    require(merged.first == callout && merged.second == 150, "short banner yields to the callout");
+    require(merged.first == callout && merged.second == bannerDwellTicks(callout,150), "short banner yields to the callout");
     merged = mergeTelegraphCallout("The Kettle Warden: intro line.", 600, callout);
     require(has(merged.first, "intro line.") && has(merged.first, callout),
             "long banner keeps its line and gains the callout line");
