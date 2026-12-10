@@ -65,6 +65,10 @@ inline std::string sealMilestoneClause(int seals) {
 // through the park, like Miss Ramen and the Market counter.
 inline std::string routeStopClause(const std::vector<AreaId>& path,unsigned visited) {
  for(std::size_t i=1;i+1<path.size();i++) {
+  // Midgame depth 5: a corrupt path entry shifts the visited mask
+  // out of range; it is unvisited and claims no stop.
+  const int ordinal=static_cast<int>(path[i]);
+  if(ordinal<0 || ordinal>=static_cast<int>(AreaId::Count)) continue;
   if((visited&(1u<<static_cast<unsigned>(path[i])))==0) continue;
   if(path[i]==AreaId::SouthbridgeStreet)
    return " Miss Ramen on Southbridge Street is on the way: eat and rest there before the next seal.";
@@ -105,8 +109,14 @@ inline std::string longRouteClause(const std::vector<AreaId>& path,unsigned visi
  const int hops=static_cast<int>(streetCount)-1;
  std::string out=" "+pacingNumberWordCapital(hops)+" districts away";
  bool allVisited=true;
- for(std::size_t i=first+1;i<last;i++)
-  if(!interior(path[i]) && (visited&(1u<<static_cast<unsigned>(path[i])))==0) allVisited=false;
+ for(std::size_t i=first+1;i<last;i++) {
+  if(interior(path[i])) continue;
+  // Midgame depth 5: a corrupt intermediate is unvisited and
+  // unnamed (the shift and areaShortName read out of range).
+  const int ordinal=static_cast<int>(path[i]);
+  if(ordinal<0 || ordinal>=static_cast<int>(AreaId::Count) ||
+     (visited&(1u<<static_cast<unsigned>(path[i])))==0) allVisited=false;
+ }
  if(allVisited) {
   out+=", through ";
   const std::size_t named=streetCount-2;

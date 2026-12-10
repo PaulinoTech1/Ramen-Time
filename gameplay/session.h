@@ -928,7 +928,7 @@ struct Session {
  ObjectiveState objectiveState() const {
   ObjectiveState o;
   if(!progress.openingVictory) {
-   if(progress.defeats==0) { o.area=AreaId::Market; return o; } // None: the opening step names the next move (openingGuidanceLine); the Market is where every opening step happens
+   if(progress.defeats<=0) { o.area=AreaId::Market; return o; } // None: the opening step names the next move (openingGuidanceLine); the Market is where every opening step happens. Midgame depth 5: a corrupt negative count never fabricates the Recovery errand
    o.phase=ObjectivePhase::Recovery;
    // Boss 2026-11-15: after losing the first boss, the next step is
    // world building, not another boss fight. Geno's errand sends the
@@ -1291,7 +1291,11 @@ struct Session {
   if(suite.active) return false;
   const auto phase=objectiveState().phase;
   if(phase==ObjectivePhase::Recovery) return true;
-  return phase==ObjectivePhase::NextSeal && validatedActiveQuest()<0;
+  // Midgame depth 5: every campaign phase past the opening keeps
+  // the entry, not only NextSeal. Past the last seal the journal
+  // fell back to counts and "No quests discovered yet" while the
+  // guide named the rematch, the ritual, the charge, and the gate.
+  return phase!=ObjectivePhase::None && validatedActiveQuest()<0;
  }
  std::string recoveryObjectiveShort() const {
   if(!recoveryObjectiveActive()) return "";
