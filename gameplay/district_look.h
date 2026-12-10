@@ -80,8 +80,12 @@ inline DistrictLook districtLook(AreaId area) {
    break;
   case AreaId::QuinsigamondLake:
    look={0.48f,0.44f,0.36f, 0.40f,0.38f,0.32f, {}, 0};
-   add({4.6f,0.02f,0.f, 2.0f,0.02f,4.6f, 0.24f,0.46f,0.62f});
-   add({2.0f,0.08f,1.4f, 1.3f,0.06f,0.45f, 0.46f,0.36f,0.24f});
+   // Deep water south of the shore rail only (lake scene contract:
+   // waterline z=9.28; the walk rectangle is the broth-testing
+   // shallows and stays crossable). The old mark painted water
+   // across the shallows, the east gate, and the orchard.
+   add({4.6f,0.02f,10.05f, 2.0f,0.02f,0.73f, 0.24f,0.46f,0.62f});
+   add({2.0f,0.08f,1.4f, 1.3f,0.06f,0.45f, 0.46f,0.36f,0.24f}); // testing dock in the shallows
    break;
   case AreaId::TechnocopiaLobby:
    look={0.62f,0.60f,0.56f, 0.50f,0.48f,0.46f, {}, 0};
