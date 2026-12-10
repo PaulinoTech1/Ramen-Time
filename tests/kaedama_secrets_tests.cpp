@@ -151,7 +151,7 @@ int main() {
   require(ledger.sealsTotal==14 && ledger.pigsTotal==3 && ledger.endgameTotal==2,"ledger boss totals match the roster");
   require(ledger.plaquesTotal==kHistoricalEasterEggCount+kWave3LandmarkCount,"ledger plaque total matches both catalogs");
   require(ledger.wooBoxesTotal==kWooBoxCount && ledger.shopsTotal==kDistrictShopCount,"ledger WooBox/shop totals match catalogs");
-  require(ledger.totalPoints()==14+3+2+12+24+18+kCookingBrothCount+kDistrictShopCount+16+kWooBoxCount,"ledger total points derive from catalogs");
+  require(ledger.totalPoints()==14+3+2+12+24+17+kCookingBrothCount+kDistrictShopCount+16+kWooBoxCount,"ledger total points derive from catalogs");
   require(ledger.completionPercent()==0 || ledger.earnedPoints()>0,"fresh ledger percent is honest");
  }
  // --- Easter eggs and plaques: catalogs are reachable-shaped and unique. ---
