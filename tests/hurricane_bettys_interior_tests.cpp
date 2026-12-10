@@ -46,7 +46,7 @@ int main() {
  // advances immediately, Miss Ramen parity; the old refusal silently
  // refreshed the same beat. The 240-tick timeout remains the fallback
  // for a player who never presses.
- require(m.interact(1,1,1) && m.step==1,"a second press during an active beat advances to beat 1");
+ require(m.interact(1,1,3) && m.step==1,"a second press during an active beat advances to beat 1");
  require(contains(m.text(1),"not ramen"),"beat 1 text names the non-ramen bowl");
  for(int i=0;i<240;i++) m.stepInteraction();
  require(!m.active,"the interaction clears after 240 ticks");
