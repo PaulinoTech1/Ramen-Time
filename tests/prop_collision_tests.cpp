@@ -22,6 +22,7 @@
 #include "gameplay/scenes/portland_scene.h"
 #include "gameplay/scenes/southbridge_scene.h"
 #include "gameplay/scenes/technocopia_scene.h"
+#include "gameplay/scenes/wave2_scenes.h"
 #include "gameplay/wooboxes.h"
 #include "gameplay/worcester_wave3_lore.h"
 namespace {
@@ -69,8 +70,12 @@ int main(){
  areas.push_back({AreaId::SouthbridgeStreet,"SouthbridgeStreet",buildSouthbridgeScene()});
  areas.push_back({AreaId::NorwichStreet,"NorwichStreet",buildNorwichSceneModel(true)});
  areas.push_back({AreaId::QuinsigamondLake,"QuinsigamondLake",buildLakeSceneModel(0.f)});
- areas.push_back({AreaId::ShrewsburyStreet,"ShrewsburyStreet",Model{}});
- areas.push_back({AreaId::ElmPark,"ElmPark",Model{}});
+ // District visual depth 2: the Wave 2 scene models were excluded
+ // (empty models), so Shrewsbury/Elm dressing collision agreement
+ // went unaudited here. Their opaque props stand outside the walk
+ // bounds and their flat dressing is walkable; audit them for real.
+ areas.push_back({AreaId::ShrewsburyStreet,"ShrewsburyStreet",buildShrewsburySceneModel()});
+ areas.push_back({AreaId::ElmPark,"ElmPark",buildElmParkSceneModel()});
  long totalClusters=0,coveredClusters=0,exemptClusters=0;
  for(auto& am:areas){
   std::vector<Part> solid;
