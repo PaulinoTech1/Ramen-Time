@@ -822,8 +822,8 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   Button explore=new Button(this); explore.setText("EXPLORE DISTRICT"); explore.setFocusable(false); explore.setOnClickListener(v->{ if(!paused && focused) { exploreRequested=true; hudDirty=true; } }); actions.addView(explore);
   Button winter=new Button(this); winter.setText("CANAL MOMENT"); winter.setFocusable(false); winter.setOnClickListener(v->{ if(!paused && focused) { openWinterRequested=true; hudDirty=true; } }); actions.addView(winter);
   Button chat=new Button(this); chat.setText("NPC CHAT"); chat.setFocusable(false); chat.setOnClickListener(v->{ if(!paused && focused) { npcChatRequested=true; hudDirty=true; } }); actions.addView(chat);
-  Button musicButton=new Button(this); musicButton.setText(music==null?"MUSIC UNAVAILABLE":music.muted()?"MUSIC OFF":"MUSIC ON"); musicButton.setFocusable(false);
-  musicButton.setOnClickListener(v->{ if(music==null) return; music.toggleMute(); if(voice!=null) voice.setMuted(music.muted()); musicButton.setText(music==null?"MUSIC UNAVAILABLE":music.muted()?"MUSIC OFF":"MUSIC ON"); });
+  Button musicButton=new Button(this); musicButton.setText(music==null?"MUSIC UNAVAILABLE":music.muted()?"MUSIC+VOICE OFF":"MUSIC+VOICE ON"); musicButton.setFocusable(false);
+  musicButton.setOnClickListener(v->{ if(music==null) return; music.toggleMute(); if(voice!=null) voice.setMuted(music.muted()); musicButton.setText(music==null?"MUSIC UNAVAILABLE":music.muted()?"MUSIC+VOICE OFF":"MUSIC+VOICE ON"); });
   musicButton.setOnLongClickListener(v->{ new android.app.AlertDialog.Builder(this).setTitle("Music credits (CC0)").setMessage(MusicController.CREDITS).setPositiveButton("OK",null).show(); return true; }); actions.addView(musicButton);
   Button profile=new Button(this); profile.setText("PROFILE OFF"); profile.setFocusable(false);
   profile.setOnClickListener(v->{ profiling=!profiling; profile.setText(profiling?"PROFILE ON (hold: reset)":"PROFILE OFF"); final boolean enabled=profiling; queueRenderEvent(()->{ configureProfile(enabled,true); profileCallbacks=0; hudDirty=true; }); requestFrame(); });
@@ -1437,7 +1437,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   if(speakable.isEmpty() || speakable.equals(lastPauseSpoken)) return;
   lastPauseSpoken=speakable;
   voice.setMuted(music!=null && music.muted());
-  voice.speak(speakable);
+  voice.speakNarrator(speakable);
  }
  private void movePauseSelection(int direction) {
   if(direction==0) return;
@@ -1596,6 +1596,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   if(settingsSelection==3) s.append("   Informational only: Confirm changes nothing here.\n   Use Android Quick Settings > Screen cast. It mirrors the\n   whole screen, not just the game, and shares notifications.\n   App-only casting (Ramen Time Cast) is not built yet.\n");
   if(settingsSelection>=4 && settingsSelection<=6 && voice==null) s.append("   Voice is unavailable on this device; Confirm\n   changes nothing on this row.\n");
   if(settingsSelection==5) s.append(voice!=null&&VoicePolicy.voiceStyleActs(voice.voiceCount(),voice.ready())?"   Picks the highest-quality local neural voice on this device.\n   "+(touchOnly()?"Select cycles":"Press "+buttonLabel(controllers.keyCodeFor(-1,"Confirm"))+" to cycle")+" through installed natural voices.\n":"   Only one usable voice is installed on this device,\n   so there is nothing to cycle through.\n");
+  if(settingsSelection==4 && music!=null && music.muted()) s.append("   Music is muted, and the reading voice honors the music mute.\n");
   if(settingsSelection==6) s.append("   Gives NPCs, ramen chefs, and bosses their own distinct voices.\n");
   if(settingsSelection==7) s.append("   Records frame and thermal summaries on this device only.\n   Nothing leaves the device.\n");
   if(settingsSelection==8) s.append("   One-tap checks that run only when you tap them.\n   Nothing runs on its own; your save is never touched.\n");
