@@ -93,8 +93,10 @@ int main() {
    const std::string via=g.side==-2?(def.southStreet?def.southStreet:""):g.side==2?(def.northStreet?def.northStreet:""):"";
    const std::string take="take the "+sideWord+" gate"+(via.empty()?"":" via "+via);
    const std::string plain="Take the "+sideWord+" gate"+(via.empty()?"":" via "+via);
-   const std::string generic="A boss guards the "+sideWord+" gate here in "+areaShortName(g.area)+". Defeat it first, then "+take;
-   const std::string named="Defeat the "+bossShortName(g.boss)+", guarding the "+sideWord+" gate here in "+areaShortName(g.area)+", then "+take;
+   // Pigs depth 2: a pig guard direction carries the optional clause.
+   const std::string pigClause=bossIsOptionalPig(g.boss)?"; the house challenge is optional, no seal hangs on it":"";
+   const std::string generic="A boss guards the "+sideWord+" gate here in "+areaShortName(g.area)+". Defeat it first, then "+take+pigClause;
+   const std::string named="Defeat the "+bossShortName(g.boss)+", guarding the "+sideWord+" gate here in "+areaShortName(g.area)+", then "+take+pigClause;
    // Open-world gates (4607abd) gave five guard rows an unguarded
    // detour, and the guard-aware route takes it (wayfinding re-pin):
    // the Portland west rows and the Rail Conductor row take the south
@@ -110,7 +112,7 @@ int main() {
    HEAP_SESSION(s);
    s.world.area=g.area;
    if(g.boss==BossId::LanternFowl) { auto& census=s.bossProgress.bosses[static_cast<std::size_t>(BossId::CensusHen)]; census.defeated=true; census.encountered=true; census.bestPhase=1; }
-   auto warn=[&]{ const auto r=objectiveRoute(g.area,dest,s.bossProgress); return (r.path.size()==2 && r.firstArrivalGuard!=BossId::Count)?". A boss waits just inside. Press Square to return to the Market if you need to leave":""; };
+   auto warn=[&]{ const auto r=objectiveRoute(g.area,dest,s.bossProgress); return (r.path.size()==2 && r.firstArrivalGuard!=BossId::Count)?std::string(". A boss waits just inside")+(bossIsOptionalPig(r.firstArrivalGuard)?"; the house challenge is optional, no seal hangs on it":"")+". Press Square to return to the Market if you need to leave":""; };
    if(bypass) {
     require(s.firstGateDirection(dest)==southLoop,"undiscovered guard: a row with an unguarded detour takes it");
     require(!has(s.firstGateDirection(dest),bossShortName(g.boss).c_str()),"undiscovered guard: the bypass direction carries no boss name");
@@ -173,7 +175,7 @@ int main() {
  {
   HEAP_SESSION(s);
   s.world.area=AreaId::Market;
-  require(s.firstGateDirection(AreaId::Canal)=="Take the east gate. A boss waits just inside. Press Square to return to the Market if you need to leave","unguarded: Market east warns of the arrival boss inside Canal");
+  require(s.firstGateDirection(AreaId::Canal)=="Take the east gate. A boss waits just inside; the house challenge is optional, no seal hangs on it. Press Square to return to the Market if you need to leave","unguarded: Market east warns of the optional arrival pig inside Canal (pigs depth 2)");
   require(s.firstGateDirection(AreaId::PortlandStreet)=="Take the west gate. A boss waits just inside. Press Square to return to the Market if you need to leave","unguarded: Market west warns of the arrival boss inside Portland");
   s.world.area=AreaId::PortlandStreet;
   require(s.firstGateDirection(AreaId::SouthbridgeStreet)=="Take the south gate via Green Street and Franklin Street","unguarded: Portland south stays plain with its street");

@@ -718,6 +718,11 @@ struct DistrictWorld {
  // world has no blocks: unit tests keep travelling.
  unsigned gateBlockMask{};
  std::array<const char*,4> gateGuardName{{nullptr,nullptr,nullptr,nullptr}};
+ // Pigs depth 2: whether the side's living guard is an optional
+ // pig, refreshed with the name so the in-disc prompt reads
+ // optional exactly when the approach prompt does. Transient,
+ // never saved, same lifecycle as gateGuardName.
+ std::array<bool,4> gateGuardOptional{{false,false,false,false}};
  DistrictWorld() { for(int i=0;i<12;i++) { walkers[static_cast<std::size_t>(i)].x=-1.8f+1.2f*static_cast<float>(i%4); walkers[static_cast<std::size_t>(i)].z=1.5f-1.2f*static_cast<float>(i/4); } } // grid rows z=1.5/0.3/-0.9; slots 0-3 keep the authored positions exactly
  void unload() { lod.fill(WorldLod::Unloaded); for(auto& slot:details) slot=ChunkDetail{}; }
  void requireRelease() { confirmHeld.fill(true); scooterHeld.fill(true); }
@@ -880,8 +885,9 @@ struct DistrictWorld {
   const int idx=gateSideIndex(side);
   const char* guard=idx>=0?gateGuardName[static_cast<std::size_t>(idx)]:nullptr;
   if(guard!=nullptr && *guard!='\0') {
-   if(std::strcmp(guard,"boss guarding this gate")==0) return std::string("A boss guards the ")+sideWord+" gate to "+destName+". Step inside its ramen shop and press Confirm twice to order.";
-   return std::string("The ")+guard+" guards the "+sideWord+" gate to "+destName+". Step inside its ramen shop and press Confirm twice to order.";
+   const char* pigClause=(idx>=0 && gateGuardOptional[static_cast<std::size_t>(idx)])?kOptionalPigClause:"";
+   if(std::strcmp(guard,"boss guarding this gate")==0) return std::string("A boss guards the ")+sideWord+" gate to "+destName+"."+pigClause+" Step inside its ramen shop and press Confirm twice to order.";
+   return std::string("The ")+guard+" guards the "+sideWord+" gate to "+destName+"."+pigClause+" Step inside its ramen shop and press Confirm twice to order.";
   }
   // Confirm to cross (Boss, playtest G-054): standing at a gate no
   // longer travels on walk-in; the prompt names the press.
