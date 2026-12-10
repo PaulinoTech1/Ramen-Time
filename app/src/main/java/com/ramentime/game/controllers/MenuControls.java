@@ -61,6 +61,21 @@ final class MenuControls {
   * is still held (touch depth pass 3). */
  static float touchAxisX(int mask) { return ((mask&8)!=0?1:0)-((mask&1)!=0?1:0); }
  static float touchAxisZ(int mask) { return ((mask&4)!=0?1:0)-((mask&2)!=0?1:0); }
+ /** Multi-pointer held state (touch depth pass 4): two fingers on one
+  * held button are two pointers, and lifting one must not clear a
+  * direction, interact, guard, or charge the other still holds.
+  * Counts clamp at zero; a cancel ends the whole gesture. */
+ static int touchPointerCount(int count,boolean down,boolean up,boolean cancel) {
+  if(cancel) return 0;
+  if(down) return Math.max(0,count)+1;
+  if(up) return Math.max(0,count-1);
+  return Math.max(0,count);
+ }
+ static int touchHeldMask(int[] counts) {
+  int mask=0;
+  if(counts!=null) for(int i=0;i<Math.min(4,counts.length);i++) if(counts[i]>0) mask|=1<<i;
+  return mask;
+ }
  /** Menu/counter touch commands act only for a live touch slot,
   * unpaused, with a menu open: the same gate the pause, journal,
   * and map touch branches already carried, so a stale tap can
