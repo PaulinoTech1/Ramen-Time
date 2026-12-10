@@ -149,6 +149,7 @@ inline bool loadWeather(const std::string& text,Weather& destination) {
  std::istringstream s(payload); s.imbue(std::locale::classic());
  Weather w; int phase{-1}; if(!(s>>phase>>w.phaseTicks>>w.wetness>>w.particleTick) || phase<0 || phase>3) return false;
  w.phase=static_cast<WeatherPhase>(phase); s>>std::ws; if(!s.eof() || !validWeather(w)) return false;
+ if(saveWeather(w)!=text) return false; // canonicality, like RTCLOCK (depth 6)
  destination=w; return true;
 }
 }
