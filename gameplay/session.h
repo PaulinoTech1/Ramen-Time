@@ -5511,10 +5511,27 @@ struct Session {
   }
   return left;
  }
- void refreshFestivalContext() {
+ // Preview of the next tasting grant: distinct next ingredient per
+ // loadout, named before commitment. Grants nothing.
+ std::string festivalNextTastingNames() const {
+  std::string names;
+  for(const auto& l:loadouts) for(const char* id:kFestivalTastingOrder) {
+   const int idx=ingredientIndex(id);
+   if(idx>=0 && !(l.ownedIngredients&(1u<<static_cast<unsigned>(idx)))) {
+    const std::string name=kIngredients[static_cast<std::size_t>(idx)].name;
+    if(names.find(name)==std::string::npos) { if(!names.empty()) names+=" and "; names+=name; }
+    break;
+   }
+  }
+  return names;
+ }
+ void refreshFestivalContext(unsigned presence=0) {
   festival.contextHour=clock.hour(); festival.contextRaining=weather.raining();
   festival.contextSeals=sealCount(bossProgress); festival.contextComplete=bossProgress.susanoDefeated;
   festival.contextShellShock=progress.defeats>0; festival.tastingPoolLeft=festivalTastingPoolLeft();
+  festival.nextTastingNames=festivalNextTastingNames();
+  int party=0; for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) party++;
+  if(party>0) festival.contextParty=party;
  }
  void serveCustomerBowl(unsigned presence) {
   const auto verdict=evaluateServe(lastCookedBroth,lastCookedTare,cooking.evaluation.overall,customer.orderState==2);
@@ -5783,7 +5800,7 @@ struct Session {
   // competition result if a festival bowl was just judged. The festival
   // reopens here (not in the cooking block) because the cooking modal is
   // still open on the Done screen when the bowl is judged.
-  if(!cooking.open && festival.hasPending && !festival.open()) { refreshFestivalContext(); festival.begin(FestivalStage::CompetitionResult); meal.requireRelease(); return; }
+  if(!cooking.open && festival.hasPending && !festival.open()) { refreshFestivalContext(presence); festival.begin(FestivalStage::CompetitionResult); meal.requireRelease(); return; }
   if(customer.open) {
    // Phase 3: the customer talk modal consumes the frame like the story
    // dialogue. It opens from the counter Talk action and from a serve.
@@ -5798,12 +5815,12 @@ struct Session {
    // Phase 9: the festival hub consumes the frame. Tasted grants the
    // next unowned tasting ingredient; CookRequested opens the cooking
    // modal flagged as the festival entry; Closed leaves the festival.
-   refreshFestivalContext();
+   refreshFestivalContext(presence);
    const auto outcome=festival.step(in,presence);
    if(outcome==FestivalOutcome::Tasted) {
     const std::string tasted=grantFestivalTasting(&festival.lastTastedNames);
     if(!tasted.empty()) progress.changed(); // a tasted ingredient is durable; bump the autosave revision like every other grant
-    refreshFestivalContext();
+    refreshFestivalContext(presence);
     festival.lastTasted=tasted;
     festival.lastTastedName=tasted.empty()?"":kIngredients[static_cast<std::size_t>(ingredientIndex(tasted.c_str()))].name;
     meal.requireRelease();
@@ -7118,7 +7135,7 @@ struct Session {
    if(action==CounterAction::Leave) { story.close(); progress.requireRelease(); }
    if(action==CounterAction::FightAgain) startHungryFight(presence);
    if(action==CounterAction::Talk) customer.openTalk();
-   if(action==CounterAction::Festival) { refreshFestivalContext(); festival.begin(FestivalStage::Hub); meal.requireRelease(); }
+   if(action==CounterAction::Festival) { refreshFestivalContext(presence); festival.begin(FestivalStage::Hub); meal.requireRelease(); }
    if(action==CounterAction::Rest) restUntilMorning();
    if(action==CounterAction::Cook) {
     // Phase 3: the cooking modal shows the active order and offers to
