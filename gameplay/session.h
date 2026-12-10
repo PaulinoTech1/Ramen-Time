@@ -3626,6 +3626,13 @@ struct Session {
    return;
   }
   if(startRegionalIntro(presence)) { stepCinematic(in,presence); return; }
+  // Fight readability depth 2: ambient dwell decrements in the live
+  // regional fight. The regional branch returns before the
+  // exploration decrement, so the intro banner pinned for the whole
+  // fight and the telegraph-callout gate never opened. The entrance
+  // cinematic above still freezes the dwell, so the intro is read
+  // during the entrance and expires during the fight.
+  if(ambientTextTicks>0 && --ambientTextTicks==0) ambientText.clear();
   // Limitless Ajitama (Susano M8): Square (interact) spends the party's
   // daily Domain charge for the rest of this fight. A revive or poison
   // cure in progress (or in range for a held interact) suppresses the
@@ -3695,13 +3702,17 @@ struct Session {
   }
   // Fight-feel telegraph callout: on the tick a regional/pig boss
   // enters Telegraph, name the attack and its counter in text (the
-  // Golden pressure-callout channel). Suite fights stay silent; the
-  // callout never overrides a longer-lived banner already showing.
+  // Golden pressure-callout channel). Suite fights stay silent. A
+  // longer-lived banner already showing (intro, phase, enrage) keeps
+  // its line and gains the callout as its own line; the callout is
+  // never dropped (fight readability depth 2).
   if(!suite.active && prevBossState!=static_cast<int>(BossState::Telegraph)
-     && regional->bossState()==static_cast<int>(BossState::Telegraph)
-     && ambientTextTicks<=90) {
+     && regional->bossState()==static_cast<int>(BossState::Telegraph)) {
    const std::string callout=telegraphCallout(regional->id(),regional->attackOrdinal());
-   if(!callout.empty()) { ambientText=callout; ambientTextTicks=150; }
+   if(!callout.empty()) {
+    const auto merged=mergeTelegraphCallout(ambientText,ambientTextTicks,callout);
+    ambientText=merged.first; ambientTextTicks=merged.second;
+   }
   }
   if(suite.active) {
    // Suite per-tick guard (S1): bank nothing. Zero the arena
