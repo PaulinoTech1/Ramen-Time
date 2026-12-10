@@ -72,6 +72,18 @@ inline const BossDef* bossDef(BossId id) {
  if(i<0 || i>=kBossCount) return nullptr;
  return &kBossDefs[static_cast<std::size_t>(i)];
 }
+// The three optional pigs (no seal, not required for the campaign).
+// One home for the kind test and the optional clause every surface
+// that names a pig carries (shop prompt, gate prompt, guide
+// direction, map annotation, wipe retry), so optional reads
+// optional everywhere, not only at the counter. The clause names
+// no boss, shop, or bowl, so it rides undiscovered forms without
+// leaking identity (C2).
+inline bool bossIsOptionalPig(BossId id) {
+ const BossDef* d=bossDef(id);
+ return d!=nullptr && std::string(d->tier)=="pig";
+}
+inline constexpr const char* kOptionalPigClause=" The house challenge is optional; no seal hangs on it.";
 // Day 3 G11: the display name without its leading "The " ("The Kettle
 // Warden" -> "Kettle Warden"), for sentences that supply their own
 // article ("challenge the Kettle Warden"). Every registry name starts
