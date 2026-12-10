@@ -364,7 +364,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private native boolean restoreCustomer(byte[] data);
  private native int progressStatus();
  private native String progressText(int players);
- private int lastProgressRevision,lastRunResult;
+ private int lastProgressRevision,lastRunResult; private int autosaveFailures; private long autosaveNextRetryMs; // Save robustness 2: failed autosave commits retry with backoff; the watermark advances only on success
  private MusicController music;
  private CuePlayer cues;
  private VoiceSpeaker voice;
@@ -2433,7 +2433,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   // Haptic event loops cover all 12 players (controller Stage F); the sound/flash loops below grew to 12 in Phase F.
   if((progress&3)==2 && lastRunResult!=2) { final int participants=mask; runOnUiThread(()->{ if(focused&&!paused) for(int p=0;p<Assignments.LIMIT;p++) if(HapticRouter.isParticipant(participants,p)) controllers.feedback.play(p,Feedback.Event.BossDefeated); }); }
   lastRunResult=progress&3;
-  if(progress/8!=lastProgressRevision) { long saveStart=System.nanoTime(); boolean saved=persistFight(); android.util.Log.i("RamenSave","progress revision "+lastProgressRevision+"->"+progress/8+" saved="+saved+" ms="+(System.nanoTime()-saveStart)/1000000); lastProgressRevision=progress/8; hudDirty=true; }
+  if(AutosaveRetryPolicy.due(progress/8,lastProgressRevision,android.os.SystemClock.uptimeMillis(),autosaveNextRetryMs)) { long saveStart=System.nanoTime(); boolean saved=persistFight(); android.util.Log.i("RamenSave","progress revision "+lastProgressRevision+"->"+progress/8+" saved="+saved+" ms="+(System.nanoTime()-saveStart)/1000000); if(saved) { lastProgressRevision=progress/8; autosaveFailures=0; autosaveNextRetryMs=0; } else { autosaveFailures++; autosaveNextRetryMs=AutosaveRetryPolicy.nextRetryAfterFailure(android.os.SystemClock.uptimeMillis(),autosaveFailures); android.util.Log.w("RamenTime","Autosave failed; retry "+autosaveFailures+" scheduled, progress not yet saved"); } hudDirty=true; }
   if(fortuneWasActive && !inFortune) persistFortuneNow();
   if(profiling && focused && !paused && interval>0) {
    profileCallbacks=(profileCallbacks+1)%600;

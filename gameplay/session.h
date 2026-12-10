@@ -4453,7 +4453,9 @@ struct Session {
  bool restUntilMorning() {
   const bool modalOpen=progress.shopOpen || builder.open || challenge.open || cooking.open || customer.open || festival.open() || fortuneBlocking() || story.active || cat.menuOpen || winter.modalActive() || chats.active();
   const bool inBossEncounter=regional.has_value() || !encounterEnded();
-  return restAtCounter(domain,clock,meal.counterOpen,inBossEncounter,modalOpen);
+  const bool rested=restAtCounter(domain,clock,meal.counterOpen,inBossEncounter,modalOpen);
+  if(rested) progress.changed(); // the durable clock and Domain day moved: autosave trigger
+  return rested;
  }
  bool openCounter(const std::array<Input,12>* in=nullptr,unsigned presence=0) { if(progress.shopOpen || builder.open || fortuneBlocking() || chats.active() || !counterAllowed() || (world.exploring && world.area!=AreaId::Market)) return false; progress.retryArmed=false; clearRegionalWipeRetry(); // A28/A8: leaving the post-fight screen disarms the retry; opening the counter ends the wipe return
   if(world.exploring) world.returnMarket(); if(!meal.counterOpen) { meal.open(); story.emit(StoryEvent::CounterVisit); if(in!=nullptr) story.seedTalkRelease(*in,presence); derivePressureChallengePending(); // H4: a restored q7 choice re-arms the challenge for this visit
@@ -5914,6 +5916,7 @@ struct Session {
     // lobby exits to Portland Street, floor 6 returns by elevator.
     if(world.area==AreaId::PortlandStreet && world.nearTechnocopiaEntrance(i)) {
      if(world.enterTechnocopiaLobby(presence)) {
+      progress.changed(); // district changed: autosave trigger, as at a street gate
       ambientText="You step into the Technocopia lobby. Reception, a directory, and the elevator to floor 6.";
       ambientTextTicks=240;
       world.requireRelease(); return;
@@ -5921,6 +5924,7 @@ struct Session {
     }
     if(world.area==AreaId::TechnocopiaLobby && world.nearTechnocopiaExit(i)) {
      if(world.exitTechnocopia(presence)) {
+      progress.changed(); // district changed: autosave trigger, as at a street gate
       ambientText="You step back out onto Portland Street.";
       ambientTextTicks=240;
       world.requireRelease(); return;
@@ -5928,6 +5932,7 @@ struct Session {
     }
     if(world.inTechnocopia() && world.nearTechnocopiaElevator(i)) {
      if(world.takeElevator(presence)) {
+      progress.changed(); // district changed: autosave trigger, as at a street gate
       ambientText=world.area==AreaId::TechnocopiaResearch?"The elevator rises to floor 6. Benches, instruments, and the smell of hot broth.":"The elevator returns to the lobby.";
       ambientTextTicks=240;
       world.requireRelease(); return;
