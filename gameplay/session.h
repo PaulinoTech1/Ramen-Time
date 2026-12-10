@@ -1120,12 +1120,12 @@ struct Session {
  // arrival text, where the transient predicate already gates it.
  // No boss name appears: the fight lines say only "fight".
  std::string openingGuidanceLine() const {
-  if(opening.arrivalActive()) return "Next: Finish the arrival story, then go inside and find the counter.";
+  if(opening.arrivalActive()) return "Next: Press Confirm (X) to finish the arrival story, then go inside and find the counter.";
   switch(opening.stage) {
    case OpeningStage::OutsideMarket: return "Next: Walk through the lit center doorway into the Market.";
-   case OpeningStage::InsideMarket: return "Next: Walk to the ramen counter at the far end and press Confirm to order.";
-   case OpeningStage::Dialogue: return "Next: Order at the counter. Press Confirm to continue.";
-   case OpeningStage::Entrance: return "Next: Watch for the prompt, then fight.";
+   case OpeningStage::InsideMarket: return "Next: Walk to the ramen counter at the far end and press Confirm (X) to order.";
+   case OpeningStage::Dialogue: return kOpeningScript[static_cast<std::size_t>(opening.line)].choices>0?"Next: Order at the counter. Left stick up/down to choose, press Confirm (X) to answer.":"Next: Order at the counter. Press Confirm (X) to continue.";
+   case OpeningStage::Entrance: return "Next: Square picks up eggs, R1 throws, Circle dodges. Then fight.";
    case OpeningStage::Fight: return "Next: Fight.";
   }
   return "Next: Fight.";
@@ -1211,7 +1211,7 @@ struct Session {
     // tells the player not to abandon the tour mid-way. The "five
     // times outside / five more times inside" prose is subsumed by
     // the counter ("Looks left outside: 5 of 5." fresh).
-    line="Next: "+errandName+" is the lunch car diner on the west side. Press Confirm to examine it, step inside, and finish the tour.";
+    line="Next: "+errandName+" is the lunch car diner on the west side. Press Confirm (X) to examine it, step inside, and finish the tour.";
     if(!missRamen.sequenceComplete) {
      const int left=std::max(0,MissRamenExterior::stepCount()-missRamen.interactionsThisVisit);
      line+=" Looks left outside: "+std::to_string(left)+" of "+std::to_string(MissRamenExterior::stepCount())+".";
@@ -1271,7 +1271,7 @@ struct Session {
    const auto sealsText=std::string("Seals ")+std::to_string(sealCount(bossProgress))+"/"+std::to_string(kSealCount)+". ";
    // Defensive fallback (unreachable for regionals: every seal holder
    // has a venue): the old district-only in-area form.
-   if(o.area==world.area && !seal.hasVenue) return std::string("Next: ")+name+(sealKnown?" holds a seal in ":" waits in ")+district+". "+sealsText+"It is here in "+district+". Step inside its ramen shop and press Confirm twice to order.";
+   if(o.area==world.area && !seal.hasVenue) return std::string("Next: ")+name+(sealKnown?" holds a seal in ":" waits in ")+district+". "+sealsText+"It is here in "+district+". Step inside its ramen shop and press Confirm (X) twice to order.";
    if(o.area==world.area) {
     // F15: the venue locates the trigger in-area. The venue names a
     // place, never a boss, so the undiscovered form stays C2-safe.
@@ -1282,9 +1282,9 @@ struct Session {
     // hides shop and bowl until discovery).
     if(sealKnown) {
      const auto& shop=bossShopSpec(o.seal);
-     return std::string("Next: ")+name+" holds a seal at the "+seal.venue+", here "+areaPhrase+". "+sealsText+"Walk to the "+seal.venue+", step inside "+shop.shopName+", and press Confirm twice to order the "+shop.signatureBowl+".";
+     return std::string("Next: ")+name+" holds a seal at the "+seal.venue+", here "+areaPhrase+". "+sealsText+"Walk to the "+seal.venue+", step inside "+shop.shopName+", and press Confirm (X) twice to order the "+shop.signatureBowl+".";
     }
-    return std::string("Next: ")+name+" waits at the "+seal.venue+", here "+areaPhrase+". "+sealsText+"Walk to the "+seal.venue+", step inside its ramen shop, and press Confirm twice to order.";
+    return std::string("Next: ")+name+" waits at the "+seal.venue+", here "+areaPhrase+". "+sealsText+"Walk to the "+seal.venue+", step inside its ramen shop, and press Confirm (X) twice to order.";
    }
    // F2: the district plus the navigable area name, so the player
    // need not translate vocabularies against the map. When the
@@ -1309,7 +1309,7 @@ struct Session {
    return line;
   }
   if(o.phase==ObjectivePhase::GoldenRematch) {
-   if(o.area==world.area) return "Next: All fourteen seals are collected. The final Golden Chicken rematch waits here in the Market. Step inside the Kuru Kuru Ramen Counter and press Confirm twice to order The Four-Ajitama Bowl again.";
+   if(o.area==world.area) return "Next: All fourteen seals are collected. The final Golden Chicken rematch waits here in the Market. Step inside the Kuru Kuru Ramen Counter and press Confirm (X) twice to order The Four-Ajitama Bowl again.";
    std::string line="Next: All fourteen seals are collected. Return to the Worcester Public Market, step inside the Kuru Kuru Ramen Counter, and order The Four-Ajitama Bowl again for the final Golden Chicken rematch.";
    const auto clause=directionClause(o.area);
    if(!clause.empty()) line+=" "+clause;
@@ -1405,14 +1405,14 @@ struct Session {
   if(!seal.resolved || seal.district.empty()) return "First, visit the ramen counter.";
   const bool here=o.area==world.area;
   if(world.area==AreaId::Market) {
-   if(o.area==AreaId::Market && seal.hasVenue) return "First, visit the ramen counter. Then walk to the "+seal.venue+", step inside its ramen shop, and press Confirm twice to order.";
+   if(o.area==AreaId::Market && seal.hasVenue) return "First, visit the ramen counter. Then walk to the "+seal.venue+", step inside its ramen shop, and press Confirm (X) twice to order.";
    std::string place=seal.districtIsAreaName?seal.district:seal.district+", "+seal.areaPhrase;
    std::string line="First, visit the ramen counter. Then go to "+place+".";
    const auto dir=firstGateDirection(o.area);
    if(!dir.empty()) line+=" "+dir+".";
    return line;
   }
-  if(here && seal.hasVenue) return "First, return to the Market and visit the ramen counter. Then walk to the "+seal.venue+", step inside its ramen shop, and press Confirm twice to order.";
+  if(here && seal.hasVenue) return "First, return to the Market and visit the ramen counter. Then walk to the "+seal.venue+", step inside its ramen shop, and press Confirm (X) twice to order.";
   std::string line;
   line.reserve(80+seal.district.size()+seal.areaPhrase.size());
   line="First, return to the Market and visit the ramen counter. Then go to ";
