@@ -1497,7 +1497,7 @@ inline std::string worldText(const DistrictWorld& w,unsigned presence,bool canal
  // the ruling cuts the landmark list, it does not make the schematic
  // every-visit). Gates, POIs, and boss lines below are unaffected.
  if(w.visits[static_cast<std::size_t>(w.area)]<=1)
-  text+="Hand-authored schematic: Green Street link, Harding Street buried Blackstone Canal trace, Kelley Square to the south, Southbridge Street farther south, Quinsigamond Lake to the east. Cross-streets: Main Street joins Kelley Square to the Common; Green Street and Franklin Street join Southbridge Street to Portland Street. Not a navigation map.\nWoostah, the city of 7 Bowls, MA 01610 - every storefront sells ramen. Daily special: call 508-555-RAMN.\n";
+  text+="Hand-authored schematic: Green Street link, Harding Street buried Blackstone Canal trace, Kelley Square to the south, Southbridge Street farther south, Quinsigamond Lake to the east.\nCross-streets: Main Street joins Kelley Square to the Common; Green Street and Franklin Street join Southbridge Street to Portland Street.\nNot a navigation map.\nWoostah, the city of 7 Bowls, MA 01610 - every storefront sells ramen. Daily special: call 508-555-RAMN.\n";
  const auto& def=kAreas[static_cast<std::size_t>(w.area)];
  if(w.inTechnocopia()) text+=areaArrivalLine(w.area,missRamenEnterable,bossDiscovered)+"\n";
  else {

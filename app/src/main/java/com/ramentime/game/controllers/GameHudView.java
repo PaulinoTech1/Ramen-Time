@@ -175,7 +175,9 @@ final class GameHudView extends LinearLayout {
   int partyCount=0; for(int i=1;i<lines.length;i++) if(HudText.partyLine(lines[i])) partyCount++;
   boolean crowded=FightHudPolicy.compactRows(combat,partyCount);
   int partyRow=0;
-  for(int i=1;i<lines.length;i++) {
+  // Text depth 2: a long head line renders in the body (see
+  // HudText.headInBody); a title-length head stays title-only.
+  for(int i=HudText.headInBody(raw)?0:1;i<lines.length;i++) {
    String line=lines[i];
    if(HudText.partyLine(line)) {
     TextView player=(TextView)party.getChildAt(partyRow++);
