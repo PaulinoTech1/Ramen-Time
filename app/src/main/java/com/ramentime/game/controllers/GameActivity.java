@@ -620,11 +620,17 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   boolean fresh=!bossSuite && !graphicsProbe && saved==null && getIntent().getBooleanExtra("newGame",false);
   continuePlacementPending=campaignMode && !fresh && !bossSuite && !graphicsProbe; // BOSS SUITE NO-CLEAR GUARD (B6 Layer 1): suite entry must NEVER run the newGame prefs clear below; the !bossSuite term makes that structural, even for an Intent that carries both extras.
   if(fresh) {
-   // Slot 1 overwrite erases the legacy pre-slot file too, first:
-   // leaving it would resurrect the erased campaign on the next
-   // Continue (migration copies it back into the empty slot).
-   if(saveSlot==0 && !getSharedPreferences("market-campaign",MODE_PRIVATE).edit().clear().commit()) { TextView error=new TextView(this); error.setText("New Game save could not be initialized. Return to controllers and retry."); setContentView(error); return; }
+   // Slot 1 overwrite erases the legacy pre-slot file too: leaving
+   // it would resurrect the erased campaign on the next Continue
+   // (migration copies it back into the empty slot). Order matters
+   // (save depth pass 2): clear the slot first, legacy second. If
+   // the slot clear fails, the legacy campaign is still intact for
+   // Continue; the old legacy-first order destroyed it and then
+   // reported failure with the slot campaign still standing. If the
+   // legacy clear fails after the slot cleared, the error stops
+   // play and a retry re-clears both before anything can migrate.
    if(!getSharedPreferences(checkpointName,MODE_PRIVATE).edit().clear().commit()) { TextView error=new TextView(this); error.setText("New Game save could not be initialized. Return to controllers and retry."); setContentView(error); return; }
+   if(saveSlot==0 && !getSharedPreferences("market-campaign",MODE_PRIVATE).edit().clear().commit()) { TextView error=new TextView(this); error.setText("New Game save could not be initialized. Return to controllers and retry."); setContentView(error); return; }
    newCampaign();
   }
   if(bossSuite && saved==null) newCampaign(); // Suite entry runs a fresh session WITHOUT clearing prefs: the campaign file is never opened for writing, and the checkpoint below reads from the always-empty prefs. The profiles reads below still run (read-only): the lobby character bindings resolve through the restored roster record.
@@ -2557,7 +2563,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   if((progress&3)==2 && lastRunResult!=2) { final int participants=mask; runOnUiThread(()->{ if(focused&&!paused) { for(int p=0;p<Assignments.LIMIT;p++) if(HapticRouter.isParticipant(participants,p)) controllers.feedback.play(p,Feedback.Event.BossDefeated); if(!videoActive&&cues!=null) cues.playVictory(); } }); }
   if((progress&3)==1 && lastRunResult!=1) { final int participants=mask; runOnUiThread(()->{ if(focused&&!paused) { for(int p=0;p<Assignments.LIMIT;p++) if(HapticRouter.isParticipant(participants,p)) controllers.feedback.play(p,Feedback.Event.PartyDefeated); if(!videoActive&&cues!=null) cues.playDefeat(); } }); } // defeat edge: wipe is felt and heard, banner carries same news
   lastRunResult=progress&3;
-  if(AutosaveRetryPolicy.due(progress/8,lastProgressRevision,android.os.SystemClock.uptimeMillis(),autosaveNextRetryMs)) { long saveStart=System.nanoTime(); boolean saved=persistFight(); android.util.Log.i("RamenSave","progress revision "+lastProgressRevision+"->"+progress/8+" saved="+saved+" ms="+(System.nanoTime()-saveStart)/1000000); if(saved) { lastProgressRevision=progress/8; autosaveFailures=0; autosaveNextRetryMs=0; saveFailureWarned=false; } else { autosaveFailures++; autosaveNextRetryMs=AutosaveRetryPolicy.nextRetryAfterFailure(android.os.SystemClock.uptimeMillis(),autosaveFailures); android.util.Log.w("RamenTime","Autosave failed; retry "+autosaveFailures+" scheduled, progress not yet saved"); if(!bossSuite && !saveFailureWarned) { saveFailureWarned=true; runOnUiThread(()->{ android.widget.Toast.makeText(this,"Save failed; your progress may be lost.",android.widget.Toast.LENGTH_SHORT).show(); if(focused && !videoActive && cues!=null) cues.playSaveFailed(); }); } } hudDirty=true; }
+  if(AutosaveRetryPolicy.due(progress/8,lastProgressRevision,android.os.SystemClock.uptimeMillis(),autosaveNextRetryMs)) { long saveStart=System.nanoTime(); boolean saved=persistFight(); int saveOutcome=AutosaveRetryPolicy.outcome(saved,lastSaveRefusal); android.util.Log.i("RamenSave","progress revision "+lastProgressRevision+"->"+progress/8+" saved="+saved+" outcome="+saveOutcome+" ms="+(System.nanoTime()-saveStart)/1000000); if(AutosaveRetryPolicy.advancesWatermark(saveOutcome)) { lastProgressRevision=progress/8; autosaveFailures=0; autosaveNextRetryMs=0; saveFailureWarned=false; } else if(!AutosaveRetryPolicy.countsAsFailure(saveOutcome)) { autosaveNextRetryMs=0; /* refused mid-fight: watermark stands, retry next frame so the save lands when the fight ends */ } else { autosaveFailures++; autosaveNextRetryMs=AutosaveRetryPolicy.nextRetryAfterFailure(android.os.SystemClock.uptimeMillis(),autosaveFailures); android.util.Log.w("RamenTime","Autosave failed; retry "+autosaveFailures+" scheduled, progress not yet saved"); if(!bossSuite && !saveFailureWarned) { saveFailureWarned=true; runOnUiThread(()->{ android.widget.Toast.makeText(this,"Save failed; your progress may be lost.",android.widget.Toast.LENGTH_SHORT).show(); if(focused && !videoActive && cues!=null) cues.playSaveFailed(); }); } } hudDirty=true; }
   if(fortuneWasActive && !inFortune) persistFortuneNow();
   if(profiling && focused && !paused && interval>0) {
    profileCallbacks=(profileCallbacks+1)%600;
@@ -2897,13 +2903,14 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private void noteRejected(String message) { android.util.Log.w("RamenTime",message); restoreNotices=restoreNotices==null?message:restoreNotices+"\n"+message; }
  private String lockedReason(int tag) { switch(tag) { case 1<<2: return "visit the ramen counter first"; case 1<<3: return "begin a quest first"; case 1<<4: return "visit the ramen counter or explore a district"; case 1<<8: return "wait for the stray cat to arrive"; case 1<<9: return "visit the Canal first"; case 1<<10: return "finish the fight first"; default: return "keep playing to unlock"; } }
  private boolean persistFight() {
-  if(!shouldPersist()) return true;
+  if(!shouldPersist()) { lastSaveRefusal=null; return true; }
   // Save rule (Boss design 2026-12-09): saving never happens
   // mid-fight. A refused save writes nothing; the last checkpoint
   // save stands and Continue resumes there.
   if(campaignMode && !canSaveNow()) { lastSaveRefusal=saveRefusalReason(); return true; }
   lastSaveRefusal=null;
-  byte[] state=captureFight(); if(state==null) return true; byte[] market=captureOpening();
+  byte[] state=captureFight(); if(state==null) return false; // nothing captured, nothing written: never report saved (save depth pass 2)
+  byte[] market=captureOpening();
   android.content.SharedPreferences.Editor editor=getSharedPreferences(checkpointName,MODE_PRIVATE).edit();
   if(market!=null) editor.putString("opening",android.util.Base64.encodeToString(market,android.util.Base64.NO_WRAP));
   byte[] food=captureMeal(); if(food!=null) editor.putString("meal",android.util.Base64.encodeToString(food,android.util.Base64.NO_WRAP));

@@ -139,7 +139,7 @@ inline CheckpointPlacement checkpointPlacement(const BossProgress& progress) {
 // about what a slot holds.
 inline SaveSlotMeta slotMetaFor(int slot,const BossProgress& progress,int day) {
  SaveSlotMeta meta;
- meta.slot=slot;
+ meta.slot=slot<0?0:(slot>=kSaveSlotCount?kSaveSlotCount-1:slot); // clamp: derived meta must always round-trip
  meta.occupied=true;
  meta.seals=sealCount(progress);
  meta.checkpointBoss=checkpointBossFor(progress);
@@ -153,7 +153,9 @@ inline std::string slotLabel(const SaveSlotMeta& meta) {
  s<<"Slot "<<(meta.slot+1);
  if(!meta.occupied) { s<<" - Empty"; return s.str(); }
  s<<" - Seals "<<meta.seals<<"/"<<kSealCount<<" - Day "<<meta.day<<" - Checkpoint: ";
- if(meta.checkpointBoss>=0) s<<bossShopSpec(static_cast<BossId>(meta.checkpointBoss)).shopName;
+ if(meta.checkpointBoss>=0 && meta.checkpointBoss<kBossCount &&
+    meta.checkpointBoss!=static_cast<int>(BossId::SusanoChicken))
+  s<<bossShopSpec(static_cast<BossId>(meta.checkpointBoss)).shopName;
  else s<<"Worcester Public Ramen Market (start)";
  return s.str();
 }
@@ -165,6 +167,38 @@ inline std::string slotLabel(const SaveSlotMeta& meta) {
 // agree with the metadata (seals and checkpoint derive from it, so
 // disagreement is corruption, e.g. swapped records); an unoccupied
 // slot carries no campaign records. Nothing is mutated.
+// The prefs key each campaign record lives under and the magic it
+// must carry (GameActivity persistFight is the writer). A record
+// under the wrong key is a swapped/corrupt bundle even when both
+// magics are campaign-owned: depth 1 caught boss/world, but a
+// world/quests swap validated. Unknown keys fail closed too.
+inline const char* slotBundleKeyMagic(const std::string& key) {
+ static constexpr std::pair<const char*,const char*> kKeys[]={
+  {"opening","RTOPEN"},{"meal","RTMEAL"},{"story","RTSTORY"},
+  {"cat","RTCAT"},{"weather","RTWEATHER"},{"cooking","RTCOOK"},
+  {"customer","RTCUST"},{"world","RTWORLD"},{"winter","RTWINTER"},
+  {"chats","RTCHAT"},{"quests","RTQUEST"},{"hospital","RTSOLO"},
+  {"fortune","RTFORTUNE"},{"progress","RTPROGRESS"},
+  {"levels","RTLEVEL"},{"loadouts","RTLOADOUT"},
+  {"mastery","RTMASTERY"},{"campaign","RTCAMPAIGN"},
+  {"clock","RTCLOCK"},{"stuggle","RTSTUGGLE"},
+  {"turtle","RTTURTLE"},{"missRamen","RTMISSRAMEN"},
+  {"missInterior","RTMISSIN"},{"totalityWall","RTTOTALITY"},
+  {"worcesterCommon","RTCOMMON"},{"unionStation","RTUNION"},
+  {"mechanicsHall","RTMECH"},{"blackstoneCanal","RTBLACKSTONE"},
+  {"bancroftTower","RTBANCROFT"},{"greenHillPark","RTGREENHILL"},
+  {"antiquarianSociety","RTANTIQUARIAN"},
+  {"historicalEasterEggs","RTHISTEGG"},
+  {"historicalMap","RTHISTMAP"},{"bettysExterior","RTBETTYS"},
+  {"bettysInterior","RTBETTIN"},{"southbridgeNpcs","RTSBNPC"},
+  {"historicalNpcs","RTHISTNPC"},{"brothWalkers","RTBROTH"},
+  {"npcs","RTNPC"},{"npcMemory","RTNPCMEM"},
+  {"technocopia","RTTECHNO"},{"boss","RTBOSS"},
+  {"domain","RTDOMAIN"},{"convergence","RTCONVERGE"},
+  {"slot","RTSLOT"},{"fight","RTARENA"}};
+ for(const auto& entry:kKeys) if(key==entry.first) return entry.second;
+ return nullptr;
+}
 inline bool validSlotBundle(const std::map<std::string,std::string>& bundle,int slot) {
  if(slot<0 || slot>=kSaveSlotCount) return false;
  const auto slotIt=bundle.find("slot");
@@ -178,6 +212,8 @@ inline bool validSlotBundle(const std::map<std::string,std::string>& bundle,int 
   const std::string magic=recordMagic(entry.second);
   const SaveRecordOwner owner=recordOwner(magic);
   if(owner!=SaveRecordOwner::Campaign && owner!=SaveRecordOwner::LegacyPersonal) return false;
+  const char* expected=slotBundleKeyMagic(entry.first);
+  if(expected==nullptr || magic!=expected) return false;
   if(++magics[magic]>1) return false;
  }
  if(!meta.occupied) return bundle.size()==1;

@@ -27,6 +27,19 @@ public final class AutosaveRetryChecks {
   check(AutosaveRetryPolicy.nextRetryAfterFailure(1000L,5)==31000L,"fifth failure hits the 30s cap");
   check(AutosaveRetryPolicy.nextRetryAfterFailure(1000L,50)==31000L,"cap holds for a long failure streak");
   check(AutosaveRetryPolicy.nextRetryAfterFailure(1000L,0)==3000L,"zero failures reads as the first");
+  // Outcome classification (save depth pass 2): a refused mid-fight
+  // save wrote nothing, so it neither advances the watermark nor
+  // counts as a failure; the retry stays due immediately.
+  check(AutosaveRetryPolicy.outcome(true,null)==AutosaveRetryPolicy.SAVED,"stored commit is saved");
+  check(AutosaveRetryPolicy.outcome(false,null)==AutosaveRetryPolicy.FAILED,"failed commit is failed");
+  check(AutosaveRetryPolicy.outcome(true,"Cannot save during a fight.")==AutosaveRetryPolicy.REFUSED,"refusal wins over the boolean");
+  check(AutosaveRetryPolicy.advancesWatermark(AutosaveRetryPolicy.SAVED),"saved advances the watermark");
+  check(!AutosaveRetryPolicy.advancesWatermark(AutosaveRetryPolicy.REFUSED),"refused never advances the watermark");
+  check(!AutosaveRetryPolicy.advancesWatermark(AutosaveRetryPolicy.FAILED),"failed never advances the watermark");
+  check(AutosaveRetryPolicy.countsAsFailure(AutosaveRetryPolicy.FAILED),"failed counts toward backoff");
+  check(!AutosaveRetryPolicy.countsAsFailure(AutosaveRetryPolicy.REFUSED),"refused is not a failure");
+  check(!AutosaveRetryPolicy.countsAsFailure(AutosaveRetryPolicy.SAVED),"saved is not a failure");
+  check(AutosaveRetryPolicy.due(8,7,1000L,0L),"refused revision stays due for the post-fight retry");
   System.out.println("AutosaveRetryChecks: "+checks+" checks passed");
  }
 }
