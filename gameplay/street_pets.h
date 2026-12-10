@@ -27,6 +27,7 @@ struct StreetPet {
  int petCooldown{};
  int followPlayer{-1}; // AAA Slice 3.3: dogs trot happily alongside a player briefly after petting
  int followTicks{};
+ int catalogIndex{-1}; // stable identity across districts for recognition
  std::uint32_t rng{1u};
  std::uint32_t nextRand() { rng=rng*1664525u+1013904223u; return rng; }
  float rand01() { return static_cast<float>((nextRand()>>8)&0xFFFFu)/65535.f; }
@@ -37,8 +38,21 @@ inline constexpr int kPetInteractCooldown=120;
 struct StreetPets {
  AreaId area{AreaId::Count};
  int count{};
+ int day{1};
  unsigned befriendedAreasMask{0u}; // AAA Wave 2 Slice 8: persistent-in-session pet recognition across districts
- std::array<unsigned,12> befriendedPetMask{}; // per-pet recognition: bit per slot in the district
+ unsigned befriendedPetsMask{0u}; // per-animal recognition by anyone: petting one pet never makes another claim to remember you
+ // Per player and per animal (cats depth 3 over depth 2): P2's first
+ // petting is a first meeting even after P1 befriended the animal, and
+ // the same animal remembers each player across districts.
+ std::array<unsigned,12> befriendedPetsByPlayer{};
+ static bool nightRest(int hour) { return hour>=22 || hour<6; }
+ bool petRecognized(const StreetPet& pet) const {
+  return pet.catalogIndex>=0 && pet.catalogIndex<32 && (befriendedPetsMask&(1u<<static_cast<unsigned>(pet.catalogIndex)))!=0u;
+ }
+ bool petRecognizedBy(const StreetPet& pet,int player) const {
+  return player>=0 && player<12 && pet.catalogIndex>=0 && pet.catalogIndex<32 &&
+   (befriendedPetsByPlayer[static_cast<std::size_t>(player)]&(1u<<static_cast<unsigned>(pet.catalogIndex)))!=0u;
+ }
  std::array<StreetPet,kMaxStreetPets> pets{};
  bool areaBefriended(AreaId a) const {
   const int idx=static_cast<int>(a);
@@ -76,8 +90,8 @@ struct StreetPets {
   if(def.north!=AreaId::Count && !farFrom(0.f,def.northGateZ)) return false;
   return true;
  }
- void rebuildForArea(AreaId a,int day=1) {
-  area=a;
+ void rebuildForArea(AreaId a,int dayIn=1) {
+  area=a; day=dayIn;
   count=0;
   if(a==AreaId::TechnocopiaLobby || a==AreaId::TechnocopiaResearch || a==AreaId::Count) return;
   struct PetTemplate { PetKind kind; const char* name; const char* breed; float r,g,b,ar,ag,ab; float sx,sz; };
@@ -126,12 +140,13 @@ struct StreetPets {
     static constexpr float kFallback[][2]={{-2.2f,4.2f},{2.2f,-4.2f},{0.f,5.f},{0.f,-5.f},{-4.f,0.f},{4.f,0.f},{0.f,0.f}};
     for(const auto& f:kFallback) if(petSpotClear(a,f[0],f[1])) { p.x=f[0]; p.z=f[1]; break; }
    }
+   p.catalogIndex=(base+i)%static_cast<int>(kCatalog.size());
    p.rng=static_cast<std::uint32_t>((static_cast<int>(a)+1)*7919 + day*31 + i*131);
    p.waitTicks=20+(i*25);
    pets[static_cast<std::size_t>(count++)]=p;
   }
  }
- void step(const float* playerX=nullptr,const float* playerZ=nullptr,unsigned presence=0u) {
+ void step(const float* playerX=nullptr,const float* playerZ=nullptr,unsigned presence=0u,int hour=12,bool raining=false) {
   for(int i=0;i<count;i++) {
    auto& p=pets[static_cast<std::size_t>(i)];
    if(p.petCooldown>0) --p.petCooldown;
@@ -141,6 +156,11 @@ struct StreetPets {
     if(p.petAnimTicks==0) p.pettingPlayer=-1;
     continue;
    }
+   // Night rest and rain shelter: pets settle instead of strolling at
+   // 3 AM, and cats wait out rain (their petting line already claims a
+   // dry awning). Dogs still trot in rain. Petting animation above
+   // still plays, so a night press wakes the pet briefly.
+   if(nightRest(hour) || (raining && p.kind==PetKind::Cat)) { p.vx=0.f; p.vz=0.f; continue; }
    if(p.kind==PetKind::Dog && p.followTicks>0) {
     --p.followTicks;
     if(p.followTicks==0) p.followPlayer=-1;
@@ -191,29 +211,46 @@ struct StreetPets {
   }
   return best;
  }
- std::string pet(int index,int player,bool raining=false,bool shellShock=false) {
-  if(index<0 || index>=count) return "";
+ std::string pet(int index,int player,bool raining=false,bool shellShock=false,int hour=12,bool campaignComplete=false) {
+  if(index<0 || index>=count || player<0 || player>=12) return "";
   auto& p=pets[static_cast<std::size_t>(index)];
   const int aIdx=static_cast<int>(area);
-  const bool returning=(aIdx>=0 && aIdx<12) &&
-   (befriendedPetMask[static_cast<std::size_t>(aIdx)]&(1u<<static_cast<unsigned>(index)))!=0u;
+  const bool returning=petRecognizedBy(p,player);
   if(aIdx>=0 && aIdx<16) befriendedAreasMask|=(1u<<static_cast<unsigned>(aIdx));
-  if(aIdx>=0 && aIdx<12) befriendedPetMask[static_cast<std::size_t>(aIdx)]|=(1u<<static_cast<unsigned>(index));
+  if(p.catalogIndex>=0 && p.catalogIndex<32) {
+   befriendedPetsMask|=(1u<<static_cast<unsigned>(p.catalogIndex));
+   befriendedPetsByPlayer[static_cast<std::size_t>(player)]|=(1u<<static_cast<unsigned>(p.catalogIndex));
+  }
   p.petAnimTicks=kPetAnimDurationTicks;
   p.pettingPlayer=player;
   p.petCooldown=kPetInteractCooldown;
   if(p.kind==PetKind::Dog) { p.followPlayer=player; p.followTicks=240; }
   p.vx=0.f; p.vz=0.f;
+  if(nightRest(hour)) {
+   return std::string(p.name)+" the "+p.breed+" wakes, stretches, and leans into the petting before settling again.";
+  }
+  const char* comesOver=p.kind==PetKind::Dog?"trots":"pads";
+  if(campaignComplete) {
+   // Settled city: Susano has fallen, the sky-checking era is over.
+   if(returning)
+    return std::string(p.name)+" the "+p.breed+" remembers your last visit and "+comesOver+" right over"+
+     (raining?" through the rain":"")+". The settled city suits them.";
+   return p.kind==PetKind::Dog
+    ? std::string("You pet ")+p.name+" the "+p.breed+". Tail wagging in the settled city, no sky-checking."+(raining?" Wet fur, unbothered.":"")
+    : std::string("You pet ")+p.name+" the "+p.breed+". Purring in the settled city, no sky-checking."+(raining?" Shakes rain off a whisker first.":"");
+  }
   if(shellShock) {
    // Shell Shock era: the animals watch the sky too.
    if(returning)
-    return std::string(p.name)+" the "+p.breed+" remembers your last visit and trots right over, still checking the sky for chickens since Shell Shock.";
+    return std::string(p.name)+" the "+p.breed+" remembers your last visit and "+comesOver+" right over"+
+     (raining?" through the rain":"")+", still checking the sky for chickens since Shell Shock.";
    return p.kind==PetKind::Dog
     ? std::string("You pet ")+p.name+" the "+p.breed+". Tail wagging, one eye on the sky for chickens since Shell Shock."
     : std::string("You pet ")+p.name+" the "+p.breed+". One ear stays turned to the sky for chickens since Shell Shock, but the purr wins.";
   }
   if(returning) {
-   return std::string(p.name)+" the "+p.breed+" remembers your last visit and trots right over!";
+   return std::string(p.name)+" the "+p.breed+" remembers your last visit and "+comesOver+" right over"+
+    (raining?" through the rain":"")+"!";
   }
   if(p.kind==PetKind::Dog)
    return raining
