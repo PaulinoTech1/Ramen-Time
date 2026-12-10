@@ -13,6 +13,32 @@ final class MenuControls {
  }
  static int actor(int[] devices) { for(int i=0;i<devices.length;i++) if(devices[i]>=0) return i; return 0; }
  static boolean touchFallback(int device) { return device<0; }
+ /** Hybrid touch fallback belongs to P1's slot, not to "no pad anywhere"
+  * (touch depth pass 2): touch-only parties keep touch, a disconnected
+  * reserved P1 beside assigned pads keeps touch, and touch that already
+  * joined P1 keeps it; an empty P1 beside assigned pads does not summon
+  * touch bars over a controller party, and a live P1 pad is always
+  * controller-primary. One derivation for bars, hints, and prompt names
+  * so they can never disagree about whether touch is live. */
+ static boolean touchFallbackActive(int[] devices,String[] identities,boolean touchPlayer) {
+  if(devices==null || devices.length==0 || devices[0]>=0) return false;
+  if(touchPlayer) return true;
+  if(identities!=null && identities.length>0 && identities[0]!=null) return true;
+  for(int id:devices) if(id>=0) return false;
+  return true;
+ }
+ /** Surface taps act only on a live game surface: never through pause,
+  * the map, a video cutscene, or lost focus, where a tap meant to scroll
+  * or dismiss would otherwise throw or confirm underneath. */
+ static boolean surfaceTapAllowed(boolean focused,boolean paused,boolean mapOpen,boolean videoActive) {
+  return focused && !paused && !mapOpen && !videoActive;
+ }
+ /** Two-tap arm for consequential bar buttons (rest, leave to lobby):
+  * the first tap arms and relabels, a second tap inside three seconds
+  * confirms, a stale arm never does. */
+ static boolean confirmTap(long armedAtMs,long nowMs) {
+  return armedAtMs>0 && nowMs>armedAtMs && nowMs-armedAtMs<=3000;
+ }
  static String counterTitle(int panel,boolean paused) {
   return (panel==2?"Market cat":panel==3 || panel==4?"Conversation":"Ramen counter")+(paused?" | PAUSED":"");
  }
