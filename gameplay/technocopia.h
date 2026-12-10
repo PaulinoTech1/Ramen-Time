@@ -131,6 +131,13 @@ inline std::string technocopiaFloor6Line(int hour,bool complete) {
  if(hour>=22 || hour<6) return "The elevator rises to floor 6 at night. Benches under task lamps, instruments idling, and the smell of hot broth.";
  return "The elevator rises to floor 6. Benches, instruments, and the smell of hot broth.";
 }
+// Interiors depth 4: the elevator return notices the same state
+// the lobby and floor 6 lines do; the lobby stays named.
+inline std::string technocopiaLobbyReturnLine(int hour,bool complete) {
+ if(complete) return "The elevator returns to the lobby. The settled city hums outside the glass.";
+ if(hour>=22 || hour<6) return "The elevator returns to the lobby at night. Reception is dark, the directory glows.";
+ return "The elevator returns to the lobby.";
+}
 struct Technocopia {
  bool discovered{};
  PhMiniGame ph{};

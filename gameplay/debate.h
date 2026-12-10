@@ -68,7 +68,7 @@ struct Debate {
  // is set so the debate is not re-offered until the next visit. Closed:
  // the collapse notice was dismissed (or the modal was never open).
  DebateOutcome step(const std::array<Input,12>& in,unsigned presence,int clock,int hostSlot=-1) {
-  bool confirm=false; int nav=0;
+  bool confirm=false; int nav=0; bool dodge=false;
   for(unsigned i=0;i<12;i++) {
    const bool connected=(presence&(1u<<i))!=0 && in[i].connected && !in[i].cancel;
    const bool down=connected && (in[i].interact || in[i].fire);
@@ -81,19 +81,42 @@ struct Debate {
    const int direction=z<-.5f?-1:z>.5f?1:0;
    if(direction!=0 && !navHeld[i] && nav==0) nav=direction;
    navHeld[i]=std::abs(z)>.3f;
+   // Dodge is a one-shot (the native frame clears it after one step),
+   // so a true level here is a fresh Circle press. Backing out is
+   // non-destructive, so any present player may do it, host or not:
+   // it is also the escape when the host slot is absent.
+   if(connected && in[i].dodge) dodge=true;
   }
   if(stage==DebateStage::Collapsed) {
-   if(confirm) { close(); return DebateOutcome::Closed; }
+   if(confirm || dodge) { close(); return DebateOutcome::Closed; }
    return DebateOutcome::Open;
   }
   if(stage==DebateStage::Closed) return DebateOutcome::Closed;
+  // Circle backs out, and wins over a same-tick Confirm: backing out
+  // is the safe action, and a mash artifact must never argue or
+  // present evidence by accident. From Support it returns to the
+  // positions with the cursor on the argued one, so a mis-picked
+  // position is corrected instead of forcing a deliberate collapse
+  // or an unwanted win. From Position it is the Not now deferral.
+  if(dodge) {
+   if(stage==DebateStage::Support) {
+    selection=position>=0 && position<3?position:0; position=-1; support=-1;
+    stage=DebateStage::Position; requireRelease(); return DebateOutcome::Open;
+   }
+   closedAt=clock; close(); return DebateOutcome::Closed;
+  }
   // Phase 10 (polish): the Position stage has a fourth option, Not now,
   // so the player can defer the debate cleanly without collapsing (the
   // collapse was the only exit, and it required a deliberate wrong
   // answer). The Support stage keeps three evidence options.
   const int count=stage==DebateStage::Position?4:3;
   if(nav!=0) selection=(selection+nav+count)%count;
-  if(!confirm) return DebateOutcome::Open;
+  // A nav edge and a Confirm edge on the same tick move only: the
+  // Confirm was pressed against the selection shown before the move
+  // (possibly by another player's stick), so it must not argue or
+  // present the newly shown line unread. The held latch above has
+  // already consumed the edge; a fresh press confirms what is shown.
+  if(nav!=0 || !confirm) return DebateOutcome::Open;
   if(stage==DebateStage::Position) {
    if(selection==3) { closedAt=clock; close(); return DebateOutcome::Closed; }
    position=selection; selection=0; stage=DebateStage::Support; requireRelease(); return DebateOutcome::Open;
@@ -113,19 +136,23 @@ struct Debate {
    out+=(rebuttal!=nullptr && *rebuttal)
     ? rebuttal
     : "Your argument falls apart. That evidence does not support your position. The debate continues.";
-   out+="\nCross/R1: return to the counter.";
+   out+="\nCross/R1 or Circle: return to the counter.";
    return out;
   }
   if(stage==DebateStage::Support) {
+   // Restate the argued position: the evidence choice is a matching
+   // task, and the player should not have to hold the position text
+   // in memory from the previous screen to read it.
+   if(position>=0 && position<3) out+="Your position: "+std::string(positions[static_cast<std::size_t>(position)])+"\n";
    out+="Support your argument. Which evidence backs it?\n";
    for(int i=0;i<3;i++) out+=std::string(i==selection?"> ":"  ")+kDebateEvidence[static_cast<std::size_t>(i)]+"\n";
-   out+="Left stick up/down: choose | Cross/R1: present it.";
+   out+="Left stick up/down: choose | Cross/R1: present it | Circle: back to positions.";
    return out;
   }
   out+="The debate teams ask. Make your argument:\n";
   for(int i=0;i<3;i++) out+=std::string(i==selection?"> ":"  ")+positions[static_cast<std::size_t>(i)]+"\n";
   out+=std::string(selection==3?"> ":"  ")+"Not now\n";
-  out+="Left stick up/down: choose | Cross/R1: argue it.";
+  out+="Left stick up/down: choose | Cross/R1: argue it | Circle: not now.";
   return out;
  }
 };

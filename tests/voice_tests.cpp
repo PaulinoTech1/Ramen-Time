@@ -844,7 +844,7 @@ static void testFestival() {
  f.stage=FestivalStage::Tasting; f.lastTasted=""; f.lastTastedName="";
  require(contains(speakableTextAllSurfaces(s,15),"You have tasted them all"),"festival: tasting empty speaks");
  f.lastTasted="shio"; f.lastTastedName="Shio Tare";
- require(contains(speakableTextAllSurfaces(s,15),"You taste the Shio Tare. It is yours now."),"festival: tasting speaks");
+ require(contains(speakableTextAllSurfaces(s,15),"You taste the Shio Tare. It is yours now, on every loadout."),"festival: tasting speaks");
  f.stage=FestivalStage::Chicken; f.chickenChoice=-1; f.selection=1;
  speak=speakableTextAllSurfaces(s,15);
  require(contains(speak,"three-ajitama limit"),"festival: chicken story speaks");

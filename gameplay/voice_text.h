@@ -461,22 +461,47 @@ inline std::string voiceCounterText(const Session& s,unsigned presence) {
  return out;
 }
 // The map speakable: a bounded summary, never the full 10-area list.
-// Heading, the current area, and the destination name when one is
-// picked and a route exists. The intermediate areas on the route stay
-// silent: they are places the party passes, and the TTS limit fix
-// silences pass-bys (travel speaks the arrival area name once, in the
-// ambient branch). The walk/scooter times stay silent with them. The
-// area list, discovered-boss lines, cross-streets, and historical text
-// stay silent: reading the whole map aloud would be a monster dump.
+// Heading, the current area, and the destination line the map text
+// shows, in the same words: route when a visited-street route exists,
+// destination-here when it resolves here, and the explained empty
+// route (unvisited destination never named, visited destination with
+// no visited-street route named) with its first hop. Guidance depth
+// 4: the spoken summary used to fall silent in exactly those states,
+// so a TTS player heard no destination while the map text stated one.
+// The intermediate areas on the route stay silent: they are places
+// the party passes, and the TTS limit fix silences pass-bys (travel
+// speaks the arrival area name once, in the ambient branch). The
+// walk/scooter times stay silent with them. The area list,
+// discovered-boss lines, cross-streets, and historical text stay
+// silent: reading the whole map aloud would be a monster dump.
 // Speaks only while exploring (see speakableText).
 inline std::string voiceMapText(const Session& s) {
  std::string out="WORLD MAP";
  const int area=static_cast<int>(s.world.area);
  if(area>=0 && area<static_cast<int>(AreaId::Count)) out+="\nCurrent area: "+std::string(kAreas[static_cast<std::size_t>(area)].name);
  const AreaId dest=s.mapDestinationEffective();
- if(dest!=AreaId::Count && dest!=s.world.area) {
+ if(dest!=AreaId::Count && dest==s.world.area) {
+  out+="\nDestination: "+areaShortName(dest)+" (you are here).";
+ } else if(dest!=AreaId::Count) {
   const auto route=objectiveRoute(s.world.area,dest,s.bossProgress,s.world.visited);
   if(!route.path.empty()) out+="\nRoute to "+areaShortName(dest);
+  else {
+   std::string hop=firstHopGateText(s.world.area,dest);
+   if(hop.empty() && s.world.inTechnocopia()) {
+    const auto full=mapRoute(s.world.area,dest);
+    if(full.path.size()>=2) {
+     if(full.path[1]==AreaId::TechnocopiaLobby) hop="Take the elevator to the lobby";
+     else if(full.path[1]==AreaId::TechnocopiaResearch) hop="Take the elevator to floor 6";
+     else if(full.path[1]==AreaId::PortlandStreet) hop="Exit to Portland Street";
+    }
+   }
+   if((s.world.visited&(1u<<static_cast<unsigned>(dest)))==0) out+="\nNo route yet: that district is unvisited.";
+   else out+="\nNo visited-street route to "+areaShortName(dest)+" yet; the way runs through unvisited districts.";
+   if(!hop.empty()) {
+    if(hop[0]>='A' && hop[0]<='Z') hop[0]=static_cast<char>(hop[0]-'A'+'a');
+    out+=" From here, "+hop+".";
+   }
+  }
  }
  return out;
 }

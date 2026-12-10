@@ -263,15 +263,15 @@ inline std::array<ArenaStructure,kBossShopDifferentialCount> bossShopDifferentia
   case ShopDifferentialPattern::BraisingRings: // ring segments (flat bars)
    for(int i=0;i<6;i++) { const float a=float(i)*1.0472f; put(i,std::cos(a)*3.4f,0.04f,std::sin(a)*2.6f,0.9f,0.04f,0.18f,true); }
    break;
-  case ShopDifferentialPattern::TankVessels: // round-ish vessel blocks
+  case ShopDifferentialPattern::TankVessels: // vessel blocks
    for(int i=0;i<6;i++) put(i,(i%3-1)*4.4f,0.85f,(i<3?-3.6f:3.6f),0.65f,0.85f,0.65f,false);
    break;
-  case ShopDifferentialPattern::ClocheTables: // tasting tables with domes
+  case ShopDifferentialPattern::ClocheTables: // tasting tables
    for(int i=0;i<6;i++) put(i,(i%3-1)*4.6f,0.5f,(i<3?-3.0f:3.0f),0.7f,0.5f,0.5f,false);
    break;
   case ShopDifferentialPattern::FifthBowlRings: // five rings + center marker
    for(int i=0;i<5;i++) put(i,0.f,0.03f,0.f,1.2f+0.9f*float(i),0.03f,0.1f,true);
-   put(5,0.f,0.5f,-4.2f,0.5f,0.5f,0.5f,false);
+   put(5,5.8f,0.5f,-3.4f,0.5f,0.5f,0.5f,false); // side marker: inside bounds, clear of the counter
    break;
  }
  return out;
@@ -384,6 +384,30 @@ inline bool resolveBossShopCollision(BossId id,float prevX,float prevZ,float& x,
  }
  return pushed;
 }
+// Encounter-start spawn clear (arena depth 3): several spawn pads
+// overlap differential footprints by layout (18 of 228 pads across
+// 8 shops), and the started-inside rule would let a player begin
+// the fight embedded in furniture. Push a spawn point out of every
+// solid shop prop along least penetration, clamped to the arena,
+// so 1/4/12-player parties all start on open shop floor.
+inline void clearBossShopSpawn(BossId id,float& x,float& z,float radius,float halfWidth) {
+ const auto colliders=bossShopColliders(id);
+ for(int pass=0;pass<4;pass++) {
+  bool moved=false;
+  for(int i=0;i<colliders.count;i++) {
+   const auto& c=colliders.props[static_cast<std::size_t>(i)];
+   if(!insideShopProp(c,x,z,radius)) continue;
+   const float penX=(c.hx+radius)-std::abs(x-c.x);
+   const float penZ=(c.hz+radius)-std::abs(z-c.z);
+   if(penX<penZ) x=c.x+(x<c.x?-1.f:1.f)*(c.hx+radius+0.001f);
+   else z=c.z+(z<c.z?-1.f:1.f)*(c.hz+radius+0.001f);
+   moved=true;
+  }
+  x=std::clamp(x,-halfWidth,halfWidth);
+  z=std::clamp(z,-4.5f,5.f);
+  if(!moved) break;
+ }
+}
 // Order-flow text. The first Confirm steps inside and reads the menu
 // (the arm); the second confirms the order and the fight begins.
 // Wording keeps intent unmistakable and preserves the PR #21/#27
@@ -418,10 +442,14 @@ inline std::string bossShopOrderArmLine(BossId id,bool discovered,unsigned party
 // Shell Shock weight is named only once the world has named the
 // event (post-loss); an opening-win party ordering its first seal
 // bowl hears the shop go quiet without a claim nobody has made yet.
-inline std::string bossShopOrderAcceptedLine(BossId id,bool postLoss) {
+// After Susano falls the war is history, not a recurrence: a
+// sparring order in the settled city must not read as Shell Shock
+// all over again (lore depth pass 3).
+inline std::string bossShopOrderAcceptedLine(BossId id,bool postLoss,bool campaignComplete=false) {
  const auto& s=bossShopSpec(id);
  std::string out=std::string(s.chefName)+" sets down the "+s.signatureBowl+". The shop goes quiet.";
- if(postLoss) out+=" Shell Shock, all over again.";
+ if(campaignComplete) out+=" Shell Shock is history now. This bowl is just a bowl again.";
+ else if(postLoss) out+=" Shell Shock, all over again.";
  return out;
 }
 } // namespace ramen
