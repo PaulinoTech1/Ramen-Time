@@ -256,7 +256,11 @@ static void c4OverrideTests() {
  // Talked event is set.
  { NpcRoster roster;
    const auto& def=kNpcDefs[static_cast<std::size_t>(NpcId::KindEmployee)];
-   for(int i=0;i<8;i++) require(std::string(roster.talk(NpcId::KindEmployee))==def.lines[i%4],"C4: roster talk rotates through the authored lines in order");
+   // Rotation holds; the fifth talk (familiarity crossing) appends
+   // the recognition coda to the rotated line (NPC depth 4).
+   for(int i=0;i<8;i++) { const std::string line=roster.talk(NpcId::KindEmployee);
+    if(i==4) require(line.rfind(def.lines[0],0)==0 && line.size()>std::string(def.lines[0]).size(),"C4: recognition talk carries the rotated line plus its coda");
+    else require(line==def.lines[i%4],"C4: roster talk rotates through the authored lines in order"); }
    require(roster.npcs[static_cast<std::size_t>(NpcId::KindEmployee)].lineIndex==0,"C4: roster rotation cycles back to the first line");
    require(roster.knows(NpcId::KindEmployee,NpcEvent::Talked),"C4: roster talk sets the Talked event"); }
  // Session roster talk: one press at Mara, across quest states, is
