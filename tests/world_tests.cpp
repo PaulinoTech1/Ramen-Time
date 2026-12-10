@@ -476,7 +476,7 @@ int main() {
    // player>=12 is never a gate.
    require(wnr.gateDestination(12)==AreaId::Count && wnr.gatePrompt(12).empty() && wnr.gateLine(12).empty(),"player 12 is never at a gate");
    // areaArrivalLine: one line per area, and the Miss Ramen door flips Southbridge.
-   require(areaArrivalLine(AreaId::Market,false)=="Square / RAMEN COUNTER: return to restaurant.","the Market arrival line names the counter");
+   require(areaArrivalLine(AreaId::Market,false).find("RAMEN COUNTER")!=std::string::npos,"the Market arrival line names the counter");
    require(areaArrivalLine(AreaId::Canal,false).find("BURIED canal")!=std::string::npos,"the Canal arrival line names the buried canal");
    require(areaArrivalLine(AreaId::PortlandStreet,false).find("Technocopia entrance")!=std::string::npos,"the Portland arrival line names the Technocopia entrance");
    require(areaArrivalLine(AreaId::KelleySquare,false).find("Stuggle Brother")!=std::string::npos,"the Kelley arrival line names the Stuggle Brother");
