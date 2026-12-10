@@ -2623,13 +2623,16 @@ struct Session {
   std::string out;
   // The scooter tip is an outdoor lesson; indoors the mount is
   // refused, so the tip waits until the party is back outside.
+  // Text depth 3: both first-time tips share one guide line. Each
+  // still clears on its own condition; stacking them as two lines
+  // broke the compact complete-game HUD bound.
   if(!scooterMountedThisSession && !world.inTechnocopia()) out+="Tip: Dodge mounts your scooter (2x walking speed).";
-  if(!mapOpenedThisSession) { if(!out.empty()) out+="\n"; out+="Tip: Press Map to see the world map."; }
+  if(!mapOpenedThisSession) { if(!out.empty()) out+=" "; out+="Tip: Press Map to see the world map."; }
   // Opening hour (2026-12-09): pause and the Field Manual were taught
   // only inside the manual itself. During Recovery (the first hour,
   // before the opening victory) the guide names both; the tip clears
   // with the phase, so it never becomes permanent chrome.
-  if(objectiveState().phase==ObjectivePhase::Recovery) { if(!out.empty()) out+="\n"; out+="Tip: Press Pause for the menu. Moves practice (the Field Manual) is in Pause, then Settings."; }
+  if(objectiveState().phase==ObjectivePhase::Recovery) { if(!out.empty()) out+=" "; out+="Tip: Press Pause for the menu. Moves practice (the Field Manual) is in Pause, then Settings."; }
   return out;
  }
  // C2 spoiler gating: the discovered-boss bitmask for worldText, built
@@ -2755,8 +2758,33 @@ struct Session {
   // holds whenever the handoff is absent, and the handoff never pushes
   // the objective or a live prompt out of the first lines. It shows
   // only in the NextSeal phase before the first counter visit.
+  // Text depth 3: the goal head already carries the route sentences
+  // (one per line), so the guide keeps only handoff sentences the
+  // head does not already state. victoryHandoffText itself stays
+  // whole for the results and voice views.
   const auto handoff=victoryHandoffText();
-  if(!handoff.empty()) { if(!head.empty()) head+="\n"; head+=handoff; }
+  if(!handoff.empty()) {
+   // Allocation-free (perf_depth2 guide ceiling): sentences are views,
+   // checked against the head as it stood before the handoff, and the
+   // kept ones append straight into the head.
+   const std::string_view hv(handoff);
+   const std::size_t headLen=head.size();
+   bool any=false;
+   std::size_t at=0;
+   while(at<hv.size()) {
+    // A sentence ends at ". " or at ".\n" (the venue order flow
+    // rides its own line since opening depth 2).
+    const auto dotSpace=hv.find(". ",at),dotLine=hv.find(".\n",at);
+    const auto dot=std::min(dotSpace,dotLine);
+    const std::string_view sentence=dot==std::string_view::npos?hv.substr(at):hv.substr(at,dot-at+1);
+    if(std::string_view(head).substr(0,headLen).find(sentence)==std::string_view::npos) {
+     if(!any) { if(headLen>0) head+='\n'; any=true; } else head+=' ';
+     head.append(sentence.data(),sentence.size());
+    }
+    if(dot==std::string_view::npos) break;
+    at=dot+2;
+   }
+  }
   // Day 3 G11: the boss prompt sits before the gate prompt: bosses
   // route before travel, so in the rare lens where a walker stands at
   // both a boss trigger and a gate, the press action reads first, ahead
