@@ -55,6 +55,7 @@
 #include "pedestrians.h"
 #include "npc_scheduler.h"
 #include "walkup_speakers.h"
+#include "npc_conditions.h"
 #include "ajitama_lore.h"
 #include "npc_separation.h"
 #include "npc_selection.h"
@@ -4222,6 +4223,10 @@ struct Session {
  // carry the event under their own name for it, shifting a little
  // as seals fall. Appended to their normal talk line; guidance
  // overrides (June/Geno recovery) stay clean.
+ // Named NPC conditions (depth pass 2): the rain/night coda for a
+ // talk line, derived from live weather and clock. See
+ // gameplay/npc_conditions.h.
+ NpcCondition npcCondition() const { return npcConditionNow(weather.raining(),clock.hour()); }
  std::string withAjitamaLore(std::string text,AjitamaSpeakerKind kind,int key) const {
   const std::string lore=ajitamaLoreLine(kind,key,progress.defeats>0,sealCount(bossProgress),bossProgress.susanoDefeated);
   if(!lore.empty()) { text+="\n"; text+=lore; }
@@ -6869,7 +6874,7 @@ struct Session {
       // history remark when they know something about this street.
       std::string talkText=std::string(southbridgeNpcDef(nearSb).name)+": "+southbridgeNpcs.talk(nearSb);
       if(const char* remark=historicalNpcs.remarkFor(nearSb,historicalMap)) { talkText+="\n"; talkText+=remark; }
-      ambientText=withAjitamaLore(talkText,AjitamaSpeakerKind::Southbridge,static_cast<int>(nearSb)); ambientTextTicks=ajitamaLoreDwellTicks(ambientText);
+      ambientText=withAjitamaLore(withNpcConditionCoda(talkText,NpcCodaKind::Southbridge,static_cast<int>(nearSb),npcCondition()),AjitamaSpeakerKind::Southbridge,static_cast<int>(nearSb)); ambientTextTicks=ajitamaLoreDwellTicks(ambientText);
       world.requireRelease(); return;
      }
     }
@@ -6920,7 +6925,7 @@ struct Session {
      const bool recognitionTalk=npcs.npcs[static_cast<std::size_t>(near)].rel.familiarity==4;
      const std::string baseLine=npcs.talk(near);
      const char* tpuLine=recognitionTalk?nullptr:npcTpu.consumeDialogueLine(npcBrainSlotForRoster(near),areaLiberatedForBrain(world.area),npcTpu.lastPollMs,static_cast<int>(partyView(presence).total()));
-     ambientText=withAjitamaLore(displayName+": "+(tpuLine!=nullptr?std::string(tpuLine):baseLine),AjitamaSpeakerKind::Roster,static_cast<int>(near)); ambientTextTicks=ajitamaLoreDwellTicks(ambientText);
+     ambientText=withAjitamaLore(withNpcConditionCoda(displayName+": "+(tpuLine!=nullptr?std::string(tpuLine):baseLine),NpcCodaKind::Roster,static_cast<int>(near),npcCondition()),AjitamaSpeakerKind::Roster,static_cast<int>(near)); ambientTextTicks=ajitamaLoreDwellTicks(ambientText);
      world.requireRelease(); return;
      }
     }
@@ -6959,7 +6964,7 @@ struct Session {
      const bool recognitionTalk=!firstLib && walkups.recognitionDue(speaker);
      const std::string baseLine=walkups.talk(speaker,areaLib);
      const char* tpuLine=(firstLib||recognitionTalk)?nullptr:npcTpu.consumeDialogueLine(npcBrainSlotForWalkup(speaker),areaLib,npcTpu.lastPollMs,static_cast<int>(partyView(presence).total()));
-     ambientText=withAjitamaLore(std::string(walkupName(speaker))+": "+(tpuLine!=nullptr?std::string(tpuLine):baseLine),AjitamaSpeakerKind::Walkup,speaker); ambientTextTicks=ajitamaLoreDwellTicks(ambientText);
+     ambientText=withAjitamaLore(firstLib?std::string(walkupName(speaker))+": "+baseLine:withNpcConditionCoda(std::string(walkupName(speaker))+": "+(tpuLine!=nullptr?std::string(tpuLine):baseLine),NpcCodaKind::Walkup,speaker,npcCondition()),AjitamaSpeakerKind::Walkup,speaker); ambientTextTicks=ajitamaLoreDwellTicks(ambientText);
      world.requireRelease(); return;
     }
     if(world.area==AreaId::KelleySquare && stuggle.present && stuggle.nearestPlayerDistance(world.walkers,presence)<=2.f) {
@@ -7027,7 +7032,10 @@ struct Session {
      if(w2>=0) {
       const bool liberated=(world.area==AreaId::ShrewsburyStreet && bossProgress.bosses[static_cast<std::size_t>(BossId::BrothBroker)].defeated) ||
                            (world.area==AreaId::ElmPark && bossProgress.bosses[static_cast<std::size_t>(BossId::BlizzardBroody)].defeated);
-      ambientText=withAjitamaLore(wave2Residents.talk(w2,liberated,bossProgress.susanoDefeated),AjitamaSpeakerKind::Wave2,w2);
+      const bool firstLib=liberated && !wave2Residents.liberatedTold[static_cast<std::size_t>(w2)];
+      std::string residentLine=wave2Residents.talk(w2,liberated,bossProgress.susanoDefeated);
+      if(!firstLib) residentLine=withNpcConditionCoda(residentLine,NpcCodaKind::Wave2,w2,npcCondition());
+      ambientText=withAjitamaLore(residentLine,AjitamaSpeakerKind::Wave2,w2);
       ambientTextTicks=260;
       world.requireRelease(); return;
      }
