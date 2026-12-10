@@ -91,12 +91,6 @@ inline const DistrictRamenShop* openShopAt(AreaId area,float px,float pz,const B
 enum class ShopBuffKind : int;
 inline ShopBuffKind shopBuffFor(int shopIdx);
 inline const char* shopBuffLabel(ShopBuffKind k);
-inline std::string districtShopPrompt(const DistrictRamenShop& shop) {
- const int shopIdx=static_cast<int>(&shop-kDistrictRamenShops.data());
- std::string out=std::string("Press Confirm to eat at ")+shop.shopName+" ("+shop.signatureBowl+") - free, +"+std::to_string(shop.healAmount)+" HP party";
- if(shopIdx>=0 && shopIdx<kDistrictShopCount) out+=std::string(", ")+shopBuffLabel(shopBuffFor(shopIdx));
- return out+".";
-}
 // Interiors depth 3: a chef line must not claim a time or weather that
 // is not true. Dev's quiet night, Hannah's sunlight, Mei's park breeze,
 // and Lin's fresh-off-the-lake rowing each hold only in their condition;
@@ -143,9 +137,18 @@ inline const char* shopBuffLabel(ShopBuffKind k) {
   case ShopBuffKind::ChargedThrow: return "+15% Charged Throw Damage";
   case ShopBuffKind::ReviveSpeed: return "+20% Revive & Recovery Speed";
   case ShopBuffKind::BonusXp: return "+20% XP Gain";
-  case ShopBuffKind::GuardShield: return "Broth Guard Resilience";
+  case ShopBuffKind::GuardShield: return "Guard Resilience: guarded hits -25%";
   default: return "None";
  }
+}
+// Remaining buff time in player units, rounded up so an active buff
+// never reads 0. The 5-minute duration is exploration and fight time
+// alike: Session ticks it on every step.
+inline std::string shopBuffRemainingText(int ticks) {
+ if(ticks<=0) return "expired";
+ const int seconds=(ticks+59)/60;
+ if(seconds>=60) return std::to_string((seconds+59)/60)+" min left";
+ return std::to_string(seconds)+" s left";
 }
 inline std::string formatRamenPassport(unsigned tastedMask) {
  int count = 0;
@@ -153,5 +156,10 @@ inline std::string formatRamenPassport(unsigned tastedMask) {
  std::string out = "Worcester Ramen Passport: " + std::to_string(count) + "/" + std::to_string(kDistrictShopCount) + " shops sampled";
  if (count == kDistrictShopCount) out += " [MASTER TASTER OF THE 508!]";
  return out;
+}
+inline std::string districtShopPrompt(const DistrictRamenShop& shop) {
+ const int shopIdx=static_cast<int>(&shop-kDistrictRamenShops.data());
+ return std::string("Press Confirm to eat at ")+shop.shopName+" ("+shop.signatureBowl+", free: +"+
+  std::to_string(shop.healAmount)+" HP party, "+shopBuffLabel(shopBuffFor(shopIdx))+" for 5 min).";
 }
 } // namespace ramen

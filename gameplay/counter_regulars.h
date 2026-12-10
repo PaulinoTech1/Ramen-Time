@@ -51,7 +51,7 @@ inline constexpr std::array<CounterRegularDef, kCounterRegularCount> kCounterReg
   "PROF. KLEIN: Freud visited Clark in 1909, yet nobody has explained why Worcester craves balance. Cook me any harmonious bowl, 80 or better.",
   "PROF. KLEIN: Remarkable harmony. No analysis required, just a genuinely great bowl.",
   "PROF. KLEIN: Interesting attempt, though a truly harmonious pairing scoring 80+ would prove the thesis."},
- {"southbridge_sal", "Rico", "Southbridge Street neon crew", "tonkotsu_broth", "shoyu_tare", 70, 115, 3,
+ {"rico_neon", "Rico", "Southbridge Street neon crew", "tonkotsu_broth", "shoyu_tare", 70, 115, 3,
   "RICO: Been fixing neon bulbs down by George's Coney Ramen all night. Gimme hot Tonkotsu and Shoyu, no scorch!",
   "RICO: Bright as the Southbridge tower at midnight! Appreciate you.",
   "RICO: Almost! Bring me Tonkotsu and Shoyu cooked clean next time."},

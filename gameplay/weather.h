@@ -75,12 +75,39 @@ inline bool validWeather(const Weather& w) {
  const int phase=static_cast<int>(w.phase);
  return phase>=0 && phase<=3 && w.phaseTicks>=0 && w.phaseTicks<w.duration() && w.wetness>=0 && w.wetness<=1000 && w.particleTick>=0 && w.particleTick<3600;
 }
+// Forecast legibility (weather depth pass 2, 2026-12-09): the cycle
+// is deterministic, so the next change and the game minutes until it
+// are exact derivations (60 ticks = 1 game minute), never a guess.
+// Before this, no surface stated either: pause showed the phase only
+// and the guide clock line carried no weather at all.
+inline std::string weatherForecastText(const Weather& w) {
+ constexpr const char* next[]={"Rain gathers","Full rain","Rain eases","Clear"};
+ const int remaining=std::max(1,w.duration()-w.phaseTicks);
+ const int minutes=std::max(1,(remaining+59)/60);
+ return std::string(next[static_cast<int>(w.phase)])+" in about "+std::to_string(minutes)+" min";
+}
+// Appends "Phase, next change in about N min" in place (the guide clock
+// line is inside the perf_depth2 allocation ceiling). Same words as the
+// forecast with the phase name folded in: Rain reads "Rain, eases ...".
+inline void appendWeatherShortText(std::string& out,const Weather& w) {
+ constexpr const char* names[]={"Clear","Rain gathering","Rain","Rain easing"};
+ constexpr const char* next[]={"rain gathers","full rain","eases","clear"};
+ const int phase=static_cast<int>(w.phase);
+ const int remaining=std::max(1,w.duration()-w.phaseTicks);
+ const int minutes=std::max(1,(remaining+59)/60);
+ out+=names[phase]; out+=", "; out+=next[phase]; out+=" in about "; out+=std::to_string(minutes); out+=" min";
+}
+inline std::string weatherShortText(const Weather& w) {
+ std::string out;
+ appendWeatherShortText(out,w);
+ return out;
+}
 inline std::string weatherText(const Weather& w) {
  constexpr const char* names[]={"CLEAR","RAIN GATHERING","RAIN","RAIN EASING"};
  // Percents round to nearest: truncating read 99% at 99.6% rain and
  // 99% at saturated-but-one wetness, understating both transitions.
  const auto percent=[](int milli){ return std::min(100,(milli+5)/10); };
- return std::string("WORCESTER WEATHER: ")+names[static_cast<int>(w.phase)]+" | Rain "+std::to_string(percent(w.intensity()))+"% | Exposed floor wetness "+std::to_string(percent(w.wetness))+"% (cosmetic; no traction/combat change)";
+ return std::string("WORCESTER WEATHER: ")+names[static_cast<int>(w.phase)]+" | "+weatherForecastText(w)+" | Rain "+std::to_string(percent(w.intensity()))+"% | Ground wetness "+std::to_string(percent(w.wetness))+"% (cosmetic; no traction, scooter, or combat change)";
 }
 inline std::string saveWeather(const Weather& w) {
  const auto payload=std::to_string(static_cast<int>(w.phase))+" "+std::to_string(w.phaseTicks)+" "+std::to_string(w.wetness)+" "+std::to_string(w.particleTick);
