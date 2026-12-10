@@ -481,9 +481,9 @@ inline std::string voiceMapText(const Session& s) {
  const int area=static_cast<int>(s.world.area);
  if(area>=0 && area<static_cast<int>(AreaId::Count)) out+="\nCurrent area: "+std::string(kAreas[static_cast<std::size_t>(area)].name);
  const AreaId dest=s.mapDestinationEffective();
- if(dest!=AreaId::Count && dest==s.world.area) {
+ if(mapAreaValid(dest) && dest==s.world.area) {
   out+="\nDestination: "+areaShortName(dest)+" (you are here).";
- } else if(dest!=AreaId::Count) {
+ } else if(mapAreaValid(dest) && mapAreaValid(s.world.area)) {
   const auto route=objectiveRoute(s.world.area,dest,s.bossProgress,s.world.visited);
   if(!route.path.empty()) out+="\nRoute to "+areaShortName(dest);
   else {
