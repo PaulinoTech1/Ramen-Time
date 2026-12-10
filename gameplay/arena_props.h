@@ -65,6 +65,7 @@ inline constexpr std::array<int,4> kBossPropCooldown{{540,540,420,360}}; // by p
 inline constexpr float kBurningRadius=.95f, kBurningContact=1.05f; inline constexpr int kBurningDamage=3; // a chip, not a wall of damage: the stalls shape movement (measured: 6 shortened scripted fights by ~400 ticks)
 // Player event bits (Player::events, read by Java for sound and rumble).
 // Bits stay below 1<<24: events travel to Java as a float.
+inline constexpr unsigned kEventGuardBlock=1u<<24; // guard halved a direct hit; Java resolves it above plain damage, below cluck/poison/thrown (haptics audit 2026-12-09)
 inline constexpr unsigned kEventPropMove=1u<<17;      // a signature move started (whoosh, prompt clears)
 inline constexpr unsigned kEventPropImpactBase=1u<<18; // + kind (bits 18..22): this player's prop hit/landed
 inline constexpr unsigned kEventBossPropLanding=1u<<23; // the Chicken's hurled prop landed near this player
@@ -313,7 +314,7 @@ template<class A> void propWorldStep(A& a) {
     if(d<=9.f) p.events|=kEventBossPropLanding; // felt by everyone nearby, hit or not
     if(p.evading || p.reviveProtectionTicks>0 || d>kBossLandingRadius*kBossLandingRadius) continue;
     int damage=kBossLandingDamage*a.damageScaleFor(i)/100;
-    if(p.guarding) damage/=2;
+    if(p.guarding) { damage/=2; p.events|=kEventGuardBlock; }
     p.health=std::max(0,p.health-damage); p.events|=32; a.cancelActions(i);
    }
    // Where it lands depends on the phase: in the scorched Market it lands burning

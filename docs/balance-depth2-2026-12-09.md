@@ -119,3 +119,14 @@ bosses, Golden/Susano regional refusal, 510-fight grid with zero
 timeouts, every regional boss winnable at 12P by some archetype,
 12P aggressive and support out-win passive, aggressive wins monotonic
 in party size, 12P aggressive TTK inside a 5s..120s band.
+
+## Merge union note (2026-12-09)
+
+At merge, the shared archetype policy was unioned with main's evolved
+zone-reading, charge-throwing, revive-channeling instrument (PR #59/#66).
+The table above was measured with the pre-union policy; the suite pins
+are structural and re-measured on the unioned policy. Re-measure the
+table before quoting outlier numbers. Unioned-policy grid (2 seeds):
+wins of 34 solo/4P/12P aggressive 27/34/34, passive 1/33/34, support
+24/34/34, defensive 18/34/34, stochastic 28/34/34; zero timeouts at an
+8-minute budget (solo defensive Chimney Rooster needed past 4 minutes).

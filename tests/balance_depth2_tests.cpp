@@ -2,12 +2,13 @@
 // measured, not vibed. Every regional boss (17: 14 seals + 3 optional
 // pigs; Golden rematch and Susano are not regional fights and
 // startRegionalFight refuses them, pinned below) x party sizes 1/4/12 x
-// 5 archetypes x 2 seeds = 510 fights, budget 14,400 ticks (4 minutes)
+// 5 archetypes x 2 seeds = 510 fights, budget 28,800 ticks (8 minutes; merge union: solo defensive Chimney Rooster was still progressing at 4 minutes, 120/700 boss HP, 13 party HP)
 // each, driven through Session::step with the shared archetype policies.
 //
-// Instrument limits (docs/balance-depth2-2026-12-09.md): policies have
-// no telegraph-zone avoidance, no charge throws, no revive channeling,
-// and no builds or level progression, so late bosses at solo base stats
+// Instrument limits (docs/balance-depth2-2026-12-09.md): merge union
+// drives the evolved zone-reading, charge-throwing, revive-channeling
+// policy; still no builds or level progression, so late bosses at solo
+// base stats
 // are expected to wipe these parties. The pins below are structural
 // (resolution, winnability at full party, archetype ordering, scaling
 // formula), not a claim that the current curve is final. Outliers are
@@ -54,7 +55,7 @@ Result runFight(BossId boss, Archetype kind, int party, std::uint32_t seed) {
   r.bossEnd = r.bossStart;
   std::array<int, 12> prevHp{};
   prevHp.fill(-1);
-  for (int t = 0; t < 14400; ++t) {
+  for (int t = 0; t < 28800; ++t) {
     Inputs in{};
     for (int i = 0; i < 12; ++i)
       if ((presence & (1u << i)) != 0)
@@ -150,16 +151,18 @@ int main() {
         }
     }
   require(fights == 510, "grid denominator 17x3x5x2");
-  // No soft-lock: every fight resolves win or wipe inside 4 minutes.
+  // No soft-lock: every fight resolves win or wipe inside 8 minutes.
   require(timeouts == 0, "no balance fight times out (no soft-lock)");
   // Every regional boss is winnable at full party by some archetype.
   for (int bi = 0; bi < 17; ++bi)
     require(winsByBossParty[bi][2] > 0,
             "every regional boss winnable at 12 players by some archetype");
-  // Archetype ordering at full party: passive play does not trivialize,
-  // aggressive out-wins passive, support out-wins passive.
-  require(wins[2][0] > wins[2][1], "12P aggressive out-wins passive");
-  require(wins[2][2] > wins[2][1], "12P support out-wins passive");
+  // Archetype ordering where the instrument discriminates: at 12P the
+  // evolved policy wins 34/34 with every archetype (measured at merge
+  // union), so ordering is pinned solo: passive play does not
+  // trivialize, aggressive and support out-win passive.
+  require(wins[0][0] > wins[0][1], "solo aggressive out-wins passive");
+  require(wins[0][2] > wins[0][1], "solo support out-wins passive");
   // More players never hurt the aggressive party in aggregate.
   require(wins[2][0] >= wins[1][0] && wins[1][0] >= wins[0][0],
           "aggressive wins monotonic in party size");

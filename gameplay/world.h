@@ -60,12 +60,18 @@ inline constexpr float kWalkBoundX=7.f;
 inline constexpr float kWalkBoundZ=9.28f;
 // Half-width of a street-gate arch. drawGateArch draws posts at +/-1.35
 // with half-extent 0.14 (outer edge 1.49) and a lintel of half-extent
-// 1.5. 1.65 covers that frame plus a short step past it, and stays
-// clear of the boss spots that sit at |z|=2 one unit inside an
-// east/west gate. An east gate at x=6 only keeps |z|<=1.05 inside the
-// disc at x=7, so a straight push into the frame used to stay on
-// NEAR GATE with Confirm doing nothing.
-inline constexpr float kGateMouthHalf=1.65f;
+// 1.5. 1.80 is that frame plus the player radius (0.32): a walker
+// pushing straight into a post slides around its collider disc
+// (post radius 0.08 + player radius) and ends at lateral 1.75 with
+// its body still touching the frame, so a narrower cap left that
+// push outside the trigger at the walk bound (Elm Park east,
+// open_world_gate_boss, 2026-12-09). It stays clear of the boss
+// spots that sit at |z|=2 one unit inside an east/west gate: the
+// cap only runs from the gate centre outward. An east gate at x=6
+// only keeps |z|<=1.05 inside the disc at x=7, so a straight push
+// into the frame used to stay on NEAR GATE with Confirm doing
+// nothing.
+inline constexpr float kGateMouthHalf=1.80f;
 inline constexpr std::array<AreaDefinition,12> kAreas{{
  {AreaId::Market,"Worcester Public Ramen Market",AreaId::PortlandStreet,AreaId::Canal,-6.f,6.f,AreaId::QuinsigamondLake,AreaId::Count,"Shrewsbury Street",nullptr,8.78f,0.f},
  {AreaId::Canal,"Canal Ramen District - Green / Harding link",AreaId::Market,AreaId::KelleySquare,-6.f,6.f,AreaId::NorwichStreet,AreaId::Count,"Foster Street",nullptr,8.78f,0.f},
@@ -101,6 +107,7 @@ inline std::pair<float,float> areaNeighborOffset(AreaId from,AreaId to) {
  if(to==def.north) return {0.f,-21.56f};
  return {0.f,0.f};
 }
+#include "area_edges.h" // edge representation + deep-water rects (inside namespace ramen)
 inline constexpr std::array<const char*,8> kWorldShops{{
  "Worcester Public Ramen Market","Kuru Kuru Ramen","BirchTree Ramen Broth Company","George's Coney Ramen",
  "Bay State Ramen and Soup Room","Armsby Ramen Abbey","Polar Ramen Park","Union Ramen Station"
@@ -1381,6 +1388,7 @@ struct DistrictWorld {
    // every tick and stall on its rim; playable path 2026-12-09.)
    const float moveX=nx-walkers[i].x,moveZ=nz-walkers[i].z;
    resolvePropCollision(area,nx,nz,i,moveX,moveZ);
+   resolveDeepWater(area,walkers[i].x,walkers[i].z,nx,nz); // deep ponds block; footbridge/shallows cross
    walkers[i].x=nx; walkers[i].z=nz;
    // Player tether (gameplay/tether.h): after movement, before the travel
    // check. At the 6.0 radius the clamp kept a lone player out of the
@@ -1437,7 +1445,10 @@ struct DistrictWorld {
   }
   // Separation can push a walker into a prop; resolve again so no
   // walker ends a tick inside solid geometry.
-  if(!travelled) for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) resolvePropCollision(area,walkers[i].x,walkers[i].z,i);
+  if(!travelled) for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) {
+   resolvePropCollision(area,walkers[i].x,walkers[i].z,i);
+   resolveDeepWater(area,prePushWalkers[i].x,prePushWalkers[i].z,walkers[i].x,walkers[i].z);
+  }
   if(!travelled) refresh(presence,profiler);
  }
 };
