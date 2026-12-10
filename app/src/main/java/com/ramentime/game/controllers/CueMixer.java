@@ -36,17 +36,20 @@ final class CueMixer {
  static final int CAPACITY=16;
  static final int MAX_VOICES=8;
  static final int BLOCK_FRAMES=256;
- /** Cue kinds. throttleMs 0 means unthrottled, exactly as the
-  * pre-mixer CuePlayer behaved (only PROP_GRAB carries the shared
-  * 80 ms prop throttle; the other prop cues stay unthrottled).
+ /** Cue kinds. throttleMs 0 means unthrottled. Audio-depth-2:
+  * throw/dodge (50 ms), ground impact (150 ms), and every prop
+  * cue (80 ms, matching grab) are throttled so a 12-player burst
+  * coalesces to one cue instead of queueing twelve; chat, slurp,
+  * pop, and gate stay unthrottled because their events are
+  * already paced by conversation/counter/travel flow.
   * Priority orders queue eviction only: 3 combat feedback, 2
   * gameplay feedback, 1 ambient/UI, 0 rain. */
  enum Kind {
   DAMAGE(100,3), HIT(60,3), CHAT(0,1), SLURP(0,1), POP(0,1),
-  GROUND_IMPACT(0,3), THROW(0,2), DODGE(0,2), GATE(0,2), RAIN(500,0),
+  GROUND_IMPACT(150,3), THROW(50,2), DODGE(50,2), GATE(0,2), RAIN(500,0),
   PICKUP(100,2), PICKUP_FULL(300,2), EMPTY_THROW(250,2), CLUCK(500,3),
-  PROP_GRAB(80,2), PROP_SLAM(0,2), PROP_PIN(0,2), PROP_ROLL(0,2),
-  PROP_BLAZE(0,2), PROP_LAUNCH(0,2), PROP_LANDING(0,2),
+  PROP_GRAB(80,2), PROP_SLAM(80,2), PROP_PIN(80,2), PROP_ROLL(80,2),
+  PROP_BLAZE(80,2), PROP_LAUNCH(80,2), PROP_LANDING(80,2),
   BOSS_CUE(450,2), PET_CHIME(300,1), CHEF_CHIME(350,1), SCOOTER_BELL(350,1), REVIVE_CHIME(300,3),
   TARGET_HIT(40,3), STAGGER_CHIME(250,3),
   ARENA_CLUCK(0,3), // appended (Boss 2026-12-08): the Phase 3 boom; unthrottled, one per attack
@@ -57,7 +60,15 @@ final class CueMixer {
   // priority so combat feedback always evicts them first.
   CHARGE_READY(150,2), POISON(400,3), PHASE_CHIME(0,3),
   VICTORY(0,3), DEFEAT(0,3), LEVEL_UP(0,2), QUEST_COMPLETE(0,2),
-  MENU_MOVE(40,1), MENU_CONFIRM(0,1), MENU_CANCEL(0,1);
+  MENU_MOVE(40,1), MENU_CONFIRM(0,1), MENU_CANCEL(0,1),
+  // Appended audio-depth-2 (2026-12-09): party/save/unlock/warning
+  // events whose edges are Java-visible (assignment masks, autosave
+  // result, banner text, snapshot HP), so no snapshot/JNI change.
+  // Every one has a visual twin: join/leave notice and lobby rows,
+  // DISCONNECTED party token, unlock banner line, low-HP party
+  // token and diamond, save-failure toast. Nothing is audio-only.
+  PLAYER_JOIN(300,2), PLAYER_LEAVE(300,2), PLAYER_DISCONNECT(500,3),
+  UNLOCK(500,2), LOW_HP(2000,3), SAVE_FAILED(1000,3);
   final int throttleMs;
   final int priority;
   Kind(int throttleMs,int priority) { this.throttleMs=throttleMs; this.priority=priority; }
@@ -70,10 +81,15 @@ final class CueMixer {
   * gate and queue offers under one lock. */
  static final class Gate {
   private final long[] last=new long[Kind.values().length];
+  private final boolean[] seen=new boolean[Kind.values().length];
   boolean tryAcquire(Kind kind,long nowMs) {
    if(kind.throttleMs<=0) return true;
    int i=kind.ordinal();
-   if(nowMs-last[i]<kind.throttleMs) return false;
+   // First offer always passes: last[] starts at 0, and a clock
+   // reading inside the throttle interval after boot (uptime)
+   // must not swallow the first warning cue.
+   if(seen[i] && nowMs-last[i]<kind.throttleMs) return false;
+   seen[i]=true;
    last[i]=nowMs;
    return true;
   }
@@ -136,11 +152,21 @@ final class CueMixer {
   * clips to the PCM16 range, so stacked cues saturate instead of
   * wrapping. Finished voices are removed. Fills every frame of
   * out, silence when no voice sounds. */
+ /** Gain staging divisor for n sounding voices: 1 at one voice
+  * (single-cue PCM unchanged), then +0.5 per extra voice, so an
+  * 8-voice stack peaks near 1.8x a single cue instead of hard
+  * clipping a third of its frames (measured pre-fix: 8 identical
+  * pops clipped 241 of 661 frames). Stacks still read louder
+  * than one cue; they just stop saturating. */
+ static double gainDivisor(int sounding) { return sounding<=1?1.0:1.0+0.5*(sounding-1); }
  static void mixBlock(short[] out,List<Voice> voices) {
+  int sounding=0;
+  for(Voice v:voices) if(v.pos<v.pcm.length) sounding++;
+  double divisor=gainDivisor(sounding);
   for(int f=0;f<out.length;f++) {
    int sum=0;
    for(Voice v:voices) if(v.pos<v.pcm.length) sum+=v.pcm[v.pos];
-   out[f]=clip(sum);
+   out[f]=clip((int)Math.round(sum/divisor));
    for(Voice v:voices) if(v.pos<v.pcm.length) v.pos++;
   }
   for(int i=voices.size()-1;i>=0;i--) if(voices.get(i).finished()) voices.remove(i);
@@ -193,9 +219,35 @@ final class CueMixer {
    case MENU_MOVE: return tone(740,25);
    case MENU_CONFIRM: return concat(tone(660,35),tone(990,55)); // rises: accepted
    case MENU_CANCEL: return concat(tone(660,35),tone(440,55)); // falls: backed out
+   case PLAYER_JOIN: return concat(tone(523,60),tone(784,90));
+   case PLAYER_LEAVE: return concat(tone(784,60),tone(523,90));
+   case PLAYER_DISCONNECT: return concat(tone(220,70),concat(silence(40),tone(220,70)));
+   case UNLOCK: return concat(tone(659,55),concat(tone(880,55),tone(1318,110)));
+   case LOW_HP: return concat(tone(440,60),concat(silence(50),tone(440,60)));
+   case SAVE_FAILED: return sweep(300,140,180);
    default: return new short[0];
   }
  }
+ /** Party-state cue edge from assignment masks (joined = identity
+  * with a live device, disconnected = identity reserved without
+  * one). prevJoined < 0 is the unseeded first frame: no cue, so
+  * restoring a party at launch stays silent. A fresh disconnect
+  * outranks a simultaneous join, which outranks a leave (slot
+  * released); reconnect (disconnected to joined) reads as a join.
+  * One cue per transition frame; the 300-500 ms kind throttles
+  * bound a 12-pad connect/disconnect storm. */
+ static Kind partyCue(int prevJoined,int prevDisconnected,int joined,int disconnected) {
+  if(prevJoined<0) return null;
+  if((disconnected&~prevDisconnected)!=0) return Kind.PLAYER_DISCONNECT;
+  if((joined&~prevJoined)!=0) return Kind.PLAYER_JOIN;
+  if(((prevJoined|prevDisconnected)&~(joined|disconnected))!=0) return Kind.PLAYER_LEAVE;
+  return null;
+ }
+ /** True when a player newly enters the low-HP mask (below the
+  * 35 HP diamond threshold in a live fight). Staying low does
+  * not retrigger; healing back over the line re-arms the edge.
+  * The 2 s kind throttle bounds multi-player crossings. */
+ static boolean lowHpEdge(int prevMask,int mask) { return (mask&~prevMask)!=0; }
  /** The hardened opening fight's Phase 3 Arena Cluck (Boss 2026-12-08):
   * the menacing cluck's chirps at double amplitude (mixed with
   * themselves, clamped) over a long low thump, so it reads as the

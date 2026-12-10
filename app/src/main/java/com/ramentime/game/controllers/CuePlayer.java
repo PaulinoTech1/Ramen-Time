@@ -158,6 +158,18 @@ final class CuePlayer {
  void playMenuMove() { offer(CueMixer.Kind.MENU_MOVE,0,0); }
  void playMenuConfirm() { offer(CueMixer.Kind.MENU_CONFIRM,0,0); }
  void playMenuCancel() { offer(CueMixer.Kind.MENU_CANCEL,0,0); }
+ /** Party state (audio-depth-2): rising join, falling leave,
+  * low double-tap disconnect. Visual twins: notice, lobby rows,
+  * DISCONNECTED token. */
+ void playPlayerJoin() { offer(CueMixer.Kind.PLAYER_JOIN,0,0); }
+ void playPlayerLeave() { offer(CueMixer.Kind.PLAYER_LEAVE,0,0); }
+ void playPlayerDisconnect() { offer(CueMixer.Kind.PLAYER_DISCONNECT,0,0); }
+ /** Unlock banner chime; the banner line is the visual twin. */
+ void playUnlock() { offer(CueMixer.Kind.UNLOCK,0,0); }
+ /** Low-HP warning double pulse; party token/diamond are twins. */
+ void playLowHp() { offer(CueMixer.Kind.LOW_HP,0,0); }
+ /** Autosave failure sweep; paired with the save-failure toast. */
+ void playSaveFailed() { offer(CueMixer.Kind.SAVE_FAILED,0,0); }
  /** Caller-thread dispatch: throttle gate plus bounded-queue offer under
   * one short lock, then a Handler post. No synthesis and no AudioTrack
   * work runs here, so a cue can never stall the UI thread in audioserver. */

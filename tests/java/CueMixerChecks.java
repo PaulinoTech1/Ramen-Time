@@ -40,9 +40,9 @@ public final class CueMixerChecks {
   return n;
  }
  public static void main(String[] args) {
-  // Throttle intervals preserved exactly (damage 100, hit 60,
-  // rain 500, pickup 100, pickup-full 300, empty-throw 250,
-  // cluck 500, prop-grab 80; every other kind unthrottled).
+  // Throttle intervals (audio-depth-2: throw/dodge 50, ground
+  // 150, all prop cues 80, so 12-player bursts coalesce; chat,
+  // slurp, pop, gate stay event-paced and unthrottled).
   check(CueMixer.Kind.DAMAGE.throttleMs==100,"damage throttle 100ms");
   check(CueMixer.Kind.HIT.throttleMs==60,"hit throttle 60ms");
   check(CueMixer.Kind.RAIN.throttleMs==500,"rain throttle 500ms");
@@ -51,9 +51,13 @@ public final class CueMixerChecks {
   check(CueMixer.Kind.EMPTY_THROW.throttleMs==250,"empty-throw throttle 250ms");
   check(CueMixer.Kind.CLUCK.throttleMs==500,"cluck throttle 500ms");
   check(CueMixer.Kind.PROP_GRAB.throttleMs==80,"prop-grab throttle 80ms");
-  CueMixer.Kind[] unthrottled={CueMixer.Kind.CHAT,CueMixer.Kind.SLURP,CueMixer.Kind.POP,CueMixer.Kind.GROUND_IMPACT,CueMixer.Kind.THROW,CueMixer.Kind.DODGE,CueMixer.Kind.GATE,CueMixer.Kind.PROP_SLAM,CueMixer.Kind.PROP_PIN,CueMixer.Kind.PROP_ROLL,CueMixer.Kind.PROP_BLAZE,CueMixer.Kind.PROP_LAUNCH,CueMixer.Kind.PROP_LANDING};
-  for(CueMixer.Kind k:unthrottled) check(k.throttleMs==0,k+" stays unthrottled");
-  CueMixer.Kind[] throttled={CueMixer.Kind.DAMAGE,CueMixer.Kind.HIT,CueMixer.Kind.RAIN,CueMixer.Kind.PICKUP,CueMixer.Kind.PICKUP_FULL,CueMixer.Kind.EMPTY_THROW,CueMixer.Kind.CLUCK,CueMixer.Kind.PROP_GRAB};
+  check(CueMixer.Kind.THROW.throttleMs==50&&CueMixer.Kind.DODGE.throttleMs==50,"throw/dodge throttle 50ms (12P burst coalesces)");
+  check(CueMixer.Kind.GROUND_IMPACT.throttleMs==150,"ground impact throttle 150ms (shared landing)");
+  for(CueMixer.Kind k:new CueMixer.Kind[]{CueMixer.Kind.PROP_SLAM,CueMixer.Kind.PROP_PIN,CueMixer.Kind.PROP_ROLL,CueMixer.Kind.PROP_BLAZE,CueMixer.Kind.PROP_LAUNCH,CueMixer.Kind.PROP_LANDING})
+   check(k.throttleMs==80,k+" prop throttle 80ms matching grab");
+  CueMixer.Kind[] unthrottled={CueMixer.Kind.CHAT,CueMixer.Kind.SLURP,CueMixer.Kind.POP,CueMixer.Kind.GATE,CueMixer.Kind.ARENA_CLUCK};
+  for(CueMixer.Kind k:unthrottled) check(k.throttleMs==0,k+" stays unthrottled (event-paced)");
+  CueMixer.Kind[] throttled={CueMixer.Kind.DAMAGE,CueMixer.Kind.HIT,CueMixer.Kind.RAIN,CueMixer.Kind.PICKUP,CueMixer.Kind.PICKUP_FULL,CueMixer.Kind.EMPTY_THROW,CueMixer.Kind.CLUCK,CueMixer.Kind.PROP_GRAB,CueMixer.Kind.THROW,CueMixer.Kind.DODGE,CueMixer.Kind.GROUND_IMPACT,CueMixer.Kind.PROP_SLAM,CueMixer.Kind.PLAYER_JOIN,CueMixer.Kind.PLAYER_LEAVE,CueMixer.Kind.PLAYER_DISCONNECT,CueMixer.Kind.UNLOCK,CueMixer.Kind.LOW_HP,CueMixer.Kind.SAVE_FAILED};
   for(CueMixer.Kind k:throttled) {
    CueMixer.Gate gate=new CueMixer.Gate();
    check(gate.tryAcquire(k,1000),k+" first acquire passes");
@@ -80,11 +84,11 @@ public final class CueMixerChecks {
   check(countKind(q.snapshotKinds(),CueMixer.Kind.DAMAGE)==1,"damage queued after eviction");
   CueMixer.Queue q2=new CueMixer.Queue();
   q2.offer(CueMixer.Kind.POP,0,0);
-  for(int i=0;i<15;i++) q2.offer(CueMixer.Kind.THROW,0,0);
+  for(int i=0;i<15;i++) q2.offer(CueMixer.Kind.GATE,0,0);
   check(q2.offer(CueMixer.Kind.HIT,0,0)==CueMixer.Offer.EVICTED,"hit evicts the lone pop");
-  check(q2.snapshotKinds()[0]==CueMixer.Kind.THROW,"oldest lowest-priority entry evicted first");
+  check(q2.snapshotKinds()[0]==CueMixer.Kind.GATE,"oldest lowest-priority entry evicted first");
   check(countKind(q2.snapshotKinds(),CueMixer.Kind.POP)==0,"pop gone after eviction");
-  check(q2.offer(CueMixer.Kind.GATE,0,0)==CueMixer.Offer.DROPPED,"equal-priority gate dropped against throws");
+  check(q2.offer(CueMixer.Kind.THROW,0,0)==CueMixer.Offer.DROPPED,"equal-priority throw dropped against gates");
   // Coalesce: a throttled kind already pending absorbs duplicates;
   // unthrottled kinds never coalesce.
   CueMixer.Queue q3=new CueMixer.Queue();
@@ -165,7 +169,7 @@ public final class CueMixerChecks {
   CueMixer.mixBlock(block,two);
   check(block[0]==Short.MAX_VALUE,"two loud voices clip high instead of wrapping");
   check(block[1]==Short.MIN_VALUE,"two loud voices clip low instead of wrapping");
-  check(block[2]==500,"in-range sum passes through");
+  check(block[2]==333,"two-voice sum is gain-staged by 1.5 (500/1.5 rounds to 333)");
   check(two.isEmpty(),"finished voices are removed");
   List<CueMixer.Voice> one=new ArrayList<>();
   one.add(new CueMixer.Voice(new short[]{10,20,30},CueMixer.Kind.POP));
@@ -177,6 +181,54 @@ public final class CueMixerChecks {
   short[] silent=new short[4];
   CueMixer.mixBlock(silent,new ArrayList<>());
   check(silent[0]==0&&silent[3]==0,"no voices mixes silence");
+  // Audio-depth-2 party edges: seed silent, disconnect outranks
+  // join outranks leave, reconnect reads as join, steady state null.
+  check(CueMixer.partyCue(-1,0,0b111,0)==null,"first frame seeds the party masks silently");
+  check(CueMixer.partyCue(0b001,0,0b011,0)==CueMixer.Kind.PLAYER_JOIN,"new joined slot cues join");
+  check(CueMixer.partyCue(0b011,0,0b001,0b010)==CueMixer.Kind.PLAYER_DISCONNECT,"joined to reserved cues disconnect");
+  check(CueMixer.partyCue(0b001,0b010,0b011,0)==CueMixer.Kind.PLAYER_JOIN,"reconnect cues join");
+  check(CueMixer.partyCue(0b011,0,0b001,0)==CueMixer.Kind.PLAYER_LEAVE,"released slot cues leave");
+  check(CueMixer.partyCue(0b001,0b010,0b001,0)==CueMixer.Kind.PLAYER_LEAVE,"released reservation cues leave");
+  check(CueMixer.partyCue(0b011,0,0b101,0b010)==CueMixer.Kind.PLAYER_DISCONNECT,"disconnect outranks simultaneous join");
+  check(CueMixer.partyCue(0b011,0,0b011,0)==null,"steady party cues nothing");
+  check(CueMixer.Kind.PLAYER_JOIN.throttleMs==300&&CueMixer.Kind.PLAYER_LEAVE.throttleMs==300&&CueMixer.Kind.PLAYER_DISCONNECT.throttleMs==500,"party cue throttles bound connect storms");
+  check(CueMixer.Kind.PLAYER_DISCONNECT.priority==3,"disconnect is combat priority (warning)");
+  // Low-HP edge: crossing only, staying low silent, heal re-arms.
+  check(CueMixer.lowHpEdge(0,0b010),"crossing below 35 HP cues");
+  check(!CueMixer.lowHpEdge(0b010,0b010),"staying low does not retrigger");
+  check(CueMixer.lowHpEdge(0b010,0b110),"a second player crossing cues again");
+  check(!CueMixer.lowHpEdge(0b010,0),"healing back over the line is silent and re-arms");
+  check(CueMixer.Kind.LOW_HP.throttleMs==2000&&CueMixer.Kind.LOW_HP.priority==3,"low-HP warning throttled 2s at combat priority");
+  check(CueMixer.Kind.UNLOCK.throttleMs==500&&CueMixer.Kind.SAVE_FAILED.throttleMs==1000&&CueMixer.Kind.SAVE_FAILED.priority==3,"unlock/save-failed throttles pinned");
+  // New recipes sound, are bounded, and join/leave differ.
+  for(CueMixer.Kind k:new CueMixer.Kind[]{CueMixer.Kind.PLAYER_JOIN,CueMixer.Kind.PLAYER_LEAVE,CueMixer.Kind.PLAYER_DISCONNECT,CueMixer.Kind.UNLOCK,CueMixer.Kind.LOW_HP,CueMixer.Kind.SAVE_FAILED}) {
+   short[] pcm=CueMixer.synth(k,0,0); int pk=0; for(short v:pcm) pk=Math.max(pk,Math.abs((int)v));
+   check(pcm.length>1000&&pk>1000,k+" recipe sounds ("+pcm.length+" samples, peak "+pk+")");
+  }
+  check(!Arrays.equals(CueMixer.synth(CueMixer.Kind.PLAYER_JOIN,0,0),CueMixer.synth(CueMixer.Kind.PLAYER_LEAVE,0,0)),"join and leave recipes differ (rising vs falling)");
+  // 12-player burst bound: simultaneous throws/dodges coalesce
+  // through gate+queue to one pending cue each.
+  for(CueMixer.Kind k:new CueMixer.Kind[]{CueMixer.Kind.THROW,CueMixer.Kind.DODGE,CueMixer.Kind.GROUND_IMPACT}) {
+   CueMixer.Gate g=new CueMixer.Gate(); CueMixer.Queue qq=new CueMixer.Queue(); int queued=0;
+   for(int i=0;i<12;i++) if(g.tryAcquire(k,10000)&&qq.offer(k,0,0)==CueMixer.Offer.ACCEPTED) queued++;
+   check(queued==1,"12 simultaneous "+k+" offers queue exactly one cue");
+  }
+  // Gain staging: single voice identity, divisor table, and an
+  // 8-voice identical stack no longer hard-clips a third of frames.
+  check(CueMixer.gainDivisor(0)==1.0&&CueMixer.gainDivisor(1)==1.0,"gain divisor identity at zero/one voice");
+  check(CueMixer.gainDivisor(2)==1.5&&CueMixer.gainDivisor(8)==4.5,"gain divisor grows 0.5 per extra voice");
+  List<CueMixer.Voice> stack=new ArrayList<>();
+  for(int i=0;i<8;i++) stack.add(new CueMixer.Voice(CueMixer.synth(CueMixer.Kind.POP,0,0),CueMixer.Kind.POP));
+  short[] stackBlock=new short[661]; CueMixer.mixBlock(stackBlock,stack);
+  int stackClipped=0,stackPeak=0; for(short v:stackBlock){stackPeak=Math.max(stackPeak,Math.abs((int)v)); if(v==Short.MAX_VALUE||v==Short.MIN_VALUE)stackClipped++;}
+  check(stackClipped==0,"8-voice stack clips zero frames after gain staging (was 241/661)");
+  check(stackPeak>13107,"8-voice stack still peaks above one pop (louder, not flattened)");
+  // Wiring pins: every new cue has a GameActivity call site.
+  String act=read("app/src/main/java/com/ramentime/game/controllers/GameActivity.java");
+  for(String call:new String[]{"cues.playPlayerJoin()","cues.playPlayerLeave()","cues.playPlayerDisconnect()","cues.playUnlock()","cues.playLowHp()","cues.playSaveFailed()"})
+   check(act.contains(call),"GameActivity wires "+call);
+  check(act.contains("CueMixer.partyCue(lastPartyJoinedMask"),"party cue derives from assignment masks");
+  check(act.contains("Save failed; your progress may be lost."),"save failure keeps its toast visual twin");
   // Source invariants: one streaming track on the audio thread,
   // no per-cue track, no main-looper playback, Android-free core.
   String player=read("app/src/main/java/com/ramentime/game/controllers/CuePlayer.java");
@@ -194,7 +246,7 @@ public final class CueMixerChecks {
   // Audio cue audit 2026-12-09: charge-ready, poison, phase,
   // victory, defeat, level-up, quest-complete, and menu kinds were
   // silent; revive and chef chimes existed but were never called.
-  check(CueMixer.Kind.values().length==39,"39 cue kinds after the audit append");
+  check(CueMixer.Kind.values().length==45,"45 cue kinds after the audit and audio-depth-2 appends");
   check(CueMixer.Kind.CHARGE_READY.throttleMs==150 && CueMixer.Kind.CHARGE_READY.priority==2,"charge-ready throttled gameplay priority");
   check(CueMixer.Kind.POISON.throttleMs==400 && CueMixer.Kind.POISON.priority==3,"poison throttled combat priority");
   check(CueMixer.Kind.PHASE_CHIME.priority==3 && CueMixer.Kind.VICTORY.priority==3 && CueMixer.Kind.DEFEAT.priority==3,"phase/victory/defeat combat priority");
