@@ -5461,14 +5461,23 @@ struct Session {
   cooking.bowlsCooked=std::min(100000,cooking.bowlsCooked+1);
   cooking.bestScore=std::max(cooking.bestScore,cooking.evaluation.overall);
   progress.changed(); // Repeat bowls still change durable cooking statistics.
+  // Grants announced on the Done screen the player is already reading,
+  // not only as ambient text ticking down behind the modal.
+  std::string note;
+  if(cooking.completedWasHouseLesson) note="Chintan Broth learned: granted to every loadout.";
   if(firstForBroth) {
+   int xp=kCookingFirstBowlXp;
+   if(activeShopBuff==ShopBuffKind::BonusXp && activeShopBuffTicks>0) xp=(xp*120+99)/100; // awardXp applies the shop buff; state the actual grant
    awardXp(presence,kCookingFirstBowlXp,false);
+   if(!note.empty()) note+=" ";
+   note+="First bowl with "+std::string(kIngredients[static_cast<std::size_t>(broth)].name)+": +"+std::to_string(xp)+" XP to each present player.";
    if(completeGameMode) {
     const std::string msg=applyCookingBrothMilestone(cooking.firstCookedMask,presence,loadouts,meal);
     applyBuilds();
-    if(!msg.empty()) { ambientText=msg; ambientTextTicks=240; }
+    if(!msg.empty()) note+=" "+msg;
    }
   }
+  cooking.grantNote=note;
   cooking.completedBroth=-1; cooking.completedTare=-1; cooking.completedWasHouseLesson=false;
  }
  void beginCookingRestore() { cooking=Cooking{}; }
