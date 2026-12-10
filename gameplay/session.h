@@ -979,6 +979,23 @@ struct Session {
   const auto o=objectiveState();
   if(o.area==AreaId::Count) return "";
   if(o.area==world.area) return "Scooter -> objective is here in "+std::string(areaShortName(world.area))+".";
+  // Guidance depth 3: when the guide routes the party home by
+  // Collect retreat (Recovery post-tour anywhere outside the
+  // Market, or pre-tour where the first hop is guarded), the
+  // scooter pointer names that same return instead of directing
+  // the rider at a gate the guide told them not to walk to. The
+  // arrow already suppresses itself in these states; the scooter
+  // line now agrees with both.
+  if(o.phase==ObjectivePhase::Recovery && !world.inTechnocopia()) {
+   bool collect=false;
+   if(missInterior.sequenceComplete) collect=true;
+   else if(world.area!=AreaId::SouthbridgeStreet && world.area!=AreaId::Market &&
+           world.area!=AreaId::PortlandStreet && world.area!=AreaId::QuinsigamondLake) {
+    const auto route=objectiveRoute(world.area,o.area,bossProgress);
+    collect=route.path.size()<2 || route.firstOriginGuard!=BossId::Count;
+   }
+   if(collect) return "Scooter -> objective: Press Square (Collect) to return to the Market.";
+  }
   const int side=objectiveGateSide();
   if(side==0) return "";
   const char* word=side==1?"EAST":side==-1?"WEST":side==-2?"SOUTH":"NORTH";
@@ -1428,9 +1445,14 @@ struct Session {
  // secondary/free-roam spots (Cyan).
  bool wayfindingIntentWaypoint(unsigned presence,float& x,float& z,WaypointIntent& intent) const {
   if(!world.inTechnocopia()) {
+   // Below half of the player's own build max health, not a flat
+   // 50: a high-Vitality build at 60/140 is below half.
    bool lowHp=false;
-   for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0 && arena.players[i].health>0 && arena.players[i].health<50) { lowHp=true; break; }
+   for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0 && arena.players[i].health>0 && arena.players[i].health*2<arena.build[i].maxHealth) { lowHp=true; break; }
    if(lowHp) {
+    // The Market counter is the heal here; it is not a district
+    // shop, so the shop scan below never finds it.
+    if(world.area==AreaId::Market) { x=0.f; z=-3.5f; intent=WaypointIntent::NearestShop; return true; }
     for(int s=0;s<kDistrictShopCount;s++) {
      const auto& sh=kDistrictRamenShops[static_cast<std::size_t>(s)];
      const bool open=(sh.requiredBoss==BossId::Count) || bossProgress.bosses[static_cast<std::size_t>(sh.requiredBoss)].defeated;
