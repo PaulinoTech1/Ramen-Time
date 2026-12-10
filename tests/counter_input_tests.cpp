@@ -296,7 +296,7 @@ int main() {
   d.cursor=kActionFestival; check(s.counterMenuHint(0).find("Selected: Super Bowl Ramen Festival")!=std::string::npos);
   d.cursor=kActionTalk; check(s.counterMenuHint(0).find("Selected: Talk to Mabel")!=std::string::npos);
   d.cursor=kActionEatMissBase+1; check(s.counterMenuHint(0).find("Selected: Eat Showroom Special")!=std::string::npos);
-  check(actionLabel(d,kActionEatMissBase).find("Eat #812, +35 fullness (have 1)")!=std::string::npos);
+  check(actionLabel(d,kActionEatMissBase).find("Eat #812, +26 fullness (have 1)")!=std::string::npos); // capped gain at fullness 74 (economy depth 4)
  }
  std::printf("%d counter-input checks passed\n",checks);
 }
