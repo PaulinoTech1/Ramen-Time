@@ -7,7 +7,7 @@
 #pragma once
 #include <array>
 #include <cmath>
-#include <queue>
+#include <algorithm>
 #include <string>
 #include <vector>
 #include "boss_progress.h"
@@ -115,9 +115,10 @@ inline MapRoute mapRoute(AreaId from,AreaId to,unsigned knownAreas=(1u<<static_c
  if(from==to) { route.path.push_back(from); return route; }
  std::array<int,kWorldAreas> prev{}; prev.fill(-1);
  std::array<float,kWorldAreas> dist{}; dist.fill(0);
- std::queue<AreaId> q; q.push(from); prev[static_cast<std::size_t>(from)]=static_cast<int>(from);
- while(!q.empty()) {
-  const auto cur=q.front(); q.pop();
+ std::array<AreaId,kWorldAreas> q{}; std::size_t qHead=0,qTail=0;
+ q[qTail++]=from; prev[static_cast<std::size_t>(from)]=static_cast<int>(from);
+ while(qHead<qTail) {
+  const auto cur=q[qHead++];
   for(int i=0;i<kWorldAreas;i++) {
    const auto next=static_cast<AreaId>(i);
    if((knownAreas&(1u<<static_cast<unsigned>(i)))==0) continue;
@@ -125,14 +126,16 @@ inline MapRoute mapRoute(AreaId from,AreaId to,unsigned knownAreas=(1u<<static_c
    float d=0; if(!mapEdge(cur,next,d)) continue;
    prev[static_cast<std::size_t>(next)]=static_cast<int>(cur);
    dist[static_cast<std::size_t>(next)]=dist[static_cast<std::size_t>(cur)]+d;
-   q.push(next);
+   q[qTail++]=next;
   }
  }
  if(prev[static_cast<std::size_t>(to)]<0) return route; // unreachable
+ route.path.reserve(kWorldAreas);
  for(AreaId cur=to;;cur=static_cast<AreaId>(prev[static_cast<std::size_t>(cur)])) {
-  route.path.insert(route.path.begin(),cur);
+  route.path.push_back(cur);
   if(cur==from) break;
  }
+ std::reverse(route.path.begin(),route.path.end());
  route.distance=dist[static_cast<std::size_t>(to)];
  route.walkSeconds=route.distance/(kWalkSpeedPerTick*60.f);
  route.scooterSeconds=route.distance/(kScooterSpeedPerTick*60.f);
@@ -373,9 +376,12 @@ inline ObjectiveRoute objectiveRoute(AreaId from,AreaId to,const BossProgress& p
   if(from==to) { route.path.push_back(from); return true; }
   std::array<int,kWorldAreas> prev{}; prev.fill(-1);
   std::array<float,kWorldAreas> dist{}; dist.fill(0);
-  std::queue<AreaId> q; q.push(from); prev[static_cast<std::size_t>(from)]=static_cast<int>(from);
-  while(!q.empty()) {
-   const auto cur=q.front(); q.pop();
+  // Perf depth 2: fixed ring instead of std::queue (deque chunks
+  // allocated per search); at most kWorldAreas areas ever queue.
+  std::array<AreaId,kWorldAreas> q{}; std::size_t qHead=0,qTail=0;
+  q[qTail++]=from; prev[static_cast<std::size_t>(from)]=static_cast<int>(from);
+  while(qHead<qTail) {
+   const auto cur=q[qHead++];
    for(int i=0;i<kWorldAreas;i++) {
     const auto next=static_cast<AreaId>(i);
     if((knownAreas&(1u<<static_cast<unsigned>(i)))==0) continue;
@@ -385,14 +391,16 @@ inline ObjectiveRoute objectiveRoute(AreaId from,AreaId to,const BossProgress& p
     if(hopOriginGuard(cur,next,progress)!=BossId::Count && !allowGuarded) continue;
     prev[static_cast<std::size_t>(next)]=static_cast<int>(cur);
     dist[static_cast<std::size_t>(next)]=dist[static_cast<std::size_t>(cur)]+d;
-    q.push(next);
+    q[qTail++]=next;
    }
   }
   if(prev[static_cast<std::size_t>(to)]<0) return false;
+  route.path.reserve(kWorldAreas);
   for(AreaId cur=to;;cur=static_cast<AreaId>(prev[static_cast<std::size_t>(cur)])) {
-   route.path.insert(route.path.begin(),cur);
+   route.path.push_back(cur);
    if(cur==from) break;
   }
+  std::reverse(route.path.begin(),route.path.end());
   route.distance=dist[static_cast<std::size_t>(to)];
   route.walkSeconds=route.distance/(kWalkSpeedPerTick*60.f);
   route.scooterSeconds=route.distance/(kScooterSpeedPerTick*60.f);
