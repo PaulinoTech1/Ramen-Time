@@ -5046,7 +5046,7 @@ struct Session {
   const bool changed=hospital.observeCounterVisit();
   if(hospital.observations>0) quests.discover(0);
   if(hospital.stage==HospitalStage::Routine) quests.activate(0);
-  if(changed) { quests.unlockAchievement(0); if(quests.complete(0,3)) { ambientText="Quest complete: Solo Bowl."; ambientTextTicks=300; } }
+  if(changed) { quests.unlockAchievement(0); if(quests.complete(0,3)) { ambientText="Quest complete: Solo Bowl. Reward: Solo Bowl achievement."; ambientTextTicks=300; } }
   // Data-driven story quests (Phases C-G): the counter-visit clock is the
   // Narrative's visit count. Sync discovers/activates the quests whose
   // first beat has been reached, and record the Topology of Rain's
@@ -5177,15 +5177,37 @@ struct Session {
   // with the stage already complete stay quiet.
   const std::array<std::uint8_t,4> before{quests.stages[0],quests.stages[1],quests.stages[2],quests.stages[3]};
   mirrorHandBuiltQuests(quests,story,fortune,winter);
+  // Quest depth 4: name the achievement each completion grants, and
+  // join simultaneous completions into one banner instead of letting
+  // the last overwrite the rest. An existing quest-complete banner
+  // from this same visit (Solo Bowl in openCounter) is kept and the
+  // new completions append to it.
+  std::string banner;
   for(int q=1;q<=3;q++) if(before[static_cast<std::size_t>(q)]!=3 && quests.stages[static_cast<std::size_t>(q)]==3) {
    const QuestRecord* rec=questRecord(q);
-   if(rec!=nullptr) { ambientText=std::string("Quest complete: ")+rec->title+"."; ambientTextTicks=300; }
+   if(rec==nullptr) continue;
+   if(!banner.empty()) banner+=" ";
+   banner+=std::string("Quest complete: ")+rec->title+".";
+   if(rec->reward.achievement>=0 && rec->reward.achievement<kAchievementCount)
+    banner+=" Reward: "+std::string(kAchievementNames[static_cast<std::size_t>(rec->reward.achievement)])+" achievement.";
+  }
+  if(!banner.empty()) {
+   if(ambientTextTicks>0 && ambientText.starts_with("Quest complete: ")) ambientText+=" "+banner;
+   else ambientText=banner;
+   ambientTextTicks=300;
   }
  }
  void storyChoiceFight(unsigned presence) {
   if(storyQuests.lastChoiceQuest==-1) return;
   const int quest=storyQuests.lastChoiceQuest, option=storyQuests.lastChoiceOption;
   storyQuests.lastChoiceQuest=-1;
+  // Quest depth 4: completing the last of the 20 story quests grants
+  // the Legendary Worcester Bowl below; capture whether this
+  // completion newly grants it so the banner can name it.
+  const int legendaryIdx=bowlIndex("legendary_worcester");
+  bool legendaryNew=false;
+  if(allStoryQuestsComplete() && legendaryIdx>=0)
+   for(const auto& l:loadouts) if((l.ownedBowls&(1u<<static_cast<unsigned>(legendaryIdx)))==0) legendaryNew=true;
   if(quest==7) {
    // Perfect Pressure: the engineers' loadout rewards (Pressure Extraction
    // technique + Forged Iron Bowl) are earned through the cooking-engineering
@@ -5224,6 +5246,7 @@ struct Session {
     if(rec->reward.technique>=0 && rec->reward.technique<static_cast<int>(kTechniques.size())) addPart(std::string(kTechniques[static_cast<std::size_t>(rec->reward.technique)].name)+" technique");
     if(rec->reward.ingredient>=0 && rec->reward.ingredient<static_cast<int>(kIngredients.size())) addPart(std::string(kIngredients[static_cast<std::size_t>(rec->reward.ingredient)].name)+" ingredient");
    }
+   if(legendaryNew) addPart(kBowls[static_cast<std::size_t>(legendaryIdx)].name);
    if(!parts.empty()) banner+=" Reward: "+parts+".";
    if(progressionV2Enabled) banner+=" +"+std::to_string(effectiveXpGrant(kStoryQuestCompletionXp,false))+" XP each.";
    ambientText=banner; ambientTextTicks=300;
