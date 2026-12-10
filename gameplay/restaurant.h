@@ -149,6 +149,9 @@ struct Restaurant {
   for(std::size_t i=0;i<12;i++) { const auto s=fightStartFor(tierOf(diners[i].fullness)); a.players[i].health=s.health*a.build[i].maxHealth/100; a.players[i].inventory=s.eggs; }
  }
  MealResult act(int player,int action,CounterAction& out) {
+  // Interiors depth 4: bounds fail closed; a stale cursor or slot
+  // must never index past the diners or the menu.
+  if(player<0 || player>=12 || action<0 || (action>=kCounterActions && action!=kActionKaedama)) return MealResult::BadItem; // the Kaedama order sits at kCounterActions
   auto& d=diners[static_cast<std::size_t>(player)];
   if(action==kActionFightAgain) { out=CounterAction::FightAgain; return MealResult::None; }
   if(action==kActionLeave) { out=CounterAction::Leave; return MealResult::None; }
@@ -281,6 +284,9 @@ inline std::string cookGreeting(const Restaurant& r,unsigned presence,bool openi
 inline std::string restaurantText(const Restaurant& r,unsigned presence,bool openingVictory=false,int seals=0,bool complete=false) {
  std::string text=std::string(kCounterName)+" - prices in noodle tickets | Woostah, MA 01610 | 508-555-RAMN\n"+cookGreeting(r,presence,openingVictory,seals,complete)+"\nMENU:";
  for(const auto& f:kMenu) text+=std::string(" ")+f.name+" "+std::to_string(f.cost)+"t +"+std::to_string(f.fullness)+" |";
+ // Interiors depth 4: the counter states its controls, like the
+ // Miss Ramen menu; Dodge leaves and was named nowhere here.
+ text+=" Stick up/down: choose. Confirm: act. Dodge: leave the counter.";
  for(unsigned i=0;i<12;i++) {
   if((presence&(1u<<i))==0) continue; const auto& d=r.diners[i];
   text+="\n"+playerLabel(i)+" Fullness "+std::to_string(d.fullness)+" "+tierName(tierOf(d.fullness))+" | Tickets "+std::to_string(d.tickets)+" | Tray "+std::to_string(d.trayCount()+d.missTrayCount())+"/"+std::to_string(kTrayCapacity)+":";
