@@ -117,6 +117,10 @@ struct Wave2ResidentsState {
   const auto& r = kWave2Residents[static_cast<std::size_t>(idx)];
   if (campaignComplete && !settledTold[static_cast<std::size_t>(idx)]) {
    settledTold[static_cast<std::size_t>(idx)] = true;
+   // Settled supersedes liberated (depth pass 4): a resident first
+   // met after Susano falls does not follow the settled line with
+   // the older district-relief line on the next talk.
+   liberatedTold[static_cast<std::size_t>(idx)] = true;
    return r.settledLine;
   }
   if (districtLiberated && !liberatedTold[static_cast<std::size_t>(idx)]) {

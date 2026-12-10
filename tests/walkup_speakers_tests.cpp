@@ -351,7 +351,7 @@ int main() {
   require(guide.find("Press Confirm to talk to Ruth.")!=std::string::npos,"the guide prompts the Ruth talk");
   press(s,0,1);
   require(s.ambientText==std::string("Ruth: ")+walkupLine(0,0),"the first press talks Ruth's first line");
-  require(s.ambientTextTicks==240,"a walk-up line shows for 240 ticks");
+  require(s.ambientTextTicks==ajitamaLoreDwellTicks(s.ambientText),"a walk-up line dwell follows its length (240 floor)");
   releaseTick(s,1); press(s,0,1);
   require(s.ambientText==std::string("Ruth: ")+walkupLine(0,1),"the second press rotates to the second line");
   releaseTick(s,1); press(s,0,1);

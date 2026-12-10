@@ -38,7 +38,7 @@ int main() {
   const auto lines=linesOf(guide);
   require(lines.size()<=9,"complete-game exploration HUD stays compact (<= 9 lines)");
   require(occurrences(guide,"Take the east gate.")==1,"guide states the gate direction once, not in goal and handoff both");
-  require(occurrences(guide,"A boss waits just inside.")==1,"guide states the boss warning once");
+  require(occurrences(guide,"A boss waits just inside")==1,"guide states the boss warning once");
   require(guide.find("First, visit the ramen counter.")!=std::string::npos,"guide still puts the counter first");
   int tipLines=0;
   for(const auto& line:lines) if(line.rfind("Tip:",0)==0) ++tipLines;

@@ -418,19 +418,17 @@ inline void clearBossShopSpawn(BossId id,float& x,float& z,float radius,float ha
 // unless the text says otherwise before the player commits. The
 // optional clause names no boss, shop, or bowl, so it rides the
 // undiscovered form without leaking identity (C2).
-inline bool bossShopIsOptionalPig(BossId id) {
- return id==BossId::ChashuEmperor||id==BossId::TonkotsuTitan||id==BossId::TruffleTyrant;
-}
+inline bool bossShopIsOptionalPig(BossId id) { return bossIsOptionalPig(id); }
 inline std::string bossShopPromptLine(BossId id,bool discovered) {
  const auto& s=bossShopSpec(id);
- const char* optional=bossShopIsOptionalPig(id)?" The house challenge is optional; no seal hangs on it.":"";
+ const char* optional=bossShopIsOptionalPig(id)?kOptionalPigClause:"";
  if(!discovered) return std::string("A ramen shop waits here. Press Confirm to step inside and read the menu.")+optional;
  if(id==BossId::GoldenChicken) return std::string("Step inside ")+s.shopName+". Press Confirm twice to order "+s.signatureBowl+" again.";
  return std::string("Step inside ")+s.shopName+". Press Confirm twice to order the "+s.signatureBowl+"."+optional;
 }
 inline std::string bossShopOrderArmLine(BossId id,bool discovered,unsigned partyCount=1) {
  const auto& s=bossShopSpec(id);
- const char* optional=bossShopIsOptionalPig(id)?" The house challenge is optional; no seal hangs on it.":"";
+ const char* optional=bossShopIsOptionalPig(id)?kOptionalPigClause:"";
  const std::string party=partyCount>1?std::string("for the ")+countWord(partyCount)+" of you":"";
  const std::string confirmation=std::string(optional)+" Press Confirm again to confirm the order, or walk away.";
  if(!discovered)

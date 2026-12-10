@@ -718,6 +718,11 @@ struct DistrictWorld {
  // world has no blocks: unit tests keep travelling.
  unsigned gateBlockMask{};
  std::array<const char*,4> gateGuardName{{nullptr,nullptr,nullptr,nullptr}};
+ // Pigs depth 2: whether the side's living guard is an optional
+ // pig, refreshed with the name so the in-disc prompt reads
+ // optional exactly when the approach prompt does. Transient,
+ // never saved, same lifecycle as gateGuardName.
+ std::array<bool,4> gateGuardOptional{{false,false,false,false}};
  DistrictWorld() { for(int i=0;i<12;i++) { walkers[static_cast<std::size_t>(i)].x=-1.8f+1.2f*static_cast<float>(i%4); walkers[static_cast<std::size_t>(i)].z=1.5f-1.2f*static_cast<float>(i/4); } } // grid rows z=1.5/0.3/-0.9; slots 0-3 keep the authored positions exactly
  void unload() { lod.fill(WorldLod::Unloaded); for(auto& slot:details) slot=ChunkDetail{}; }
  void requireRelease() { confirmHeld.fill(true); scooterHeld.fill(true); }
@@ -880,8 +885,9 @@ struct DistrictWorld {
   const int idx=gateSideIndex(side);
   const char* guard=idx>=0?gateGuardName[static_cast<std::size_t>(idx)]:nullptr;
   if(guard!=nullptr && *guard!='\0') {
-   if(std::strcmp(guard,"boss guarding this gate")==0) return std::string("A boss guards the ")+sideWord+" gate to "+destName+". Step inside its ramen shop and press Confirm twice to order.";
-   return std::string("The ")+guard+" guards the "+sideWord+" gate to "+destName+". Step inside its ramen shop and press Confirm twice to order.";
+   const char* pigClause=(idx>=0 && gateGuardOptional[static_cast<std::size_t>(idx)])?kOptionalPigClause:"";
+   if(std::strcmp(guard,"boss guarding this gate")==0) return std::string("A boss guards the ")+sideWord+" gate to "+destName+"."+pigClause+" Step inside its ramen shop and press Confirm twice to order.";
+   return std::string("The ")+guard+" guards the "+sideWord+" gate to "+destName+"."+pigClause+" Step inside its ramen shop and press Confirm twice to order.";
   }
   // Confirm to cross (Boss, playtest G-054): standing at a gate no
   // longer travels on walk-in; the prompt names the press.
@@ -1423,7 +1429,7 @@ struct DistrictWorld {
    const bool scooterDown=in[i].dodge, scooterEdge=scooterDown && !scooterHeld[i]; scooterHeld[i]=scooterDown;
    if(scooterEdge) {
     if(scooters[i].riding) scooters[i].dismount();
-    else if(!scooters[i].mount(!inTechnocopia())) mountRefusedIndoors=true;
+    else if(!scooters[i].mount(!inTechnocopia())) mountRefusedIndoors=inTechnocopia(); // an unowned refusal outdoors must not claim scooters stay outside (depth pass 4)
    }
    float x=Arena::safe(in[i].x),z=Arena::safe(in[i].z); const float length=std::sqrt(x*x+z*z); if(length>1) { x/=length; z/=length; }
    // Walking is direct; the scooter accelerates and coasts (momentum).
@@ -1439,7 +1445,7 @@ struct DistrictWorld {
    // every tick and stall on its rim; playable path 2026-12-09.)
    const float moveX=nx-walkers[i].x,moveZ=nz-walkers[i].z;
    resolvePropCollision(area,nx,nz,i,moveX,moveZ);
-   resolveDeepWater(area,walkers[i].x,walkers[i].z,nx,nz); // deep ponds block; footbridge/shallows cross
+   const bool waterBlocked=resolveDeepWater(area,walkers[i].x,walkers[i].z,nx,nz); // deep ponds block; footbridge/shallows cross
    walkers[i].x=nx; walkers[i].z=nz;
    // Player tether (gameplay/tether.h): after movement, before the travel
    // check. At the 6.0 radius the clamp kept a lone player out of the
@@ -1471,13 +1477,16 @@ struct DistrictWorld {
    // what the world did not let the scooter do, it does not keep.
    // Prop/water slide is untouched: tangential push-out is real
    // motion, and bleeding it made riders crawl around props.
+   // Depth 4: deep water is the fourth hard block. The shore is
+   // axis-aligned with no slide assist, so a blocked axis bleeds to
+   // its realized displacement; the free axis keeps its slide.
    if(scooters[i].riding) {
     const float realizedX=walkers[i].x-preMoveWalkers[i].x,realizedZ=walkers[i].z-preMoveWalkers[i].z;
     const bool boundX=std::abs(walkers[i].x)>=kWalkBoundX-1e-4f && intendedX*walkers[i].x>0.f;
     const bool boundZ=std::abs(walkers[i].z)>=kWalkBoundZ-1e-4f && intendedZ*walkers[i].z>0.f;
     const bool counter=area==AreaId::Market && std::abs(walkers[i].x)<2.95f && walkers[i].z<=-8.38f+1e-4f && intendedZ<0.f;
-    if((tetherClamped || boundX) && std::abs(realizedX)<std::abs(intendedX)) scooters[i].vx=realizedX;
-    if((tetherClamped || boundZ || counter) && std::abs(realizedZ)<std::abs(intendedZ)) scooters[i].vz=realizedZ;
+    if((tetherClamped || boundX || waterBlocked) && std::abs(realizedX)<std::abs(intendedX)) scooters[i].vx=realizedX;
+    if((tetherClamped || boundZ || counter || waterBlocked) && std::abs(realizedZ)<std::abs(intendedZ)) scooters[i].vz=realizedZ;
    }
    walkCycles[i].step(walkers[i].x-preMoveWalkers[i].x,walkers[i].z-preMoveWalkers[i].z,!scooters[i].riding,kWalkSpeedPerTick);
    // Street gates require a fresh Confirm/X press while standing in
