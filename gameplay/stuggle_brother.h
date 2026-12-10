@@ -121,6 +121,10 @@ struct StuggleBrother {
   waypointX=kWaypoints[idx][0]; waypointZ=kWaypoints[idx][1];
  }
  void step(const std::array<WorldWalker,12>& /*walkers*/,unsigned /*presence*/,const WorldClock& clock,const StuggleContext& ctx) {
+  // Soak depth 4: saved tick counters clamp before any decrement, so a
+  // corrupt record cannot overflow or pin an activity/cooldown forever.
+  activityTicks=std::clamp(activityTicks,0,100000); encounterTicks=std::clamp(encounterTicks,0,100000);
+  cooldownTicks=std::clamp(cooldownTicks,0,100000); dialogueTicks=std::clamp(dialogueTicks,0,100000);
   cooldownTicks=std::max(0,cooldownTicks-1);
   if(dialogueTicks>0) { dialogueTicks--; if(dialogueTicks==0 && currentDialogue!=-2) currentDialogue=-1; }
   const bool onSchedule=scheduled(clock);
@@ -202,7 +206,7 @@ inline bool validStuggle(const StuggleBrother& b) {
  if(a<0 || a>9) return false;
  if(!std::isfinite(b.x) || !std::isfinite(b.z) || std::abs(b.x)>7.f || std::abs(b.z)>9.28f) return false;
  if(!std::isfinite(b.waypointX) || !std::isfinite(b.waypointZ)) return false;
- if(b.activityTicks<0 || b.encounterTicks<0 || b.cooldownTicks<0 || b.dialogueTicks<0) return false;
+ if(b.activityTicks<0 || b.activityTicks>100000 || b.encounterTicks<0 || b.encounterTicks>100000 || b.cooldownTicks<0 || b.cooldownTicks>100000 || b.dialogueTicks<0 || b.dialogueTicks>100000) return false;
  if(b.lastEncounterVisit<-1 || b.lastEncounterVisit>100000 || b.lastEncounterDay<-1 || b.lastEncounterDay>100000) return false;
  if(b.currentDialogue<-4 || b.currentDialogue>=kStuggleDialogueCount) return false;
  for(int i=0;i<4;i++) if(b.recentDialogue[i]<-1 || b.recentDialogue[i]>=20) return false;

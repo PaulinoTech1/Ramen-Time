@@ -5772,7 +5772,7 @@ struct Session {
    suite.fightRow=suiteTimeRowFor(kind,id); // S3: the persisted-times row; 14 is the Opening row
    suite.fightTier=suite.tier;
    suite.fightPartySize=std::max(1,countPresence(presence));
-   suite.openingAttempts++;
+   suite.openingAttempts=std::min(100000,suite.openingAttempts+1); // soak depth 4: attempt counters saturate
    return true;
   }
   installSuitePreset(suite.tier);
@@ -5783,7 +5783,7 @@ struct Session {
   suite.fightRow=suiteTimeRowFor(kind,id); // S3: the persisted-times row
   suite.fightTier=suite.tier;
   suite.fightPartySize=std::max(1,countPresence(presence));
-  suite.attempts[static_cast<std::size_t>(id)]++;
+  suite.attempts[static_cast<std::size_t>(id)]=std::min(100000,suite.attempts[static_cast<std::size_t>(id)]+1); // soak depth 4
   return true;
  }
  // Restart the live suite fight (the restartSuiteFight JNI, from
@@ -5802,7 +5802,7 @@ struct Session {
    suite.fightRow=suiteTimeRowFor(suite.fightKind,suite.fightBoss); // S3: restart re-fights the same row; re-derived so restart never depends on launch state
    suite.fightTier=suite.tier;
    suite.fightPartySize=std::max(1,countPresence(presence));
-   suite.openingAttempts++;
+   suite.openingAttempts=std::min(100000,suite.openingAttempts+1); // soak depth 4: attempt counters saturate
    return true;
   }
   if(!regional.has_value()) return false;
@@ -5815,7 +5815,7 @@ struct Session {
   suite.fightRow=suiteTimeRowFor(suite.fightKind,suite.fightBoss); // S3: restart re-fights the same row; re-derived so restart never depends on launch state
   suite.fightTier=suite.tier;
   suite.fightPartySize=std::max(1,countPresence(presence));
-  suite.attempts[static_cast<std::size_t>(id)]++;
+  suite.attempts[static_cast<std::size_t>(id)]=std::min(100000,suite.attempts[static_cast<std::size_t>(id)]+1); // soak depth 4
   return true;
  }
  // Abandon the live suite fight back to the select screen (the
