@@ -3835,11 +3835,14 @@ struct Session {
     recordSusanoVictory(presence);
     if(sparringWin && completeGameMode) {
      const int tickets=activeSparringModifier!=BossModifier::Standard?4:2;
-     const int grantedTickets=awardPartyTickets(meal,presence,tickets);
+     // Endgame depth 4: sparring rewards bank to participants who
+     // left before the win, exactly as regional sparring does.
+     const unsigned rewardMask=presence|regionalParticipantMask;
+     const int grantedTickets=awardPartyTickets(meal,rewardMask,tickets);
      std::string line="Sparring win: +"+std::to_string(grantedTickets)+" tickets each"+ticketCapNote(tickets,grantedTickets)+".";
      if(activeSparringModifier!=BossModifier::Standard && progressionV2Enabled) {
       const int bonusXp=bossVictoryXp(BossId::SusanoChicken,kaedama.tier,false)/4;
-      awardXp(presence,bonusXp,true);
+      awardXp(rewardMask,bonusXp,true);
       line+=" Chef's Special bonus: +"+std::to_string(effectiveXpGrant(bonusXp,true))+" XP each.";
      }
      ambientText+="\n"+line;

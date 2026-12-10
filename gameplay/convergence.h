@@ -48,7 +48,8 @@ struct Convergence {
    case 3: return "The fourth bowl: The Lattice Bantam's Lattice Seal and The Blizzard Broody's Winter Seal -- a machine shop that holds, a snowfield that lets go. Eight seals rest now.";
    case 4: return "The fifth bowl: The Orchard Hen's Harvest Seal and The Chimney Rooster's Soot Seal -- Green Hill apples and Vernon Hill smoke. Ten seals rest now.";
    case 5: return "The sixth bowl: The Bellringer's Resonance Seal and The Archivist Chick's Archive Seal -- a tower that still rings, a library that still remembers. Twelve seals rest now.";
-   default: return "The seventh bowl: The Broth Broker's Broker Seal and The Lantern Fowl's Lantern Seal. Fourteen seals, one bowl, one city. LIMITLESS AJITAMA -- the Domain is awake. Eggs without limit, once a day.";
+   case 6: return "The seventh bowl: The Broth Broker's Broker Seal and The Lantern Fowl's Lantern Seal. Fourteen seals, one bowl, one city. LIMITLESS AJITAMA -- the Domain is awake. Eggs without limit, once a day.";
+   default: return ""; // corrupt step never claims the Domain awake
   }
  }
  bool nearCircle(const std::array<WorldWalker,12>& walkers,unsigned player) const {
@@ -85,7 +86,7 @@ struct Convergence {
  // The current dialogue text. The initiating player is PLAYER N; a
  // second present player supplies the companion line at the fourth bowl.
  std::string text(unsigned presence) const {
-  if(!active) return "";
+  if(!active || activePlayer<0 || activePlayer>=12) return "";
   const std::string p="PLAYER "+std::to_string(activePlayer+1);
   const bool multiplayer=(presence&~(1u<<static_cast<unsigned>(activePlayer)))!=0;
   const std::string second=companionLabel(presence,activePlayer);
@@ -99,6 +100,7 @@ inline bool validConvergence(const Convergence& c) {
  if(c.complete && c.stepsDone!=Convergence::stepCount()) return false;
  if(!c.complete && c.stepsDone>=Convergence::stepCount()) return false;
  if(c.activePlayer<-1 || c.activePlayer>11) return false;
+ if(c.active && c.activePlayer<0) return false; // an active beat always has its player
  if(c.step<0 || c.step>=Convergence::stepCount() || c.dialogueTicks<0) return false;
  return true;
 }

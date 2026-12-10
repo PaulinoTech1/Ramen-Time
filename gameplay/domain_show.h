@@ -109,7 +109,7 @@ inline DomainShowVisual domainShowVisual(int ticks,bool reducedMotion) {
 // Ajitama Musō no Shinsen) and a back row at z=-1.8.
 struct DomainShowSlot { float x{}, z{}; };
 inline DomainShowSlot domainShowSlot(int index) {
- if(index<0) return {0.f,0.f};
+ index=std::clamp(index,0,kBossCount-1); // corrupt index stages on-arena, never off it
  if(index<10) {
   const int side=index<5?-1:1;
   const int k=index<5?index:index-5;
