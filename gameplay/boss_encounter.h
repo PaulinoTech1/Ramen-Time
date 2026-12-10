@@ -40,9 +40,11 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <type_traits>
 #include "arena.h"
 #include "boss_registry.h"
 #include "boss_scaling.h"
+#include "kaedama_cycle.h"
 #include "bosses/kettle_warden.h"
 #include "bosses/census_hen.h"
 #include "bosses/glassbeak.h"
@@ -81,6 +83,7 @@ struct RegionalBossEncounter {
  BossId id;
  EncounterCapabilities capabilities{};
  int bossHealth{}, bossMaxHealth{};
+ int kaedamaDamagePercent{100}; // NG+ Heat, latched at construction by Session
  bool defeated{}, rewardClaimed{};
  std::uint64_t ticks{};
  // Table-driven construction (Phase G G2): HP comes from
@@ -100,6 +103,8 @@ struct RegionalBossEncounter {
   arena.setPresence(effectiveMask);
   arena.allowRevive=capabilities.allowRevive;
   arena.separateParty=true; // regional fights separate players like combat arenas (device finding 2026-11-24: without this, two players could share a spot and their overhead numbers overlapped exactly)
+  arena.shopCollisionEnabled=true; // solid shop furniture/differentials impose in the fight (audit remainder 2026-12-09)
+  arena.shopBossId=bossId;
   int n=0; for(unsigned i=0;i<12;i++) if((humanMask&(1u<<i))!=0) ++n;
   bossMaxHealth=baseHealth+perPlayer*std::max(0,n-1);
   bossHealth=bossMaxHealth;
@@ -107,15 +112,33 @@ struct RegionalBossEncounter {
  }
  void applyBuilds(const std::array<BuildModifiers,12>& builds) { arena.build=builds; }
  void applySoy(const std::array<Soy,12>& soy) { arena.soy=soy; }
+ // Kaedama Heat (NG+): scale the pristine HP pool and boss damage by
+ // the tier table. Tier 0 is identity, so first-cycle fights and the
+ // host bench stay bit-identical. Called once at construction, before
+ // any damage, so bossHealth stays the full scaled pool.
+ void applyKaedamaHeat(int tier) {
+  if(tier<=0) return;
+  bossMaxHealth=bossMaxHealth*kaedamaHpScalePercent(tier)/100;
+  bossHealth=bossMaxHealth;
+  kaedamaDamagePercent=kaedamaDamageScalePercent(tier);
+  arena.kaedamaDamagePercent=kaedamaDamagePercent;
+ }
  void step(const std::array<Input,12>& inputs) {
   ++ticks;
   if(defeated) { arena.endFightTarget(); return; }
   arena.fightTargetValid=true; arena.fightTargetX=boss.x; arena.fightTargetZ=boss.z; // R3 lock-on aims at this boss
-  arena.step(inputs);
+  arena.step(inputs,nullptr,boss.height<=.6f);
   std::array<CombatantView,12> views{};
   for(int i=0;i<12;++i) views[static_cast<std::size_t>(i)]={arena.players[static_cast<std::size_t>(i)].x,arena.players[static_cast<std::size_t>(i)].z,arena.players[static_cast<std::size_t>(i)].connected,arena.players[static_cast<std::size_t>(i)].evading,arena.players[static_cast<std::size_t>(i)].health};
   const BossState stateBeforeBossStep=boss.state;
+  const float bossPrevX=boss.x,bossPrevZ=boss.z;
   boss.step(views);
+  // Solid shop props impose on the boss too, while it is grounded
+  // (height <= 0.6, the separation rule's ground test): a flying
+  // boss crosses over the furniture, a grounded boss slides along
+  // it and never enters. Movement-blocking, so a boss spawning
+  // inside a differential footprint walks out freely.
+  if(boss.height<=0.6f) resolveBossShopCollision(id,bossPrevX,bossPrevZ,boss.x,boss.z,0.55f,true);
   // A phase transition breaks every lock: completion fires inside
   // boss.step when the transition timer ends (entry is caught at the
   // syncPhaseToHealth call below). Single-phase bosses never enter
@@ -153,10 +176,10 @@ struct RegionalBossEncounter {
     bossHealth=std::max(0,bossHealth-boss.eggDamageTaken((e.stacked?e.damage*3/2:e.damage)*arena.modifierDealtPercent/100,e.fullCharge));
     const auto& ob=arena.build[static_cast<std::size_t>(e.owner)];
     if(e.fullCharge && arena.soy[static_cast<std::size_t>(e.owner)]==Soy::OpenBroth) bossHealth=std::max(0,bossHealth-5);
-    if(ob.spicyMiso) { const float odx=arena.players[static_cast<std::size_t>(e.owner)].x-boss.x,odz=arena.players[static_cast<std::size_t>(e.owner)].z-boss.z; if(odx*odx+odz*odz<=9.f) bossHealth=std::max(0,bossHealth-5); }
-    if(e.fullCharge && ob.thunderingShoyu) bossHealth=std::max(0,bossHealth-5);
-    if(e.fullCharge && ob.garlicMark) { if(arena.garlicMarkTicks>0) bossHealth=std::max(0,bossHealth-3); arena.garlicMarkTicks=180; arena.garlicMarkCutsDamage=ob.midnightTonkotsu; }
-    if(ob.chiliBurn) { arena.burnTicks=180; arena.burnTick=0; arena.burnDamage=ob.smokedInferno?2:1; }
+    if(ob.spicyMiso) { const float odx=arena.players[static_cast<std::size_t>(e.owner)].x-boss.x,odz=arena.players[static_cast<std::size_t>(e.owner)].z-boss.z; if(odx*odx+odz*odz<=9.f) bossHealth=std::max(0,bossHealth-ob.synergyBonus(5)); }
+    if(e.fullCharge && ob.thunderingShoyu) bossHealth=std::max(0,bossHealth-ob.synergyBonus(5));
+    if(e.fullCharge && ob.garlicMark) { if(arena.garlicMarkTicks>0) bossHealth=std::max(0,bossHealth-3); arena.garlicMarkTicks=180; arena.garlicMarkCutsDamage=ob.midnightTonkotsu; arena.garlicMarkCutPercent=ob.synergyBonus(10); }
+    if(ob.chiliBurn) { arena.burnTicks=180; arena.burnTick=0; arena.burnDamage=ob.smokedInferno?1+ob.synergyBonus(1):1; }
     if(e.fullCharge) { arena.grantMastery(e.owner,kTechPressureExtraction); arena.grantMastery(e.owner,kTechTareReduction); }
     arena.grantMastery(e.owner,kTechChintanClarification);
     if(e.bounced) arena.grantMastery(e.owner,kTechNoodleFold);
@@ -177,20 +200,34 @@ struct RegionalBossEncounter {
    if(!p.connected || p.evading || p.reviveProtectionTicks!=0) continue;
    if((boss.hitMask&(1u<<i))!=0) continue;
    if(!boss.danger(p.x,p.z)) continue;
-   int bossDmg=resistantDamage(arena.soy[static_cast<std::size_t>(i)],boss.damage(),false,false,false);
+   // Damage kind (build depth 2): the Golden rematch runs through this
+   // wrapper, so its Fire/BurntEgg/Electric/Pinball/Spiral kinds must
+   // reach resistantDamage exactly as the opening arena path passes
+   // them, or Dark/Tamari/Shellguard/Hearth resistance and Static's
+   // full charge silently die in the rematch. Regional bosses have no
+   // elemental kind; their hits stay plain.
+   bool fireKind=false,electricKind=false,eggProjectileKind=false;
+   if constexpr(std::is_same_v<Boss,GoldenChicken>) {
+    fireKind=boss.attack==BossAttack::Fire||boss.attack==BossAttack::BurntEgg;
+    electricKind=boss.attack==BossAttack::Electric;
+    eggProjectileKind=boss.attack==BossAttack::PinballPeck||boss.attack==BossAttack::SpiralPeck;
+   }
+   int bossDmg=resistantDamage(arena.soy[static_cast<std::size_t>(i)],boss.damage(),fireKind,electricKind,eggProjectileKind);
    bossDmg=bossDmg*arena.build[static_cast<std::size_t>(i)].bossDamagePercent/100*arena.modifierTakenPercent/100;
-   if(arena.garlicMarkTicks>0 && arena.garlicMarkCutsDamage) bossDmg=bossDmg*90/100;
+   bossDmg=bossDmg*kaedamaDamagePercent/100;
+   if(arena.garlicMarkTicks>0 && arena.garlicMarkCutsDamage) bossDmg=bossDmg*(100-arena.garlicMarkCutPercent)/100;
    if(p.charging && arena.build[static_cast<std::size_t>(i)].chargeShield) bossDmg=bossDmg*(100-arena.build[static_cast<std::size_t>(i)].chargeShieldPercent)/100;
-   if(p.guarding) { bossDmg/=2; ++arena.guardBlocks[static_cast<std::size_t>(i)]; } // Guard halves direct boss damage (rounded down); poison, burn, and hazards are unaffected
+   bossDmg=arena.applyGuard(bossDmg,i); // Guard halves direct boss damage (rounded down); GuardShield shop buff cuts guarded hits a further 25%; poison, burn, and hazards are unaffected
    p.health=std::max(0,p.health-bossDmg);
    p.events|=32;
    boss.hitMask|=1u<<i;
    boss.damageDealt+=bossDmg;
    if(p.charging && arena.build[static_cast<std::size_t>(i)].chargeShield) arena.grantMastery(i,kTechBrothEmulsification);
    arena.grantMastery(i,kTechChashuBraise);
-   if(boss.stuns() && p.health>0 && p.stunImmuneTicks==0) { p.stunTicks=(arena.soy[static_cast<std::size_t>(i)]==Soy::White?27:45)*arena.build[static_cast<std::size_t>(i)].stunPercent/100; p.stunImmuneTicks=150; }
+   if(electricKind && arena.soy[static_cast<std::size_t>(i)]==Soy::Static) { p.chargeTicks=60; p.chargeTime=1.f; }
+   if(boss.stuns() && p.health>0 && p.stunImmuneTicks==0) { p.stunTicks=(arena.soy[static_cast<std::size_t>(i)]==Soy::White?27:45)*arena.build[static_cast<std::size_t>(i)].stunPercent/100; p.stunImmuneTicks=arena.soy[static_cast<std::size_t>(i)]==Soy::Resonant?300:150; }
    if(boss.poisons() && p.health>0 && p.poisonImmuneTicks==0) { p.poisonDoses=std::min(1,p.poisonDoses+1); p.events|=4096; }
-   if(boss.grabs() && p.health>0) { p.x=std::clamp(p.x+boss.directionX*4.f,-7.f,7.f); p.z=std::clamp(p.z+boss.directionZ*4.f,-4.5f,5.f); p.events|=8192; }
+   if(boss.grabs() && p.health>0) { const float grabThrow=arena.soy[static_cast<std::size_t>(i)]==Soy::Storm?2.f:4.f; p.x=std::clamp(p.x+boss.directionX*grabThrow,-arena.playerHalfWidth(),arena.playerHalfWidth()); p.z=std::clamp(p.z+boss.directionZ*grabThrow,-4.5f,5.f); p.events|=8192; }
    if(p.health==0) { p.poisonDoses=0; arena.cancelActions(i); }
   }
   // Garlic mark and chili burn tick down (same as the Arena).
@@ -218,7 +255,7 @@ struct RegionalBossEncounter {
 // The Kettle Warden encounter: solo base 400 HP, +300 per extra player.
 // (Early regional boss; the Golden Chicken opening is 600 + 450/player.)
 using KettleWardenEncounter=RegionalBossEncounter<KettleWarden>;
-// The Census Hen encounter: solo base 450 HP, +350 per extra player.
+// The Census Hen encounter: solo base 600 HP, +350 per extra player.
 // The Glassbeak encounter: solo base 500 HP, +350 per extra player.
 using CensusHenEncounter=RegionalBossEncounter<CensusHen>;
 using GlassbeakEncounter=RegionalBossEncounter<Glassbeak>;
