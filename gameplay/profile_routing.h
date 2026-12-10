@@ -74,12 +74,18 @@ inline bool validSlotBindings(const ProfileStore& store,const SlotBindings& bind
  return true;
 }
 // Drop every binding whose id is no longer committed (a restore rewound
-// the store past it). Returns the number dropped.
+// the store past it). Profile depth 4: duplicate bindings drop too,
+// keeping the first slot, so a corrupt duplicate cannot wedge
+// derivation (validSlotBindings false) forever. Returns the number
+// dropped.
 inline int dropInvalidBindings(const ProfileStore& store,SlotBindings& bindings) {
  int dropped=0;
  for(int i=0;i<kMaxSlotBindings;i++) {
   const ProfileId id=bindings.slot[static_cast<std::size_t>(i)];
-  if(id!=kInvalidProfileId && !storeIsCommitted(store,id)) { bindings.slot[static_cast<std::size_t>(i)]=kInvalidProfileId; ++dropped; }
+  if(id==kInvalidProfileId) continue;
+  bool duplicate=false;
+  for(int j=0;j<i;j++) if(bindings.slot[static_cast<std::size_t>(j)]==id) duplicate=true;
+  if(duplicate || !storeIsCommitted(store,id)) { bindings.slot[static_cast<std::size_t>(i)]=kInvalidProfileId; ++dropped; }
  }
  return dropped;
 }
@@ -88,8 +94,16 @@ inline bool profileGoverned(const SlotBindings& bindings) {
  return false;
 }
 inline int boundSlotCount(const SlotBindings& bindings) {
+ // Profile depth 4: distinct bound profiles, so a corrupt duplicate
+ // binding never counts one human as two seats.
  int count=0;
- for(int i=0;i<kMaxSlotBindings;i++) if(bindings.slot[static_cast<std::size_t>(i)]!=kInvalidProfileId) ++count;
+ for(int i=0;i<kMaxSlotBindings;i++) {
+  const ProfileId id=bindings.slot[static_cast<std::size_t>(i)];
+  if(id==kInvalidProfileId) continue;
+  bool seen=false;
+  for(int j=0;j<i;j++) if(bindings.slot[static_cast<std::size_t>(j)]==id) seen=true;
+  if(!seen) ++count;
+ }
  return count;
 }
 inline bool deriveSlotProgression(const ProfileStore& store,const SlotBindings& bindings,std::array<CharacterLevel,12>& levels,std::array<PlayerLoadout,12>& loadouts,std::array<TechniqueMastery,12>& mastery) {
@@ -116,6 +130,11 @@ inline int flushSlotProgression(ProfileStore& store,const SlotBindings& bindings
  for(int i=0;i<kMaxSlotBindings;i++) {
   const ProfileId id=bindings.slot[static_cast<std::size_t>(i)];
   if(id==kInvalidProfileId) continue;
+  // Profile depth 4: a corrupt duplicate binding flushes once, from
+  // the first slot; the second slot must not overwrite it.
+  bool duplicate=false;
+  for(int j=0;j<i;j++) if(bindings.slot[static_cast<std::size_t>(j)]==id) duplicate=true;
+  if(duplicate) continue;
   CharacterProfile* p=findProfile(store.roster,id);
   if(!p) continue;
   CharacterProfile candidate=*p;
