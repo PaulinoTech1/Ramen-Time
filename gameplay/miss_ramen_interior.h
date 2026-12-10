@@ -162,9 +162,16 @@ struct MissRamenInterior {
   return result;
  }
  // The ordering menu text. The cursor label uses the ordering player's tray.
- std::string orderText(const Restaurant& meal,unsigned presence) const {
+ // Interiors depth 3: June notices the room's state. Completion outranks
+ // weather and hour; rain and the late hour outrank the halfway mark.
+ std::string orderText(const Restaurant& meal,unsigned presence,int hour=12,bool raining=false,int seals=0,bool complete=false) const {
   if(!ordering) return "";
-  std::string text="MISS RAMEN - 302 Southbridge Street, diner #812 | prices in noodle tickets\nJUNE (the cook): \"Sit down. The board is the menu. Three bowls.\"\nMENU:";
+  const char* june=complete?"Sit down. The city is settled and the car still serves. Three bowls."
+   :raining?"Sit down, shake off the rain. The board is the menu. Three bowls."
+   :(hour>=22||hour<6)?"Sit down. Late as it is, the board is the menu. Three bowls."
+   :seals>=7?"Sit down. Seven seals, halfway there. The board is the menu. Three bowls."
+   :"Sit down. The board is the menu. Three bowls.";
+  std::string text="MISS RAMEN - 302 Southbridge Street, diner #812 | prices in noodle tickets\nJUNE (the cook): \""+std::string(june)+"\"\nMENU:";
   for(const auto& f:kMissMenu) text+=std::string(" ")+f.name+" "+std::to_string(f.cost)+"t +"+std::to_string(f.fullness)+" |";
   for(unsigned i=0;i<12;i++) {
    if((presence&(1u<<i))==0) continue; const auto& d=meal.diners[i];
