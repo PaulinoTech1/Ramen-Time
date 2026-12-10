@@ -153,13 +153,17 @@ inline bool loadQuests(const std::string& text,QuestLog& destination) {
  h>>std::ws; if(!h.eof()) return false;
  const auto payload=text.substr(nl+1); if(mealHash(payload)!=hash) return false;
  std::istringstream s(payload); s.imbue(std::locale::classic()); QuestLog q;
- for(int i=0;i<kQuestCount;i++) { int v{}; if(!(s>>v)) return false; q.stages[static_cast<std::size_t>(i)]=static_cast<std::uint8_t>(v); }
- for(int i=0;i<kQuestCount;i++) { int v{}; if(!(s>>v)) return false; q.endings[static_cast<std::size_t>(i)]=static_cast<std::uint8_t>(v); }
- if(!(s>>q.achievements)) return false;
+ // Range-check before narrowing: casting first let 259/257/261 wrap
+ // to a valid-looking 3/1/5, so a crafted record with a recomputed
+ // hash loaded as a completed quest with a branch choice.
+ auto readByte=[&](int hi,std::uint8_t& out) { int v{}; if(!(s>>v) || v<0 || v>hi) return false; out=static_cast<std::uint8_t>(v); return true; };
+ for(int i=0;i<kQuestCount;i++) if(!readByte(3,q.stages[static_cast<std::size_t>(i)])) return false;
+ for(int i=0;i<kQuestCount;i++) if(!readByte(5,q.endings[static_cast<std::size_t>(i)])) return false;
+ { long long ach{}; if(!(s>>ach) || ach<0 || ach>=512) return false; q.achievements=static_cast<unsigned>(ach); }
  if(version==2) {
-  for(int i=0;i<kQuestCount;i++) { int v{}; if(!(s>>v)) return false; q.choices[static_cast<std::size_t>(i)]=static_cast<std::uint8_t>(v); }
-  for(int i=0;i<kQuestCount;i++) { int v{}; if(!(s>>v)) return false; q.marks[static_cast<std::size_t>(i)]=static_cast<std::uint8_t>(v); }
-  for(int i=0;i<kQuestCount;i++) { int v{}; if(!(s>>v)) return false; q.chosenAt[static_cast<std::size_t>(i)]=static_cast<std::uint8_t>(v); }
+  for(int i=0;i<kQuestCount;i++) if(!readByte(5,q.choices[static_cast<std::size_t>(i)])) return false;
+  for(int i=0;i<kQuestCount;i++) if(!readByte(255,q.marks[static_cast<std::size_t>(i)])) return false;
+  for(int i=0;i<kQuestCount;i++) if(!readByte(255,q.chosenAt[static_cast<std::size_t>(i)])) return false;
  }
  s>>std::ws; if(!s.eof() || !validQuestLog(q)) return false;
  destination=q; return true;
