@@ -266,7 +266,7 @@ int main() {
   const auto revisit=guideWithMask(w,15,bit(BossId::KettleWarden));
   require(revisit.find("Hand-authored schematic")==std::string::npos && revisit.find("the valley neighborhood")==std::string::npos && revisit.find("Woostah, the city of 7 Bowls")==std::string::npos,"a revisit drops the schematic, blurbs, and Woostah line");
   require(revisit.find("Landmarks:")==std::string::npos,"H-F8: a revisit keeps no landmark-list line");
-  require(revisit.find("East gate (right, cyan)")!=std::string::npos && revisit.find("Kettle Warden enforces")!=std::string::npos,"a revisit keeps gates and boss lines");
+  require(revisit.find("East gate (right, stone arch)")!=std::string::npos && revisit.find("Kettle Warden enforces")!=std::string::npos,"a revisit keeps gates and boss lines");
   // The collapse follows real travel: the second Canal arrival is
   // short. The route runs Canal -> Kelley -> Canal (both guards
   // defeated above), never revisiting the Market: the second Market
