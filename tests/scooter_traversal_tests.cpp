@@ -85,7 +85,7 @@ int main() {
    require(minD>=c.r+0.32f-0.06f,"a full-speed rider never tunnels through a solid prop");
   }
  }
- require(approaches==448,"448 prop approaches audited");
+ require(approaches==16*static_cast<int>(kPropColliders.size()),"16 full-speed approaches per prop collider audited (448 at 28 colliders; the table is now 163)");
 
  // --- 30 gate mouths report their side at the walk bound. ---
  int mouths=0;
