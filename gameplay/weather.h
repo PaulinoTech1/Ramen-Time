@@ -10,10 +10,14 @@ struct Weather {
  int phaseTicks{},wetness{},particleTick{};
  int duration() const { return phase==WeatherPhase::Clear || phase==WeatherPhase::Rain?kWeatherHoldTicks:kWeatherTransitionTicks; }
  int intensity() const {
+  // Depth 5: clamp corrupt phaseTicks before the multiply. Easing at
+  // -300 ticks claimed intensity 2000 and rainBatch wrote past its
+  // fixed 96-drop array; Gathering at INT_MAX overflowed outright.
+  const int ticks=std::clamp(phaseTicks,0,kWeatherTransitionTicks);
   switch(phase) {
-   case WeatherPhase::Gathering:return phaseTicks*1000/kWeatherTransitionTicks;
+   case WeatherPhase::Gathering:return ticks*1000/kWeatherTransitionTicks;
    case WeatherPhase::Rain:return 1000;
-   case WeatherPhase::Easing:return 1000-phaseTicks*1000/kWeatherTransitionTicks;
+   case WeatherPhase::Easing:return 1000-ticks*1000/kWeatherTransitionTicks;
    default:return 0;
   }
  }
@@ -31,20 +35,26 @@ struct Weather {
  // claims wait for a tenth of saturation.
  bool groundWet() const { return wetness>=100; }
  void step() {
+  // Depth 5: normalize corrupt fields first; INT_MAX in any of them
+  // overflowed the increment. Valid state steps exactly as before.
+  if(static_cast<int>(phase)<0 || static_cast<int>(phase)>3) phase=WeatherPhase::Clear;
+  particleTick=((particleTick%3600)+3600)%3600;
   particleTick=(particleTick+1)%3600;
+  phaseTicks=std::clamp(phaseTicks,0,duration()-1);
   if(++phaseTicks>=duration()) { phaseTicks=0; phase=static_cast<WeatherPhase>((static_cast<int>(phase)+1)%4); }
   // Wetting and drying are gradual, including residual wetness after the rain stops.
-  wetness=std::clamp(wetness+(raining()?2:-1),0,1000);
+  wetness=std::clamp(std::clamp(wetness,0,1000)+(raining()?2:-1),0,1000);
  }
- int particleCount() const { return kRainMax*intensity()/1000; }
+ int particleCount() const { return std::clamp(kRainMax*intensity()/1000,0,kRainMax); }
  // Back counter/stool region is covered; front market courtyard is exposed.
  static bool exposed(float x,float z) { return std::isfinite(x) && std::isfinite(z) && std::abs(x)<=8.f && z>=-1.5f && z<=6.f; }
- float surfaceWetness(float x,float z) const { return exposed(x,z)?static_cast<float>(wetness)/1000.f:0.f; }
+ float surfaceWetness(float x,float z) const { return exposed(x,z)?static_cast<float>(std::clamp(wetness,0,1000))/1000.f:0.f; }
  RainDrop drop(int index) const {
   if(index<0 || index>=kRainMax) return {};
   // Analytic fixed pool: no spawn allocations, RNG, collisions or saved per-particle data.
+  const int tick=((particleTick%3600)+3600)%3600;
   return {static_cast<float>((index*47)%1000)*.015f-7.5f,
-   6.f-static_cast<float>((particleTick*3+index*37)%360)/60.f,
+   6.f-static_cast<float>((tick*3+index*37)%360)/60.f,
    static_cast<float>((index*83)%1000)*.0065f-.5f};
  }
 };
@@ -97,7 +107,7 @@ inline int weatherPhaseIndex(const Weather& w) {
 }
 inline std::string weatherForecastText(const Weather& w) {
  constexpr const char* next[]={"Rain gathers","Full rain","Rain eases","Clear"};
- const int remaining=std::max(1,w.duration()-w.phaseTicks);
+ const int remaining=std::max(1,w.duration()-std::clamp(w.phaseTicks,0,w.duration()));
  const int minutes=std::max(1,(remaining+59)/60);
  return std::string(next[weatherPhaseIndex(w)])+" in about "+std::to_string(minutes)+" min";
 }
@@ -108,7 +118,7 @@ inline void appendWeatherShortText(std::string& out,const Weather& w) {
  constexpr const char* names[]={"Clear","Rain gathering","Rain","Rain easing"};
  constexpr const char* next[]={"rain gathers","full rain","eases","clear"};
  const int phase=weatherPhaseIndex(w);
- const int remaining=std::max(1,w.duration()-w.phaseTicks);
+ const int remaining=std::max(1,w.duration()-std::clamp(w.phaseTicks,0,w.duration()));
  const int minutes=std::max(1,(remaining+59)/60);
  out+=names[phase]; out+=", "; out+=next[phase]; out+=" in about "; out+=std::to_string(minutes); out+=" min";
 }
@@ -121,7 +131,7 @@ inline std::string weatherText(const Weather& w) {
  constexpr const char* names[]={"CLEAR","RAIN GATHERING","RAIN","RAIN EASING"};
  // Percents round to nearest: truncating read 99% at 99.6% rain and
  // 99% at saturated-but-one wetness, understating both transitions.
- const auto percent=[](int milli){ return std::clamp((milli+5)/10,0,100); };
+ const auto percent=[](int milli){ return std::clamp((std::clamp(milli,0,1000)+5)/10,0,100); };
  return std::string("WORCESTER WEATHER: ")+names[weatherPhaseIndex(w)]+" | "+weatherForecastText(w)+" | Rain "+std::to_string(percent(w.intensity()))+"% | Ground wetness "+std::to_string(percent(w.wetness))+"% (cosmetic; no traction, scooter, or combat change)";
 }
 inline std::string saveWeather(const Weather& w) {

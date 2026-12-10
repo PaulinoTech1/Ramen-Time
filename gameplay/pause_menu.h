@@ -30,7 +30,11 @@ inline constexpr int kPauseMenuEntryCount=8;
 inline std::string characterText(const std::array<CharacterLevel,12>& levels,const std::array<PlayerLoadout,12>& loadouts,const std::array<TechniqueMastery,12>& mastery,bool buildsKnown=true) {
  static constexpr const char* names[12]={"June","Theo","Wren","Sol","Noor","Pax","Ember","Nori","Ciel","Lou","Inez","Reed"};
  static constexpr const char* attrs[7]={"Vitality","Strength","Agility","Technique","Endurance","Precision","Culinary Mastery"};
- std::string out="CHARACTER\n";
+ // Perf depth 4: append in place behind one reserve (was 126
+ // allocations per call from concat chains); byte-identical output.
+ std::string out;
+ out.reserve(4608);
+ out+="CHARACTER\n";
  // Attribute legend, once, in the Builder's own effect words, so the
  // bare numbers below read as plain terms (journal/inventory clarity,
  // 2026-12-09). Hidden until the Builder is known, like the rest.
@@ -43,21 +47,24 @@ inline std::string characterText(const std::array<CharacterLevel,12>& levels,con
   const int shownLevel=lv.level<1?1:(lv.level>kMaxLevel?kMaxLevel:lv.level);
   const int xpCap=shownLevel>=kMaxLevel?xpForLevel(kMaxLevel-1):xpForLevel(shownLevel);
   const int shownXp=lv.xp<0?0:(lv.xp>xpCap?xpCap:lv.xp);
-  out+=std::string("P") + std::to_string(p+1) + " " + names[p] + " | Lv " + std::to_string(shownLevel) + " | XP " + std::to_string(shownXp);
+  out+='P'; out+=std::to_string(p+1); out+=' '; out+=names[p]; out+=" | Lv "; out+=std::to_string(shownLevel); out+=" | XP "; out+=std::to_string(shownXp);
   if(shownLevel>=kMaxLevel) out+=" (max level)";
-  else out+="/" + std::to_string(xpForLevel(shownLevel)) + " to Lv " + std::to_string(shownLevel+1);
-  out+=" (" + std::string(levelTitle(shownLevel)) + ")";
-  if(!buildsKnown) { out+="\n"; continue; }
+  else { out+='/'; out+=std::to_string(xpCap); out+=" to Lv "; out+=std::to_string(shownLevel+1); }
+  out+=" ("; out+=levelTitle(shownLevel); out+=')';
+  if(!buildsKnown) { out+='\n'; continue; }
   CharacterLevel shown=lv; shown.level=shownLevel;
   for(auto& a:shown.attributes) a=a<0?0:(a>kMaxAttribute?kMaxAttribute:a);
   const int points=attributePoints(shown);
-  out+=" | Points " + std::to_string(points) + (points>0?" unspent (spend in the Bowl Builder)":"") + "\n";
+  out+=" | Points "; out+=std::to_string(points); if(points>0) out+=" unspent (spend in the Bowl Builder)"; out+='\n';
   out+="  Attributes:";
-  for(int a=0;a<kAttributeCount;a++) out+=std::string(" ") + attrs[a] + " " + std::to_string(shown.attributes[static_cast<std::size_t>(a)]);
-  out+="\n";
+  for(int a=0;a<kAttributeCount;a++) { out+=' '; out+=attrs[a]; out+=' '; out+=std::to_string(shown.attributes[static_cast<std::size_t>(a)]); }
+  out+='\n';
   const auto* bowl=lo.bowl>=0 && lo.bowl<static_cast<int>(kBowls.size())?&kBowls[static_cast<std::size_t>(lo.bowl)]:nullptr;
   int ownedIng=0; for(int bit=0;bit<static_cast<int>(kIngredients.size());bit++) if((lo.ownedIngredients&(1u<<bit))!=0) ownedIng++; // catalog bits only: torn high bits never inflate the count
-  out+=std::string("  Bowl: ") + (bowl?std::string(bowl->name)+" ("+std::to_string(bowl->slots)+" slots, capacity "+std::to_string(bowl->capacity)+") "+bowl->specialization:"(none)") + "\n";
+  out+="  Bowl: ";
+  if(bowl) { out+=bowl->name; out+=" ("; out+=std::to_string(bowl->slots); out+=" slots, capacity "; out+=std::to_string(bowl->capacity); out+=") "; out+=bowl->specialization; }
+  else out+="(none)";
+  out+='\n';
   out+="  Equipped ingredients:";
   bool anyIng=false;
   for(int s=0;s<8;s++) {
@@ -65,11 +72,11 @@ inline std::string characterText(const std::array<CharacterLevel,12>& levels,con
    if(ing<0 || ing>=static_cast<int>(kIngredients.size())) continue;
    bool dup=false; for(int e=0;e<s;e++) if(lo.ingredients[static_cast<std::size_t>(e)]==ing) dup=true;
    if(dup) continue; // computeBuild dedupes: one effect, listed once (journal depth 4)
-   out+=std::string(anyIng?", ":" ") + kIngredients[static_cast<std::size_t>(ing)].name;
+   out+=anyIng?", ":" "; out+=kIngredients[static_cast<std::size_t>(ing)].name;
    anyIng=true;
   }
   if(!anyIng) out+=" (none)";
-  out+=" | " + std::to_string(ownedIng) + " owned of " + std::to_string(kIngredients.size()) + "\n";
+  out+=" | "; out+=std::to_string(ownedIng); out+=" owned of "; out+=std::to_string(kIngredients.size()); out+='\n';
   out+="  Techniques:";
   bool any=false;
   for(int t=0;t<5;t++) {
@@ -78,10 +85,10 @@ inline std::string characterText(const std::array<CharacterLevel,12>& levels,con
    bool dup=false; for(int e=0;e<t;e++) if(lo.techniques[static_cast<std::size_t>(e)]==tech) dup=true;
    if(dup) continue; // computeBuild dedupes: one effect, listed once (journal depth 4)
    any=true;
-   out+=std::string(" ") + kTechniques[static_cast<std::size_t>(tech)].name + " (" + masteryName(masteryTier(mastery[static_cast<std::size_t>(p)].xp[static_cast<std::size_t>(tech)])) + ")";
+   out+=' '; out+=kTechniques[static_cast<std::size_t>(tech)].name; out+=" ("; out+=masteryName(masteryTier(mastery[static_cast<std::size_t>(p)].xp[static_cast<std::size_t>(tech)])); out+=')';
   }
   if(!any) out+=" (none equipped)";
-  out+="\n";
+  out+='\n';
  }
  return out;
 }
@@ -142,6 +149,13 @@ struct QuestJournalContext {
  bool recoveryActive=false;
  AreaId recoveryArea=AreaId::Count;
  std::string recoveryNext;
+ // Midgame depth 4: the synthesized campaign entry also heads the
+ // journal through the seal campaign (NextSeal), not only Recovery:
+ // at seals 4-10 the journal showed counts and "No quests discovered
+ // yet" while the guide named the next seal, and the cursor had no
+ // campaign line to rest on. The caller sets the entry title; empty
+ // keeps the Recovery errand title byte-identical.
+ std::string campaignTitle{}; // default member init: aggregate callers stop at recoveryNext (-Wmissing-field-initializers)
  // Journal/inventory clarity (2026-12-09): production opts in to a
  // campaign progress line (seals and roster counts) under the title.
  // Counts only, never names, so undiscovered bosses cannot leak.
@@ -528,7 +542,7 @@ inline std::string questJournalText(const QuestJournalContext& ctx) {
  // Session::explorationGoal), so journal and guide cannot disagree.
  // It is not one of the 24 quest records and stays out of the count.
  if(ctx.recoveryActive) {
-  active+=" [*] The errand (active)\n";
+  active+=" [*] "+(ctx.campaignTitle.empty()?std::string("The errand"):ctx.campaignTitle)+" (active)\n";
   if(!ctx.recoveryNext.empty()) active+=wrapJournalText(ctx.recoveryNext,"    ",140)+"\n";
  }
  for(int q=0;q<kQuestCount;q++) {

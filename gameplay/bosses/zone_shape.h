@@ -11,7 +11,8 @@ namespace ramen {
 // Helpers must overstate, never understate. A zone with safe=true is the
 // complement: standing inside it AVOIDS the attack (Chimney flue, Rail
 // corridors, Tonkotsu weak sector). Safe zones are drawn with a distinct
-// SHAPE (square/dashed/wedge), never hue alone.
+// SHAPE (square outline + cross, dashed bars, dashed wedge + cross),
+// never hue alone; the danger wedge (Golden wing sweep) stays solid.
 enum class ZoneKind { Circle, BarX, BarZ, Segment, Cone, Wedge };
 struct ZoneShape {
  ZoneKind kind{ZoneKind::Circle};

@@ -73,7 +73,7 @@ void flick(Session& s, unsigned player, float dir, unsigned presence) {
   s.step(in, presence);
 }
 void setClock(Session& s, int hour) { s.clock.minuteOfDay = hour * 60; }
-bool hasKind(const std::vector<TalkCandidate>& cands, TalkCandidateKind kind, int id) {
+bool hasKind(const TalkCandidateList& cands, TalkCandidateKind kind, int id) {
   for (const auto& c : cands)
     if (c.kind == kind && c.id == id) return true;
   return false;
@@ -92,10 +92,10 @@ int kindRank(TalkCandidateKind k) {
 int main() {
   // --- Resolution rule units ---
   {
-    const std::vector<TalkCandidate> empty;
+    const TalkCandidateList empty;
     require(resolveTalkSelectionIndex(NpcSelection{}, empty) == -1,
             "no candidates resolves to none");
-    const std::vector<TalkCandidate> cands = {{TalkCandidateKind::Chat, 4, 0.f},
+    const TalkCandidateList cands = {{TalkCandidateKind::Chat, 4, 0.f},
                                               {TalkCandidateKind::Roster, 4, 0.f}};
     require(resolveTalkSelectionIndex(NpcSelection{}, cands) == 0,
             "no stored pick resolves to the default (first)");
