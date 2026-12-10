@@ -1016,13 +1016,32 @@ struct Session {
   return 0;
  }
  std::string scooterObjectiveLine(unsigned presence) const {
-  bool riding=false;
-  for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0 && world.scooters[i].riding) riding=true;
-  if(!riding) return "";
+  int rider=-1;
+  for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0 && world.scooters[i].riding) { rider=static_cast<int>(i); break; }
+  if(rider<0) return "";
   const auto o=objectiveState();
   const AreaId target=effectiveObjectiveArea();
   if(target==AreaId::Count) return "";
-  if(target==world.area) return "Scooter -> objective is here in "+std::string(areaShortName(world.area))+".";
+  if(target==world.area) {
+   // Same district (traversal refinement 2026-12-09): "objective is
+   // here" gave no direction across a whole district. Point at the
+   // same wayfinding waypoint the native arrow reads, eight-way by
+   // word and arrow shape, so text and arrow cannot disagree.
+   float wx=0.f,wz=0.f;
+   if(wayfindingWaypoint(wx,wz)) {
+    const float dx=wx-world.walkers[static_cast<std::size_t>(rider)].x;
+    const float dz=wz-world.walkers[static_cast<std::size_t>(rider)].z;
+    if(std::hypot(dx,dz)>2.f) {
+     static constexpr const char* kWords[8]={"EAST","NORTH-EAST","NORTH","NORTH-WEST","WEST","SOUTH-WEST","SOUTH","SOUTH-EAST"};
+     static constexpr const char* kArrows[8]={">","^>","^","<^","<","<v","v","v>"};
+     const double ang=std::atan2(-static_cast<double>(dz),static_cast<double>(dx));
+     int sector=static_cast<int>(std::floor((ang+3.141592653589793/8.0)/(3.141592653589793/4.0)));
+     sector=((sector%8)+8)%8;
+     return "Scooter -> objective: "+std::string(kWords[sector])+" "+kArrows[sector]+" in "+std::string(areaShortName(world.area))+".";
+    }
+   }
+   return "Scooter -> objective is here in "+std::string(areaShortName(world.area))+".";
+  }
   // Guidance depth 3: when the guide routes the party home by
   // Collect retreat (Recovery post-tour anywhere outside the
   // Market, or pre-tour where the first hop is guarded), the
@@ -3160,6 +3179,11 @@ struct Session {
   else if(id==BossId::SusanoChicken && allowGoldenAndSusano) regional.emplace(SusanoChickenEncounter{id,presence,cmask});
   else return false;
   regional->applyBuilds(arena.build);
+  // Boss fights are inside ramen shops (Boss 2026-12-08): scooters park
+  // outside, like every interior. Without this the party returned from
+  // a fight still riding with pre-fight velocity retained (traversal
+  // refinement 2026-12-09).
+  world.dismountAll();
   std::array<Soy,12> soy; for(unsigned i=0;i<12;i++) soy[i]=progress.combatSoy(i);
   regional->applySoy(soy);
   for(unsigned i=0;i<12;i++) if((effPresence&(1u<<i))!=0) { auto& p=regional->arena().players[i]; p.x=-1.5f+static_cast<float>(i%4); p.z=3.f-1.5f*static_cast<float>(i/4); }
@@ -4857,9 +4881,13 @@ struct Session {
  bool restUntilMorning() {
   const bool modalOpen=progress.shopOpen || builder.open || challenge.open || cooking.open || customer.open || festival.open() || fortuneBlocking() || story.active || cat.menuOpen || winter.modalActive() || chats.active();
   const bool inBossEncounter=regional.has_value() || !encounterEnded();
-  const bool rested=restAtCounter(domain,clock,meal.counterOpen,inBossEncounter,modalOpen);
-  if(rested) progress.changed(); // the durable clock and Domain day moved: autosave trigger
-  return rested;
+  if(!restAtCounter(domain,clock,meal.counterOpen,inBossEncounter,modalOpen)) return false;
+  progress.changed(); // the durable clock and Domain day moved: autosave trigger
+  // No silent time skip (traversal refinement 2026-12-09): the rest
+  // label states the cost before the press; this names the result.
+  ambientText="Morning. Day "+std::to_string(clock.day)+" begins at 08:00."+(domain.domainUnlocked?" Domain charge ready.":"");
+  ambientTextTicks=300;
+  return true;
  }
  bool openCounter(const std::array<Input,12>* in=nullptr,unsigned presence=0) { if(progress.shopOpen || builder.open || fortuneBlocking() || chats.active() || !counterAllowed() || (world.exploring && world.area!=AreaId::Market)) return false; progress.retryArmed=false; clearRegionalWipeRetry(); // A28/A8: leaving the post-fight screen disarms the retry; opening the counter ends the wipe return
   if(world.exploring) world.returnMarket(); if(!meal.counterOpen) { meal.open(); { const std::string crew=crewMomentText(CrewMoment::Counter,companions.mask,story.visits); if(!crew.empty()) { ambientText=crew; ambientTextTicks=240; } } story.emit(StoryEvent::CounterVisit); if(in!=nullptr) story.seedTalkRelease(*in,presence); derivePressureChallengePending(); // H4: a restored q7 choice re-arms the challenge for this visit
@@ -7201,6 +7229,7 @@ struct Session {
     if(!gateBossStarted) {
      const auto areaBefore=world.area;
      world.step(in,presence,profiler,stayInAreaReason().empty());
+     if(world.mountRefusedIndoors) { ambientText="Scooters stay outside. Dodge mounts your scooter outdoors only."; ambientTextTicks=240; }
      if(companions.mask!=0u) companions.stepExplorationFormation(world,presence);
      if(world.area!=areaBefore) showArrivalBanner(presence);
      if(world.crossedGate) progress.changed();
