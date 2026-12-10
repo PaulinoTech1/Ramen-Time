@@ -97,6 +97,7 @@
 #include "cinematic.h"
 #include "boss_suite.h"
 #include "companions.h"
+#include "crew_voice.h"
 #include "ending_summary.h"
 #include <optional>
 #include <variant>
@@ -2580,6 +2581,7 @@ struct Session {
   if(ev.active) line+=std::string("\n[")+ev.title+"] "+ev.description;
   const std::string actPrefix=completeGameMode?(std::string(campaignActTitle(campaignActFor(bossProgress)))+"  ·  "):"";
   ambientText=actPrefix+"Now entering "+areaShortName(world.area)+".\n"+line;
+  if(world.visits[static_cast<std::size_t>(world.area)]<=1) { const std::string crew=crewMomentText(CrewMoment::Arrival,companions.mask,static_cast<int>(world.area),areaShortName(world.area)); if(!crew.empty()) ambientText+="\n"+crew; }
   ambientTextTicks=240;
  }
  bool cinematicActive() const { return (cinematicDef!=nullptr && cinematic.active()) || transitionCutscene.active(); }
@@ -3221,6 +3223,7 @@ struct Session {
      full+="\n"+formatBossVictorySummary(wonId,!wasDefeated,bossProgress,bossModifier);
     }
     if(!lastVictoryXpText.empty()) full+="\n"+lastVictoryXpText;
+    { const std::string crew=crewMomentText(CrewMoment::Victory,companions.mask,sealCount(bossProgress)); if(!crew.empty()) full+="\n"+crew; }
     ambientText=full;
     ambientTextTicks=320;
    }
@@ -3266,7 +3269,8 @@ struct Session {
    regionalWipeRetryArmed=false;
    regionalWipeRetryArea=world.area;
    regional.reset(); world.gateCooldown=30; world.requireRelease();
-   ambientText.clear(); ambientTextTicks=0;
+   ambientText=crewMomentText(CrewMoment::Wipe,companions.mask,progress.defeats);
+   ambientTextTicks=ambientText.empty()?0:180;
   }
  }
  // Interactive boss cinematics: the QTE sequence runs while the entrance
@@ -4456,7 +4460,7 @@ struct Session {
   return restAtCounter(domain,clock,meal.counterOpen,inBossEncounter,modalOpen);
  }
  bool openCounter(const std::array<Input,12>* in=nullptr,unsigned presence=0) { if(progress.shopOpen || builder.open || fortuneBlocking() || chats.active() || !counterAllowed() || (world.exploring && world.area!=AreaId::Market)) return false; progress.retryArmed=false; clearRegionalWipeRetry(); // A28/A8: leaving the post-fight screen disarms the retry; opening the counter ends the wipe return
-  if(world.exploring) world.returnMarket(); if(!meal.counterOpen) { meal.open(); story.emit(StoryEvent::CounterVisit); if(in!=nullptr) story.seedTalkRelease(*in,presence); derivePressureChallengePending(); // H4: a restored q7 choice re-arms the challenge for this visit
+  if(world.exploring) world.returnMarket(); if(!meal.counterOpen) { meal.open(); { const std::string crew=crewMomentText(CrewMoment::Counter,companions.mask,story.visits); if(!crew.empty()) { ambientText=crew; ambientTextTicks=240; } } story.emit(StoryEvent::CounterVisit); if(in!=nullptr) story.seedTalkRelease(*in,presence); derivePressureChallengePending(); // H4: a restored q7 choice re-arms the challenge for this visit
   deriveStoryLoadoutRewards(); // D9-6: a torn q8/q9/q11/q15/q17/q23 completion re-derives its loadout grants for this visit
   // Tasting: each counter visit, every player tastes one new ingredient
   // (in catalog order) they do not own yet. After eight visits the tasting
