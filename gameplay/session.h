@@ -374,6 +374,7 @@ struct Session {
  std::optional<BossId> pendingBossChallenge{};
  int pendingBossChallengeTicks{};
  bool pendingBossChallengeFresh{false};
+ int pendingBossChallengeBy{-1}; // co-op: only the player who armed an order can confirm it
  AreaId regionalWipeRetryArea{AreaId::Market}; // latched at the wipe; travel clears the offer
  // Gate boss encounters (transient, never saved): tracks open-gate crossings so
  // interacting with a gate sometimes triggers a surprise regional boss ambush,
@@ -395,6 +396,11 @@ struct Session {
  std::array<int,kDistrictShopCount> shopCooldownTicks{};
  // Transient presence mirror for display-only text renderers (never saved).
  unsigned lastPresenceMask{1u};
+ // Co-op party flow (2026-12-09): previous tick's human presence, for
+ // join/leave detection. Seeded on the first step so the starting party
+ // is never announced as joining. Transient, never saved.
+ unsigned prevStepPresence{0u};
+ bool presenceSeeded{false};
  // PLAY-SOLO-1 (Phase 3): transient NPC companions ("the crew") and optional solo Second Wind (never saved).
  CompanionState companions{};
  PartyView partyView(unsigned presence) const { return makePartyView(presence,companions.mask); }
@@ -5211,11 +5217,24 @@ struct Session {
   ProfileSpan simulation(profiler,ProfileMetric::CpuSimulation);
   presence&=4095u;
   lastPresenceMask=presence;
+  // Co-op party flow (2026-12-09): presence churn. A pad joining or
+  // leaving used to be silent, a mid-fight joiner never entered the
+  // arena (presence only synced when the crew mask changed), a leaver
+  // stayed as a ghost the wipe logic kept counting, and an exploration
+  // joiner spawned at the authored grid however far the party had
+  // walked. Now: arena presence syncs on every change, joiners arrive
+  // beside the party (exploration) or on their pad with brief
+  // protection (fight), and every join/leave is announced by slot tag
+  // and name (text, never color alone).
+  const unsigned joined=presenceSeeded?(presence&~prevStepPresence):0u;
+  const unsigned left=presenceSeeded?(prevStepPresence&~presence):0u;
+  prevStepPresence=presence;
+  presenceSeeded=true;
   {
    const bool inLiveFight=regional.has_value() || bossFightActive();
    const unsigned prevMask=companions.mask;
    companions.syncSlots(presence,inLiveFight);
-   if(companions.crewEnabled || companions.mask!=prevMask) {
+   if(joined!=0u || left!=0u || companions.crewEnabled || companions.mask!=prevMask) {
     if(regional.has_value()) {
      regional->arena().companionMask=companions.mask;
      regional->arena().setPresence(companions.effectivePresence(presence));
@@ -5223,6 +5242,35 @@ struct Session {
      arena.companionMask=companions.mask;
      arena.setPresence(companions.effectivePresence(presence));
     }
+   }
+   if(joined!=0u || left!=0u) {
+    int lead=-1;
+    for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0 && (joined&(1u<<i))==0) { lead=static_cast<int>(i); break; }
+    if(lead<0) for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) { lead=static_cast<int>(i); break; }
+    std::string note;
+    for(unsigned i=0;i<12;i++) if((joined&(1u<<i))!=0) {
+     if(inLiveFight) {
+      Arena& ar=regional.has_value()?regional->arena():arena;
+      auto& p=ar.players[i];
+      p.x=Arena::pad(static_cast<int>(i)); p.z=Arena::padZ(static_cast<int>(i));
+      if(p.health>0) p.reviveProtectionTicks=std::max(p.reviveProtectionTicks,60);
+     } else if(world.exploring && lead>=0 && static_cast<int>(i)!=lead) {
+      const float ox=(i%2==0)?-0.95f:0.95f;
+      world.walkers[i].x=std::clamp(world.walkers[static_cast<unsigned>(lead)].x+ox,-6.8f,6.8f);
+      world.walkers[i].z=std::clamp(world.walkers[static_cast<unsigned>(lead)].z+0.85f,-8.8f,8.8f);
+      world.tetherParticipated[i]=false;
+      world.tetherIdleTicks[i]=0;
+     }
+     if(!note.empty()) note+=" ";
+     note+=playerLabel(i)+" joined the party.";
+    }
+    for(unsigned i=0;i<12;i++) if((left&(1u<<i))!=0) {
+     if(pendingBossChallengeBy==static_cast<int>(i)) { pendingBossChallenge.reset(); pendingBossChallengeTicks=0; pendingBossChallengeBy=-1; }
+     if(!note.empty()) note+=" ";
+     note+=playerLabel(i)+" left the party.";
+    }
+    ambientText=note;
+    ambientTextTicks=240;
    }
   }
   // Boss Suite (Batch S1): the suite consumes the frame before
@@ -5674,7 +5722,7 @@ struct Session {
     }
    }
    for(auto& cd:shopCooldownTicks) if(cd>0) --cd;
-   if(pendingBossChallengeTicks>0 && --pendingBossChallengeTicks==0) pendingBossChallenge.reset();
+   if(pendingBossChallengeTicks>0 && --pendingBossChallengeTicks==0) { pendingBossChallenge.reset(); pendingBossChallengeBy=-1; }
    pendingBossChallengeFresh=false; // an arm from an earlier tick may now be completed
    if(world.area!=npcSelectionArea) { npcSelections={}; npcSelectionArea=world.area; }
    for(unsigned i=0;i<12;i++) if(npcCycleEdge[i]!=0) cycleTalkSelection(i,npcCycleEdge[i]);
@@ -5707,11 +5755,11 @@ struct Session {
     {
      const BossId challenge=bossChallengeAt(i);
      if(challenge!=BossId::Count && challenge!=BossId::SusanoChicken) {
-      if(pendingBossChallenge.has_value() && *pendingBossChallenge==challenge && pendingBossChallengeTicks>0 && !pendingBossChallengeFresh) {
-       pendingBossChallenge.reset(); pendingBossChallengeTicks=0;
+      if(pendingBossChallenge.has_value() && *pendingBossChallenge==challenge && pendingBossChallengeTicks>0 && !pendingBossChallengeFresh && pendingBossChallengeBy==static_cast<int>(i)) {
+       pendingBossChallenge.reset(); pendingBossChallengeTicks=0; pendingBossChallengeBy=-1;
        // fall through: the routing branch below starts the fight
       } else {
-       pendingBossChallenge=challenge; pendingBossChallengeTicks=300; pendingBossChallengeFresh=true;
+       pendingBossChallenge=challenge; pendingBossChallengeTicks=300; pendingBossChallengeFresh=true; pendingBossChallengeBy=static_cast<int>(i);
        const bool known=bossProgress.bosses[static_cast<std::size_t>(challenge)].discovered;
        ambientText=bossShopOrderArmLine(challenge,known);
        ambientTextTicks=300;
@@ -6555,8 +6603,8 @@ struct Session {
       const auto guard=livingGateGuard(world.area,side,bossProgress);
       if(guard!=BossId::Count) {
        pendingGateAmbush.reset();
-       if(pendingBossChallenge.has_value() && *pendingBossChallenge==guard && pendingBossChallengeTicks>0 && !pendingBossChallengeFresh) {
-        pendingBossChallenge.reset(); pendingBossChallengeTicks=0;
+       if(pendingBossChallenge.has_value() && *pendingBossChallenge==guard && pendingBossChallengeTicks>0 && !pendingBossChallengeFresh && pendingBossChallengeBy==static_cast<int>(i)) {
+        pendingBossChallenge.reset(); pendingBossChallengeTicks=0; pendingBossChallengeBy=-1;
         if(startRegionalFight(guard,presence)) {
          ambientText="The "+bossShortName(guard)+" blocks the "+std::string(gateSideWord(side))+" gate! Defeat it to pass.";
          ambientTextTicks=240;
@@ -6565,7 +6613,7 @@ struct Session {
          break;
         }
        } else {
-        pendingBossChallenge=guard; pendingBossChallengeTicks=300; pendingBossChallengeFresh=true;
+        pendingBossChallenge=guard; pendingBossChallengeTicks=300; pendingBossChallengeFresh=true; pendingBossChallengeBy=static_cast<int>(i);
         ambientText="The "+bossShortName(guard)+" blocks the "+std::string(gateSideWord(side))+" gate and points at "+bossShopSpec(guard).shopName+". Press Confirm again to go in and order, or walk away.";
         ambientTextTicks=300;
         world.requireRelease();
