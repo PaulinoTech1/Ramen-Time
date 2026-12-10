@@ -1329,25 +1329,35 @@ void drawCounter(const ramen::Restaurant& r,unsigned presence) {
 }
 }
 namespace {
-void drawMap() { // the world map schematic (M12 + FULL-RUN-1 12-area layout): 10 outdoor districts west-to-east without overlap, plus Technocopia below Portland Street
+void drawMap() { // the world map schematic (M12 + FULL-RUN-1 12-area layout): 10 outdoor districts west-to-east without overlap, plus Technocopia below Portland Street. Layout and marker shapes come from gameplay/world_map.h (map legibility batch), host-tested so no meaning rides on hue alone.
  const auto& world=session.world; const auto& progress=session.bossProgress;
- static constexpr ramen::AreaId order[12]={ramen::AreaId::ElmPark,ramen::AreaId::NorwichStreet,ramen::AreaId::WorcesterCommon,ramen::AreaId::PortlandStreet,ramen::AreaId::Market,ramen::AreaId::Canal,ramen::AreaId::KelleySquare,ramen::AreaId::SouthbridgeStreet,ramen::AreaId::QuinsigamondLake,ramen::AreaId::ShrewsburyStreet,ramen::AreaId::TechnocopiaLobby,ramen::AreaId::TechnocopiaResearch};
  box(0,-.22f,.4f,9.2f,.2f,5.6f,.25f,.27f,.29f);
- // Connecting rail linking the 10 outdoor districts west-to-east and the Technocopia spur beneath Portland Street (index 3, x=-2.4).
+ // Connecting rail linking the 10 outdoor districts west-to-east and the Technocopia spur beneath Portland Street (x=-2.4).
  box(0,.02f,-1.2f,7.2f,.05f,.14f,.42f,.46f,.52f);
  box(-2.4f,.02f,.95f,.12f,.05f,2.15f,.42f,.46f,.52f);
- for(int i=0;i<12;i++) {
-  const auto id=order[i];
-  const bool isLobby=(id==ramen::AreaId::TechnocopiaLobby);
-  const bool isResearch=(id==ramen::AreaId::TechnocopiaResearch);
-  const float x=(isLobby||isResearch)?-2.4f:(-7.2f+1.6f*static_cast<float>(i));
-  const float z=isLobby?1.35f:isResearch?3.1f:-1.2f;
-  const bool visited=(world.visited&(1u<<static_cast<unsigned>(id)))!=0; const bool current=world.area==id; const bool dest=session.mapDestinationEffective()==id; // Day 3 G3: the gold marker plots the effective destination (manual pick, or the objective default when none is picked)
-  box(x,current?.5f:.25f,z,.68f,.45f,.72f,visited?.2f:.08f,visited?.68f:.1f,visited?.95f:.12f); // visited areas are blue, unvisited are dark; half-width 0.68 leaves crisp 0.24 gaps (no overlap)
-  if(current) box(x,1.05f,z,.28f,.28f,.28f,1,1,1); // the player is a white marker above the current area
-  if(dest && visited) box(x,.86f,z,.44f,.14f,.44f,1,.8f,.2f); // H-F6: the destination is a gold marker, visited areas only (the text map withholds an unvisited destination's name)
-  for(int bidx=0;bidx<ramen::kBossCount;bidx++) { const auto bid=static_cast<ramen::BossId>(bidx); if(ramen::bossMapArea(bid)!=id) continue; const auto& rec=progress.bosses[static_cast<std::size_t>(bidx)]; if(!rec.discovered) continue; box(x+.42f,.58f,z,.18f,.18f,.18f,rec.defeated?.3f:.9f,rec.defeated?.9f:.17f,.3f); } // a discovered boss is a marker (green beaten, red challenge)
-  if(session.historicalMap.discoveredInArea(id)>0) box(x-.42f,.58f,z,.18f,.18f,.18f,1,.75f,.2f); // a discovered historical site is an amber marker (M15)
+ // Cross-streets as dotted links (pattern, not colour, distinguishes
+ // them from the solid chain rail), drawn only when both ends are
+ // visited, the text map's rule.
+ for(const auto& link:ramen::mapCrossStreetLinks(world.visited)) {
+  const auto a=ramen::mapSchematicPos(link.a), b=ramen::mapSchematicPos(link.b);
+  for(int step=1;step<8;step++) {
+   const float t=static_cast<float>(step)/8.f;
+   box(a.x+(b.x-a.x)*t,.02f,a.z+(b.z-a.z)*t,.09f,.05f,.09f,.42f,.46f,.52f);
+  }
+ }
+ for(const auto id:ramen::kMapOrder) {
+  const auto pos=ramen::mapSchematicPos(id);
+  const float x=pos.x, z=pos.z;
+  const bool visited=(world.visited&(1u<<static_cast<unsigned>(id)))!=0; const bool current=world.area==id; const bool dest=session.mapDestinationEffective()==id; // Day 3 G3: the destination marker plots the effective destination (manual pick, or the objective default when none is picked)
+  const auto block=ramen::mapAreaBlock(visited,current);
+  box(x,block.y,z,block.halfX,block.halfY,block.halfZ,visited?.2f:.08f,visited?.68f:.1f,visited?.95f:.12f); // visited areas are blue and taller, unvisited dark and short; half-width 0.68 leaves crisp 0.24 gaps (no overlap)
+  if(dest && visited) { const auto frame=ramen::mapDestinationMarker(); box(x+frame.dx,frame.y,z+frame.dz,frame.halfX,frame.halfY,frame.halfZ,1,.8f,.2f); } // H-F6: the destination is a gold frame around the block base, visited areas only (the text map withholds an unvisited destination's name)
+  if(current) { const auto player=ramen::mapPlayerMarker(); box(x+player.dx,player.y,z+player.dz,player.halfX,player.halfY,player.halfZ,1,1,1); } // the player is a white cube above the current area, clear of the destination frame
+  int discoveredBosses=0;
+  for(int bidx=0;bidx<ramen::kBossCount;bidx++) { const auto bid=static_cast<ramen::BossId>(bidx); if(ramen::bossMapArea(bid)!=id) continue; if(progress.bosses[static_cast<std::size_t>(bidx)].discovered) discoveredBosses++; }
+  int bossSlot=0;
+  for(int bidx=0;bidx<ramen::kBossCount;bidx++) { const auto bid=static_cast<ramen::BossId>(bidx); if(ramen::bossMapArea(bid)!=id) continue; const auto& rec=progress.bosses[static_cast<std::size_t>(bidx)]; if(!rec.discovered) continue; const auto marker=ramen::mapBossMarker(bossSlot++,discoveredBosses,rec.defeated,current); box(x+marker.dx,marker.y,z+marker.dz,marker.halfX,marker.halfY,marker.halfZ,rec.defeated?.3f:.9f,rec.defeated?.9f:.17f,.3f); } // a discovered boss is a front-edge marker: tall spike while it challenges, flat slab once beaten (shape, never red versus green alone); slots count discovered bosses only, so no gap leaks an undiscovered one
+  if(session.historicalMap.discoveredInArea(id)>0) { const auto marker=ramen::mapHistoricalMarker(current); box(x+marker.dx,marker.y,z+marker.dz,marker.halfX,marker.halfY,marker.halfZ,1,.75f,.2f); } // a discovered historical site is an amber post at the back-left corner (M15)
  }
 }
 void drawWayfindingArrow(unsigned presence) {
