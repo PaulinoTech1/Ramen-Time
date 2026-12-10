@@ -113,7 +113,7 @@ struct RegionalBossEncounter {
   ++ticks;
   if(defeated) { arena.endFightTarget(); return; }
   arena.fightTargetValid=true; arena.fightTargetX=boss.x; arena.fightTargetZ=boss.z; // R3 lock-on aims at this boss
-  arena.step(inputs);
+  arena.step(inputs,nullptr,boss.height<=.6f);
   std::array<CombatantView,12> views{};
   for(int i=0;i<12;++i) views[static_cast<std::size_t>(i)]={arena.players[static_cast<std::size_t>(i)].x,arena.players[static_cast<std::size_t>(i)].z,arena.players[static_cast<std::size_t>(i)].connected,arena.players[static_cast<std::size_t>(i)].evading,arena.players[static_cast<std::size_t>(i)].health};
   const BossState stateBeforeBossStep=boss.state;
@@ -199,7 +199,7 @@ struct RegionalBossEncounter {
    arena.grantMastery(i,kTechChashuBraise);
    if(boss.stuns() && p.health>0 && p.stunImmuneTicks==0) { p.stunTicks=(arena.soy[static_cast<std::size_t>(i)]==Soy::White?27:45)*arena.build[static_cast<std::size_t>(i)].stunPercent/100; p.stunImmuneTicks=150; }
    if(boss.poisons() && p.health>0 && p.poisonImmuneTicks==0) { p.poisonDoses=std::min(1,p.poisonDoses+1); p.events|=4096; }
-   if(boss.grabs() && p.health>0) { p.x=std::clamp(p.x+boss.directionX*4.f,-7.f,7.f); p.z=std::clamp(p.z+boss.directionZ*4.f,-4.5f,5.f); p.events|=8192; }
+   if(boss.grabs() && p.health>0) { p.x=std::clamp(p.x+boss.directionX*4.f,-arena.playerHalfWidth(),arena.playerHalfWidth()); p.z=std::clamp(p.z+boss.directionZ*4.f,-4.5f,5.f); p.events|=8192; }
    if(p.health==0) { p.poisonDoses=0; arena.cancelActions(i); }
   }
   // Garlic mark and chili burn tick down (same as the Arena).
