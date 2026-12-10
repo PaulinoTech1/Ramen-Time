@@ -103,7 +103,7 @@ public final class AudioDepth4Checks {
   check(activity.contains("textCueEdges.updateCounter(counterContent,CueMixer.gameplayCueAudible(focused,paused,videoActive))"),"slurp derives from audible-aware rising edge (depth 5)");
   check(activity.contains("cues.playGate()"),"gate cue wired to the arrival banner");
   check(activity.contains("CueMixer.gameplayCueAudible(focused,paused,videoActive)"),"text cues honor the audible gate");
-  check(activity.contains("if(!videoActive&&cues!=null) cues.playVictory()"),"victory cue honors the video gate like defeat");
+  check(activity.contains("runResult!=lastRunResult && (runResult==0 || (focused&&!paused&&!videoActive))"),"victory/defeat edge held while inaudible incl. video (depth 6; was consumed under video)");
   String player=read("app/src/main/java/com/ramentime/game/controllers/CuePlayer.java");
   check(player.contains("CueMixer.offerGated(gate,queue,kind,hz,ms"),"dispatch uses the gated seam");
   check(!player.contains("gate.tryAcquire"),"dispatch no longer burns throttle before queueing");

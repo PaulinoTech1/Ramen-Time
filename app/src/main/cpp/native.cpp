@@ -1626,16 +1626,19 @@ void drawDistrict(unsigned presence) {
             box(s.x, 1.1f, s.z, s.hx, 1.1f, s.hz, look.facadeR, look.facadeG, look.facadeB);
             box(s.x, 2.28f, s.z, s.hx + 0.06f, 0.08f, s.hz + 0.06f, look.facadeR * 0.7f, look.facadeG * 0.7f, look.facadeB * 0.7f);
             break;
-          case ramen::AreaEdgeKind::Hedge:
-            box(s.x, 0.45f, s.z, s.hx + 0.1f, 0.45f, s.hz + 0.1f, 0.16f, 0.34f, 0.18f);
-            box(s.x, 0.95f, s.z, s.hx, 0.08f, s.hz, 0.24f, 0.46f, 0.24f);
+          case ramen::AreaEdgeKind::Hedge: {
+            const auto pal = ramen::areaEdgePalette(s.kind);
+            box(s.x, 0.45f, s.z, s.hx + 0.1f, 0.45f, s.hz + 0.1f, pal.bodyR, pal.bodyG, pal.bodyB);
+            box(s.x, 0.95f, s.z, s.hx, 0.08f, s.hz, pal.topR, pal.topG, pal.topB);
             break;
+          }
           case ramen::AreaEdgeKind::Fence:
           case ramen::AreaEdgeKind::CanalRail:
           case ramen::AreaEdgeKind::ShoreRail: {
-            const float r = s.kind == ramen::AreaEdgeKind::Fence ? 0.42f : 0.30f;
-            const float g = s.kind == ramen::AreaEdgeKind::Fence ? 0.32f : 0.34f;
-            const float b = s.kind == ramen::AreaEdgeKind::Fence ? 0.22f : 0.38f;
+            const auto pal = ramen::areaEdgePalette(s.kind);
+            const float r = pal.bodyR;
+            const float g = pal.bodyG;
+            const float b = pal.bodyB;
             box(s.x, 0.72f, s.z, s.hx, 0.07f, s.hz, r, g, b); // top rail
             box(s.x, 0.36f, s.z, s.hx, 0.05f, s.hz, r, g, b); // mid rail
             const int posts = ramen::areaEdgePostCount(s);
@@ -1658,7 +1661,7 @@ void drawDistrict(unsigned presence) {
         const auto rim = ramen::pondRimSegments();
         for (int s = 0; s < rim.count; s++) {
           const auto& g = rim.segments[static_cast<std::size_t>(s)];
-          box(g.x, 0.14f, g.z, g.hx, 0.14f, g.hz, 0.52f, 0.50f, 0.46f);
+          box(g.x, 0.14f, g.z, g.hx, 0.14f, g.hz, ramen::kPondRimColor[0], ramen::kPondRimColor[1], ramen::kPondRimColor[2]);
         }
       }
     }

@@ -48,7 +48,10 @@ struct FifthBowlEpilogue {
   }
   if (dodge) { close(); return true; }
   if (confirm) {
-   if (++card >= kCardCount) { close(); return true; }
+   // Corrupt card closes instead of overflowing or counting up
+   // through negative cards that render nothing.
+   if (card < 0 || card >= kCardCount - 1) { close(); return true; }
+   ++card;
   }
   return false;
  }
@@ -62,11 +65,14 @@ struct FifthBowlEpilogue {
           "Press Confirm: next | Dodge: return to Worcester";
   }
   if (index == 1) {
-   const auto count = [](int v) { return std::to_string(std::max(0, v)); };
+   const auto count = [](int v, int total) {
+    return std::to_string(std::clamp(v, 0, std::max(0, total)));
+   };
+   const auto total = [](int v) { return std::to_string(std::max(0, v)); };
    return "WOOSTAH ROLL CALL (2/4)\n"
-          "Seals: " + count(ledger.seals) + "/" + count(ledger.sealsTotal) + " | Pigs: " + count(ledger.pigs) + "/" + count(ledger.pigsTotal) + " | Districts: " +
-          count(ledger.districts) + "/" + count(ledger.districtsTotal) + " | Worcester Ledger: " + std::to_string(ledger.completionPercent()) + "%\n"
-          "WooBoxes: " + count(ledger.wooBoxesFound) + "/" + count(ledger.wooBoxesTotal) + " | Counter Regulars Fed: " + count(regularsServed) +
+          "Seals: " + count(ledger.seals, ledger.sealsTotal) + "/" + total(ledger.sealsTotal) + " | Pigs: " + count(ledger.pigs, ledger.pigsTotal) + "/" + total(ledger.pigsTotal) + " | Districts: " +
+          count(ledger.districts, ledger.districtsTotal) + "/" + total(ledger.districtsTotal) + " | Worcester Ledger: " + std::to_string(ledger.completionPercent()) + "%\n"
+          "WooBoxes: " + count(ledger.wooBoxesFound, ledger.wooBoxesTotal) + "/" + total(ledger.wooBoxesTotal) + " | Counter Regulars Fed: " + total(regularsServed) +
           " | Cycle: " + std::string(kaedamaHeatTitle(kaedama.tier)) + "\n"
           "Press Confirm: next | Dodge: return to Worcester";
   }

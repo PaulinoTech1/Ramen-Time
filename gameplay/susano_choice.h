@@ -50,7 +50,8 @@ struct SusanoChoice {
  }
  void stepChoice() {
   if(!active) return;
-  if(--dialogueTicks<=0) { active=false; activePlayer=-1; }
+  if(dialogueTicks<=1) { dialogueTicks=0; active=false; activePlayer=-1; return; }
+  --dialogueTicks;
  }
  // The offer text: the five stages, the reward, the warning.
  std::string offerText(unsigned presence) const {

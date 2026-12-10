@@ -123,6 +123,11 @@ inline bool syncDomainDay(DomainState& d,const WorldClock& clock) {
 // them apart.
 inline bool restAtCounter(DomainState& d,WorldClock& clock,bool atCounter,bool inBossEncounter,bool modalOpen) {
  if(!validDomainState(d) || !validWorldClock(clock)) return false;
+ // Guards and the day cap are checked before the sync, so a failed
+ // rest moves neither record (the sync used to advance the Domain
+ // day and restore its charge on a refused rest).
+ if(!atCounter || inBossEncounter || modalOpen) return false;
+ if(std::max(d.worldDay,clock.day)>=100000) return false;
  syncDomainDay(d,clock);
  if(!restForNewDay(d,atCounter,inBossEncounter,modalOpen)) return false;
  clock.day=std::min(100000,clock.day+1);
