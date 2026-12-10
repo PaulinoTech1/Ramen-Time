@@ -11,6 +11,7 @@
 // bench never reads it, so the checksum cannot move.
 #pragma once
 #include "boss_arenas.h"
+#include "party_address.h"
 #include <array>
 #include <cmath>
 #include <string>
@@ -403,11 +404,15 @@ inline std::string bossShopPromptLine(BossId id,bool discovered) {
  if(id==BossId::GoldenChicken) return std::string("Step inside ")+s.shopName+". Press Confirm twice to order "+s.signatureBowl+" again.";
  return std::string("Step inside ")+s.shopName+". Press Confirm twice to order the "+s.signatureBowl+"."+optional;
 }
-inline std::string bossShopOrderArmLine(BossId id,bool discovered) {
+inline std::string bossShopOrderArmLine(BossId id,bool discovered,unsigned partyCount=1) {
  const auto& s=bossShopSpec(id);
  const char* optional=bossShopIsOptionalPig(id)?" The house challenge is optional; no seal hangs on it.":"";
- if(!discovered) return std::string("Inside, the counter is quiet and the menu lists one bowl.")+optional+" Press Confirm again to confirm the order, or walk away.";
- return std::string(s.chefName)+" at "+s.shopName+": \""+s.chefGreeting+"\" "+s.menuLine+" "+s.houseDetail+" \"One "+s.signatureBowl+"?\""+optional+" Press Confirm again to confirm the order, or walk away.";
+ const std::string party=partyCount>1?std::string("for the ")+countWord(partyCount)+" of you":"";
+ const std::string confirmation=std::string(optional)+" Press Confirm again to confirm the order, or walk away.";
+ if(!discovered)
+  return std::string("Inside, the counter is quiet and the menu lists one bowl")+(party.empty()?"":" "+party)+"."+confirmation;
+ return std::string(s.chefName)+" at "+s.shopName+": \""+s.chefGreeting+"\" "+s.menuLine+" "+s.houseDetail+
+        " \"One "+s.signatureBowl+(party.empty()?"":", "+party)+"?\""+confirmation;
 }
 // The accepted order, spoken when the second Confirm lands. The
 // Shell Shock weight is named only once the world has named the
