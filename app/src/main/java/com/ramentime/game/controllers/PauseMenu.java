@@ -55,14 +55,31 @@ final class PauseMenu {
   if(armed && (action==RESTART || action==7)) return ENTRIES[action]+"? Press "+confirmName+" again";
   return ENTRIES[action];
  }
- // Settings rows that Confirm can change. Row 3 (Cast Gameplay) is
- // informational text only, and the voice rows (4-6) cannot act
+ // Settings rows that Confirm can change. Row 6 (Cast Gameplay) is
+ // informational text only, and the voice rows (7-9) cannot act
  // when no voice engine is available; the panel footnotes say so
  // instead of letting Confirm press silently do nothing.
  static boolean settingsRowActs(int row,boolean voiceAvailable) {
-  if(row==3) return false;
-  if(row>=4 && row<=6) return voiceAvailable;
-  return row>=0 && row<=9;
+  if(row==6) return false;
+  if(row>=7 && row<=9) return voiceAvailable;
+  return row>=0 && row<SETTINGS_ROWS;
+ }
+ // Settings panel rows (menus refinement 2026-12-09): the row model
+ // lives here so navigation is testable without the activity. Rows
+ // 3-5 are the accessibility options that already existed in prefs
+ // and the engine (hold to mash, auto-cross streets, high contrast)
+ // but had no row, so a player could never reach them. GameActivity
+ // renders and activates by these indices; inserting a row means
+ // updating the constants, the renderer, and the activate chain.
+ static final int SETTINGS_ROWS=14;
+ static final int SETTINGS_UI_SCALE=0,SETTINGS_RENDER_QUALITY=1,SETTINGS_REDUCED_MOTION=2;
+ static final int SETTINGS_HOLD_TO_MASH=3,SETTINGS_AUTO_CROSS=4,SETTINGS_HIGH_CONTRAST=5;
+ static final int SETTINGS_CAST=6,SETTINGS_READING_VOICE=7,SETTINGS_VOICE_STYLE=8;
+ static final int SETTINGS_CHARACTER_VOICES=9,SETTINGS_TELEMETRY=10;
+ static final int SETTINGS_QA_LAB=11,SETTINGS_FIELD_MANUAL=12,SETTINGS_LONGER_PROMPTS=13;
+ static int settingsMove(int row,int direction) {
+  int next=row<0||row>=SETTINGS_ROWS?0:row;
+  return (next+(direction<0?SETTINGS_ROWS-1:1))%SETTINGS_ROWS;
  }
  static boolean visible(int mask,int action) {
   if(action==RESTART) return (mask&RESTART_BIT)!=0;

@@ -232,7 +232,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  }
  private int dualSenseSlot() { for(int p=0;p<Assignments.LIMIT;p++) { int id=controllers.assignments.devices[p]; if(id<0) continue; InputDevice d=InputDevice.getDevice(id); if(d!=null && TriggerFeelPolicy.isDualSense(d.getVendorId(),d.getProductId())) return p; } return -1; }
  private volatile boolean fightActiveCached=false; // last frame's bossFightActive(), for the join-drain edge (Phase E) and the live-fight HUD cap in showHud (volatile: written on the GL thread, read on the UI thread)
- private int settingsSelection=0; // Settings panel row: 0 UI Scale, 1 Render Quality, 2 Reduced motion, 3 Cast Gameplay, 4 Reading voice, 5 Voice style, 6 Character voices, 7 Passive telemetry, 8 RAMEN QA LAB
+ private int settingsSelection=0; // Settings panel row: indices are PauseMenu.SETTINGS_* (0 UI Scale, 1 Render Quality, 2 Reduced motion, 3 Hold to mash, 4 Auto-cross streets, 5 High contrast, 6 Cast Gameplay, 7 Reading voice, 8 Voice style, 9 Character voices, 10 Passive telemetry, 11 RAMEN QA LAB, 12 Field Manual, 13 Longer prompts)
  private int controllersSelection=0; // Controller Options panel row (D7): one per reclaimable reserved-disconnected slot, plus the final Open-controller-lobby row
  private int uiScale=1, renderQuality=1; // Display settings (0 Small/Performance, 1 Normal/Balanced, 2 Large/Automatic); persisted in the "display" prefs
  private volatile boolean focused=true,paused=false;
@@ -1476,7 +1476,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   if(cues!=null) cues.playMenuMove(); // menu navigation was silent; the selection text and TTS carry the same news
   restartArmed=false; returnArmed=false;
   if(pausePanel==0) pauseSelection=PauseMenu.move(pauseSelection,direction,visiblePauseFeatures());
-  else if(pausePanel==3) settingsSelection=(settingsSelection+direction+11)%11;
+  else if(pausePanel==3) settingsSelection=PauseMenu.settingsMove(settingsSelection,direction);
   else if(pausePanel==4) { int rows=controllerReclaimSlots().length+1; controllersSelection=(controllersSelection+direction+rows)%rows; }
   else if(pausePanel==5) qaLabSelection=(qaLabSelection+direction+4)%4;
   else if(pausePanel==2) { ensureJournalTargets(); journalCursor=JournalBridgePolicy.moveCursor(journalCursor,direction,journalTargets==null?0:journalTargets.size()); }
@@ -1501,7 +1501,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  // two-press arm included) and Back never strands a panel.
  private void activatePauseSelection() {
   if(pausePanel==0) activatePauseEntry();
-  else if(pausePanel==3) { if(settingsSelection==0) cycleUiScale(); else if(settingsSelection==1) cycleRenderQuality(); else if(settingsSelection==2) toggleReducedMotion(); else if(settingsSelection==4 && voice!=null) voice.toggleEnabled(); else if(settingsSelection==5 && voice!=null) { voice.cycleVoice(); hudDirty=true; } else if(settingsSelection==6 && voice!=null) { voice.toggleCharacterVoices(); hudDirty=true; } else if(settingsSelection==7) toggleTelemetry(); else if(settingsSelection==8) { pausePanel=5; qaLabSelection=0; hudDirty=true; } else if(settingsSelection==10) { controllers.longerPrompts=!controllers.longerPrompts; controllers.saveSettings(); setAccessibilityOptions(controllers.reducedMotion,autoCrossStreets,holdToMash,controllers.longerPrompts); hudDirty=true; } else if(settingsSelection==9) { final int pres; synchronized(inputLock) { pres=Math.max(1,presence); } queueRenderEvent(()->startFieldManual(pres)); togglePause(); } }
+  else if(pausePanel==3) { if(settingsSelection==0) cycleUiScale(); else if(settingsSelection==1) cycleRenderQuality(); else if(settingsSelection==2) toggleReducedMotion(); else if(settingsSelection==3) toggleHoldToMash(); else if(settingsSelection==4) toggleAutoCrossStreets(); else if(settingsSelection==5) toggleHighContrastUi(); else if(settingsSelection==7 && voice!=null) voice.toggleEnabled(); else if(settingsSelection==8 && voice!=null) { voice.cycleVoice(); hudDirty=true; } else if(settingsSelection==9 && voice!=null) { voice.toggleCharacterVoices(); hudDirty=true; } else if(settingsSelection==10) toggleTelemetry(); else if(settingsSelection==11) { pausePanel=5; qaLabSelection=0; hudDirty=true; } else if(settingsSelection==13) { controllers.longerPrompts=!controllers.longerPrompts; controllers.saveSettings(); setAccessibilityOptions(controllers.reducedMotion,autoCrossStreets,holdToMash,controllers.longerPrompts); hudDirty=true; } else if(settingsSelection==12) { final int pres; synchronized(inputLock) { pres=Math.max(1,presence); } queueRenderEvent(()->startFieldManual(pres)); togglePause(); } }
   else if(pausePanel==4) activateControllerPanel();
   else if(pausePanel==5) activateQaLabRow();
   else if(pausePanel==2) toggleJournalQuest();
@@ -1558,6 +1558,13 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   refreshPauseHud();
  }
  private void toggleReducedMotion() { controllers.reducedMotion=!controllers.reducedMotion; reducedMotionUi=controllers.reducedMotion; controllers.saveSettings(); setReducedMotion(controllers.reducedMotion); setAccessibilityOptions(controllers.reducedMotion,autoCrossStreets,holdToMash,controllers.longerPrompts); hudDirty=true; }
+ // Accessibility rows (menus refinement 2026-12-09): these options
+ // already lived in the display prefs and the native session; the
+ // rows make them reachable. Each toggle persists immediately and
+ // re-applies to the live session, like Reduced motion.
+ private void toggleHoldToMash() { holdToMash=!holdToMash; saveDisplaySettings(); setAccessibilityOptions(controllers.reducedMotion,autoCrossStreets,holdToMash,controllers.longerPrompts); hudDirty=true; }
+ private void toggleAutoCrossStreets() { autoCrossStreets=!autoCrossStreets; saveDisplaySettings(); setAccessibilityOptions(controllers.reducedMotion,autoCrossStreets,holdToMash,controllers.longerPrompts); hudDirty=true; }
+ private void toggleHighContrastUi() { highContrastUi=!highContrastUi; saveDisplaySettings(); hudDirty=true; }
  // Display settings (Operation Big Screen D8/D11): UI scale and render
  // quality live in a "display" prefs file, not the fight checkpoint.
  // UI Scale changes the HUD text size (Small 14sp, Normal 16sp, Large
@@ -1616,23 +1623,29 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   s.append(settingsSelection==0?">> ":"   ").append("UI Scale: ").append(uiScale==0?"Small":uiScale==2?"Large":"Normal").append('\n');
   s.append(settingsSelection==1?">> ":"   ").append("Render Quality: ").append(renderQuality==0?"Performance":renderQuality==2?"Automatic":"Balanced").append('\n');
   s.append(settingsSelection==2?">> ":"   ").append("Reduced motion: ").append(controllers.reducedMotion?"ON":"OFF").append('\n');
-  s.append(settingsSelection==3?">> ":"   ").append("Cast Gameplay: System screen mirroring\n");
-  s.append(settingsSelection==4?">> ":"   ").append("Reading voice: ").append(voice!=null?VoicePolicy.readingVoiceLabel(voice.enabled(),voice.ready(),voice.failed()):"OFF (unavailable)").append('\n');
-  s.append(settingsSelection==5?">> ":"   ").append("Voice style: ").append(voice!=null?VoicePolicy.voiceStyleLabel(voice.currentVoiceLabel(),voice.voiceCount(),voice.failed()):"Unavailable").append('\n');
-  s.append(settingsSelection==6?">> ":"   ").append("Character voices: ").append(voice!=null&&voice.characterVoicesEnabled()?"ON":"OFF").append('\n');
-  s.append(settingsSelection==7?">> ":"   ").append("Passive telemetry: ").append(telemetryEnabled?"ON":"OFF").append('\n');
-  s.append(settingsSelection==8?">> ":"   ").append("RAMEN QA LAB: on-demand device checks\n");
-  s.append(settingsSelection==9?">> ":"   ").append("20-Lesson Field Manual: replay full moves guide\n");
-  s.append(settingsSelection==10?">> ":"   ").append("Longer prompts: ").append(controllers.longerPrompts?"ON":"OFF").append('\n');
+  s.append(settingsSelection==3?">> ":"   ").append("Hold to mash (QTE): ").append(holdToMash?"ON":"OFF").append('\n');
+  s.append(settingsSelection==4?">> ":"   ").append("Auto-cross open streets: ").append(autoCrossStreets?"ON":"OFF").append('\n');
+  s.append(settingsSelection==5?">> ":"   ").append("High contrast panels: ").append(highContrastUi?"ON":"OFF").append('\n');
+  s.append(settingsSelection==6?">> ":"   ").append("Cast Gameplay: System screen mirroring\n");
+  s.append(settingsSelection==7?">> ":"   ").append("Reading voice: ").append(voice!=null?VoicePolicy.readingVoiceLabel(voice.enabled(),voice.ready(),voice.failed()):"OFF (unavailable)").append('\n');
+  s.append(settingsSelection==8?">> ":"   ").append("Voice style: ").append(voice!=null?VoicePolicy.voiceStyleLabel(voice.currentVoiceLabel(),voice.voiceCount(),voice.failed()):"Unavailable").append('\n');
+  s.append(settingsSelection==9?">> ":"   ").append("Character voices: ").append(voice!=null&&voice.characterVoicesEnabled()?"ON":"OFF").append('\n');
+  s.append(settingsSelection==10?">> ":"   ").append("Passive telemetry: ").append(telemetryEnabled?"ON":"OFF").append('\n');
+  s.append(settingsSelection==11?">> ":"   ").append("RAMEN QA LAB: on-demand device checks\n");
+  s.append(settingsSelection==12?">> ":"   ").append("20-Lesson Field Manual: replay full moves guide\n");
+  s.append(settingsSelection==13?">> ":"   ").append("Longer prompts: ").append(controllers.longerPrompts?"ON":"OFF").append('\n');
   if(settingsSelection==1) s.append("   Automatic currently applies Balanced until device\n   measurements drive a dynamic choice.\n");
-  if(settingsSelection==3) s.append("   Informational only: Confirm changes nothing here.\n   Use Android Quick Settings > Screen cast. It mirrors the\n   whole screen, not just the game, and shares notifications.\n   App-only casting (Ramen Time Cast) is not built yet.\n");
-  if(settingsSelection>=4 && settingsSelection<=6 && voice==null) s.append("   Voice is unavailable on this device; Confirm\n   changes nothing on this row.\n");
-  if(settingsSelection==5) s.append(voice!=null&&VoicePolicy.voiceStyleActs(voice.voiceCount(),voice.ready())?"   Picks the highest-quality local neural voice on this device.\n   "+(touchOnly()?"Select cycles":"Press "+buttonLabel(controllers.keyCodeFor(-1,"Confirm"))+" to cycle")+" through installed natural voices.\n":"   Only one usable voice is installed on this device,\n   so there is nothing to cycle through.\n");
-  if(settingsSelection==4 && music!=null && music.muted()) s.append("   Music is muted, and the reading voice honors the music mute.\n");
-  if(settingsSelection==6) s.append("   Gives NPCs, ramen chefs, and bosses their own distinct voices.\n");
-  if(settingsSelection==7) s.append("   Records frame and thermal summaries on this device only.\n   Nothing leaves the device.\n");
-  if(settingsSelection==8) s.append("   One-tap checks that run only when you tap them.\n   Nothing runs on its own; your save is never touched.\n");
-  if(settingsSelection==10) s.append("   Gives timed prompts half a second more. Applies to\n   boss cinematics and moves practice.\n");
+  if(settingsSelection==3) s.append("   Quick-time prompts accept holding the button\n   instead of mashing it.\n");
+  if(settingsSelection==4) s.append("   Walking into an open gate crosses to the next\n   district without a Confirm press. Guarded gates\n   still stop you.\n");
+  if(settingsSelection==5) s.append("   Darker, more opaque text panels for legibility.\n");
+  if(settingsSelection==6) s.append("   Informational only: Confirm changes nothing here.\n   Use Android Quick Settings > Screen cast. It mirrors the\n   whole screen, not just the game, and shares notifications.\n   App-only casting (Ramen Time Cast) is not built yet.\n");
+  if(settingsSelection>=7 && settingsSelection<=9 && voice==null) s.append("   Voice is unavailable on this device; Confirm\n   changes nothing on this row.\n");
+  if(settingsSelection==7 && music!=null && music.muted()) s.append("   Music is muted, and the reading voice honors the music mute.\n");
+  if(settingsSelection==8) s.append(voice!=null&&VoicePolicy.voiceStyleActs(voice.voiceCount(),voice.ready())?"   Picks the highest-quality local neural voice on this device.\n   "+(touchOnly()?"Select cycles":"Press "+buttonLabel(controllers.keyCodeFor(-1,"Confirm"))+" to cycle")+" through installed natural voices.\n":"   Only one usable voice is installed on this device,\n   so there is nothing to cycle through.\n");
+  if(settingsSelection==9) s.append("   Gives NPCs, ramen chefs, and bosses their own distinct voices.\n");
+  if(settingsSelection==10) s.append("   Records frame and thermal summaries on this device only.\n   Nothing leaves the device.\n");
+  if(settingsSelection==11) s.append("   One-tap checks that run only when you tap them.\n   Nothing runs on its own; your save is never touched.\n");
+  if(settingsSelection==13) s.append("   Gives timed prompts half a second more. Applies to\n   boss cinematics and moves practice.\n");
   return s.toString();
  }
  // RAMEN QA LAB (validation P5): one-tap on-device checks. Every
@@ -1671,7 +1684,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  }
  private void activateQaLabRow() {
   if(qaLabRunner.isRunning()) { if(qaLabSelection==3) qaLabRunner.cancel(); return; } // only STOP acts while a check runs
-  if(qaLabSelection==3) { pausePanel=3; settingsSelection=8; controllers.reclaim=-1; return; } // Back returns to the Settings row that opened the Lab
+  if(qaLabSelection==3) { pausePanel=3; settingsSelection=PauseMenu.SETTINGS_QA_LAB; controllers.reclaim=-1; return; } // Back returns to the Settings row that opened the Lab
   startQaCheck(QaLabPolicy.CHECKS[qaLabSelection]);
  }
  // Lint ThreadConstraint false positive: the worker below calls runRenderCheck, which only

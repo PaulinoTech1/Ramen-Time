@@ -55,6 +55,13 @@ final class MenuControls {
  static boolean confirmTap(long armedAtMs,long nowMs) {
   return armedAtMs>0 && nowMs>armedAtMs && nowMs-armedAtMs<=3000;
  }
+ // Title/lobby focus label: focus reads by a text marker, never by
+ // background color alone. Idempotent both ways so focus churn and
+ // label rewrites cannot stack or strand the marker.
+ static String focusedLabel(String label,boolean focused) {
+  String base=label.startsWith("> ")?label.substring(2):label;
+  return focused?"> "+base:base;
+ }
  static String counterTitle(int panel,boolean paused) {
   return (panel==2?"Market cat":panel==3 || panel==4?"Conversation":"Ramen counter")+(paused?" | PAUSED":"");
  }
