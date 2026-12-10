@@ -78,6 +78,20 @@ inline bool equipIngredient(PlayerLoadout& l,int ingredient,int slot) {
  // One slot per ingredient: a duplicate spends a slot on no effect
  // (computeBuild dedupes). Re-equipping into its own slot is allowed.
  for(int s=0;s<8;s++) if(s!=slot && l.ingredients[static_cast<std::size_t>(s)]==ingredient) return false;
+ // The bowl's slots and capacity bind here too, not only in the builder
+ // toggle: a direct equip past either produced a loadout validLoadout
+ // rejects, so a save written from it would not load back. The slot
+ // being replaced does not count against itself.
+ const auto& bowl=kBowls[static_cast<std::size_t>(l.bowl>=0 && l.bowl<static_cast<int>(kBowls.size())?l.bowl:0)];
+ int count=0,cost=kIngredients[static_cast<std::size_t>(ingredient)].capacityCost;
+ for(int s=0;s<8;s++) {
+  if(s==slot) continue;
+  const int i=l.ingredients[static_cast<std::size_t>(s)];
+  if(i<0) continue;
+  if(i>=static_cast<int>(kIngredients.size())) return false;
+  ++count; cost+=kIngredients[static_cast<std::size_t>(i)].capacityCost;
+ }
+ if(count+1>bowl.slots || cost>bowl.capacity) return false;
  l.ingredients[static_cast<std::size_t>(slot)]=ingredient; return true;
 }
 inline bool equipTechnique(PlayerLoadout& l,int technique,int slot,const CharacterLevel& level) {
@@ -85,6 +99,14 @@ inline bool equipTechnique(PlayerLoadout& l,int technique,int slot,const Charact
  if(!(l.ownedTechniques&(1u<<static_cast<unsigned>(technique)))) return false;
  if(level.level<kTechniques[static_cast<std::size_t>(technique)].minLevel) return false;
  for(int s=0;s<5;s++) if(s!=slot && l.techniques[static_cast<std::size_t>(s)]==technique) return false;
+ // The level's technique slots bind here too: the slot index itself
+ // must be one the level has opened, and the equipped count after the
+ // equip must fit, or the record is one validLoadout rejects.
+ const int slots=techniqueSlotsForLevel(level.level);
+ if(slot>=slots) return false;
+ int count=0;
+ for(int s=0;s<5;s++) if(s!=slot && l.techniques[static_cast<std::size_t>(s)]>=0) ++count;
+ if(count+1>slots) return false;
  l.techniques[static_cast<std::size_t>(slot)]=technique; return true;
 }
 // Unequip ingredients that no longer fit the equipped bowl (slots or
@@ -98,6 +120,11 @@ inline bool equipTechnique(PlayerLoadout& l,int technique,int slot,const Charact
 inline int trimIngredientsToBowl(PlayerLoadout& l) {
  const auto& bowl=kBowls[static_cast<std::size_t>(l.bowl>=0 && l.bowl<static_cast<int>(kBowls.size())?l.bowl:0)];
  int dropped=0;
+ // An out-of-catalog index is not an ingredient; unequip it rather
+ // than reading its capacity cost past the catalog.
+ for(int s=0;s<8;s++) if(l.ingredients[static_cast<std::size_t>(s)]>=static_cast<int>(kIngredients.size())) {
+  l.ingredients[static_cast<std::size_t>(s)]=-1; ++dropped;
+ }
  auto count=[&] { int n=0; for(int i:l.ingredients) if(i>=0) ++n; return n; };
  auto cost=[&] { int c=0; for(int i:l.ingredients) if(i>=0) c+=kIngredients[static_cast<std::size_t>(i)].capacityCost; return c; };
  while(count()>bowl.slots || cost()>bowl.capacity) {
@@ -106,6 +133,27 @@ inline int trimIngredientsToBowl(PlayerLoadout& l) {
   }
  }
  return dropped;
+}
+// The ingredient ids computeBuild will actually see for this loadout:
+// in-catalog, deduped keep-first, first bowl->slots entries, then
+// dropped from the end until capacity fits. Display surfaces that
+// claim synergies must derive from this, not the raw slots, or they
+// claim combinations the fight trims away.
+inline std::vector<std::string> effectiveIngredientIds(const PlayerLoadout& l) {
+ const auto& bowl=kBowls[static_cast<std::size_t>(l.bowl>=0 && l.bowl<static_cast<int>(kBowls.size())?l.bowl:0)];
+ std::vector<int> kept;
+ for(int i:l.ingredients) {
+  if(i<0 || i>=static_cast<int>(kIngredients.size())) continue;
+  bool seen=false;
+  for(int k:kept) if(k==i) { seen=true; break; }
+  if(!seen) kept.push_back(i);
+ }
+ if(static_cast<int>(kept.size())>bowl.slots) kept.resize(static_cast<std::size_t>(bowl.slots));
+ auto cost=[&] { int c=0; for(int i:kept) c+=kIngredients[static_cast<std::size_t>(i)].capacityCost; return c; };
+ while(!kept.empty() && cost()>bowl.capacity) kept.pop_back();
+ std::vector<std::string> out;
+ for(int i:kept) out.emplace_back(kIngredients[static_cast<std::size_t>(i)].id);
+ return out;
 }
 // Self-consistency for a stored record: indices in range, equipped items
 // owned, equipped ingredient count within the bowl's slots, total capacity
@@ -181,6 +229,24 @@ inline bool loadLoadouts(const std::string& text,const std::array<CharacterLevel
  s>>std::ws; if(!s.eof()) return false;
  if(version==1) for(std::size_t p=4;p<12;p++) out[p]=startingLoadout();
  for(std::size_t p=0;p<12;p++) if(!validLoadout(levels[p],out[p])) return false;
+ // Canonicality, as RTMASTERY already requires: the text must be
+ // exactly what the writer produces for the parsed value (v1: the
+ // exact legacy rendering of its four records). Plus signs, leading
+ // zeros, and separator abuse parse fine and hash fine, but no writer
+ // produced them.
+ if(version==2) {
+  if(saveLoadouts(out)!=text) return false;
+ } else {
+  std::array<PlayerLoadout,12> first4=out;
+  const std::string rendered=saveLoadouts(first4);
+  const std::string renderedPayload=rendered.substr(rendered.find('\n')+1);
+  // The v1 payload is the first four records of the v2 rendering:
+  // 17 fields per record, each field space-terminated.
+  std::size_t cut=0;
+  for(int f=0;f<4*17;f++) { cut=renderedPayload.find(' ',cut); if(cut==std::string::npos) return false; ++cut; }
+  const std::string legacyPayload=renderedPayload.substr(0,cut);
+  if(text!="RTLOADOUT 1 "+std::to_string(mealHash(legacyPayload))+"\n"+legacyPayload) return false;
+ }
  destination=out; return true;
 }
 }
