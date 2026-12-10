@@ -356,7 +356,7 @@ struct ChunkDetail { int chunk{-1},count{}; WorldLod lod{WorldLod::Unloaded}; st
 // Hill, Golden rematch, Bancroft miniature), gate plates, and
 // facade rows outside the walk bounds are deliberately not colliders.
 struct PropCollider { AreaId area; float x; float z; float r; const char* name; };
-inline constexpr std::array<PropCollider,163> kPropColliders{{
+inline constexpr std::array<PropCollider,169> kPropColliders{{
  {AreaId::WorcesterCommon,0.f,0.f,1.25f,"Burnside Fountain basin"},
  {AreaId::WorcesterCommon,-6.8f,3.4f,0.5f,"Common tree planter"},
  {AreaId::WorcesterCommon,6.8f,3.4f,0.5f,"Common tree planter"},
@@ -437,6 +437,17 @@ inline constexpr std::array<PropCollider,163> kPropColliders{{
  {AreaId::ShrewsburyStreet,-3.6f,2.6f,0.35f,"patio table"},
  {AreaId::ShrewsburyStreet,3.6f,2.6f,0.35f,"patio table"},
  {AreaId::ElmPark,0.f,-2.5f,0.6f,"ramen kiosk"},
+ // Elm Park pond water (district visual depth 2): the twin pond
+ // marks were walkable surface; the footbridge exemption in the
+ // prop-collision audit states the player crosses on the bridge.
+ // Three circles per pond impose the water and leave the bridge
+ // lane (z=1.8, |x|<=1.5) clear.
+ {AreaId::ElmPark,3.2f,0.95f,0.8f,"east pond water"},
+ {AreaId::ElmPark,3.2f,2.65f,0.8f,"east pond water"},
+ {AreaId::ElmPark,4.4f,1.8f,0.8f,"east pond water"},
+ {AreaId::ElmPark,-3.2f,0.95f,0.8f,"west pond water"},
+ {AreaId::ElmPark,-3.2f,2.65f,0.8f,"west pond water"},
+ {AreaId::ElmPark,-4.4f,1.8f,0.8f,"west pond water"},
  // WooBox cabinets (wooboxes.h) and heritage plaque posts
  // (worcester_wave3_lore.h), drawn in native.cpp.
  {AreaId::Market,5.2f,5.2f,0.3f,"WooBox cabinet"},
