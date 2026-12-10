@@ -673,7 +673,7 @@ int main() {
   // Repeat Domain win with the gate already open: no re-announcement.
   HEAP_SESSION(s); exploreIn(s,AreaId::Market,1); grantSeals(s,14); grantGoldenDefeat(s);
   require(unlockDomain(s.domain),"domain unlocked for the repeat win");
-  s.domain.domainActivatedOnFinalGolden=true; s.domain.domainLastSpentDay=1;
+  s.domain.domainActivatedOnFinalGolden=true; s.domain.worldDay=2; s.domain.domainLastSpentDay=1; // spent on an earlier day: today's charge is fresh
   require(susanoGateOpen(s.bossProgress,s.domain),"the gate already stands open");
   require(s.startGoldenRematch(1),"the repeat rematch starts");
   resolveIntro(s,1);
