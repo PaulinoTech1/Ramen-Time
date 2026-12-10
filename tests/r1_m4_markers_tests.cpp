@@ -70,7 +70,7 @@ int main() {
  { HEAP_SESSION(s); exploreIn(s,AreaId::Market); setStage(s.quests,4,2); s.story.visits=5;
    require(storyLineCount(s)==1,"m4 story: second beat reached shows the line"); }
  { HEAP_SESSION(s); exploreIn(s,AreaId::Market); setStage(s.quests,4,2); s.story.visits=6;
-   require(storyLineOf(s)=="Story quest: The Topology of Rain. The mathematician predicts rain. Hear the model, check the log, and decide what to say.","m4 story: at the branch shows the same objective line"); }
+   require(storyLineOf(s)=="Story quest: The Topology of Rain. The mathematician predicts rain. Hear the model, check the log, and decide what to say. A choice is waiting.","m4 story: at the branch the objective names the waiting choice"); }
  { HEAP_SESSION(s); exploreIn(s,AreaId::Market); setStage(s.quests,4,3); s.quests.endings[4]=3; s.story.visits=6;
    require(storyLineCount(s)==0,"m4 story: completed quest shows no line"); }
  { HEAP_SESSION(s); exploreIn(s,AreaId::Market); setStage(s.quests,4,1); s.story.visits=6;
@@ -81,7 +81,7 @@ int main() {
    require(lacks(s.explorationGuideText(15),"Story quest:"),"m4 story: not exploring shows no line"); }
  { HEAP_SESSION(s); exploreIn(s,AreaId::Market); setStage(s.quests,4,2); setStage(s.quests,5,2); s.story.visits=9;
    require(storyLineCount(s)==1,"m4 story: two due quests still show one line");
-   require(storyLineOf(s)=="Story quest: The Topology of Rain. The mathematician predicts rain. Hear the model, check the log, and decide what to say.","m4 story: the first due quest in registry order wins");
+   require(storyLineOf(s)=="Story quest: The Topology of Rain. The mathematician predicts rain. Hear the model, check the log, and decide what to say. A choice is waiting.","m4 story: the first due quest in registry order wins");
    require(lacks(s.explorationGuideText(15),"The Last Noodle"),"m4 story: the second due quest is not named"); }
  { HEAP_SESSION(s); exploreIn(s,AreaId::Market); setStage(s.quests,1,2); s.story.visits=4;
    require(storyLineCount(s)==0,"m4 story: hand-built quests never qualify"); }
@@ -216,7 +216,7 @@ int main() {
  { HEAP_SESSION(s); setStage(s.quests,0,2);
    const QuestDerivationInputs in{s.quests,s.story,s.hospital,s.fortune,s.winter,s.world};
    const auto markers=questMapMarkers(in,&s.bossProgress);
-   require(mapText(s.world,s.bossProgress,AreaId::Count,nullptr,&markers)=="WORLD MAP (no fast travel; walk or scooter)\nSeals: 0/14. Defeat the seal holders to open the final Golden Chicken rematch.\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n> Worcester Public Ramen Market\n    [place] Solo Bowl: Kuru Kuru counter is where the two-bowl order repeats. Keep coming back and watch what changes.\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n","m4 map: one added marker line under the Market, everything else identical");
+   require(mapText(s.world,s.bossProgress,AreaId::Count,nullptr,&markers)=="WORLD MAP (no fast travel; walk or scooter)\nSeals: 0/14. Defeat the seal holders to open the final Golden Chicken rematch.\nLegend: > you are here. (destination) mark. [ACTIVE] pick.\nBosses: (seal) counts to 14; (optional) no seal; (rematch) final.\nLeft/right: pick visited destination. Map/Dodge: close.\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n> Worcester Public Ramen Market\n    [place] Solo Bowl: Kuru Kuru counter is where the two-bowl order repeats. Keep coming back and watch what changes.\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n","m4 map: one added marker line under the Market, everything else identical");
  }
  { DistrictWorld w; w.visited=0x3FFu; w.area=AreaId::Canal; BossProgress p;
    auto setBoss=[&](BossId id,bool discovered,bool defeated) { auto& r=p.bosses[static_cast<std::size_t>(id)]; r.discovered=discovered; if(defeated) { r.encountered=true; r.defeated=true; r.bestPhase=1; } };
@@ -230,7 +230,7 @@ int main() {
    std::string filtered;
    for(const auto& line:linesOf(with)) if(line.rfind("    [",0)!=0) { filtered+=line; filtered+="\n"; }
    require(filtered==without,"m4 map: markers are purely additive; boss lines and layout unchanged");
-   require(has(with,"The Kettle Warden (beaten)") && has(with,"The Census Hen (challenge)") && has(with,"The Golden Chicken (challenge)"),"m4 map: boss lines intact beside markers");
+   require(has(with,"The Kettle Warden (seal beaten)") && has(with,"The Census Hen (seal challenge)") && has(with,"The Golden Chicken (rematch challenge)"),"m4 map: boss lines intact beside markers");
    require(has(with,"[place] Solo Bowl:") && has(with,"[place] Two Bowls in Winter:") && has(with,"[person] The Topology of Rain:"),"m4 map: all three markers present");
    const std::string noMarkers=mapText(w,p,AreaId::Count,nullptr,nullptr);
    require(noMarkers==without,"m4 map: null marker list equals the old call");

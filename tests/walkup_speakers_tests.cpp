@@ -225,7 +225,9 @@ int main() {
   require(std::string(st.talk(0))==first,"the first talk returns the first line");
   require(std::string(st.talk(0))==walkupLine(0,1),"the second talk returns the second line");
   require(std::string(st.talk(0))==walkupLine(0,2),"the third talk returns the third line");
-  require(std::string(st.talk(0))==first,"the fourth talk cycles back to the first line");
+  // Named NPC depth (2026-12-09): the return talk after the full
+  // rotation cycles back to the first line and appends recognition.
+  require(std::string(st.talk(0))==std::string(first)+" "+walkupRecognitionLine(0),"the fourth talk cycles back with recognition");
   require(std::string(st.talk(1))==walkupLine(1,0),"another speaker starts at its own first line");
   require(validWalkupState(st),"rotation stays valid after talks");
   require(std::string(st.talk(-1)).empty() && std::string(st.talk(38)).empty(),"talking to a bad index returns silence");
@@ -355,7 +357,7 @@ int main() {
   releaseTick(s,1); press(s,0,1);
   require(s.ambientText==std::string("Ruth: ")+walkupLine(0,2),"the third press rotates to the third line");
   releaseTick(s,1); press(s,0,1);
-  require(s.ambientText==std::string("Ruth: ")+walkupLine(0,0),"the fourth press cycles back to the first line");
+  require(s.ambientText==std::string("Ruth: ")+walkupLine(0,0)+" "+walkupRecognitionLine(0),"the fourth press cycles back with recognition");
   s.world.walkers[0]={0.f,0.f}; // the statue: far from every speaker
   require(s.walkupBranchIndex(0)<0,"no speaker is near the statue");
   require(s.explorationGuideText(1).find("talk to Ruth.")==std::string::npos,"the Ruth prompt clears when the player leaves");

@@ -149,15 +149,15 @@ struct PracticeRoosterTutorial {
    case TutorialStep::MoveAndFace:
     return "PRACTICE ROOSTER (Step 1/5): Move with Left Stick and face the Practice Rooster.";
    case TutorialStep::CollectAndThrow:
-    return "PRACTICE ROOSTER (Step 2/5): Grab a glowing egg ({Collect}) and hit the Practice Rooster ({Throw})!";
+    return "PRACTICE ROOSTER (Step 2/5): Grab a glowing egg ({Collect}), aim with the right stick, and hit the Practice Rooster ({Throw})!";
    case TutorialStep::ReadTelegraph:
     return "PRACTICE ROOSTER (Step 3/5): Watch the broad wind-up — press Dodge ({Dodge}) while the Rooster rattles!";
    case TutorialStep::HelpOrRecover:
     return presenceCount > 1
-     ? "PRACTICE ROOSTER (Step 4/5): Stand close to cover a partner or hold Guard ({Guard}) to brace together!"
+     ? "PRACTICE ROOSTER (Step 4/5): Hold {Confirm} beside a downed partner to revive them, or hold Guard ({Guard}) to brace together!"
      : "PRACTICE ROOSTER (Step 4/5): Hold Guard ({Guard}) to brace and practice recovery!";
    case TutorialStep::WinAndContinue:
-    return "PRACTICE ROOSTER (Step 5/5): Land your throws on the Practice Rooster to finish the warm-up!";
+    return "PRACTICE ROOSTER (Step 5/5): Land your throws on the Practice Rooster to finish the warm-up! Hold {Charge} to charge an egg, release to throw it harder!";
    default:
     return "";
   }

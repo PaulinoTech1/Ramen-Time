@@ -127,6 +127,31 @@ public final class VoicePolicyChecks {
   check(!VoicePolicy.hasUnrenderedPartyToken("You look hungry. Make that two ajitama."),"rendered solo line passes");
   check(!VoicePolicy.hasUnrenderedPartyToken("Press {Confirm} now"),"button placeholder is not a party token");
   check(VoicePolicy.pauseSpeakable(HEADING+"\nRAMEN QA LAB (D-pad: move | Press X: run | Circle: back)\n   Replay determinism: Not run yet\n",5).equals(""),"QA Lab with no marker stays silent");
+  // Audio depth 3: a label is not a speaker. Settings rows, QA rows,
+  // and system banners must never be character-voiced or stripped of
+  // their label ("Reduced motion: OFF" spoke as a bare "OFF").
+  check(VoicePolicy.extractSpeaker("Reduced motion: OFF").equals(""),"a settings row is not a speaker");
+  check(VoicePolicy.extractSpeaker("Passive telemetry: ON").equals(""),"the telemetry row is not a speaker");
+  check(VoicePolicy.extractSpeaker("Cast Gameplay: System screen mirroring").equals(""),"the cast row is not a speaker");
+  check(VoicePolicy.extractSpeaker("RAMEN QA LAB: on-demand device checks").equals(""),"the QA Lab row is not a speaker");
+  check(VoicePolicy.extractSpeaker("20-Lesson Field Manual: replay full moves guide").equals(""),"a digit label is not a speaker");
+  check(VoicePolicy.extractSpeaker("Replay determinism: PASS").equals(""),"a QA result row is not a speaker");
+  check(VoicePolicy.extractSpeaker("KAEDAMA CYCLE: Heat 1!").equals(""),"a system banner is not a speaker");
+  check(VoicePolicy.extractSpeaker("LIMITLESS AJITAMA: eggs without limit.").equals(""),"a system banner keeps its heading");
+  check(VoicePolicy.extractSpeaker("Complete: 1/2").equals(""),"a journal summary is not a speaker");
+  check(VoicePolicy.extractSpeaker("Day 1, 08:00 | Rain").equals(""),"a clock line is not a speaker");
+  check(VoicePolicy.extractSpeaker("COUNTER COOK: Back again!").equals("COUNTER COOK"),"the counter cook still speaks");
+  check(VoicePolicy.extractSpeaker("Miss Ramen: Sit anywhere.").equals("Miss Ramen"),"a titled name still speaks");
+  // Narrator surfaces speak whole in the one reading voice.
+  check(VoicePolicy.characterSpeaker("Mara: hello",true,false).equals("Mara"),"dialogue character-voices when enabled");
+  check(VoicePolicy.characterSpeaker("Mara: hello",true,true).equals(""),"a narrator surface never character-voices");
+  check(VoicePolicy.characterSpeaker("Mara: hello",false,false).equals(""),"character voices off means narrator");
+  check(VoicePolicy.characterSpeaker("Reduced motion: OFF",true,true).equals(""),"a settings row speaks whole");
+  // Unrendered party templates neutralize in clean(), never raw.
+  check(VoicePolicy.clean("{YOU_CAP} look hungry.").equals("You look hungry."),"unrendered {YOU_CAP} speaks as You");
+  check(VoicePolicy.clean("Well played, {COOK}!").equals("Well played, cook!"),"unrendered {COOK} speaks as cook");
+  check(VoicePolicy.clean("{PARTY_CAP} return. {NAMES} are counted.").equals("The party return. everyone are counted."),"unrendered party tokens speak neutral words");
+  check(!VoicePolicy.clean("{YOU} and {YOUR} bowl, {PARTY}, {COUNT}").contains("{"),"no template syntax survives clean");
   // pauseSpeakable: malformed input never guesses.
   check(VoicePolicy.pauseSpeakable(null,0).equals(""),"null menu stays silent");
   check(VoicePolicy.pauseSpeakable("",0).equals(""),"empty menu stays silent");

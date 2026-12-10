@@ -195,7 +195,12 @@ int main() {
    s->step(in, 1u);
   }
   CHECK(s->regional.has_value() && !s->regional->defeated(), "companions never solo-kill a boss while human does nothing");
-  CHECK(s->companions.damageCapReached(), "companions hit their 35% damage cap");
+  // Depth-2 cap projection: in-flight eggs count against the cap, so
+  // the crew stops at or just under 35% instead of overshooting it.
+  CHECK(s->companions.companionDamageDealt <= s->companions.maxAllowedDamage(),
+        "companions never pass their 35% damage cap");
+  CHECK(s->companions.companionDamageDealt >= s->companions.maxAllowedDamage() - 20,
+        "companions still do their capped share");
   CHECK(s->regional->bossHealth() >= 220, "boss retains > 55% HP after companion cap");
  }
 
