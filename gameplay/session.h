@@ -423,7 +423,7 @@ struct Session {
  }
  std::string worcesterLedgerText() const {
   std::string out=formatWorcesterLedger(worcesterLedger(),kaedama)+"\n"+formatRamenPassport(districtShopsTastedMask);
-  if(activeShopBuff!=ShopBuffKind::None && activeShopBuffTicks>0) out+=" | Active Buff: "+std::string(shopBuffLabel(activeShopBuff));
+  if(activeShopBuff!=ShopBuffKind::None && activeShopBuffTicks>0) out+=" | Active Buff: "+std::string(shopBuffLabel(activeShopBuff))+" ("+shopBuffRemainingText(activeShopBuffTicks)+")";
   return out;
  }
  FifthBowlEpilogue epilogue{};
@@ -2643,7 +2643,7 @@ struct Session {
    if(const auto* shop=openShopAt(world.area,world.walkers[i].x,world.walkers[i].z,bossProgress)) {
     if(!head.empty()) head+="\n";
     head+=playerLabel(i)+": "+districtShopPrompt(*shop);
-    if(rematchId!=BossId::Count) head+=" | "+rematchSuffix(rematchId);
+    if(rematchId!=BossId::Count) head+="\n"+playerLabel(i)+": "+rematchSuffix(rematchId); // own line: shop prompt plus sparring suffix outgrew the 200-char guide line cap
    } else if(rematchId!=BossId::Count) {
     if(!head.empty()) head+="\n";
     head+=playerLabel(i)+": "+rematchSuffix(rematchId);
@@ -5645,6 +5645,16 @@ struct Session {
   // the video scan, the clock, the weather, and every branch below,
   // so it costs zero world time.
   if(suite.active) { stepBossSuite(in,presence); return; }
+  // District shop buff (economy depth 3): the 5-minute duration ticks on
+  // every session step, exploration and fights alike, and the kind syncs
+  // into both arenas so the combat buffs (dodge, charged throw, revive,
+  // guard) apply wherever the party fights. Expiry clears both together.
+  if(activeShopBuffTicks>0) {
+   --activeShopBuffTicks;
+   if(activeShopBuffTicks==0) activeShopBuff=ShopBuffKind::None;
+  }
+  arena.shopBuffKind=activeShopBuffTicks>0?static_cast<int>(activeShopBuff):0;
+  if(regional.has_value()) regional->arena().shopBuffKind=arena.shopBuffKind;
   // LIVING-WORCESTER-2 Phase 1: Practice Rooster warm-up tutorial boss
   // Companion isolation: NPC crew companions stand peacefully as spectators and NEVER
   // auto-move, auto-throw, or skip/advance tutorial steps on the player's behalf.
@@ -6064,10 +6074,6 @@ struct Session {
    // cycle the picks. Picks survive modal open/close because this
    // block runs only on free-exploration ticks and the stored
    // identities persist in the Session members.
-   if(activeShopBuffTicks>0) {
-    --activeShopBuffTicks;
-    if(activeShopBuffTicks==0) activeShopBuff=ShopBuffKind::None;
-   }
    if(streetPets.area!=world.area || streetPets.day!=clock.day) streetPets.rebuildForArea(world.area,clock.day);
    float petPx[12]{},petPz[12]{};
    for(unsigned pi=0;pi<12;pi++) { petPx[pi]=world.walkers[pi].x; petPz[pi]=world.walkers[pi].z; }
