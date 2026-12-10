@@ -421,7 +421,7 @@ int main() {
    const auto gate=s.explorationGoal();
    require(has(gate,"Exit to Portland Street, then take the west gate.") && lacks(gate,". ."),"SusanoGate from Technocopia names the exit + west hop");
    s.bossProgress.susanoDiscovered=true;
-   require(has(s.explorationGoal(),"Face the Susano Chicken.") && has(s.explorationGoal(),"Exit to Portland Street"),"discovered SusanoGate from Technocopia keeps the exit direction");
+   require(has(s.explorationGoal(),"face the Susano Chicken.") && has(s.explorationGoal(),"Exit to Portland Street"),"discovered SusanoGate from Technocopia keeps the exit direction");
   };
   checkPhase(AreaId::TechnocopiaLobby);
   checkPhase(AreaId::TechnocopiaResearch);
