@@ -115,7 +115,7 @@ struct FestivalModal {
    if(contextRaining) out+=" Rain drums on the stall awning; the bowls steam underneath it.";
    else if(contextHour>=22 || contextHour<6) out+=" The row of bowls is lit by lanterns at this hour.";
    out+="\n";
-   if(lastTasted.empty()) out+="You have tasted them all. Nothing new today.";
+   if(lastTasted.empty()) out+="You have tasted them all. The stall has nothing new to teach.";
    else out+="You taste the "+(lastTastedNames.empty()?lastTastedName:lastTastedNames)+". It is yours now, on every loadout.";
    out+="\nCross/R1: back to the festival. Circle: leave.";
    return out;
