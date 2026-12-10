@@ -98,12 +98,13 @@ int main() {
    HEAP_SESSION(s); exploreIn(s,static_cast<AreaId>(a),15);
    s.ambientText.clear(); s.ambientTextTicks=0;
    s.showArrivalBanner(1u);
-   require(s.ambientTextTicks==240,"the arrival banner runs 240 ticks");
+   require(s.ambientTextTicks==420,"first-visit arrival banner runs 420 ticks for sign and landmark");
+   require(s.ambientText.find("Sign: ")!=std::string::npos,"first visit reads the street sign");
    const auto ls=linesOf(s.ambientText);
    // Name, objective, atmosphere (district identity pass B), plus the
    // district micro-event line ("[Burnside Fountain Bell] ...") before
    // the atmosphere line when the area has one today.
-   require((ls.size()==3 || ls.size()==4) && ls.back().size()>2 && ls.back()[0]=='[' && ls.back().find("] ")!=std::string::npos,"the arrival banner ends with the bracketed atmosphere line, micro-event optional before it");
+   require((ls.size()==5 || ls.size()==6) && ls[ls.size()-3][0]=='[' && ls.back().rfind("Landmark: ",0)==0,"the arrival banner carries atmosphere, sign, then landmark on first visit");
    require(ls[0]==std::string("Now entering ")+areaShortName(static_cast<AreaId>(a))+".","the banner names the area first");
    require(!ls[1].empty(),"the banner carries an objective or arrival line");
   }
@@ -432,8 +433,8 @@ int main() {
    measureBounds(bowlBuilderText(b,levels,loadouts,presence,&mastery),ml,mc,mll);
    measureBounds(bowlBuilderText(b,levels,loadouts,presence,nullptr),ml,mc,mll);
   }
-  require(ml<=65,"the bowl builder stays within 65 lines (measured 61)");
-  require(mc<=7300,"the bowl builder stays within 7300 chars (measured 6703)");
+  require(ml<=65,"the bowl builder stays within 65 lines (measured 62)");
+  require(mc<=8100,"the bowl builder stays within 8100 chars (measured 7687; build depth 2 added charge/stun/synergy percents and floor honesty, mastery bonus text rides the technique line)");
   require(mll<=190,"no builder line exceeds 190 chars (measured 163)");
   ml=0; mc=0; mll=0;
   for(int lv:{1,50,99}) for(int known:{0,1}) for(int owned:{0,1}) {

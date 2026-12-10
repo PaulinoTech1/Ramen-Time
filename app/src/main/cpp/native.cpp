@@ -1353,11 +1353,10 @@ void drawMap() { // the world map schematic (M12 + FULL-RUN-1 12-area layout): 1
   box(x,block.y,z,block.halfX,block.halfY,block.halfZ,visited?.2f:.08f,visited?.68f:.1f,visited?.95f:.12f); // visited areas are blue and taller, unvisited dark and short; half-width 0.68 leaves crisp 0.24 gaps (no overlap)
   if(dest && visited) { const auto frame=ramen::mapDestinationMarker(); box(x+frame.dx,frame.y,z+frame.dz,frame.halfX,frame.halfY,frame.halfZ,1,.8f,.2f); } // H-F6: the destination is a gold frame around the block base, visited areas only (the text map withholds an unvisited destination's name)
   if(current) { const auto player=ramen::mapPlayerMarker(); box(x+player.dx,player.y,z+player.dz,player.halfX,player.halfY,player.halfZ,1,1,1); } // the player is a white cube above the current area, clear of the destination frame
-  int discoveredBosses=0;
-  for(int bidx=0;bidx<ramen::kBossCount;bidx++) { const auto bid=static_cast<ramen::BossId>(bidx); if(ramen::bossMapArea(bid)!=id) continue; if(progress.bosses[static_cast<std::size_t>(bidx)].discovered) discoveredBosses++; }
+  const int discoveredBosses=ramen::mapSchematicBossCount(id,progress,world.visited); // visited districts only: no boss count leaks onto a ??? block
   int bossSlot=0;
-  for(int bidx=0;bidx<ramen::kBossCount;bidx++) { const auto bid=static_cast<ramen::BossId>(bidx); if(ramen::bossMapArea(bid)!=id) continue; const auto& rec=progress.bosses[static_cast<std::size_t>(bidx)]; if(!rec.discovered) continue; const auto marker=ramen::mapBossMarker(bossSlot++,discoveredBosses,rec.defeated,current); box(x+marker.dx,marker.y,z+marker.dz,marker.halfX,marker.halfY,marker.halfZ,rec.defeated?.3f:.9f,rec.defeated?.9f:.17f,.3f); } // a discovered boss is a front-edge marker: tall spike while it challenges, flat slab once beaten (shape, never red versus green alone); slots count discovered bosses only, so no gap leaks an undiscovered one
-  if(session.historicalMap.discoveredInArea(id)>0) { const auto marker=ramen::mapHistoricalMarker(current); box(x+marker.dx,marker.y,z+marker.dz,marker.halfX,marker.halfY,marker.halfZ,1,.75f,.2f); } // a discovered historical site is an amber post at the back-left corner (M15)
+  for(int bidx=0;bidx<ramen::kBossCount;bidx++) { const auto bid=static_cast<ramen::BossId>(bidx); if(ramen::bossMapArea(bid)!=id) continue; const auto& rec=progress.bosses[static_cast<std::size_t>(bidx)]; if(!rec.discovered || !visited) continue; const auto marker=ramen::mapBossMarker(bossSlot++,discoveredBosses,rec.defeated,current); box(x+marker.dx,marker.y,z+marker.dz,marker.halfX,marker.halfY,marker.halfZ,rec.defeated?.3f:.9f,rec.defeated?.9f:.17f,.3f); } // a discovered boss is a front-edge marker: tall spike while it challenges, flat slab once beaten (shape, never red versus green alone); slots count discovered bosses only, so no gap leaks an undiscovered one
+  if(visited && session.historicalMap.discoveredInArea(id)>0) { const auto marker=ramen::mapHistoricalMarker(current); box(x+marker.dx,marker.y,z+marker.dz,marker.halfX,marker.halfY,marker.halfZ,1,.75f,.2f); } // a discovered historical site is an amber post at the back-left corner (M15)
  }
 }
 void drawWayfindingArrow(unsigned presence) {
@@ -3541,14 +3540,16 @@ extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameAct
    else if(session.customer.open) text=ramen::customerText(session.customer);
    else if(session.festival.open()) text=session.festival.text();
    else {
+    session.syncKaedamaOffer();
     text=ramen::restaurantText(meal,masked,session.progress.openingVictory,ramen::sealCount(session.bossProgress),session.bossProgress.susanoDefeated);
     if(session.completeGameMode) {
      int leadCur=0;
      for(unsigned pi=0;pi<12;pi++) if((masked&(1u<<pi))!=0) { leadCur=meal.diners[pi].cursor; break; }
      text+="\n"+ramen::counterTabHeaderLine(leadCur);
      text+="\n"+ramen::formatRamenPassport(session.districtShopsTastedMask);
+     text+="\n"+session.dailyChalkboardText();
      if(session.activeShopBuff!=ramen::ShopBuffKind::None && session.activeShopBuffTicks>0) {
-      text+="  ·  Active Buff: "+std::string(ramen::shopBuffLabel(session.activeShopBuff));
+      text+="  ·  Active Buff: "+std::string(ramen::shopBuffLabel(session.activeShopBuff))+" ("+ramen::shopBuffRemainingText(session.activeShopBuffTicks)+")";
      }
      const std::string ctip=session.contextualTips.takeCounterTip();
      if(!ctip.empty()) text+="\n"+ctip;
@@ -3646,8 +3647,14 @@ extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameAc
  std::lock_guard<std::mutex> lock(arenaMutex); return ramen::loadCat(text,session.cat);
 }
 // Phase 12 independent weather record; no migration/reset of prior records or Domain unlock.
+// Weather depth pass 2: the full line (phase, forecast, intensity,
+// wetness, cosmetic statement) is returned unconditionally. The old
+// outdoors() gate made the counter line always blank (the counter is
+// open exactly when outdoors() is false) and left pause indoors with
+// an empty line, so the detail was displayed nowhere. Interior dry
+// rendering is unchanged; this is menu text for planning the exit.
 extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_weatherText(JNIEnv* env,jobject) {
- std::string text; { std::lock_guard<std::mutex> lock(arenaMutex); text=session.outdoors()?ramen::weatherText(session.weather):""; }
+ std::string text; { std::lock_guard<std::mutex> lock(arenaMutex); text=ramen::weatherText(session.weather); }
  return cachedJString(env,weatherTextCache,text);
 }
 extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_beginWeatherRestore(JNIEnv*,jobject) {

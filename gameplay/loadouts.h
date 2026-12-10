@@ -75,13 +75,37 @@ inline bool equipBowl(PlayerLoadout& l,int bowl) {
 inline bool equipIngredient(PlayerLoadout& l,int ingredient,int slot) {
  if(ingredient<0 || ingredient>=static_cast<int>(kIngredients.size()) || slot<0 || slot>=8) return false;
  if(!(l.ownedIngredients&(1u<<static_cast<unsigned>(ingredient)))) return false;
+ // One slot per ingredient: a duplicate spends a slot on no effect
+ // (computeBuild dedupes). Re-equipping into its own slot is allowed.
+ for(int s=0;s<8;s++) if(s!=slot && l.ingredients[static_cast<std::size_t>(s)]==ingredient) return false;
  l.ingredients[static_cast<std::size_t>(slot)]=ingredient; return true;
 }
 inline bool equipTechnique(PlayerLoadout& l,int technique,int slot,const CharacterLevel& level) {
  if(technique<0 || technique>=static_cast<int>(kTechniques.size()) || slot<0 || slot>=5) return false;
  if(!(l.ownedTechniques&(1u<<static_cast<unsigned>(technique)))) return false;
  if(level.level<kTechniques[static_cast<std::size_t>(technique)].minLevel) return false;
+ for(int s=0;s<5;s++) if(s!=slot && l.techniques[static_cast<std::size_t>(s)]==technique) return false;
  l.techniques[static_cast<std::size_t>(slot)]=technique; return true;
+}
+// Unequip ingredients that no longer fit the equipped bowl (slots or
+// capacity), keeping the earliest slots first: the same keep-first
+// order computeBuild's trim used, so builder state and combat state
+// agree instead of the fight silently dropping combinations the
+// builder still claimed. Returns how many were unequipped. Called by
+// the Bowl Builder on a bowl change; without it a downgrade produced
+// a loadout validLoadout rejects, so a save the game wrote would not
+// load back.
+inline int trimIngredientsToBowl(PlayerLoadout& l) {
+ const auto& bowl=kBowls[static_cast<std::size_t>(l.bowl>=0 && l.bowl<static_cast<int>(kBowls.size())?l.bowl:0)];
+ int dropped=0;
+ auto count=[&] { int n=0; for(int i:l.ingredients) if(i>=0) ++n; return n; };
+ auto cost=[&] { int c=0; for(int i:l.ingredients) if(i>=0) c+=kIngredients[static_cast<std::size_t>(i)].capacityCost; return c; };
+ while(count()>bowl.slots || cost()>bowl.capacity) {
+  for(int s=7;s>=0;s--) if(l.ingredients[static_cast<std::size_t>(s)]>=0) {
+   l.ingredients[static_cast<std::size_t>(s)]=-1; ++dropped; break;
+  }
+ }
+ return dropped;
 }
 // Self-consistency for a stored record: indices in range, equipped items
 // owned, equipped ingredient count within the bowl's slots, total capacity
@@ -98,6 +122,11 @@ inline bool validLoadout(const CharacterLevel& level,const PlayerLoadout& l) {
   if(!(l.ownedIngredients&(1u<<static_cast<unsigned>(i)))) return false;
   ++ingCount; ingCost+=kIngredients[static_cast<std::size_t>(i)].capacityCost;
  }
+ // Duplicates spend a slot on no effect (computeBuild dedupes); a
+ // stored record carrying one was not written by the builder.
+ for(int a=0;a<8;a++) for(int b=a+1;b<8;b++)
+  if(l.ingredients[static_cast<std::size_t>(a)]>=0 &&
+     l.ingredients[static_cast<std::size_t>(a)]==l.ingredients[static_cast<std::size_t>(b)]) return false;
  const auto& bowl=kBowls[static_cast<std::size_t>(l.bowl)];
  if(ingCount>bowl.slots || ingCost>bowl.capacity) return false;
  int techCount=0;
@@ -108,6 +137,9 @@ inline bool validLoadout(const CharacterLevel& level,const PlayerLoadout& l) {
   if(level.level<kTechniques[static_cast<std::size_t>(t)].minLevel) return false;
   ++techCount;
  }
+ for(int a=0;a<5;a++) for(int b=a+1;b<5;b++)
+  if(l.techniques[static_cast<std::size_t>(a)]>=0 &&
+     l.techniques[static_cast<std::size_t>(a)]==l.techniques[static_cast<std::size_t>(b)]) return false;
  if(techCount>techniqueSlotsForLevel(level.level)) return false;
  return true;
 }

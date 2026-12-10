@@ -48,10 +48,22 @@ final class GlassTextStylePolicy {
  static final int ROW_HIGH_CONTRAST_ARGB=0xFF161A22;
  static final int SELECTION_HIGH_CONTRAST_ARGB=0xFF1D2A3A;
  static final int BUTTON_HIGH_CONTRAST_ARGB=0xFF14181F;
+ /** High-contrast QTE cue (accessibility depth 4): the amber cue opaque,
+  * so the timed prompt keeps its attention colour without the scene
+  * bleeding through it. Dark cue text clears 7:1 on it. */
+ static final int QTE_HIGH_CONTRAST_ARGB=0xFFFFD25F;
+ /** High-contrast focus/locked button fills (accessibility depth 4):
+  * opaque variants; focus and locked also read by marker text and the
+  * Locked summary, never by fill alone. */
+ static final int BUTTON_FOCUS_HIGH_CONTRAST_ARGB=0xFF4A3D12;
+ static final int BUTTON_LOCKED_HIGH_CONTRAST_ARGB=0xFF101216;
  static int panelArgb(boolean highContrast) { return highContrast?PANEL_HIGH_CONTRAST_ARGB:PANEL_ARGB; }
  static int rowArgb(boolean highContrast) { return highContrast?ROW_HIGH_CONTRAST_ARGB:ROW_ARGB; }
  static int selectionArgb(boolean highContrast) { return highContrast?SELECTION_HIGH_CONTRAST_ARGB:SELECTION_ARGB; }
  static int buttonArgb(boolean highContrast) { return highContrast?BUTTON_HIGH_CONTRAST_ARGB:BUTTON_ARGB; }
+ static int qteArgb(boolean highContrast) { return highContrast?QTE_HIGH_CONTRAST_ARGB:QTE_ARGB; }
+ static int buttonFocusArgb(boolean highContrast) { return highContrast?BUTTON_FOCUS_HIGH_CONTRAST_ARGB:BUTTON_FOCUS_ARGB; }
+ static int buttonLockedArgb(boolean highContrast) { return highContrast?BUTTON_LOCKED_HIGH_CONTRAST_ARGB:BUTTON_LOCKED_ARGB; }
  static final int PANEL_CORNER_DP=16;
  static final int PANEL_STROKE_DP=1;
  static final int PANEL_ELEVATION_DP=4;
