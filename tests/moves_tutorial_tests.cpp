@@ -167,8 +167,8 @@ int main() {
  }
  // --- The prompt names the button that works ---
  {
-  require(contains(tutorialOfferLine(),"Press {Dodge} for moves practice"),"the offer names the Dodge button for entry");
-  require(contains(tutorialOfferLine(),"{Confirm} to start lunch"),"the offer names Confirm for declining");
+  require(contains(tutorialOfferLine(),"Press {Dodge} (Circle) for moves practice"),"the offer names the Dodge button for entry");
+  require(contains(tutorialOfferLine(),"{Confirm} (X) to start lunch"),"the offer names Confirm for declining");
  }
  // --- The full lesson walkthrough, solo, through real Session transitions ---
  {
