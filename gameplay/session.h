@@ -2336,6 +2336,7 @@ struct Session {
   std::string out;
   bool talkPromptEmitted=false;
   std::array<std::string,kSouthbridgeNpcCount+kNpcCount> awayLines;
+  std::array<bool,kSouthbridgeNpcCount+kNpcCount> awayEmitted{};
   for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) {
    if(talkPromptSuppressedBySelection(i)) continue;
    if(chatWinsForPlayer(i)) continue;
@@ -2375,7 +2376,11 @@ struct Session {
      const float dx=world.walkers[i].x-def.x,dz=world.walkers[i].z-def.z,d=dx*dx+dz*dz;
      if(d<=bestD) { bestD=d; awayId=kSouthbridgeNpcCount+k; awayName=def.name; awayStart=def.startHour; awayEnd=def.endHour; }
     }
-    if(awayId>=0) {
+    if(awayId>=0 && !awayEmitted[static_cast<std::size_t>(awayId)]) {
+     // Depth pass 4: the away line is a fact about the spot, not an
+     // action for each player standing there; print it once for the
+     // party instead of once per walker in the radius.
+     awayEmitted[static_cast<std::size_t>(awayId)]=true;
      auto& away=awayLines[static_cast<std::size_t>(awayId)];
      if(away.empty()) away=scheduleAwayText(awayName,awayStart,awayEnd,clock.hour());
      if(!away.empty()) {
@@ -7318,7 +7323,7 @@ struct Session {
      // Named NPC depth: the familiarity-5 recognition talk is
      // authored and one-shot, so the TPU line never replaces it
      // (same guard as the walk-up liberation line).
-     const bool recognitionTalk=npcs.npcs[static_cast<std::size_t>(near)].rel.familiarity==4;
+     const bool recognitionTalk=npcs.recognitionDue(near);
      const std::string baseLine=npcs.talk(near);
      const char* tpuLine=recognitionTalk?nullptr:npcTpu.consumeDialogueLine(npcBrainSlotForRoster(near),areaLiberatedForBrain(world.area),npcTpu.lastPollMs,static_cast<int>(partyView(presence).total()));
      ambientText=withAjitamaLore(withNpcConditionCoda(displayName+": "+(tpuLine!=nullptr?std::string(tpuLine):baseLine),NpcCodaKind::Roster,static_cast<int>(near),npcCondition()),AjitamaSpeakerKind::Roster,static_cast<int>(near)); ambientTextTicks=ajitamaLoreDwellTicks(ambientText);
@@ -7435,9 +7440,13 @@ struct Session {
       const bool liberated=(world.area==AreaId::ShrewsburyStreet && bossProgress.bosses[static_cast<std::size_t>(BossId::BrothBroker)].defeated) ||
                            (world.area==AreaId::ElmPark && bossProgress.bosses[static_cast<std::size_t>(BossId::BlizzardBroody)].defeated);
       const bool firstLib=liberated && !wave2Residents.liberatedTold[static_cast<std::size_t>(w2)];
+      const bool settledTalk=bossProgress.susanoDefeated && !wave2Residents.settledTold[static_cast<std::size_t>(w2)];
       std::string residentLine=wave2Residents.talk(w2,liberated,bossProgress.susanoDefeated);
       if(!firstLib) residentLine=withNpcConditionCoda(residentLine,NpcCodaKind::Wave2,w2,npcCondition());
-      ambientText=withAjitamaLore(residentLine,AjitamaSpeakerKind::Wave2,w2);
+      // Depth pass 4: the settled line IS the lore settled coda for
+      // the four lore residents; appending lore on that talk printed
+      // the same coda twice under the full war line.
+      ambientText=settledTalk?residentLine:withAjitamaLore(residentLine,AjitamaSpeakerKind::Wave2,w2);
       ambientTextTicks=bannerDwellTicks(ambientText,260);
       world.requireRelease(); return;
      }
