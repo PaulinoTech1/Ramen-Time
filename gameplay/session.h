@@ -6085,17 +6085,22 @@ struct Session {
   if(broth<0 || broth>=static_cast<int>(kIngredients.size())) return;
   const std::string id=kIngredients[static_cast<std::size_t>(broth)].id;
   const int bit=cookingBrothBit(id);
+  // Nobody present, or a completion that is not a broth foundation:
+  // consume nothing. A presence-0 grant would burn the one-time
+  // first-bowl milestone on an empty party.
+  if(bit<0 || (presence&4095u)==0u) { cooking.completedBroth=-1; cooking.completedTare=-1; cooking.completedWasHouseLesson=false; return; }
+  cooking.firstCookedMask&=63; // repair corrupt bits before the milestone test
   bool firstForBroth=false;
-  if(bit>=0 && (cooking.firstCookedMask&(1<<bit))==0) { cooking.firstCookedMask|=(1<<bit); firstForBroth=true; }
+  if((cooking.firstCookedMask&(1<<bit))==0) { cooking.firstCookedMask|=(1<<bit); firstForBroth=true; }
   if(!cooking.firstBowlDone) cooking.firstBowlDone=true;
-  if(cooking.completedWasHouseLesson) for(auto& l:loadouts) grantIngredient(l,"chintan_broth");
-  cooking.bowlsCooked=std::min(100000,cooking.bowlsCooked+1);
-  cooking.bestScore=std::max(cooking.bestScore,cooking.evaluation.overall);
+  if(cooking.completedWasHouseLesson && broth==22) for(auto& l:loadouts) grantIngredient(l,"chintan_broth");
+  cooking.bowlsCooked=std::min(100000,std::clamp(cooking.bowlsCooked,0,100000)+1);
+  cooking.bestScore=std::max(std::clamp(cooking.bestScore,-1,100),std::clamp(cooking.evaluation.overall,0,100));
   progress.changed(); // Repeat bowls still change durable cooking statistics.
   // Grants announced on the Done screen the player is already reading,
   // not only as ambient text ticking down behind the modal.
   std::string note;
-  if(cooking.completedWasHouseLesson) note="Chintan Broth learned: granted to every loadout.";
+  if(cooking.completedWasHouseLesson && broth==22) note="Chintan Broth learned: granted to every loadout.";
   std::string cookMsg;
   if(firstForBroth) {
    int xp=kCookingFirstBowlXp;
