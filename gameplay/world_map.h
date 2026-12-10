@@ -20,6 +20,10 @@ namespace ramen {
 // map and owns it; only the owner's Map press (or Dodge) closes it.
 // Other players' Map presses are ignored while it is open.
 struct MapState { bool open{}; int owner{-1}; AreaId destination{AreaId::Count}; };
+// Map depth 5: a corrupt AreaId (past Count or negative) fails closed
+// on every map derivation instead of indexing kAreas or shifting the
+// visited mask. Count itself is the no-area sentinel, also invalid here.
+inline bool mapAreaValid(AreaId id) { const int a=static_cast<int>(id); return a>=0 && a<kWorldAreas; }
 // The map order: the outdoor chain west to east, then the Technocopia
 // interiors. One home for the text map rows and destination cycling,
 // so cycling steps through districts in the order the map shows them
@@ -77,7 +81,7 @@ inline void forceCloseMap(MapState& m) { m.open=false; m.owner=-1; }
 // literal camera gate pitch.
 inline constexpr float kMapEdgeOutdoor=13.f, kMapEdgeInterior=2.f;
 inline bool mapEdge(AreaId a,AreaId b,float& distance) {
- if(a==b) return false;
+ if(!mapAreaValid(a) || !mapAreaValid(b) || a==b) return false;
  const auto& def=kAreas[static_cast<std::size_t>(a)];
  if(def.west==b || def.east==b) { distance=kMapEdgeOutdoor; return true; }
  if(def.south==b || def.north==b) { distance=kMapEdgeOutdoor; return true; }
@@ -94,8 +98,7 @@ inline const char* gateSideWord(int side) { return side==-1?"west":side==1?"east
 // from kAreas, the same table travel() reads, so a hop's side and the
 // gate the party would walk through are the same side.
 inline int mapHopSide(AreaId from,AreaId to) {
- if(static_cast<int>(from)<0 || static_cast<int>(from)>=kWorldAreas ||
-    static_cast<int>(to)<0 || static_cast<int>(to)>=kWorldAreas) return 0;
+ if(!mapAreaValid(from) || !mapAreaValid(to)) return 0;
  const auto& def=kAreas[static_cast<std::size_t>(from)];
  if(to==def.west) return -1;
  if(to==def.east) return 1;
@@ -113,9 +116,7 @@ inline int mapHopSide(AreaId from,AreaId to) {
 // kAreas names are string literals, so the view stays valid forever
 // and composing a line from it allocates only the result.
 inline std::string_view areaShortNameView(AreaId area) {
- // Guidance depth 5: a corrupt area id has no name; indexing the
- // table with it read out of bounds in the map text.
- if(static_cast<int>(area)<0 || static_cast<int>(area)>=kWorldAreas) return "";
+ if(!mapAreaValid(area)) return "";
  const std::string_view name=kAreas[static_cast<std::size_t>(area)].name;
  const auto cut=name.find(" - ");
  return cut==std::string_view::npos?name:name.substr(0,cut);
@@ -129,10 +130,7 @@ inline std::string areaShortName(AreaId area) {
 struct MapRoute { std::vector<AreaId> path{}; float distance{}; float walkSeconds{}; float scooterSeconds{}; };
 inline MapRoute mapRoute(AreaId from,AreaId to,unsigned knownAreas=(1u<<static_cast<unsigned>(AreaId::Count))-1u) {
  MapRoute route;
- // Guidance depth 5: corrupt endpoints route nowhere; the BFS
- // indexed its prev/dist arrays with them.
- if(static_cast<int>(from)<0 || static_cast<int>(from)>=kWorldAreas ||
-    static_cast<int>(to)<0 || static_cast<int>(to)>=kWorldAreas) return route;
+ if(!mapAreaValid(from) || !mapAreaValid(to)) return route;
  if(from==to) { route.path.push_back(from); return route; }
  std::array<int,kWorldAreas> prev{}; prev.fill(-1);
  std::array<float,kWorldAreas> dist{}; dist.fill(0);
@@ -171,7 +169,7 @@ inline MapRoute mapRoute(AreaId from,AreaId to,unsigned knownAreas=(1u<<static_c
 // Guard behavior is NOT here: F3 (guard-aware routing) lives in the
 // areas batch and composes with whatever this returns.
 inline std::string firstHopGateText(AreaId from,AreaId target) {
- if(target==AreaId::Count || target==from) return "";
+ if(!mapAreaValid(from) || !mapAreaValid(target) || target==from) return "";
  const auto route=mapRoute(from,target);
  if(route.path.size()<2) return "";
  const auto next=route.path[1];
@@ -393,9 +391,7 @@ inline ObjectiveRoute objectiveRoute(AreaId from,AreaId to,const BossProgress& p
  ObjectiveRoute route;
  auto search=[&](bool allowGuarded)->bool {
   route=ObjectiveRoute{};
-  // Guidance depth 5: corrupt endpoints route nowhere (see mapRoute).
-  if(static_cast<int>(from)<0 || static_cast<int>(from)>=kWorldAreas ||
-     static_cast<int>(to)<0 || static_cast<int>(to)>=kWorldAreas) return false;
+  if(!mapAreaValid(from) || !mapAreaValid(to)) return false;
   if(from==to) { route.path.push_back(from); return true; }
   std::array<int,kWorldAreas> prev{}; prev.fill(-1);
   std::array<float,kWorldAreas> dist{}; dist.fill(0);
@@ -484,7 +480,9 @@ inline MapMarkerBox mapDestinationMarker() { return {0.f,0.06f,0.f,0.86f,0.06f,0
 // bosses share a district (Worcester Common), and four slots fit.
 inline MapMarkerBox mapBossMarker(int slot,int count,bool defeated,bool current) {
  const float top=current?0.95f:0.70f;
- const float dx=(static_cast<float>(slot)-static_cast<float>(count-1)/2.f)*0.34f;
+ const int slots=std::clamp(count,1,4); // at most four bosses share a district; corrupt counts stay on the block
+ const int at=std::clamp(slot,0,slots-1);
+ const float dx=(static_cast<float>(at)-static_cast<float>(slots-1)/2.f)*0.34f;
  if(defeated) return {dx,top+0.08f,0.52f,0.15f,0.08f,0.15f};
  return {dx,top+0.34f,0.52f,0.13f,0.34f,0.13f};
 }
@@ -494,7 +492,7 @@ inline MapMarkerBox mapBossMarker(int slot,int count,bool defeated,bool current)
 // text map's rule, so the schematic never leaks a boss count onto a
 // ??? block.
 inline int mapSchematicBossCount(AreaId id,const BossProgress& progress,unsigned visited) {
- if((visited&(1u<<static_cast<unsigned>(id)))==0) return 0;
+ if(!mapAreaValid(id) || (visited&(1u<<static_cast<unsigned>(id)))==0) return 0;
  int n=0;
  for(int b=0;b<kBossCount;b++) if(bossMapArea(static_cast<BossId>(b))==id && progress.bosses[static_cast<std::size_t>(b)].discovered) n++;
  return n;
@@ -612,9 +610,9 @@ inline std::string mapText(const DistrictWorld& world,const BossProgress& progre
  // (or the objective default resolving here) otherwise changed
  // nothing in the text. The current district is visited by
  // definition, so naming it leaks nothing.
- if(destination!=AreaId::Count && destination==world.area)
+ if(mapAreaValid(destination) && destination==world.area)
   { out+="Destination: "; out+=areaShortNameView(destination); out+=" (you are here).\n"; }
- if(destination!=AreaId::Count && destination!=world.area) {
+ if(mapAreaValid(destination) && mapAreaValid(world.area) && destination!=world.area) {
   const auto route=objectiveRoute(world.area,destination,progress,world.visited);
   if(!route.path.empty()) {
    out+="Route to "; out+=areaShortNameView(destination); out+=": ";

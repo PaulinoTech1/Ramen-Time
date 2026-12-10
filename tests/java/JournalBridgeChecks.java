@@ -131,7 +131,7 @@ public final class JournalBridgeChecks {
   check(parsed.get(2).lifecycle==2 && parsed.get(2).area==1 && parsed.get(2).visited==0,"parse: fields land in the right slots");
   List<JournalBridgePolicy.Target> noArea=JournalBridgePolicy.parseTargets("5,2,-1,0\n");
   check(noArea.size()==1 && noArea.get(0).quest==5 && noArea.get(0).lifecycle==2 && noArea.get(0).area==-1 && noArea.get(0).visited==0,"parse: area -1 parses with visited 0");
-  List<JournalBridgePolicy.Target> dirty=JournalBridgePolicy.parseTargets("0,1,0,1\nbogus\n1,2,0\n24,2,0,1\n-2,2,0,1\n4,0,0,1\n5,4,0,1\n6,2,-2,1\n7,2,10,1\n8,2,0,2\n9,2,0,1,extra\n10,2,0,1\n");
+  List<JournalBridgePolicy.Target> dirty=JournalBridgePolicy.parseTargets("0,1,0,1\nbogus\n1,2,0\n24,2,0,1\n-2,2,0,1\n4,0,0,1\n5,4,0,1\n6,2,-2,1\n7,2,12,1\n8,2,0,2\n9,2,0,1,extra\n10,2,0,1\n");
   check(dirty.size()==2 && dirty.get(0).quest==0 && dirty.get(1).quest==10,"parse: every malformed or out-of-range line is skipped, valid lines survive");
   // F1: the Recovery campaign line (quest -1) parses, rests under the
   // cursor, and is never pickable.
@@ -139,6 +139,9 @@ public final class JournalBridgeChecks {
   check(campaign.size()==2 && campaign.get(0).quest==-1 && campaign.get(0).lifecycle==2,"parse: the campaign line parses");
   check(!JournalBridgePolicy.cursorPickable(campaign,0) && JournalBridgePolicy.cursorPickable(campaign,1),"F1: the campaign entry is cursor-visible but never pickable");
   check(JournalBridgePolicy.cursorQuest(campaign,0)==-1,"F1: the campaign entry names no quest");
+  // Journal depth 5: Wave 2 areas 10 and 11 parse; area 12 does not.
+  List<JournalBridgePolicy.Target> wave2=JournalBridgePolicy.parseTargets("5,2,10,1\n6,2,11,0\n7,2,12,1\n");
+  check(wave2.size()==2 && wave2.get(0).area==10 && wave2.get(1).area==11,"parse: Wave 2 areas 10 and 11 parse, 12 is skipped");
   check(JournalBridgePolicy.parseTargets(null).isEmpty() && JournalBridgePolicy.parseTargets("").isEmpty(),"parse: null and empty input yield an empty list");
   check(JournalBridgePolicy.parseTargets("\n\n").isEmpty(),"parse: blank lines yield an empty list");
   System.out.println("JournalBridgeChecks: "+checks+" checks passed");
