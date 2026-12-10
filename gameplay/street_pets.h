@@ -33,6 +33,7 @@ struct StreetPet {
  float rand01() { return static_cast<float>((nextRand()>>8)&0xFFFFu)/65535.f; }
 };
 inline constexpr int kMaxStreetPets=3;
+inline constexpr int kPetCatalogSize=23; // named pets across the 10 outdoor districts
 inline constexpr int kPetAnimDurationTicks=90; // 1.5s happy tail-wag/purr + floating hearts
 inline constexpr int kPetInteractCooldown=120;
 struct StreetPets {
@@ -47,20 +48,26 @@ struct StreetPets {
  std::array<unsigned,12> befriendedPetsByPlayer{};
  static bool nightRest(int hour) { return hour>=22 || hour<6; }
  bool petRecognized(const StreetPet& pet) const {
-  return pet.catalogIndex>=0 && pet.catalogIndex<32 && (befriendedPetsMask&(1u<<static_cast<unsigned>(pet.catalogIndex)))!=0u;
+  return pet.catalogIndex>=0 && pet.catalogIndex<kPetCatalogSize && (befriendedPetsMask&(1u<<static_cast<unsigned>(pet.catalogIndex)))!=0u;
  }
  bool petRecognizedBy(const StreetPet& pet,int player) const {
-  return player>=0 && player<12 && pet.catalogIndex>=0 && pet.catalogIndex<32 &&
+  return player>=0 && player<12 && pet.catalogIndex>=0 && pet.catalogIndex<kPetCatalogSize &&
    (befriendedPetsByPlayer[static_cast<std::size_t>(player)]&(1u<<static_cast<unsigned>(pet.catalogIndex)))!=0u;
  }
  std::array<StreetPet,kMaxStreetPets> pets{};
+ // Corrupt count never reads past the array (cats depth 5).
+ int petCount() const { return count<0?0:(count>kMaxStreetPets?kMaxStreetPets:count); }
  bool areaBefriended(AreaId a) const {
   const int idx=static_cast<int>(a);
-  return idx>=0 && idx<16 && (befriendedAreasMask&(1u<<static_cast<unsigned>(idx)))!=0u;
+  return idx>=0 && idx<static_cast<int>(AreaId::Count) && (befriendedAreasMask&(1u<<static_cast<unsigned>(idx)))!=0u;
  }
  // Keep pets out of street gates and the Market counter so they never crowd
  // doorways or steal a gate press.
  static bool petSpotClear(AreaId a,float x,float z) {
+  // Fail closed on corrupt area/position: kAreas has no Count entry
+  // and NaN comparisons would otherwise read as clear (depth 5).
+  if(static_cast<int>(a)<0 || a>=AreaId::Count) return false;
+  if(!std::isfinite(x) || !std::isfinite(z)) return false;
   if(std::abs(x)>5.6f || std::abs(z)>6.8f) return false;
   // Boss/landmark trigger discs (radius 2 in world.h): a pet standing in
   // one crowds the shop counter a Confirm press orders at, and its prompt
@@ -80,7 +87,19 @@ struct StreetPets {
    {AreaId::NorwichStreet,kMachineShopX,kMachineShopZ},
    {AreaId::QuinsigamondLake,kLakeShallowsX,kLakeShallowsZ},{AreaId::QuinsigamondLake,kOrchardX,kOrchardZ},
    {AreaId::ShrewsburyStreet,kTradingFloorX,kTradingFloorZ},
-   {AreaId::ElmPark,kElmParkX,kElmParkZ}};
+   {AreaId::ElmPark,kElmParkX,kElmParkZ},
+   // Landmark read discs route above pets too (cats depth 5): a pet
+   // standing in one crowds the landmark press the guide cannot
+   // promise as a pet press.
+   {AreaId::Market,kGreenHillParkX,kGreenHillParkZ},
+   {AreaId::Canal,kBlackstoneCanalX,kBlackstoneCanalZ},
+   {AreaId::WorcesterCommon,kWorcesterCommonX,kWorcesterCommonZ},
+   {AreaId::WorcesterCommon,kMechanicsHallX,kMechanicsHallZ},
+   {AreaId::WorcesterCommon,kBancroftTowerX,kBancroftTowerZ},
+   {AreaId::PortlandStreet,kUnionStationX,kUnionStationZ},
+   {AreaId::PortlandStreet,kTechnocopiaEntranceX,kTechnocopiaEntranceZ},
+   {AreaId::SouthbridgeStreet,kTotalityWallX,kTotalityWallZ},
+   {AreaId::NorwichStreet,kAntiquarianX,kAntiquarianZ}};
   for(const auto& d:kDiscs) if(d.area==a) { const float dx=x-d.x,dz=z-d.z; if(dx*dx+dz*dz<=4.f) return false; }
   const auto& def=kAreas[static_cast<std::size_t>(a)];
   auto farFrom=[&](float gx,float gz){ const float dx=x-gx,dz=z-gz; return dx*dx+dz*dz>4.5f; };
@@ -91,7 +110,9 @@ struct StreetPets {
   return true;
  }
  void rebuildForArea(AreaId a,int dayIn=1) {
-  area=a; day=dayIn;
+  // Corrupt area indexes no slot table (cats depth 5).
+  if(static_cast<int>(a)<0 || a>=AreaId::Count) { area=AreaId::Count; count=0; return; }
+  area=a; day=dayIn<0?0:(dayIn>100000?100000:dayIn);
   count=0;
   if(a==AreaId::TechnocopiaLobby || a==AreaId::TechnocopiaResearch || a==AreaId::Count) return;
   struct PetTemplate { PetKind kind; const char* name; const char* breed; float r,g,b,ar,ag,ab; float sx,sz; };
@@ -147,7 +168,7 @@ struct StreetPets {
   }
  }
  void step(const float* playerX=nullptr,const float* playerZ=nullptr,unsigned presence=0u,int hour=12,bool raining=false) {
-  for(int i=0;i<count;i++) {
+  for(int i=0;i<petCount();i++) {
    auto& p=pets[static_cast<std::size_t>(i)];
    if(p.petCooldown>0) --p.petCooldown;
    // The follow window is sim ticks: it elapses during the petting
@@ -210,8 +231,9 @@ struct StreetPets {
   }
  }
  int nearestPet(float px,float pz,float maxDist=1.65f) const {
+  if(!std::isfinite(px) || !std::isfinite(pz) || !std::isfinite(maxDist) || maxDist<0.f) return -1;
   int best=-1; float bestD2=maxDist*maxDist;
-  for(int i=0;i<count;i++) {
+  for(int i=0;i<petCount();i++) {
    const auto& p=pets[static_cast<std::size_t>(i)];
    const float dx=px-p.x,dz=pz-p.z,d2=dx*dx+dz*dz;
    if(d2<=bestD2) { bestD2=d2; best=i; }
@@ -219,12 +241,13 @@ struct StreetPets {
   return best;
  }
  std::string pet(int index,int player,bool raining=false,bool shellShock=false,int hour=12,bool campaignComplete=false) {
-  if(index<0 || index>=count || player<0 || player>=12) return "";
+  if(index<0 || index>=petCount() || player<0 || player>=12) return "";
   auto& p=pets[static_cast<std::size_t>(index)];
+  if(p.name==nullptr || p.breed==nullptr) return ""; // corrupt identity pets nothing
   const int aIdx=static_cast<int>(area);
   const bool returning=petRecognizedBy(p,player);
-  if(aIdx>=0 && aIdx<16) befriendedAreasMask|=(1u<<static_cast<unsigned>(aIdx));
-  if(p.catalogIndex>=0 && p.catalogIndex<32) {
+  if(aIdx>=0 && aIdx<static_cast<int>(AreaId::Count)) befriendedAreasMask|=(1u<<static_cast<unsigned>(aIdx));
+  if(p.catalogIndex>=0 && p.catalogIndex<kPetCatalogSize) {
    befriendedPetsMask|=(1u<<static_cast<unsigned>(p.catalogIndex));
    befriendedPetsByPlayer[static_cast<std::size_t>(player)]|=(1u<<static_cast<unsigned>(p.catalogIndex));
   }
@@ -277,7 +300,7 @@ struct StreetPets {
    : std::string("You pet ")+p.name+" the "+p.breed+". Purring softly in the Worcester breeze!";
  }
  bool playerIsPetting(int player) const {
-  for(int i=0;i<count;i++) if(pets[static_cast<std::size_t>(i)].petAnimTicks>0 && pets[static_cast<std::size_t>(i)].pettingPlayer==player) return true;
+  for(int i=0;i<petCount();i++) if(pets[static_cast<std::size_t>(i)].petAnimTicks>0 && pets[static_cast<std::size_t>(i)].pettingPlayer==player) return true;
   return false;
  }
 };
