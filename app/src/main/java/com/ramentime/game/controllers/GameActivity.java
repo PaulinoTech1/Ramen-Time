@@ -377,7 +377,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private native boolean restoreCustomer(byte[] data);
  private native int progressStatus();
  private native String progressText(int players);
- private int lastProgressRevision,lastRunResult;
+ private int lastProgressRevision,lastRunResult; private int autosaveFailures; private long autosaveNextRetryMs; // Save robustness 2: failed autosave commits retry with backoff; the watermark advances only on success
  private MusicController music;
  private CuePlayer cues;
  private VoiceSpeaker voice;
@@ -2482,13 +2482,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   if((progress&3)==2 && lastRunResult!=2) { final int participants=mask; runOnUiThread(()->{ if(focused&&!paused) { for(int p=0;p<Assignments.LIMIT;p++) if(HapticRouter.isParticipant(participants,p)) controllers.feedback.play(p,Feedback.Event.BossDefeated); if(cues!=null) cues.playVictory(); } }); }
   if((progress&3)==1 && lastRunResult!=1) { final int participants=mask; runOnUiThread(()->{ if(focused&&!paused) { for(int p=0;p<Assignments.LIMIT;p++) if(HapticRouter.isParticipant(participants,p)) controllers.feedback.play(p,Feedback.Event.PartyDefeated); if(!videoActive&&cues!=null) cues.playDefeat(); } }); } // defeat edge: wipe is felt and heard, banner carries same news
   lastRunResult=progress&3;
-  if(progress/8!=lastProgressRevision) { long saveStart=System.nanoTime(); boolean saved=persistFight(); android.util.Log.i("RamenSave","progress revision "+lastProgressRevision+"->"+progress/8+" saved="+saved+" ms="+(System.nanoTime()-saveStart)/1000000); lastProgressRevision=progress/8; hudDirty=true;
-   // Audio-depth-2: an autosave failure was log-only. Warn once
-   // per failure streak with the same toast onPause uses, plus
-   // the save-failed cue; success re-arms. Suite saves nothing
-   // and never warns (persistFight is guarded there).
-   if(saved) saveFailureWarned=false;
-   else if(!bossSuite && !saveFailureWarned) { saveFailureWarned=true; runOnUiThread(()->{ android.widget.Toast.makeText(this,"Save failed; your progress may be lost.",android.widget.Toast.LENGTH_SHORT).show(); if(focused && !videoActive && cues!=null) cues.playSaveFailed(); }); } }
+  if(AutosaveRetryPolicy.due(progress/8,lastProgressRevision,android.os.SystemClock.uptimeMillis(),autosaveNextRetryMs)) { long saveStart=System.nanoTime(); boolean saved=persistFight(); android.util.Log.i("RamenSave","progress revision "+lastProgressRevision+"->"+progress/8+" saved="+saved+" ms="+(System.nanoTime()-saveStart)/1000000); if(saved) { lastProgressRevision=progress/8; autosaveFailures=0; autosaveNextRetryMs=0; saveFailureWarned=false; } else { autosaveFailures++; autosaveNextRetryMs=AutosaveRetryPolicy.nextRetryAfterFailure(android.os.SystemClock.uptimeMillis(),autosaveFailures); android.util.Log.w("RamenTime","Autosave failed; retry "+autosaveFailures+" scheduled, progress not yet saved"); if(!bossSuite && !saveFailureWarned) { saveFailureWarned=true; runOnUiThread(()->{ android.widget.Toast.makeText(this,"Save failed; your progress may be lost.",android.widget.Toast.LENGTH_SHORT).show(); if(focused && !videoActive && cues!=null) cues.playSaveFailed(); }); } } hudDirty=true; }
   if(fortuneWasActive && !inFortune) persistFortuneNow();
   if(profiling && focused && !paused && interval>0) {
    profileCallbacks=(profileCallbacks+1)%600;
