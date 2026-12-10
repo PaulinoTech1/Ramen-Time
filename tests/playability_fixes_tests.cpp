@@ -118,6 +118,10 @@ int main() {
     const float sx=c.x+2.f*ux,sz=c.z+2.f*uz,gx=c.x-2.5f*ux,gz=c.z-2.5f*uz;
     if(std::abs(sx)>6.8f || std::abs(sz)>9.f || std::abs(gx)>6.8f || std::abs(gz)>9.f) continue; // walk bounds
     if(blocked(c.area,sx,sz,&c) || blocked(c.area,gx,gz,&c)) continue;                       // another prop in the way
+    // Deep water is a correct block, not a prop pin: a goal inside a
+    // pond rect (Elm Park WooBox approach 4) can never be reached.
+    bool inWater=false; for(const auto& r:kDeepWaterRects) if(r.area==c.area && (insideWaterRect(r,sx,sz,0.32f) || insideWaterRect(r,gx,gz,0.32f))) inWater=true;
+    if(inWater) continue;
     // the straight line must not cross a neighbouring prop either
     bool clear=true; for(int s=1;s<10;s++) { const float f=static_cast<float>(s)/10.f; if(blocked(c.area,sx+(gx-sx)*f,sz+(gz-sz)*f,&c)) clear=false; }
     if(!clear) continue;
