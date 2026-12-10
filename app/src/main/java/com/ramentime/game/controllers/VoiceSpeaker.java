@@ -60,7 +60,16 @@ final class VoiceSpeaker implements TextToSpeech.OnInitListener {
  synchronized void speak(String text) {
   speak(text,1.0f,1.0f);
  }
+ /** Narrator surfaces (the pause menu): UI text speaks whole in the
+  * one reading voice, never character-voiced and never stripped of
+  * its label. */
+ synchronized void speakNarrator(String text) {
+  speak(text,1.0f,1.0f,true);
+ }
  synchronized void speak(String text,float rateScale,float pitchScale) {
+  speak(text,rateScale,pitchScale,false);
+ }
+ private synchronized void speak(String text,float rateScale,float pitchScale,boolean narratorSurface) {
   if(closed || text==null || text.isEmpty()) return;
   if(!enabled || muted) { pending=null; return; }
   if(!VoicePolicy.shouldSpeak(enabled,muted,ready,closed)) { pending=text; return; }
@@ -70,7 +79,7 @@ final class VoiceSpeaker implements TextToSpeech.OnInitListener {
   float p=Float.isFinite(pitchScale)?Math.max(0.92f,Math.min(1.08f,pitchScale)):1.0f;
   String toSpeak=text;
   try {
-   String speaker=characterVoices?VoicePolicy.extractSpeaker(text):"";
+   String speaker=VoicePolicy.characterSpeaker(text,characterVoices,narratorSurface);
    if(!speaker.isEmpty() && !naturalVoices.isEmpty()) {
     int slot=VoicePolicy.characterVoiceSlot(speaker,naturalVoices.size());
     tts.setVoice(naturalVoices.get(slot));

@@ -50,15 +50,41 @@ final class VoicePolicy {
   if(colon<=1 || colon>32) return "";
   String candidate=text.substring(0,colon).trim();
   if(candidate.isEmpty() || candidate.contains("\n")) return "";
+  // A speaker is a name, not a label: every word starts with a capital
+  // (Mara, Chef Nino, COUNTER COOK, The Kettle Warden) and the
+  // candidate carries no digits or label punctuation. Without this,
+  // settings rows and system banners read as characters and their
+  // labels are stripped before speaking ("Reduced motion: OFF" spoke
+  // as a bare "OFF", "KAEDAMA CYCLE: ..." lost its heading).
+  for(String word:candidate.split(" ")) {
+   if(word.isEmpty() || !Character.isUpperCase(word.charAt(0))) return "";
+   for(int i=0;i<word.length();i++) {
+    char c=word.charAt(i);
+    if(!Character.isLetter(c) && c!='\'' && c!='-' && c!='.' && c!='&') return "";
+   }
+  }
   String lower=candidate.toLowerCase(java.util.Locale.ROOT);
   if(lower.equals("next") || lower.equals("details") || lower.equals("detail")
      || lower.equals("seals") || lower.equals("plaques") || lower.equals("locals")
+     || lower.equals("complete") || lower.equals("menu") || lower.equals("order")
+     || lower.equals("total") || lower.equals("kaedama cycle")
+     || lower.equals("limitless ajitama") || lower.equals("cast gameplay")
+     || lower.equals("ramen qa lab") || lower.equals("back") || lower.equals("stop")
      || lower.startsWith("route to") || lower.startsWith("guarded gate")
      || lower.endsWith("gate") || lower.startsWith("player ")
      || lower.startsWith("reading voice") || lower.startsWith("voice style")
      || lower.startsWith("character voices") || lower.startsWith("ui scale")
-     || lower.startsWith("render quality")) return "";
+     || lower.startsWith("render quality") || lower.startsWith("reduced motion")
+     || lower.startsWith("passive telemetry")) return "";
   return candidate;
+ }
+ /** Who character-voices this line, or "" for the narrator. Narrator
+  * surfaces (the pause menu and its settings/QA rows) are UI, not a
+  * character: they always speak whole in the one reading voice, so a
+  * row label is never mistaken for a speaker and stripped. */
+ static String characterSpeaker(String text,boolean characterVoicesEnabled,boolean narratorSurface) {
+  if(narratorSurface || !characterVoicesEnabled) return "";
+  return extractSpeaker(text);
  }
  /** Strip the "Speaker: " prefix when a character voice speaks the line directly. */
  static String stripSpeakerPrefix(String text) {
@@ -139,6 +165,15 @@ final class VoicePolicy {
   // is already gone and only mid-line separators remain.
   out=out.replace(" -> "," to ").replace(" > ",", ");
   out=out.replaceAll("\\bP(1[0-2]|[1-9])\\b","Player $1");
+  // Unrendered party-address templates never speak raw: the generic
+  // placeholder unwrap below would read "{YOU_CAP}" as "YOU_CAP".
+  // Rendering is upstream's job and hasUnrenderedPartyToken still
+  // flags the leak; speech falls back to neutral words so a missed
+  // render stays intelligible instead of speaking template syntax.
+  out=out.replace("{YOU_CAP}","You").replace("{YOU}","you")
+         .replace("{YOUR}","your").replace("{PARTY_CAP}","The party")
+         .replace("{PARTY}","the party").replace("{NAMES}","everyone")
+         .replace("{COUNT}","").replace("{COOK}","cook");
   out=out.replaceAll("\\{([^}]*)\\}","$1");
   StringBuilder kept=new StringBuilder(out.length());
   for(int i=0;i<out.length();) {
