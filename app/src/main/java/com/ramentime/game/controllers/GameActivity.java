@@ -1500,8 +1500,8 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   restartArmed=false; returnArmed=false;
   if(pausePanel==0) pauseSelection=PauseMenu.move(pauseSelection,direction,visiblePauseFeatures());
   else if(pausePanel==3) settingsSelection=PauseMenu.settingsMove(settingsSelection,direction);
-  else if(pausePanel==4) { int rows=controllerReclaimSlots().length+1; controllersSelection=(controllersSelection+direction+rows)%rows; }
-  else if(pausePanel==5) qaLabSelection=(qaLabSelection+direction+4)%4;
+  else if(pausePanel==4) { int rows=controllerReclaimSlots().length+1; controllersSelection=PauseMenu.wrapCursor(controllersSelection,direction,rows); }
+  else if(pausePanel==5) qaLabSelection=PauseMenu.wrapCursor(qaLabSelection,direction,4);
   else if(pausePanel==2) { ensureJournalTargets(); journalCursor=JournalBridgePolicy.moveCursor(journalCursor,direction,journalTargets==null?0:journalTargets.size()); }
   else hudScroll.smoothScrollBy(0,Math.round(direction*64*getResources().getDisplayMetrics().density));
   refreshPauseHud();
@@ -1524,7 +1524,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  // two-press arm included) and Back never strands a panel.
  private void activatePauseSelection() {
   if(pausePanel==0) activatePauseEntry();
-  else if(pausePanel==3) adjustSettings(1);
+  else if(pausePanel==3) adjustSettings(1,true);
   else if(pausePanel==4) activateControllerPanel();
   else if(pausePanel==5) activateQaLabRow();
   else if(pausePanel==2) toggleJournalQuest();
@@ -1534,10 +1534,9 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  // forward, D-pad left steps cycle rows backward; toggle rows
  // flip either way, action rows launch on Confirm only, and the
  // informational Cast row never acts (PauseMenu.settingsAdjustKind).
- private void adjustSettings(int direction) {
+ private void adjustSettings(int direction,boolean fromConfirm) {
   int kind=PauseMenu.settingsAdjustKind(settingsSelection);
-  if(kind==PauseMenu.SETTINGS_NONE) return;
-  if(kind==PauseMenu.SETTINGS_ACTION && direction<0) return;
+  if(!PauseMenu.settingsAdjustActs(kind,direction,fromConfirm)) return; // menus depth 5: ACTION rows launch on Confirm only, never D-pad right
   if(settingsSelection==0) cycleUiScale(direction); else if(settingsSelection==1) cycleRenderQuality(direction); else if(settingsSelection==2) toggleReducedMotion(); else if(settingsSelection==3) toggleHoldToMash(); else if(settingsSelection==4) toggleAutoCrossStreets(); else if(settingsSelection==5) toggleHighContrastUi(); else if(settingsSelection==7 && voice!=null) voice.toggleEnabled(); else if(settingsSelection==8 && voice!=null) { voice.cycleVoice(direction); hudDirty=true; } else if(settingsSelection==9 && voice!=null) { voice.toggleCharacterVoices(); hudDirty=true; } else if(settingsSelection==10) toggleTelemetry(); else if(settingsSelection==11) { pausePanel=5; qaLabSelection=0; hudDirty=true; } else if(settingsSelection==13) { controllers.longerPrompts=!controllers.longerPrompts; controllers.saveSettings(); setAccessibilityOptions(controllers.reducedMotion,autoCrossStreets,holdToMash,controllers.longerPrompts); hudDirty=true; } else if(settingsSelection==12) { final int pres; synchronized(inputLock) { pres=Math.max(1,presence); } queueRenderEvent(()->startFieldManual(pres)); togglePause(); }
  }
  private void backPause() {
@@ -1585,7 +1584,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   return m.toString();
  }
  private void activateControllerPanel() {
-  int[] slots=controllerReclaimSlots();
+  int[] slots=controllerReclaimSlots(); controllersSelection=PauseMenu.clampCursor(controllersSelection,slots.length+1);
   if(controllersSelection<slots.length) { controllers.armReclaim(slots[controllersSelection]); }
   else startActivity(new android.content.Intent(this,ControllerActivity.class));
   refreshPauseHud();
@@ -1705,6 +1704,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  // store mechanism (same retention caps, separate directory and
  // filename prefix); retrieval is Boss's explicit adb pull.
  private String qaLabText() {
+  qaLabSelection=PauseMenu.clampCursor(qaLabSelection,4);
   StringBuilder s=new StringBuilder(touchOnly()?"RAMEN QA LAB (Up / Down: move | Select: run | Back: back)\n":"RAMEN QA LAB (D-pad: move | Press "+buttonLabel(controllers.keyCodeFor(-1,"Confirm"))+": run | "+buttonLabel(controllers.keyCodeFor(-1,"Dodge"))+": back)\n");
   boolean running=qaLabRunner.isRunning();
   for(int i=0;i<3;i++) {
@@ -1732,6 +1732,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   s.append(line).append('\n');
  }
  private void activateQaLabRow() {
+  qaLabSelection=PauseMenu.clampCursor(qaLabSelection,4);
   if(qaLabRunner.isRunning()) { if(qaLabSelection==3) qaLabRunner.cancel(); return; } // only STOP acts while a check runs
   if(qaLabSelection==3) { pausePanel=3; settingsSelection=PauseMenu.SETTINGS_QA_LAB; controllers.reclaim=-1; return; } // Back returns to the Settings row that opened the Lab
   startQaCheck(QaLabPolicy.CHECKS[qaLabSelection]);
@@ -1853,7 +1854,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  @Override public boolean dispatchGenericMotionEvent(MotionEvent e) {
   if(controllers!=null && controllers.motion(e)) {
    if(paused) {
-    if(focused) { movePauseSelection(menuNavigation.axis(e.getDeviceId(),e.getAxisValue(MotionEvent.AXIS_HAT_Y),e.getAxisValue(MotionEvent.AXIS_Y),android.os.SystemClock.uptimeMillis())); int adjust=menuNavigationX.axis(e.getDeviceId(),e.getAxisValue(MotionEvent.AXIS_HAT_X),0f,android.os.SystemClock.uptimeMillis()); if(adjust!=0 && pausePanel==3) { adjustSettings(adjust); refreshPauseHud(); } }
+    if(focused) { movePauseSelection(menuNavigation.axis(e.getDeviceId(),e.getAxisValue(MotionEvent.AXIS_HAT_Y),e.getAxisValue(MotionEvent.AXIS_Y),android.os.SystemClock.uptimeMillis())); int adjust=menuNavigationX.axis(e.getDeviceId(),e.getAxisValue(MotionEvent.AXIS_HAT_X),0f,android.os.SystemClock.uptimeMillis()); if(adjust!=0 && pausePanel==3) { adjustSettings(adjust,false); refreshPauseHud(); } }
     return true;
    }
    int p=controllers.assignments.slot(e.getDeviceId());
@@ -1889,13 +1890,14 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   // D7: capture the reclaim state BEFORE controllers.key(e): an armed
   // reclaim answers to this press inside key(), and the paused branch
   // below must consume that press instead of also activating a menu row.
-  boolean reclaimArmed=controllers.reclaim>=0; int slotBefore=controllers.assignments.slot(e.getDeviceId());
+  boolean reclaimArmed=controllers.reclaim>=0; int slotBefore=controllers.assignments.slot(e.getDeviceId()); boolean bindingCapture=controllers.binding!=null;
   // N-4 (G-065): an unassigned pad's Confirm on a reclaim row arms the reclaim WITHOUT joining: controllers.key(e) below would join it to a fresh slot first, and a device holding a slot can never answer the reclaim it just armed, so every later X falls through to menu Confirm (re-arm, or the lobby row). The lobby row keeps the normal path: joining, then opening the lobby, is harmless there.
   if(paused && focused && pausePanel==4 && !reclaimArmed && e.getAction()==KeyEvent.ACTION_DOWN && e.getRepeatCount()==0 && e.getKeyCode()==controllers.keyCodeFor(e.getDeviceId(),"Confirm") && slotBefore<0 && controllersSelection<controllerReclaimSlots().length) { activateControllerPanel(); refreshPauseHud(); return true; }
   controllers.key(e); int p=controllers.assignments.slot(e.getDeviceId());
   if(e.getKeyCode()==KeyEvent.KEYCODE_BUTTON_SELECT) android.util.Log.i("RamenInput","create action="+e.getAction()+" repeat="+e.getRepeatCount()+" slot="+p+" paused="+paused+" focused="+focused+" bound="+createBoundToAction(e.getDeviceId())+" hidden="+textHidden); // Create-button diagnosis 2026-11-16
   if(paused) {
    if(!focused) return true;
+   if(!MenuControls.pausePressActs(slotBefore,bindingCapture)) { refreshPauseHud(); return true; } // menus depth 5 joiner rule: the press that joins/reconnects/binds never also drives the pause menu
    int key=e.getKeyCode(); boolean down=e.getAction()==KeyEvent.ACTION_DOWN;
    if(key==KeyEvent.KEYCODE_DPAD_UP || key==KeyEvent.KEYCODE_DPAD_DOWN) {
     movePauseSelection(menuNavigation.key(e.getDeviceId(),key==KeyEvent.KEYCODE_DPAD_UP?-1:1,down,android.os.SystemClock.uptimeMillis()));
