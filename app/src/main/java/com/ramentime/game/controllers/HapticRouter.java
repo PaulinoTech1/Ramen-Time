@@ -54,6 +54,13 @@ public final class HapticRouter {
   // change what a pickup feels like. The resolution is identical
   // to before: the default still covers teleport-hit,
   // phase-change, cured, and unknown bits with the same event.
+  // Haptics depth 2: phase-change, cured, and teleport-hit keep
+  // the lowest tier but resolve to their own events; they used to
+  // fall through to the pickup shape, so a boss phase change felt
+  // like picking up an egg.
+  if((events&2048)!=0) return Feedback.Event.PhaseChange;
+  if((events&16384)!=0) return Feedback.Event.Cured;
+  if((events&1024)!=0) return Feedback.Event.TeleportHit;
   if((events&1)!=0) return Feedback.Event.EggPickup;
   return Feedback.Event.EggPickup;
  }
@@ -65,6 +72,18 @@ public final class HapticRouter {
  public static boolean maskedImpact(int rawEvents) {
   if((rawEvents&4)==0) return false;
   return resolve(rawEvents)!=Feedback.Event.EggImpact;
+ }
+ /** True when an event is urgent enough to break the GroundSlam
+  * suppression window in AndroidFeedback: taking damage, being
+  * thrown, coming back up, or the boss falling must never be
+  * swallowed by a slam still playing. Routine events wait. */
+ public static boolean breaksSlam(Feedback.Event event) {
+  if(event==null) return false;
+  switch(event) {
+   case GroundSlam: case PlayerDamage: case PlayerThrown:
+   case Revived: case BossDefeated: return true;
+   default: return false;
+  }
  }
  /** BossDefeated participant test: bit p of the presence mask.
   * Out-of-range players are never participants; bit 12 and above

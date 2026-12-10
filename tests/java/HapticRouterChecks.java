@@ -13,8 +13,8 @@ public final class HapticRouterChecks {
  /** Priority table, written from the documented order (design doc
   * section F3), highest rank first. Bit 65536 is absent: it never
   * resolves. Bits sharing an event share a rank. */
- static final int[] BITS={32768,8192,4096,512,64,32,4,2,128,256,8,16,1,1024,2048,16384};
- static final Feedback.Event[] EVENTS={Feedback.Event.GroundSlam,Feedback.Event.PlayerThrown,Feedback.Event.PoisonPeck,Feedback.Event.PhoenixScream,Feedback.Event.Cluck,Feedback.Event.PlayerDamage,Feedback.Event.EggImpact,Feedback.Event.EggThrow,Feedback.Event.Revived,Feedback.Event.Revived,Feedback.Event.Dodge,Feedback.Event.ChargeReady,Feedback.Event.EggPickup,Feedback.Event.EggPickup,Feedback.Event.EggPickup,Feedback.Event.EggPickup};
+ static final int[] BITS={32768,8192,4096,512,64,32,4,2,128,256,8,16,2048,16384,1024,1};
+ static final Feedback.Event[] EVENTS={Feedback.Event.GroundSlam,Feedback.Event.PlayerThrown,Feedback.Event.PoisonPeck,Feedback.Event.PhoenixScream,Feedback.Event.Cluck,Feedback.Event.PlayerDamage,Feedback.Event.EggImpact,Feedback.Event.EggThrow,Feedback.Event.Revived,Feedback.Event.Revived,Feedback.Event.Dodge,Feedback.Event.ChargeReady,Feedback.Event.PhaseChange,Feedback.Event.Cured,Feedback.Event.TeleportHit,Feedback.Event.EggPickup};
  static int rankOf(int bit) { for(int i=0;i<BITS.length;i++) if(BITS[i]==bit) return BITS.length-i; return 0; }
  static Feedback.Event eventOf(int bit) { for(int i=0;i<BITS.length;i++) if(BITS[i]==bit) return EVENTS[i]; return Feedback.Event.EggPickup; }
 
@@ -89,7 +89,7 @@ public final class HapticRouterChecks {
   // and the sound-only cluck mask changes nothing.
   check(HapticRouter.resolve(1|(1<<24))==Feedback.Event.EggPickup);
   check(HapticRouter.resolve(1|65536|(1<<24))==Feedback.Event.EggPickup);
-  check(HapticRouter.resolve(1|1024|2048|16384)==Feedback.Event.EggPickup);
+  check(HapticRouter.resolve(1|1024|2048|16384)==Feedback.Event.PhaseChange);
   // Participant bit test over the whole mask space at 12 players.
   for(int mask=0;mask<4096;mask++) for(int p=0;p<12;p++)
    check(HapticRouter.isParticipant(mask,p)==((mask&(1<<p))!=0));
