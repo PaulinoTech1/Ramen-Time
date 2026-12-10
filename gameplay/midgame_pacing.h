@@ -88,28 +88,38 @@ inline std::string longRouteClause(const std::vector<AreaId>& path,unsigned visi
  // starting on the research floor counted the lobby and Portland as
  // two of "four districts away" and named the lobby as a district
  // passed through, while the direction clause already said "Exit to
- // Portland Street". Count and name street districts only; the stop
- // clause reads the same filtered path (interiors hold no stop).
- std::vector<AreaId> street;
- for(const AreaId a:path)
-  if(a!=AreaId::TechnocopiaLobby && a!=AreaId::TechnocopiaResearch) street.push_back(a);
- if(street.size()<3) return ""; // fewer than two street hops
- if(street.size()==3) return routeStopClause(street,visited);
- const int hops=static_cast<int>(street.size())-1;
+ // Portland Street". Count and name street districts only. The
+ // interiors are skipped in place, not copied out, so the guide line
+ // keeps its allocation ceiling (perf depth 3). The stop clause reads
+ // the full path: the interiors are a dead end off Portland Street,
+ // so they only ever sit at a leg's ends, and they hold no stop.
+ const auto interior=[](AreaId a) { return a==AreaId::TechnocopiaLobby || a==AreaId::TechnocopiaResearch; };
+ std::size_t first=path.size(),last=path.size(),streetCount=0;
+ for(std::size_t i=0;i<path.size();i++) {
+  if(interior(path[i])) continue;
+  if(first==path.size()) first=i;
+  last=i; ++streetCount;
+ }
+ if(streetCount<3) return ""; // fewer than two street hops
+ if(streetCount==3) return routeStopClause(path,visited);
+ const int hops=static_cast<int>(streetCount)-1;
  std::string out=" "+pacingNumberWordCapital(hops)+" districts away";
  bool allVisited=true;
- for(std::size_t i=1;i+1<street.size();i++)
-  if((visited&(1u<<static_cast<unsigned>(street[i])))==0) allVisited=false;
+ for(std::size_t i=first+1;i<last;i++)
+  if(!interior(path[i]) && (visited&(1u<<static_cast<unsigned>(path[i])))==0) allVisited=false;
  if(allVisited) {
   out+=", through ";
-  const std::size_t named=street.size()-2;
-  for(std::size_t i=1;i+1<street.size();i++) {
-   if(i>1) out+=(i+2==street.size()?(named==2?" and ":", and "):", ");
-   out+=areaShortName(street[i]);
+  const std::size_t named=streetCount-2;
+  std::size_t k=0;
+  for(std::size_t i=first+1;i<last;i++) {
+   if(interior(path[i])) continue;
+   if(k>0) out+=(k+1==named?(named==2?" and ":", and "):", ");
+   out+=areaShortName(path[i]);
+   ++k;
   }
  }
  out+=".";
- out+=routeStopClause(street,visited);
+ out+=routeStopClause(path,visited);
  return out;
 }
 } // namespace ramen
