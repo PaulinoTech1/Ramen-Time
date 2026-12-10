@@ -94,4 +94,64 @@ inline std::string bossOutroFor(BossId id,const PartyView& view) {
  if(id==BossId::GoldenChicken) return renderPartyTemplate("The Golden Chicken: Magnificent! Every broth, every dodge, every egg — Worcester's finest {COOK} stand before me!",view);
  return bossOutroLine(id);
 }
+
+// Phase/stage transition announcements (boss roster depth 2). Only the
+// Golden Chicken (phases 2-3) and the Susano Chicken (stages 2-5) change
+// phase mid-fight; every other boss is single-phase and returns empty,
+// so no boss ever claims a phase it does not have. Phase/stage 1 is the
+// intro, not a transition. Each line names what actually changes, in
+// the counterplay card's own terms, so the announcement teaches.
+inline std::string bossPhaseLine(BossId id,int phase) {
+ if(id==BossId::GoldenChicken) {
+  if(phase==2) return "The Golden Chicken: Phase 2, Phoenix Flower! Scream rings and burnt eggs now. Stay clear of the rings!";
+  if(phase==3) return "The Golden Chicken: Phase 3, Poltriumph! Grabs, ricochets, and poison. Dodge the pull!";
+  return "";
+ }
+ if(id==BossId::SusanoChicken) {
+  if(phase==2) return "The Susano Chicken: Stage 2. Falling Armory now. Weave through the blades!";
+  if(phase==3) return "The Susano Chicken: Stage 3. My repeats turn predictable. Punish the pattern!";
+  if(phase==4) return "The Susano Chicken: Stage 4. District Fold walls rise. Clear them before they close!";
+  if(phase==5) return "The Susano Chicken: Stage 5, ENRAGED. Feather Verdict ends this. Save your dodges!";
+  return "";
+ }
+ return "";
+}
+// Enrage onset (boss roster depth 2). Only the Golden Chicken enrages
+// mid-fight (at or below a quarter of the pool: the scream gains a
+// second pulse and recoveries shorten). Susano stage 5 fights enraged
+// from the stage change, which bossPhaseLine already names.
+inline std::string bossEnrageLine(BossId id) {
+ if(id==BossId::GoldenChicken) return "The Golden Chicken: ENRAGED! The scream now pulses twice. Keep moving!";
+ return "";
+}
+// Attempt memory (boss roster depth 2): a boss the party has wiped on
+// remembers it at the next intro. Empty before any defeat. The attempt
+// number is defeats+1, derived from the durable defeatCount the wipe
+// tail now records.
+inline std::string bossMemoryLine(BossId id,int defeatCount) {
+ if(defeatCount<=0) return "";
+ const std::string attempt=" Attempt "+std::to_string(defeatCount+1)+".";
+ switch(id) {
+  case BossId::KettleWarden: return "The Kettle Warden: Back on the pressure line, cook? The kettle remembers the last boil."+attempt;
+  case BossId::CensusHen: return "The Census Hen: Your file is still open, cook. The audit resumes where it stopped."+attempt;
+  case BossId::Glassbeak: return "Glassbeak: The glass kept your reflection, cook. Shatter it this time."+attempt;
+  case BossId::RailConductor: return "The Rail Conductor: Same platform, cook. This train remembers who missed it."+attempt;
+  case BossId::BrineMatriarch: return "The Brine Matriarch: The lake kept your seasoning, cook. Prove it deeper this time."+attempt;
+  case BossId::ChalkComb: return "The Chalk Comb: Your last proof is still on the board, cook. Show your work again."+attempt;
+  case BossId::LatticeBantam: return "The Lattice Bantam: The last stress test is on file, cook. Load it again."+attempt;
+  case BossId::BlizzardBroody: return "The Blizzard Broody: The snow kept your tracks, cook. Walk them warmer this time."+attempt;
+  case BossId::OrchardHen: return "The Orchard Hen: The orchard remembers the last harvest, cook. Earn the bowl again."+attempt;
+  case BossId::ChimneyRooster: return "The Chimney Rooster: The flue still smells of your last fire, cook. Control it this time."+attempt;
+  case BossId::Bellringer: return "The Bellringer: The bells remember your last rhythm, cook. Keep time this time."+attempt;
+  case BossId::ArchivistChick: return "The Archivist Chick: Your last recipe is filed under unfinished, cook. Revise it."+attempt;
+  case BossId::BrothBroker: return "The Broth Broker: The market remembers your last position, cook. Trade smarter this time."+attempt;
+  case BossId::LanternFowl: return "The Lantern Fowl: The lantern kept your shadow, cook. Step into the light again."+attempt;
+  case BossId::GoldenChicken: return "The Golden Chicken: Four ajitama again, cook? I remember every attempt."+attempt;
+  case BossId::ChashuEmperor: return "The Chashu Emperor: The pork house remembers your last serving, cook. Carve deeper this time."+attempt;
+  case BossId::TonkotsuTitan: return "The Tonkotsu Titan: The broth remembers your last pressure, cook. Brace again."+attempt;
+  case BossId::TruffleTyrant: return "The Truffle Tyrant: The court remembers your last aroma, cook. Present a worthier bowl."+attempt;
+  case BossId::SusanoChicken: return "The Susano Chicken: The Fifth Bowl remembers you, cook. Every district watches again."+attempt;
+  default: return "";
+ }
+}
 } // namespace ramen
