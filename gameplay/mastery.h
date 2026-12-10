@@ -82,6 +82,32 @@ inline int masteryBonus(const char* techId,int tier) {
  if(id=="ajitama_equilibrium") return 5*tier;
  return 0;
 }
+// Player-facing mastery bonus, derived from masteryBonus so the words
+// cannot drift from the numbers. Tier 0 (and Kaedama below Skilled)
+// states plainly that no bonus has landed yet, and when the first does.
+inline std::string masteryBonusText(const char* techId,int tier) {
+ const std::string id=techId?techId:"";
+ const int bonus=masteryBonus(techId,tier);
+ if(bonus==0) {
+  if(id=="kaedama" && tier>0 && tier<2) return "no mastery bonus yet (first at Skilled)";
+  return "no mastery bonus yet";
+ }
+ const std::string n=std::to_string(bonus);
+ if(id=="mise_en_place") return "-"+n+"% egg pickup cooldown (mastery)";
+ if(id=="tare_reduction") return "+"+n+"% fully charged egg damage (mastery)";
+ if(id=="broth_emulsification") return "+"+n+"% charge shield (mastery)";
+ if(id=="chintan_clarification") return "+"+n+"% egg speed (mastery)";
+ if(id=="pressure_extraction") return "+"+n+"% charge speed (mastery)";
+ if(id=="wok_hei") return "+"+n+"% dodge speed (mastery)";
+ if(id=="noodle_fold") return "+"+n+"% ricochet egg damage (mastery)";
+ if(id=="chashu_braise") return "-"+n+"% boss damage (mastery)";
+ if(id=="blanch_and_shock") return "+"+std::to_string(bonus/60)+"s poison immunity after a dodge-cure (mastery)";
+ if(id=="double_soup_tech") return "+"+n+"% synergy effectiveness (mastery)";
+ if(id=="kaedama") return "+"+n+" egg"+(bonus==1?"":"s")+" per pickup (mastery)";
+ if(id=="noodle_hydration") return "-"+n+"% dodge cooldown (mastery)";
+ if(id=="ajitama_equilibrium") return "+"+n+"% synergy effectiveness (mastery)";
+ return "no mastery bonus yet";
+}
 inline int masteryIndex(const char* id) {
  for(int i=0;i<13;i++) if(std::string(kTechniques[static_cast<std::size_t>(i)].id)==(id?id:"")) return i;
  return -1;
