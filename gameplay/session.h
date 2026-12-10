@@ -2612,8 +2612,9 @@ struct Session {
   // own time-of-day (and rain) atmosphere line from the identity
   // table, so arrival reads as this district at this hour. Interiors
   // have no weather, matching localWeather.
-  ambientText=actPrefix+"Now entering "+areaShortName(world.area)+".\n"+line+"\n"+districtAtmosphereNote(world.area,clock.hour(),localWeather().raining());
-  ambientTextTicks=240;
+  const std::string detail=districtArrivalDetail(world.area,world.visits[static_cast<std::size_t>(world.area)]<=1,bossProgress.susanoDefeated);
+  ambientText=actPrefix+"Now entering "+areaShortName(world.area)+".\n"+line+"\n"+districtAtmosphereNote(world.area,clock.hour(),localWeather().raining())+detail;
+  ambientTextTicks=detail.empty()?240:420;
  }
  bool cinematicActive() const { return (cinematicDef!=nullptr && cinematic.active()) || transitionCutscene.active(); }
  // The cinematic camera (M5): follows the active cinematic's timeline,

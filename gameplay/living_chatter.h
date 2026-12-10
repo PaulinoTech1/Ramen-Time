@@ -41,6 +41,21 @@ inline std::string districtAtmosphereNote(AreaId area, int hour, bool raining) {
  }
 }
 
+
+// District depth pass 3: the identity table sign, landmark, and
+// routine fields had no production consumer. First arrival reads
+// the street sign and names the landmark; after Susano falls the
+// arrival names the district routine carrying on. Repeat visits
+// before completion add nothing, so the banner stays short.
+inline std::string districtArrivalDetail(AreaId area, bool firstVisit, bool complete) {
+ const DistrictIdentity* d = districtIdentity(area);
+ if (!d) return "";
+ std::string out;
+ if (firstVisit) out += std::string("\nSign: ") + d->signText + "\nLandmark: " + d->landmark + ".";
+ if (complete) out += std::string("\nSettled city: ") + d->routine + ", as before.";
+ return out;
+}
+
 inline std::string chefMilestoneGreeting(const char* baseChefLine, bool fifthBowlUnlocked, int kaedamaTier, bool curatorUnlocked, bool raining) {
  std::string out = baseChefLine ? baseChefLine : "";
  if (fifthBowlUnlocked) {

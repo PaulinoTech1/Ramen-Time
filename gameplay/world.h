@@ -1480,7 +1480,7 @@ inline std::string areaArrivalLine(AreaId area,bool missRamenEnterable,unsigned 
   case AreaId::TechnocopiaLobby: return "Lobby: reception, directory, elevator (right). Exit to Portland Street (left).";
   case AreaId::TechnocopiaResearch: return "Floor 6 research: programming, chemistry, electronics, fabrication, tasting. Elevator (right) returns to the lobby.";
   case AreaId::ShrewsburyStreet: return "Shrewsbury Street: Worcester's Restaurant Row! Visit the Tasting Hall (north-center) for a three-broth flight, or stroll with neighborhood pets.";
-  case AreaId::ElmPark: return "Elm Park: America's oldest public park land (1854). Cross the red footbridge, try Yuzu-Shio at the kiosk, or pet the park's cats and dogs.";
+  case AreaId::ElmPark: return "Elm Park: public park land since 1854, among the first in the country. Cross the red footbridge, try Yuzu-Shio at the kiosk, or pet the park's cats and dogs.";
   default: return "";
  }
 }
