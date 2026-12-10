@@ -50,7 +50,7 @@ int main() {
  // --- District shop prompt states price and effect before the press. ---
  for(const auto& shop:kDistrictRamenShops) {
   const std::string prompt=districtShopPrompt(shop);
-  require(has(prompt,"on the house"),"district prompt states the bowl is free");
+  require(has(prompt,"free"),"district prompt states the bowl is free");
   require(has(prompt,"HP"),"district prompt states the heal");
   require(has(prompt,"5 min"),"district prompt states the buff duration");
  }
