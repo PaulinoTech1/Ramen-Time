@@ -50,9 +50,11 @@ static std::string expectedRemote(const Session& s,BossId seal,bool discovered,i
  if(!dedup) { line+=", "; line+=areaShortPhrase(area); }
  line+=".";
  line+=" Seals "+std::to_string(seals)+"/"+std::to_string(kSealCount)+". ";
- const auto dir=s.firstGateDirection(area);
+ // Guidance hardening (2026-12-09): directionClause names the
+ // Technocopia exit step; Travel remains the routeless fallback.
+ const auto dir=s.directionClause(area);
  if(dir.empty()) { line+="Travel to "+district; if(!dedup) { line+=", "; line+=areaShortPhrase(area); } line+="."; }
- else line+=dir+".";
+ else line+=dir;
  return line;
 }
 static std::string expectedInArea(BossId seal,bool discovered,int seals) {
@@ -104,15 +106,16 @@ int main() {
    }
   }
  }
- // Travel-to forms: from the Technocopia interiors the first gate
- // direction is empty, so the line ends with the Travel-to clause.
+ // Interior forms: from the Technocopia interiors the first gate
+ // direction is empty; guidance hardening (2026-12-09) ends the
+ // line with the exit step instead of a bare Travel-to clause.
  { auto h=std::make_unique<Session>(); h->progress.openingVictory=true; h->progress.victories=1; h->world.area=AreaId::TechnocopiaResearch;
    require(h->firstGateDirection(AreaId::Canal).empty(),"m4: no first gate from the research floor");
-   require(h->explorationGoal()==expectedRemote(*h,seals[0],false,0),"m4: Travel-to line for the first seal from Technocopia");
-   require(h->explorationGoal()=="Next: A seal holder waits in Canal District. Seals 0/14. Travel to Canal District.","m4: Travel-to literal, dedup district"); }
+   require(h->explorationGoal()==expectedRemote(*h,seals[0],false,0),"m4: exit-step line for the first seal from Technocopia");
+   require(h->explorationGoal()=="Next: A seal holder waits in Canal District. Seals 0/14. Exit to Portland Street, then take the east gate.","m4: exit-step literal, dedup district"); }
  { auto h=std::make_unique<Session>(); h->progress.openingVictory=true; h->progress.victories=1; defeatRecord(*h,seals[0]); h->world.area=AreaId::TechnocopiaLobby;
-   require(h->explorationGoal()==expectedRemote(*h,seals[1],false,1),"m4: Travel-to line for the second seal from the lobby");
-   require(h->explorationGoal()=="Next: A seal holder waits at Downtown Worcester, on Portland Street. Seals 1/14. Travel to Downtown Worcester, on Portland Street.","m4: Travel-to literal, district plus phrase"); }
+   require(h->explorationGoal()==expectedRemote(*h,seals[1],false,1),"m4: exit-step line for the second seal from the lobby");
+   require(h->explorationGoal()=="Next: A seal holder waits at Downtown Worcester, on Portland Street. Seals 1/14. Exit to Portland Street.","m4: exit-step literal, district plus phrase"); }
  // Recovery errand variants the M0 matrix does not cover. Literals
  // are the old code's sentences: the resolver composes the same
  // place name ("Miss Ramen on Southbridge Street").
@@ -136,7 +139,7 @@ int main() {
    require(h->firstGateDirection(AreaId::KelleySquare)=="Take the east gate. A boss waits just inside. Press Square to return to the Market if you need to leave","m4: plain direction carries the arrival warning"); }
  // Map: the M0 literal for a fresh world, unchanged by Change 1.
  { DistrictWorld w; BossProgress p;
-   require(mapText(w,p)=="WORLD MAP (no fast travel; walk or scooter)\nSeals: 0/14. Defeat the seal holders to open the final Golden Chicken rematch.\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n> Worcester Public Ramen Market\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n","m4: fresh map unchanged");
+   require(mapText(w,p)=="WORLD MAP (no fast travel; walk or scooter)\nSeals: 0/14. Defeat the seal holders to open the final Golden Chicken rematch.\nLegend: > you are here. (destination) mark. [ACTIVE] pick.\nBosses: (seal) counts to 14; (optional) no seal; (rematch) final.\nLeft/right: pick visited destination. Map/Dodge: close.\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n> Worcester Public Ramen Market\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n","m4: fresh map unchanged");
    require(lacks(mapText(w,p),"Kettle Warden"),"m4: fresh map names no boss"); }
  // Directed-mode resolver pins: names show for unvisited areas,
  // boss names stay gated, positions stay visit-gated.

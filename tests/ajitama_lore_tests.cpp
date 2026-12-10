@@ -31,10 +31,10 @@ static void pressInteract(Session& s,unsigned presence=1) {
  auto in=idle(); in[0].interact=true; s.step(in,presence);
 }
 int main() {
- // Coverage: 20 NPCs, two in every area, five per opinion, Shell
- // Shock the common name, the nihilist name exactly once.
+ // Coverage: 24 NPCs, two in every one of the 12 areas, six per
+ // opinion, Shell Shock the common name, the nihilist name once.
  require(validAjitamaLore(),"ajitama lore table is structurally valid");
- int perArea[10]={}; int perOpinion[4]={}; int perName[5]={};
+ int perArea[12]={}; int perOpinion[4]={}; int perName[5]={};
  std::set<std::string> lines;
  for(const auto& e:kAjitamaLore) {
   perArea[static_cast<int>(e.area)]++;
@@ -44,13 +44,13 @@ int main() {
   require(has(e.line,ajitamaEventNameText(e.eventName)),"each line names the event the way that NPC names it");
   require(has(e.line,"sacred") && has(e.line,"ajitama"),"each line carries the sacred ajitama underneath the talk");
  }
- for(int a=0;a<10;a++) require(perArea[a]==2,"two lore NPCs in every area");
- for(int o=0;o<4;o++) require(perOpinion[o]==5,"five NPCs per opinion");
- require(perName[static_cast<int>(AjitamaEventName::ShellShock)]==13,"Shell Shock is the common name");
+ for(int a=0;a<12;a++) require(perArea[a]==2,"two lore NPCs in every area");
+ for(int o=0;o<4;o++) require(perOpinion[o]==6,"six NPCs per opinion");
+ require(perName[static_cast<int>(AjitamaEventName::ShellShock)]==16,"Shell Shock is the common name");
  require(perName[static_cast<int>(AjitamaEventName::HumanitysLastBowl)]==1,"the nihilist name is rare");
  require(perName[static_cast<int>(AjitamaEventName::TareNightmare)]==2,"Tare Nightmare of the Sunken Sky is in the rotation");
  require(perName[static_cast<int>(AjitamaEventName::InevitableRevolt)]==2,"The Inevitable Revolt is in the rotation");
- require(perName[static_cast<int>(AjitamaEventName::FourIsTheCharm)]==2,"4 is the charm is in the rotation");
+ require(perName[static_cast<int>(AjitamaEventName::FourIsTheCharm)]==3,"4 is the charm is in the rotation");
  // Opinion markers, in Boss's terms.
  bool sawPoltriology=false,sawChallenged=false,sawDontCare=false,sawJustRamen=false;
  for(const auto& e:kAjitamaLore) {
@@ -73,7 +73,7 @@ int main() {
    if(has(all,"Ramenomy")) { speakers++; areas.insert(static_cast<int>(e.area)); }
   }
   require(speakers>=6,"the Ramenomy is spoken of by several NPCs");
-  require(speakers<20,"the Ramenomy is not forced into every line");
+  require(speakers<24,"the Ramenomy is not forced into every line");
   require(areas.size()>=6,"the Ramenomy is spoken of across areas");
   require(has(ajitamaLoreLine(AjitamaSpeakerKind::Southbridge,0,true,0),"Ramenomy"),"June feels the Ramenomy tight since Shell Shock");
   require(has(ajitamaLoreLine(AjitamaSpeakerKind::Walkup,35,true,3),"Ramenomy"),"Vera feels the Ramenomy loosen as seals fall");

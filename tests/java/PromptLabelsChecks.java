@@ -59,6 +59,18 @@ public final class PromptLabelsChecks {
   check(PromptLabels.cueTextSizeSp("P1 DONE P2 WAIT P3 OFF P4 DONE\nP5 WAIT")==24f,"two status lines shrink the cue to 24sp");
   check(PromptLabels.cueTextSizeSp("a\nb\nc")==20f,"three status lines shrink the cue to 20sp");
   check(PromptLabels.cueTextSizeSp("a\nb\nc\nd")==20f,"four status lines stay at the 20sp floor");
+  // Accessibility sweep 2 (2026-12-09): the QTE cue is the most
+  // time-critical text in the game, so it follows the player's UI
+  // Scale setting like the HUD does. Large enlarges cue text and
+  // box together; Small shrinks both; Normal is unchanged.
+  check(PromptLabels.uiScaleFactor(1)==1f,"Normal UI scale keeps the cue size");
+  check(PromptLabels.uiScaleFactor(2)==1.25f,"Large UI scale grows the cue by the HUD ratio 20/16");
+  check(PromptLabels.uiScaleFactor(0)==0.875f,"Small UI scale shrinks the cue by the HUD ratio 14/16");
+  check(PromptLabels.uiScaleFactor(7)==1f,"an out-of-range UI scale reads as Normal, never a broken cue");
+  check(PromptLabels.cueTextSizeSp("",2)==37.5f,"Large UI scale enlarges the one-line cue");
+  check(PromptLabels.cueTextSizeSp("a\nb\nc",2)==25f,"Large UI scale lifts the three-line cue off the 20sp floor");
+  check(PromptLabels.cueTextSizeSp("",0)==26.25f,"Small UI scale shrinks the one-line cue");
+  check(PromptLabels.cueTextSizeSp("",1)==30f,"Normal UI scale keeps the 30sp cue");
   // QTE button glyphs (Boss playtest 2026-12-01: a visual representation of the button, not
   // just the word). Keycodes are Android KeyEvent values: BUTTON_A 96 (Cross), BUTTON_B 97
   // (Circle), BUTTON_Y 100 (Triangle), BUTTON_L1 102, BUTTON_R2 105, DPAD_UP 19.

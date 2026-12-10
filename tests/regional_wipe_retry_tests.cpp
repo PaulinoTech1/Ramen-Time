@@ -110,9 +110,12 @@ int main() {
   s.opening=MarketOpening::afterOrder(); s.world.exploring=true; s.world.area=AreaId::Canal;
   placeAtTrigger(s,0,BossId::KettleWarden); placeAtTrigger(s,1,BossId::KettleWarden);
   require(s.startRegionalFight(BossId::KettleWarden,presence),"the Kettle Warden fight starts");
-  const std::string bossBeforeWipe=saveBossProgress(s.bossProgress);
   wipeFight(s,presence,BossId::KettleWarden);
-  require(saveBossProgress(s.bossProgress)==bossBeforeWipe,"the wipe itself loses no boss progress");
+  // Boss roster depth 2: the wipe records the defeat (defeatCount was
+  // never incremented anywhere) so the boss remembers the attempt;
+  // nothing else is lost or granted.
+  const auto& kettleRec=s.bossProgress.bosses[static_cast<std::size_t>(BossId::KettleWarden)];
+  require(kettleRec.defeatCount==1 && !kettleRec.defeated && kettleRec.victoryCount==0,"the wipe records the defeat and loses no boss progress");
   require(s.ambientText.empty(),"the wipe clears the stale fight-start announcement so the guide shows");
   const std::string guide=s.explorationGuideText(presence);
   require(guide.rfind("The party fell to The Kettle Warden. No progress was lost. Press Confirm to retry the fight.",0)==0,"the retry line reads first in the guide, naming the boss and the cost");

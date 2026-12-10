@@ -85,7 +85,18 @@ static std::string oracleStoryText(const QuestLog& log,int clock,StoryTrigger tr
     const auto& opt=kQuestOptions[static_cast<std::size_t>(branchDef->optionsOffset+i)];
     text+="\n"+std::string(i==selection?"> ":"  ")+opt.text;
     if(opt.needsVictory) text+=" (win the opening fight first)";
+    if(quest==21 && i==2) text+=" (starts a fight)";
    }
+   // Quest depth pass 2 consequence note, derived from the option
+   // rewards independently: finality always, variance only when the
+   // options pay differently.
+   bool vary=false;
+   if(branchDef!=nullptr) for(int i=1;i<branchDef->optionCount;i++) {
+    const auto& a0=kQuestOptions[static_cast<std::size_t>(branchDef->optionsOffset)];
+    const auto& ai=kQuestOptions[static_cast<std::size_t>(branchDef->optionsOffset+i)];
+    if(a0.reward.soy!=ai.reward.soy || a0.reward.achievement!=ai.reward.achievement) vary=true;
+   }
+   text+=vary?"\nThe choice is final. Some endings carry a reward.":"\nThe choice is final.";
    text+="\nLeft stick up/down: choose | Cross/R1: decide.";
    continue;
   }
@@ -195,7 +206,7 @@ int main() {
   // open-only. The branch used to sit below the visible scroll of the
   // full counter text, where the cursor could not reach it.
   { QuestLog log; log.stages[7]=2; Debate d; d.begin();
-    require(storyModalText(log,4,StoryTrigger::Counter,&d)=="[The Perfect Pressure] The engineers ask. Choose what happens next:\n> Add tasting data to the objective\n  Tell them the model is the achievement\n  Ask a chef to taste it\nLeft stick up/down: choose | Cross/R1: decide.\nCircle: back.","M5: non-modal pending quest renders alone open-only"); }
+    require(storyModalText(log,4,StoryTrigger::Counter,&d)=="[The Perfect Pressure] The engineers ask. Choose what happens next:\n> Add tasting data to the objective\n  Tell them the model is the achievement\n  Ask a chef to taste it\nThe choice is final.\nLeft stick up/down: choose | Cross/R1: decide.\nCircle: back.","M5: non-modal pending quest renders alone open-only"); }
   // Deferrals render nothing open-only and the deferral line in full.
   { QuestLog log; log.stages[6]=2; Debate d; d.closedAt=7;
     require(storyModalText(log,7,StoryTrigger::Counter,&d).empty(),"M5: deferred debate renders nothing open-only");

@@ -17,8 +17,9 @@ namespace ramen {
 // and not all of the shift is gratitude: hope, unease, resentment,
 // and doubling down all show up. Trigger state is the existing
 // post-loss record (CampaignProgress::defeats > 0); no new save
-// state. Two NPCs per area carry it, wired through the existing
-// roster, Southbridge-local, and walk-up talk branches in Session.
+// state. Two NPCs per area carry it across all 12 areas, wired
+// through the roster, Southbridge-local, walk-up, and Wave 2
+// resident talk branches in Session.
 // The world economy is the Ramenomy (Boss 2026-12-08): the transfer
 // and consumption of ramen throughout the world. Nobody defines it;
 // people feel it tighten and loosen in their shops and streets, the
@@ -26,7 +27,7 @@ namespace ramen {
 // a tracked simulation.
 enum class AjitamaOpinion { Poltriology, Challenged, DontCare, JustRamen };
 enum class AjitamaEventName { ShellShock, TareNightmare, InevitableRevolt, FourIsTheCharm, HumanitysLastBowl };
-enum class AjitamaSpeakerKind { Roster, Walkup, Southbridge };
+enum class AjitamaSpeakerKind { Roster, Walkup, Southbridge, Wave2 };
 inline const char* ajitamaEventNameText(AjitamaEventName n) {
  switch(n) {
   case AjitamaEventName::TareNightmare: return "Tare Nightmare of the Sunken Sky";
@@ -47,7 +48,7 @@ struct AjitamaLoreEntry {
  const char* mid;  // coda once 1-6 seals have fallen
  const char* late; // coda once 7+ seals have fallen
 };
-inline constexpr std::array<AjitamaLoreEntry,20> kAjitamaLore{{
+inline constexpr std::array<AjitamaLoreEntry,24> kAjitamaLore{{
  {AjitamaSpeakerKind::Roster,0,AreaId::Market,"Mara (Kind Employee)",AjitamaOpinion::Poltriology,AjitamaEventName::ShellShock,
   "\"Shell Shock, people call it. Some guy demanded four sacred ajitama in one bowl, more than the chickens could possibly supply. Now my regulars whisper their orders. Whoever he was, he never studied poltriology.\"",
   "\"A few of those chickens have gone quiet since. I still count the eggs twice before I serve them.\"",
@@ -128,36 +129,78 @@ inline constexpr std::array<AjitamaLoreEntry,20> kAjitamaLore{{
   "Shell Shock, if you say so. Somebody took too many sacred ajitama and the chickens stopped being polite about it. I don't care what the shore calls it; the fish were never consulted.",
   "Fewer shadows over the shelf lately. The fish approve, probably.",
   "You are famous on this bank now. Fame scares fish. So do heroes."},
+ {AjitamaSpeakerKind::Wave2,0,AreaId::ShrewsburyStreet,"Nonno Gianni",AjitamaOpinion::Challenged,AjitamaEventName::ShellShock,
+  "NONNO GIANNI: Shell Shock, eh? Some fellow demanded four sacred ajitama in one bowl, more than the chickens could possibly supply, and now Restaurant Row cooks with one eye on the sky. About time somebody finally challenged them, I say. The East Side respects a kitchen that fights back.",
+  "NONNO GIANNI: Bowls moving again on Shrewsbury Street. You can taste the Ramenomy loosen when the awnings fill up.",
+  "NONNO GIANNI: You keep winning and the whole street wants to feed you. Careful, fame is a rich broth. It sits heavy."},
+ {AjitamaSpeakerKind::Wave2,1,AreaId::ShrewsburyStreet,"Valerie",AjitamaOpinion::JustRamen,AjitamaEventName::ShellShock,
+  "VALERIE: Shell Shock or not, these patio tables still need wiping before the dinner crowd. A man got greedy with the sacred ajitama, the chickens declared war on the ramen shops, and I just want ramen at the end of my shift like everybody else.",
+  "VALERIE: Regulars are coming back to the red awnings. Quieter street, fuller tables.",
+  "VALERIE: People point you out to their kids now. I point them at the menu. We both have jobs."},
+ {AjitamaSpeakerKind::Wave2,4,AreaId::ElmPark,"Maeve",AjitamaOpinion::Poltriology,AjitamaEventName::ShellShock,
+  "MAEVE: Shell Shock reached even Elm Park. Some man demanded four sacred ajitama in one bowl and the ponds have had wings over them ever since. He clearly didn't study poltriology; the footbridge pigeons could have warned him.",
+  "MAEVE: The pond paths feel calmer in my sketches lately. Fewer shadows crossing the page.",
+  "MAEVE: My studio crit keeps asking about the figure by the kiosk. You are becoming local composition."},
+ {AjitamaSpeakerKind::Wave2,5,AreaId::ElmPark,"Arthur",AjitamaOpinion::DontCare,AjitamaEventName::FourIsTheCharm,
+  "ARTHUR: Four is the charm, the students call it. Some greedy man put four sacred ajitama in one bowl, the chickens stopped holding back, and the ducks have opinions. I don't care what they call it; don't toss noodles to the waterfowl.",
+  "ARTHUR: Quieter benches, calmer pond. Thirty years on Highland Street and I notice a quiet park.",
+  "ARTHUR: Win all you like, young person. The benches were here before the war and they will outlast the parade."},
 }};
 inline const AjitamaLoreEntry* ajitamaLoreEntry(AjitamaSpeakerKind kind,int key) {
  for(const auto& e:kAjitamaLore) if(e.kind==kind && e.key==key) return &e;
  return nullptr;
 }
+// Post-completion coda (endgame polish 2026-12-09): once the Susano
+// Chicken falls the war talk ends. One coda per opinion, so the four
+// ways of seeing Shell Shock each close in character: the poltriology
+// scold counts eggs carefully forever, the challenger savors the quiet
+// roosts, the indifferent notice only the calm, and the hungry finally
+// just get ramen. Replaces the late coda; no new save state, the
+// caller passes the existing susanoDefeated record.
+inline const char* ajitamaCompletionCoda(AjitamaOpinion opinion) {
+ switch(opinion) {
+  case AjitamaOpinion::Challenged: return "\"The roosts are quiet and the shops are open. Challenged, answered, settled. I can live with that ending.\"";
+  case AjitamaOpinion::DontCare: return "\"Heard the big one fell. Streets feel ordinary again. Ordinary is fine by me.\"";
+  case AjitamaOpinion::JustRamen: return "\"No more war over breakfast. Just ramen, the way it should have stayed.\"";
+  default: return "\"Four ajitama started it and somebody finished it. We count eggs carefully in this city now. Poltriology, learned the hard way.\"";
+ }
+}
 // Empty before the Golden Chicken loss and for uncovered speakers.
-// After the loss: the NPC's line, plus a mid coda at 1-6 seals or a
-// late coda at 7+ seals.
-inline std::string ajitamaLoreLine(AjitamaSpeakerKind kind,int key,bool postLoss,int seals) {
+// After the loss: the NPC's line, plus a mid coda at 1-6 seals, a
+// late coda at 7+ seals, or the completion coda once the campaign
+// is complete (Susano defeated).
+inline std::string ajitamaLoreLine(AjitamaSpeakerKind kind,int key,bool postLoss,int seals,bool campaignComplete=false) {
  if(!postLoss) return "";
  const AjitamaLoreEntry* e=ajitamaLoreEntry(kind,key);
  if(e==nullptr) return "";
  std::string out=e->line;
- if(seals>=7) { out+=" "; out+=e->late; }
+ if(campaignComplete) { out+=" "; out+=ajitamaCompletionCoda(e->opinion); }
+ else if(seals>=7) { out+=" "; out+=e->late; }
  else if(seals>=1) { out+=" "; out+=e->mid; }
  return out;
 }
+// Talk-banner dwell for a line carrying lore: the rumor runs long,
+// so the banner outlasts the fixed 240-tick talk banner in
+// proportion to its length (about 15 chars a second at 60 Hz),
+// capped so one talk never holds the banner hostage.
+inline int ajitamaLoreDwellTicks(const std::string& text) {
+ const int byLength=static_cast<int>(text.size())*4;
+ if(byLength<240) return 240;
+ return byLength>900?900:byLength;
+}
 inline bool validAjitamaLore() {
- int perArea[10]={};
+ int perArea[12]={};
  for(const auto& e:kAjitamaLore) {
   if(e.npc==nullptr || !*e.npc || e.line==nullptr || !*e.line) return false;
   if(e.mid==nullptr || !*e.mid || e.late==nullptr || !*e.late) return false;
-  if(static_cast<int>(e.area)<0 || static_cast<int>(e.area)>=10) return false;
+  if(static_cast<int>(e.area)<0 || static_cast<int>(e.area)>=12) return false;
   perArea[static_cast<int>(e.area)]++;
   for(const auto& other:kAjitamaLore) {
    if(&other==&e) continue;
    if(other.kind==e.kind && other.key==e.key) return false;
   }
  }
- for(int a=0;a<10;a++) if(perArea[a]!=2) return false;
+ for(int a=0;a<12;a++) if(perArea[a]!=2) return false;
  return true;
 }
 } // namespace ramen
