@@ -656,6 +656,15 @@ struct Session {
    }
   }
   coopEmotes.tick();
+  // Text depth 4: co-op beat banners overwrote a live intro/callout
+  // banner whole at a fixed 90/150 ticks. They ride a live banner
+  // (deduped) and dwell on the reading budget like every merge.
+  auto announceCoop=[&](const std::string& line,int floorTicks) {
+   if(!ambientText.empty() && ambientTextTicks>90) {
+    if(ambientText.find(line)==std::string::npos) ambientText+="\n"+line;
+    ambientTextTicks=std::max(ambientTextTicks,bannerDwellTicks(ambientText,floorTicks,longerPrompts));
+   } else { ambientText=line; ambientTextTicks=bannerDwellTicks(line,floorTicks,longerPrompts); }
+  };
   const bool wasFlow=coop.brothFlowActive();
   coop.tickTimers();
   for(unsigned i=0;i<12;i++) {
@@ -666,8 +675,7 @@ struct Session {
    if(coop.brothFlowActive()) p.throwCooldown=std::min(p.throwCooldown,0.12f);
    const int sharedTo=coop.tryShareEgg(targetArena,effectivePresence,static_cast<int>(i),in[i].guard,in[i].interact);
    if(sharedTo>=0) {
-    ambientText=playerLabel(i)+" shared an egg with "+playerLabel(static_cast<unsigned>(sharedTo))+"!";
-    ambientTextTicks=90;
+    announceCoop(playerLabel(i)+" shared an egg with "+playerLabel(static_cast<unsigned>(sharedTo))+"!",90);
    }
    if(in[i].interact && coop.nearestDownedTeammate(targetArena,effectivePresence,static_cast<int>(i))>=0) {
     coop.applyReviveCover(targetArena,effectivePresence,static_cast<int>(i));
@@ -679,13 +687,11 @@ struct Session {
     const int bonusPct=(activeSparringModifier==BossModifier::DoubleSetup)?50:kCoopSetupBonusPercent;
     targetArena.teamSetupBonusPercent=bonusPct;
     targetArena.teamSetupCreator=static_cast<int>(i);
-    ambientText="TEAM OPENING +"+std::to_string(bonusPct)+"%!";
-    ambientTextTicks=90;
+    announceCoop("TEAM OPENING +"+std::to_string(bonusPct)+"%!",90);
    }
   }
   if(!wasFlow && coop.brothFlowActive()) {
-   ambientText="BROTH FLOW ACTIVE! Party throws & stagger surging!";
-   ambientTextTicks=150;
+   announceCoop("BROTH FLOW ACTIVE! Party throws & stagger surging!",150);
   }
   if(activeSparringModifier==BossModifier::SpeedBroth && targetArena.bossStaggerTicks==0 && (targetArena.ticks%20u)==0u) {
    targetArena.bossStaggerMeter=std::min(99,targetArena.bossStaggerMeter+2);
@@ -883,7 +889,7 @@ struct Session {
   if(arena.boss.pressureCallout) {
    arena.boss.pressureCallout=false;
    const char* line=chickenPressureCallout(arena.boss.attack);
-   if(*line) { const auto merged=mergePressureCallout(ambientText,ambientTextTicks,line); ambientText=merged.first; ambientTextTicks=merged.second; } // depth 3: never cut a longer banner short
+   if(*line) { const auto merged=mergePressureCallout(ambientText,ambientTextTicks,line,longerPrompts); ambientText=merged.first; ambientTextTicks=merged.second; } // depth 3: never cut a longer banner short
   }
  }
  // Day 3 G3: the objective state machine. Before the opening victory
@@ -3661,8 +3667,10 @@ struct Session {
  void announceMasteryTierUp(unsigned player,int tech) {
   const std::string line=playerLabel(player)+" mastery: "+kTechniques[static_cast<std::size_t>(tech)].name+
    " is now "+masteryName(masteryTier(mastery[player].xp[static_cast<std::size_t>(tech)]))+".";
-  if(!ambientText.empty() && ambientTextTicks>0) ambientText+="\n"+line;
-  else { ambientText=line; ambientTextTicks=240; }
+  // Text depth 4: riding a live banner appended the line but kept
+  // the old dwell, so a tier-up could fade in a few ticks.
+  if(!ambientText.empty() && ambientTextTicks>0) { ambientText+="\n"+line; ambientTextTicks=std::max(ambientTextTicks,bannerDwellTicks(ambientText,240,longerPrompts)); }
+  else { ambientText=line; ambientTextTicks=bannerDwellTicks(line,240,longerPrompts); }
  }
  // Drain the regional arena's accumulated mastery XP into this Session's
  // mastery state (same rule as drainMasteryXp). A tier-up re-applies
@@ -3708,7 +3716,7 @@ struct Session {
   if(id==BossId::ChashuEmperor)
    for(unsigned i=0;i<12;i++) if((chashuMask&(1u<<i))!=0) grantIngredient(loadouts[i],"emperor_chashu");
   awardVictoryXp(presence|regionalParticipantMask,repeat,id,false);
-  if(chashuNew) { lastVictoryXpText+="\nUnlocked: Emperor Chashu for the Bowl Builder."; if(!ambientText.empty()) ambientText+="\nUnlocked: Emperor Chashu for the Bowl Builder."; }
+  if(chashuNew) { lastVictoryXpText+="\nUnlocked: Emperor Chashu for the Bowl Builder."; if(!ambientText.empty()) { ambientText+="\nUnlocked: Emperor Chashu for the Bowl Builder."; ambientTextTicks=std::max(ambientTextTicks,bannerDwellTicks(ambientText,320,longerPrompts)); } }
   grantVictoryCredit(id,r.victoryCount,presence|regionalParticipantMask,id==BossId::GoldenChicken);
  }
  // Record an opening / hungry-rematch victory against the Golden Chicken.
@@ -3850,7 +3858,7 @@ struct Session {
     if(!line.empty()) announcement=announcement.empty()?line:announcement+"\n"+line; // depth 3: phase and enrage on one hit both read; enrage no longer overwrites the phase line in the same tick
    }
    if(!announcement.empty()) {
-    const auto merged=mergeFightAnnouncement(ambientText,ambientTextTicks,announcement);
+    const auto merged=mergeFightAnnouncement(ambientText,ambientTextTicks,announcement,longerPrompts);
     ambientText=merged.first; ambientTextTicks=merged.second;
    }
   }
@@ -3864,7 +3872,7 @@ struct Session {
      && regional->bossState()==static_cast<int>(BossState::Telegraph)) {
    const std::string callout=telegraphCallout(regional->id(),regional->attackOrdinal());
    if(!callout.empty()) {
-    const auto merged=mergeTelegraphCallout(ambientText,ambientTextTicks,callout);
+    const auto merged=mergeTelegraphCallout(ambientText,ambientTextTicks,callout,longerPrompts);
     ambientText=merged.first; ambientTextTicks=merged.second;
    }
   }
@@ -6323,9 +6331,9 @@ struct Session {
       at=nl+1;
      }
      ambientText=kept.empty()?note:kept+"\n"+note;
-     ambientTextTicks=std::max(ambientTextTicks,240);
+     ambientTextTicks=std::max(ambientTextTicks,bannerDwellTicks(ambientText,240,longerPrompts));
     }
-    else { ambientText=note; ambientTextTicks=240; }
+    else { ambientText=note; ambientTextTicks=bannerDwellTicks(note,240,longerPrompts); }
    }
    // Crew callouts: observe fight beats and surface one pending line
    // only when the ambient banner is free, so objective/victory text
@@ -6335,7 +6343,7 @@ struct Session {
     companions.observeCallouts(calloutArena,presence&~companions.mask,inLiveFight);
     if(ambientText.empty() || ambientTextTicks<=0) {
      std::string line=companions.takeCallout();
-     if(!line.empty()) { ambientText=line; ambientTextTicks=180; }
+     if(!line.empty()) { ambientText=line; ambientTextTicks=bannerDwellTicks(line,180,longerPrompts); }
     }
    }
   }
@@ -6821,8 +6829,9 @@ struct Session {
    for(unsigned ri=0;ri<12;ri++) {
     if((presence&(1u<<ri))!=0 && in[ri].connected && !in[ri].cancel && in[ri].guard && in[ri].dodge) {
      if(coop.regroupPartyToLeader(world,presence,static_cast<int>(ri))) {
-      ambientText=playerLabel(ri)+" called the party to regroup!";
-      ambientTextTicks=150;
+      { const std::string line=playerLabel(ri)+" called the party to regroup!";
+        if(!ambientText.empty() && ambientTextTicks>90) { if(ambientText.find(line)==std::string::npos) ambientText+="\n"+line; ambientTextTicks=std::max(ambientTextTicks,bannerDwellTicks(ambientText,150,longerPrompts)); }
+        else { ambientText=line; ambientTextTicks=bannerDwellTicks(line,150,longerPrompts); } }
       break;
      }
     }
@@ -7108,9 +7117,12 @@ struct Session {
     // authored signage rotation (kTechnocopiaSignage had no production
     // reader). One sign per press, transient rotation, no reward.
     if(nearTechnocopiaBulletin(i)) {
-     ambientText=std::string("Bulletin board:\n")+kTechnocopiaSignage[static_cast<std::size_t>(technocopiaSignIndex%7)];
+     // Text depth 4: a corrupt negative rotation indexed the signage
+     // table out of bounds; the rotation wraps into range.
+     technocopiaSignIndex=((technocopiaSignIndex%7)+7)%7;
+     ambientText=std::string("Bulletin board:\n")+kTechnocopiaSignage[static_cast<std::size_t>(technocopiaSignIndex)];
      technocopiaSignIndex=(technocopiaSignIndex+1)%7;
-     ambientTextTicks=240;
+     ambientTextTicks=bannerDwellTicks(ambientText,240,longerPrompts);
      world.requireRelease(); return;
     }
     // Union Station (Historical Worcester M10): Square on Portland
@@ -7304,7 +7316,7 @@ struct Session {
       ambientTextTicks=bannerDwellTicks(ambientText,240,longerPrompts);
      } else {
       missRamen.interact(static_cast<int>(i),world.visits[7],presence);
-      ambientText=missRamen.text(presence)+"\nExamine "+std::to_string(std::min(missRamen.interactionsThisVisit,MissRamenExterior::stepCount()))+" of "+std::to_string(MissRamenExterior::stepCount())+". Stay on Southbridge Street until the tour is done; leaving restarts the count."; ambientTextTicks=bannerDwellTicks(ambientText,240,longerPrompts);
+      ambientText=missRamen.text(presence)+"\nExamine "+std::to_string(std::clamp(missRamen.interactionsThisVisit,0,MissRamenExterior::stepCount()))+" of "+std::to_string(MissRamenExterior::stepCount())+". Stay on Southbridge Street until the tour is done; leaving restarts the count."; ambientTextTicks=bannerDwellTicks(ambientText,240,longerPrompts);
      }
      world.requireRelease(); return;
     }
@@ -7338,14 +7350,14 @@ struct Session {
        "Back at Betty's. One bowl, no noodles, same stool. The cook nods like you never left.",
        "Betty's again. The chalkboard still reads ONE BOWL. Nothing to order, nothing to win, just the room.",
        "Return visit to Betty's. Warm room, low counter, one bowl that is not ramen. That is the whole menu, again."};
-      ambientText=kBettyReturnLines[static_cast<std::size_t>(bettysInterior.totalInteractions%3)];
-      bettysInterior.totalInteractions=std::min(100000,bettysInterior.totalInteractions+1);
-      ambientTextTicks=240;
+      ambientText=kBettyReturnLines[static_cast<std::size_t>(((bettysInterior.totalInteractions%3)+3)%3)];
+      bettysInterior.totalInteractions=std::clamp(bettysInterior.totalInteractions+1,0,100000);
+      ambientTextTicks=bannerDwellTicks(ambientText,240,longerPrompts);
      } else if(bettysExterior.sequenceComplete) {
       bettysInterior.interact(static_cast<int>(i),world.visits[7],presence);
       // Tour count parity with Miss Ramen: the beat count and the
       // leaving-restarts rule are stated, not discovered.
-      ambientText=bettysInterior.text(presence)+"\nTour beat "+std::to_string(std::min(bettysInterior.interactionsThisVisit,HurricaneBettysInterior::stepCount()))+" of "+std::to_string(HurricaneBettysInterior::stepCount())+". Stay on Southbridge Street until the tour is done; leaving restarts the count."; ambientTextTicks=bannerDwellTicks(ambientText,240,longerPrompts);
+      ambientText=bettysInterior.text(presence)+"\nTour beat "+std::to_string(std::clamp(bettysInterior.interactionsThisVisit,0,HurricaneBettysInterior::stepCount()))+" of "+std::to_string(HurricaneBettysInterior::stepCount())+". Stay on Southbridge Street until the tour is done; leaving restarts the count."; ambientTextTicks=bannerDwellTicks(ambientText,240,longerPrompts);
      } else {
       bettysExterior.interact(static_cast<int>(i),world.visits[7],presence);
       ambientText=bettysExterior.text(presence); ambientTextTicks=bannerDwellTicks(ambientText,240,longerPrompts);
@@ -7437,7 +7449,7 @@ struct Session {
       // history remark when they know something about this street.
       std::string talkText=std::string(southbridgeNpcDef(nearSb).name)+": "+southbridgeNpcs.talk(nearSb);
       if(const char* remark=historicalNpcs.remarkFor(nearSb,historicalMap)) { talkText+="\n"; talkText+=remark; }
-      ambientText=withAjitamaLore(withNpcConditionCoda(talkText,NpcCodaKind::Southbridge,static_cast<int>(nearSb),npcCondition()),AjitamaSpeakerKind::Southbridge,static_cast<int>(nearSb)); ambientTextTicks=ajitamaLoreDwellTicks(ambientText);
+      ambientText=withAjitamaLore(withNpcConditionCoda(talkText,NpcCodaKind::Southbridge,static_cast<int>(nearSb),npcCondition()),AjitamaSpeakerKind::Southbridge,static_cast<int>(nearSb)); ambientTextTicks=ajitamaLoreDwellTicks(ambientText,longerPrompts);
       world.requireRelease(); return;
      }
     }
@@ -7461,7 +7473,7 @@ struct Session {
      const auto subject=memorySubjectForNpc(near);
      const auto line=memoryDialogue(npcMemory,subject,memorySnapshot());
      const auto& def=npcDef(near); std::string displayName=def.name; if(def.title!=nullptr && *def.title) { displayName+=" ("; displayName+=def.title; displayName+=")"; }
-     if(line.line!=nullptr) { ambientText=withAjitamaLore(displayName+": "+line.line,AjitamaSpeakerKind::Roster,static_cast<int>(near)); ambientTextTicks=ajitamaLoreDwellTicks(ambientText); acknowledgeMemoryLine(subject,line); world.requireRelease(); return; }
+     if(line.line!=nullptr) { ambientText=withAjitamaLore(displayName+": "+line.line,AjitamaSpeakerKind::Roster,static_cast<int>(near)); ambientTextTicks=ajitamaLoreDwellTicks(ambientText,longerPrompts); acknowledgeMemoryLine(subject,line); world.requireRelease(); return; }
      // R1 coherence G4 (design 2.6, pattern P15): stage-gated quest
      // dialogue overrides, consulted after the memory line check and
      // before the rotating lines. The helper applies the quest-stage
@@ -7471,7 +7483,7 @@ struct Session {
      // exist, the override replaces the rotating line for that talk
      // without consuming rotation (see questDialogueOverrideForNpc).
      const QuestDerivationInputs questIn{quests,story,hospital,fortune,winter,world};
-     if(const char* overrideLine=questDialogueOverrideForNpc(near,questIn)) { ambientText=withAjitamaLore(displayName+": "+overrideLine,AjitamaSpeakerKind::Roster,static_cast<int>(near)); ambientTextTicks=ajitamaLoreDwellTicks(ambientText); world.requireRelease(); return; }
+     if(const char* overrideLine=questDialogueOverrideForNpc(near,questIn)) { ambientText=withAjitamaLore(displayName+": "+overrideLine,AjitamaSpeakerKind::Roster,static_cast<int>(near)); ambientTextTicks=ajitamaLoreDwellTicks(ambientText,longerPrompts); world.requireRelease(); return; }
      // Intuitiveness (F4): during Recovery, Geno points at the errand
      // instead of rotating roster lines. Derived from objectiveState
      // and the same first-hop direction the guide uses; rotation is
@@ -7488,7 +7500,7 @@ struct Session {
      const bool recognitionTalk=npcs.recognitionDue(near);
      const std::string baseLine=npcs.talk(near);
      const char* tpuLine=recognitionTalk?nullptr:npcTpu.consumeDialogueLine(npcBrainSlotForRoster(near),areaLiberatedForBrain(world.area),npcTpu.lastPollMs,static_cast<int>(partyView(presence).total()));
-     ambientText=withAjitamaLore(withNpcConditionCoda(displayName+": "+(tpuLine!=nullptr?std::string(tpuLine):baseLine),NpcCodaKind::Roster,static_cast<int>(near),npcCondition()),AjitamaSpeakerKind::Roster,static_cast<int>(near)); ambientTextTicks=ajitamaLoreDwellTicks(ambientText);
+     ambientText=withAjitamaLore(withNpcConditionCoda(displayName+": "+(tpuLine!=nullptr?std::string(tpuLine):baseLine),NpcCodaKind::Roster,static_cast<int>(near),npcCondition()),AjitamaSpeakerKind::Roster,static_cast<int>(near)); ambientTextTicks=ajitamaLoreDwellTicks(ambientText,longerPrompts);
      world.requireRelease(); return;
      }
     }
@@ -7527,7 +7539,7 @@ struct Session {
      const bool recognitionTalk=!firstLib && walkups.recognitionDue(speaker);
      const std::string baseLine=walkups.talk(speaker,areaLib);
      const char* tpuLine=(firstLib||recognitionTalk)?nullptr:npcTpu.consumeDialogueLine(npcBrainSlotForWalkup(speaker),areaLib,npcTpu.lastPollMs,static_cast<int>(partyView(presence).total()));
-     ambientText=withAjitamaLore(firstLib?std::string(walkupName(speaker))+": "+baseLine:withNpcConditionCoda(std::string(walkupName(speaker))+": "+(tpuLine!=nullptr?std::string(tpuLine):baseLine),NpcCodaKind::Walkup,speaker,npcCondition()),AjitamaSpeakerKind::Walkup,speaker); ambientTextTicks=ajitamaLoreDwellTicks(ambientText);
+     ambientText=withAjitamaLore(firstLib?std::string(walkupName(speaker))+": "+baseLine:withNpcConditionCoda(std::string(walkupName(speaker))+": "+(tpuLine!=nullptr?std::string(tpuLine):baseLine),NpcCodaKind::Walkup,speaker,npcCondition()),AjitamaSpeakerKind::Walkup,speaker); ambientTextTicks=ajitamaLoreDwellTicks(ambientText,longerPrompts);
      world.requireRelease(); return;
     }
     if(world.area==AreaId::KelleySquare && stuggle.present && stuggle.nearestPlayerDistance(world.walkers,presence)<=2.f) {
@@ -7579,7 +7591,7 @@ struct Session {
         applyBuilds();
         progress.changed();
        }
-       if(shopCooldownTicks[static_cast<std::size_t>(shopIdx)]==0) {
+       if(shopCooldownTicks[static_cast<std::size_t>(shopIdx)]<=0) {
         const int xp=progressionV2Enabled?(firstTaste?kDistrictShopFirstXp:kDistrictShopRepeatXp):shop->bonusXp;
         awardXp(presence,xp,false);
         xpGranted=effectiveXpGrant(xp,false);
@@ -7627,7 +7639,6 @@ struct Session {
      if(wb>=0) {
       bool newlyFound=false;
       ambientText=wooBoxes.inspect(wb,newlyFound);
-      ambientTextTicks=bannerDwellTicks(ambientText,300,longerPrompts);
       if(newlyFound) {
        if(progressionV2Enabled) { awardXp(presence,50,false); ambientText+=" (+"+std::to_string(effectiveXpGrant(50,false))+" XP each)"; }
        if(completeGameMode) {
@@ -7638,6 +7649,8 @@ struct Session {
        }
        progress.changed();
       }
+      // Text depth 4: dwell after the XP/milestone appends, not before.
+      ambientTextTicks=bannerDwellTicks(ambientText,300,longerPrompts);
       world.requireRelease(); return;
      }
     }
@@ -7671,15 +7684,15 @@ struct Session {
       const auto& nearPet=streetPets.pets[static_cast<std::size_t>(petIdx)];
       if(nearPet.petCooldown>0) {
        // Cooldown is real: no repeat heal, and the refusal says why.
-       ambientText=std::string("Give ")+nearPet.name+" some space before petting again.";
-       ambientTextTicks=120;
+       ambientText=std::string("Give ")+(nearPet.name!=nullptr&&*nearPet.name?nearPet.name:"your friend")+" some space before petting again.";
+       ambientTextTicks=bannerDwellTicks(ambientText,120,longerPrompts);
        world.requireRelease(); return;
       }
       ambientText=streetPets.pet(petIdx,static_cast<int>(i),weather.rainFelt(),progress.defeats>0,clock.hour(),bossProgress.susanoDefeated);
-      ambientTextTicks=bannerDwellTicks(ambientText,180,longerPrompts);
       const int healed=std::min(5,std::max(0,arena.build[i].maxHealth-arena.players[i].health));
       arena.players[i].health+=healed;
       if(healed>0) ambientText+=" (+"+std::to_string(healed)+" HP)";
+      ambientTextTicks=bannerDwellTicks(ambientText,180,longerPrompts);
       world.requireRelease(); return;
      }
     }
@@ -8008,7 +8021,7 @@ struct Session {
     }
    }
   }
-  if(arena.poltriumphDefeated && !meal.fightRewarded) { const int granted=meal.reward(presence); if(!ambientText.empty()) ambientText+="\n"+(granted>0?"+"+std::to_string(granted)+" Noodle Tickets each.":std::string("Ticket pouch full, no tickets added.")); }
+  if(arena.poltriumphDefeated && !meal.fightRewarded) { const int granted=meal.reward(presence); if(!ambientText.empty()) { ambientText+="\n"+(granted>0?"+"+std::to_string(granted)+" Noodle Tickets each.":std::string("Ticket pouch full, no tickets added.")); ambientTextTicks=std::max(ambientTextTicks,bannerDwellTicks(ambientText,240,longerPrompts)); } }
  }
 };
 }

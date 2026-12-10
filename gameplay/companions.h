@@ -130,12 +130,14 @@ struct CompanionState {
   int speaker = -1, seen = 0;
   for (int c = 0; c < 12; ++c) if (isCompanion(c)) ++seen;
   if (seen == 0) { pendingCallout = CrewCallout::None; return {}; }
-  int pick = calloutCount % seen;
+  // Text depth 4: a corrupt negative count picked speaker -1 and
+  // indexed the line table out of bounds; the rotation wraps.
+  int pick = ((calloutCount % seen) + seen) % seen;
   for (int c = 0; c < 12; ++c) if (isCompanion(c) && pick-- == 0) { speaker = c; break; }
   const CrewCallout ev = pendingCallout;
   pendingCallout = CrewCallout::None;
   calloutCooldownTicks = kCrewCalloutCooldownTicks;
-  ++calloutCount;
+  if (calloutCount < 100000) ++calloutCount; else calloutCount = 0;
   const std::string name = playerName(static_cast<unsigned>(speaker));
   // One line per identity per beat: the crew fills whichever slots
   // the humans left free, so no companion speaks another person's
