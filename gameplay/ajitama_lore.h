@@ -145,6 +145,15 @@ inline std::string ajitamaLoreLine(AjitamaSpeakerKind kind,int key,bool postLoss
  else if(seals>=1) { out+=" "; out+=e->mid; }
  return out;
 }
+// Talk-banner dwell for a line carrying lore: the rumor runs long,
+// so the banner outlasts the fixed 240-tick talk banner in
+// proportion to its length (about 15 chars a second at 60 Hz),
+// capped so one talk never holds the banner hostage.
+inline int ajitamaLoreDwellTicks(const std::string& text) {
+ const int byLength=static_cast<int>(text.size())*4;
+ if(byLength<240) return 240;
+ return byLength>900?900:byLength;
+}
 inline bool validAjitamaLore() {
  int perArea[10]={};
  for(const auto& e:kAjitamaLore) {
