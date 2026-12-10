@@ -2,6 +2,7 @@
 #include <string>
 #include "district_identity.h"
 #include "world.h"
+#include "weather.h"
 #include "world_clock.h"
 namespace ramen {
 // LIVING-WORCESTER-2 Phase 5: Display-time time-of-day, weather, and milestone
@@ -12,6 +13,7 @@ namespace ramen {
 enum class DayPeriod { Morning, Midday, Evening, LateNight };
 
 inline DayPeriod dayPeriodForHour(int hour) {
+ hour = ((hour % 24) + 24) % 24; // a wrapped clock never reads Late Night at 25:00
  if (hour >= 6 && hour < 11) return DayPeriod::Morning;
  if (hour >= 11 && hour < 17) return DayPeriod::Midday;
  if (hour >= 17 && hour < 23) return DayPeriod::Evening;
@@ -27,18 +29,54 @@ inline const char* dayPeriodLabel(DayPeriod p) {
  }
 }
 
-inline std::string districtAtmosphereNote(AreaId area, int hour, bool raining) {
- const DayPeriod p = dayPeriodForHour(hour);
- std::string out = std::string("[") + dayPeriodLabel(p) + (raining ? " | Rain" : "") + "] ";
- const DistrictIdentity* d = districtIdentity(area);
- if (!d) return out + "Rain slides off Worcester's three-decker porches, prime hot-broth weather.";
- if (raining) return out + d->rain;
+inline const char* districtPeriodLine(const DistrictIdentity& d, DayPeriod p) {
  switch (p) {
-  case DayPeriod::Morning: return out + d->morning;
-  case DayPeriod::Midday: return out + d->midday;
-  case DayPeriod::Evening: return out + d->evening;
-  default: return out + d->lateNight;
+  case DayPeriod::Morning: return d.morning;
+  case DayPeriod::Midday: return d.midday;
+  case DayPeriod::Evening: return d.evening;
+  default: return d.lateNight;
  }
+}
+
+// Phase-aware note (weather depth 3): the bool form claimed full rain
+// from the first Gathering tick (0.3% intensity, no drops drawn) and
+// said nothing about wet ground after the rain stopped, while puddles
+// and sheen were still on screen. Gathering/easing below half
+// intensity keep the district period line and name the transition;
+// at or above half, the district rain line is honest. Clear with
+// residual wetness names the wet ground. Cosmetic only, as weather.h
+// states: no traction, scooter, or combat change follows from it.
+inline std::string districtAtmosphereNote(AreaId area, int hour, const Weather& weather) {
+ const DayPeriod p = dayPeriodForHour(hour);
+ const DistrictIdentity* d = districtIdentity(area);
+ const char* tag = "";
+ switch (weather.phase) {
+  case WeatherPhase::Gathering: tag = " | Rain gathering"; break;
+  case WeatherPhase::Rain: tag = " | Rain"; break;
+  case WeatherPhase::Easing: tag = " | Rain easing"; break;
+  case WeatherPhase::Clear: tag = weather.wetness > 0 ? " | Wet ground" : ""; break;
+ }
+ std::string out = std::string("[") + dayPeriodLabel(p) + tag + "] ";
+ if (!d) {
+  // Fallback never claims rain that is not falling.
+  if (weather.intensity() >= 500) return out + "Rain slides off Worcester's three-decker porches, prime hot-broth weather.";
+  if (weather.phase == WeatherPhase::Gathering) return out + "Clouds gather over Worcester's three-decker porches; broth weather is on its way.";
+  if (weather.phase == WeatherPhase::Easing) return out + "The rain eases over Worcester's three-decker porches.";
+  if (weather.wetness > 0) return out + "Worcester's three-decker porches drip over wet pavement.";
+  return out + "Worcester's three-decker porches stand over dry pavement.";
+ }
+ if (weather.intensity() >= 500) return out + d->rain;
+ out += districtPeriodLine(*d, p);
+ if (weather.phase == WeatherPhase::Gathering) out += " Clouds are gathering; rain is on its way.";
+ else if (weather.phase == WeatherPhase::Easing) out += " The rain is easing off.";
+ else if (weather.phase == WeatherPhase::Clear && weather.wetness > 0) out += " The ground is still wet from the rain.";
+ return out;
+}
+
+inline std::string districtAtmosphereNote(AreaId area, int hour, bool raining) {
+ Weather weather;
+ if (raining) { weather.phase = WeatherPhase::Rain; weather.wetness = 1000; }
+ return districtAtmosphereNote(area, hour, weather);
 }
 
 inline std::string chefMilestoneGreeting(const char* baseChefLine, bool fifthBowlUnlocked, int kaedamaTier, bool curatorUnlocked, bool raining) {
