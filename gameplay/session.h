@@ -2482,6 +2482,11 @@ struct Session {
   // refused, so the tip waits until the party is back outside.
   if(!scooterMountedThisSession && !world.inTechnocopia()) out+="Tip: Dodge mounts your scooter (2x walking speed).";
   if(!mapOpenedThisSession) { if(!out.empty()) out+="\n"; out+="Tip: Press Map to see the world map."; }
+  // Opening hour (2026-12-09): pause and the Field Manual were taught
+  // only inside the manual itself. During Recovery (the first hour,
+  // before the opening victory) the guide names both; the tip clears
+  // with the phase, so it never becomes permanent chrome.
+  if(objectiveState().phase==ObjectivePhase::Recovery) { if(!out.empty()) out+="\n"; out+="Tip: Press Pause for the menu. Moves practice (the Field Manual) is in Pause, then Settings."; }
   return out;
  }
  // C2 spoiler gating: the discovered-boss bitmask for worldText, built
