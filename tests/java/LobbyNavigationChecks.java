@@ -53,6 +53,16 @@ public final class LobbyNavigationChecks {
   // on its own throttle at the same timestamp the first pad stepped.
   check(device.axis(42,1,0,t)==1,"first pad steps again");
   check(device.axis(77,1,0,t)==1,"second pad steps at the same instant");
+  // Menus depth 3: a fast direction reversal inside the 100 ms
+  // throttle must not latch held and eat the step forever. The
+  // reversal is delayed, then steps while still held (hat motion
+  // and key repeats keep feeding the nav).
+  MenuNavigation fast=new MenuNavigation();
+  check(fast.axis(42,1,0,0)==1,"fast hat down steps");
+  check(fast.axis(42,0,0,20)==0,"fast hat release rearms");
+  check(fast.axis(42,-1,0,50)==0,"reversal inside throttle is delayed, not stepped");
+  check(fast.axis(42,-1,0,150)==-1,"held reversal steps once throttle clears");
+  check(fast.axis(42,-1,0,400)==0,"held reversal does not repeat after stepping");
   System.out.println("Lobby navigation checks="+checks+" PASS");
  }
 }
