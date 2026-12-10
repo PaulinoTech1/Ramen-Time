@@ -1419,7 +1419,7 @@ struct Session {
    // as the in-area line, so the first seal never assumes a shop
    // entry the player has not been told about. Venue is place
    // prose; the undiscovered holder and bowl stay hidden.
-   if(seal.hasVenue) line+="\nWalk to the "+seal.venue+", step inside its ramen shop, and press Confirm (X) twice to order.";
+   if(seal.hasVenue) { line+="\nWalk to the "; line+=seal.venue; line+=", step inside its ramen shop, and press Confirm (X) twice to order."; }
    return line;
   }
   if(here && seal.hasVenue) return "First, return to the Market and visit the ramen counter. Then walk to the "+seal.venue+", step inside its ramen shop, and press Confirm (X) twice to order.";
@@ -1429,7 +1429,7 @@ struct Session {
   line+=seal.district;
   if(!seal.districtIsAreaName) { line+=", "; line+=seal.areaPhrase; }
   line+='.';
-  if(seal.hasVenue) line+="\nWalk to the "+seal.venue+", step inside its ramen shop, and press Confirm (X) twice to order.";
+  if(seal.hasVenue) { line+="\nWalk to the "; line+=seal.venue; line+=", step inside its ramen shop, and press Confirm (X) twice to order."; }
   return line;
  }
  // Batch E (R3), generalized by the teach batch (H-FH-2, M7(c)): the
