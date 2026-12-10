@@ -138,7 +138,7 @@ public final class CueMixerChecks {
   check(loud.length>=quiet.length && loud.length==9261,"arena cluck is the 420ms thump under the clucks (9261 samples)");
   check(loudPeak>=quietPeak*3/2,"arena cluck peaks at least 1.5x the ambient cluck ("+loudPeak+" vs "+quietPeak+")");
   check(CueMixer.Kind.ARENA_CLUCK.throttleMs==0 && CueMixer.Kind.ARENA_CLUCK.priority==3,"arena cluck is unthrottled combat priority");
-  check(CueMixer.Kind.ARENA_CLUCK.ordinal()==CueMixer.Kind.values().length-1,"arena cluck was appended (existing kinds keep their ordinals)");
+  check(CueMixer.Kind.ARENA_CLUCK.ordinal()==28,"arena cluck keeps ordinal 28 (later kinds append after it)");
   check(CueMixer.arenaCluckBoom(2,29),"Execute + ArenaCluck routes the loud cue");
   check(!CueMixer.arenaCluckBoom(1,29) && !CueMixer.arenaCluckBoom(0,29) && !CueMixer.arenaCluckBoom(3,29) && !CueMixer.arenaCluckBoom(5,29),"the windup and idle states never route the loud cue");
   check(!CueMixer.arenaCluckBoom(2,0) && !CueMixer.arenaCluckBoom(2,23) && !CueMixer.arenaCluckBoom(2,28),"other attacks keep the ambient cluck");
@@ -191,6 +191,52 @@ public final class CueMixerChecks {
   String mixer=read("app/src/main/java/com/ramentime/game/controllers/CueMixer.java");
   check(!mixer.contains("import android"),"the mixer core stays Android-free");
   check(count(mixer,"AudioTrack.Builder")==0,"the core builds no tracks");
+  // Audio cue audit 2026-12-09: charge-ready, poison, phase,
+  // victory, defeat, level-up, quest-complete, and menu kinds were
+  // silent; revive and chef chimes existed but were never called.
+  check(CueMixer.Kind.values().length==39,"39 cue kinds after the audit append");
+  check(CueMixer.Kind.CHARGE_READY.throttleMs==150 && CueMixer.Kind.CHARGE_READY.priority==2,"charge-ready throttled gameplay priority");
+  check(CueMixer.Kind.POISON.throttleMs==400 && CueMixer.Kind.POISON.priority==3,"poison throttled combat priority");
+  check(CueMixer.Kind.PHASE_CHIME.priority==3 && CueMixer.Kind.VICTORY.priority==3 && CueMixer.Kind.DEFEAT.priority==3,"phase/victory/defeat combat priority");
+  check(CueMixer.Kind.MENU_MOVE.throttleMs==40 && CueMixer.Kind.MENU_MOVE.priority==1 && CueMixer.Kind.MENU_CONFIRM.priority==1 && CueMixer.Kind.MENU_CANCEL.priority==1,"menu kinds ambient priority, move throttled");
+  check(CueMixer.synth(CueMixer.Kind.CHARGE_READY,0,0).length==1984,"charge-ready is the 90ms rising sweep");
+  check(CueMixer.synth(CueMixer.Kind.POISON,0,0).length==3307,"poison is the 60+90ms sour drop");
+  check(CueMixer.synth(CueMixer.Kind.PHASE_CHIME,0,0).length==6173,"phase chime is 70+70+140ms");
+  check(CueMixer.synth(CueMixer.Kind.VICTORY,0,0).length==10143,"victory is the four-note rise");
+  check(CueMixer.synth(CueMixer.Kind.DEFEAT,0,0).length==13230,"defeat is the three-note fall");
+  check(CueMixer.synth(CueMixer.Kind.LEVEL_UP,0,0).length==5733,"level-up is 60+60+140ms");
+  check(CueMixer.synth(CueMixer.Kind.QUEST_COMPLETE,0,0).length==6174,"quest complete is 60+60+160ms");
+  check(CueMixer.synth(CueMixer.Kind.MENU_MOVE,0,0).length==551,"menu move is the 25ms tick");
+  check(CueMixer.synth(CueMixer.Kind.MENU_CONFIRM,0,0).length==1983 && CueMixer.synth(CueMixer.Kind.MENU_CANCEL,0,0).length==1983,"menu confirm/cancel share length, differ in pitch direction");
+  // Distinctness: every non-parameterized recipe is byte-distinct
+  // from every other, so no two events sound identical. CHAT,
+  // BOSS_CUE, and TARGET_HIT take parameters and are checked apart.
+  java.util.List<CueMixer.Kind> plain=new ArrayList<>();
+  for(CueMixer.Kind k:CueMixer.Kind.values()) if(k!=CueMixer.Kind.CHAT && k!=CueMixer.Kind.BOSS_CUE && k!=CueMixer.Kind.TARGET_HIT) plain.add(k);
+  for(int i=0;i<plain.size();i++) for(int j=i+1;j<plain.size();j++)
+   check(!Arrays.equals(CueMixer.synth(plain.get(i),0,0),CueMixer.synth(plain.get(j),0,0)),plain.get(i)+" and "+plain.get(j)+" sound distinct");
+  for(int a=0;a<19;a++) for(int b=a+1;b<19;b++)
+   check(!Arrays.equals(CueMixer.bossSignaturePcm(a),CueMixer.bossSignaturePcm(b)),"boss signatures "+a+" and "+b+" distinct");
+  check(!Arrays.equals(CueMixer.targetHitPcm(true),CueMixer.targetHitPcm(false)),"charged and plain target hits distinct");
+  // 12-player spam bound: twelve simultaneous offers of a throttled
+  // critical kind pass the gate once; the queue bound still holds
+  // under a mixed 12-player burst of every kind at once.
+  CueMixer.Gate spamGate=new CueMixer.Gate(); int passed=0;
+  for(int i=0;i<12;i++) if(spamGate.tryAcquire(CueMixer.Kind.POISON,10000)) passed++;
+  check(passed==1,"12 simultaneous poison offers pass the gate once");
+  CueMixer.Queue burst=new CueMixer.Queue();
+  for(int p=0;p<12;p++) for(CueMixer.Kind k:CueMixer.Kind.values()) { burst.offer(k,0,0); check(burst.size()<=CueMixer.CAPACITY,"burst respects queue bound"); }
+  // Wiring: the previously silent events reach CuePlayer from
+  // GameActivity (source-level, like the arena-cluck pin above).
+  check(activity.contains("cues.playChargeReady()") && activity.contains("(impactEvents&16)!=0"),"charge-ready bit 16 wired");
+  check(activity.contains("cues.playReviveChime()") && activity.contains("(impactEvents&(128|256))!=0"),"revive bits 128|256 wired to the chime");
+  check(activity.contains("cues.playPhaseChime()") && activity.contains("(impactEvents&2048)!=0"),"phase bit 2048 wired");
+  check(activity.contains("cues.playPoison()") && activity.contains("(impactEvents&4096)!=0"),"poison bit 4096 wired");
+  check(activity.contains("cues.playVictory()") && activity.contains("cues.playDefeat()"),"victory/defeat result edges wired");
+  check(activity.contains("cues.playChefChime()") && activity.contains("Press Confirm again to confirm the order"),"order arm wired to chef chime");
+  check(activity.contains("cues.playLevelUp()") && activity.contains("reached level"),"level-up banner wired");
+  check(activity.contains("cues.playQuestComplete()") && activity.contains("Quest complete:"),"quest-complete banner wired");
+  check(activity.contains("cues.playMenuMove()") && activity.contains("cues.playMenuConfirm()") && activity.contains("cues.playMenuCancel()"),"menu move/confirm/cancel wired");
   System.out.println("CueMixerChecks: "+checks+" checks passed");
  }
 }

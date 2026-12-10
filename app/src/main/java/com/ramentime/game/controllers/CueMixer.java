@@ -49,7 +49,15 @@ final class CueMixer {
   PROP_BLAZE(0,2), PROP_LAUNCH(0,2), PROP_LANDING(0,2),
   BOSS_CUE(450,2), PET_CHIME(300,1), CHEF_CHIME(350,1), SCOOTER_BELL(350,1), REVIVE_CHIME(300,3),
   TARGET_HIT(40,3), STAGGER_CHIME(250,3),
-  ARENA_CLUCK(0,3); // appended (Boss 2026-12-08): the Phase 3 boom; unthrottled, one per attack
+  ARENA_CLUCK(0,3), // appended (Boss 2026-12-08): the Phase 3 boom; unthrottled, one per attack
+  // Appended 2026-12-09 (audio cue audit): events that were silent
+  // or whose recipe existed but was never wired. Ordinals of the
+  // kinds above are unchanged. Critical kinds are throttled so a
+  // 12-player burst cannot stack them; menu kinds are ambient
+  // priority so combat feedback always evicts them first.
+  CHARGE_READY(150,2), POISON(400,3), PHASE_CHIME(0,3),
+  VICTORY(0,3), DEFEAT(0,3), LEVEL_UP(0,2), QUEST_COMPLETE(0,2),
+  MENU_MOVE(40,1), MENU_CONFIRM(0,1), MENU_CANCEL(0,1);
   final int throttleMs;
   final int priority;
   Kind(int throttleMs,int priority) { this.throttleMs=throttleMs; this.priority=priority; }
@@ -175,6 +183,16 @@ final class CueMixer {
    case REVIVE_CHIME: return concat(tone(440,55),concat(tone(554,55),tone(659,90)));
    case TARGET_HIT: return targetHitPcm(hz!=0);
    case STAGGER_CHIME: return staggerChimePcm();
+   case CHARGE_READY: return sweep(660,990,90); // full charge: rising, distinct from pickup (600-1200) and throw (falling)
+   case POISON: return concat(tone(330,60),tone(311,90)); // sour semitone drop: a warning, not damage (falling sweep)
+   case PHASE_CHIME: return concat(tone(392,70),concat(tone(523,70),tone(784,140))); // boss phase change: three rising steps
+   case VICTORY: return concat(tone(523,80),concat(tone(659,80),concat(tone(784,80),tone(1046,220)))); // four-note rise
+   case DEFEAT: return concat(tone(392,140),concat(tone(330,140),tone(262,320))); // three-note fall, longest cue
+   case LEVEL_UP: return concat(tone(587,60),concat(tone(880,60),tone(1174,140)));
+   case QUEST_COMPLETE: return concat(tone(784,60),concat(tone(1046,60),tone(1318,160)));
+   case MENU_MOVE: return tone(740,25);
+   case MENU_CONFIRM: return concat(tone(660,35),tone(990,55)); // rises: accepted
+   case MENU_CANCEL: return concat(tone(660,35),tone(440,55)); // falls: backed out
    default: return new short[0];
   }
  }
