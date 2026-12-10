@@ -30,7 +30,7 @@ public final class MappingProfile {
  }
  public static int indexOf(String action) { for(int i=0;i<ACTIONS.length;i++) if(ACTIONS[i].equals(action)) return i; return -1; }
  public int binding(String action) { int i=indexOf(action); if(i<0) throw new IllegalArgumentException("unknown action: "+action); return bindings[i]; }
- public int bindingAt(int index) { return bindings[index]; }
+ public int bindingAt(int index) { return index<0||index>=bindings.length?0:bindings[index]; }
  public String actionFor(int keyCode) { if(keyCode==0) return null; for(int i=0;i<ACTIONS.length;i++) if(bindings[i]==keyCode) return ACTIONS[i]; return null; } // 0 = unbound, never a button
  /** Bindable capture keys: gamepad buttons only (BUTTON_A..SELECT,
   * BUTTON_1..16). D-pad keys drive menu navigation and MODE is the
@@ -40,12 +40,19 @@ public final class MappingProfile {
  public static boolean isBindableKey(int keyCode) {
   return (keyCode>=96 && keyCode<=109 && keyCode!=98 && keyCode!=101) || (keyCode>=188 && keyCode<=203);
  }
+ /** A stored binding that can ever fire from a pad: 0 (unbound), the
+  * gamepad button range (legacy BUTTON_C/Z included, they predate the
+  * capture policy), or BUTTON_1..16. D-pad, MODE, keyboard, negative,
+  * and out-of-range codes strand the action and are repaired away. */
+ public static boolean isValidBindingKey(int keyCode) {
+  return keyCode==0 || (keyCode>=96 && keyCode<=109) || (keyCode>=188 && keyCode<=203);
+ }
  public boolean hasOverlap() { for(int i=0;i<bindings.length;i++) for(int j=i+1;j<bindings.length;j++) if(bindings[i]==bindings[j]) return true; return false; }
  /** Bind an action. Rejects a keycode already bound to a DIFFERENT action
   * (keeps the old binding); binding the same key to the same action is a
   * no-op success. Unknown actions are rejected. */
  public boolean bind(String action,int keyCode) {
-  int i=indexOf(action); if(i<0) return false;
+  int i=indexOf(action); if(i<0 || keyCode==0 || !isValidBindingKey(keyCode)) return false;
   if(bindings[i]==keyCode) return true;
   for(int j=0;j<bindings.length;j++) if(j!=i && bindings[j]==keyCode) return false;
   bindings[i]=keyCode; return true;
@@ -63,6 +70,11 @@ public final class MappingProfile {
   // A later duplicate takes its default when that key is free, else goes unbound (0): resetting to a
   // taken default would leave the overlap in place (review finding: legacy R3 binding vs Lock on).
   for(int i=0;i<bindings.length;i++) {
+   if(!isValidBindingKey(bindings[i])) {
+    boolean defaultTaken=false; for(int j=0;j<bindings.length;j++) if(j!=i && bindings[j]==defaults[i]) defaultTaken=true;
+    bindings[i]=isValidBindingKey(defaults[i]) && defaults[i]!=0 && !defaultTaken?defaults[i]:0;
+    if(bindings[i]!=0) seen.add(bindings[i]); changed=true; continue;
+   }
    if(bindings[i]==0 || seen.add(bindings[i])) continue;
    boolean defaultTaken=false; for(int j=0;j<bindings.length;j++) if(j!=i && bindings[j]==defaults[i]) defaultTaken=true;
    bindings[i]=defaultTaken?0:defaults[i]; if(bindings[i]!=0) seen.add(bindings[i]); changed=true;

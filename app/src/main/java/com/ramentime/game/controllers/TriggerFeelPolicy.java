@@ -40,6 +40,7 @@ final class TriggerFeelPolicy {
  static boolean isRamp(int feel) { return (feel&RAMP)!=0; }
  /** Strength 1..8 of zone 0 (top of travel) to 9 (bottom) of a ramp feel. */
  static int zoneStrength(int feel,int zone) {
+  if(!isRamp(feel)) return 0;
   int lo=(feel>>4)&15, hi=feel&15, z=Math.max(0,Math.min(ZONES-1,zone));
   return lo+Math.round((hi-lo)*z/(float)(ZONES-1));
  }
