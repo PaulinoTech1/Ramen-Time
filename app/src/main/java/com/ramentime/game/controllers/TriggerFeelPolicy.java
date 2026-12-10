@@ -37,7 +37,19 @@ final class TriggerFeelPolicy {
   int l=Math.max(1,Math.min(STRENGTH_MAX,lo)), h=Math.max(l,Math.min(STRENGTH_MAX,hi));
   return RAMP|(l<<4)|h;
  }
- static boolean isRamp(int feel) { return (feel&RAMP)!=0; }
+ /** True only for a well-formed depth ramp: RAMP bit set and
+  * both strengths in 1..8 with hi >= lo. Haptics depth 5: a
+  * corrupt feel (negative, nibbles past 8, hi < lo) used to
+  * read as a ramp and encode as maximum stiffness in every
+  * zone; it is not a ramp and encodes as effect off. */
+ static boolean isRamp(int feel) {
+  if((feel&RAMP)==0 || feel<0 || feel>0x1FF) return false;
+  int lo=(feel>>4)&15, hi=feel&15;
+  return lo>=1 && hi<=STRENGTH_MAX && hi>=lo;
+ }
+ /** A feel the pad may be handed: 0..255 continuous, or a
+  * well-formed ramp. Anything else is corrupt. */
+ static boolean validFeel(int feel) { return (feel>=0 && feel<=MAX) || isRamp(feel); }
  /** Strength 1..8 of zone 0 (top of travel) to 9 (bottom) of a ramp feel. */
  static int zoneStrength(int feel,int zone) {
   if(!isRamp(feel)) return 0;
