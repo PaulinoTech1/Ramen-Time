@@ -175,7 +175,7 @@ inline std::string formatRamenPassport(unsigned tastedMask) {
 }
 inline std::string districtShopPrompt(const DistrictRamenShop& shop) {
  const int shopIdx=static_cast<int>(&shop-kDistrictRamenShops.data());
- return std::string("Press Confirm to eat at ")+shop.shopName+" ("+shop.signatureBowl+", free: +"+
+ return std::string("Press Confirm to eat at ")+shop.shopName+" ("+shop.signatureBowl+", free: up to +"+
   std::to_string(shop.healAmount)+" HP party, "+shopBuffLabel(shopBuffFor(shopIdx))+" for 5 min).";
 }
 } // namespace ramen
