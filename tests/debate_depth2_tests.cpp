@@ -86,6 +86,10 @@ int main() {
   require(r==DebateOutcome::Open && d.stage==DebateStage::Support && d.selection==1,"nav+confirm same tick moves only at Support");
   d.step(inputWith(false),1,7);
   // Host slot 0 confirms while slot 1 flicks the stick: still move only.
+  // Slot 1 settles present first (depth 4: a joining player's held
+  // stick does not move the cursor on the join tick).
+  auto settle=inputWith(false); settle[1].connected=true;
+  d.step(settle,3,7,0);
   auto both=inputWith(true); both[1].connected=true; both[1].z=1.f;
   r=d.step(both,3,7,0);
   require(r==DebateOutcome::Open && d.stage==DebateStage::Support && d.selection==2,"other player's nav blocks host confirm that tick");
@@ -94,6 +98,9 @@ int main() {
  // traps the party in the modal.
  {
   Debate d; d.begin(); d.step(inputWith(false),1,7);
+  // Slot 1 settles present first (depth 4: a joining player's Circle
+  // is spent joining and does not defer unread).
+  d.step(inputWith(false,0.f,false,1),2,7,0);
   auto r=d.step(inputWith(false,0.f,true,1),2,7,0);
   require(r==DebateOutcome::Closed && !d.open(),"non-host dodge defers when host cannot confirm");
  }
