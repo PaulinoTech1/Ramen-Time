@@ -39,7 +39,7 @@ int main() {
  {
   Session s; s.setProgressionV2(true);
   s.quests.stages[6]=2;
-  require(storyChoose(s.quests,s.progress,6,0,5,true),"debate choice completes quest 6");
+  require(storyChoose(s.quests,s.progress,6,0,7,true),"debate choice completes quest 6");
   s.storyQuests.lastChoiceQuest=6; s.storyQuests.lastChoiceOption=0;
   s.storyChoiceFight(1u);
   require(has(s.ambientText,"Quest complete"),"completion is announced, not silent");
@@ -54,7 +54,7 @@ int main() {
  {
   Session s; s.setProgressionV2(true);
   s.quests.stages[8]=2;
-  require(storyChoose(s.quests,s.progress,8,0,5,true),"stolen broth choice completes quest 8");
+  require(storyChoose(s.quests,s.progress,8,0,13,true),"stolen broth choice completes quest 8");
   s.storyQuests.lastChoiceQuest=8; s.storyQuests.lastChoiceOption=0;
   s.storyChoiceFight(1u);
   require(has(s.ambientText,"Quest complete") && has(s.ambientText,"The Stolen Broth"),"quest 8 completion announced");
@@ -67,7 +67,7 @@ int main() {
  {
   Session s; s.setProgressionV2(true);
   s.quests.stages[10]=2;
-  require(storyChoose(s.quests,s.progress,10,0,5,true),"listening choice completes quest 10");
+  require(storyChoose(s.quests,s.progress,10,0,15,true),"listening choice completes quest 10");
   s.storyQuests.lastChoiceQuest=10; s.storyQuests.lastChoiceOption=0;
   s.storyChoiceFight(1u);
   require(has(s.ambientText,"Quest complete") && has(s.ambientText,"The Listening Bowl"),"rewardless completion still announced");
