@@ -35,7 +35,7 @@ inline constexpr std::array<const char*, kBossCount> kBossCounterplayCards{{
  // 13: LanternFowl
  "The Lantern Fowl tests positioning in light and shadow. Step out of Lantern Judgment beams, keep moving through Extinguished Path, and counter hard after Final Illumination.",
  // 14: GoldenChicken
- "The Golden Chicken escalates across three phases. Dodge dives and fireballs in Phase 1, stay clear of Phoenix scream rings and burnt eggs in Phase 2, and dodge grabs and ricochets in Phase 3.",
+ "The Golden Chicken escalates across three phases. Dodge dives and fireballs in Phase 1, stay clear of Phoenix scream rings and burnt eggs in Phase 2, and dodge grabs, ricochets, and poison in Phase 3. Enraged at a quarter health, the scream pulses twice.",
  // 15: ChashuEmperor
  "The Chashu Emperor builds heat with every slam. Dodge clear of Braised Impact shockwaves, avoid sizzling Fat Render pools, and sidestep Rolling Roast charges.",
  // 16: TonkotsuTitan
@@ -43,7 +43,7 @@ inline constexpr std::array<const char*, kBossCount> kBossCounterplayCards{{
  // 17: TruffleTyrant
  "The Truffle Tyrant overwhelms the arena with aroma clouds. Step out of Aromatic Overload zones, dodge Perfect Plate strikes, and attack during Critic's Rejection recovery.",
  // 18: SusanoChicken
- "The Susano Chicken fights across five stages. Respect Frame Severance lines in Stage 1, weave through Falling Armory in Stage 2, avoid predictable repeats in Stage 3, clear District Fold walls in Stage 4, and save dodges for Feather Verdict in Stage 5.",
+ "The Susano Chicken fights across five stages. Respect Frame Severance lines in Stage 1, weave through Falling Armory in Stage 2, punish the predictable repeats in Stage 3, clear District Fold walls in Stage 4, and save dodges for Feather Verdict in Stage 5.",
 }};
 
 inline const char* bossCounterplayCardText(BossId id) {
