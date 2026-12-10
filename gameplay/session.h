@@ -4505,8 +4505,19 @@ struct Session {
  // and zoom only). Runs before camera.update so the return blend and
  // the idle frame use the accommodated base; cinematics, close-ups,
  // and shake still override it, and reduced motion disables it.
- void updatePartyCamera(unsigned presence) {
+ // Co-op depth 3: the party accommodation frames connected present
+ // players, matching the exploration follow (depth 2). A
+ // present-but-disconnected slot left behind dragged the accommodated
+ // pan/zoom halfway across the district forever. With nobody
+ // connected, presence stands so the frame holds.
+ static unsigned cameraPresence(const std::array<Input,12>& in,unsigned presence) {
+  unsigned connected=0;
+  for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0 && in[i].connected) connected|=1u<<i;
+  return connected!=0u?connected:presence;
+ }
+ void updatePartyCamera(const std::array<Input,12>& in,unsigned presence) {
   if(viewAspect<=0.f || reducedMotion) return;
+  presence=cameraPresence(in,presence);
   CameraPoint points[12]; int count=0;
   if(regional.has_value()) {
    for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) points[count++]={regional->arena().players[i].x,regional->arena().players[i].z};
@@ -4519,6 +4530,11 @@ struct Session {
   const bool market=(!world.exploring && opening.stage!=OpeningStage::OutsideMarket) || tutorial.active;
   const float halfH=market?marketViewHalfHeight(viewAspect):std::max(6.4f,9.f/viewAspect);
   camera.setGameplayBase(accommodateCameraFrame(gameplayCameraFrame(),points,count,viewAspect,halfH));
+ }
+ // Presence-only form for host fixtures: every present slot connected.
+ void updatePartyCamera(unsigned presence) {
+  std::array<Input,12> in{}; for(auto& i:in) i.connected=true;
+  updatePartyCamera(in,presence);
  }
  // Roster operations for the lobby (Phase F character select). These
  // mutate the live store only; the lobby persists via saveProfiles +
@@ -5646,8 +5662,8 @@ struct Session {
   if(host<0) {
    syncSuiteMirrors();
    if(suite.screen==SuiteScreen::Fight) {
-    if(regional.has_value()) { updatePartyCamera(presence); camera.update(cinematicDef,cinematic,reducedMotion); stepRegionalFight(in,presence); }
-    else if(suite.fightKind==SuiteFightKind::Opening) { updatePartyCamera(presence); camera.update(cinematicDef,cinematic,reducedMotion); stepSuiteOpeningFight(in,presence); }
+    if(regional.has_value()) { updatePartyCamera(in,presence); camera.update(cinematicDef,cinematic,reducedMotion); stepRegionalFight(in,presence); }
+    else if(suite.fightKind==SuiteFightKind::Opening) { updatePartyCamera(in,presence); camera.update(cinematicDef,cinematic,reducedMotion); stepSuiteOpeningFight(in,presence); }
    }
    return;
   }
@@ -5683,11 +5699,11 @@ struct Session {
    if(confirmEdge || (suite.pendingRetry && suite.resultsTicks>=20)) { suite.pendingRetry=false; launchSuiteFight(suite.resultKind,suite.resultBoss,presence); }
    if(dodgeEdge && suite.screen==SuiteScreen::Results) suite.screen=SuiteScreen::Select; // Confirm wins a same-tick tie: a retry must not bounce to select and strand the live fight
   } else if(regional.has_value()) {
-   updatePartyCamera(presence);
+   updatePartyCamera(in,presence);
    camera.update(cinematicDef,cinematic,reducedMotion);
    stepRegionalFight(in,presence);
   } else if(suite.fightKind==SuiteFightKind::Opening) {
-   updatePartyCamera(presence);
+   updatePartyCamera(in,presence);
    camera.update(cinematicDef,cinematic,reducedMotion);
    stepSuiteOpeningFight(in,presence);
   } else {
@@ -5944,9 +5960,18 @@ struct Session {
       p.x=Arena::pad(static_cast<int>(i)); p.z=Arena::padZ(static_cast<int>(i));
       if(p.health>0) p.reviveProtectionTicks=std::max(p.reviveProtectionTicks,60);
      } else if(world.exploring && lead>=0 && static_cast<int>(i)!=lead) {
-      const float ox=(i%2==0)?-0.95f:0.95f;
-      world.walkers[i].x=std::clamp(world.walkers[static_cast<unsigned>(lead)].x+ox,-6.8f,6.8f);
-      world.walkers[i].z=std::clamp(world.walkers[static_cast<unsigned>(lead)].z+0.85f,-8.8f,8.8f);
+      // Co-op depth 3: one arrival spot per slot. The old parity offset
+      // stacked every simultaneous joiner onto two spots, and idle
+      // separation never resolved the stack (3 distinct spots of 12
+      // after 240 ticks). Offsets reflect inward at the walk bounds so
+      // a lead in a corner does not clamp joiners onto the lead.
+      static constexpr float kJoinOffset[12][2]={{-1.35f,-0.85f},{0.95f,0.85f},{-0.95f,0.85f},{0.95f,-0.85f},{-0.95f,-0.85f},{1.35f,0.f},{-1.35f,0.f},{0.f,1.35f},{0.f,-1.35f},{1.35f,0.85f},{-1.35f,0.85f},{1.35f,-0.85f}};
+      float ox=kJoinOffset[i][0], oz=kJoinOffset[i][1];
+      const float lx=world.walkers[static_cast<unsigned>(lead)].x, lz=world.walkers[static_cast<unsigned>(lead)].z;
+      if(lx+ox>6.8f || lx+ox<-6.8f) ox=-ox;
+      if(lz+oz>8.8f || lz+oz<-8.8f) oz=-oz;
+      world.walkers[i].x=std::clamp(lx+ox,-6.8f,6.8f);
+      world.walkers[i].z=std::clamp(lz+oz,-8.8f,8.8f);
       world.tetherParticipated[i]=false;
       world.tetherIdleTicks[i]=0;
      }
@@ -5955,11 +5980,18 @@ struct Session {
     }
     for(unsigned i=0;i<12;i++) if((left&(1u<<i))!=0) {
      if(pendingBossChallengeBy==static_cast<int>(i)) { pendingBossChallenge.reset(); pendingBossChallengeTicks=0; pendingBossChallengeBy=-1; }
+     // Co-op depth 3: a leaver's in-progress actions end with the
+     // leave. A held charge or revive channel used to survive in the
+     // slot and fire or resume stale on a later rejoin.
+     if(inLiveFight) { Arena& ar=regional.has_value()?regional->arena():arena; ar.cancelActions(static_cast<int>(i)); }
      if(!note.empty()) note+=" ";
      note+=playerLabel(i)+" left the party.";
     }
-    ambientText=note;
-    ambientTextTicks=240;
+    // Co-op depth 3: the join/leave note appends to a live banner
+    // instead of replacing it, so churn never eats a victory or
+    // objective line the party is still reading.
+    if(!ambientText.empty() && ambientTextTicks>0) { ambientText+="\n"+note; ambientTextTicks=std::max(ambientTextTicks,240); }
+    else { ambientText=note; ambientTextTicks=240; }
    }
    // Crew callouts: observe fight beats and surface one pending line
    // only when the ambient banner is free, so objective/victory text
@@ -6090,7 +6122,7 @@ struct Session {
   // early-return branches below. Party accommodation refreshes the
   // gameplay base first, so the idle frame and the return blend rest on
   // the accommodated view (a no-op until the renderer sets an aspect).
-  updatePartyCamera(presence);
+  updatePartyCamera(in,presence);
   camera.update(cinematicDef,cinematic,reducedMotion);
   // Phase-transition cutscene: while the chicken transforms, hold a camera
   // close-up on it (the QTE cinematic has already resolved, so the camera
@@ -6105,7 +6137,7 @@ struct Session {
   // follow defers to a return blend or shake inside followExploration.
   // Reduced motion wins: the follow is gated off here, and update()
   // above already pinned the fixed gameplay frame.
-  if(world.exploring && !regional.has_value() && !cinematicActive() && arena.boss.state!=ramen::BossState::Transition && !reducedMotion) camera.followExploration(world,[&]{ unsigned m=0; for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0 && in[i].connected) m|=1u<<i; return m!=0u?m:presence; }()); // a disconnected walker's stale position must not pull the party camera; a regional fight draws arena coordinates: the exploration pan (the trigger spot) warped every Common arena (Boss playtest 2026-12-08)
+  if(world.exploring && !regional.has_value() && !cinematicActive() && arena.boss.state!=ramen::BossState::Transition && !reducedMotion) camera.followExploration(world,cameraPresence(in,presence)); // a disconnected walker's stale position must not pull the party camera; a regional fight draws arena coordinates: the exploration pan (the trigger spot) warped every Common arena (Boss playtest 2026-12-08)
   weather.step(); // One active fixed tick; opening/dialogue included, Android pause excluded.
   clock.step(); // The world clock advances with gameplay (1 in-game minute per 60 ticks).
   syncDomainDay(domain,clock); // The Domain day follows the WorldClock (Susano M8): a new day restores the charge when unlocked.
