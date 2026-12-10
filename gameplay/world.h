@@ -1407,6 +1407,7 @@ struct DistrictWorld {
    float x=Arena::safe(in[i].x),z=Arena::safe(in[i].z); const float length=std::sqrt(x*x+z*z); if(length>1) { x/=length; z/=length; }
    // Walking is direct; the scooter accelerates and coasts (momentum).
    scooters[i].step(x,z);
+   const float intendedX=scooters[i].displacementX(),intendedZ=scooters[i].displacementZ();
    float nx=std::clamp(walkers[i].x+scooters[i].displacementX(),-kWalkBoundX,kWalkBoundX),nz=std::clamp(walkers[i].z+scooters[i].displacementZ(),-kWalkBoundZ,kWalkBoundZ);
    if(area==AreaId::Market && std::abs(nx)<2.95f && nz< -8.38f) { if(walkers[i].z< -8.38f) nx=walkers[i].x; else nz=-8.38f; } // simple counter AABB; buildings are outside walk bounds
    // One radial push-out per prop: a circle's push-out keeps the
@@ -1429,7 +1430,8 @@ struct DistrictWorld {
    // never reach this. Only the player who just moved is clamped; idle
    // players are never moved by the tether.
    const unsigned anchor=tetherAnchorMask(presence,i,in);
-   if(clampToTether(walkers,anchor,i)) { tetherClampTicks=240; lastTetherClampPlayer=static_cast<int>(i); }
+   const bool tetherClamped=clampToTether(walkers,anchor,i);
+   if(tetherClamped) { tetherClampTicks=240; lastTetherClampPlayer=static_cast<int>(i); }
    // A player at (or past) the tether circle is held, whether the clamp
    // moved them this tick or they are standing still on the circle: a
    // still player on the circle must not cross alone on Confirm either.
@@ -1440,6 +1442,22 @@ struct DistrictWorld {
    // their own position, so the distance is zero.
    unsigned anchorCount=0; for(unsigned j=0;j<12;j++) if((anchor&(1u<<j))!=0) ++anchorCount;
    tetherHeld[static_cast<std::size_t>(i)]=tetherDistance(walkers,anchor,i)>=tetherRadiusForCount(anchorCount)-1e-4f;
+   // Blocked momentum bleeds (scooter depth 3): a rider held by the
+   // tether, pressed against the walk bound, or stopped at the Market
+   // counter kept full cruise velocity while standing still, then
+   // launched or drifted a full coast when the block cleared.
+   // Velocity now reflects realized displacement on a hard block:
+   // what the world did not let the scooter do, it does not keep.
+   // Prop/water slide is untouched: tangential push-out is real
+   // motion, and bleeding it made riders crawl around props.
+   if(scooters[i].riding) {
+    const float realizedX=walkers[i].x-preMoveWalkers[i].x,realizedZ=walkers[i].z-preMoveWalkers[i].z;
+    const bool boundX=std::abs(walkers[i].x)>=kWalkBoundX-1e-4f && intendedX*walkers[i].x>0.f;
+    const bool boundZ=std::abs(walkers[i].z)>=kWalkBoundZ-1e-4f && intendedZ*walkers[i].z>0.f;
+    const bool counter=area==AreaId::Market && std::abs(walkers[i].x)<2.95f && walkers[i].z<=-8.38f+1e-4f && intendedZ<0.f;
+    if((tetherClamped || boundX) && std::abs(realizedX)<std::abs(intendedX)) scooters[i].vx=realizedX;
+    if((tetherClamped || boundZ || counter) && std::abs(realizedZ)<std::abs(intendedZ)) scooters[i].vz=realizedZ;
+   }
    walkCycles[i].step(walkers[i].x-preMoveWalkers[i].x,walkers[i].z-preMoveWalkers[i].z,!scooters[i].riding,kWalkSpeedPerTick);
    // Street gates require a fresh Confirm/X press while standing in
    // the trigger (Boss, playtest G-054). Walking in no longer crosses.
