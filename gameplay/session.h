@@ -6545,9 +6545,23 @@ struct Session {
     // Guarded by the M2 gate rule like the other Southbridge branches:
     // a player at a gate travels instead of examining (L1).
     if(world.area==AreaId::SouthbridgeStreet && bettysExterior.nearBettys(world.walkers,i) && !world.nearGate(i)) {
-     if(bettysExterior.sequenceComplete) {
+     if(bettysExterior.sequenceComplete && bettysInterior.sequenceComplete) {
+      // Interiors depth 2: after the tour, a press is a return visit,
+      // not a replay of the first step inside. Betty's has no ordering
+      // menu and no reward by design; the return lines say so plainly
+      // and rotate on the persisted interaction count.
+      static constexpr const char* kBettyReturnLines[3]={
+       "Back at Betty's. One bowl, no noodles, same stool. The cook nods like you never left.",
+       "Betty's again. The chalkboard still reads ONE BOWL. Nothing to order, nothing to win, just the room.",
+       "Return visit to Betty's. Warm room, low counter, one bowl that is not ramen. That is the whole menu, again."};
+      ambientText=kBettyReturnLines[static_cast<std::size_t>(bettysInterior.totalInteractions%3)];
+      bettysInterior.totalInteractions=std::min(100000,bettysInterior.totalInteractions+1);
+      ambientTextTicks=240;
+     } else if(bettysExterior.sequenceComplete) {
       bettysInterior.interact(static_cast<int>(i),world.visits[7],presence);
-      ambientText=bettysInterior.text(presence); ambientTextTicks=240;
+      // Tour count parity with Miss Ramen: the beat count and the
+      // leaving-restarts rule are stated, not discovered.
+      ambientText=bettysInterior.text(presence)+"\nTour beat "+std::to_string(std::min(bettysInterior.interactionsThisVisit,HurricaneBettysInterior::stepCount()))+" of "+std::to_string(HurricaneBettysInterior::stepCount())+". Stay on Southbridge Street until the tour is done; leaving restarts the count."; ambientTextTicks=240;
      } else {
       bettysExterior.interact(static_cast<int>(i),world.visits[7],presence);
       ambientText=bettysExterior.text(presence); ambientTextTicks=240;
@@ -6752,12 +6766,18 @@ struct Session {
     if(!world.nearGate(i)) {
      if(const auto* shop=openShopAt(world.area,world.walkers[i].x,world.walkers[i].z,bossProgress)) {
       const int shopIdx=static_cast<int>(shop-kDistrictRamenShops.data());
+      // Interiors depth 2: the result banner states actuals. The heal
+      // is the pressing player's real gain (0 at full HP), the XP treat
+      // is named when granted and its cooldown named when it is not;
+      // the old banner repeated "HP restored" with no numbers either way.
+      const int healBefore=arena.players[i].health;
       for(unsigned p=0;p<12;p++) {
        if((presence&(1u<<p))==0) continue;
        arena.players[p].health=std::min(100,arena.players[p].health+shop->healAmount);
       }
+      const int healActual=arena.players[i].health-healBefore;
       std::string unlockNote;
-      int shopXpGranted=0;
+      int xpGranted=0; int xpCooldownLeft=0;
       if(shopIdx>=0 && shopIdx<kDistrictShopCount) {
        const unsigned bit=1u<<static_cast<unsigned>(shopIdx);
        const bool firstTaste=(districtShopsTastedMask&bit)==0u;
@@ -6771,13 +6791,15 @@ struct Session {
        }
        if(shopCooldownTicks[static_cast<std::size_t>(shopIdx)]==0) {
         const int xp=progressionV2Enabled?(firstTaste?kDistrictShopFirstXp:kDistrictShopRepeatXp):shop->bonusXp;
-        shopXpGranted=xp;
         awardXp(presence,xp,false);
+        xpGranted=effectiveXpGrant(xp,false);
         shopCooldownTicks[static_cast<std::size_t>(shopIdx)]=3600; // 1 min cooldown on bonus XP
-       }
+       } else xpCooldownLeft=shopCooldownTicks[static_cast<std::size_t>(shopIdx)];
       }
       coopEmotes.trigger(static_cast<int>(i),CoopEmoteKind::RamenTime);
-      ambientText=chefMilestoneGreeting(districtShopChefLine(shopIdx,clock.hour(),weather.raining()).c_str(),quests.hasAchievement(kAchievementFifthBowl),kaedama.tier,wooBoxes.allFound(),weather.raining())+" (+"+std::to_string(shop->healAmount)+" HP party"+(shopXpGranted>0?" | +"+std::to_string(shopXpGranted)+" XP each":"")+" | "+std::string(shopBuffLabel(activeShopBuff))+" | "+formatRamenPassport(districtShopsTastedMask)+")";
+      ambientText=chefMilestoneGreeting(districtShopChefLine(shopIdx,clock.hour(),weather.raining()).c_str(),quests.hasAchievement(kAchievementFifthBowl),kaedama.tier,wooBoxes.allFound(),weather.raining())+" ("+(healActual>0?"HP +"+std::to_string(healActual):std::string("HP already full"))+" | "+std::string(shopBuffLabel(activeShopBuff))+" 5 min | "+formatRamenPassport(districtShopsTastedMask)+")";
+      if(xpGranted>0) ambientText+=" +"+std::to_string(xpGranted)+" XP.";
+      else if(xpCooldownLeft>0) ambientText+=" XP treat on cooldown, again in "+std::to_string((xpCooldownLeft+59)/60)+"s.";
       if(!unlockNote.empty()) ambientText+="\n"+unlockNote;
       ambientTextTicks=240;
       world.requireRelease(); return;

@@ -184,6 +184,10 @@ struct MissRamenInterior {
   const int labelPlayer=orderPlayer>=0 && orderPlayer<12?orderPlayer:0;
   text+="\n  > "+missActionLabel(meal.diners[static_cast<std::size_t>(labelPlayer)],orderCursor);
   if(!lastOrderResult.empty()) text+="\n  "+lastOrderResult;
+  // Interiors depth 2: the menu states its own controls. Dodge leaves
+  // (stepOrder), the Leave cursor is not the only exit, and neither was
+  // named anywhere in the menu text.
+  text+="\nStick up/down: choose. Confirm: order or eat. Dodge: step back outside.";
   return text;
  }
  // The current dialogue text. The initiating player is PLAYER N; a second
