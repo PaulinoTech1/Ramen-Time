@@ -147,18 +147,52 @@ final class FightHudPolicy {
   * a count above the cap (the 12-egg regional start) shows no cap.
   * Shape and text only, never color: the egg state is a number, the
   * empty state is a word, the pickup event is a "+N" suffix. */
+ /** Low-HP threshold for the party-line marker, mirroring the 3D
+  * diamond threshold (kPlayerHealthLowThreshold in gameplay/models.h):
+  * below it the HP number carries a "!" so the state reads by symbol
+  * in the text line exactly where the diamond reads by shape in the
+  * arena. The two thresholds are one decision in two homes; change
+  * both or neither. */
+ static final int LOW_HP_THRESHOLD=35;
+ /** HP as the party line states it: the number, plus "!" when low. */
+ static String hpText(int hp) { return Math.max(0,hp)+(hp>0 && hp<LOW_HP_THRESHOLD?"!":""); }
  static String partyToken(int slot,int hp,int eggs,boolean disconnected,int pickupDelta,int eggCap) {
   String who="P"+(slot+1);
   if(hp<=0) return who+" DOWN";
   if(disconnected) return who+" DISCONNECTED";
-  if(eggs<=0) return who+" "+Math.max(0,hp)+" NO EGGS";
+  if(eggs<=0) return who+" "+hpText(hp)+" NO EGGS";
   // Session 0.1.51 finding 4: regional fights start at 12 eggs above
   // their 8-egg refill cap (both pinned: egg_guarantee, arena_lethality),
   // and "E12/8" read as a HUD bug. Above the cap the count stands alone;
   // the "/cap" returns once the piles can refill it.
-  String token=who+" "+Math.max(0,hp)+" E"+Math.max(0,eggs)+(eggCap>0 && eggs>eggCap?"":"/"+Math.max(1,eggCap));
+  String token=who+" "+hpText(hp)+" E"+Math.max(0,eggs)+(eggCap>0 && eggs>eggCap?"":"/"+Math.max(1,eggCap));
   if(pickupDelta>0) token+=" +"+pickupDelta;
   return token;
+ }
+ /** A companion token in the compact party line: name, (NPC), HP or
+  * DOWN, with the same low marker as a human token. Companions carry
+  * no egg state in the line (their reloads are not a player decision). */
+ static String companionToken(String name,int hp) { return name+"(NPC) "+(hp<=0?"DOWN":hpText(hp)); }
+ /** The boss status line under the title: phase label, HP against the
+  * pool maximum, and the percent remaining, so the fraction reads as
+  * text and not only as bar length. A living boss never reads 0%: the
+  * percent floors at 1 while HP is positive, and 0 means defeated. */
+ static String bossStatusText(String phase,int hp,int maximum) {
+  int max=Math.max(1,maximum); int cur=Math.max(0,hp);
+  int percent=cur<=0?0:Math.max(1,(int)Math.round(100.0*cur/max));
+  return (phase==null?"Boss":("Phase "+phase))+"     "+cur+" / "+max+" ("+percent+"%)";
+ }
+ /** True when the boss is mechanically enraged, so the HUD can name
+  * the state in text instead of leaving it to body darkening: the
+  * Golden Chicken (opening or rematch) enrages at a quarter of its
+  * pool (GoldenChicken::syncPhaseToHealth), the Susano Chicken fights
+  * enraged through stage 5. Regional bosses have no enrage state; low
+  * HP alone never earns the label. A defeated boss is not enraged. */
+ static boolean enraged(boolean regional,String bossName,int hp,int maximum,int slot124) {
+  if(hp<=0) return false;
+  if(regional && "The Susano Chicken".equals(bossName)) return slot124>=5;
+  if(!regional || "The Golden Chicken".equals(bossName)) return maximum>0 && hp*4<=maximum;
+  return false;
  }
  /** The compact party line: the tokens of the present players in slot
   * order, joined with the party separator. An empty set composes to

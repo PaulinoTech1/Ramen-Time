@@ -119,5 +119,24 @@ int main() {
   require((a.players[11].events&32768u)==0,"a disconnected slot gets no ground-impact bit");
   for(int i=0;i<11;i++) require((a.players[i].events&32768u)!=0,"connected players still get the ground-impact bit");
  }
+ // Guard block: a guarded direct hit sets bit 1<<24 beside the damage
+ // bit, so the pad can feel a block distinctly from an unguarded hit
+ // (haptics audit 2026-12-09; the guard ring/pose is the visual twin).
+ {
+  Arena a(true); a.setPresence(4095); scatter(a);
+  a.players[11].x=0; a.players[11].z=0;
+  a.boss.state=BossState::Execute; a.boss.attack=BossAttack::Fire; a.boss.timer=30; a.boss.x=0; a.boss.z=-2;
+  auto in=live(4095); in[11].guard=true; a.step(in);
+  require((a.players[11].events&32u)!=0,"guarded Fire still sets the damage bit for slot 11");
+  require((a.players[11].events&(1u<<24))!=0,"guarded Fire sets the guard-block bit for slot 11");
+  require(a.guardBlocks[11]>0,"guarded Fire counts a guard block for slot 11");
+ }
+ {
+  Arena a(true); a.setPresence(4095); scatter(a);
+  a.players[11].x=0; a.players[11].z=0;
+  a.boss.state=BossState::Execute; a.boss.attack=BossAttack::Fire; a.boss.timer=30; a.boss.x=0; a.boss.z=-2;
+  auto in=live(4095); a.step(in);
+  require((a.players[11].events&(1u<<24))==0,"unguarded Fire never sets the guard-block bit");
+ }
  std::cout<<"haptic-events checks="<<checks<<" PASS\n";
 }

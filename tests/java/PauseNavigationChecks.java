@@ -126,18 +126,39 @@ public final class PauseNavigationChecks {
   check(nav.axis(42,1,0,220)==0,"late duplicate axis cannot double-step a physical key press");
   check(nav.axis(42,0,0,300)==0,"duplicate axis can release");
   check(nav.axis(42,1,0,500)==1,"a later intentional press still works");
+  // Menus depth 2: touch MENU shortcuts obey the same visibility mask
+  // as the controller list (suite mode hides Settings/QA Lab), and
+  // Return to Main Menu is a two-press destructive entry like Restart.
+  int suite=PauseMenu.suiteMask(true);
+  check(!PauseMenu.touchAllowed(suite,1),"touch Character shortcut is closed in suite mode");
+  check(!PauseMenu.touchAllowed(suite,5),"touch Settings shortcut is closed in suite mode");
+  check(!PauseMenu.touchAllowed(suite,PauseMenu.QA_LAB_TOUCH),"touch QA Lab shortcut is closed in suite mode");
+  check(PauseMenu.touchAllowed(suite,6),"touch Controllers shortcut stays open in suite mode");
+  check(PauseMenu.touchAllowed(suite,7),"touch Exit shortcut stays open in suite mode");
+  check(PauseMenu.touchAllowed(base,1),"touch Character shortcut is open in campaign pause");
+  check(PauseMenu.touchAllowed(base,PauseMenu.QA_LAB_TOUCH),"touch QA Lab shortcut is open when Settings is visible");
+  check(!PauseMenu.touchAllowed(base,2),"touch Bowl Builder shortcut stays closed before discovery");
+  check(PauseMenu.entryLabel(7,false,"Confirm (X)").equals("Return to Main Menu"),"unarmed Return entry reads plainly");
+  check(PauseMenu.entryLabel(7,true,"Confirm (X)").equals("Return to Main Menu? Press Confirm (X) again"),"armed Return entry names the second press");
+  check(PauseMenu.entryLabel(PauseMenu.RESTART,true,"Confirm (X)").equals("Restart fight? Press Confirm (X) again"),"armed Restart entry names the second press");
+  check(PauseMenu.entryLabel(0,true,"Confirm (X)").equals("Resume"),"non-destructive entries never arm");
+  check(PauseMenu.settingsRowActs(6,false)==false,"Cast Gameplay row is informational, Confirm changes nothing");
+  check(PauseMenu.settingsRowActs(7,false)==false,"voice rows do not act when voice is unavailable");
+  check(PauseMenu.settingsRowActs(7,true)==true,"voice rows act when voice is available");
+  check(PauseMenu.settingsRowActs(0,false)==true,"UI Scale row always acts");
   // Settings rows (menus refinement 2026-12-09): the accessibility
   // options that already existed in prefs and the engine (hold to
   // mash, auto-cross streets, high contrast) must be reachable rows.
   // The row model lives in PauseMenu so navigation is testable here.
-  check(PauseMenu.SETTINGS_ROWS==13,"settings has thirteen rows including accessibility");
+  check(PauseMenu.SETTINGS_ROWS==14,"settings has fourteen rows including accessibility and longer prompts");
   check(PauseMenu.SETTINGS_HOLD_TO_MASH==3,"hold to mash is a settings row");
   check(PauseMenu.SETTINGS_AUTO_CROSS==4,"auto-cross streets is a settings row");
   check(PauseMenu.SETTINGS_HIGH_CONTRAST==5,"high contrast is a settings row");
   check(PauseMenu.SETTINGS_QA_LAB==11,"QA Lab row index follows the accessibility rows");
-  check(PauseMenu.SETTINGS_FIELD_MANUAL==12,"Field Manual is the last settings row");
-  check(PauseMenu.settingsMove(0,-1)==12,"settings up wraps to the last row");
-  check(PauseMenu.settingsMove(12,1)==0,"settings down wraps to the first row");
+  check(PauseMenu.SETTINGS_FIELD_MANUAL==12,"Field Manual row follows QA Lab");
+  check(PauseMenu.SETTINGS_LONGER_PROMPTS==13,"Longer prompts is the last settings row");
+  check(PauseMenu.settingsMove(0,-1)==13,"settings up wraps to the last row");
+  check(PauseMenu.settingsMove(13,1)==0,"settings down wraps to the first row");
   check(PauseMenu.settingsMove(2,1)==3,"settings down reaches hold to mash");
   {
    int row=0; java.util.HashSet<Integer> reached=new java.util.HashSet<>();

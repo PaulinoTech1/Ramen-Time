@@ -100,7 +100,7 @@ public final class ControllerActivity extends Activity {
   bannerBg.setColor(0xff1f2533); bannerBg.setCornerRadius(14*getResources().getDisplayMetrics().density); bannerBg.setStroke(Math.max(1,Math.round(getResources().getDisplayMetrics().density)),0x66e8dfc8);
   saveBanner.setBackground(bannerBg);
   heading=text("Ready to play solo"); heading.setTextSize(15); heading.setPadding(0,8,0,8);
-  continueButton=button("Continue game",this::startArena);
+  continueButton=button("Continue game",()->showSlotDialog(false));
   newGameButton=button("New game",this::onNewGamePressed);
   root.post(()->{ Button primary=hasSavedCampaign()?continueButton:newGameButton; if(primary!=null) primary.requestFocus(); });
   CheckBox crewToggle=new CheckBox(this);
@@ -146,19 +146,20 @@ public final class ControllerActivity extends Activity {
   text("Global vibration intensity"); slider(Math.round(controllers.feedback.global*100),n->{ controllers.feedback.global=n/100f; controllers.feedback.stopAll(); });
   CheckBox reduced=new CheckBox(this); reduced.setText("Reduced intensity (fixed-amplitude devices cannot scale intensity)"); reduced.setChecked(controllers.feedback.reduced); root.addView(reduced);
   reduced.setOnCheckedChangeListener((b,on)->{ controllers.feedback.reduced=on; controllers.feedback.stopAll(); });
-  text("Stick dead zone"); slider(Math.round(controllers.deadZone*100),n->{ controllers.deadZone=Math.min(.9f,n/100f); });
+  text("Stick dead zone (calibration can raise it per controller)"); slider(Math.round(controllers.deadZone*100),n->{ controllers.deadZone=Math.min(.9f,n/100f); controllers.saveSettings(); });
   for(int i=0;i<Assignments.LIMIT;i++) {
    final int p=i; rows[i]=text("PLAYER "+(i+1)+": Waiting...");
    button("P"+(i+1)+" TEST VIBRATION",()->{ controllers.feedback.play(p,Feedback.Event.EggThrow); schedule(); });
    button("P"+(i+1)+" STOP",()->controllers.feedback.stop(p));
    CheckBox enabled=new CheckBox(this); enabled.setText("P"+(i+1)+" rumble enabled"); enabled.setChecked(controllers.feedback.enabled[p]); root.addView(enabled); enabled.setOnCheckedChangeListener((b,on)->{ controllers.feedback.enabled[p]=on; controllers.feedback.stop(p); });
    slider(Math.round(controllers.feedback.intensity[p]*100),n->{ controllers.feedback.intensity[p]=n/100f; controllers.feedback.stop(p); });
-   Button reclaimButton=button("P"+(i+1)+" RECLAIM: then press X on matching controller",()->{ controllers.armReclaim(p); schedule(); }); reclaimButton.setTag("reclaim:"+p); // N-4: the tag marks the reclaim button for the dispatch pre-check below.
+   Button reclaimButton=button("P"+(i+1)+" RECLAIM: then press Confirm on matching controller",()->{ controllers.armReclaim(p); schedule(); }); reclaimButton.setTag("reclaim:"+p); // N-4: the tag marks the reclaim button for the dispatch pre-check below.
    button("P"+(i+1)+" RELEASE SLOT",()->new AlertDialog.Builder(this).setMessage("Release reserved player identity?").setPositiveButton("Release",(d,w)->{ controllers.feedback.stop(p); controllers.assignments.release(p); controllers.latest[p]="Waiting..."; schedule(); }).setNegativeButton("Cancel",null).show());
   }
   button("REMAP BUTTON ACTION",()->{
+   if(controllers.binding!=null) { controllers.notice="Remap cancelled; "+controllers.binding+" unchanged"; controllers.binding=null; schedule(); return; }
    String[] actions=MappingProfile.ACTIONS.clone();
-   new AlertDialog.Builder(this).setItems(actions,(d,w)->{ controllers.binding=actions[w]; controllers.notice="Press desired controller button for "+actions[w]; schedule(); }).show();
+   new AlertDialog.Builder(this).setItems(actions,(d,w)->{ controllers.binding=actions[w]; controllers.notice="Press desired controller button for "+actions[w]+" (tap REMAP BUTTON ACTION again to cancel)"; schedule(); }).show();
   });
   button("CALIBRATE CONTROLLER",()->startActivity(new Intent(this,CalibrationActivity.class)));
   button("STOP ALL FEEDBACK",()->controllers.feedback.stopAll());
@@ -182,15 +183,73 @@ public final class ControllerActivity extends Activity {
   if(isInMultiWindowMode()) { c.show(WindowInsets.Type.systemBars()); return; }
   c.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE); c.hide(WindowInsets.Type.systemBars());
  }
+ // Save slots (Boss design 2026-12-09): four independent campaign
+ // slots, each its own prefs file. Slot 1 also reads the legacy
+ // pre-slot "market-campaign" file until GameActivity migrates it.
+ private static final int SAVE_SLOTS=4;
+ private String slotPrefsName(int slot) { return "market-campaign-slot"+slot; }
+ private boolean slotOccupied(int slot) {
+  SharedPreferences camp=getSharedPreferences(slotPrefsName(slot),MODE_PRIVATE);
+  if(camp.contains("opening") || camp.contains("world") || camp.contains("boss")) return true;
+  if(slot==0) {
+   SharedPreferences legacy=getSharedPreferences("market-campaign",MODE_PRIVATE);
+   return legacy.contains("opening") || legacy.contains("world") || legacy.contains("boss");
+  }
+  return false;
+ }
+ private String slotSummary(int slot) {
+  if(!slotOccupied(slot)) return "Slot "+(slot+1)+" - Empty";
+  String prefs=slotPrefsName(slot);
+  if(getSharedPreferences(prefs,MODE_PRIVATE).getAll().isEmpty()) prefs="market-campaign";
+  int seals=0,day=1;
+  byte[] slotBytes=readPrefsBytes(prefs,"slot");
+  if(slotBytes!=null) {
+   try {
+    String[] tok=new String(slotBytes,java.nio.charset.StandardCharsets.UTF_8).trim().split("\\s+");
+    // RTSLOT 1 <hash> <slot> <occupied> <seals> <checkpointBoss> <day>
+    if(tok.length>=8 && "RTSLOT".equals(tok[0])) { seals=Integer.parseInt(tok[5]); day=Math.max(1,Integer.parseInt(tok[7])); }
+   } catch(Exception ignored) {}
+  }
+  if(seals==0) {
+   byte[] bossBytes=readPrefsBytes(prefs,"boss");
+   if(bossBytes!=null) {
+    try {
+     String[] lines=new String(bossBytes,java.nio.charset.StandardCharsets.UTF_8).trim().split("\n");
+     for(int i=1;i<Math.min(lines.length,15);i++) {
+      String[] tok=lines[i].trim().split("\\s+");
+      if(tok.length>=3 && "1".equals(tok[2])) seals++;
+     }
+    } catch(Exception ignored) {}
+   }
+  }
+  return "Slot "+(slot+1)+" - Seals "+seals+"/14 - Day "+day;
+ }
  private boolean hasSavedCampaign() {
-  SharedPreferences camp=getSharedPreferences("market-campaign",MODE_PRIVATE);
-  return camp.contains("opening") || camp.contains("world") || camp.contains("boss");
+  for(int slot=0;slot<SAVE_SLOTS;slot++) if(slotOccupied(slot)) return true;
+  return false;
  }
- private void onNewGamePressed() {
-  if(!hasSavedCampaign()) { startArena(true); return; }
-  showNewGameDialog();
+ private void onNewGamePressed() { showSlotDialog(true); }
+ private void showSlotDialog(boolean newGame) {
+  String[] labels=new String[SAVE_SLOTS];
+  for(int slot=0;slot<SAVE_SLOTS;slot++) labels[slot]=slotSummary(slot);
+  AlertDialog dialog=new AlertDialog.Builder(this)
+   .setTitle(newGame?"New game: choose a save slot":"Continue: choose a save slot")
+   .setItems(labels,(d,which)->{
+    if(newGame) {
+     if(slotOccupied(which)) {
+      AlertDialog confirm=new AlertDialog.Builder(this)
+       .setMessage("Overwrite "+labels[which]+"? That saved campaign will be erased. This cannot be undone.")
+       .setPositiveButton("Overwrite slot",(dd,w)->startArena(true,which))
+       .setNegativeButton("Cancel",null).create();
+      confirm.show(); hatNavigate(confirm);
+     } else startArena(true,which);
+    } else if(slotOccupied(which)) startArena(false,which);
+   })
+   .setNegativeButton("Cancel",null).create();
+  dialog.show();
+  hatNavigate(dialog);
  }
- private void startArena() { startArena(!hasSavedCampaign()); }
+ private void startArena() { showSlotDialog(!hasSavedCampaign()); }
  private static final int PARTY_PERMISSION_REQUEST=702;
  private boolean partyPermissionRequested=false,partyStartPending=false;
  private void showPartyPanel() { new RamenPartyPanel(this,this::startPartyFlow,this::endParty,this::openAppSettings).show(); }
@@ -246,9 +305,11 @@ public final class ControllerActivity extends Activity {
   intent.putExtra("secondWindEnabled",secondWindEnabled);
   return intent;
  }
- private void startArena(boolean newGame) {
+ private void startArena(boolean newGame) { startArena(newGame,0); }
+ private void startArena(boolean newGame,int slot) {
   Intent intent=arenaIntent();
-  intent.putExtra("newGame",newGame); intent.putExtra("campaign",newGame || getSharedPreferences("market-campaign",MODE_PRIVATE).contains("opening"));
+  intent.putExtra("newGame",newGame); intent.putExtra("saveSlot",slot);
+  intent.putExtra("campaign",newGame || slotOccupied(slot));
   startActivityForResult(intent,701);
  }
  // Boss Suite (Batch S0, B1): identical roster extras plus
@@ -287,12 +348,16 @@ public final class ControllerActivity extends Activity {
  private void buttonIn(LinearLayout parent,String value,Runnable action) { LinearLayout prev=root; root=parent; button(value,action); root=prev; }
  private void slider(int initial,java.util.function.IntConsumer change) { SeekBar s=new SeekBar(this); s.setMax(100); s.setProgress(initial); root.addView(s); s.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() { public void onProgressChanged(SeekBar b,int n,boolean user){ if(user) change.accept(n); } public void onStartTrackingTouch(SeekBar b){} public void onStopTrackingTouch(SeekBar b){} }); }
  private String buildSaveSummary() {
-  SharedPreferences camp=getSharedPreferences("market-campaign",MODE_PRIVATE);
-  if(!camp.contains("opening") && !camp.contains("world") && !camp.contains("boss")) {
+  if(!hasSavedCampaign()) {
    return "Fresh Campaign  ·  Start at 160 Green St, Worcester Public Market";
   }
+  int occupied=0,first=-1;
+  for(int slot=0;slot<SAVE_SLOTS;slot++) if(slotOccupied(slot)) { occupied++; if(first<0) first=slot; }
+  if(occupied>1) return "Saved Campaigns  ·  "+occupied+" of "+SAVE_SLOTS+" slots  ·  "+slotSummary(first);
+  String summaryPrefs=slotPrefsName(first);
+  if(getSharedPreferences(summaryPrefs,MODE_PRIVATE).getAll().isEmpty()) summaryPrefs="market-campaign";
   int day=1;
-  byte[] clockBytes=readPrefsBytes("market-campaign","clock");
+  byte[] clockBytes=readPrefsBytes(summaryPrefs,"clock");
   if(clockBytes!=null) {
    try {
     String[] lines=new String(clockBytes,java.nio.charset.StandardCharsets.UTF_8).trim().split("\\s+");
@@ -300,7 +365,7 @@ public final class ControllerActivity extends Activity {
    } catch(Exception ignored) {}
   }
   int defeated=0;
-  byte[] bossBytes=readPrefsBytes("market-campaign","boss");
+  byte[] bossBytes=readPrefsBytes(summaryPrefs,"boss");
   if(bossBytes!=null) {
    try {
     String[] lines=new String(bossBytes,java.nio.charset.StandardCharsets.UTF_8).trim().split("\n");
@@ -338,7 +403,7 @@ public final class ControllerActivity extends Activity {
   }
   if(partyRosterText!=null) partyRosterText.setText("12-Player Roster:\n"+fullSlots.toString());
   String title=joined==0?(crewEnabled?"Solo + Crew Ready (June, Theo & Wren)":"Solo Play Ready"):(joined==1?(crewEnabled?"P1 Ready + Crew (Theo & Wren)":"Player 1 Ready"):"Co-op Party Ready ("+joined+" players)");
-  heading.setText(title+"  ·  Press X on any controller to join (up to 12)\nD-pad: navigate  ·  X: select  ·  Options: start"+activeSlots.toString());
+  String confirmName=PadLabels.label(controllers.padFamily(),controllers.keyCodeFor(-1,"Confirm")); heading.setText(title+"  ·  Press "+confirmName+" on any controller to join (up to 12)\nD-pad: navigate  ·  "+confirmName+": select  ·  "+PadLabels.label(controllers.padFamily(),controllers.keyCodeFor(-1,"Pause"))+": start"+activeSlots.toString());
   UsbManager usb=getSystemService(UsbManager.class);
   StringBuilder list=new StringBuilder(LobbyRows.inventoryHeader(controllers.connected.size(),controllers.registry.size(),ControllerRegistry.CAPACITY,Assignments.LIMIT)+"\n");
   for(InputDevice d:controllers.connected.values()) {
@@ -369,7 +434,9 @@ public final class ControllerActivity extends Activity {
  }
  private void loadRoster() {
   if(!nativeReady) return;
-  if(!profileRosterLoad(readPrefsBytes("profiles","roster"))) charStatus.setText("The roster record was rejected; using an empty roster.");
+  byte[] rosterBytes=readPrefsBytes("profiles","roster");
+  boolean rosterPresent=getSharedPreferences("profiles",MODE_PRIVATE).contains("roster");
+  if(!profileRosterLoad(rosterBytes) || (rosterPresent && rosterBytes==null)) charStatus.setText("The roster record could not be read; using an empty roster.");
   parseProfileList(profileList());
  }
  private void parseProfileList(String text) {
@@ -462,14 +529,6 @@ public final class ControllerActivity extends Activity {
     if(!profileRename(entry.id,name)) { charStatus.setText("That name was rejected. Names are 1-20 characters."); return; }
     if(saveRoster()) { loadRoster(); refreshCharacterSelect(); charStatus.setText("Renamed to "+name+". Progression is unchanged."); }
    }).setNegativeButton("Cancel",null).show();
- }
- private void showNewGameDialog() {
-  AlertDialog dialog=new AlertDialog.Builder(this).setMessage("Start a new game? Your saved campaign will be erased. This cannot be undone.")
-   .setPositiveButton("Start new game",(d,w)->startArena(true)).setNegativeButton("Cancel",null).create();
-  dialog.show();
-  hatNavigate(dialog);
-  Button cancel=dialog.getButton(AlertDialog.BUTTON_NEGATIVE);
-  if(cancel!=null) cancel.requestFocus();
  }
  // Session 0.1.51 finding 1: an AlertDialog is its own window, so the
  // lobby's hat path (dispatchGenericMotionEvent below) never sees D-pad

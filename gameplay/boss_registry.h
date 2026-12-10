@@ -223,7 +223,7 @@ inline constexpr std::array<AttackDef,81> kAttackDefs{{
  // Chashu Emperor (pig)
  {"braised_impact","chashu_emperor",0,"pork",60,60,60,300,30},
  {"fat_render","chashu_emperor",0,"pork",45,120,45,300,10},
- {"rolling_roast","chashu_emperor",0,"pork",60,90,45,300,25},
+ {"rolling_roast","chashu_emperor",0,"pork",60,90,45,300,20},
  // Tonkotsu Titan (pig)
  {"collagen_cage","tonkotsu_titan",0,"broth",60,90,45,300,0},
  {"broth_tension","tonkotsu_titan",0,"broth",45,120,45,300,15},

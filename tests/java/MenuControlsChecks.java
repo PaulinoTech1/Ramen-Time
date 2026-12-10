@@ -19,6 +19,42 @@ public final class MenuControlsChecks {
   for(int panel=0;panel<=5;panel++) {
    if(MenuControls.counterTitle(panel,false).equals(MenuControls.counterTitle(panel,true))) throw new AssertionError("pause refresh must not be suppressed as identical counter text"); ++checks;
   }
+  // Touch pause bar (touch audit 2026-12-09): pause panels other than the
+  // journal had no touch Up/Select/Down/Back, so Settings and QA Lab rows
+  // were unreachable by touch. The bar shows for a touch slot (including a
+  // disconnected P1 in a hybrid party) except on the journal, which has
+  // its own bar.
+  for(int panel=0;panel<=5;panel++) {
+   if(MenuControls.touchPauseBarShown(true,true,panel)!=(panel!=2)) throw new AssertionError("touch pause bar panel "+panel); ++checks;
+   if(MenuControls.touchPauseBarShown(false,true,panel)) throw new AssertionError("touch pause bar unpaused"); ++checks;
+   if(MenuControls.touchPauseBarShown(true,false,panel)) throw new AssertionError("touch pause bar without a touch slot"); ++checks;
+  }
+  // Antidote two-tap arm: one tap in the scrolling bar must not spend an
+  // antidote; the controller path is a deliberate Guard+Confirm combo.
+  if(MenuControls.antidoteTapArms(0,1000)!=true) throw new AssertionError("first antidote tap arms"); ++checks;
+  if(MenuControls.antidoteTapArms(1000,3999)!=false) throw new AssertionError("second antidote tap inside the window uses"); ++checks;
+  if(MenuControls.antidoteTapArms(1000,4001)!=true) throw new AssertionError("stale antidote arm re-arms instead of using"); ++checks;
+  // Touch depth pass 2: hybrid fallback is P1's slot, not "no pad anywhere".
+  // Touch-only (nobody assigned) keeps touch; a disconnected reserved P1 in a
+  // controller party keeps touch; an empty P1 beside assigned pads does not
+  // summon touch bars until touch actually joins; a live P1 pad never does.
+  if(!MenuControls.touchFallbackActive(new int[]{-1,-1},new String[]{null,null},false)) throw new AssertionError("touch-only party"); ++checks;
+  if(!MenuControls.touchFallbackActive(new int[]{-1,8},new String[]{"pad-a","pad-b"},false)) throw new AssertionError("disconnected P1 hybrid"); ++checks;
+  if(MenuControls.touchFallbackActive(new int[]{-1,8},new String[]{null,"pad-b"},false)) throw new AssertionError("empty P1 beside pads stays controller"); ++checks;
+  if(!MenuControls.touchFallbackActive(new int[]{-1,8},new String[]{null,"pad-b"},true)) throw new AssertionError("touch joined P1 hybrid"); ++checks;
+  if(MenuControls.touchFallbackActive(new int[]{7,8},new String[]{"pad-a","pad-b"},true)) throw new AssertionError("live P1 pad is controller primary"); ++checks;
+  if(MenuControls.touchFallbackActive(new int[]{7,-1},new String[]{"pad-a",null},false)) throw new AssertionError("P2 empty does not summon P1 touch"); ++checks;
+  // Surface taps never fire through pause, map, video, or lost focus.
+  if(!MenuControls.surfaceTapAllowed(true,false,false,false)) throw new AssertionError("surface tap live"); ++checks;
+  if(MenuControls.surfaceTapAllowed(false,false,false,false)) throw new AssertionError("surface tap unfocused"); ++checks;
+  if(MenuControls.surfaceTapAllowed(true,true,false,false)) throw new AssertionError("surface tap paused"); ++checks;
+  if(MenuControls.surfaceTapAllowed(true,false,true,false)) throw new AssertionError("surface tap map open"); ++checks;
+  if(MenuControls.surfaceTapAllowed(true,false,false,true)) throw new AssertionError("surface tap video"); ++checks;
+  // Consequential bar taps arm first, confirm inside the window only.
+  if(MenuControls.confirmTap(0,1000)) throw new AssertionError("first tap arms only"); ++checks;
+  if(!MenuControls.confirmTap(1000,3999)) throw new AssertionError("second tap inside window confirms"); ++checks;
+  if(MenuControls.confirmTap(1000,4001)) throw new AssertionError("stale arm does not confirm"); ++checks;
+  if(MenuControls.confirmTap(1000,1000)) throw new AssertionError("same instant is not a second tap"); ++checks;
   // Title focus must read by shape/text, never color alone
   // (menus refinement 2026-12-09): the focused label carries a
   // marker prefix, the unfocused label is the plain base text.

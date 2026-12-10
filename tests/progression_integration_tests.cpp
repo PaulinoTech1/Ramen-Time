@@ -80,7 +80,7 @@ int main() {
  const int d1=chargedEggDamage(one,start);
  const int d50=chargedEggDamage(fifty,strong);
  require(d1==33,"a level-1 fully charged egg deals 33 (110% egg damage from the starting Shoyu Tare)");
- require(d50==126,"a level-50 fully charged egg deals 126 (170% egg damage, Tare Reduction, Pressure Extraction)");
+ require(d50==136,"a level-50 fully charged egg deals 136 (185% egg damage with Umami Concentration scaled at 200% synergy, Tare Reduction, Pressure Extraction)");
  require(d50>=2*d1,"the level-50 rematch is substantially easier: a charged egg deals at least twice the level-1 damage");
  // --- Four-player independence ---
  Session four; four.opening=MarketOpening::afterOrder();

@@ -244,9 +244,12 @@ int main() {
   // Approach: no zone for any attack.
   Bellringer fresh;
   require(fresh.visibleZone().kind==BellringerZone::None,"no zone in Approach");
-  // Telegraph: the wave is not yet expanding, but the placed zones show.
+  // Telegraph: every attack shows its ground. Fight-feel 2026-12-09:
+  // the wave telegraph draws a static ring at maximum radius (the
+  // full ground the wave will cross), not nothing.
   Bellringer wt; forceTelegraph(wt,BellringerAttack::BellInterference);
-  require(wt.visibleZone().kind==BellringerZone::None,"no wave zone during the Bell Interference telegraph (radius 0, the boss is the origin)");
+  const auto wtz=wt.visibleZone();
+  require(wtz.kind==BellringerZone::Wave && wtz.radius==Bellringer::kWaveMaxRadius,"the wave zone shows at max radius during the Bell Interference telegraph");
   Bellringer st; forceTelegraph(st,BellringerAttack::TollingSilence);
   const auto sz=st.visibleZone();
   require(sz.kind==BellringerZone::Silence && sz.x==0 && sz.z==3.5f && sz.radius==Bellringer::kSilenceRadius,"the silence zone shows during its telegraph, at the target, radius 2.5");
@@ -287,7 +290,7 @@ int main() {
   for(int i=0;i<60;i++) live.step(viewsAt(0,3.5f));
   require(live.state==BossState::Telegraph,"the live Bellringer reaches Telegraph");
   const auto tz=live.visibleZone();
-  if(live.attack==BellringerAttack::BellInterference) require(tz.kind==BellringerZone::None,"the live telegraph shows no wave zone");
+  if(live.attack==BellringerAttack::BellInterference) require(tz.kind==BellringerZone::Wave && tz.radius==Bellringer::kWaveMaxRadius,"the live telegraph shows the wave zone at max radius");
   else if(live.attack==BellringerAttack::TollingSilence) require(tz.kind==BellringerZone::Silence && tz.x==0 && tz.z==3.5f,"the live telegraph shows the silence zone at the target");
   else require(tz.kind==BellringerZone::Floor && tz.x==0 && tz.z==3.5f,"the live telegraph shows the floor zone at the target");
   for(int i=0;i<Bellringer::telegraphTicks(live.attack);i++) live.step(viewsAt(0,3.5f));

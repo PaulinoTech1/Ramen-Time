@@ -135,7 +135,7 @@ int main() {
   require(w.z>-2.f && w.z<-1.f,"the Emperor rolls toward the marked spot");
   require(w.danger(0,w.z),"a player on the rolling Emperor is in danger");
   require(!w.danger(0,3.5f),"a player at the far end is not hit yet");
-  require(w.damage()==25,"Rolling Roast deals 25");
+  require(w.damage()==20,"Rolling Roast deals 20"); // balance pass 2026-12-09
   for(int i=0;i<44;i++) w.step(v);
   require(w.z>3.3f,"the Emperor arrives at the marked spot");
   for(int i=0;i<45;i++) w.step(v);
