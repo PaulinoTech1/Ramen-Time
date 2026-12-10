@@ -2,6 +2,12 @@ package com.ramentime.game.controllers;
 import java.util.Locale;
 /** Presentation only: no game state or authored dialogue changes. */
 final class HudText {
+ /** UI Scale derivation for every HUD text surface (accessibility
+  * depth 3): base size at Normal times the scale factor. A broken
+  * factor falls back to Normal so text can never vanish. */
+ static float scaledSp(float baseSp,float scale) {
+  return Float.isFinite(scale) && scale>0f ? baseSp*scale : baseSp;
+ }
  static String title(String text) {
   String first=text.split("\n",2)[0].replace("RAMEN TIME | ","").replaceAll(" HP \\d+","").replaceAll(" - PHASE I{1,3}","");
   if(first.startsWith("PAUSED")) return "Paused";

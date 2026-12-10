@@ -539,7 +539,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private native String mapText();
  private native void mapDestination(int area);
  private native void setReducedMotion(boolean reduced);
- private native void setAccessibilityOptions(boolean reducedMotion,boolean autoCross,boolean holdToMash);
+ private native void setAccessibilityOptions(boolean reducedMotion,boolean autoCross,boolean holdToMash,boolean longerPrompts);
  private native boolean regionalActive();
  private native String regionalBossName();
  private native void setRenderQuality(int quality);
@@ -1444,7 +1444,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   if(cues!=null) cues.playMenuMove(); // menu navigation was silent; the selection text and TTS carry the same news
   restartArmed=false; returnArmed=false;
   if(pausePanel==0) pauseSelection=PauseMenu.move(pauseSelection,direction,visiblePauseFeatures());
-  else if(pausePanel==3) settingsSelection=(settingsSelection+direction+10)%10;
+  else if(pausePanel==3) settingsSelection=(settingsSelection+direction+11)%11;
   else if(pausePanel==4) { int rows=controllerReclaimSlots().length+1; controllersSelection=(controllersSelection+direction+rows)%rows; }
   else if(pausePanel==5) qaLabSelection=(qaLabSelection+direction+4)%4;
   else if(pausePanel==2) { ensureJournalTargets(); journalCursor=JournalBridgePolicy.moveCursor(journalCursor,direction,journalTargets==null?0:journalTargets.size()); }
@@ -1469,7 +1469,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  // two-press arm included) and Back never strands a panel.
  private void activatePauseSelection() {
   if(pausePanel==0) activatePauseEntry();
-  else if(pausePanel==3) { if(settingsSelection==0) cycleUiScale(); else if(settingsSelection==1) cycleRenderQuality(); else if(settingsSelection==2) toggleReducedMotion(); else if(settingsSelection==4 && voice!=null) voice.toggleEnabled(); else if(settingsSelection==5 && voice!=null) { voice.cycleVoice(); hudDirty=true; } else if(settingsSelection==6 && voice!=null) { voice.toggleCharacterVoices(); hudDirty=true; } else if(settingsSelection==7) toggleTelemetry(); else if(settingsSelection==8) { pausePanel=5; qaLabSelection=0; hudDirty=true; } else if(settingsSelection==9) { final int pres; synchronized(inputLock) { pres=Math.max(1,presence); } queueRenderEvent(()->startFieldManual(pres)); togglePause(); } }
+  else if(pausePanel==3) { if(settingsSelection==0) cycleUiScale(); else if(settingsSelection==1) cycleRenderQuality(); else if(settingsSelection==2) toggleReducedMotion(); else if(settingsSelection==4 && voice!=null) voice.toggleEnabled(); else if(settingsSelection==5 && voice!=null) { voice.cycleVoice(); hudDirty=true; } else if(settingsSelection==6 && voice!=null) { voice.toggleCharacterVoices(); hudDirty=true; } else if(settingsSelection==7) toggleTelemetry(); else if(settingsSelection==8) { pausePanel=5; qaLabSelection=0; hudDirty=true; } else if(settingsSelection==10) { controllers.longerPrompts=!controllers.longerPrompts; controllers.saveSettings(); setAccessibilityOptions(controllers.reducedMotion,autoCrossStreets,holdToMash,controllers.longerPrompts); hudDirty=true; } else if(settingsSelection==9) { final int pres; synchronized(inputLock) { pres=Math.max(1,presence); } queueRenderEvent(()->startFieldManual(pres)); togglePause(); } }
   else if(pausePanel==4) activateControllerPanel();
   else if(pausePanel==5) activateQaLabRow();
   else if(pausePanel==2) toggleJournalQuest();
@@ -1525,7 +1525,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   else startActivity(new android.content.Intent(this,ControllerActivity.class));
   refreshPauseHud();
  }
- private void toggleReducedMotion() { controllers.reducedMotion=!controllers.reducedMotion; reducedMotionUi=controllers.reducedMotion; controllers.saveSettings(); setReducedMotion(controllers.reducedMotion); setAccessibilityOptions(controllers.reducedMotion,autoCrossStreets,holdToMash); hudDirty=true; }
+ private void toggleReducedMotion() { controllers.reducedMotion=!controllers.reducedMotion; reducedMotionUi=controllers.reducedMotion; controllers.saveSettings(); setReducedMotion(controllers.reducedMotion); setAccessibilityOptions(controllers.reducedMotion,autoCrossStreets,holdToMash,controllers.longerPrompts); hudDirty=true; }
  // Display settings (Operation Big Screen D8/D11): UI scale and render
  // quality live in a "display" prefs file, not the fight checkpoint.
  // UI Scale changes the HUD text size (Small 14sp, Normal 16sp, Large
@@ -1576,7 +1576,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   try { telemetryStore.append(TelemetryRecords.timingWindow(++telemetryTimingSeq,600,frameTiming.intervalPercentile(.5),frameTiming.intervalPercentile(.95),frameTiming.intervalPercentile(.99),frameTiming.intervalPercentile(1),frameTiming.submissionPercentile(.5),frameTiming.submissionPercentile(.95),frameTiming.submissionPercentile(.99),bossState,players,System.currentTimeMillis())+"\n"); } catch(RuntimeException ignored) {}
  }
  private float uiScaleTextSize() { return uiScale==0?14f:uiScale==2?20f:16f; }
- private void applyUiScale() { runOnUiThread(()->{ if(hud!=null) hud.setTextSize(uiScaleTextSize()); if(pauseFooter!=null) pauseFooter.setTextSize(14f*uiScaleTextSize()/16f); }); }
+ private void applyUiScale() { runOnUiThread(()->{ if(hud!=null) { hud.setTextSize(uiScaleTextSize()); hud.setHighContrast(highContrastUi); } if(pauseFooter!=null) pauseFooter.setTextSize(14f*uiScaleTextSize()/16f); }); }
  private void cycleUiScale() { uiScale=(uiScale+1)%3; saveDisplaySettings(); applyUiScale(); hudDirty=true; }
  private void cycleRenderQuality() { renderQuality=(renderQuality+1)%3; saveDisplaySettings(); setRenderQuality(renderQuality); hudDirty=true; }
  private String settingsText() {
@@ -1585,19 +1585,21 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   s.append(settingsSelection==1?">> ":"   ").append("Render Quality: ").append(renderQuality==0?"Performance":renderQuality==2?"Automatic":"Balanced").append('\n');
   s.append(settingsSelection==2?">> ":"   ").append("Reduced motion: ").append(controllers.reducedMotion?"ON":"OFF").append('\n');
   s.append(settingsSelection==3?">> ":"   ").append("Cast Gameplay: System screen mirroring\n");
-  s.append(settingsSelection==4?">> ":"   ").append("Reading voice: ").append(voice!=null&&voice.enabled()?"ON":"OFF").append('\n');
-  s.append(settingsSelection==5?">> ":"   ").append("Voice style: ").append(voice!=null?voice.currentVoiceLabel():"Unavailable").append('\n');
+  s.append(settingsSelection==4?">> ":"   ").append("Reading voice: ").append(voice!=null?VoicePolicy.readingVoiceLabel(voice.enabled(),voice.ready(),voice.failed()):"OFF (unavailable)").append('\n');
+  s.append(settingsSelection==5?">> ":"   ").append("Voice style: ").append(voice!=null?VoicePolicy.voiceStyleLabel(voice.currentVoiceLabel(),voice.voiceCount(),voice.failed()):"Unavailable").append('\n');
   s.append(settingsSelection==6?">> ":"   ").append("Character voices: ").append(voice!=null&&voice.characterVoicesEnabled()?"ON":"OFF").append('\n');
   s.append(settingsSelection==7?">> ":"   ").append("Passive telemetry: ").append(telemetryEnabled?"ON":"OFF").append('\n');
   s.append(settingsSelection==8?">> ":"   ").append("RAMEN QA LAB: on-demand device checks\n");
   s.append(settingsSelection==9?">> ":"   ").append("20-Lesson Field Manual: replay full moves guide\n");
+  s.append(settingsSelection==10?">> ":"   ").append("Longer prompts: ").append(controllers.longerPrompts?"ON":"OFF").append('\n');
   if(settingsSelection==1) s.append("   Automatic currently applies Balanced until device\n   measurements drive a dynamic choice.\n");
   if(settingsSelection==3) s.append("   Informational only: Confirm changes nothing here.\n   Use Android Quick Settings > Screen cast. It mirrors the\n   whole screen, not just the game, and shares notifications.\n   App-only casting (Ramen Time Cast) is not built yet.\n");
   if(settingsSelection>=4 && settingsSelection<=6 && voice==null) s.append("   Voice is unavailable on this device; Confirm\n   changes nothing on this row.\n");
-  if(settingsSelection==5) s.append("   Picks the highest-quality local neural voice on this device.\n   "+(touchOnly()?"Select cycles":"Press "+buttonLabel(controllers.keyCodeFor(-1,"Confirm"))+" to cycle")+" through installed natural voices.\n");
+  if(settingsSelection==5) s.append(voice!=null&&VoicePolicy.voiceStyleActs(voice.voiceCount(),voice.ready())?"   Picks the highest-quality local neural voice on this device.\n   "+(touchOnly()?"Select cycles":"Press "+buttonLabel(controllers.keyCodeFor(-1,"Confirm"))+" to cycle")+" through installed natural voices.\n":"   Only one usable voice is installed on this device,\n   so there is nothing to cycle through.\n");
   if(settingsSelection==6) s.append("   Gives NPCs, ramen chefs, and bosses their own distinct voices.\n");
   if(settingsSelection==7) s.append("   Records frame and thermal summaries on this device only.\n   Nothing leaves the device.\n");
   if(settingsSelection==8) s.append("   One-tap checks that run only when you tap them.\n   Nothing runs on its own; your save is never touched.\n");
+  if(settingsSelection==10) s.append("   Gives timed prompts half a second more. Applies to\n   boss cinematics and moves practice.\n");
   return s.toString();
  }
  // RAMEN QA LAB (validation P5): one-tap on-device checks. Every
@@ -2053,7 +2055,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   ready=glContext?initialize():true; renderer=glContext?GLES30.glGetString(GLES30.GL_RENDERER):"Vulkan"; android.util.Log.i("RamenTime","Renderer: "+renderer); last=0; accumulator=0;
   reducedMotionUi=controllers.reducedMotion;
   setReducedMotion(controllers.reducedMotion); // cinematic camera reduced motion (M5)
-  setAccessibilityOptions(controllers.reducedMotion,autoCrossStreets,holdToMash);
+  setAccessibilityOptions(controllers.reducedMotion,autoCrossStreets,holdToMash,controllers.longerPrompts);
   setRenderQuality(renderQuality); applyUiScale(); // display settings (D8/D11)
   setUpscaleMode(upscaleMode); // Upscaler milestone 1: re-apply the mode after context recreation; the native mode also survives initialize().
   setVideoArmed(videoArmedComputed && !bossSuite); // Video cutscene: re-apply arming after context recreation (GL thread, direct call like the flags above). Batch S1: suite fights never arm videos.
