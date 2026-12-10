@@ -292,6 +292,14 @@ inline constexpr float kTechnocopiaLobbyExitX=-5.f,kTechnocopiaLobbyExitZ=0.f;
 inline constexpr float kTechnocopiaElevatorX=5.f,kTechnocopiaElevatorZ=0.f;
 inline constexpr float kTechnocopiaLobbyElevatorX=kTechnocopiaElevatorX,kTechnocopiaLobbyElevatorZ=kTechnocopiaElevatorZ;
 inline constexpr float kTechnocopiaFloor6ElevatorX=kTechnocopiaElevatorX,kTechnocopiaFloor6ElevatorZ=kTechnocopiaElevatorZ;
+// The lobby bulletin board (interiors depth 2026-12-09): wall mounted
+// on the south wall at (0,3.7), the drawn placement in
+// scenes/technocopia_scene.h (kTechnocopiaBulletinPlacement, pinned
+// equal in tests/interiors_depth_tests.cpp). Confirm within radius 2
+// reads the authored signage rotation. Clearances: Hana and Victor
+// stand at (+/-6.5,3.5), Sam at (0,-1.5), the exit and elevator
+// triggers 7.4 and 6.2 away, so no talk or door press is shadowed.
+inline constexpr float kTechnocopiaBulletinX=0.f,kTechnocopiaBulletinZ=3.7f;
 // American Antiquarian Society (Historical Worcester M14): the 1812
 // learned society, examined from Norwich Street's north-center
 // (0,-2), the condensed-map stand-in for 185 Salisbury Street.
@@ -1578,7 +1586,11 @@ inline std::string worldText(const DistrictWorld& w,unsigned presence,bool canal
   if(w.area==AreaId::ElmPark) { text+=areaArrivalLine(w.area,missRamenEnterable,bossDiscovered)+"\nHighland Footbridge Ramen Kiosk (north-center): open for Yuzu-Shio bowls. Press Confirm to eat.\n"; text+=blizzardLiberated?bossVenueHeading(BossId::BlizzardBroody)+" (north): quiet now. The Blizzard Broody is beaten and this snowfield is liberated.\n":discovered(BossId::BlizzardBroody)?bossVenueHeading(BossId::BlizzardBroody)+" (north): the Blizzard Broody brings the whiteout in the "+std::string(bossVenue(BossId::BlizzardBroody))+" here. Step inside its ramen shop and press Confirm twice to order.\n":""; }
  }
  int presentCount=0; for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) ++presentCount;
- text+=presentCount<=1
+ // Interiors depth 2026-12-09: Technocopia has no street gates and
+ // scooters stay outside, so the footer teaches doors and the
+ // elevator there instead of gate crossings.
+ if(w.inTechnocopia()) text+="Left stick / lower-left touch: walk. Doors and the elevator open with Confirm. Scooters stay outside.\nPress Map to see the world map (no fast travel; walk or scooter).\nDetail: two detail slots follow the two closest chunks; adjacent areas stay loaded.\nNearest ramen shop: ";
+ else text+=presentCount<=1
   ?"Left stick / lower-left touch: walk. Stand at a gate and press Confirm to cross.\nDodge/Circle: mount or dismount your scooter (2x walking speed, outdoors only; no cars in Worcester).\nPress Map to see the world map (no fast travel; walk or scooter).\nDetail: two detail slots follow the two closest chunks; adjacent areas stay loaded.\nNearest ramen shop: "
   :"Left stick / lower-left touch: walk. Stand at a gate and press Confirm to move the whole party.\nDodge/Circle: mount or dismount your scooter (2x walking speed, outdoors only; no cars in Worcester).\nPress Map to see the world map (no fast travel; walk or scooter).\nDetail: two detail slots follow the two closest chunks; adjacent areas stay loaded.\nNearest ramen shop: ";
  for(const auto& slot:w.details) if(slot.lod==WorldLod::High && slot.chunk>=0 && slot.chunk<kWorldChunks) text+=kWorldShops[static_cast<std::size_t>(slot.chunk%8)]; // the 8 shops cycle across the 40 chunks; Market/Canal keep their original mapping. (A pre-existing latent OOB: chunk ids run to 39 but the shop list has 8 entries. It only fired once a worldText call happened outside Market/Canal, which Historical Worcester M2 did first.)

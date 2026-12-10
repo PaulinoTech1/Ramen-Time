@@ -1931,12 +1931,22 @@ struct Session {
   }
   return out;
  }
- // Technocopia doors (fix batch 0606): one prompt line per present
- // player standing at a door trigger, mirroring the routing
- // predicates exactly. The entrance, lobby exit, and elevator are
- // Confirm actions routed before talk; without these lines a player
- // at the stoop is never told the door opens. A boss-claimed press
- // reads the boss line instead, as with the circle prompts.
+ // Interior door prompts (fix batch 0606; interiors depth
+ // 2026-12-09): one prompt line per present player standing at a
+ // door trigger, mirroring the routing predicates exactly. The
+ // Technocopia entrance, lobby exit, elevator, and bulletin board,
+ // and the two Southbridge interiors (Miss Ramen, Hurricane Betty's)
+ // are Confirm actions routed before talk; without these lines a
+ // player at the door is never told what the press does. The
+ // Southbridge wording is state-aware (examine, step inside, order)
+ // and keeps the routing gate rule, so the prompt never promises a
+ // press the gate would win. A boss-claimed press reads the boss
+ // line instead, as with the circle prompts.
+ bool nearTechnocopiaBulletin(unsigned i) const {
+  if(i>=12 || world.area!=AreaId::TechnocopiaLobby) return false;
+  const float dx=world.walkers[i].x-kTechnocopiaBulletinX,dz=world.walkers[i].z-kTechnocopiaBulletinZ;
+  return dx*dx+dz*dz<=4.f;
+ }
  std::string doorPromptLines(unsigned presence) const {
   std::string out;
   for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) {
@@ -1946,6 +1956,11 @@ struct Session {
    else if(world.area==AreaId::TechnocopiaLobby && world.nearTechnocopiaExit(i)) line="Press Confirm to leave Technocopia.";
    else if(world.area==AreaId::TechnocopiaLobby && world.nearTechnocopiaElevator(i)) line="Press Confirm to ride the elevator to floor 6.";
    else if(world.area==AreaId::TechnocopiaResearch && world.nearTechnocopiaElevator(i)) line="Press Confirm to ride the elevator to the lobby.";
+   else if(nearTechnocopiaBulletin(i)) line="Press Confirm to read the bulletin board.";
+   else if(world.area==AreaId::SouthbridgeStreet && missRamen.nearDiner(world.walkers,i) && (!world.nearGate(i) || !stayInAreaReason().empty()))
+    line=missRamen.sequenceComplete&&missInterior.sequenceComplete?"Press Confirm to order at Miss Ramen.":missRamen.sequenceComplete?"Press Confirm to step inside Miss Ramen.":"Press Confirm to examine Miss Ramen, the 1948 lunch car.";
+   else if(world.area==AreaId::SouthbridgeStreet && bettysExterior.nearBettys(world.walkers,i) && !world.nearGate(i))
+    line=bettysExterior.sequenceComplete?"Press Confirm to step inside Hurricane Betty's.":"Press Confirm to examine Hurricane Betty's.";
    else continue;
    if(!out.empty()) out+="\n";
    out+=playerLabel(i)+": "+line;
@@ -1997,6 +2012,7 @@ struct Session {
   if(area==AreaId::PortlandStreet && world.nearTechnocopiaEntrance(i)) return true;
   if(area==AreaId::TechnocopiaLobby && world.nearTechnocopiaExit(i)) return true;
   if(world.inTechnocopia() && world.nearTechnocopiaElevator(i)) return true;
+  if(nearTechnocopiaBulletin(i)) return true;
   if(area==AreaId::PortlandStreet && world.nearUnionStation(i) && !world.nearGate(i)) return true;
   if(area==AreaId::WorcesterCommon && world.nearGlassGarden(i) && !defeated(BossId::Glassbeak)) return true;
   if(area==AreaId::KelleySquare && world.nearPorkHouse(i) && !defeated(BossId::ChashuEmperor)) return true;
@@ -2371,7 +2387,9 @@ struct Session {
  // hint once, until the condition clears again that session.
  std::string hintLines() const {
   std::string out;
-  if(!scooterMountedThisSession) out+="Tip: Dodge mounts your scooter (2x walking speed).";
+  // The scooter tip is an outdoor lesson; indoors the mount is
+  // refused, so the tip waits until the party is back outside.
+  if(!scooterMountedThisSession && !world.inTechnocopia()) out+="Tip: Dodge mounts your scooter (2x walking speed).";
   if(!mapOpenedThisSession) { if(!out.empty()) out+="\n"; out+="Tip: Press Map to see the world map."; }
   return out;
  }
@@ -2875,6 +2893,9 @@ struct Session {
  bool stuggleRepeatFollowUp{};
  bool stuggleRepeatShown{};
  Technocopia technocopia{};
+ // Interiors depth 2026-12-09: bulletin-board signage rotation.
+ // Transient, never saved; a Continue restarts the rotation.
+ int technocopiaSignIndex{};
  BossProgress bossProgress{};
  DomainState domain{};
  // Susano M4/M5/M6/M9, Fourteen Seals M1/M2: a regional boss encounter launched from the world. The
@@ -6143,6 +6164,15 @@ struct Session {
       ambientTextTicks=240;
       world.requireRelease(); return;
      }
+    }
+    // Interiors depth 2026-12-09: the lobby bulletin board reads the
+    // authored signage rotation (kTechnocopiaSignage had no production
+    // reader). One sign per press, transient rotation, no reward.
+    if(nearTechnocopiaBulletin(i)) {
+     ambientText=std::string("Bulletin board:\n")+kTechnocopiaSignage[static_cast<std::size_t>(technocopiaSignIndex%7)];
+     technocopiaSignIndex=(technocopiaSignIndex+1)%7;
+     ambientTextTicks=240;
+     world.requireRelease(); return;
     }
     // Union Station (Historical Worcester M10): Square on Portland
     // Street's east side north examines the 1911 station, one verified
