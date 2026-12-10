@@ -146,7 +146,7 @@ int main() {
   w.visited|=(1u<<static_cast<unsigned>(AreaId::NorwichStreet)); // visited but unreachable: the Common between is unvisited
   const auto cut=mapText(w,bp,AreaId::NorwichStreet);
   require(cut.find("Route to ")==std::string::npos,"no route line when the visited set is disconnected");
-  require(cut.find("No route to Norwich Street - Dead City filming location.")!=std::string::npos,"a visited but unreachable destination is named (the map already shows it)");
+  require(cut.find("No visited-street route to Norwich Street yet; the way runs through unvisited districts. From here, take the east gate.")!=std::string::npos,"a visited destination behind unvisited streets is named with an honest first hop, never a false no-route");
   w.visited|=(1u<<static_cast<unsigned>(AreaId::Canal));
   const auto routed=mapText(w,bp,AreaId::Canal);
   require(routed.find("Route to ")!=std::string::npos && routed.find("No route")==std::string::npos,"a real route shows no explanation line");
@@ -169,8 +169,8 @@ int main() {
   require(dest==0,"the thirteenth press wraps back to the first area");
   // The reverse cycle (DPAD_LEFT) is the same cycle backwards.
   require((0+11)%12==11,"one step left from area 0 wraps to area 11");
-  // The map lists all twelve areas: the cycle order is the AreaId order
-  // the Java pass drives, and the text map order is west to east.
+  // The map lists all twelve areas west to east (kMapOrder), and
+  // destination cycling steps in that same order (map_depth3).
   DistrictWorld w; w.area=AreaId::Market; w.visited=(1u<<static_cast<unsigned>(AreaId::Count))-1u;
   BossProgress bp;
   const auto text=mapText(w,bp);
