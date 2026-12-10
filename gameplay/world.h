@@ -100,6 +100,11 @@ inline constexpr std::array<AreaDefinition,12> kAreas{{
 // the area itself) offsets to (0,0); only the current area and its direct
 // neighbours are ever placed, so that fallback is never drawn.
 inline std::pair<float,float> areaNeighborOffset(AreaId from,AreaId to) {
+ // District depth 6: a corrupt from indexed kAreas out of bounds
+ // (UBSan), and to==Count matched an interior/endpoint's Count
+ // west/east link, offsetting a non-neighbour by a full tile.
+ const int f=static_cast<int>(from),t=static_cast<int>(to);
+ if(f<0 || f>=kWorldAreas || t<0 || t>=kWorldAreas) return {0.f,0.f};
  const auto& def=kAreas[static_cast<std::size_t>(from)];
  if(to==def.west) return {-16.f,0.f};
  if(to==def.east) return {16.f,0.f};
@@ -562,6 +567,11 @@ inline constexpr std::array<PropCollider,169> kPropColliders{{
 // (moveX,moveZ) is the walker's attempted movement this tick; zero means
 // a pure push-out (after separation) with no slide assist.
 inline bool resolvePropCollision(AreaId area,float& x,float& z,unsigned walker=0,float moveX=0.f,float moveZ=0.f) {
+ // District depth 6: a NaN position passed every disc test the
+ // wrong way (NaN comparisons are false), reported pushed, and
+ // stayed NaN. Fail closed; step()'s deep-water repair and the
+ // companion snap own recovering the walker itself.
+ if(!std::isfinite(x) || !std::isfinite(z)) return false;
  bool pushed=false; int pushCount=0; int contacts=0; float contactX=0.f,contactZ=0.f;
  auto resolveOne=[&](float cx,float cz,float r) {
   const float rr=r+0.32f;
@@ -732,7 +742,7 @@ struct DistrictWorld {
  // corrupt side claimed the north gate, and a negative visits count
  // crossed further negative, leaving validWorld false.
  bool areaValid() const { const int a=static_cast<int>(area); return a>=0 && a<kWorldAreas; }
- void bumpVisit() { const auto index=static_cast<std::size_t>(area); visited|=1u<<static_cast<unsigned>(area); visits[index]=std::min(100000,std::max(0,visits[index])+1); }
+ void bumpVisit() { if(!areaValid()) return; const auto index=static_cast<std::size_t>(area); visited|=1u<<static_cast<unsigned>(area); visits[index]=std::min(100000,std::max(0,visits[index])+1); }
  static float chunkX(int id) { return (id%2)==0?-4.f:4.f; }
  static float chunkZ(int id) { return (id%4)<2?-10.78f:10.78f; }
  static float buildingZ(int id) { return (id%4)<2?-10.28f:10.28f; }
@@ -754,7 +764,7 @@ struct DistrictWorld {
   ProfileSpan streaming(profiler,ProfileMetric::Streaming);
   if(!exploring || !areaValid()) { unload(); return; }
   float focusX=0,focusZ=0; int count=0;
-  for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) { focusX+=walkers[i].x; focusZ+=walkers[i].z; ++count; }
+  for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0 && std::isfinite(walkers[i].x) && std::isfinite(walkers[i].z)) { focusX+=walkers[i].x; focusZ+=walkers[i].z; ++count; } // district depth 6: one NaN walker poisoned the centroid and every chunk distance
   if(count) { focusX/=static_cast<float>(count); focusZ/=static_cast<float>(count); } else { focusX=walkers[0].x; focusZ=walkers[0].z; }
   const int base=static_cast<int>(area)*4;
   // Chunk distance is measured in world space: a chunk's area-local
@@ -1287,6 +1297,10 @@ struct DistrictWorld {
   // approach 2.07), every prop collider, and the return gate trigger.
   // Pinned for all 30 directed crossings in gate_transition_tests.
   std::array<WorldWalker,12> out{};
+  if(side!=-1 && side!=1 && side!=-2 && side!=2) { // corrupt side: the default spawn grid, never a gate formation
+   for(int i=0;i<12;i++) out[static_cast<std::size_t>(i)]={-1.8f+1.2f*static_cast<float>(i%4),1.5f-1.2f*static_cast<float>(i/4)};
+   return out;
+  }
   if(side==2 || side==-2) {
    const float gate=side==2?arrived.southGateZ:arrived.northGateZ;
    for(int i=0;i<12;i++) out[static_cast<std::size_t>(i)]={-.9f+.6f*static_cast<float>(i%4),gate+(gate<0?2.75f:-2.75f)+(gate<0?.8f:-.8f)*static_cast<float>(i/4)};
@@ -1411,7 +1425,12 @@ struct DistrictWorld {
   if(!exploring) return;
   crossedGate=false;
   mountRefusedIndoors=false; mountRefusedUnowned=false;
-  gateCooldown=std::max(0,gateCooldown-1);
+  // District depth 6: a corrupt INT_MIN cooldown overflowed on
+  // decrement (UBSan); a corrupt huge one pinned every gate shut.
+  // Authored cooldowns are 12/15/30; clamp to the visits cap.
+  gateCooldown=std::min(100000,std::max(0,gateCooldown));
+  if(gateCooldown>0) --gateCooldown;
+  if(tetherClampTicks>100000u) tetherClampTicks=100000u;
   if(tetherClampTicks>0) --tetherClampTicks;
   bool travelled=false;
   const auto preMoveWalkers=walkers; // separation mover mask: whose position movement changed this tick
@@ -1429,6 +1448,7 @@ struct DistrictWorld {
     // itself is kept, so the scooter is never lost; the dodge latch
     // re-arms so the first press after reconnect is a fresh edge.
     scooters[i].vx=0; scooters[i].vz=0; scooters[i].coast=false; scooterHeld[i]=true; // depth 5: a slot joining/reconnecting already holding Dodge must release first, like every joiner edge; a fresh press after release still toggles
+    confirmHeld[i]=true; // district depth 6: same joiner rule for Confirm: an absent slot's latch cleared every tick, so joining at a gate holding Confirm crossed it unread on the first tick
     walkCycles[i].step(0.f,0.f,!scooters[i].riding,kWalkSpeedPerTick); continue;
    }
    // Scooter mount/dismount on the dodge button (free in exploration).
@@ -1570,6 +1590,7 @@ inline std::string areaArrivalLine(AreaId area,bool missRamenEnterable,unsigned 
 }
 inline std::string worldText(const DistrictWorld& w,unsigned presence,bool canalLiberated=false,bool portlandLiberated=false,bool commonLiberated=false,bool titanLiberated=false,bool truffleLiberated=false,bool kelleyLiberated=false,bool brothWalkerActive=false,bool missRamenEnterable=false,bool goldenRematchAvailable=false,bool goldenDefeated=false,bool convergenceAvailable=false,bool convergenceComplete=false,bool bettysEnterable=false,unsigned eggsFound=0,bool susanoGateOpen=false,bool susanoDefeated=false,bool railLiberated=false,bool brineLiberated=false,bool chalkLiberated=false,bool latticeLiberated=false,bool blizzardLiberated=false,bool orchardLiberated=false,bool chimneyLiberated=false,bool bellLiberated=false,bool archiveLiberated=false,bool brokerLiberated=false,bool lanternLiberated=false,unsigned bossDiscovered=0,bool susanoRetryLive=false) {
  if(!w.exploring) return "Triangle (Soy sauce binding) / EXPLORE DISTRICT: walk after a fight; opening/combat cannot be skipped.";
+ if(!w.areaValid()) return ""; // district depth 6: a corrupt area indexed kAreas/visits out of bounds (UBSan); no district, no guide line, like the arrival banner
  // C2 spoiler gating (Boss decision 2026-11-13): an unbeaten boss challenge
  // line shows only once the boss is discovered (the map rule, one
  // derivation: BossRecord.discovered, passed as a bitmask). Undiscovered
@@ -1690,6 +1711,8 @@ inline bool loadWorld(const std::string& text,DistrictWorld& destination) {
   // v1/v2 saves predate scooters; scooters are owned from the opening.
   for(int i=0;i<12;i++) w.scooters[static_cast<std::size_t>(i)].owned=true;
  }
- s>>std::ws; if(!s.eof() || !validWorld(w)) return false; w.gateCooldown=30; w.requireRelease(); w.refresh(); destination=w; return true;
+ s>>std::ws; if(!s.eof() || !validWorld(w)) return false;
+ if(version==8 && saveWorld(w)!=text) return false; // district depth 6: canonical v8 payload, like RTCLOCK/RTWEATHER; legacy versions keep their shapes. A matching-hash non-canonical spelling (leading zeros, plus sign, extra spaces) loaded before.
+ w.gateCooldown=30; w.requireRelease(); w.refresh(); destination=w; return true;
 }
 }
