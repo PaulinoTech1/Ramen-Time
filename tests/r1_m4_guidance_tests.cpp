@@ -139,7 +139,7 @@ int main() {
    require(h->firstGateDirection(AreaId::KelleySquare)=="Take the east gate. A boss waits just inside. Press Square to return to the Market if you need to leave","m4: plain direction carries the arrival warning"); }
  // Map: the M0 literal for a fresh world, unchanged by Change 1.
  { DistrictWorld w; BossProgress p;
-   require(mapText(w,p)=="WORLD MAP (no fast travel; walk or scooter)\nSeals: 0/14. Defeat the seal holders to open the final Golden Chicken rematch.\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n> Worcester Public Ramen Market\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n","m4: fresh map unchanged");
+   require(mapText(w,p)=="WORLD MAP (no fast travel; walk or scooter)\nSeals: 0/14. Defeat the seal holders to open the final Golden Chicken rematch.\nLegend: > you are here. (destination) mark. [ACTIVE] pick.\nBosses: (seal) counts to 14; (optional) no seal; (rematch) final.\nLeft/right: pick visited destination. Map/Dodge: close.\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n> Worcester Public Ramen Market\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n","m4: fresh map unchanged");
    require(lacks(mapText(w,p),"Kettle Warden"),"m4: fresh map names no boss"); }
  // Directed-mode resolver pins: names show for unvisited areas,
  // boss names stay gated, positions stay visit-gated.
