@@ -8,6 +8,25 @@ and fully playable.
 
 ## Principle
 
+CURRENT SCOPE (Boss play-test feedback 2026-11-16, audio depth
+pass 3 re-verified against speakableText): the native voice speaks
+character dialogue only: fortune scene text, Coach and Practice
+Rooster coaching, Geno scenes, chat lines, winter dialogue,
+speaker ambient lines, counter dialogue, and opening dialogue.
+Menus, shops, builder, cooking, challenge, QTE commands, other
+tutorial prompts, map, guide prompts, arrival banners, opening
+narration, and fight results are silent. The all-surfaces
+derivation below is the pre-2026-11-16 behavior, kept in code as
+speakableTextAllSurfaces for correspondence tests; the surface
+list under "What each surface speaks" describes that older
+derivation except where it names dialogue. The Java pause menu
+still speaks its selection, rows, and headings, always whole in
+the narrator voice: UI labels are never character-voiced or
+stripped. Per-character pitch/rate variation shipped after this
+document was written and defaults ON (Settings "Character
+voices"); that sits against the C4 same-voice decision above and
+is recorded for Boss (PR #84), not silently settled here.
+
 Dialogue and prompts are spoken; status is never spoken. Status
 lines (HP, clock, tether, fullness/tickets/tray, QTE countdowns and
 per-player status, per-player cursors, static hints, the repeated cat
@@ -29,7 +48,7 @@ Travel speaks the arrival area name once on entry and nothing
 about places passed: gate prompts and map route intermediates stay
 silent, and the arrival banner speaks its area-name line only.
 
-The voice runs at 1.25x (`VoicePolicy.SPEECH_RATE`, one named
+The voice runs at 1.05x (`VoicePolicy.SPEECH_RATE`, one named
 constant): the 1.0x engine default read too slowly in playthrough,
 and a slow re-read of a whole page is what made menu chatter
 unbearable. Same voice, same pitch, same toggle/mute gating.
@@ -181,7 +200,8 @@ change, fight start, disconnect via the presence mask), pause
 mute to the speaker at once; the poll re-syncs it on every voice
 event), and toggle-off. Re-enabling does not replay the current
 line: the next new line speaks. Queueing is one utterance at a
-time, at 1.25x rate and fixed pitch, with the engine default voice.
+time, at 1.05x rate, with the engine default voice (per-character
+pitch/rate variation applies when Character voices is on).
 Utterances that arrive before the engine finishes initializing are
 held as ONE pending utterance (the latest wins); if the engine
 never initializes, the pending utterance is dropped on close.
@@ -215,7 +235,7 @@ options and stay verbatim.
 
 One additive getter: `voiceEvent()` returns
 "<sequence>\n<stopSequence>\n<text>", packed atomically under the
-arena mutex. The JNI 132/139 controller frame contract is untouched.
+arena mutex. The JNI 156/139 controller frame contract is untouched.
 The `<text>` is the queue's spoken utterance: the whole derivation
 on an open or a surface change, only the changed lines when the
 derivation shares lines with the previous one. The Java poll claims
@@ -237,8 +257,8 @@ the next frame, so no stale utterance can survive a load.
   aloud (no cursor anchors them; the journal is a monster dump and
   the sheet is status). Reading them aloud is future work needing
   a cursor.
-- Heat-threshold announcements, music ducking, and per-speaker
-  variation are future work, not part of this milestone.
+- Heat-threshold announcements and music ducking are future
+  work, not part of this milestone.
 - The voice never speaks boss names for undiscovered bosses: it
   reuses the display's own C2-gated derivations.
 
@@ -254,19 +274,19 @@ the next frame, so no stale utterance can survive a load.
   a pause render, gate-prompt silence, arrival-name-only banners,
   destination-only map routes, and a scripted playthrough.
 - tests/java/VoicePolicyChecks.java: the parse/clean/gating
-  contracts, the 1.25x speech-rate constant, the pause-menu
+  contracts, the 1.05x speech-rate constant, the pause-menu
   derivation for every panel, and a consecutive nav sequence
   speaking exactly one line per step, run on a plain JVM via
   tests/run-java-checks.cmd.
 - The Java compile gate (real android.jar) and the NDK syntax
   check run on PS5Killer per batch; the host gate holds
-  HOST_BENCH_CHECKSUM=2629 throughout.
+  HOST_BENCH_CHECKSUM=3521 throughout.
 
 ## Device evidence still owed
 
 - TTS engine presence on the Pixel, and audibility of dialogue,
   guide, QTE, tutorial, and fight-result speech.
-- Speech rate: lines read at 1.25x, still intelligible, no
+- Speech rate: lines read at 1.05x, still intelligible, no
   clipping at utterance starts.
 - Menu delta: moving a choice in the cooking, challenge, counter,
   story, festival, and opening menus speaks only the newly

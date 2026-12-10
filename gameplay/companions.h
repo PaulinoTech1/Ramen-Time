@@ -3,6 +3,7 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <string>
 #include "arena.h"
 #include "bosses/zone_shape.h"
 #include "players.h"
@@ -49,6 +50,86 @@ struct CompanionState {
  // Optional solo Second Wind (D-1): one self-revive at 50 HP after 3s downed.
  bool secondWindUsed{false};
  int secondWindTimer{0};
+
+ // Crew callouts: character-distinct party voice lines on the beats a
+ // player trusts companions for (fight start, human down, revive,
+ // victory, new district). Transient, deterministic, rate-limited so
+ // the crew never spams: one line per kCrewCalloutCooldownTicks, and
+ // the session only shows a pending line when the ambient banner is
+ // free, so callouts never clobber objective or victory text.
+ enum class CrewCallout { None, FightStart, HumanDown, HumanRevived, Victory, NewDistrict };
+ static constexpr int kCrewCalloutCooldownTicks = 600; // 10 s at 60 Hz
+ CrewCallout pendingCallout{CrewCallout::None};
+ int calloutCooldownTicks{0};
+ int calloutCount{0};
+ bool calloutWasInFight{false};
+ bool calloutBossWasDefeated{false};
+ std::array<bool, 12> calloutHumanWasDown{};
+
+ void noteCallout(CrewCallout ev) {
+  if (!crewEnabled || mask == 0u || ev == CrewCallout::None) return;
+  // Urgent beats replace a queued routine line; routine never replaces.
+  const bool urgent = ev == CrewCallout::HumanDown || ev == CrewCallout::HumanRevived;
+  if (pendingCallout == CrewCallout::None || urgent) pendingCallout = ev;
+ }
+
+ // Observe fight beats once per session step. Pure edge detection on
+ // arena state; crew-off is a zero-cost no-op.
+ void observeCallouts(const Arena& arena, unsigned humanMask, bool inFight) {
+  if (calloutCooldownTicks > 0) --calloutCooldownTicks;
+  if (!crewEnabled || mask == 0u) { pendingCallout = CrewCallout::None; return; }
+  if (inFight && !calloutWasInFight) noteCallout(CrewCallout::FightStart);
+  calloutWasInFight = inFight;
+  const bool defeated = arena.boss.state == BossState::Defeated;
+  if (inFight && defeated && !calloutBossWasDefeated) noteCallout(CrewCallout::Victory);
+  calloutBossWasDefeated = defeated;
+  if (!inFight) { calloutHumanWasDown.fill(false); return; }
+  for (int i = 0; i < 12; ++i) {
+   if ((humanMask & (1u << static_cast<unsigned>(i))) == 0) continue;
+   const bool down = arena.players[static_cast<std::size_t>(i)].health <= 0;
+   if (down && !calloutHumanWasDown[static_cast<std::size_t>(i)])
+    noteCallout(CrewCallout::HumanDown);
+   if (!down && calloutHumanWasDown[static_cast<std::size_t>(i)])
+    noteCallout(CrewCallout::HumanRevived);
+   calloutHumanWasDown[static_cast<std::size_t>(i)] = down;
+  }
+ }
+
+ // Take the pending callout line if the cooldown allows. Speaker
+ // rotates across companion slots so Theo and Wren both talk; each
+ // identity has its own phrasing per beat (night-shift kid vs student).
+ std::string takeCallout() {
+  if (pendingCallout == CrewCallout::None || calloutCooldownTicks > 0) return {};
+  int speaker = -1, seen = 0;
+  for (int c = 0; c < 12; ++c) if (isCompanion(c)) ++seen;
+  if (seen == 0) { pendingCallout = CrewCallout::None; return {}; }
+  int pick = calloutCount % seen;
+  for (int c = 0; c < 12; ++c) if (isCompanion(c) && pick-- == 0) { speaker = c; break; }
+  const CrewCallout ev = pendingCallout;
+  pendingCallout = CrewCallout::None;
+  calloutCooldownTicks = kCrewCalloutCooldownTicks;
+  ++calloutCount;
+  const std::string name = playerName(static_cast<unsigned>(speaker));
+  const bool theo = speaker == 1;
+  switch (ev) {
+   case CrewCallout::FightStart:
+    return name + (theo ? ": Order's in. Watch the wings, I have your flank."
+                        : ": Bowl's ordered, thesis defended. Stay in my sight line.");
+   case CrewCallout::HumanDown:
+    return name + (theo ? ": Down! Hold on, I am coming to you."
+                        : ": You are down. Do not move, I am already moving.");
+   case CrewCallout::HumanRevived:
+    return name + (theo ? ": Back up. Eat first, heroics second."
+                        : ": Revived. For the record, that was statistically close.");
+   case CrewCallout::Victory:
+    return name + (theo ? ": Shop's ours. Checkpoint earned, bowl's on the house."
+                        : ": Seal taken. I am citing this fight in my next paper.");
+   case CrewCallout::NewDistrict:
+    return name + (theo ? ": New streets. I know a counter near here, probably."
+                        : ": New district. Noting every ramen shop we pass.");
+   default: return {};
+  }
+ }
 
  void resetForFight(int bossMaxHp) {
   fightBossMaxHealth = std::max(0, bossMaxHp);
@@ -211,6 +292,63 @@ struct CompanionState {
   }
  }
 
+ // Nearest living companion to a point: the one crew member assigned to
+ // a revive/cure channel. The other companion covers (evade, cure,
+ // charge, throw priorities) instead of duplicating the same channel,
+ // so a downed human gets one rescuer and one covering thrower.
+ int assignedHelper(const Arena& arena, float tx, float tz) const {
+  int best = -1;
+  float bestD = 1e9f;
+  for (int c = 0; c < 12; ++c) {
+   if (!isCompanion(c)) continue;
+   const auto& p = arena.players[static_cast<std::size_t>(c)];
+   if (p.health <= 0) continue;
+   const float dx = p.x - tx, dz = p.z - tz;
+   const float d = dx * dx + dz * dz;
+   if (d < bestD) { bestD = d; best = c; }
+  }
+  return best;
+ }
+
+ // Stand point for a revive/cure channel: within interact range of the
+ // target but outside any active hazard pool, so the rescuer does not
+ // stand in poison/ash to channel. Tries the approach side first, then
+ // rotates around the target; falls back to the approach point when the
+ // pool covers every candidate (channel from the least-bad spot).
+ bool channelStandPoint(const Arena& arena, bool isCombatArena,
+                        float tx, float tz, float fromX, float fromZ,
+                        float& outX, float& outZ) const {
+  float ax = fromX - tx, az = fromZ - tz;
+  const float ad = std::sqrt(ax * ax + az * az);
+  if (ad > 0.01f) { ax /= ad; az /= ad; } else { ax = 0.f; az = 1.f; }
+  outX = tx + ax * 1.05f;
+  outZ = tz + az * 1.05f;
+  if (!isCombatArena) return false;
+  auto inPool = [&](float px, float pz) {
+   for (int h = 0; h < 4; ++h) {
+    if (!arena.boss.hazardActive[h]) continue;
+    const float hx = px - arena.boss.hazardX[h];
+    const float hz = pz - arena.boss.hazardZ[h];
+    if (hx * hx + hz * hz < 1.55f * 1.55f) return true;
+   }
+   return false;
+  };
+  if (!inPool(outX, outZ)) return false;
+  // Revive range is 1.75 and pool danger radius is 1.55, so a stand
+  // point at 1.65 from a target lying in a pool centre channels from
+  // dry ground. Try rotated approach points, then the wider ring.
+  for (float ring : {1.05f, 1.65f}) {
+   for (int k = 0; k < 8; ++k) {
+    const float ang = static_cast<float>(k) * 0.78539816f; // 45-degree steps
+    const float ca = std::cos(ang), sa = std::sin(ang);
+    const float rx = ax * ca - az * sa, rz = ax * sa + az * ca;
+    const float px = tx + rx * ring, pz = tz + rz * ring;
+    if (!inPool(px, pz)) { outX = px; outZ = pz; return true; }
+   }
+  }
+  return true; // pool covers every candidate: least-bad approach point
+ }
+
  // Deterministic combat AI policy for all active companions.
  // Writes ordinary Input structs into companion slots (never touches human slots).
  // `zones` is the regional boss's drawn telegraph zones (nullptr in the
@@ -237,8 +375,7 @@ struct CompanionState {
   // Revive/cure triage assignment: each downed teammate (humans first,
   // then crew) claims the nearest unassigned living companion, so two
   // downed teammates are worked in parallel instead of both companions
-  // piling onto the first. A leftover companion still joins the first
-  // downed human (single-downed behavior unchanged).
+  // piling onto the first.
   std::array<int, 12> reviveAssignment{};
   std::array<int, 12> cureAssignment{};
   reviveAssignment.fill(-1);
@@ -274,12 +411,9 @@ struct CompanionState {
      claimed[static_cast<std::size_t>(best)] = true;
     }
    }
-   if (downedCount > 0 &&
-       (humanMask & (1u << static_cast<unsigned>(downed[0]))) != 0)
-    for (int c = 0; c < 12; ++c)
-     if (isCompanion(c) && !claimed[static_cast<std::size_t>(c)] &&
-         arena.players[static_cast<std::size_t>(c)].health > 0)
-      reviveAssignment[static_cast<std::size_t>(c)] = downed[0];
+   // Union with companion refinement: a leftover companion covers
+   // instead of piling onto the single downed human; only the
+   // assigned (nearest) companion channels.
    // Cure triage mirrors revive: distinct poisoned humans, nearest crew.
    std::array<bool, 12> cureClaimed{};
    cureClaimed.fill(false);
@@ -424,22 +558,25 @@ struct CompanionState {
    // reach is held.)
    if (reviveIsHuman) {
     const auto& dh = arena.players[static_cast<std::size_t>(reviveTarget)];
-    const float dx = dh.x - me.x;
-    const float dz = dh.z - me.z;
-    const float d = std::sqrt(dx * dx + dz * dz);
     if (envDodge && me.dodgeCooldown <= 0.f && me.dodgeTime <= 0.f) {
      in.x = envX; in.z = envZ; in.dodge = true;
      inputs[static_cast<std::size_t>(c)] = in;
      continue;
     }
-    if (zoneThreat && bstate == BossState::Execute && d > 1.25f) {
+    float sx, sz;
+    const bool rerouted = channelStandPoint(arena, isCombatArena, dh.x, dh.z, me.x, me.z, sx, sz);
+    const float dx = sx - me.x;
+    const float dz = sz - me.z;
+    const float d = std::sqrt(dx * dx + dz * dz);
+    const float targetD = std::sqrt((me.x - dh.x) * (me.x - dh.x) + (me.z - dh.z) * (me.z - dh.z));
+    if (zoneThreat && bstate == BossState::Execute && targetD > 1.25f) {
      in.x = zoneEscapeX; in.z = zoneEscapeZ;
      if (myZoneMargin < -0.8f && me.dodgeCooldown <= 0.f && me.dodgeTime <= 0.f)
       in.dodge = true;
      inputs[static_cast<std::size_t>(c)] = in;
      continue;
     }
-    if (d > 1.25f) {
+    if (d > 0.08f && (rerouted || targetD > 1.25f)) {
      in.x = dx / d;
      in.z = dz / d;
     } else {
@@ -485,13 +622,17 @@ struct CompanionState {
    }
 
    // Priority 1b: Revive an assigned downed crew member when no
-   // immediate threat is active.
+   // immediate threat is active. Channel stand point keeps the
+   // channel at the hazard edge (companion refinement).
    if (reviveTarget >= 0) {
     const auto& dc = arena.players[static_cast<std::size_t>(reviveTarget)];
-    const float dx = dc.x - me.x;
-    const float dz = dc.z - me.z;
+    float sx, sz;
+    const bool rerouted = channelStandPoint(arena, isCombatArena, dc.x, dc.z, me.x, me.z, sx, sz);
+    const float dx = sx - me.x;
+    const float dz = sz - me.z;
     const float d = std::sqrt(dx * dx + dz * dz);
-    if (d > 1.25f) {
+    const float targetD = std::sqrt((me.x - dc.x) * (me.x - dc.x) + (me.z - dc.z) * (me.z - dc.z));
+    if (d > 0.08f && (rerouted || targetD > 1.25f)) {
      in.x = dx / d;
      in.z = dz / d;
     } else {
@@ -504,14 +645,17 @@ struct CompanionState {
    }
 
    // Priority 3: Cure an assigned poisoned human (unless blocked in
-   // Golden Phase 3).
+   // Golden Phase 3). Channel stand point as in Priority 1b.
    const int cureTarget = cureAssignment[static_cast<std::size_t>(c)];
    if (cureTarget >= 0 && allowCure && !(isCombatArena && arena.boss.phase == 3)) {
     const auto& ph = arena.players[static_cast<std::size_t>(cureTarget)];
-    const float dx = ph.x - me.x;
-    const float dz = ph.z - me.z;
+    float sx, sz;
+    const bool rerouted = channelStandPoint(arena, isCombatArena, ph.x, ph.z, me.x, me.z, sx, sz);
+    const float dx = sx - me.x;
+    const float dz = sz - me.z;
     const float d = std::sqrt(dx * dx + dz * dz);
-    if (d > 1.25f) {
+    const float targetD = std::sqrt((me.x - ph.x) * (me.x - ph.x) + (me.z - ph.z) * (me.z - ph.z));
+    if (d > 0.08f && (rerouted || targetD > 1.25f)) {
      in.x = dx / d;
      in.z = dz / d;
     } else {
@@ -707,12 +851,18 @@ struct CompanionState {
    auto& cw = world.walkers[static_cast<std::size_t>(c)];
    const float dx = tx - cw.x, dz = tz - cw.z;
    const float d = std::sqrt(dx * dx + dz * dz);
-   if (d > 4.5f) {
-    // Snap after gate travel or Market retreat.
+   if (d > 8.f) {
+    // Snap only after gate travel or Market retreat (area-scale jump).
+    // A scooter lead (2x walk speed) must never trigger this: catch-up
+    // speed below closes a scooter gap without a visible teleport.
     cw.x = tx; cw.z = tz;
     world.walkCycles[static_cast<std::size_t>(c)].step(0.f, 0.f, true, kWalkSpeedPerTick);
    } else if (d > 0.12f) {
-    const float spd = std::min(d, kWalkSpeedPerTick * 1.15f);
+    // Catch-up: companions hustle when the lead rides a scooter or the
+    // party regroups, easing back to a trail pace near the formation
+    // slot so they never orbit the lead at full speed.
+    const float pace = d > 1.8f ? 2.3f : (d > 1.0f ? 1.6f : 1.15f);
+    const float spd = std::min(d, kWalkSpeedPerTick * pace);
     const float stepX = (dx / d) * spd;
     const float stepZ = (dz / d) * spd;
     cw.x += stepX; cw.z += stepZ;
@@ -720,6 +870,11 @@ struct CompanionState {
    } else {
     world.walkCycles[static_cast<std::size_t>(c)].step(0.f, 0.f, true, kWalkSpeedPerTick);
    }
+   // Companions are physically present: the same solid props that stop
+   // the player stop the crew. Formation targets can sit inside a prop
+   // footprint (lead beside the fountain); resolve out with slide
+   // assist instead of standing inside the scenery.
+   resolvePropCollision(world.area, cw.x, cw.z, static_cast<unsigned>(c), dx, dz);
    // Companions never participate in tether anchoring.
    world.tetherParticipated[static_cast<std::size_t>(c)] = false;
    ++ord;
