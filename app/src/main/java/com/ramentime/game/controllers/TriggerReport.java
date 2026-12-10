@@ -103,7 +103,7 @@ public final class TriggerReport {
   * never as maximum resistance. */
  private static void effect(byte[] report,int offset,int feel) {
   if(!TriggerFeelPolicy.validFeel(feel)) { continuous(report,offset,0,0); return; }
-  if(TriggerFeelPolicy.isRamp(feel)) positionRamp(report,offset,feel);
+  if(TriggerFeelPolicy.isRamp(feel)) positionRamp(report,offset,feel&0x1FF); // corrupt high bits never widen the ramp
   else continuous(report,offset,0,feel);
  }
 

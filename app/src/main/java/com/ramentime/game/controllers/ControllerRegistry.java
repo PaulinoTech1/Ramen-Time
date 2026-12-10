@@ -58,10 +58,13 @@ public final class ControllerRegistry {
   * the two lists, so this is the exact occupancy at that snapshot. An
   * unjoined device has slot -1 in both lists and holds no seat. */
  public int joinedCount() {
-  int n = 0;
-  for (int i = 0; i < size; i++) if (records[i].slot >= 0 && records[i].slot < CAPACITY) n++;
-  for (DeviceRecord r : rejected) if (r.slot >= 0 && r.slot < CAPACITY) n++;
-  return n;
+  // Seats are slots, not records (controller depth 5): a carried-forward
+  // stale record can duplicate a live slot, and counting records would
+  // over-count seats and refuse a legitimate join while a seat is free.
+  int seats = 0;
+  for (int i = 0; i < size; i++) if (records[i].slot >= 0 && records[i].slot < CAPACITY) seats |= 1 << records[i].slot;
+  for (DeviceRecord r : rejected) if (r.slot >= 0 && r.slot < CAPACITY) seats |= 1 << r.slot;
+  return Integer.bitCount(seats);
  }
 
  /** Replace the registered set with the currently detected devices.
@@ -87,7 +90,7 @@ public final class ControllerRegistry {
   Set<Integer> seen = new HashSet<>();
   ArrayList<DeviceRecord> overflow = new ArrayList<>();
   for (DeviceRecord d : detected) {
-   if (d == null || !seen.add(d.deviceId)) continue;
+   if (d == null || d.deviceId < 0 || !seen.add(d.deviceId)) continue; // negative id is the disconnected sentinel, never a device
    DeviceRecord carry = null;
    for (int i = 0; i < size; i++) {
     if (!consumed[i] && records[i].deviceId == d.deviceId) {

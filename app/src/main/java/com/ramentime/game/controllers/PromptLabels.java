@@ -109,7 +109,7 @@ final class PromptLabels {
   }
  }
  private static Glyph buttonGlyph(int keyCode,String label,String instruction,boolean holdRelease,int repeat,boolean shapeSymbols) {
-  String safeLabel=label==null||label.isEmpty()?"Button":label;
+  String safeLabel=label==null||label.isBlank()?"Button":label;
   switch(keyCode) {
    case KEY_BUTTON_A: return new Glyph(GlyphShape.FACE_CIRCLE,shapeSymbols?"×":safeLabel,safeLabel,instruction,holdRelease,repeat);
    case KEY_BUTTON_B: return new Glyph(GlyphShape.FACE_CIRCLE,shapeSymbols?"○":safeLabel,safeLabel,instruction,holdRelease,repeat);
@@ -134,11 +134,12 @@ final class PromptLabels {
  static String wrapStatus(String status) {
   if(status==null || status.isEmpty()) return "";
   String[] tokens=status.split(" ");
-  if(tokens.length%2!=0) return status;
+  if(tokens.length%2!=0 || tokens.length>24) return status; // at most 12 players
+  boolean[] seen=new boolean[13];
   for(int i=0;i<tokens.length;i+=2) {
    String label=tokens[i];
    if(label.length()<2 || label.length()>3 || label.charAt(0)!='P') return status;
-   try { int n=Integer.parseInt(label.substring(1)); if(n<1 || n>12) return status; }
+   try { int n=Integer.parseInt(label.substring(1)); if(n<1 || n>12 || seen[n]) return status; seen[n]=true; }
    catch(NumberFormatException ignored) { return status; }
   }
   StringBuilder out=new StringBuilder();
