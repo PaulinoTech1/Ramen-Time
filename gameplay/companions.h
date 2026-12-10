@@ -46,6 +46,12 @@ struct CompanionState {
  std::array<int, 12> throwCooldownTicks{};
  std::array<int, 12> selfAntidotes{};
  std::array<bool, 12> firePulse{};
+ // Snapshot of companion eggs in flight at synthesis time (the tick
+ // before they can land), so cap accounting can weight a landed egg
+ // by its committed damage instead of counting hits. Transient.
+ struct EggSnapshot { bool active{false}; int owner{-1}; int damage{0}; bool stacked{false}; };
+ std::array<EggSnapshot, 64> eggSnapshot{};
+ bool eggSnapshotValid{false};
 
  // Optional solo Second Wind (D-1): one self-revive at 50 HP after 3s downed.
  bool secondWindUsed{false};
@@ -101,7 +107,12 @@ struct CompanionState {
    pendingCallout = CrewCallout::None;
   if (!inFight) { calloutHumanWasDown.fill(false); return; }
   for (int i = 0; i < 12; ++i) {
-   if ((humanMask & (1u << static_cast<unsigned>(i))) == 0) continue;
+   if ((humanMask & (1u << static_cast<unsigned>(i))) == 0) {
+    // Presence churn is not a revive: a human who leaves downed and
+    // rejoins fresh must not edge HumanRevived on the stale flag.
+    calloutHumanWasDown[static_cast<std::size_t>(i)] = false;
+    continue;
+   }
    const bool down = arena.players[static_cast<std::size_t>(i)].health <= 0;
    if (down && !calloutHumanWasDown[static_cast<std::size_t>(i)])
     noteCallout(CrewCallout::HumanDown);
@@ -207,6 +218,7 @@ struct CompanionState {
   throwCooldownTicks.fill(18);
   selfAntidotes.fill(1);
   firePulse.fill(false);
+  eggSnapshotValid = false;
   secondWindUsed = false;
   secondWindTimer = 0;
  }
@@ -375,7 +387,31 @@ struct CompanionState {
  // Observe companion egg hits from arena events (called after Arena/Encounter step).
  // Estimates damage conservatively from actual boss HP drop attributed to companion hits.
  void observeBossDamage(const Arena& arena, int bossHpBefore, int bossHpAfter) {
+  const bool hadSnapshot = eggSnapshotValid;
+  eggSnapshotValid = false;
   if (mask == 0u || bossHpBefore <= bossHpAfter) return;
+  const int delta = bossHpBefore - bossHpAfter;
+  if (hadSnapshot) {
+   // Weight by committed egg damage: snapshot eggs that left flight
+   // while their owner registered an impact landed this tick.
+   // Hit-count attribution leaked the cap when a companion's big
+   // egg landed beside a human tap (counted half the drop) and
+   // starved the crew in the mirror case.
+   int accounted = 0;
+   for (std::size_t e = 0; e < arena.eggs.size(); ++e) {
+    const auto& snap = eggSnapshot[e];
+    if (!snap.active || !isCompanion(snap.owner)) continue;
+    if (arena.eggs[e].active && arena.eggs[e].owner == snap.owner &&
+        arena.eggs[e].damage == snap.damage) continue; // still flying
+    if ((arena.players[static_cast<std::size_t>(snap.owner)].events & 4u) == 0)
+     continue; // expired or blocked, no impact
+    accounted += snap.stacked ? snap.damage * 3 / 2 : snap.damage;
+   }
+   if (accounted > 0) {
+    companionDamageDealt += std::min(accounted, delta);
+    return;
+   }
+  }
   int compHits = 0, totalHits = 0;
   for (int i = 0; i < 12; ++i) {
    if ((arena.players[static_cast<std::size_t>(i)].events & 4u) != 0) {
@@ -384,7 +420,6 @@ struct CompanionState {
    }
   }
   if (compHits > 0 && totalHits > 0) {
-   const int delta = bossHpBefore - bossHpAfter;
    companionDamageDealt += (delta * compHits + totalHits - 1) / totalHits;
   }
  }
@@ -463,6 +498,11 @@ struct CompanionState {
                              const VisibleZones* zones = nullptr) {
   if (mask == 0u) return;
   humanMask &= 4095u;
+  for (std::size_t e = 0; e < arena.eggs.size(); ++e) {
+   const auto& egg = arena.eggs[e];
+   eggSnapshot[e] = {egg.active, egg.owner, egg.damage, egg.stacked};
+  }
+  eggSnapshotValid = true;
 
   // Locate the lead human anchor and any charging human.
   int chargingHuman = -1;
@@ -523,14 +563,22 @@ struct CompanionState {
    // companion idle and the poisoned human uncured.
    std::array<bool, 12> cureClaimed{};
    cureClaimed.fill(false);
+   // Humans first, then crew: a poisoned companion whose own
+   // antidote is spent is cured by the other companion instead of
+   // ticking down while the crew throws. A companion still holding
+   // its antidote self-cures, so no channel is wasted on it.
+   for (int pass = 0; pass < 2; ++pass)
    for (int i = 0; i < 12; ++i) {
-    if ((humanMask & (1u << static_cast<unsigned>(i))) == 0) continue;
+    const bool human = (humanMask & (1u << static_cast<unsigned>(i))) != 0;
+    if ((pass == 0) != human) continue;
+    if (!human && (!isCompanion(i) ||
+                   selfAntidotes[static_cast<std::size_t>(i)] > 0)) continue;
     const auto& hp = arena.players[static_cast<std::size_t>(i)];
     if (hp.health <= 0 || hp.poisonDoses <= 0) continue;
     int best = -1;
     float bestDist = 1e18f;
     for (int c = 0; c < 12; ++c) {
-     if (!isCompanion(c) || cureClaimed[static_cast<std::size_t>(c)] ||
+     if (c == i || !isCompanion(c) || cureClaimed[static_cast<std::size_t>(c)] ||
          claimed[static_cast<std::size_t>(c)]) continue;
      const auto& cp = arena.players[static_cast<std::size_t>(c)];
      if (cp.health <= 0) continue;
@@ -650,7 +698,12 @@ struct CompanionState {
      for (int k = 0; k < 16; ++k) {
       const float ang = static_cast<float>(k + myOrd * 8) * 0.3926991f;
       const float ex = std::cos(ang), ez = std::sin(ang);
-      const float m = zoneMargin(*zones, me.x + ex * 1.2f, me.z + ez * 1.2f);
+      const float px = me.x + ex * 1.2f, pz = me.z + ez * 1.2f;
+      // A heading through the arena wall gains no ground: the clamp
+      // holds the companion in the zone it was escaping.
+      const bool reachable = std::abs(px) <= arena.playerHalfWidth() &&
+                             pz >= -4.5f && pz <= 5.f;
+      const float m = reachable ? zoneMargin(*zones, px, pz) : -1e17f;
       if (m > bestMargin) { bestMargin = m; zoneEscapeX = ex; zoneEscapeZ = ez; }
      }
     }

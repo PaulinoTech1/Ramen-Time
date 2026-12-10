@@ -181,6 +181,12 @@ struct Restaurant {
  // One 60 Hz tick while the counter is open. Each present+connected player has their own cursor.
  CounterAction step(const std::array<Input,12>& in,unsigned presence) {
   if(!counterOpen) return CounterAction::None;
+  // Co-op depth 4: the Kaedama arm ends when the arming player
+  // leaves the party (the label already promises move or leave
+  // cancels). Party confirm while the armer stays is by design; a
+  // departed armer left a live arm a remaining player's single
+  // press confirmed into a cycle reset. Corrupt armer disarms too.
+  if(kaedamaArmed && (kaedamaArmedBy<0 || kaedamaArmedBy>=12 || (presence&(1u<<static_cast<unsigned>(kaedamaArmedBy)))==0u)) disarmKaedama();
   if(openTicks<100000) ++openTicks;
   CounterAction result=CounterAction::None;
   for(unsigned i=0;i<12;i++) {
