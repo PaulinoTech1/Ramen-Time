@@ -472,6 +472,21 @@ inline std::string questJournalEntryText(const QuestRecord& rec,const QuestStage
   const std::string next=questNextStepLine(view.quest,ctx.derivation,ctx.bosses);
   if(!next.empty()) out+="    Next: "+next+"\n";
  }
+ // Quest depth 3: a branch-pending story entry names its objective
+ // as the next step (the marker's own objective text), so a branch
+ // entry is not an identical "Choose what happens next" for every
+ // quest. Beat entries already show their beat text. A gated target
+ // shows no objective, matching marker honesty.
+ if(view.lifecycle==2 && rec.kind==QuestKind::Story && view.branchPending) {
+  const ResolvedTarget resolved=resolveQuestTarget(target,targetCtx);
+  if(resolved.resolved && !resolved.gated) {
+   std::string objective=questObjectiveText(rec,view,resolved);
+   if(!objective.empty()) {
+    if(view.branchPending) objective+=" A choice is waiting.";
+    out+=wrapJournalText("Next: "+objective,"    ",140)+"\n";
+   }
+  }
+ }
  return out;
 }
 
