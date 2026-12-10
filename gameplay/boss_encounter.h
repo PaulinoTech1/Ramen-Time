@@ -241,7 +241,7 @@ struct RegionalBossEncounter {
 // The Kettle Warden encounter: solo base 400 HP, +300 per extra player.
 // (Early regional boss; the Golden Chicken opening is 600 + 450/player.)
 using KettleWardenEncounter=RegionalBossEncounter<KettleWarden>;
-// The Census Hen encounter: solo base 450 HP, +350 per extra player.
+// The Census Hen encounter: solo base 600 HP, +350 per extra player.
 // The Glassbeak encounter: solo base 500 HP, +350 per extra player.
 using CensusHenEncounter=RegionalBossEncounter<CensusHen>;
 using GlassbeakEncounter=RegionalBossEncounter<Glassbeak>;

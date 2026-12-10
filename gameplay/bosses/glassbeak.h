@@ -3,7 +3,7 @@
 // identity: refraction. The player reads light and lines: a sweeping
 // fracture, blinking prism jumps, and a shattering path.
 //   FRACTURED HORIZON: a fracture line sweeps across the arena from
-//     z=-4 to z=4.5 over the execution (15 damage, band half-width 0.75).
+//     z=-4 to z=4.5 over the execution (18 damage, band half-width 0.75).
 //     Counterplay: stay ahead of or behind the moving line; each player
 //     is hit at most once per sweep.
 //   PRISM WALK: the Glassbeak blinks between three prism points in the
