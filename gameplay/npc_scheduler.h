@@ -82,6 +82,7 @@ inline float npcSimRateHz(NpcSimCategory cat) {
 inline constexpr float kNpcNearbyDistance=3.5f;
 inline constexpr float kNpcDistantDistance=7.f;
 inline NpcSimCategory npcCategoryForDistance(float distance) {
+ if(!(distance>=0.f)) return NpcSimCategory::OffscreenAmbient; // corrupt/NaN (depth 6)
  if(distance<=kNpcNearbyDistance) return NpcSimCategory::NearbyAmbient;
  if(distance<=kNpcDistantDistance) return NpcSimCategory::DistantVisible;
  return NpcSimCategory::OffscreenAmbient;
@@ -91,6 +92,7 @@ inline NpcSimCategory npcCategoryForDistance(float distance) {
 // same category do not all step on the same tick. Pure function of its
 // inputs: no RNG, no hidden state.
 inline bool npcSimDue(int index,NpcSimCategory cat,std::uint64_t tick) {
+ if(index<0) return false; // corrupt slot phase (depth 6)
  const int period=npcSimPeriodTicks(cat);
  if(period<=0) return false;
  if(period==1) return true;
@@ -103,7 +105,9 @@ inline bool npcSimDue(int index,NpcSimCategory cat,std::uint64_t tick) {
 struct NpcSimTransform { float x{},z{},facing{}; };
 inline float npcFacingOf(const AmbientPedestrian& p,float fallbackFacing) {
  const float dx=p.waypointX-p.x,dz=p.waypointZ-p.z;
- if(dx*dx+dz*dz<1e-6f) return fallbackFacing;
+ // NaN delta fabricated a NaN facing (depth 6).
+ if(!std::isfinite(dx) || !std::isfinite(dz) || dx*dx+dz*dz<1e-6f)
+  return std::isfinite(fallbackFacing) ? fallbackFacing : 0.f;
  return std::atan2(dz,dx);
 }
 inline NpcSimTransform npcSimTransformOf(const AmbientPedestrian& p,float fallbackFacing) {
@@ -112,6 +116,11 @@ inline NpcSimTransform npcSimTransformOf(const AmbientPedestrian& p,float fallba
 // Shortest-arc blend of two facings, alpha in [0,1]. 0 gives `from`,
 // 1 gives `to`, and the turn never takes the long way around.
 inline float npcLerpFacing(float from,float to,float alpha) {
+ // Corrupt inputs fail closed (depth 6): NaN alpha/endpoints
+ // poisoned the render transform.
+ if(!std::isfinite(from)) from=0.f;
+ if(!std::isfinite(to)) to=from;
+ alpha=std::isfinite(alpha) ? std::clamp(alpha,0.f,1.f) : 0.f;
  float d=std::fmod(to-from,2.f*3.141592653589793f);
  if(d>3.141592653589793f) d-=2.f*3.141592653589793f;
  if(d<-3.141592653589793f) d+=2.f*3.141592653589793f;
@@ -121,8 +130,11 @@ inline float npcLerpFacing(float from,float to,float alpha) {
 // Alpha is clamped to [0,1]; position lerps linearly, facing takes the
 // shortest arc. Host-testable without GL: pure arithmetic on floats.
 inline NpcSimTransform npcInterpolateTransform(const NpcSimTransform& prev,const NpcSimTransform& curr,float alpha) {
- const float a=std::clamp(alpha,0.f,1.f);
- return NpcSimTransform{prev.x+(curr.x-prev.x)*a,prev.z+(curr.z-prev.z)*a,npcLerpFacing(prev.facing,curr.facing,a)};
+ const float a=std::isfinite(alpha) ? std::clamp(alpha,0.f,1.f) : 0.f;
+ auto finiteOr=[](float v,float fallback) { return std::isfinite(v) ? v : fallback; };
+ const float px=finiteOr(prev.x,finiteOr(curr.x,0.f)),pz=finiteOr(prev.z,finiteOr(curr.z,0.f));
+ const float cx=finiteOr(curr.x,px),cz=finiteOr(curr.z,pz);
+ return NpcSimTransform{px+(cx-px)*a,pz+(cz-pz)*a,npcLerpFacing(prev.facing,curr.facing,a)};
 }
 // The scheduler: transient per-crowd state. Own one per crowd (Session
 // owns one next to its PedestrianCrowd). Never saved; reset() on every
@@ -175,7 +187,9 @@ struct NpcScheduler {
   if(index<0 || index>=kPedestrianCrowdCapacity) return 0.f; // corrupt slot (depth 5)
   const std::size_t i=static_cast<std::size_t>(index);
   const int period=lastPeriod[i]>0 ? lastPeriod[i] : 1;
-  return std::clamp((static_cast<float>(ticksSinceStep[i])+std::clamp(tickFraction,0.f,1.f))/static_cast<float>(period),0.f,1.f);
+  const float fraction=std::isfinite(tickFraction) ? std::clamp(tickFraction,0.f,1.f) : 0.f;
+  const float since=std::clamp(static_cast<float>(ticksSinceStep[i]),0.f,100000.f);
+  return std::clamp((since+fraction)/static_cast<float>(period),0.f,1.f);
  }
  // Interpolated render transform for a slot at this frame's alpha.
  // Render-only: never feed the result back into simulation, clearance,

@@ -24,6 +24,8 @@ namespace ramen {
 enum class NpcCondition { None, Rain, Night };
 inline NpcCondition npcConditionNow(bool raining,int hour) {
  if(raining) return NpcCondition::Rain;
+ // A corrupt hour fabricated night (depth 6); no coda instead.
+ if(hour<0 || hour>23) return NpcCondition::None;
  if(hour>=22 || hour<6) return NpcCondition::Night;
  return NpcCondition::None;
 }
@@ -160,7 +162,8 @@ inline constexpr std::array<const char*,kSouthbridgeNpcCount> kSouthbridgeRainCo
 // person carries none. Kinds mirror AjitamaSpeakerKind plus Wave2.
 enum class NpcCodaKind { Roster, Walkup, Southbridge, Wave2 };
 inline const char* npcConditionCoda(NpcCodaKind kind,int key,NpcCondition condition) {
- if(condition==NpcCondition::None) return "";
+ // A corrupt condition fabricated the night coda (depth 6).
+ if(condition!=NpcCondition::Rain && condition!=NpcCondition::Night) return "";
  const bool rain=condition==NpcCondition::Rain;
  switch(kind) {
   case NpcCodaKind::Walkup:

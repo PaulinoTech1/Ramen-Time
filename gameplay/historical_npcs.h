@@ -132,6 +132,7 @@ inline bool loadHistoricalNpcs(const std::string& text,HistoricalNpcs& destinati
  if(mask<0 || mask>255) return false;
  r.toldMask=static_cast<std::uint8_t>(mask);
  s>>std::ws; if(!s.eof() || !validHistoricalNpcs(r)) return false;
+ if(text!=saveHistoricalNpcs(r)) return false; // canonical only (depth 6)
  destination=r; return true;
 }
 } // namespace ramen

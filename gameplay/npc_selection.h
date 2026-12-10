@@ -49,11 +49,15 @@ struct TalkCandidateList {
   TalkCandidateList(std::initializer_list<TalkCandidate> init) {
     for (const auto& c : init) push_back(c);
   }
-  bool empty() const { return count == 0; }
-  std::size_t size() const { return count; }
-  const TalkCandidate& operator[](std::size_t k) const { return items[k]; }
+  bool empty() const { return size() == 0; }
+  // A corrupt count clamps to capacity (depth 6): size/end/resolve
+  // walked past the fixed array.
+  std::size_t size() const { return count < kCapacity ? count : kCapacity; }
+  const TalkCandidate& operator[](std::size_t k) const {
+    return items[k < kCapacity ? k : kCapacity - 1];
+  }
   const TalkCandidate* begin() const { return items.data(); }
-  const TalkCandidate* end() const { return items.data() + count; }
+  const TalkCandidate* end() const { return items.data() + size(); }
   void push_back(const TalkCandidate& c) {
     if (count < kCapacity) items[count++] = c;
   }
