@@ -419,6 +419,16 @@ struct Session {
  // is never announced as joining. Transient, never saved.
  unsigned prevStepPresence{0u};
  bool presenceSeeded{false};
+ // Co-op depth 5: previous tick's connected mask, plus per-slot
+ // join/reconnect held latches for the level-triggered exploration
+ // actions (Collect, guard+dodge regroup). A slot joining or
+ // reconnecting already holding a button must release it first,
+ // like every modal joiner edge; the edge-triggered latches
+ // (world.confirmHeld, rematchModHeld, npcCycleLatch) are seeded
+ // directly on the join tick. Transient, never saved.
+ unsigned prevStepConnected{0u};
+ std::array<bool,12> collectJoinHeld{};
+ std::array<bool,12> regroupJoinHeld{};
  // PLAY-SOLO-1 (Phase 3): transient NPC companions ("the crew") and optional solo Second Wind (never saved).
  CompanionState companions{};
  PartyView partyView(unsigned presence) const { return makePartyView(presence,companions.mask); }
@@ -6231,6 +6241,32 @@ struct Session {
   // and name (text, never color alone).
   const unsigned joined=presenceSeeded?(presence&~prevStepPresence):0u;
   const unsigned left=presenceSeeded?(prevStepPresence&~presence):0u;
+  // Co-op depth 5: exploration joiner/reconnect edges. The modal
+  // joiner rule never reached free exploration: a slot joining (or
+  // reconnecting) already holding Confirm fired the interact
+  // routing on its first tick (talk, examine, arm an order), holding
+  // Collect retreated the whole party to the Market or opened the
+  // counter, holding lockToggle cycled the Chef's Special modifier,
+  // a held aim flick cycled the talk pick, and guard+dodge regrouped
+  // the party. Seed every held latch for newly present/connected
+  // slots; release-then-press acts, an idle joiner's next press is
+  // not eaten.
+  unsigned connectedNow=0u;
+  for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0 && in[i].connected) connectedNow|=1u<<i;
+  const unsigned freshSlots=presenceSeeded?(connectedNow&~prevStepConnected):0u;
+  prevStepConnected=connectedNow;
+  for(unsigned i=0;i<12;i++) {
+   if((freshSlots&(1u<<i))!=0) {
+    world.confirmHeld[i]=true;
+    rematchModHeld[i]=true;
+    npcCycleLatch[i]=true;
+    collectJoinHeld[i]=in[i].collect;
+    regroupJoinHeld[i]=in[i].guard && in[i].dodge;
+   } else {
+    if(!in[i].collect || (presence&(1u<<i))==0 || !in[i].connected) collectJoinHeld[i]=false;
+    if(!(in[i].guard && in[i].dodge) || (presence&(1u<<i))==0 || !in[i].connected) regroupJoinHeld[i]=false;
+   }
+  }
   prevStepPresence=presence;
   presenceSeeded=true;
   {
@@ -6827,7 +6863,7 @@ struct Session {
     }
    }
    for(unsigned ri=0;ri<12;ri++) {
-    if((presence&(1u<<ri))!=0 && in[ri].connected && !in[ri].cancel && in[ri].guard && in[ri].dodge) {
+    if((presence&(1u<<ri))!=0 && in[ri].connected && !in[ri].cancel && in[ri].guard && in[ri].dodge && !regroupJoinHeld[ri]) {
      if(coop.regroupPartyToLeader(world,presence,static_cast<int>(ri))) {
       { const std::string line=playerLabel(ri)+" called the party to regroup!";
         if(!ambientText.empty() && ambientTextTicks>90) { if(ambientText.find(line)==std::string::npos) ambientText+="\n"+line; ambientTextTicks=std::max(ambientTextTicks,bannerDwellTicks(ambientText,150,longerPrompts)); }
@@ -7707,7 +7743,10 @@ struct Session {
    bool collectDown=false; for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0 && in[i].connected && !in[i].cancel && in[i].collect) collectDown=true;
    if(!collectDown) retreatNeedsCollectRelease=false;
    bool counter=false,retreat=false;
-   for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0 && in[i].connected && !in[i].cancel && in[i].collect) { if(world.area==AreaId::Market) counter=true; else retreat=true; }
+   // Co-op depth 5: a joiner/reconnector still holding Collect from
+   // before they arrived does not retreat the party or open the
+   // counter; their press counts after a release.
+   for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0 && in[i].connected && !in[i].cancel && in[i].collect && !collectJoinHeld[i]) { if(world.area==AreaId::Market) counter=true; else retreat=true; }
    bool consumed=false;
    if(counter && !retreatNeedsCollectRelease) { openCounter(&in,presence); consumed=true; }
    else if(retreat) consumed=retreatToMarket(presence);
