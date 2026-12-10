@@ -19,15 +19,21 @@ public final class NormalizedGamepad {
   * added when the source differs from the canonical key. Sticks and hats
   * have no fallback, so they appear under their own keys only. */
  public Map<Integer,Float> toAxisMap() {
+  // Corrupt fields sanitize here (controller depth 5): a NaN stick would
+  // poison publish(), and a corrupt source alias could overwrite another
+  // canonical axis. Aliases are accepted only for the fallback axes the
+  // mapper can actually pick.
   Map<Integer,Float> m=new TreeMap<>();
-  m.put(AXIS_X,stickX); m.put(AXIS_Y,stickY);
-  m.put(AXIS_Z,aimX); m.put(AXIS_RZ,aimY);
-  if(aimXSource>=0 && aimXSource!=AXIS_Z) m.put(aimXSource,aimX);
-  if(aimYSource>=0 && aimYSource!=AXIS_RZ) m.put(aimYSource,aimY);
-  m.put(AXIS_HAT_X,hatX); m.put(AXIS_HAT_Y,hatY);
-  m.put(AXIS_LTRIGGER,triggerL); m.put(AXIS_RTRIGGER,triggerR);
-  if(triggerLSource>=0 && triggerLSource!=AXIS_LTRIGGER) m.put(triggerLSource,triggerL);
-  if(triggerRSource>=0 && triggerRSource!=AXIS_RTRIGGER) m.put(triggerRSource,triggerR);
+  m.put(AXIS_X,axis(stickX)); m.put(AXIS_Y,axis(stickY));
+  m.put(AXIS_Z,axis(aimX)); m.put(AXIS_RZ,axis(aimY));
+  if(aimXSource==AXIS_RX) m.put(aimXSource,axis(aimX));
+  if(aimYSource==AXIS_RY) m.put(aimYSource,axis(aimY));
+  m.put(AXIS_HAT_X,axis(hatX)); m.put(AXIS_HAT_Y,axis(hatY));
+  m.put(AXIS_LTRIGGER,trigger(triggerL)); m.put(AXIS_RTRIGGER,trigger(triggerR));
+  if(triggerLSource==AXIS_BRAKE) m.put(triggerLSource,trigger(triggerL));
+  if(triggerRSource==AXIS_GAS) m.put(triggerRSource,trigger(triggerR));
   return m;
  }
+ private static float axis(float v) { return Float.isFinite(v)?Math.max(-1,Math.min(1,v)):0; }
+ private static float trigger(float v) { return Float.isFinite(v)?Math.max(0,Math.min(1,v)):0; }
 }

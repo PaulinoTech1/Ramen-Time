@@ -100,7 +100,7 @@ public final class TriggerReport {
 
  /** Writes one 11-byte trigger effect block for a feel. */
  private static void effect(byte[] report,int offset,int feel) {
-  if(TriggerFeelPolicy.isRamp(feel)) positionRamp(report,offset,feel);
+  if(TriggerFeelPolicy.isRamp(feel)) positionRamp(report,offset,feel&0x1FF); // corrupt high bits never widen the ramp
   else continuous(report,offset,0,feel);
  }
 
