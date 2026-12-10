@@ -55,6 +55,25 @@ final class MenuControls {
  static boolean confirmTap(long armedAtMs,long nowMs) {
   return armedAtMs>0 && nowMs>armedAtMs && nowMs-armedAtMs<=3000;
  }
+ /** Held move-button axes (LEFT=1, UP=2, DOWN=4, RIGHT=8): one
+  * derivation for the move buttons and for a surface release, so
+  * releasing a surface drag never zeroes a direction whose button
+  * is still held (touch depth pass 3). */
+ static float touchAxisX(int mask) { return ((mask&8)!=0?1:0)-((mask&1)!=0?1:0); }
+ static float touchAxisZ(int mask) { return ((mask&4)!=0?1:0)-((mask&2)!=0?1:0); }
+ /** Menu/counter touch commands act only for a live touch slot,
+  * unpaused, with a menu open: the same gate the pause, journal,
+  * and map touch branches already carried, so a stale tap can
+  * never confirm for the first assigned pad (touch depth 3). */
+ static boolean menuTouchAllowed(boolean touchSlot,boolean paused,boolean menuActive) {
+  return touchSlot && !paused && menuActive;
+ }
+ /** Surface drag moves only on a live world surface: never behind
+  * a menu, counter, or choice modal, where the drag belongs to
+  * the panel and movement would run underneath it. */
+ static boolean surfaceMoveAllowed(boolean focused,boolean paused,boolean mapOpen,boolean videoActive,boolean menuActive) {
+  return surfaceTapAllowed(focused,paused,mapOpen,videoActive) && !menuActive;
+ }
  // Title/lobby focus label: focus reads by a text marker, never by
  // background color alone. Idempotent both ways so focus churn and
  // label rewrites cannot stack or strand the marker.
