@@ -24,7 +24,7 @@ int main() {
   const auto t=mapText(w,p);
   require(has(t,"Legend: > you are here."),"legend explains the current-area marker");
   require(has(t,"(destination)"),"legend explains the destination marker");
-  require(has(t,"Left/right: pick visited destination."),"controls name destination selection");
+  require(has(t,"Owner D-pad left/right: pick visited destination."),"controls name destination selection");
   require(has(t,"Map/Dodge: close."),"controls name closing the map");
  }
  // Boss kind labels: 14 seal, 3 optional pigs, Golden rematch.
@@ -38,7 +38,7 @@ int main() {
   for(std::size_t pos=0;(pos=t.find("(optional challenge)",pos))!=std::string::npos;pos++) optional++;
   require(seal==14,"all 14 seal bosses read as seal challenges");
   require(optional==3,"all 3 pigs read as optional challenges");
-  require(has(t,"The Golden Chicken (rematch challenge)"),"Golden reads as the rematch, not a seal");
+  require(has(t,"The Golden Chicken (rematch; opens at 14 seals)"),"Golden reads as the rematch, not a seal");
   require(!has(t,"(challenge)"),"no bare challenge label remains");
  }
  // Beaten forms keep the kind.
