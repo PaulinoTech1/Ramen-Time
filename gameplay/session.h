@@ -96,6 +96,7 @@
 #include "camera.h"
 #include "market_space.h"
 #include "world_map.h"
+#include "midgame_pacing.h"
 #include "cinematic.h"
 #include "boss_suite.h"
 #include "companions.h"
@@ -1289,7 +1290,14 @@ struct Session {
    const std::string name=seal.name;
    const std::string district=seal.district;
    const std::string areaPhrase=seal.areaPhrase;
-   const auto sealsText=std::string("Seals ")+std::to_string(sealCount(bossProgress))+"/"+std::to_string(kSealCount)+". ";
+   // Built in place: the halfway clause pushes the text past the small
+   // string buffer, so chained + would allocate once per piece
+   // (perf_depth2 guide allocation ceiling).
+   std::string sealsText;
+   if(sealCount(bossProgress)==kSealCount/2) sealsText.reserve(48);
+   sealsText+="Seals "; sealsText+=std::to_string(sealCount(bossProgress)); sealsText+='/'; sealsText+=std::to_string(kSealCount); sealsText+='.';
+   appendSealMilestoneClause(sealsText,sealCount(bossProgress));
+   sealsText+=' ';
    // Defensive fallback (unreachable for regionals: every seal holder
    // has a venue): the old district-only in-area form.
    if(o.area==world.area && !seal.hasVenue) return std::string("Next: ")+name+(sealKnown?" holds a seal in ":" waits in ")+district+". "+sealsText+"It is here in "+district+". Step inside its ramen shop and press Confirm (X) twice to order.";
@@ -1313,12 +1321,14 @@ struct Session {
    // Quinsigamond Lake) the area phrase would repeat it, so the
    // district-only form stands; the dedup verdict comes from the
    // resolver.
-   std::string line=std::string("Next: ")+name;
+   std::string line;
+   line.reserve(320); // one allocation for the whole remote line (perf_depth2 guide ceiling)
+   line="Next: "; line+=name;
    if(seal.districtIsAreaName) line+=sealKnown?" holds a seal in ":" waits in ";
    else line+=sealKnown?" holds a seal at ":" waits at ";
    line+=district;
    if(!seal.districtIsAreaName) { line+=", "; line+=areaPhrase; }
-   line+="."; line+=" "+sealsText;
+   line+=". "; line+=sealsText;
    // Guidance hardening (2026-12-09): directionClause, not the bare
    // first gate, so from the Technocopia interiors the line names the
    // exit step ("Exit to Portland Street, then take the ... gate.")
@@ -1327,6 +1337,11 @@ struct Session {
    const auto dir=directionClause(o.area);
    if(dir.empty()) { line+="Travel to "+district; if(!seal.districtIsAreaName) { line+=", "; line+=areaPhrase; } line+="."; }
    else line+=dir;
+   // Midgame pacing: a leg of three or more districts names its
+   // length, the visited districts on the way, and an eat/rest stop
+   // when one exists, so the longest legs read as journeys with
+   // stops instead of one gate at a time.
+   line+=longRouteClause(objectiveRoute(world.area,o.area,bossProgress).path,world.visited);
    return line;
   }
   if(o.phase==ObjectivePhase::GoldenRematch) {
@@ -3392,7 +3407,7 @@ struct Session {
   const auto* def=bossDef(id);
   const std::string name=def&&def->displayName?def->displayName:"";
   if(domainWon && gateJustOpened) return "The secret gate stands open at Worcester Common. Face what waits beyond it.";
-  if(def!=nullptr && std::string(def->tier)=="regional") return name+" is beaten. Seals "+std::to_string(sealCount(bossProgress))+"/"+std::to_string(kSealCount)+".";
+  if(def!=nullptr && std::string(def->tier)=="regional") return name+" is beaten. Seals "+std::to_string(sealCount(bossProgress))+"/"+std::to_string(kSealCount)+"."+sealMilestoneClause(sealCount(bossProgress));
   if(def!=nullptr && std::string(def->tier)=="pig") {
    bool guarded=false,open=true;
    for(const auto& g:kGateGuards) if(g.boss==id) { guarded=true; if(livingGateGuard(g.area,g.side,bossProgress)!=BossId::Count) open=false; }
