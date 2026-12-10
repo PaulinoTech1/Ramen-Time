@@ -57,10 +57,13 @@ inline constexpr std::array<std::array<const char*,3>,3> kDebateRebuttal{{
 struct Debate {
  DebateStage stage{DebateStage::Closed};
  int position{-1}; int support{-1}; int selection{}; int closedAt{-1};
- std::array<bool,12> confirmHeld{}, navHeld{};
+ // Slot whose Confirm edge last acted (attribution for the caller;
+ // the generic branch path records its confirmer the same way).
+ int confirmSlot{-1};
+ std::array<bool,12> confirmHeld{}, navHeld{}, wasPresent{};
  void requireRelease() { confirmHeld.fill(true); navHeld.fill(true); }
  bool open() const { return stage!=DebateStage::Closed; }
- void begin() { stage=DebateStage::Position; position=-1; support=-1; selection=0; requireRelease(); }
+ void begin() { stage=DebateStage::Position; position=-1; support=-1; selection=0; confirmSlot=-1; requireRelease(); }
  void close() { stage=DebateStage::Closed; requireRelease(); }
  // One tick of the modal. Resolved: the player picked the correct support
  // for their position (the caller records the choice via storyChoose).
@@ -76,7 +79,16 @@ struct Debate {
    // slot's confirm resolves the debate; nav stays shared deliberation.
    // hostSlot<0 is the legacy any-player rule. Edge tracking still runs
    // for every slot, so a held button never fires on a later handoff.
-   confirm=confirm || (down && !confirmHeld[i] && (hostSlot<0 || static_cast<int>(i)==hostSlot)); confirmHeld[i]=down;
+   // A slot newly present this tick (joining or returning) holding
+   // Confirm fires no edge: mashing to join must not argue a position,
+   // present evidence, or dismiss a collapse unread. It must release
+   // first, like every stage transition already required.
+   const bool fresh=connected && !wasPresent[i]; wasPresent[i]=connected;
+   if(down && !confirmHeld[i] && !fresh && (hostSlot<0 || static_cast<int>(i)==hostSlot)) {
+    if(!confirm) confirmSlot=static_cast<int>(i);
+    confirm=true;
+   }
+   confirmHeld[i]=down;
    const float z=connected?Arena::safe(in[i].z):0.f;
    const int direction=z<-.5f?-1:z>.5f?1:0;
    if(direction!=0 && !navHeld[i] && nav==0) nav=direction;
@@ -110,6 +122,10 @@ struct Debate {
   // collapse was the only exit, and it required a deliberate wrong
   // answer). The Support stage keeps three evidence options.
   const int count=stage==DebateStage::Position?4:3;
+  // A corrupt cursor wraps into range instead of arguing a position
+  // that does not exist (selection 99 set position 99, and the
+  // evidence lookup then read out of bounds).
+  selection=((selection%count)+count)%count;
   if(nav!=0) selection=(selection+nav+count)%count;
   // A nav edge and a Confirm edge on the same tick move only: the
   // Confirm was pressed against the selection shown before the move
@@ -120,6 +136,13 @@ struct Debate {
   if(stage==DebateStage::Position) {
    if(selection==3) { closedAt=clock; close(); return DebateOutcome::Closed; }
    position=selection; selection=0; stage=DebateStage::Support; requireRelease(); return DebateOutcome::Open;
+  }
+  // A corrupt argued position fails closed: back to the positions to
+  // re-argue, never an out-of-bounds evidence read that could resolve
+  // or collapse the debate on garbage.
+  if(position<0 || position>=3) {
+   selection=0; position=-1; support=-1;
+   stage=DebateStage::Position; requireRelease(); return DebateOutcome::Open;
   }
   support=selection;
   if(support==kDebateCorrectSupport[static_cast<std::size_t>(position)]) return DebateOutcome::Resolved;
@@ -143,15 +166,17 @@ struct Debate {
    // Restate the argued position: the evidence choice is a matching
    // task, and the player should not have to hold the position text
    // in memory from the previous screen to read it.
-   if(position>=0 && position<3) out+="Your position: "+std::string(positions[static_cast<std::size_t>(position)])+"\n";
+   const int cursor=((selection%3)+3)%3;
+   if(position>=0 && position<3 && positions[static_cast<std::size_t>(position)]!=nullptr) out+="Your position: "+std::string(positions[static_cast<std::size_t>(position)])+"\n";
    out+="Support your argument. Which evidence backs it?\n";
-   for(int i=0;i<3;i++) out+=std::string(i==selection?"> ":"  ")+kDebateEvidence[static_cast<std::size_t>(i)]+"\n";
+   for(int i=0;i<3;i++) out+=std::string(i==cursor?"> ":"  ")+kDebateEvidence[static_cast<std::size_t>(i)]+"\n";
    out+="Left stick up/down: choose | Cross/R1: present it | Circle: back to positions.";
    return out;
   }
+  const int cursor=((selection%4)+4)%4;
   out+="The debate teams ask. Make your argument:\n";
-  for(int i=0;i<3;i++) out+=std::string(i==selection?"> ":"  ")+positions[static_cast<std::size_t>(i)]+"\n";
-  out+=std::string(selection==3?"> ":"  ")+"Not now\n";
+  for(int i=0;i<3;i++) out+=std::string(i==cursor?"> ":"  ")+(positions[static_cast<std::size_t>(i)]!=nullptr?positions[static_cast<std::size_t>(i)]:"")+"\n";
+  out+=std::string(cursor==3?"> ":"  ")+"Not now\n";
   out+="Left stick up/down: choose | Cross/R1: argue it | Circle: not now.";
   return out;
  }
