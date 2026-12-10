@@ -156,9 +156,15 @@ inline bool storyChoose(QuestLog& log,CampaignProgress& progress,int quest,int o
  if(opt->needsVictory && !canLiberate) return false;
  const auto q=static_cast<std::size_t>(quest);
  if(log.choices[q]!=0 || log.stages[q]!=2) return false;
+ // The branch gate lives in the engine, not only in the modal
+ // callers: choosing before the branch clock completed the quest
+ // and skipped every beat, and a negative clock wrapped chosenAt
+ // so the result visit never came due. Refuse both, mutating
+ // nothing; the choice is recorded only once completion succeeds.
+ if(clock<0 || !storyAtBranch(quest,clock,log)) return false;
+ if(!log.complete(quest,opt->ending)) return false;
  log.choices[q]=static_cast<std::uint8_t>(option+1);
  log.chosenAt[q]=static_cast<std::uint8_t>(std::min(clock,255));
- if(!log.complete(quest,opt->ending)) return false;
  if(opt->reward.soy!=-1) progress.grantSoy(static_cast<Soy>(opt->reward.soy));
  else if(opt->reward.achievement!=-1) log.unlockAchievement(opt->reward.achievement);
  return true;
