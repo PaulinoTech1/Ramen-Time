@@ -122,8 +122,20 @@ inline int trimIngredientsToBowl(PlayerLoadout& l) {
  int dropped=0;
  // An out-of-catalog index is not an ingredient; unequip it rather
  // than reading its capacity cost past the catalog.
- for(int s=0;s<8;s++) if(l.ingredients[static_cast<std::size_t>(s)]>=static_cast<int>(kIngredients.size())) {
-  l.ingredients[static_cast<std::size_t>(s)]=-1; ++dropped;
+ for(int s=0;s<8;s++) {
+  const int idx=l.ingredients[static_cast<std::size_t>(s)];
+  if(idx>=static_cast<int>(kIngredients.size()) || idx<-1) {
+   l.ingredients[static_cast<std::size_t>(s)]=-1; ++dropped;
+  }
+ }
+ // Duplicates spend a slot on no effect and validLoadout rejects
+ // them; keep the first copy, unequip the rest.
+ for(int s=0;s<8;s++) {
+  const int idx=l.ingredients[static_cast<std::size_t>(s)];
+  if(idx<0) continue;
+  for(int t=0;t<s;t++) if(l.ingredients[static_cast<std::size_t>(t)]==idx) {
+   l.ingredients[static_cast<std::size_t>(s)]=-1; ++dropped; break;
+  }
  }
  auto count=[&] { int n=0; for(int i:l.ingredients) if(i>=0) ++n; return n; };
  auto cost=[&] { int c=0; for(int i:l.ingredients) if(i>=0) c+=kIngredients[static_cast<std::size_t>(i)].capacityCost; return c; };
