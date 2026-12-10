@@ -1113,10 +1113,11 @@ struct Session {
   // Guidance depth 4: suite mode names its own next step in the
   // guide goal; a campaign scooter pointer under it contradicts it.
   if(suite.active) return "";
+  if(!world.exploring) return ""; // depth 6: no pointer at the counter or in a fight, whatever a corrupt riding flag says
   if(!world.areaValid()) return ""; // guidance depth 5: corrupt area, no pointer
   if(world.inTechnocopia()) return ""; // scooters stay outside; a corrupt indoor riding state gets no pointer (depth 5)
   int rider=-1;
-  for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0 && world.scooters[i].riding) { rider=static_cast<int>(i); break; }
+  for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0 && world.scooters[i].owned && world.scooters[i].riding) { rider=static_cast<int>(i); break; } // depth 6: an unowned "ride" is corrupt and gets no pointer
   if(rider<0) return "";
   const auto o=objectiveState();
   const AreaId target=effectiveObjectiveArea();
@@ -6528,7 +6529,7 @@ struct Session {
   // change. One tick of lag is invisible: the hint clears on the frame
   // after the player mounts or opens the map.
   if(map.open) mapOpenedThisSession=true;
-  for(const auto& s:world.scooters) if(s.riding) scooterMountedThisSession=true;
+  for(const auto& s:world.scooters) if(s.riding && s.owned && world.exploring && !world.inTechnocopia()) scooterMountedThisSession=true; // depth 6: only a real outdoor ride clears the mount tip, not a corrupt riding flag
   refreshGateGuards(); // gate guards: fresh before any branch can travel (see refreshGateGuards)
   if(genoScene.active) {
    if(genoScene.step(in,presence)) { progress.genoGreeted=true;progress.changed();world.requireRelease();meal.requireRelease();ambientTextTicks=0; }

@@ -30,7 +30,13 @@ struct Scooter {
  // Momentum carries over: mounting at full walking speed must never
  // dip slower than walking (measured 0.0264/tick on main).
  bool mount(bool outdoors) { if(!owned || !outdoors || riding) return false; riding=true; coast=false; capSpeed(kScooterSpeedPerTick); return true; }
- bool dismount() { if(!riding) return false; riding=false; capSpeed(kWalkSpeedPerTick); coast=speed()>0.f; return true; }
+ bool dismount() { if(!riding) return false; riding=false; capSpeed(kWalkSpeedPerTick); coast=owned && speed()>0.f; return true; } // depth 6: dismounting a corrupt unowned ride must not mint an unowned coast (invalid state)
+ // Depth 6: corrupt combinations fail closed instead of propagating.
+ // An unowned scooter cannot be ridden or coasting (mount already
+ // refuses; a state that says otherwise is corrupt), and coast is a
+ // dismount remnant, never simultaneous with riding. Valid states
+ // are untouched.
+ void normalize() { if(!owned) { riding=false; coast=false; } if(riding) coast=false; }
  // Park fully: interiors, retreat, and the counter end the ride with
  // no residual motion at all.
  void park() { riding=false; coast=false; vx=0; vz=0; }
@@ -40,6 +46,7 @@ struct Scooter {
  // target velocity and coasts down when the input is released, which gives
  // it momentum and a wider turning radius than walking.
  void step(float x,float z) {
+  normalize(); // depth 6: unowned riding/coast and riding+coast never move anyone
   if(!std::isfinite(x)) x=0.f; // non-finite input fails closed (depth pass 4)
   if(!std::isfinite(z)) z=0.f;
   capSpeed(riding?kScooterSpeedPerTick:kWalkSpeedPerTick); // corrupt velocity in state fails closed too (depth 5): NaN zeroes, overspeed caps, before it can reach the walker
@@ -64,6 +71,7 @@ inline bool validScooter(const Scooter& s) {
  if(s.riding && !s.owned) return false;
  if(s.riding && s.coast) return false;
  if(s.coast && (!s.owned || s.speed()==0.f)) return false; // coast is a dismount remnant: owned and moving (depth 5)
+ if(s.coast && s.speed()>kWalkSpeedPerTick*1.05f) return false; // depth 6: dismount caps coast at walking speed; faster is unreachable
  if(!s.riding && s.speed()>kWalkSpeedPerTick*1.5f) return false;
  return true;
 }

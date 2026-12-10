@@ -1358,7 +1358,7 @@ struct DistrictWorld {
   // Arrival momentum is parked (depth pass 2): riding survives the
   // crossing, but cruising velocity used to coast the arrival
   // formation 0.478 units with no input, into props and trigger discs.
-  for(auto& s:scooters) { s.vx=0; s.vz=0; s.coast=false; }
+  for(auto& s:scooters) { s.normalize(); s.vx=0; s.vz=0; s.coast=false; } // depth 6: a corrupt unowned ride does not survive the crossing either
   gateCooldown=15; requireRelease(); resetTetherParticipation(); refresh(presence,profiler); return true;
  }
  // Technocopia interiors are entered by interaction, not by a street gate.
@@ -1409,6 +1409,13 @@ struct DistrictWorld {
  bool inTechnocopia() const { return area==AreaId::TechnocopiaLobby || area==AreaId::TechnocopiaResearch; }
  void step(const std::array<Input,12>& in,unsigned presence,Profiler* profiler=nullptr,bool allowStreetTravel=true) {
   if(!exploring) return;
+  // Depth 6: corrupt scooter state fails closed before anyone moves.
+  // Mounting already refuses indoors/unowned, but a state that says
+  // riding indoors, riding unowned, or coasting indoors used to move
+  // at scooter/coast speed anyway (absent slots included). Legit
+  // states never look like this: entering an interior parks every
+  // scooter, and ownership gates the mount.
+  for(auto& s:scooters) { s.normalize(); if(inTechnocopia() && (s.riding || s.coast)) s.park(); }
   crossedGate=false;
   mountRefusedIndoors=false; mountRefusedUnowned=false;
   gateCooldown=std::max(0,gateCooldown-1);
@@ -1542,7 +1549,7 @@ inline bool validWorld(const DistrictWorld& w) {
  for(int i=0;i<kWorldAreas;i++) if(w.visits[static_cast<std::size_t>(i)]<0 || w.visits[static_cast<std::size_t>(i)]>100000 || (((w.visited&(1u<<static_cast<unsigned>(i)))!=0)!=(w.visits[static_cast<std::size_t>(i)]>0))) return false;
  for(const auto& p:w.walkers) if(!std::isfinite(p.x) || !std::isfinite(p.z) || std::abs(p.x)>kWalkBoundX || std::abs(p.z)>kWalkBoundZ) return false;
  for(const auto& s:w.scooters) if(!validScooter(s)) return false;
- if(w.inTechnocopia()) for(const auto& s:w.scooters) if(s.riding) return false;
+ if(w.inTechnocopia()) for(const auto& s:w.scooters) if(s.riding || s.coast) return false; // depth 6: coast indoors is as unreachable as riding indoors
  return true;
 }
 // Day 3 G5: the arrival line — the first area-specific line of the
