@@ -158,7 +158,7 @@ struct ChashuEmperor {
   switch(attack) {
    case ChashuAttack::BraisedImpact: return 30;
    case ChashuAttack::FatRender: return 10;
-   case ChashuAttack::RollingRoast: return 25;
+   case ChashuAttack::RollingRoast: return 20; // balance pass 2026-12-09: stochastic solo win rate 3/8
   }
   return 0;
  }

@@ -1,4 +1,5 @@
 #include "geno_scene.h"
+#include "telegraph_callout.h"
 #pragma once
 #include "transition_cutscene.h"
 #include "moves_tutorial.h"
@@ -168,8 +169,18 @@ struct RegionalFight {
  // bossPhase is the Golden Chicken's phase (1-3) and 0 for single-phase
  // bosses (the Susano stage comes from susanoStage(), not a phase field).
  int bossState() const { return std::visit([](const auto& e){ return static_cast<int>(e.boss.state); },enc); }
+ // Fight-feel telegraph callout: the current attack's enum ordinal
+ // (registry order for regionals/pigs; Golden/Susano ordinals are
+ // never looked up, telegraphCallout returns "" for them).
+ int attackOrdinal() const { return std::visit([](const auto& e){ if constexpr (requires { static_cast<int>(e.boss.attack); }) return static_cast<int>(e.boss.attack); else return -1; },enc); }
  float bossHeight() const { return std::visit([](const auto& e){ return e.boss.height; },enc); }
  int bossPhase() const { return std::visit([](const auto& e){ if constexpr (requires { e.boss.phase; }) return e.boss.phase; else return 0; },enc); }
+ // The telegraph shapes a player sees this tick (Phase 2b: the renderer
+ // draws exactly these, so the picture is the damage). Exposed here so
+ // presentation and the archetype balance instrument read the same
+ // visible state a human reads. Bellringer and Truffle Tyrant expose
+ // no zones yet; they report none.
+ VisibleZones visibleZones() const { return std::visit([](const auto& e){ if constexpr (requires { e.boss.visibleZones(); }) return e.boss.visibleZones(); else return VisibleZones{}; },enc); }
  // PIG-03 presentation: the Truffle Tyrant's trial (0 Idle / 1
  // Presented / 2 Judged), critics judgment (0 Rejection / 1 Revision /
  // 2 Approval), and aroma state (0 Fresh / 1 Concentrated /
@@ -363,6 +374,7 @@ struct Session {
  std::optional<BossId> pendingBossChallenge{};
  int pendingBossChallengeTicks{};
  bool pendingBossChallengeFresh{false};
+ int pendingBossChallengeBy{-1}; // co-op: only the player who armed an order can confirm it
  AreaId regionalWipeRetryArea{AreaId::Market}; // latched at the wipe; travel clears the offer
  // Gate boss encounters (transient, never saved): tracks open-gate crossings so
  // interacting with a gate sometimes triggers a surprise regional boss ambush,
@@ -384,6 +396,11 @@ struct Session {
  std::array<int,kDistrictShopCount> shopCooldownTicks{};
  // Transient presence mirror for display-only text renderers (never saved).
  unsigned lastPresenceMask{1u};
+ // Co-op party flow (2026-12-09): previous tick's human presence, for
+ // join/leave detection. Seeded on the first step so the starting party
+ // is never announced as joining. Transient, never saved.
+ unsigned prevStepPresence{0u};
+ bool presenceSeeded{false};
  // PLAY-SOLO-1 (Phase 3): transient NPC companions ("the crew") and optional solo Second Wind (never saved).
  CompanionState companions{};
  PartyView partyView(unsigned presence) const { return makePartyView(presence,companions.mask); }
@@ -3033,6 +3050,15 @@ struct Session {
   auto& r=bossProgress.bosses[static_cast<std::size_t>(BossId::SusanoChicken)];
   r.bestPhase=std::max(r.bestPhase,stage);
  }
+ // A mastery tier-up changes combat modifiers immediately, so it is
+ // announced like a level-up, never silent: technique and new tier by
+ // name. Rides a live banner instead of overwriting it.
+ void announceMasteryTierUp(unsigned player,int tech) {
+  const std::string line=playerLabel(player)+" mastery: "+kTechniques[static_cast<std::size_t>(tech)].name+
+   " is now "+masteryName(masteryTier(mastery[player].xp[static_cast<std::size_t>(tech)]))+".";
+  if(!ambientText.empty() && ambientTextTicks>0) ambientText+="\n"+line;
+  else { ambientText=line; ambientTextTicks=240; }
+ }
  // Drain the regional arena's accumulated mastery XP into this Session's
  // mastery state (same rule as drainMasteryXp). A tier-up re-applies
  // builds to both arenas.
@@ -3041,7 +3067,7 @@ struct Session {
   bool tierUp=false;
   for(unsigned p=0;p<12;p++) for(int t=0;t<13;t++) {
    const int xp=regional->arena().masteryXp[static_cast<std::size_t>(p)][static_cast<std::size_t>(t)];
-   if(xp>0 && !companions.isCompanion(static_cast<int>(p)) && grantMasteryXp(mastery[p],t,xp)) tierUp=true;
+   if(xp>0 && !companions.isCompanion(static_cast<int>(p)) && grantMasteryXp(mastery[p],t,xp)) { tierUp=true; announceMasteryTierUp(p,t); }
    regional->arena().masteryXp[static_cast<std::size_t>(p)][static_cast<std::size_t>(t)]=0;
   }
   if(tierUp) { applyBuilds(); regional->applyBuilds(arena.build); }
@@ -3159,6 +3185,7 @@ struct Session {
   // Suite fights leave it false (the suite is a harness, not a live
   // fight; the suite opening path below likewise never sets it).
   regional->arena().stackEnabled=!suite.active;
+  const int prevBossState=regional->bossState();
   if(companions.mask!=0u) {
    auto effIn=in;
    const auto bstate=static_cast<BossState>(regional->bossState());
@@ -3173,6 +3200,16 @@ struct Session {
    regional->step(in);
    stepLiveCoopActions(regional->arena(),in,presence);
    stepArenaMechanics(regional->id(),regional->arena(),presence);
+  }
+  // Fight-feel telegraph callout: on the tick a regional/pig boss
+  // enters Telegraph, name the attack and its counter in text (the
+  // Golden pressure-callout channel). Suite fights stay silent; the
+  // callout never overrides a longer-lived banner already showing.
+  if(!suite.active && prevBossState!=static_cast<int>(BossState::Telegraph)
+     && regional->bossState()==static_cast<int>(BossState::Telegraph)
+     && ambientTextTicks<=90) {
+   const std::string callout=telegraphCallout(regional->id(),regional->attackOrdinal());
+   if(!callout.empty()) { ambientText=callout; ambientTextTicks=150; }
   }
   if(suite.active) {
    // Suite per-tick guard (S1): bank nothing. Zero the arena
@@ -3579,7 +3616,7 @@ struct Session {
   bool tierUp=false;
   for(unsigned p=0;p<12;p++) for(int t=0;t<13;t++) {
    const int xp=arena.masteryXp[static_cast<std::size_t>(p)][static_cast<std::size_t>(t)];
-   if(xp>0 && !companions.isCompanion(static_cast<int>(p)) && grantMasteryXp(mastery[p],t,xp)) tierUp=true;
+   if(xp>0 && !companions.isCompanion(static_cast<int>(p)) && grantMasteryXp(mastery[p],t,xp)) { tierUp=true; announceMasteryTierUp(p,t); }
    arena.masteryXp[static_cast<std::size_t>(p)][static_cast<std::size_t>(t)]=0;
   }
   if(tierUp) applyBuilds();
@@ -4496,6 +4533,7 @@ struct Session {
   if(!world.exploring || world.area==AreaId::Market || missInterior.ordering || bettysInterior.active) return false; // Technocopia interiors included: Collect always recovers (playtest 2026-12-08)
   if(meal.counterOpen || progress.shopOpen || builder.open || fortuneBlocking() || !counterAllowed() || regional.has_value() || story.active || cat.menuOpen || customer.open || cooking.open || challenge.open || festival.open() || winter.modalActive() || chats.active()) return false;
   if(!world.retreatToMarket(presence)) return false;
+  progress.changed(); // the Android autosave trigger: the party's district changed (no new save record)
   missInterior.endBeat(); // the retreat interrupts the tour beat
   retreatNeedsCollectRelease=true;
   ambientText=partyView(presence).solo()?"You return to the Worcester Public Market.":"The party returns to the Worcester Public Market.";
@@ -5179,11 +5217,24 @@ struct Session {
   ProfileSpan simulation(profiler,ProfileMetric::CpuSimulation);
   presence&=4095u;
   lastPresenceMask=presence;
+  // Co-op party flow (2026-12-09): presence churn. A pad joining or
+  // leaving used to be silent, a mid-fight joiner never entered the
+  // arena (presence only synced when the crew mask changed), a leaver
+  // stayed as a ghost the wipe logic kept counting, and an exploration
+  // joiner spawned at the authored grid however far the party had
+  // walked. Now: arena presence syncs on every change, joiners arrive
+  // beside the party (exploration) or on their pad with brief
+  // protection (fight), and every join/leave is announced by slot tag
+  // and name (text, never color alone).
+  const unsigned joined=presenceSeeded?(presence&~prevStepPresence):0u;
+  const unsigned left=presenceSeeded?(prevStepPresence&~presence):0u;
+  prevStepPresence=presence;
+  presenceSeeded=true;
   {
    const bool inLiveFight=regional.has_value() || bossFightActive();
    const unsigned prevMask=companions.mask;
    companions.syncSlots(presence,inLiveFight);
-   if(companions.crewEnabled || companions.mask!=prevMask) {
+   if(joined!=0u || left!=0u || companions.crewEnabled || companions.mask!=prevMask) {
     if(regional.has_value()) {
      regional->arena().companionMask=companions.mask;
      regional->arena().setPresence(companions.effectivePresence(presence));
@@ -5191,6 +5242,35 @@ struct Session {
      arena.companionMask=companions.mask;
      arena.setPresence(companions.effectivePresence(presence));
     }
+   }
+   if(joined!=0u || left!=0u) {
+    int lead=-1;
+    for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0 && (joined&(1u<<i))==0) { lead=static_cast<int>(i); break; }
+    if(lead<0) for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) { lead=static_cast<int>(i); break; }
+    std::string note;
+    for(unsigned i=0;i<12;i++) if((joined&(1u<<i))!=0) {
+     if(inLiveFight) {
+      Arena& ar=regional.has_value()?regional->arena():arena;
+      auto& p=ar.players[i];
+      p.x=Arena::pad(static_cast<int>(i)); p.z=Arena::padZ(static_cast<int>(i));
+      if(p.health>0) p.reviveProtectionTicks=std::max(p.reviveProtectionTicks,60);
+     } else if(world.exploring && lead>=0 && static_cast<int>(i)!=lead) {
+      const float ox=(i%2==0)?-0.95f:0.95f;
+      world.walkers[i].x=std::clamp(world.walkers[static_cast<unsigned>(lead)].x+ox,-6.8f,6.8f);
+      world.walkers[i].z=std::clamp(world.walkers[static_cast<unsigned>(lead)].z+0.85f,-8.8f,8.8f);
+      world.tetherParticipated[i]=false;
+      world.tetherIdleTicks[i]=0;
+     }
+     if(!note.empty()) note+=" ";
+     note+=playerLabel(i)+" joined the party.";
+    }
+    for(unsigned i=0;i<12;i++) if((left&(1u<<i))!=0) {
+     if(pendingBossChallengeBy==static_cast<int>(i)) { pendingBossChallenge.reset(); pendingBossChallengeTicks=0; pendingBossChallengeBy=-1; }
+     if(!note.empty()) note+=" ";
+     note+=playerLabel(i)+" left the party.";
+    }
+    ambientText=note;
+    ambientTextTicks=240;
    }
   }
   // Boss Suite (Batch S1): the suite consumes the frame before
@@ -5642,7 +5722,7 @@ struct Session {
     }
    }
    for(auto& cd:shopCooldownTicks) if(cd>0) --cd;
-   if(pendingBossChallengeTicks>0 && --pendingBossChallengeTicks==0) pendingBossChallenge.reset();
+   if(pendingBossChallengeTicks>0 && --pendingBossChallengeTicks==0) { pendingBossChallenge.reset(); pendingBossChallengeBy=-1; }
    pendingBossChallengeFresh=false; // an arm from an earlier tick may now be completed
    if(world.area!=npcSelectionArea) { npcSelections={}; npcSelectionArea=world.area; }
    for(unsigned i=0;i<12;i++) if(npcCycleEdge[i]!=0) cycleTalkSelection(i,npcCycleEdge[i]);
@@ -5675,11 +5755,11 @@ struct Session {
     {
      const BossId challenge=bossChallengeAt(i);
      if(challenge!=BossId::Count && challenge!=BossId::SusanoChicken) {
-      if(pendingBossChallenge.has_value() && *pendingBossChallenge==challenge && pendingBossChallengeTicks>0 && !pendingBossChallengeFresh) {
-       pendingBossChallenge.reset(); pendingBossChallengeTicks=0;
+      if(pendingBossChallenge.has_value() && *pendingBossChallenge==challenge && pendingBossChallengeTicks>0 && !pendingBossChallengeFresh && pendingBossChallengeBy==static_cast<int>(i)) {
+       pendingBossChallenge.reset(); pendingBossChallengeTicks=0; pendingBossChallengeBy=-1;
        // fall through: the routing branch below starts the fight
       } else {
-       pendingBossChallenge=challenge; pendingBossChallengeTicks=300; pendingBossChallengeFresh=true;
+       pendingBossChallenge=challenge; pendingBossChallengeTicks=300; pendingBossChallengeFresh=true; pendingBossChallengeBy=static_cast<int>(i);
        const bool known=bossProgress.bosses[static_cast<std::size_t>(challenge)].discovered;
        ambientText=bossShopOrderArmLine(challenge,known);
        ambientTextTicks=300;
@@ -6523,8 +6603,8 @@ struct Session {
       const auto guard=livingGateGuard(world.area,side,bossProgress);
       if(guard!=BossId::Count) {
        pendingGateAmbush.reset();
-       if(pendingBossChallenge.has_value() && *pendingBossChallenge==guard && pendingBossChallengeTicks>0 && !pendingBossChallengeFresh) {
-        pendingBossChallenge.reset(); pendingBossChallengeTicks=0;
+       if(pendingBossChallenge.has_value() && *pendingBossChallenge==guard && pendingBossChallengeTicks>0 && !pendingBossChallengeFresh && pendingBossChallengeBy==static_cast<int>(i)) {
+        pendingBossChallenge.reset(); pendingBossChallengeTicks=0; pendingBossChallengeBy=-1;
         if(startRegionalFight(guard,presence)) {
          ambientText="The "+bossShortName(guard)+" blocks the "+std::string(gateSideWord(side))+" gate! Defeat it to pass.";
          ambientTextTicks=240;
@@ -6533,7 +6613,7 @@ struct Session {
          break;
         }
        } else {
-        pendingBossChallenge=guard; pendingBossChallengeTicks=300; pendingBossChallengeFresh=true;
+        pendingBossChallenge=guard; pendingBossChallengeTicks=300; pendingBossChallengeFresh=true; pendingBossChallengeBy=static_cast<int>(i);
         ambientText="The "+bossShortName(guard)+" blocks the "+std::string(gateSideWord(side))+" gate and points at "+bossShopSpec(guard).shopName+". Press Confirm again to go in and order, or walk away.";
         ambientTextTicks=300;
         world.requireRelease();

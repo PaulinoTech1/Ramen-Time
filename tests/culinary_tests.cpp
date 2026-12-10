@@ -129,10 +129,10 @@ int main() {
  for(auto& a:maxed.attributes) a=20;
  Loadout fortress{"forged_iron",{"chashu","menma","miso_tare"},{"chashu_braise"}};
  BuildModifiers fort=computeBuild(maxed,fortress);
- require(fort.bossDamagePercent==45,"Chashu + Braised Fortress + Iron Chef + Chashu Braise + Forged Iron = 45% boss damage");
+ require(fort.bossDamagePercent==37,"Chashu + Braised Fortress + Iron Chef + Chashu Braise + Forged Iron = 37% boss damage (synergy parts scale at 140% synergy from Culinary Mastery 20)");
  require(fort.bossDamagePercent>=30,"boss damage never goes below the 30% floor");
  Loadout fortressEq{"forged_iron",{"chashu","menma","miso_tare"},{"chashu_braise","ajitama_equilibrium"}};
- require(computeBuild(maxed,fortressEq).bossDamagePercent==38,"equilibrium scales the ingredient part of boss-damage reduction (30 -> 37)");
+ require(computeBuild(maxed,fortressEq).bossDamagePercent==30,"equilibrium scales the ingredient part of boss-damage reduction (38 -> 47, hitting the 30% floor)");
  // Synergy cap.
  Loadout synCap{"master_chef",{"kombu","double_soup"},{"double_soup_tech"}};
  require(computeBuild(maxed,synCap).synergyPercent==200,"synergy effectiveness caps at 200");
