@@ -148,7 +148,7 @@ struct QuestJournalContext {
  // yet" while the guide named the next seal, and the cursor had no
  // campaign line to rest on. The caller sets the entry title; empty
  // keeps the Recovery errand title byte-identical.
- std::string campaignTitle;
+ std::string campaignTitle{}; // default member init: aggregate callers stop at recoveryNext (-Wmissing-field-initializers)
  // Journal/inventory clarity (2026-12-09): production opts in to a
  // campaign progress line (seals and roster counts) under the title.
  // Counts only, never names, so undiscovered bosses cannot leak.
