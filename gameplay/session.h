@@ -2475,8 +2475,11 @@ struct Session {
   std::string out;
   // The scooter tip is an outdoor lesson; indoors the mount is
   // refused, so the tip waits until the party is back outside.
+  // Text depth 3: both first-time tips share one guide line. Each
+  // still clears on its own condition; stacking them as two lines
+  // broke the compact complete-game HUD bound.
   if(!scooterMountedThisSession && !world.inTechnocopia()) out+="Tip: Dodge mounts your scooter (2x walking speed).";
-  if(!mapOpenedThisSession) { if(!out.empty()) out+="\n"; out+="Tip: Press Map to see the world map."; }
+  if(!mapOpenedThisSession) { if(!out.empty()) out+=" "; out+="Tip: Press Map to see the world map."; }
   return out;
  }
  // C2 spoiler gating: the discovered-boss bitmask for worldText, built
@@ -2589,8 +2592,23 @@ struct Session {
   // holds whenever the handoff is absent, and the handoff never pushes
   // the objective or a live prompt out of the first lines. It shows
   // only in the NextSeal phase before the first counter visit.
+  // Text depth 3: the goal head already carries the route sentences
+  // (one per line), so the guide keeps only handoff sentences the
+  // head does not already state. victoryHandoffText itself stays
+  // whole for the results and voice views.
   const auto handoff=victoryHandoffText();
-  if(!handoff.empty()) { if(!head.empty()) head+="\n"; head+=handoff; }
+  if(!handoff.empty()) {
+   std::string kept;
+   std::size_t at=0;
+   while(at<handoff.size()) {
+    const auto dot=handoff.find(". ",at);
+    const std::string sentence=dot==std::string::npos?handoff.substr(at):handoff.substr(at,dot-at+1);
+    if(head.find(sentence)==std::string::npos) { if(!kept.empty()) kept+=" "; kept+=sentence; }
+    if(dot==std::string::npos) break;
+    at=dot+2;
+   }
+   if(!kept.empty()) { if(!head.empty()) head+="\n"; head+=kept; }
+  }
   // Day 3 G11: the boss prompt sits before the gate prompt: bosses
   // route before travel, so in the rare lens where a walker stands at
   // both a boss trigger and a gate, the press action reads first, ahead

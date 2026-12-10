@@ -432,8 +432,8 @@ int main() {
    measureBounds(bowlBuilderText(b,levels,loadouts,presence,&mastery),ml,mc,mll);
    measureBounds(bowlBuilderText(b,levels,loadouts,presence,nullptr),ml,mc,mll);
   }
-  require(ml<=65,"the bowl builder stays within 65 lines (measured 61)");
-  require(mc<=7300,"the bowl builder stays within 7300 chars (measured 6703)");
+  require(ml<=65,"the bowl builder stays within 65 lines (measured 62)");
+  require(mc<=8100,"the bowl builder stays within 8100 chars (measured 7687; build depth 2 added charge/stun/synergy percents and floor honesty, mastery bonus text rides the technique line)");
   require(mll<=190,"no builder line exceeds 190 chars (measured 163)");
   ml=0; mc=0; mll=0;
   for(int lv:{1,50,99}) for(int known:{0,1}) for(int owned:{0,1}) {
