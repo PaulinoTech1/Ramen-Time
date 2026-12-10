@@ -64,8 +64,8 @@ int main() {
  // --- Miss Ramen interior, beat 2: initiator P2, second present P6 ---
  {
   MissRamenInterior m;
-  require(m.interact(1,1,1),"the first interior press starts");
-  require(m.interact(1,1,1) && m.step==1,"a press during an active beat advances");
+  require(m.interact(1,1,3),"the first interior press starts");
+  require(m.interact(1,1,3) && m.step==1,"a press during an active beat advances");
   for(int i=0;i<240;i++) m.stepInteraction();
   require(m.interact(1,1,3) && m.step==2,"the third press is beat 2");
   const auto text=m.text((1u<<1)|(1u<<5));
