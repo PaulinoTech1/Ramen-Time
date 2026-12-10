@@ -539,11 +539,21 @@ inline const QuestStageDef* questStage(const QuestRecord& rec,int fine) {
 }
 // Stage-gated roster dialogue overrides (pattern P15): a list of
 // (roster NPC, quest, fine stage range, line override) entries,
-// consulted by roster talk before the rotating lines. Phase 1 ships
-// the structure and the lookup with ZERO entries, so no existing
-// line changes; filling entries is content work for a later step.
+// consulted by roster talk before the rotating lines. Quest depth 3
+// fills the first entries: one reaction per themed roster NPC, at
+// the quest's branch stage only, so the line shows while the choice
+// is waiting and stops once the quest completes. Lines name no
+// reward and no undiscovered content (the lookup already requires
+// the quest discovered).
 struct QuestDialogueOverride { NpcId npc; int quest; int stageFirst; int stageLast; const char* line; };
-inline constexpr std::array<QuestDialogueOverride,0> kQuestDialogueOverrides{};
+inline constexpr std::array<QuestDialogueOverride,6> kQuestDialogueOverrides{{
+ {NpcId::RecipeBroker,8,3,3,"\"A leaked recipe? Recipes leak the way broth spills. Someone always carries the stain.\""},
+ {NpcId::KindEmployee,6,3,3,"\"The debate table is on its third hour. Nobody has ordered. Everybody is winning.\""},
+ {NpcId::ConditionalFriend,9,2,2,"\"Careful claims, loud claims. I know which kind gets funded. It is not the careful kind.\""},
+ {NpcId::StubbornRegular,12,2,2,"\"The cat in the alley has judged better men than you. Sit down anyway.\""},
+ {NpcId::TiredEmployee,13,2,2,"\"A shop at 2:13 AM? I have worked that hour. Everything is a rumor at 2:13 AM.\""},
+ {NpcId::Geno,23,4,4,"\"The last bowl. Cook like someone is waiting for it. Someone always is.\""},
+}};
 inline const char* questDialogueOverride(NpcId npc,int quest,int fineStage) {
  for(const auto& entry:kQuestDialogueOverrides) {
   if(entry.npc==npc && entry.quest==quest && fineStage>=entry.stageFirst && fineStage<=entry.stageLast) return entry.line;

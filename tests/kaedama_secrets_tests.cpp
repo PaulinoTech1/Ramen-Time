@@ -97,7 +97,7 @@ int main() {
  }
  // --- Daily broth special pays announced bonus XP once per day. ---
  {
-  HEAP_SESSION(s); s.setProgressionV2(true); s.clock.day=3;
+  HEAP_SESSION(s); s.setProgressionV2(true); s.completeGameMode=true; s.clock.day=3; // the broth special is gated with its chalkboard (complete-game mode, #95)
   const auto spec=computeDailySpecial(s.clock.day,s.bossProgress);
   const int brothIdx=ingredientIndex(spec.brothId);
   require(brothIdx>=0,"daily broth is a real ingredient");
@@ -106,7 +106,7 @@ int main() {
   s.grantCookingRewards(1);
   require(s.kaedama.lastDailyBrothDay==s.clock.day,"daily broth serve is recorded");
   require(s.levels[0].level>level0 || s.levels[0].xp>xp0,"daily broth grants XP");
-  require(has(s.ambientText,"Daily broth special"),"daily broth bonus is announced");
+  require(has(s.ambientText,"Daily Broth Special"),"daily broth bonus is announced");
   const int xp1=s.levels[0].xp;
   s.cooking.completedBroth=brothIdx;
   s.grantCookingRewards(1);

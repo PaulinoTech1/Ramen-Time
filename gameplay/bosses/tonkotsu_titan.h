@@ -8,7 +8,7 @@
 //     (0 damage). Counterplay: leave the marked cage, or stand in its
 //     weak opening (PIG-02).
 //   BROTH TENSION: the broth surface tenses around the Titan. At
-//     Execute tick 60 a ring bursts (radius 3.0, 12 damage, one tick).
+//     Execute tick 60 a ring bursts (radius 3.0, 15 damage, one tick).
 //     Counterplay: step back from the Titan.
 //   EMULSION FAILURE: two oil slicks appear at the target's line
 //     (offsets +1.5 / -1.5 in z). At Execute tick 60 they burst

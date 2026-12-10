@@ -195,16 +195,16 @@ inline std::string voiceOpeningText(const MarketOpening& o,bool offerDue,unsigne
  } else if(o.stage==OpeningStage::Fight) {
   return "";
  } else if(o.walking()) {
-  if(o.stage==OpeningStage::OutsideMarket) out="160 GREEN STREET | Walk through the lit center doorway.";
+  if(o.stage==OpeningStage::OutsideMarket) out="160 GREEN STREET | Walk with the left stick through the lit center doorway.";
   else {
    bool near=false;
    for(unsigned i=0;i<12;i++) near=near||o.nearCounter(i);
-   out=near?"KURU KURU RAMEN\nPress X to order one bowl.":"Find the north ramen counter. South doorway: return outside.";
+   out=near?"KURU KURU RAMEN\nPress Confirm (X) to order one bowl.":"Walk to the ramen counter at the far end. South doorway: return outside.";
   }
  } else if(o.stage==OpeningStage::Entrance) {
   if(o.entranceTicks<80) out="THE MARKET GOES QUIET: Four ajitama hit the counter. Every chopstick in the market stops mid-air.";
   else if(o.entranceTicks<160) out="SOMETHING GOLDEN DROPS IN: THE GOLDEN CHICKEN has smelled the ajitama.";
-  else out="EGGS EVERYWHERE: Your four ajitama scatter, and hundreds more eggs spill across the market floor. Square picks them up. Fight!";
+  else out="EGGS EVERYWHERE: Your four ajitama scatter, and hundreds more eggs spill across the market floor. Square picks them up, R1 throws, Circle dodges, hold R2 to charge, L1 guards. Fight!";
  } else {
   if(o.line<0 || o.line>=kOpeningLineCount) return "";
   const auto& l=kOpeningScript[static_cast<std::size_t>(o.line)];
@@ -404,7 +404,7 @@ inline std::string voiceCatText(const Session& s,unsigned presence) {
 inline std::string voiceRestaurantText(const Session& s,unsigned presence) {
  presence&=4095u;
  std::string out=std::string(kCounterName)+" - prices in noodle tickets";
- out+="\n"+cookGreeting(s.meal,presence,s.progress.openingVictory);
+ out+="\n"+cookGreeting(s.meal,presence,s.progress.openingVictory,sealCount(s.bossProgress),s.bossProgress.susanoDefeated);
  std::string menu="MENU:";
  for(const auto& f:kMenu) menu+=std::string(" ")+f.name+" "+std::to_string(f.cost)+"t +"+std::to_string(f.fullness)+" |";
  out+="\n"+menu;
@@ -559,7 +559,7 @@ inline std::string voiceCounterDialogue(const Session& s,unsigned presence) {
  if(s.festival.open()) return "";
  const std::string modal=storyModalText(s.quests,s.story.visits,StoryTrigger::Counter,&s.storyQuests.debate,&s.storyQuests.restaurant,&s.storyQuests.competition,&s.storyQuests.lateNight,s.clock.minuteOfDay,s.storyQuests.selection);
  if(!modal.empty()) return "";
- return cookGreeting(s.meal,presence,s.progress.openingVictory); // the cook talking; the menu board stays silent
+ return cookGreeting(s.meal,presence,s.progress.openingVictory,sealCount(s.bossProgress),s.bossProgress.susanoDefeated); // the cook talking; the menu board stays silent
 }
 inline std::string voicePracticeRoosterText(const Session& s,unsigned presence) {
  const auto& tb=s.tutorialBoss;
@@ -577,18 +577,18 @@ inline std::string voicePracticeRoosterText(const Session& s,unsigned presence) 
    out+="Step 1 of 5. Move with the left stick and face the Practice Rooster. Hold {Guard} and {Explore} anytime to skip.";
    break;
   case TutorialStep::CollectAndThrow:
-   out+="Step 2 of 5. Grab a glowing egg with {Collect} and hit the Practice Rooster with {Throw}!";
+   out+="Step 2 of 5. Grab a glowing egg with {Collect}, aim with the right stick, and hit the Practice Rooster with {Throw}!";
    break;
   case TutorialStep::ReadTelegraph:
    out+="Step 3 of 5. Watch the broad wind-up, and press {Dodge} while the Practice Rooster rattles!";
    break;
   case TutorialStep::HelpOrRecover:
    out+=pCount>1
-    ?"Step 4 of 5. Stand close to cover a partner or hold {Guard} to brace together!"
+    ?"Step 4 of 5. Hold {Confirm} beside a downed partner to revive them, or hold {Guard} to brace together!"
     :"Step 4 of 5. Hold {Guard} to brace and practice recovery!";
    break;
   case TutorialStep::WinAndContinue:
-   out+="Step 5 of 5. Land your throws on the Practice Rooster to finish the warm-up!";
+   out+="Step 5 of 5. Land your throws on the Practice Rooster to finish the warm-up! Hold {Charge} to charge an egg, release to throw it harder!";
    break;
   default:
    return "";

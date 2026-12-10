@@ -131,7 +131,7 @@ inline void stepArenaMechanics(BossId id, Arena& arena, unsigned effectivePresen
     if (z.phase != ArenaHazardPhase::Active) continue;
     if (std::abs(p.x - z.x) <= z.hx && std::abs(p.z - z.z) <= z.hz) {
      int dmg = 6 * arena.kaedamaDamagePercent / 100;
-     if (p.guarding) dmg = std::max(1, dmg / 2);
+     if (p.guarding) { dmg = std::max(1, dmg / 2); p.events |= kEventGuardBlock; }
      if (arena.reviveCoverActive[i]) dmg = std::max(1, dmg / 2);
      p.health = std::max(0, p.health - dmg);
      p.events |= 32;

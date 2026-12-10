@@ -49,10 +49,12 @@ struct HurricaneBettysInterior {
   return dx*dx+dz*dz<=4.f;
  }
  // Begin an interior beat. The step is the interaction count this visit,
- // capped at the final step. Returns false if an interaction is already
- // active.
+ // capped at the final step. A press during an active beat advances to
+ // the next beat immediately, exactly like Miss Ramen's interior (the
+ // old refusal silently refreshed the same beat for another 240
+ // ticks). Returns false only for an invalid player slot.
  bool interact(int player,int visit,unsigned presence) {
-  if(active || player<0 || player>=12) return false;
+  if(player<0 || player>=12) return false;
   if(visit!=lastVisit) { lastVisit=visit; interactionsThisVisit=0; }
   active=true; activePlayer=player;
   step=std::min(interactionsThisVisit,stepCount()-1);

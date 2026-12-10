@@ -27,6 +27,7 @@ struct StreetPet {
  int petCooldown{};
  int followPlayer{-1}; // AAA Slice 3.3: dogs trot happily alongside a player briefly after petting
  int followTicks{};
+ int catalogIndex{-1}; // stable identity across districts for recognition
  std::uint32_t rng{1u};
  std::uint32_t nextRand() { rng=rng*1664525u+1013904223u; return rng; }
  float rand01() { return static_cast<float>((nextRand()>>8)&0xFFFFu)/65535.f; }
@@ -37,7 +38,13 @@ inline constexpr int kPetInteractCooldown=120;
 struct StreetPets {
  AreaId area{AreaId::Count};
  int count{};
+ int day{1};
  unsigned befriendedAreasMask{0u}; // AAA Wave 2 Slice 8: persistent-in-session pet recognition across districts
+ unsigned befriendedPetsMask{0u}; // per-animal recognition: petting one pet never makes another claim to remember you
+ static bool nightRest(int hour) { return hour>=22 || hour<6; }
+ bool petRecognized(const StreetPet& pet) const {
+  return pet.catalogIndex>=0 && pet.catalogIndex<32 && (befriendedPetsMask&(1u<<static_cast<unsigned>(pet.catalogIndex)))!=0u;
+ }
  std::array<StreetPet,kMaxStreetPets> pets{};
  bool areaBefriended(AreaId a) const {
   const int idx=static_cast<int>(a);
@@ -47,7 +54,26 @@ struct StreetPets {
  // doorways or steal a gate press.
  static bool petSpotClear(AreaId a,float x,float z) {
   if(std::abs(x)>5.6f || std::abs(z)>6.8f) return false;
-  if(a==AreaId::Market && std::abs(x)<3.2f && z<-7.5f) return false;
+  // Boss/landmark trigger discs (radius 2 in world.h): a pet standing in
+  // one crowds the shop counter a Confirm press orders at, and its prompt
+  // would be suppressed there anyway. Keep pets on open ground.
+  struct Disc { AreaId area; float x,z; };
+  static constexpr Disc kDiscs[]={
+   {AreaId::Market,kGoldenRematchX,kGoldenRematchZ},
+   {AreaId::Canal,kPressureHouseX,kPressureHouseZ},{AreaId::Canal,kBrothLabX,kBrothLabZ},
+   {AreaId::KelleySquare,kPorkHouseX,kPorkHouseZ},{AreaId::KelleySquare,kLibraryStacksX,kLibraryStacksZ},
+   {AreaId::WorcesterCommon,kGlassGardenX,kGlassGardenZ},{AreaId::WorcesterCommon,kTruffleHouseX,kTruffleHouseZ},
+   {AreaId::WorcesterCommon,kConvergenceX,kConvergenceZ},{AreaId::WorcesterCommon,kGeometryHallX,kGeometryHallZ},
+   {AreaId::WorcesterCommon,kBellTowerX,kBellTowerZ},
+   {AreaId::PortlandStreet,kLedgerOfficeX,kLedgerOfficeZ},{AreaId::PortlandStreet,kRailPlatformX,kRailPlatformZ},
+   {AreaId::PortlandStreet,kLanternHouseX,kLanternHouseZ},
+   {AreaId::SouthbridgeStreet,kChimneyworksX,kChimneyworksZ},{AreaId::SouthbridgeStreet,kMissRamenX,kMissRamenZ},
+   {AreaId::SouthbridgeStreet,kHurricaneBettysX,kHurricaneBettysZ},
+   {AreaId::NorwichStreet,kMachineShopX,kMachineShopZ},
+   {AreaId::QuinsigamondLake,kLakeShallowsX,kLakeShallowsZ},{AreaId::QuinsigamondLake,kOrchardX,kOrchardZ},
+   {AreaId::ShrewsburyStreet,kTradingFloorX,kTradingFloorZ},
+   {AreaId::ElmPark,kElmParkX,kElmParkZ}};
+  for(const auto& d:kDiscs) if(d.area==a) { const float dx=x-d.x,dz=z-d.z; if(dx*dx+dz*dz<=4.f) return false; }
   const auto& def=kAreas[static_cast<std::size_t>(a)];
   auto farFrom=[&](float gx,float gz){ const float dx=x-gx,dz=z-gz; return dx*dx+dz*dz>4.5f; };
   if(def.west!=AreaId::Count && !farFrom(def.westGateX,0.f)) return false;
@@ -56,42 +82,63 @@ struct StreetPets {
   if(def.north!=AreaId::Count && !farFrom(0.f,def.northGateZ)) return false;
   return true;
  }
- void rebuildForArea(AreaId a,int day=1) {
-  area=a;
+ void rebuildForArea(AreaId a,int dayIn=1) {
+  area=a; day=dayIn;
   count=0;
   if(a==AreaId::TechnocopiaLobby || a==AreaId::TechnocopiaResearch || a==AreaId::Count) return;
   struct PetTemplate { PetKind kind; const char* name; const char* breed; float r,g,b,ar,ag,ab; float sx,sz; };
-  static constexpr std::array<PetTemplate,12> kCatalog{{
+  // 23 named pets, one set per district slot: no named pet lives in two
+  // districts at once. Order: Market, Canal, Kelley, Common, Portland,
+  // Southbridge, Norwich, Lake, Shrewsbury, Elm Park.
+  static constexpr std::array<PetTemplate,23> kCatalog{{
    {PetKind::Cat,"Mochi","calico cat",      0.90f,0.62f,0.32f, 0.96f,0.94f,0.90f, -2.6f, 3.8f},
    {PetKind::Dog,"Woostah","golden retriever",0.86f,0.68f,0.34f, 0.94f,0.82f,0.52f,  2.8f,-4.2f},
    {PetKind::Cat,"Noodle","tuxedo cat",     0.18f,0.19f,0.22f, 0.95f,0.95f,0.96f, -3.2f,-4.4f},
    {PetKind::Dog,"Biscuit","corgi",         0.84f,0.54f,0.26f, 0.96f,0.94f,0.90f,  2.4f, 4.4f},
    {PetKind::Cat,"Broth","orange tabby",    0.92f,0.52f,0.18f, 0.98f,0.84f,0.58f, -2.0f, 4.6f},
    {PetKind::Dog,"Turtle","beagle",         0.62f,0.40f,0.24f, 0.95f,0.93f,0.89f,  3.4f, 3.6f},
-   {PetKind::Cat,"Shoyu","black cat",       0.14f,0.14f,0.17f, 0.92f,0.78f,0.28f, -3.6f, 3.4f},
+   {PetKind::Cat,"Shoyu","black cat",       0.14f,0.14f,0.17f, 0.92f,0.78f,0.28f, -3.2f, 4.2f},
    {PetKind::Dog,"Elm","border collie",     0.18f,0.20f,0.24f, 0.96f,0.96f,0.96f,  2.2f,-4.8f},
    {PetKind::Cat,"Miso","siamese cat",      0.88f,0.82f,0.72f, 0.36f,0.28f,0.24f, -2.8f,-3.8f},
+   {PetKind::Cat,"Depot","brown tabby",     0.55f,0.42f,0.30f, 0.90f,0.85f,0.78f, -2.8f,-3.8f},
    {PetKind::Dog,"Grafton","shiba inu",     0.85f,0.48f,0.20f, 0.97f,0.92f,0.82f,  3.0f, 4.0f},
+   {PetKind::Cat,"Menma","cream tabby",     0.94f,0.86f,0.66f, 0.80f,0.62f,0.40f, -3.2f,-4.4f},
+   {PetKind::Dog,"Franklin","dachshund",    0.45f,0.28f,0.16f, 0.85f,0.65f,0.42f,  2.4f, 4.4f},
+   {PetKind::Cat,"Foster","grey shorthair",  0.50f,0.52f,0.56f, 0.92f,0.92f,0.94f, -2.0f, 4.6f},
+   {PetKind::Dog,"Union","labrador",        0.25f,0.22f,0.20f, 0.60f,0.55f,0.50f,  2.6f,-4.4f},
+   {PetKind::Cat,"Regatta","white cat",     0.96f,0.95f,0.93f, 0.70f,0.75f,0.80f, -3.6f, 3.4f},
+   {PetKind::Dog,"Paddle","spaniel",        0.70f,0.45f,0.25f, 0.96f,0.93f,0.88f,  1.8f,-4.8f},
+   {PetKind::Cat,"Shio","pale tabby",       0.90f,0.84f,0.70f, 0.65f,0.55f,0.42f, -2.8f,-3.8f},
+   {PetKind::Dog,"Tonkotsu","pug",          0.88f,0.78f,0.60f, 0.35f,0.30f,0.28f,  3.0f, 4.0f},
+   {PetKind::Cat,"Mayu","black-and-white cat",0.20f,0.20f,0.23f, 0.95f,0.95f,0.95f, -1.8f,-4.6f},
    {PetKind::Cat,"Yuzu","silver tabby",     0.66f,0.68f,0.72f, 0.88f,0.90f,0.92f, -1.8f,-4.6f},
    {PetKind::Dog,"Quinsig","husky",         0.52f,0.56f,0.64f, 0.96f,0.96f,0.98f,  3.2f,-3.6f},
+   {PetKind::Cat,"Highland","longhair cat", 0.60f,0.48f,0.38f, 0.94f,0.90f,0.84f, -2.6f, 3.8f},
   }};
-  const int base=(static_cast<int>(a)*2)%static_cast<int>(kCatalog.size());
+  static constexpr std::array<int,12> kSlotOffset{{0,2,4,6,9,0,0,11,13,15,17,20}};
+  const int base=kSlotOffset[static_cast<std::size_t>(a)];
   // Spawn 1 cat and 1 dog in every outdoor district, plus a 3rd friend in Elm Park & Common!
   const int want=(a==AreaId::ElmPark || a==AreaId::WorcesterCommon || a==AreaId::ShrewsburyStreet)?3:2;
   for(int i=0;i<want && count<kMaxStreetPets;i++) {
-   const auto& tpl=kCatalog[static_cast<std::size_t>((base+i)%static_cast<int>(kCatalog.size()))];
+   const auto& tpl=kCatalog[static_cast<std::size_t>(base+i)];
    StreetPet p{};
    p.kind=tpl.kind; p.name=tpl.name; p.breed=tpl.breed;
    p.coatR=tpl.r; p.coatG=tpl.g; p.coatB=tpl.b;
    p.accentR=tpl.ar; p.accentG=tpl.ag; p.accentB=tpl.ab;
    p.x=tpl.sx; p.z=tpl.sz;
-   if(!petSpotClear(a,p.x,p.z)) { p.x=(i%2==0?-2.2f:2.2f); p.z=(i%2==0?4.2f:-4.2f); }
+   if(!petSpotClear(a,p.x,p.z)) {
+    // Fallback spots are searched, not assumed: a fixed fallback can sit
+    // inside a trigger disc (the lake shallows cover (2.2,4.2)).
+    static constexpr float kFallback[][2]={{-2.2f,4.2f},{2.2f,-4.2f},{0.f,5.f},{0.f,-5.f},{-4.f,0.f},{4.f,0.f},{0.f,0.f}};
+    for(const auto& f:kFallback) if(petSpotClear(a,f[0],f[1])) { p.x=f[0]; p.z=f[1]; break; }
+   }
+   p.catalogIndex=(base+i)%static_cast<int>(kCatalog.size());
    p.rng=static_cast<std::uint32_t>((static_cast<int>(a)+1)*7919 + day*31 + i*131);
    p.waitTicks=20+(i*25);
    pets[static_cast<std::size_t>(count++)]=p;
   }
  }
- void step(const float* playerX=nullptr,const float* playerZ=nullptr,unsigned presence=0u) {
+ void step(const float* playerX=nullptr,const float* playerZ=nullptr,unsigned presence=0u,int hour=12,bool raining=false) {
   for(int i=0;i<count;i++) {
    auto& p=pets[static_cast<std::size_t>(i)];
    if(p.petCooldown>0) --p.petCooldown;
@@ -101,6 +148,11 @@ struct StreetPets {
     if(p.petAnimTicks==0) p.pettingPlayer=-1;
     continue;
    }
+   // Night rest and rain shelter: pets settle instead of strolling at
+   // 3 AM, and cats wait out rain (their petting line already claims a
+   // dry awning). Dogs still trot in rain. Petting animation above
+   // still plays, so a night press wakes the pet briefly.
+   if(nightRest(hour) || (raining && p.kind==PetKind::Cat)) { p.vx=0.f; p.vz=0.f; continue; }
    if(p.kind==PetKind::Dog && p.followTicks>0) {
     --p.followTicks;
     if(p.followTicks==0) p.followPlayer=-1;
@@ -151,17 +203,32 @@ struct StreetPets {
   }
   return best;
  }
- std::string pet(int index,int player,bool raining=false) {
+ std::string pet(int index,int player,bool raining=false,bool shellShock=false,int hour=12,bool campaignComplete=false) {
   if(index<0 || index>=count) return "";
   auto& p=pets[static_cast<std::size_t>(index)];
   const int aIdx=static_cast<int>(area);
-  const bool returning=(aIdx>=0 && aIdx<16) && (befriendedAreasMask&(1u<<static_cast<unsigned>(aIdx)))!=0u;
+  const bool returning=petRecognized(p);
   if(aIdx>=0 && aIdx<16) befriendedAreasMask|=(1u<<static_cast<unsigned>(aIdx));
+  if(p.catalogIndex>=0 && p.catalogIndex<32) befriendedPetsMask|=(1u<<static_cast<unsigned>(p.catalogIndex));
   p.petAnimTicks=kPetAnimDurationTicks;
   p.pettingPlayer=player;
   p.petCooldown=kPetInteractCooldown;
   if(p.kind==PetKind::Dog) { p.followPlayer=player; p.followTicks=240; }
   p.vx=0.f; p.vz=0.f;
+  if(nightRest(hour)) {
+   return std::string(p.name)+" the "+p.breed+" wakes, stretches, and leans into the petting before settling again.";
+  }
+  if(campaignComplete) {
+   return std::string(p.name)+" the "+p.breed+" is calm and well fed. The city feels settled, and so does this corner of it.";
+  }
+  if(shellShock) {
+   // Shell Shock era: the animals watch the sky too.
+   if(returning)
+    return std::string(p.name)+" the "+p.breed+" remembers your last visit and trots right over, still checking the sky for chickens since Shell Shock.";
+   return p.kind==PetKind::Dog
+    ? std::string("You pet ")+p.name+" the "+p.breed+". Tail wagging, one eye on the sky for chickens since Shell Shock."
+    : std::string("You pet ")+p.name+" the "+p.breed+". One ear stays turned to the sky for chickens since Shell Shock, but the purr wins.";
+  }
   if(returning) {
    return std::string(p.name)+" the "+p.breed+" remembers your last visit and trots right over!";
   }

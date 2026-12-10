@@ -22,17 +22,38 @@ namespace ramen {
 enum class DebateStage { Closed, Position, Support, Collapsed };
 enum class DebateOutcome { Open, Resolved, Collapsed, Closed };
 // The three pieces of evidence, drawn from the debate beats. Each one
-// states the claim of one team: the attacking team's unanswered question,
-// the defending team's need count, the third team's chicken exhibit.
+// states the claim of one team: the defending team's need count, the
+// third team's chicken exhibit, the attacking team's unanswered
+// question. The display order deliberately does not mirror the
+// position order, and the rewarded position's evidence is not under
+// the opening cursor: mashing Confirm from the first frame argues
+// "unjustified" with the need count and collapses, so the argument
+// has to be read to be won.
 inline constexpr std::array<const char*,3> kDebateEvidence{{
- "The attacking team asked for one example of harm. The room had none.",
  "The defending team counts the people who need four eggs, and finds almost none.",
  "The third team diagrams a chicken and labels it EXHIBIT A.",
+ "The attacking team asked for one example of harm. The room had none.",
 }};
 // correctSupport[position] is the evidence that supports that position:
-// 0 unjustified -> the unanswered harm question; 1 reasonable -> the need
-// count; 2 chickens -> the chicken exhibit.
-inline constexpr std::array<int,3> kDebateCorrectSupport{{0,1,2}};
+// 0 unjustified -> the unanswered harm question (2); 1 reasonable ->
+// the need count (0); 2 chickens -> the chicken exhibit (1).
+inline constexpr std::array<int,3> kDebateCorrectSupport{{2,0,1}};
+// A collapsed argument is answered, not explained: the team whose
+// evidence was borrowed (or whose claim it undercuts) says why it
+// does not carry the position, in its own voice, without handing
+// over the evidence that would. Indexed [position][support]; the
+// diagonal (matching evidence) is never shown.
+inline constexpr std::array<std::array<const char*,3>,3> kDebateRebuttal{{
+ {{"The defending team shrugs. How many people need four eggs says nothing about harm, and harm was your whole case. Your argument falls apart.",
+   "The third team taps EXHIBIT A. A chicken on a diagram is not proof the rule is unjustified; it is proof they own a marker. Your argument falls apart.",
+   ""}},
+ {{"",
+   "The defending team shakes its head. A diagram is not a headcount, and reasonable was a claim about people. Your argument falls apart.",
+   "The attacking team leans in. No example of harm does not count who needs four; it argues the other side. Your argument falls apart."}},
+ {{"The third team objects. Counting appetites does not indict the chickens; it barely indicts lunch. Your argument falls apart.",
+   "",
+   "The attacking team objects. An unanswered question does not put the chickens on trial; it leaves the rule standing there. Your argument falls apart."}},
+}};
 struct Debate {
  DebateStage stage{DebateStage::Closed};
  int position{-1}; int support{-1}; int selection{}; int closedAt{-1};
@@ -87,7 +108,12 @@ struct Debate {
  std::string text(const std::array<const char*,3>& positions) const {
   std::string out="[The Great Ramen Debate] ";
   if(stage==DebateStage::Collapsed) {
-   out+="Your argument falls apart. That evidence does not support your position. The debate continues.\nCross/R1: return to the counter.";
+   const char* rebuttal=(position>=0 && position<3 && support>=0 && support<3)
+    ? kDebateRebuttal[static_cast<std::size_t>(position)][static_cast<std::size_t>(support)] : "";
+   out+=(rebuttal!=nullptr && *rebuttal)
+    ? rebuttal
+    : "Your argument falls apart. That evidence does not support your position. The debate continues.";
+   out+="\nCross/R1: return to the counter.";
    return out;
   }
   if(stage==DebateStage::Support) {
@@ -115,6 +141,14 @@ inline bool validDebate() {
   const int s=kDebateCorrectSupport[static_cast<std::size_t>(i)];
   if(used[static_cast<std::size_t>(s)]) return false;
   used[static_cast<std::size_t>(s)]=true;
+ }
+ // Every mismatch has a rebuttal; matching evidence has none, so a
+ // collapse is always answered and a win is never narrated as one.
+ for(int p=0;p<3;p++) for(int s=0;s<3;s++) {
+  const char* r=kDebateRebuttal[static_cast<std::size_t>(p)][static_cast<std::size_t>(s)];
+  if(r==nullptr) return false;
+  const bool matching=s==kDebateCorrectSupport[static_cast<std::size_t>(p)];
+  if(matching==(*r!='\0')) return false;
  }
  return true;
 }
