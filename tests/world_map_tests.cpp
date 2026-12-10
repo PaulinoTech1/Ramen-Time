@@ -115,10 +115,10 @@ int main() {
   p.bosses[static_cast<std::size_t>(BossId::KettleWarden)].discovered=true;
   w.visited|=(1u<<static_cast<unsigned>(AreaId::Canal)); // the Warden's area must be visited for its marker to show
   const auto found=mapText(w,p);
-  require(found.find("The Kettle Warden (challenge)")!=std::string::npos,"a discovered boss shows as a challenge");
+  require(found.find("The Kettle Warden (seal challenge)")!=std::string::npos,"a discovered boss shows as a challenge");
   p.bosses[static_cast<std::size_t>(BossId::KettleWarden)].defeated=true;
   const auto beaten=mapText(w,p);
-  require(beaten.find("The Kettle Warden (beaten)")!=std::string::npos,"a defeated boss shows as beaten");
+  require(beaten.find("The Kettle Warden (seal beaten)")!=std::string::npos,"a defeated boss shows as beaten");
   p.susanoDiscovered=true;
   const auto susano=mapText(w,p);
   require(susano.find("The Susano Chicken")!=std::string::npos,"a discovered Susano appears");

@@ -294,7 +294,7 @@ int main() {
    if(shortName!=nullptr && *shortName!=0) require(lacks(hidden,shortName),("a4 map: undiscovered short name "+std::string(shortName)+" unnamed").c_str());
   }
   p.bosses[static_cast<std::size_t>(BossId::CensusHen)].discovered=true;
-  require(has(mapText(w,p),"The Census Hen (challenge)"),"a4 map: a discovered boss names itself");
+  require(has(mapText(w,p),"The Census Hen (seal challenge)"),"a4 map: a discovered boss names itself");
  }
 
  std::cout<<"venue_name_agreement: "<<checks<<" checks passed\n";

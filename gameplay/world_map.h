@@ -524,13 +524,25 @@ inline std::string mapText(const DistrictWorld& world,const BossProgress& progre
  out+="Seals: "+std::to_string(sealCount(progress))+"/"+std::to_string(kSealCount);
  if(!allSealsCollected(progress)) out+=". Defeat the seal holders to open the final Golden Chicken rematch";
  out+=".\n";
+ // Map depth 2: the legend and controls ride the map itself, so no
+ // marker needs colour or prior knowledge to read. Boss kinds are
+ // named in the boss lines below; the legend states what they mean
+ // for planning (seal progress vs optional vs the final rematch).
+ out+="Legend: > you are here. (destination) mark. [ACTIVE] pick.\n";
+ out+="Bosses: (seal) counts to 14; (optional) no seal; (rematch) final.\n";
+ out+="Left/right: pick visited destination. Map/Dodge: close.\n";
  // The outdoor chain west to east, then the Technocopia interiors:
  // kMapOrder, shared with the schematic so the surfaces cannot drift.
  for(const auto id:kMapOrder) {
   const auto& def=kAreas[static_cast<std::size_t>(id)];
   const bool visited=(world.visited&(1u<<static_cast<unsigned>(id)))!=0;
   const bool current=world.area==id;
-  out+=std::string(current?"> ":"  ") + (visited?def.name:"??? (unvisited)") + "\n";
+  out+=std::string(current?"> ":"  ") + (visited?def.name:"??? (unvisited)");
+  // The plotted destination is marked in the list itself, not only in
+  // the route line below. An unvisited destination is never marked:
+  // the mark would leak which ??? row it is.
+  if(visited && destination==id) out+=current?" (destination: you are here)":" (destination)";
+  out+="\n";
   if(!visited) continue;
   for(int b=0;b<kBossCount;b++) {
    const auto bid=static_cast<BossId>(b);
@@ -538,7 +550,11 @@ inline std::string mapText(const DistrictWorld& world,const BossProgress& progre
    const auto& rec=progress.bosses[static_cast<std::size_t>(b)];
    if(!rec.discovered) continue; // an undiscovered boss is hidden entirely; the map never leaks that one is there
    const auto& bdef=bossDef(bid);
-   out+=std::string("    ") + bdef->displayName + (rec.defeated?" (beaten)":" (challenge)") + "\n";
+   // Kind plus state, from the registry tier: a seal holder, an
+   // optional pig, and the Golden rematch plan differently, so the
+   // line says which it is instead of a bare challenge/beaten.
+   const char* kind=bdef->seal[0]!=0?"seal":(bid==BossId::GoldenChicken?"rematch":"optional");
+   out+=std::string("    ") + bdef->displayName + " (" + kind + (rec.defeated?" beaten)":" challenge)") + "\n";
   }
   if(questMarkers!=nullptr) for(const auto& m:*questMarkers) if(m.area==id) out+=std::string("    ")+m.line+"\n";
   if(id==AreaId::NorwichStreet) out+="    Filming location: Dead City (2024).\n";
