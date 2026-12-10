@@ -496,7 +496,15 @@ struct Session {
  }
  RegularServeResult serveDailyCounterRegular(unsigned presence,int brothIdx,int tareIdx,int overall) {
   auto res=evaluateDailyRegularServe(clock.day,brothIdx,tareIdx,overall);
-  if(res.satisfied && customer.lastRegularDay!=clock.day) {
+  if((presence&4095u)==0u) { res.xpAwarded=0; res.ticketsAwarded=0; return res; }
+  if(res.satisfied && customer.lastRegularDay==clock.day) {
+   // Paid once per day: a second satisfying bowl claims no reward and
+   // says so, instead of reporting awards that were never granted.
+   res.xpAwarded=0; res.ticketsAwarded=0;
+   res.line=std::string(dailyCounterRegular(clock.day).name)+" already had today's bowl. Come back tomorrow for the next regular.";
+   return res;
+  }
+  if(res.satisfied) {
    customer.lastRegularDay=clock.day;
    customer.regularsServed=std::min(100000,customer.regularsServed+1);
    awardXp(presence,res.xpAwarded,false);
@@ -508,6 +516,7 @@ struct Session {
   return res;
  }
  bool claimDaily508BountyIfMatched(BossId wonId,unsigned presence) {
+  if((presence&4095u)==0u) return false;
   const auto spec=computeDailySpecial(clock.day,bossProgress);
   if(spec.bountyBoss==BossId::Count || spec.bountyBoss!=wonId || kaedama.lastBountyClaimedDay==clock.day) return false;
   kaedama.lastBountyClaimedDay=clock.day;
@@ -2470,7 +2479,7 @@ struct Session {
     head+=playerLabel(i)+": Press Confirm to read "+std::string(kWave3Plaques[static_cast<std::size_t>(p3)].title)+".";
    } else if(const int wb=wooBoxes.nearestWooBox(world.area,world.walkers[i].x,world.walkers[i].z); wb>=0) {
     if(!head.empty()) head+="\n";
-    head+=playerLabel(i)+": Press Confirm to inspect WooBox \""+std::string(kWooBoxes[static_cast<std::size_t>(wb)].title)+"\".";
+    head+=playerLabel(i)+": Press Confirm to inspect WooBox \""+std::string(kWooBoxes[static_cast<std::size_t>(wb)].title)+"\" ("+(wooBoxes.foundMask&(1u<<static_cast<unsigned>(wb))?"already found, ":"")+std::to_string(wooBoxes.foundCount())+"/10).";
    } else if(const int w2=wave2Residents.nearest(world.area,world.walkers[i].x,world.walkers[i].z); w2>=0) {
     if(!head.empty()) head+="\n";
     head+=playerLabel(i)+": Press Confirm to talk to "+std::string(kWave2Residents[static_cast<std::size_t>(w2)].name)+".";
