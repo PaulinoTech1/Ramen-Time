@@ -19,6 +19,21 @@ public final class MenuControlsChecks {
   for(int panel=0;panel<=5;panel++) {
    if(MenuControls.counterTitle(panel,false).equals(MenuControls.counterTitle(panel,true))) throw new AssertionError("pause refresh must not be suppressed as identical counter text"); ++checks;
   }
+  // Touch pause bar (touch audit 2026-12-09): pause panels other than the
+  // journal had no touch Up/Select/Down/Back, so Settings and QA Lab rows
+  // were unreachable by touch. The bar shows for a touch slot (including a
+  // disconnected P1 in a hybrid party) except on the journal, which has
+  // its own bar.
+  for(int panel=0;panel<=5;panel++) {
+   if(MenuControls.touchPauseBarShown(true,true,panel)!=(panel!=2)) throw new AssertionError("touch pause bar panel "+panel); ++checks;
+   if(MenuControls.touchPauseBarShown(false,true,panel)) throw new AssertionError("touch pause bar unpaused"); ++checks;
+   if(MenuControls.touchPauseBarShown(true,false,panel)) throw new AssertionError("touch pause bar without a touch slot"); ++checks;
+  }
+  // Antidote two-tap arm: one tap in the scrolling bar must not spend an
+  // antidote; the controller path is a deliberate Guard+Confirm combo.
+  if(MenuControls.antidoteTapArms(0,1000)!=true) throw new AssertionError("first antidote tap arms"); ++checks;
+  if(MenuControls.antidoteTapArms(1000,3999)!=false) throw new AssertionError("second antidote tap inside the window uses"); ++checks;
+  if(MenuControls.antidoteTapArms(1000,4001)!=true) throw new AssertionError("stale antidote arm re-arms instead of using"); ++checks;
   // Touch depth pass 2: hybrid fallback is P1's slot, not "no pad anywhere".
   // Touch-only (nobody assigned) keeps touch; a disconnected reserved P1 in a
   // controller party keeps touch; an empty P1 beside assigned pads does not

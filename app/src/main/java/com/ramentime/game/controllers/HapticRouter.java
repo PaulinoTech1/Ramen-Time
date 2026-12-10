@@ -16,6 +16,8 @@ public final class HapticRouter {
  public static final int CLUCK_SOUND_BIT=65536;
  /** Living Arena prop bits (gameplay/arena_props.h kEventProp*). */
  public static final int PROP_MOVE_BIT=1<<17, PROP_SLAM_BIT=1<<18, PROP_PIN_BIT=1<<19, PROP_ROLL_BIT=1<<20, PROP_BLAZE_BIT=1<<21, PROP_LAUNCH_BIT=1<<22, PROP_LANDING_BIT=1<<23;
+ /** Bit 1<<24: guard halved a direct hit (gameplay/arena_props.h kEventGuardBlock). */
+ public static final int GUARD_BLOCK_BIT=1<<24;
  /** Resolve raw arena event bits to the one haptic event for this
   * player this frame, or null when nothing haptic remains (zero
   * bits, or the sound-only cluck alone). Priority, highest first:
@@ -41,6 +43,10 @@ public final class HapticRouter {
   if((events&4096)!=0) return Feedback.Event.PoisonPeck;
   if((events&512)!=0) return Feedback.Event.PhoenixScream;
   if((events&64)!=0) return Feedback.Event.Cluck;
+  // A guarded hit sets the damage bit too; the block must win over
+  // plain damage or it could never be felt, but cluck/poison/thrown
+  // above still outrank it.
+  if((events&GUARD_BLOCK_BIT)!=0) return Feedback.Event.GuardBlock;
   if((events&32)!=0) return Feedback.Event.PlayerDamage;
   if((events&PROP_MOVE_BIT)!=0) return Feedback.Event.PropMove;
   if((events&4)!=0) return Feedback.Event.EggImpact;
@@ -54,6 +60,13 @@ public final class HapticRouter {
   // change what a pickup feels like. The resolution is identical
   // to before: the default still covers teleport-hit,
   // phase-change, cured, and unknown bits with the same event.
+  // Haptics depth 2: phase-change, cured, and teleport-hit keep
+  // the lowest tier but resolve to their own events; they used to
+  // fall through to the pickup shape, so a boss phase change felt
+  // like picking up an egg.
+  if((events&2048)!=0) return Feedback.Event.PhaseChange;
+  if((events&16384)!=0) return Feedback.Event.Cured;
+  if((events&1024)!=0) return Feedback.Event.TeleportHit;
   if((events&1)!=0) return Feedback.Event.EggPickup;
   return Feedback.Event.EggPickup;
  }
@@ -65,6 +78,33 @@ public final class HapticRouter {
  public static boolean maskedImpact(int rawEvents) {
   if((rawEvents&4)==0) return false;
   return resolve(rawEvents)!=Feedback.Event.EggImpact;
+ }
+ /** Same-event repeat suppression (haptics audit 2026-12-09): the
+  * event loop posts per frame and AndroidFeedback cancels/restarts
+  * on every play, so a bit repeating inside this window (stacked
+  * masked-impact replays, multi-hit frames at 12 players) would
+  * stutter instead of reading as one event. A different event always
+  * plays at once; the edge-fired victory/defeat events are never
+  * suppressed. GroundSlam keeps its own longer guard in
+  * AndroidFeedback. */
+ public static final long REPEAT_SUPPRESS_MS=90;
+ public static boolean shouldPlay(Feedback.Event last,long lastMs,Feedback.Event event,long nowMs) {
+  if(last==null || event!=last) return true;
+  if(event==Feedback.Event.BossDefeated || event==Feedback.Event.PartyDefeated) return true;
+  long dt=nowMs-lastMs;
+  return dt<0 || dt>=REPEAT_SUPPRESS_MS;
+ }
+ /** True when an event is urgent enough to break the GroundSlam
+  * suppression window in AndroidFeedback: taking damage, being
+  * thrown, coming back up, or the boss falling must never be
+  * swallowed by a slam still playing. Routine events wait. */
+ public static boolean breaksSlam(Feedback.Event event) {
+  if(event==null) return false;
+  switch(event) {
+   case GroundSlam: case PlayerDamage: case PlayerThrown:
+   case Revived: case BossDefeated: return true;
+   default: return false;
+  }
  }
  /** BossDefeated participant test: bit p of the presence mask.
   * Out-of-range players are never participants; bit 12 and above
