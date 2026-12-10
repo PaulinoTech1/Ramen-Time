@@ -84,6 +84,29 @@ final class PauseMenu {
  static final int SETTINGS_CAST=6,SETTINGS_READING_VOICE=7,SETTINGS_VOICE_STYLE=8;
  static final int SETTINGS_CHARACTER_VOICES=9,SETTINGS_TELEMETRY=10;
  static final int SETTINGS_QA_LAB=11,SETTINGS_FIELD_MANUAL=12,SETTINGS_LONGER_PROMPTS=13;
+ // Settings left/right adjust (menus depth 4): D-pad left/right
+ // were consumed silently in the pause branch, and cycle rows
+ // (UI Scale, Render Quality, Voice style) stepped forward only,
+ // so backing up one value meant cycling the whole ring. Cycle
+ // rows step both ways, toggle rows flip either way, action rows
+ // (QA Lab, Field Manual) launch on Confirm only so a stray
+ // left/right never leaves Settings, and the informational Cast
+ // row never acts.
+ static final int SETTINGS_NONE=0,SETTINGS_CYCLE=1,SETTINGS_TOGGLE=2,SETTINGS_ACTION=3;
+ static int settingsAdjustKind(int row) {
+  switch(row) {
+   case SETTINGS_UI_SCALE: case SETTINGS_RENDER_QUALITY: case SETTINGS_VOICE_STYLE: return SETTINGS_CYCLE;
+   case SETTINGS_REDUCED_MOTION: case SETTINGS_HOLD_TO_MASH: case SETTINGS_AUTO_CROSS:
+   case SETTINGS_HIGH_CONTRAST: case SETTINGS_READING_VOICE: case SETTINGS_CHARACTER_VOICES:
+   case SETTINGS_TELEMETRY: case SETTINGS_LONGER_PROMPTS: return SETTINGS_TOGGLE;
+   case SETTINGS_QA_LAB: case SETTINGS_FIELD_MANUAL: return SETTINGS_ACTION;
+   default: return SETTINGS_NONE;
+  }
+ }
+ static int cycleValue(int value,int direction,int count) {
+  if(count<=0) return 0;
+  return Math.floorMod(value+(direction<0?-1:direction>0?1:0),count);
+ }
  static int settingsMove(int row,int direction) {
   if(direction==0) return row<0||row>=SETTINGS_ROWS?0:row;
   int next=row<0||row>=SETTINGS_ROWS?0:row;
