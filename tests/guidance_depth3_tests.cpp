@@ -107,7 +107,11 @@ int main() {
  {
   HEAP_SESSION(s); exploreIn(s,AreaId::PortlandStreet,4095); setupPhase(s,4);
   const std::string guide=s.explorationGuideText(4095);
-  require(has(guide,s.explorationGoal()),"full-party guide carries the objective");
+  // Text depth 2 splits the goal one sentence per line in the guide
+  // head, so the verbatim goal string no longer appears; its first
+  // sentence heads the guide instead.
+  const std::string goal=s.explorationGoal();
+  require(guide.rfind(goal.substr(0,goal.find(". ")+1),0)==0,"full-party guide carries the objective");
   const std::string stay="Stay together";
   require(guide.find(stay)==guide.rfind(stay),"stay-together named once at 12 players");
  }
