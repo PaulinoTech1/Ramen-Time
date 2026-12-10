@@ -181,6 +181,12 @@ struct Restaurant {
  // One 60 Hz tick while the counter is open. Each present+connected player has their own cursor.
  CounterAction step(const std::array<Input,12>& in,unsigned presence) {
   if(!counterOpen) return CounterAction::None;
+  // Co-op depth 4: the Kaedama arm ends when the arming player
+  // leaves the party (the label already promises move or leave
+  // cancels). Party confirm while the armer stays is by design; a
+  // departed armer left a live arm a remaining player's single
+  // press confirmed into a cycle reset. Corrupt armer disarms too.
+  if(kaedamaArmed && (kaedamaArmedBy<0 || kaedamaArmedBy>=12 || (presence&(1u<<static_cast<unsigned>(kaedamaArmedBy)))==0u)) disarmKaedama();
   if(openTicks<100000) ++openTicks;
   CounterAction result=CounterAction::None;
   for(unsigned i=0;i<12;i++) {
@@ -198,6 +204,9 @@ struct Restaurant {
    const float z=active?Arena::safe(in[i].z):0.f;
    const int direction=z< -.5f?-1:z>.5f?1:0;
    auto& d=diners[i];
+   // Interiors depth 5: a corrupt cursor normalizes into range;
+   // the old wrap kept a negative cursor negative forever.
+   d.cursor=((d.cursor%actionCount())+actionCount())%actionCount();
    if(direction!=0 && !navHeld[i]) { d.cursor=(d.cursor+direction+actionCount())%actionCount(); if(static_cast<int>(i)==kaedamaArmedBy) disarmKaedama(); }
    navHeld[i]=std::abs(z)>.3f;
    if(tabNavEnabled) {
