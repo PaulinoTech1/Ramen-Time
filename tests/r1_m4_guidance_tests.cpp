@@ -49,12 +49,15 @@ static std::string expectedRemote(const Session& s,BossId seal,bool discovered,i
  line+=district;
  if(!dedup) { line+=", "; line+=areaShortPhrase(area); }
  line+=".";
- line+=" Seals "+std::to_string(seals)+"/"+std::to_string(kSealCount)+". ";
+ // Midgame pacing: halfway milestone clause after the count.
+ line+=" Seals "+std::to_string(seals)+"/"+std::to_string(kSealCount)+"."+sealMilestoneClause(seals)+" ";
  // Guidance hardening (2026-12-09): directionClause names the
  // Technocopia exit step; Travel remains the routeless fallback.
  const auto dir=s.directionClause(area);
  if(dir.empty()) { line+="Travel to "+district; if(!dedup) { line+=", "; line+=areaShortPhrase(area); } line+="."; }
  else line+=dir;
+ // Midgame pacing: legs of three or more districts name length, stops, and visited districts.
+ line+=longRouteClause(objectiveRoute(s.world.area,area,s.bossProgress).path,s.world.visited);
  return line;
 }
 static std::string expectedInArea(BossId seal,bool discovered,int seals) {
@@ -63,7 +66,7 @@ static std::string expectedInArea(BossId seal,bool discovered,int seals) {
  const std::string district=bdef?bdef->district:"Worcester";
  const std::string name=discovered&&bdef!=nullptr?bdef->displayName:"A seal holder";
  const char* venue=bossVenue(seal);
- const std::string sealsText="Seals "+std::to_string(seals)+"/"+std::to_string(kSealCount)+". ";
+ const std::string sealsText="Seals "+std::to_string(seals)+"/"+std::to_string(kSealCount)+"."+sealMilestoneClause(seals)+" ";
  if(venue==nullptr) return std::string("Next: ")+name+(discovered?" holds a seal in ":" waits in ")+district+". "+sealsText+"It is here in "+district+". Step inside its ramen shop and press Confirm (X) twice to order.";
  if(discovered) { const auto& shop=bossShopSpec(seal); return std::string("Next: ")+name+" holds a seal at the "+venue+", here "+areaShortPhrase(area)+". "+sealsText+"Walk to the "+venue+", step inside "+shop.shopName+", and press Confirm (X) twice to order the "+shop.signatureBowl+"."; }
  return std::string("Next: ")+name+" waits at the "+venue+", here "+areaShortPhrase(area)+". "+sealsText+"Walk to the "+venue+", step inside its ramen shop, and press Confirm (X) twice to order.";
@@ -112,7 +115,7 @@ int main() {
  { auto h=std::make_unique<Session>(); h->progress.openingVictory=true; h->progress.victories=1; h->world.area=AreaId::TechnocopiaResearch;
    require(h->firstGateDirection(AreaId::Canal).empty(),"m4: no first gate from the research floor");
    require(h->explorationGoal()==expectedRemote(*h,seals[0],false,0),"m4: exit-step line for the first seal from Technocopia");
-   require(h->explorationGoal()=="Next: A seal holder waits in Canal District. Seals 0/14. Exit to Portland Street, then take the east gate.","m4: exit-step literal, dedup district"); }
+   require(h->explorationGoal()=="Next: A seal holder waits in Canal District. Seals 0/14. Exit to Portland Street, then take the east gate. Six districts away. The Market counter is on the way: rest, eat, and spend tickets there before the next seal.","m4: exit-step literal, dedup district (plus the midgame pacing long-route clause)"); }
  { auto h=std::make_unique<Session>(); h->progress.openingVictory=true; h->progress.victories=1; defeatRecord(*h,seals[0]); h->world.area=AreaId::TechnocopiaLobby;
    require(h->explorationGoal()==expectedRemote(*h,seals[1],false,1),"m4: exit-step line for the second seal from the lobby");
    require(h->explorationGoal()=="Next: A seal holder waits at Downtown Worcester, on Portland Street. Seals 1/14. Exit to Portland Street.","m4: exit-step literal, district plus phrase"); }
