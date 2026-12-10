@@ -97,6 +97,34 @@ inline std::string districtShopPrompt(const DistrictRamenShop& shop) {
  if(shopIdx>=0 && shopIdx<kDistrictShopCount) out+=std::string(", ")+shopBuffLabel(shopBuffFor(shopIdx));
  return out+".";
 }
+// Interiors depth 3: a chef line must not claim a time or weather that
+// is not true. Dev's quiet night, Hannah's sunlight, Mei's park breeze,
+// and Lin's fresh-off-the-lake rowing each hold only in their condition;
+// outside it the same chef says the honest version. Every other line is
+// condition-neutral and rides unchanged.
+inline std::string districtShopChefLine(int shopIdx,int hour,bool raining) {
+ if(shopIdx<0 || shopIdx>=kDistrictShopCount) return "";
+ const bool night=hour>=22 || hour<6;
+ switch(shopIdx) {
+  case 3: // Chef Hannah, Burnside Heritage Broth House
+   if(raining) return "Chef Hannah: Rain on the glass garden roof, and a crystal-clear Shio bowl inside. Pure Worcester Common comfort.";
+   if(night) return "Chef Hannah: Lamplight through the glass garden and a crystal-clear Shio bowl. Pure Worcester Common comfort.";
+   break;
+  case 6: // Chef Dev, Dead City Midnight Broth Stand
+   if(!night) return "Chef Dev: Daylight on Norwich Street, same answer. Nothing warms you up like toasted sesame and chili oil tantanmen!";
+   break;
+  case 7: // Chef Lin, Regatta Point Brine Shack
+   if(raining) return "Chef Lin: Rain over Lake Quinsigamond, hot broth under the shack roof. Sea-salt and crisp scallions for the whole crew.";
+   if(night) return "Chef Lin: The lake is dark and quiet. Sea-salt broth and crisp scallions for the whole crew.";
+   break;
+  case 9: // Chef Mei, Highland Footbridge Ramen Kiosk
+   if(raining) return "Chef Mei: Shelter by the red footbridge a minute. Bright yuzu-shio ramen tastes best out of the rain.";
+   if(night) return "Chef Mei: Quiet by the red footbridge tonight. Bright yuzu-shio ramen, best eaten warm.";
+   break;
+  default: break;
+ }
+ return kDistrictRamenShops[static_cast<std::size_t>(shopIdx)].chefLine;
+}
 // AAA Slice 3.2: Signature transient district buffs & Worcester Ramen Passport
 enum class ShopBuffKind : int { None=0, DodgeSnap=1, ChargedThrow=2, ReviveSpeed=3, BonusXp=4, GuardShield=5 };
 inline constexpr int kShopBuffDurationTicks = 18000; // 5 minutes at 60 Hz

@@ -218,10 +218,16 @@ inline std::string resultText(const Diner& d) {
   default: return "";
  }
 }
-inline std::string cookGreeting(const Restaurant& r,unsigned presence,bool openingVictory=false) {
+inline std::string cookGreeting(const Restaurant& r,unsigned presence,bool openingVictory=false,int seals=0,bool complete=false) {
  bool starving=false,allFull=true,any=false;
  for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) { any=true; const auto t=tierOf(r.diners[i].fullness); starving=starving||t==HungerTier::Starving; allFull=allFull&&t==HungerTier::Full; }
  if(any && starving) return "COUNTER COOK: You look starving. Nobody fights a chicken on an empty stomach in Woostah. Eat something.";
+ // Interiors depth 3: the room remembers the campaign. After Susano
+ // the cook stops retelling the opening fight and names the settled
+ // city; at seven seals the halfway mark is noticed. Hunger above
+ // still dominates both.
+ if(any && complete) return allFull?"COUNTER COOK: Nobody's hungry? Good. The city is settled and the counter is quiet. You earned both.":"COUNTER COOK: Back again! The city is settled, the regulars eat in peace, and the 508 special is still on. Sit down.";
+ if(any && seals>=7) return "COUNTER COOK: Seven seals. Halfway there, and the regulars have started keeping count. Eat well; the second half is hungrier. The 508 special is on today.";
  // Feel Alive D3: after the opening victory the cook remembers. The
  // starving branch is unchanged (hunger dominates); the other two
  // branches stop telling a victorious party to go fight a chicken
@@ -231,8 +237,8 @@ inline std::string cookGreeting(const Restaurant& r,unsigned presence,bool openi
  if(any && openingVictory) return "COUNTER COOK: Back again! The regulars are still talking about that fight. Look at the menu board and tell me what you want. The 508 special is on today.";
  return "COUNTER COOK: Back again! Look at the menu board and tell me what you want. The 508 special is on today.";
 }
-inline std::string restaurantText(const Restaurant& r,unsigned presence,bool openingVictory=false) {
- std::string text=std::string(kCounterName)+" - prices in noodle tickets | Woostah, MA 01610 | 508-555-RAMN\n"+cookGreeting(r,presence,openingVictory)+"\nMENU:";
+inline std::string restaurantText(const Restaurant& r,unsigned presence,bool openingVictory=false,int seals=0,bool complete=false) {
+ std::string text=std::string(kCounterName)+" - prices in noodle tickets | Woostah, MA 01610 | 508-555-RAMN\n"+cookGreeting(r,presence,openingVictory,seals,complete)+"\nMENU:";
  for(const auto& f:kMenu) text+=std::string(" ")+f.name+" "+std::to_string(f.cost)+"t +"+std::to_string(f.fullness)+" |";
  for(unsigned i=0;i<12;i++) {
   if((presence&(1u<<i))==0) continue; const auto& d=r.diners[i];

@@ -5775,7 +5775,7 @@ struct Session {
    // frame like the other modals. The menu text rides ambientText so it
    // stays visible while the menu is open; leaving clears it.
    const auto outcome=missInterior.stepOrder(in,presence,meal);
-   if(missInterior.ordering) { ambientText=missInterior.orderText(meal,presence); ambientTextTicks=240; }
+   if(missInterior.ordering) { ambientText=missInterior.orderText(meal,presence,clock.hour(),weather.raining(),sealCount(bossProgress),bossProgress.susanoDefeated); ambientTextTicks=240; }
    else { ambientText.clear(); ambientTextTicks=0; world.requireRelease(); meal.requireRelease(); }
    (void)outcome;
    return;
@@ -6291,7 +6291,7 @@ struct Session {
     if(world.area==AreaId::PortlandStreet && world.nearTechnocopiaEntrance(i)) {
      if(world.enterTechnocopiaLobby(presence)) {
       progress.changed(); // district changed: autosave trigger, as at a street gate
-      ambientText="You step into the Technocopia lobby. Reception, a directory, and the elevator to floor 6.";
+      ambientText=technocopiaLobbyLine(clock.hour(),bossProgress.susanoDefeated);
       ambientTextTicks=240;
       world.requireRelease(); return;
      }
@@ -6307,7 +6307,7 @@ struct Session {
     if(world.inTechnocopia() && world.nearTechnocopiaElevator(i)) {
      if(world.takeElevator(presence)) {
       progress.changed(); // district changed: autosave trigger, as at a street gate
-      ambientText=world.area==AreaId::TechnocopiaResearch?"The elevator rises to floor 6. Benches, instruments, and the smell of hot broth.":"The elevator returns to the lobby.";
+      ambientText=world.area==AreaId::TechnocopiaResearch?technocopiaFloor6Line(clock.hour(),bossProgress.susanoDefeated):"The elevator returns to the lobby.";
       ambientTextTicks=240;
       world.requireRelease(); return;
      }
@@ -6499,7 +6499,7 @@ struct Session {
     if(world.area==AreaId::SouthbridgeStreet && missRamen.nearDiner(world.walkers,i) && (!world.nearGate(i) || !stayInAreaReason().empty())) {
      if(missRamen.sequenceComplete && missInterior.sequenceComplete) {
       missInterior.beginOrder(static_cast<int>(i));
-      ambientText=missInterior.orderText(meal,presence); ambientTextTicks=240;
+      ambientText=missInterior.orderText(meal,presence,clock.hour(),weather.raining(),sealCount(bossProgress),bossProgress.susanoDefeated); ambientTextTicks=240;
      } else if(missRamen.sequenceComplete) {
       const bool wasComplete=missInterior.sequenceComplete;
       missInterior.interact(static_cast<int>(i),world.visits[7],presence);
@@ -6777,7 +6777,7 @@ struct Session {
        }
       }
       coopEmotes.trigger(static_cast<int>(i),CoopEmoteKind::RamenTime);
-      ambientText=chefMilestoneGreeting(shop->chefLine,quests.hasAchievement(kAchievementFifthBowl),kaedama.tier,wooBoxes.allFound(),weather.raining())+" (+"+std::to_string(shop->healAmount)+" HP party"+(shopXpGranted>0?" | +"+std::to_string(shopXpGranted)+" XP each":"")+" | "+std::string(shopBuffLabel(activeShopBuff))+" | "+formatRamenPassport(districtShopsTastedMask)+")";
+      ambientText=chefMilestoneGreeting(districtShopChefLine(shopIdx,clock.hour(),weather.raining()).c_str(),quests.hasAchievement(kAchievementFifthBowl),kaedama.tier,wooBoxes.allFound(),weather.raining())+" (+"+std::to_string(shop->healAmount)+" HP party"+(shopXpGranted>0?" | +"+std::to_string(shopXpGranted)+" XP each":"")+" | "+std::string(shopBuffLabel(activeShopBuff))+" | "+formatRamenPassport(districtShopsTastedMask)+")";
       if(!unlockNote.empty()) ambientText+="\n"+unlockNote;
       ambientTextTicks=240;
       world.requireRelease(); return;

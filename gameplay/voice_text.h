@@ -404,7 +404,7 @@ inline std::string voiceCatText(const Session& s,unsigned presence) {
 inline std::string voiceRestaurantText(const Session& s,unsigned presence) {
  presence&=4095u;
  std::string out=std::string(kCounterName)+" - prices in noodle tickets";
- out+="\n"+cookGreeting(s.meal,presence,s.progress.openingVictory);
+ out+="\n"+cookGreeting(s.meal,presence,s.progress.openingVictory,sealCount(s.bossProgress),s.bossProgress.susanoDefeated);
  std::string menu="MENU:";
  for(const auto& f:kMenu) menu+=std::string(" ")+f.name+" "+std::to_string(f.cost)+"t +"+std::to_string(f.fullness)+" |";
  out+="\n"+menu;
@@ -559,7 +559,7 @@ inline std::string voiceCounterDialogue(const Session& s,unsigned presence) {
  if(s.festival.open()) return "";
  const std::string modal=storyModalText(s.quests,s.story.visits,StoryTrigger::Counter,&s.storyQuests.debate,&s.storyQuests.restaurant,&s.storyQuests.competition,&s.storyQuests.lateNight,s.clock.minuteOfDay,s.storyQuests.selection);
  if(!modal.empty()) return "";
- return cookGreeting(s.meal,presence,s.progress.openingVictory); // the cook talking; the menu board stays silent
+ return cookGreeting(s.meal,presence,s.progress.openingVictory,sealCount(s.bossProgress),s.bossProgress.susanoDefeated); // the cook talking; the menu board stays silent
 }
 inline std::string voicePracticeRoosterText(const Session& s,unsigned presence) {
  const auto& tb=s.tutorialBoss;
