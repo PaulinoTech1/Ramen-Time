@@ -108,10 +108,10 @@ int main() {
  { Bundle b; b.log.stages[0]=1; // quest 0 discovered, non-branch: the determined reward shows pending (C8)
    const QuestDerivationInputs in=b.inputs();
    require(questRewardDisplay(*questRecord(0),questStageView(0,in),b.ctx())=="Reward: Solo Bowl achievement (pending)","H-F1: a discovered non-branch quest shows its determined reward pending"); }
- { Bundle b; b.log.stages[2]=3; b.log.endings[2]=1; b.log.choices[2]=1; // suppression unchanged: quests 2/3 show no reward in any state
-   require(lacks(b.journal(),"Quiet Kindness"),"H-F1: quest 2 still shows no reward line (suppression unchanged)");
+ { Bundle b; b.log.stages[2]=3; b.log.endings[2]=1; b.log.choices[2]=1; // journal depth 3: production mirrors grant quests 2/3 achievements, so reward lines show
+   require(has(b.journal(),"Reward: Quiet Kindness achievement (pending)"),"H-F1: quest 2 shows its determined reward");
    Bundle c; c.log.stages[3]=3; c.log.endings[3]=1; c.log.choices[3]=1;
-   require(lacks(c.journal(),"Warmth for Two"),"H-F1: quest 3 still shows no reward line (suppression unchanged)"); }
+   require(has(c.journal(),"Reward: Warmth for Two achievement (pending)"),"H-F1: quest 3 shows its determined reward"); }
  // --- D7-4: guide gate lines name "???" for unvisited destinations,
  // the direction is always named. ---
  { const auto g=guide(AreaId::Market,areaBit(AreaId::Market));

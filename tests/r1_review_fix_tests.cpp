@@ -299,8 +299,9 @@ static void c8SuppressionTests() {
  require(questRecord(2)->reward.achievement==6,"C8: quest 2 still records the Quiet Kindness achievement");
  require(questRecord(3)->reward.achievement==1,"C8: quest 3 still records the Warmth for Two achievement");
  require(questRecord(1)->reward.soy==-1 && questRecord(1)->reward.achievement==-1 && questRecord(1)->reward.bowl==-1 && questRecord(1)->reward.technique==-1 && questRecord(1)->reward.ingredient==-1 && questRecord(1)->reward.seal==-1,"C8: quest 1 records no reward, so there is nothing to suppress");
- // Quests 2 and 3 show no reward line in any lifecycle state, while
- // the display-reward data still names the record reward.
+ // Journal depth 3: quests 2 and 3 show their determined reward in
+ // every known lifecycle state (production mirrors grant both
+ // achievements); the display-reward data names the record reward.
  for(int q:{2,3}) {
   const char* hidden=q==2?"Quiet Kindness":"Warmth for Two";
   for(int lifecycle=1;lifecycle<=3;lifecycle++) {
@@ -309,9 +310,9 @@ static void c8SuppressionTests() {
    if(lifecycle==3) b.log.endings[static_cast<std::size_t>(q)]=1;
    const QuestDerivationInputs in=b.inputs();
    const QuestStageView view=questStageView(q,in);
-   require(questRewardDisplay(*questRecord(q),view,b.ctx()).empty(),"C8: no reward line for a quest whose reward has no grant path");
-   require(questDisplayReward(*questRecord(q),view,b.log).achievement==questRecord(q)->reward.achievement,"C8: suppression is display only, the record reward is untouched");
-   require(lacks(b.journal(),hidden),"C8: the journal never promises the ungrantable achievement");
+   require(has(questRewardDisplay(*questRecord(q),view,b.ctx()),hidden),"C8: reward line names the grantable achievement");
+   require(questDisplayReward(*questRecord(q),view,b.log).achievement==questRecord(q)->reward.achievement,"C8: the record reward is untouched");
+   require(has(b.journal(),hidden),"C8: the journal names the determined reward");
   }
  }
  // Quest 1 shows no reward line either (empty record reward), and
@@ -332,8 +333,8 @@ static void c8SuppressionTests() {
  { Bundle b; for(int q=0;q<4;q++) b.log.stages[static_cast<std::size_t>(q)]=2;
    const std::string text=b.journal();
    require(has(text,"Solo Bowl achievement"),"C8: the combined hand-built journal keeps the granted reward");
-   require(lacks(text,"Quiet Kindness"),"C8: the combined hand-built journal never promises Quiet Kindness");
-   require(lacks(text,"Warmth for Two"),"C8: the combined hand-built journal never promises Warmth for Two"); }
+   require(has(text,"Quiet Kindness achievement"),"C8: the combined hand-built journal names Quiet Kindness");
+   require(has(text,"Warmth for Two achievement"),"C8: the combined hand-built journal names Warmth for Two"); }
 }
 int main() {
  c1UnionTests();

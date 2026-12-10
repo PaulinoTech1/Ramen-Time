@@ -123,7 +123,8 @@ final class CuePlayer {
  void playEmptyThrow() { offer(CueMixer.Kind.EMPTY_THROW,0,0); }
  /** Menacing boss cluck: three low descending chirps with gaps, throttled
   * so overlapping triggers never stack. Procedural like every other cue;
-  * no mute (cues have no mute control; the music mute covers music only).
+  * cues have no mute control of their own (the MUSIC+VOICE mute covers
+  * music and the reading voice, stated on the button and in Settings).
   * This is the boss's idle-window SOUND, distinct from the Cluck attack,
   * the Cluck-attack damage haptic, and Feedback.Event.Cluck. */
  void playCluck() { offer(CueMixer.Kind.CLUCK,0,0); }
@@ -177,9 +178,8 @@ final class CuePlayer {
   if(closed) return;
   synchronized(lock) {
    if(closed) return;
-   if(!gate.tryAcquire(kind,SystemClock.uptimeMillis())) return;
-   CueMixer.Offer result=queue.offer(kind,hz,ms);
-   if(result==CueMixer.Offer.DROPPED || result==CueMixer.Offer.COALESCED) return;
+   CueMixer.Offer result=CueMixer.offerGated(gate,queue,kind,hz,ms,SystemClock.uptimeMillis());
+   if(result==CueMixer.Offer.THROTTLED || result==CueMixer.Offer.DROPPED || result==CueMixer.Offer.COALESCED) return;
   }
   audio.post(pump);
  }

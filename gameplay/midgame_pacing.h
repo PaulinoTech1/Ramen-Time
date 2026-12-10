@@ -15,11 +15,13 @@
 //    longRouteClause names the route length at three or more
 //    districts, the visited districts it passes through, and an
 //    eat/rest stop on the way when one exists (Miss Ramen on
-//    Southbridge Street, the Market counter), turning a dead stretch
-//    into a journey with stops. Unvisited intermediate districts
-//    are never named (C2/B11): the length still shows, the names do
-//    not, and no stop is advertised in a district the party has not
-//    reached.
+//    Southbridge Street, the Market counter, the always-open Elm
+//    Park kiosk), turning a dead stretch into a journey with
+//    stops. A two-hop leg names only the stop (midgame depth 3:
+//    seal 5 via the Market, seal 7 via Elm Park). Unvisited
+//    intermediate districts are never named (C2/B11): the length
+//    still shows, the names do not, and no stop is advertised in a
+//    district the party has not reached.
 #pragma once
 #include <string>
 #include <vector>
@@ -56,12 +58,33 @@ inline std::string sealMilestoneClause(int seals) {
  appendSealMilestoneClause(out,seals);
  return out;
 }
+// One eat/rest stop sentence for the first visited intermediate
+// district that has one, or "". The destination is never the stop:
+// the clause is about the journey, not the arrival. Elm Park's
+// kiosk is always open (ramen_shops.h), so it is a stop on any leg
+// through the park, like Miss Ramen and the Market counter.
+inline std::string routeStopClause(const std::vector<AreaId>& path,unsigned visited) {
+ for(std::size_t i=1;i+1<path.size();i++) {
+  if((visited&(1u<<static_cast<unsigned>(path[i])))==0) continue;
+  if(path[i]==AreaId::SouthbridgeStreet)
+   return " Miss Ramen on Southbridge Street is on the way: eat and rest there before the next seal.";
+  if(path[i]==AreaId::Market)
+   return " The Market counter is on the way: rest, eat, and spend tickets there before the next seal.";
+  if(path[i]==AreaId::ElmPark)
+   return " The Highland Footbridge Ramen Kiosk in Elm Park is on the way: eat and recover there before the next seal.";
+ }
+ return "";
+}
 // The long-leg clause appended after the first-gate direction, or ""
-// for a leg under three districts. `path` is the guidance route
-// (objectiveRoute), origin first, destination last; `visited` is the
-// visited-area mask. Leading space included.
+// for a leg under two districts. A two-hop leg stays terse about
+// length but still names a stop district it passes through (seal 5
+// via the Market, seal 7 via Elm Park): the stop was invisible
+// until the party stumbled into it. `path` is the guidance route
+// (objectiveRoute), origin first, destination last; `visited` is
+// the visited-area mask. Leading space included.
 inline std::string longRouteClause(const std::vector<AreaId>& path,unsigned visited) {
- if(path.size()<4) return ""; // fewer than three hops
+ if(path.size()<3) return ""; // fewer than two hops
+ if(path.size()==3) return routeStopClause(path,visited);
  const int hops=static_cast<int>(path.size())-1;
  std::string out=" "+pacingNumberWordCapital(hops)+" districts away";
  bool allVisited=true;
@@ -75,20 +98,7 @@ inline std::string longRouteClause(const std::vector<AreaId>& path,unsigned visi
   }
  }
  out+=".";
- // One eat/rest stop on the way, the first visited intermediate
- // district that has one. The destination is never the stop: the
- // clause is about the journey, not the arrival.
- for(std::size_t i=1;i+1<path.size();i++) {
-  if((visited&(1u<<static_cast<unsigned>(path[i])))==0) continue;
-  if(path[i]==AreaId::SouthbridgeStreet) {
-   out+=" Miss Ramen on Southbridge Street is on the way: eat and rest there before the next seal.";
-   break;
-  }
-  if(path[i]==AreaId::Market) {
-   out+=" The Market counter is on the way: rest, eat, and spend tickets there before the next seal.";
-   break;
-  }
- }
+ out+=routeStopClause(path,visited);
  return out;
 }
 } // namespace ramen

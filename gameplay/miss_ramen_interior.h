@@ -127,7 +127,10 @@ struct MissRamenInterior {
   const int item=action%kMissMenuCount;
   const auto& f=kMissMenu[static_cast<std::size_t>(item)];
   if(action<kMissMenuCount) { std::string label=std::string("Order ")+f.name+" - "+std::to_string(f.cost)+" ticket"+(f.cost==1?"":"s")+", +"+std::to_string(f.fullness)+" fullness ("+f.blurb+")"; if(d.trayCount()+d.missTrayCount()>=kTrayCapacity) label+=" (tray full)"; else if(d.tickets<f.cost) label+=" (need "+std::to_string(f.cost-d.tickets)+" more)"; return label; }
-  return std::string("Eat ")+f.name+" (have "+std::to_string(d.missTray[static_cast<std::size_t>(item)])+")";
+  // Interiors depth 4: any present player confirms on their own
+  // tray, so the shared cursor label claims no count; the per-player
+  // tray lines above carry the counts.
+  return std::string("Eat ")+f.name+" from your tray";
  }
  enum class MissOrderResult { None, Leave };
  // One 60 Hz tick while the ordering menu is open. Mirrors the counter's
