@@ -78,7 +78,7 @@ int main() {
   require(lacks(goal,"Technocopia"),"the Portland arrival banner goal does not advertise Technocopia"); }
   s.world.area=AreaId::SouthbridgeStreet;
   require(has(s.explorationGoal(),"west side") && has(s.explorationGoal(),"examine it, step inside, and finish the tour"),"the Southbridge line still describes the diner");
-  require(has(s.explorationGoal(),"Outside examines left: 5 of 5."),"a fresh diner visit shows five outside examines left");
+  require(has(s.explorationGoal(),"Looks left outside: 5 of 5."),"a fresh diner visit shows five outside examines left");
   s.world.area=AreaId::Canal;
   require(has(s.explorationGoal(),"Press Square (Collect) to return to the Market"),"a Canal detour during the errand names Square as the way home");
  }

@@ -14,10 +14,11 @@ static bool nearGate(AreaId area,const DistrictMark& mark) {
  return false;
 }
 int main() {
- const AreaId outdoors[]={AreaId::Market,AreaId::Canal,AreaId::KelleySquare,AreaId::WorcesterCommon,AreaId::PortlandStreet,AreaId::SouthbridgeStreet,AreaId::NorwichStreet,AreaId::QuinsigamondLake};
- for(int i=0;i<8;i++) for(int j=i+1;j<8;j++) {
+ const AreaId outdoors[]={AreaId::Market,AreaId::Canal,AreaId::KelleySquare,AreaId::WorcesterCommon,AreaId::PortlandStreet,AreaId::SouthbridgeStreet,AreaId::NorwichStreet,AreaId::QuinsigamondLake,AreaId::ShrewsburyStreet,AreaId::ElmPark};
+ for(int i=0;i<10;i++) for(int j=i+1;j<10;j++) {
   const auto a=districtLook(outdoors[i]),b=districtLook(outdoors[j]);
   require(std::fabs(a.groundR-b.groundR)+std::fabs(a.groundG-b.groundG)+std::fabs(a.groundB-b.groundB)>0.04f,"outdoor districts do not share a ground color");
+  require(std::fabs(a.facadeR-b.facadeR)+std::fabs(a.facadeG-b.facadeG)+std::fabs(a.facadeB-b.facadeB)>0.04f,"outdoor districts do not share a facade color");
  }
  // D7: the buried canal trace now lives in the Canal scene as a blue
  // stone inlay (flat, z=-2, x -3.5..3.5, y 0.005..0.015; see
