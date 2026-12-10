@@ -67,23 +67,28 @@ inline DailySpecialInfo computeDailySpecial(int worldDay, const BossProgress& bp
 // brothCookable: cooking offers only owned broths plus the house
 // Chintan lesson, so a special nobody owns yet must not promise
 // "cook it today". Session derives it from the loadouts.
+// brothXp/bountyXp are the effective per-player grants (Bonus XP buff
+// applied by the Session); defaults are the nominal amounts so bare
+// callers state the unbuffed promise.
 inline std::string formatDailyChalkboard(int worldDay, const BossProgress& bp, const KaedamaState& k,
-                                        bool brothCookable = true) {
+                                        bool brothCookable = true,
+                                        int brothXp = kDailyBrothBonusXp,
+                                        int bountyXp = -1) {
  const int day = worldDay > 0 ? worldDay : 1;
  const auto spec = computeDailySpecial(day, bp);
  std::string out = "508-555-RAMN CHALKBOARD (Day " + std::to_string(day) +
                    " | " + std::string(kaedamaHeatTitle(k.tier)) + ")\n";
  out += "Today's Broth Special: " + std::string(spec.brothName) +
         (k.lastDailyBrothDay == day ? " [SERVED]"
-         : brothCookable ? " (cook it today: +" + std::to_string(kDailyBrothBonusXp) + " XP once)"
+         : brothCookable ? " (cook it today: +" + std::to_string(brothXp) + " XP each, once today)"
                          : " (not in your kitchen yet: unlock this broth to serve the special)") + "\n";
  if (spec.bountyBoss != BossId::Count) {
   const auto* def = bossDef(spec.bountyBoss);
   out += "Today's 508 Sparring Bounty: " + std::string(def ? def->displayName : "Boss") +
          " (" + std::string(def ? def->district : "Worcester") + ")" +
          (k.lastBountyClaimedDay == day ? " [CLEARED]"
-          : ": bounty +" + std::to_string(bossVictoryXp(spec.bountyBoss, k.tier, false)) +
-                " XP and 3 Tickets via Guard+Confirm sparring");
+          : ": bounty +" + std::to_string(bountyXp >= 0 ? bountyXp : bossVictoryXp(spec.bountyBoss, k.tier, false)) +
+                " XP each and up to 3 Tickets via Guard+Confirm sparring");
  } else {
   out += (k.tier > 0 || k.completedCycles > 0)
              ? "Today's 508 Sparring Bounty: Defeat a regional chicken this cycle to reopen daily sparring bounties."

@@ -63,7 +63,7 @@ struct FestivalModal {
  void requireRelease() { confirmHeld.fill(true); navHeld.fill(true); dodgeHeld.fill(true); }
  bool open() const { return stage!=FestivalStage::Closed; }
  void begin(FestivalStage s) { stage=s; selection=0; chickenChoice=-1; openCooking=false; requireRelease(); }
- void close() { stage=FestivalStage::Closed; openCooking=false; requireRelease(); }
+ void close() { stage=FestivalStage::Closed; openCooking=false; hasPending=false; requireRelease(); } // leave means leave: a pending result must not reopen behind the player
  FestivalOutcome step(const std::array<Input,12>& in,unsigned presence) {
   bool confirm=false; int nav=0; bool dodge=false;
   for(unsigned i=0;i<12;i++) {
@@ -87,6 +87,7 @@ struct FestivalModal {
   const int count=stage==FestivalStage::Hub?4:stage==FestivalStage::Chicken && chickenChoice<0?3:2;
   if(nav!=0 && (stage==FestivalStage::Hub || (stage==FestivalStage::Chicken && chickenChoice<0) || stage==FestivalStage::Competition || stage==FestivalStage::CompetitionResult)) {
    selection=(selection+nav+count)%count;
+   return FestivalOutcome::Open; // nav+confirm same tick moves only: never confirm a line scrolled unread this tick
   }
   if(!confirm) return FestivalOutcome::Open;
   if(stage==FestivalStage::Hub) {
@@ -122,6 +123,8 @@ struct FestivalModal {
   }
   if(stage==FestivalStage::Chicken) {
    out+="A chicken is trying to enforce the three-ajitama limit. The organizers insist it register as a participant before making announcements. The chicken demands to speak to the tournament director.";
+   if(contextRaining) out+=" Rain drips off the chicken; it does not blink.";
+   else if(contextHour>=22 || contextHour<6) out+=" By lantern light, the chicken is still on duty.";
    if(contextShellShock) out+=" Since the Shell Shock, it has brought paperwork.";
    if(contextComplete) out+=" In the settled city it still insists the limit holds.";
    else if(contextSeals>=7) out+=" It has heard of your seals and is unimpressed.";
@@ -160,7 +163,7 @@ struct FestivalModal {
    out+="Overall: "+std::to_string(pending.overall)+".";
    if(pending.remember) {
     out+=" The highest praise.";
-    if(!lastReward.empty()) out+=" You win the "+(lastRewardNames.empty()?lastRewardName:lastRewardNames)+".";
+    if(!lastReward.empty()) out+=" You win the "+(lastRewardNames.empty()?lastRewardName:lastRewardNames)+", on every loadout.";
     else out+=" You have won everything there is to win here.";
    } else out+=" Not the highest praise. 75 earns it. Cook another entry and try again.";
    out+="\n";
@@ -170,7 +173,10 @@ struct FestivalModal {
    return out;
   }
   // Hub (or Closed, the entry menu).
-  if(contextComplete) out+="The festival goes on in the settled city. Stalls, steam, and everyone who has ever cooked ramen in this city, celebrating without anything left to fear.\n";
+  if(contextComplete) { out+="The festival goes on in the settled city. Stalls, steam, and everyone who has ever cooked ramen in this city, celebrating without anything left to fear.";
+   if(contextRaining) out+=" Rain on the Market, and nobody minds; the stalls carry on under the awnings.";
+   else if(contextHour>=22 || contextHour<6) out+=" The stalls glow by lanterns at this hour.";
+   out+="\n"; }
   else if(contextRaining) out+="Rain on the Market, and the festival carries on under the stall awnings. Steam rises into the wet air.\n";
   else if(contextHour>=22 || contextHour<6) out+="The festival by lanterns. The stalls are quieter at this hour, but the steam and the regulars remain.\n";
   else out+="The Market is a festival today. Stalls, steam, and everyone who has ever cooked ramen in this city.\n";
