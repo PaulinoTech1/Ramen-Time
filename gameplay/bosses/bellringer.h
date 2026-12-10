@@ -143,14 +143,18 @@ struct Bellringer {
   if(attack==BellringerAttack::ResonantFloor) return onFloor(px,pz);
   return false;
  }
- // The zone to draw this frame. The wave renders only while it
- // expands (Execute); the silence and floor zones render during the
+ // The zone to draw this frame. The wave renders during its
+ // Telegraph as a static ring at maximum radius (overstating the
+ // danger is fair: the player sees the full ground the wave will
+ // cross) and while it expands (Execute); the silence and floor
+ // zones render during the
  // Telegraph and the pre-discharge Execute (elapsed < 45), the window
  // in which stepping out is the counterplay. No zone renders in
  // Approach, Recovery, or Defeated, or at/after the discharge tick
  // (elapsed 45), when the hit has already landed.
  BellringerZoneShape visibleZone() const {
   if(state==BossState::Telegraph) {
+   if(attack==BellringerAttack::BellInterference) return {BellringerZone::Wave,x,z,kWaveMaxRadius};
    if(attack==BellringerAttack::TollingSilence) return {BellringerZone::Silence,silenceX,silenceZ,kSilenceRadius};
    if(attack==BellringerAttack::ResonantFloor) return {BellringerZone::Floor,floorX,floorZ,kFloorRadius};
    return {};

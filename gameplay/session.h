@@ -1,4 +1,5 @@
 #include "geno_scene.h"
+#include "telegraph_callout.h"
 #pragma once
 #include "transition_cutscene.h"
 #include "moves_tutorial.h"
@@ -168,6 +169,10 @@ struct RegionalFight {
  // bossPhase is the Golden Chicken's phase (1-3) and 0 for single-phase
  // bosses (the Susano stage comes from susanoStage(), not a phase field).
  int bossState() const { return std::visit([](const auto& e){ return static_cast<int>(e.boss.state); },enc); }
+ // Fight-feel telegraph callout: the current attack's enum ordinal
+ // (registry order for regionals/pigs; Golden/Susano ordinals are
+ // never looked up, telegraphCallout returns "" for them).
+ int attackOrdinal() const { return std::visit([](const auto& e){ if constexpr (requires { static_cast<int>(e.boss.attack); }) return static_cast<int>(e.boss.attack); else return -1; },enc); }
  float bossHeight() const { return std::visit([](const auto& e){ return e.boss.height; },enc); }
  int bossPhase() const { return std::visit([](const auto& e){ if constexpr (requires { e.boss.phase; }) return e.boss.phase; else return 0; },enc); }
  // The telegraph shapes a player sees this tick (Phase 2b: the renderer
@@ -3165,6 +3170,7 @@ struct Session {
   // Suite fights leave it false (the suite is a harness, not a live
   // fight; the suite opening path below likewise never sets it).
   regional->arena().stackEnabled=!suite.active;
+  const int prevBossState=regional->bossState();
   if(companions.mask!=0u) {
    auto effIn=in;
    const auto bstate=static_cast<BossState>(regional->bossState());
@@ -3179,6 +3185,16 @@ struct Session {
    regional->step(in);
    stepLiveCoopActions(regional->arena(),in,presence);
    stepArenaMechanics(regional->id(),regional->arena(),presence);
+  }
+  // Fight-feel telegraph callout: on the tick a regional/pig boss
+  // enters Telegraph, name the attack and its counter in text (the
+  // Golden pressure-callout channel). Suite fights stay silent; the
+  // callout never overrides a longer-lived banner already showing.
+  if(!suite.active && prevBossState!=static_cast<int>(BossState::Telegraph)
+     && regional->bossState()==static_cast<int>(BossState::Telegraph)
+     && ambientTextTicks<=90) {
+   const std::string callout=telegraphCallout(regional->id(),regional->attackOrdinal());
+   if(!callout.empty()) { ambientText=callout; ambientTextTicks=150; }
   }
   if(suite.active) {
    // Suite per-tick guard (S1): bank nothing. Zero the arena
