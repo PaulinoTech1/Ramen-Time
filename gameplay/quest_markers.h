@@ -149,7 +149,11 @@ inline bool questMarkerEligible(const QuestStageView& view,const ResolvedTarget&
 inline std::string questMarkerText(const QuestRecord& rec,const QuestStageView& view,const ResolvedTarget& resolved) {
  const std::string objective=questObjectiveText(rec,view,resolved);
  if(objective.empty()) return "";
- return std::string(resolved.marker)+" "+rec.title+": "+objective;
+ std::string line=std::string(resolved.marker)+" "+rec.title+": "+objective;
+ // Quest depth 3: a branch-pending marker says the choice is
+ // waiting, matching the guidance objective; beat markers unchanged.
+ if(view.branchPending) line+=" A choice is waiting.";
+ return line;
 }
 // All quest markers for the map, in registry order. Each active
 // quest contributes at most one marker, positioned by its resolved
