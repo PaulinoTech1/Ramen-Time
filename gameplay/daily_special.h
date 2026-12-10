@@ -80,7 +80,7 @@ inline std::string formatDailyChalkboard(int worldDay, const BossProgress& bp, c
                    " | " + std::string(kaedamaHeatTitle(k.tier)) + ")\n";
  out += "Today's Broth Special: " + std::string(spec.brothName) +
         (k.lastDailyBrothDay == day ? " [SERVED]"
-         : brothCookable ? " (cook it today: +" + std::to_string(brothXp) + " XP each, once today)"
+         : brothCookable ? " (cook it today: +" + std::to_string(brothXp<0?0:brothXp) + " XP each, once today)"
                          : " (not in your kitchen yet: unlock this broth to serve the special)") + "\n";
  if (spec.bountyBoss != BossId::Count) {
   const auto* def = bossDef(spec.bountyBoss);
