@@ -708,7 +708,7 @@ struct Session {
    damage=damage*arena.build[i].bossDamagePercent/100;
    if(arena.garlicMarkTicks>0 && arena.garlicMarkCutsDamage)damage=damage*90/100;
    if(p.charging && arena.build[i].chargeShield)damage=damage*(100-arena.build[i].chargeShieldPercent)/100;
-   if(p.guarding)damage/=2;
+   if(p.guarding){damage/=2;p.events|=kEventGuardBlock;}
    p.health=std::max(0,p.health-damage);p.events|=32|8192;arena.cancelActions(i);
    float dx=p.x-arena.boss.x,dz=p.z-arena.boss.z,d=std::sqrt(dx*dx+dz*dz);
    if(d<.001f){dx=0;dz=1;d=1;}
