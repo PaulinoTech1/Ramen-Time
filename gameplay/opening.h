@@ -70,6 +70,7 @@ struct MarketOpening {
 
  OpeningStage stage{OpeningStage::Dialogue};
  int line{},selection{},firstChoice{-1},secondChoice{-1},ajitama{},lineTicks{},entranceTicks{};
+ bool dialogueConfirmQueued{}; // a Confirm during the line read gate is remembered, like the arrival A23 queue. Transient, never saved.
  std::array<bool,12> confirmHeld{},navHeld{};
  std::array<int,12> skipHold{}; // Charge hold ticks; transient, never saved
  struct Walker { float x{},z{3.5f}; };
@@ -117,7 +118,7 @@ struct MarketOpening {
  bool fightReady() const { return stage==OpeningStage::Fight; }
  // Only for resuming a fight checkpoint written before the opening existed. The order is still recorded as four ajitama.
  static MarketOpening afterOrder() { MarketOpening o; o.stage=OpeningStage::Fight; o.line=kOpeningLineCount; o.firstChoice=0; o.secondChoice=0; o.ajitama=4; o.entranceTicks=kOpeningEntranceTicks; return o; }
- void requireRelease() { confirmHeld.fill(true); navHeld.fill(true); skipHold.fill(0); }
+ void requireRelease() { confirmHeld.fill(true); navHeld.fill(true); skipHold.fill(0); dialogueConfirmQueued=false; }
  // Advances one 60 Hz tick. Returns true only on the tick the existing fight should begin.
  bool step(const std::array<Input,12>& in,unsigned presence) {
   if(arrivalActive()) {stepArrival(in,presence);return false;}
@@ -141,6 +142,7 @@ struct MarketOpening {
    if(++entranceTicks>=kOpeningEntranceTicks) { entranceTicks=kOpeningEntranceTicks; stage=OpeningStage::Fight; return true; }
    return false;
   }
+  if(line<0 || line>=kOpeningLineCount) return false; // invalid dialogue state fails closed, never reads the script out of bounds
   if(lineTicks<100000) ++lineTicks;
   bool confirm=false; int nav=0;
   for(unsigned i=0;i<12;i++) {
@@ -154,8 +156,16 @@ struct MarketOpening {
    navHeld[i]=std::abs(z)>.3f;
   }
   const auto& current=kOpeningScript[static_cast<std::size_t>(line)];
-  if(current.choices>0 && nav!=0) selection=(selection+nav+current.choices)%current.choices;
-  if(!confirm || lineTicks<kOpeningMinLineTicks) return false;
+  if(current.choices>0 && nav!=0) selection=(std::clamp(selection,0,current.choices-1)+nav+current.choices)%current.choices;
+  // A press during the read gate is remembered, not silently dropped
+  // (the arrival A23 rule): the line turns as soon as the gate opens,
+  // and the still-held button cannot chain into the next line. A
+  // same-tick nav+confirm at a choice moves only, so one player's
+  // stick cannot scroll an answer under another player's Confirm;
+  // a fresh press answers the shown choice.
+  if(confirm && !(current.choices>0 && nav!=0)) dialogueConfirmQueued=true;
+  if(!dialogueConfirmQueued || lineTicks<kOpeningMinLineTicks) return false;
+  dialogueConfirmQueued=false;
   if(line==kOpeningFirstChoiceLine) firstChoice=selection;
   if(line==kOpeningSecondChoiceLine) secondChoice=selection;
   ++line; lineTicks=0; selection=0;
@@ -180,6 +190,7 @@ inline std::string openingLineBody(int line,int firstChoice,int secondChoice,con
 }
 inline std::string openingText(const MarketOpening& o,unsigned presence=1u,unsigned companions=0u) {
  if(o.arrivalActive()) {
+  if(o.arrivalPage<0 || o.arrivalPage>=kArrivalPages) return ""; // invalid page fails closed, like the voice mirror
   // A23: the page number and the read-gate state are visible, so the
   // wait reads as a wait instead of unresponsive input.
   std::string footer="\n\nPage "+std::to_string(o.arrivalPage+1)+" of "+std::to_string(kArrivalPages)+" - ";
@@ -199,11 +210,13 @@ inline std::string openingText(const MarketOpening& o,unsigned presence=1u,unsig
   if(o.entranceTicks<160) return "SOMETHING GOLDEN DROPS IN: THE GOLDEN CHICKEN has smelled the ajitama.";
   return "EGGS EVERYWHERE: Your four ajitama scatter, and hundreds more eggs spill across the market floor. Square picks them up, R1 throws, Circle dodges, hold R2 to charge, L1 guards. Fight!";
  }
+ if(o.line<0 || o.line>=kOpeningLineCount) return ""; // invalid dialogue line fails closed, like the voice mirror
  const auto& l=kOpeningScript[static_cast<std::size_t>(o.line)];
  const PartyView view=makePartyView(presence,companions);
  std::string text=std::string(l.speaker)+": "+openingLineBody(o.line,o.firstChoice,o.secondChoice,view);
+ const int selection=l.choices>0?std::clamp(o.selection,0,l.choices-1):0;
  for(int i=0;i<l.choices;i++) {
-  text+=std::string("\n")+(i==o.selection?" > ":"   ");
+  text+=std::string("\n")+(i==selection?" > ":"   ");
   text+=o.line==kOpeningFirstChoiceLine?kOpeningFirstOptions[static_cast<std::size_t>(i)]:kOpeningSecondOptions[static_cast<std::size_t>(i)];
  }
  if(l.choices>0) text+="\nLeft stick up/down to choose. Press Confirm (X) to answer.";
@@ -215,6 +228,9 @@ inline std::string openingText(const MarketOpening& o,unsigned presence=1u,unsig
 inline std::uint32_t openingHash(const std::string& text) { std::uint32_t hash=2166136261u; for(unsigned char c:text) { hash^=c; hash*=16777619u; } return hash; }
 inline bool validOpening(const MarketOpening& o) {
  if(o.arrivalPage<0 || o.arrivalPage>kArrivalPages || o.arrivalTicks<0 || o.arrivalTicks>kArrivalReadTicks)return false;
+ // The arrival story only runs outside, before the doorway: any later
+ // stage with pages unread would replay the story on exit.
+ if(o.stage!=OpeningStage::OutsideMarket && o.arrivalPage!=kArrivalPages) return false;
  if(o.doorCooldown<0 || o.doorCooldown>30) return false;
  for(const auto& p:o.walkers) if(!std::isfinite(p.x) || !std::isfinite(p.z) || std::abs(p.x)>(o.stage==OpeningStage::OutsideMarket?6.6f:kMarketPlayerHalfWidth) || p.z< -4.5f || p.z>4.5f) return false;
  if(o.walking()) for(const auto& p:o.walkers) if(MarketOpening::blockedWalking(o.stage==OpeningStage::InsideMarket,p.x,p.z)) return false;
