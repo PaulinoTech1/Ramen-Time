@@ -59,7 +59,19 @@ int main(){
     crossChecked=true;
    }
   }
-  require(crossChecked,"same animal appears in another district");
+  // Each district now hosts its own animals (kSlotOffset into the
+  // catalog), so an animal may appear in only one district. When it
+  // does not reappear, recognition must not leak to any other
+  // district's animals either.
+  if(!crossChecked) {
+   for(auto area:outdoor){
+    if(area==AreaId::ElmPark) continue;
+    StreetPets other3; other3.befriendedPetsMask=pets.befriendedPetsMask;
+    other3.rebuildForArea(area,1);
+    for(int i=0;i<other3.count;i++)
+     require(other3.pets[i].catalogIndex==idx || !other3.petRecognized(other3.pets[i]),"recognition does not leak to another district's animals");
+   }
+  }
  }
  // Night and completion lines state their state; day lines unchanged shape.
  {
