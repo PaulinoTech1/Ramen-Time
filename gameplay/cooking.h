@@ -110,11 +110,13 @@ inline const char* cookingGrade(int overall) {
 inline BowlEvaluation evaluateBowl(const std::string& broth,const std::string& noodle,int textureTarget,const std::string& tare,bool hasOil,bool hasTopping,int peakScorch,int inBandTicks,int heatTicks) {
  BowlEvaluation e;
  const int ideal=cookingNoodleIdeal(noodle);
- const int match=textureTarget==ideal?30:(std::abs(textureTarget-ideal)==1?15:0);
- const int clean=peakScorch<30?10:0; // a clean cook (never badly scorched) reads in the texture
+ const int target=std::clamp(textureTarget,0,2);
+ const int scorchPeak=std::clamp(peakScorch,0,100);
+ const int match=target==ideal?30:(std::abs(target-ideal)==1?15:0);
+ const int clean=scorchPeak<30?10:0; // a clean cook (never badly scorched) reads in the texture
  e.texture=std::clamp(50+match+clean,0,100);
  e.balance=std::clamp(60+(cookingHarmonious(broth,tare)?25:10),0,100);
- e.temperature=std::clamp(100-peakScorch,0,100); // the worst scorch of the cook, not the final reading
+ e.temperature=std::clamp(100-scorchPeak,0,100); // the worst scorch of the cook, not the final reading
  e.composition=std::clamp(60+(hasTopping?15:0)+(hasOil?10:0)+((hasTopping&&hasOil)?15:0),0,100);
  e.technique=heatTicks>0?static_cast<int>(std::clamp<long long>(static_cast<long long>(inBandTicks)*100/std::max(1,heatTicks),0,100)):0; // control quality, not level
  e.overall=(e.texture+e.balance+e.temperature+e.composition+e.technique)/5;
@@ -156,13 +158,13 @@ struct Cooking {
  // stages, so the finished bowl reads these, never the live cursor.
  int chosenBroth{-1},chosenNoodle{-1},chosenTare{-1},chosenOil{-1},chosenTopping{-1};
  std::string grantNote{}; // set by the Session on Completed: what the bowl actually granted, shown on the Done screen
- std::array<bool,12> confirmHeld{},navHeld{},xHeld{};
+ std::array<bool,12> confirmHeld{},navHeld{},xHeld{},dodgeHeld{},seen{};
  // Persistent state (RTCOOK 1). The modal itself is never saved.
  bool firstBowlDone{};
  int firstCookedMask{}; // one bit per broth foundation in kCookingBrothIds order
  int bowlsCooked{};
  int bestScore{-1};
- void requireRelease() { confirmHeld.fill(true); navHeld.fill(true); xHeld.fill(true); }
+ void requireRelease() { confirmHeld.fill(true); navHeld.fill(true); xHeld.fill(true); dodgeHeld.fill(false); }
  void openCooking(const std::array<PlayerLoadout,12>& loadouts,unsigned presence,int opener=-1) {
   brothOptions.clear(); tareOptions.clear(); oilOptions.clear(); toppingOptions.clear();
   auto owns=[&](int idx) {
@@ -200,6 +202,8 @@ struct Cooking {
   temperature=80; doneness=0; scorch=0; peakScorch=0; inBandTicks=0; heatTicks=0; heatParity=0;
   notice=0; completedBroth=-1; completedTare=-1; completedWasHouseLesson=false; evaluation=BowlEvaluation{};
   chosenBroth=-1; chosenNoodle=-1; chosenTare=-1; chosenOil=-1; chosenTopping=-1; grantNote.clear();
+  seen.fill(false);
+  for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) seen[i]=true;
   open=true; requireRelease();
  }
  void close() { open=false; serveOffered=false; orderHint.clear(); restaurantEntry=false; competitionEntry=false; festivalEntry=false; lateNightEntry=false; requireRelease(); }
@@ -213,10 +217,12 @@ struct Cooking {
  // Returns true when the stage just completed or just ruined the bowl.
  bool heatTick(bool heating) {
   if(heatTicks<100000) heatTicks++; // saturate like the other modal tick counters: the heat stage can sit below the band indefinitely
+  heatParity=((heatParity%2)+2)%2;
   heatParity=(heatParity+1)%2;
+  temperature=std::clamp(temperature,0,100);
   if(heatParity==0) temperature=std::clamp(temperature+(heating?1:-1),0,100);
-  if(temperature>=cookingHeatBandMin(chosenBroth) && temperature<=cookingHeatBandMax(chosenBroth)) { if(inBandTicks<100000) inBandTicks++; doneness++; }
-  else if(temperature>cookingHeatBandMax(chosenBroth)) { scorch++; peakScorch=std::max(peakScorch,scorch); }
+  if(temperature>=cookingHeatBandMin(chosenBroth) && temperature<=cookingHeatBandMax(chosenBroth)) { if(inBandTicks<100000) inBandTicks++; if(doneness<kCookingDonenessTarget) doneness++; }
+  else if(temperature>cookingHeatBandMax(chosenBroth)) { if(scorch<100) scorch++; peakScorch=std::max(std::clamp(peakScorch,0,100),scorch); }
   else if(scorch>0) scorch--; // the pot recovers when it cools back down
   if(doneness>=kCookingDonenessTarget) { stage=CookingStage::Tare; cursor=0; notice=1; return true; }
   if(scorch>=100) {
@@ -235,9 +241,12 @@ struct Cooking {
   completedWasHouseLesson=houseLesson && broth==22;
   chosenOil=selectedOil(); chosenTopping=selectedTopping();
   const int catalog=static_cast<int>(kIngredients.size());
-  if(chosenOil<0 || chosenOil>=catalog) chosenOil=-1;
-  if(chosenTopping<0 || chosenTopping>=catalog) chosenTopping=-1;
-  if(broth<0 || broth>=catalog || noodle<0 || noodle>=catalog || chosenTare<0 || chosenTare>=catalog) { evaluation=BowlEvaluation{}; evaluation.grade=cookingGrade(0); stage=CookingStage::Done; return; }
+  // Category, not just catalog range: a broth in the topping slot is
+  // not a topping and earns no composition credit.
+  if(chosenOil<0 || chosenOil>=catalog || kIngredients[static_cast<std::size_t>(chosenOil)].category!=IngredientCategory::AromaOil) chosenOil=-1;
+  if(chosenTopping<0 || chosenTopping>=catalog || kIngredients[static_cast<std::size_t>(chosenTopping)].category!=IngredientCategory::Topping) chosenTopping=-1;
+  if(broth<0 || broth>=catalog || noodle<16 || noodle>19 || chosenTare<0 || chosenTare>2 ||
+     cookingBrothBit(kIngredients[static_cast<std::size_t>(broth)].id)<0) { evaluation=BowlEvaluation{}; evaluation.grade=cookingGrade(0); stage=CookingStage::Done; return; }
   const auto& brothDef=kIngredients[static_cast<std::size_t>(broth)];
   const auto& noodleDef=kIngredients[static_cast<std::size_t>(noodle)];
   const auto& tareDef=kIngredients[static_cast<std::size_t>(chosenTare)];
@@ -253,6 +262,7 @@ struct Cooking {
  // role passes to the lowest present, connected player (notice 3).
  CookingOutcome step(const std::array<Input,12>& in,unsigned presence) {
   if(!open) return CookingOutcome::None;
+  if(stage<CookingStage::Broth || stage>CookingStage::Done) { close(); return CookingOutcome::Closed; } // corrupt stage: fail closed, never softlock
   // Phase 2 explicit handoff: the head cook drives selection. If the head
   // cook is gone (left the party or disconnected), the role passes to the
   // lowest present, connected player and the modal says so (notice 3).
@@ -278,8 +288,29 @@ struct Cooking {
    confirmHeld.fill(true);
   }
   for(unsigned i=0;i<12;i++) {
-   const bool active=(presence&(1u<<i))!=0 && in[i].connected && !in[i].cancel;
-   if(active && in[i].dodge) { close(); return CookingOutcome::Closed; }
+   // Joiner rule: an absent, disconnected, or cancel-gated slot latches
+   // every held flag, so joining (or releasing cancel) while holding a
+   // button manufactures no first-tick edge. Release-then-press acts.
+   // A slot first seen mid-modal latches its actual inputs that tick.
+   if((presence&(1u<<i))==0 || !in[i].connected) {
+    confirmHeld[i]=navHeld[i]=xHeld[i]=dodgeHeld[i]=true; seen[i]=false;
+    continue;
+   }
+   if(in[i].cancel) {
+    confirmHeld[i]=navHeld[i]=xHeld[i]=dodgeHeld[i]=true;
+    continue;
+   }
+   if(!seen[i]) {
+    seen[i]=true;
+    confirmHeld[i]=in[i].interact || in[i].fire;
+    navHeld[i]=std::abs(Arena::safe(in[i].z))>.3f;
+    xHeld[i]=std::abs(Arena::safe(in[i].x))>.3f;
+    dodgeHeld[i]=in[i].dodge;
+    continue;
+   }
+   const bool active=true;
+   if(in[i].dodge && !dodgeHeld[i]) { close(); return CookingOutcome::Closed; }
+   dodgeHeld[i]=in[i].dodge;
    const bool down=active && (in[i].interact || in[i].fire), edge=down && !confirmHeld[i];
    confirmHeld[i]=down;
    // Phase 2 input isolation: only the head cook moves the cursor or
@@ -290,8 +321,8 @@ struct Cooking {
    const float x=active?Arena::safe(in[i].x):0.f;
    const int xDirection=x<-.5f?-1:x>.5f?1:0;
    if(isHead && xDirection!=0 && !xHeld[i]) {
-    if(stage==CookingStage::Noodles) textureTarget=(textureTarget+xDirection+3)%3;
-    else if(stage==CookingStage::Tare && !oilOptions.empty()) oilCursor=(oilCursor+xDirection+static_cast<int>(oilOptions.size()))%static_cast<int>(oilOptions.size());
+    if(stage==CookingStage::Noodles) textureTarget=(((textureTarget%3)+3)%3+xDirection+3)%3;
+    else if(stage==CookingStage::Tare && !oilOptions.empty()) oilCursor=(wrapIndex(oilCursor,oilOptions.size())+xDirection+static_cast<int>(oilOptions.size()))%static_cast<int>(oilOptions.size());
     notice=0;
    }
    xHeld[i]=std::abs(x)>.3f;
@@ -302,7 +333,7 @@ struct Cooking {
    else if(stage==CookingStage::Noodles) listSize=4;
    else if(stage==CookingStage::Tare) listSize=tareOptions.size();
    else if(stage==CookingStage::Assembly) listSize=toppingOptions.size();
-   if(isHead && zDirection!=0 && !navHeld[i] && listSize>0) { cursor=(cursor+zDirection+static_cast<int>(listSize))%static_cast<int>(listSize); notice=0; }
+   if(isHead && zDirection!=0 && !navHeld[i] && listSize>0) { cursor=(wrapIndex(cursor,listSize)+zDirection+static_cast<int>(listSize))%static_cast<int>(listSize); notice=0; }
    navHeld[i]=std::abs(z)>.3f;
    if(edge) {
     if(stage==CookingStage::Done) {
@@ -330,7 +361,11 @@ struct Cooking {
  }
 };
 inline bool validCooking(const Cooking& c) {
- return c.firstCookedMask>=0 && c.firstCookedMask<64 && c.bowlsCooked>=0 && c.bowlsCooked<=100000 && c.bestScore>=-1 && c.bestScore<=100;
+ if(c.firstCookedMask<0 || c.firstCookedMask>=64 || c.bowlsCooked<0 || c.bowlsCooked>100000 || c.bestScore<-1 || c.bestScore>100) return false;
+ // Consistency the grant path maintains: a cooked bowl sets the first
+ // flag, a broth bit, and a best score together.
+ if(c.bowlsCooked==0) return !c.firstBowlDone && c.firstCookedMask==0 && c.bestScore==-1;
+ return c.firstBowlDone && c.firstCookedMask!=0 && c.bestScore>=0;
 }
 inline std::string saveCooking(const Cooking& c) {
  std::ostringstream s; s.imbue(std::locale::classic());
@@ -352,10 +387,16 @@ inline bool loadCooking(const std::string& text,Cooking& destination) {
  if(first!=0 && first!=1) return false;
  c.firstBowlDone=first==1;
  s>>std::ws; if(!s.eof() || !validCooking(c)) return false;
+ // Canonical payload only: a plus-signed or leading-zero spelling with
+ // a matching hash is not a record this game wrote.
+ std::ostringstream canon; canon.imbue(std::locale::classic());
+ canon<<(c.firstBowlDone?1:0)<<' '<<c.firstCookedMask<<' '<<c.bowlsCooked<<' '<<c.bestScore;
+ if(canon.str()!=payload) return false;
  destination=c; return true;
 }
 inline std::string cookingText(const Cooking& c,unsigned presence) {
  if(!c.open) return "";
+ if(c.stage<CookingStage::Broth || c.stage>CookingStage::Done) return ""; // corrupt stage renders nothing
  std::string text="COOKING AT THE KURU KURU COUNTER | The cook shows you the pot. No tickets, no ingredients spent; the pantry supplies the pot.\n";
  if(!c.orderHint.empty()) text+="ORDER: "+c.orderHint+"\n";
  if(c.restaurantEntry) text+="Signature bowl for the struggling restaurant's competition entry.\n";
@@ -367,8 +408,9 @@ inline std::string cookingText(const Cooking& c,unsigned presence) {
  if(c.notice==3 && c.headCook>=0 && c.headCook<12) text+="Handoff: "+playerLabel(static_cast<unsigned>(c.headCook))+" takes over the pot.\n";
  auto listLine=[&](const std::vector<int>& options,int cursorIndex,const char* noneLabel=nullptr) {
   std::string out;
+  const int wrapped=options.empty()?-1:Cooking::wrapIndex(cursorIndex,options.size());
   for(std::size_t i=0;i<options.size();i++) {
-   out+=(static_cast<int>(i)==cursorIndex?"> ":"  ");
+   out+=(static_cast<int>(i)==wrapped?"> ":"  ");
    const int idx=options[i];
    if(idx<0) out+=noneLabel!=nullptr?noneLabel:"None";
    else if(idx>=static_cast<int>(kIngredients.size())) out+="Unknown";
@@ -401,7 +443,7 @@ inline std::string cookingText(const Cooking& c,unsigned presence) {
   static constexpr const char* ids[4]={"thin_alkaline_noodles","thick_wavy_noodles","high_hydration_noodles","firm_low_hydration_noodles"};
   // Ideal texture stated per noodle: Texture is judged against it, so
   // the target choice is informed, not a guess.
-  for(int i=0;i<4;i++) { noodles+=(i==c.cursor%4?"> ":"  ")+std::string(names[i])+" | cooks best "+cookingTextureName(cookingNoodleIdeal(ids[i])); if(i<3) noodles+="\n"; }
+  for(int i=0;i<4;i++) { noodles+=(i==Cooking::wrapIndex(c.cursor,4)?"> ":"  ")+std::string(names[i])+" | cooks best "+cookingTextureName(cookingNoodleIdeal(ids[i])); if(i<3) noodles+="\n"; }
   text+=noodles+"\n";
   if(c.notice==2) text+="The last pot scorched past saving. The cook shakes her head, tips it out, and hands you fresh noodles. Try again.\n";
  } else if(c.stage==CookingStage::Heat) {
@@ -428,6 +470,7 @@ inline std::string cookingText(const Cooking& c,unsigned presence) {
   text+=listLine(c.tareOptions,c.cursor)+"\nOil: ";
   const int oil=c.selectedOil();
   if(oil<0) text+="none";
+  else if(oil>=static_cast<int>(kIngredients.size())) text+="Unknown";
   else { const auto& d=kIngredients[static_cast<std::size_t>(oil)]; text+=std::string(d.name)+" | "+d.effect; }
   text+="\n";
   if(c.notice==1) text+="Noodles ready. The cook nods at the pot.\n";
