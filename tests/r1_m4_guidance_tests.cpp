@@ -49,12 +49,15 @@ static std::string expectedRemote(const Session& s,BossId seal,bool discovered,i
  line+=district;
  if(!dedup) { line+=", "; line+=areaShortPhrase(area); }
  line+=".";
- line+=" Seals "+std::to_string(seals)+"/"+std::to_string(kSealCount)+". ";
+ // Midgame pacing: halfway milestone clause after the count.
+ line+=" Seals "+std::to_string(seals)+"/"+std::to_string(kSealCount)+"."+sealMilestoneClause(seals)+" ";
  // Guidance hardening (2026-12-09): directionClause names the
  // Technocopia exit step; Travel remains the routeless fallback.
  const auto dir=s.directionClause(area);
  if(dir.empty()) { line+="Travel to "+district; if(!dedup) { line+=", "; line+=areaShortPhrase(area); } line+="."; }
  else line+=dir;
+ // Midgame pacing: legs of three or more districts name length, stops, and visited districts.
+ line+=longRouteClause(objectiveRoute(s.world.area,area,s.bossProgress).path,s.world.visited);
  return line;
 }
 static std::string expectedInArea(BossId seal,bool discovered,int seals) {
@@ -63,7 +66,7 @@ static std::string expectedInArea(BossId seal,bool discovered,int seals) {
  const std::string district=bdef?bdef->district:"Worcester";
  const std::string name=discovered&&bdef!=nullptr?bdef->displayName:"A seal holder";
  const char* venue=bossVenue(seal);
- const std::string sealsText="Seals "+std::to_string(seals)+"/"+std::to_string(kSealCount)+". ";
+ const std::string sealsText="Seals "+std::to_string(seals)+"/"+std::to_string(kSealCount)+"."+sealMilestoneClause(seals)+" ";
  if(venue==nullptr) return std::string("Next: ")+name+(discovered?" holds a seal in ":" waits in ")+district+". "+sealsText+"It is here in "+district+". Step inside its ramen shop and press Confirm twice to order.";
  if(discovered) { const auto& shop=bossShopSpec(seal); return std::string("Next: ")+name+" holds a seal at the "+venue+", here "+areaShortPhrase(area)+". "+sealsText+"Walk to the "+venue+", step inside "+shop.shopName+", and press Confirm twice to order the "+shop.signatureBowl+"."; }
  return std::string("Next: ")+name+" waits at the "+venue+", here "+areaShortPhrase(area)+". "+sealsText+"Walk to the "+venue+", step inside its ramen shop, and press Confirm twice to order.";
