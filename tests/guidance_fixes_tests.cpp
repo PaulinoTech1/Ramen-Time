@@ -168,7 +168,7 @@ int main() {
   HEAP_SESSION(s); exploreIn(s,AreaId::WorcesterCommon,1); s.progress.openingVictory=true;
   for(auto id:{BossId::KettleWarden,BossId::CensusHen,BossId::Glassbeak,BossId::RailConductor,BossId::BrineMatriarch}) defeatRecord(s,id);
   s.bossProgress.bosses[static_cast<std::size_t>(BossId::ChalkComb)].discovered=true;
-  require(s.explorationGoal()=="Next: The Chalk Comb holds a seal at the geometry hall, here on Worcester Common. Seals 5/14. Walk to the geometry hall, step inside Geometry Hall Ramen Lecture, and press Confirm twice to order the Axiom Chalk-Dusted Shoyu.","in-area seal names the venue and the walk");
+  require(s.explorationGoal()=="Next: The Chalk Comb holds a seal at the geometry hall, here on Worcester Common. Seals 5/14. Walk to the geometry hall, step inside Geometry Hall Ramen Lecture, and press Confirm (X) twice to order the Axiom Chalk-Dusted Shoyu.","in-area seal names the venue and the walk");
   s.bossProgress.bosses[static_cast<std::size_t>(BossId::ChalkComb)].discovered=false;
   const auto hidden=s.explorationGoal();
   require(has(hidden,"A seal holder waits at the geometry hall, here on Worcester Common. Seals 5/14."),"undiscovered in-area seal names the venue only");
@@ -176,7 +176,7 @@ int main() {
  }
  {
   HEAP_SESSION(s); exploreIn(s,AreaId::Canal,1); s.progress.openingVictory=true;
-  require(s.explorationGoal()=="Next: A seal holder waits at the pressure house, here in the Canal District. Seals 0/14. Walk to the pressure house, step inside its ramen shop, and press Confirm twice to order.","undiscovered Kettle in-area names the pressure house");
+  require(s.explorationGoal()=="Next: A seal holder waits at the pressure house, here in the Canal District. Seals 0/14. Walk to the pressure house, step inside its ramen shop, and press Confirm (X) twice to order.","undiscovered Kettle in-area names the pressure house");
   s.world.area=AreaId::Market;
   require(s.explorationGoal()=="Next: A seal holder waits in Canal District. Seals 0/14. Take the east gate. A boss waits just inside. Press Square to return to the Market if you need to leave.","same-name district/area keeps the district-only form");
  }
@@ -276,7 +276,7 @@ int main() {
   require(has(s.explorationGoal(),"Press Square (Collect) to return to the Market"),"guarded-pocket errand line keeps the retreat");
   require(lacks(s.explorationGoal(),"Geno"),"guarded-pocket errand line mentions no name");
   s.world.area=AreaId::SouthbridgeStreet;
-  require(s.explorationGoal()=="Next: Miss Ramen is the lunch car diner on the west side. Press Confirm to examine it, step inside, and finish the tour. Looks left outside: 5 of 5. Do not leave Southbridge Street until the tour is done.","Southbridge objective states the diner action plus the remaining-press counter (wayfinding re-pin: the five-times prose is subsumed by the counter; the do-not-leave clause is kept)");
+  require(s.explorationGoal()=="Next: Miss Ramen is the lunch car diner on the west side. Press Confirm (X) to examine it, step inside, and finish the tour. Looks left outside: 5 of 5. Do not leave Southbridge Street until the tour is done.","Southbridge objective states the diner action plus the remaining-press counter (wayfinding re-pin: the five-times prose is subsumed by the counter; the do-not-leave clause is kept)");
  }
  {
   HEAP_SESSION(s); exploreIn(s,AreaId::Market,1); s.progress.defeats=1; s.progress.result=RunResult::Defeat;
@@ -421,7 +421,7 @@ int main() {
    const auto gate=s.explorationGoal();
    require(has(gate,"Exit to Portland Street, then take the west gate.") && lacks(gate,". ."),"SusanoGate from Technocopia names the exit + west hop");
    s.bossProgress.susanoDiscovered=true;
-   require(has(s.explorationGoal(),"Face the Susano Chicken.") && has(s.explorationGoal(),"Exit to Portland Street"),"discovered SusanoGate from Technocopia keeps the exit direction");
+   require(has(s.explorationGoal(),"face the Susano Chicken.") && has(s.explorationGoal(),"Exit to Portland Street"),"discovered SusanoGate from Technocopia keeps the exit direction");
   };
   checkPhase(AreaId::TechnocopiaLobby);
   checkPhase(AreaId::TechnocopiaResearch);

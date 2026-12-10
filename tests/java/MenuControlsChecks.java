@@ -1,6 +1,12 @@
 package com.ramentime.game.controllers;
 public final class MenuControlsChecks {
- public static void main(String[] args) {
+ private static String readSource(String relative) throws Exception {
+  java.nio.file.Path dir=java.nio.file.Paths.get(System.getProperty("user.dir")).toAbsolutePath();
+  while(dir!=null && !java.nio.file.Files.exists(dir.resolve(relative))) dir=dir.getParent();
+  if(dir==null) throw new AssertionError("repo root not found for "+relative);
+  return new String(java.nio.file.Files.readAllBytes(dir.resolve(relative)),java.nio.charset.StandardCharsets.UTF_8);
+ }
+ public static void main(String[] args) throws Exception {
   int checks=0;
   for(float stick:new float[]{0,-1,1}) for(float hat:new float[]{0,-1,1}) {
    if(MenuControls.vertical(stick,hat,true,false)!=-1) throw new AssertionError("D-pad up"); ++checks;
@@ -62,6 +68,35 @@ public final class MenuControlsChecks {
   if(!MenuControls.focusedLabel("Continue game",false).equals("Continue game")) throw new AssertionError("unfocused title label is plain"); ++checks;
   if(!MenuControls.focusedLabel("> Continue game",true).equals("> Continue game")) throw new AssertionError("focus marker never doubles"); ++checks;
   if(!MenuControls.focusedLabel("> Continue game",false).equals("Continue game")) throw new AssertionError("focus marker strips cleanly"); ++checks;
+  // Touch depth pass 3: held move buttons survive a surface release.
+  // The surface listener used to zero touchX/touchZ on release even
+  // while a LEFT/UP/DOWN/RIGHT button was still held, stranding the
+  // held direction until the button was pressed again.
+  if(MenuControls.touchAxisX(1)!=-1 || MenuControls.touchAxisX(8)!=1 || MenuControls.touchAxisX(1|8)!=0 || MenuControls.touchAxisX(0)!=0) throw new AssertionError("touch axis X from held mask"); ++checks;
+  if(MenuControls.touchAxisZ(2)!=-1 || MenuControls.touchAxisZ(4)!=1 || MenuControls.touchAxisZ(2|4)!=0 || MenuControls.touchAxisZ(0)!=0) throw new AssertionError("touch axis Z from held mask"); ++checks;
+  // Menu/counter touch commands act only for a live touch slot: the
+  // pause/journal/map branches already gated on touchSlotAvailable,
+  // the menu branch did not, so a stale tap could confirm for the
+  // first assigned pad in a controller party.
+  if(!MenuControls.menuTouchAllowed(true,false,true)) throw new AssertionError("menu touch live slot"); ++checks;
+  if(MenuControls.menuTouchAllowed(false,false,true)) throw new AssertionError("menu touch without a touch slot"); ++checks;
+  if(MenuControls.menuTouchAllowed(true,true,true)) throw new AssertionError("menu touch paused"); ++checks;
+  if(MenuControls.menuTouchAllowed(true,false,false)) throw new AssertionError("menu touch without a menu"); ++checks;
+  // Surface drag moves only on a live world surface, never behind a
+  // menu/counter/choice modal where the drag is meant for the panel.
+  if(!MenuControls.surfaceMoveAllowed(true,false,false,false,false)) throw new AssertionError("surface move live"); ++checks;
+  if(MenuControls.surfaceMoveAllowed(true,false,false,false,true)) throw new AssertionError("surface move behind a menu"); ++checks;
+  if(MenuControls.surfaceMoveAllowed(true,true,false,false,false)) throw new AssertionError("surface move paused"); ++checks;
+  // Applied wiring, house source-check style.
+  String activity=readSource("app/src/main/java/com/ramentime/game/controllers/GameActivity.java");
+  if(!activity.contains("MenuControls.menuTouchAllowed(touchSlotAvailable(),paused,menuActive())")) throw new AssertionError("menu touch handler gates on the touch slot"); ++checks;
+  if(!activity.contains("MenuControls.surfaceMoveAllowed(focused,paused,mapOpen(),videoActive,menuActive())")) throw new AssertionError("surface drag gates on menu state"); ++checks;
+  if(activity.contains("if(e.getPointerCount()<=1) touchX=touchZ=0;")) throw new AssertionError("surface release must not zero a held move button"); ++checks;
+  if(!activity.contains("exitArmMs") || !activity.contains("MenuControls.confirmTap(exitArmMs,now)")) throw new AssertionError("touch exit arm expires like rest/lobby"); ++checks;
+  if(!activity.contains("antidoteButton") || !activity.contains("antidoteArmedAtMs=0; if(antidoteButton!=null)")) throw new AssertionError("stale antidote arm label resets"); ++checks;
+  String hud=readSource("app/src/main/java/com/ramentime/game/controllers/GameHudView.java");
+  if(!hud.contains("scaleBar(pauseBar,11f)")) throw new AssertionError("UI Scale reaches the touch pause bar"); ++checks;
+  if(!hud.contains("tintBar(pauseBar)")) throw new AssertionError("high contrast reaches the touch pause bar"); ++checks;
   System.out.println(checks+" menu-control checks passed");
  }
 }
