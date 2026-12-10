@@ -354,7 +354,7 @@ int main() {
   snr.scooterMountedThisSession=true; snr.mapOpenedThisSession=true;
   require(snr.explorationGuideText(1)=="Next: Order at the counter.\nPress Confirm (X) to continue.\n"+clockText(snr.clock)+"\n"+worldText(snr.world,1),"with both hints cleared the guide is the opening line plus the clock line plus the default world text");
   require(market.find("WALKING | Worcester Public Ramen Market")!=std::string::npos,"the guide names the area");
-  require(market.find("East gate (right, cyan): ???.")!=std::string::npos,"D7-4: the guide names ??? for the unvisited east gate destination");
+  require(market.find("East gate (right, stone arch): ???.")!=std::string::npos,"D7-4: the guide names ??? for the unvisited east gate destination");
   require(market.find("press Confirm twice to order")==std::string::npos,"a fresh guide names no undiscovered boss challenge (C2)");
   require(market.find("Square to challenge")==std::string::npos && market.find("Square to examine")==std::string::npos && market.find("Square to read")==std::string::npos,"no guide challenge/examine/read line still names Square");
   require(market.find("Square / RAMEN COUNTER: return to restaurant.")!=std::string::npos,"the counter line keeps its correct Collect name");

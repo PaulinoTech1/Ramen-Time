@@ -115,18 +115,18 @@ int main() {
  // --- D7-4: guide gate lines name "???" for unvisited destinations,
  // the direction is always named. ---
  { const auto g=guide(AreaId::Market,areaBit(AreaId::Market));
-   require(has(g,"West gate (left, cyan): ???.\n"),"D7-4: the unvisited west gate names ???");
-   require(has(g,"East gate (right, cyan): ???.\n"),"D7-4: the unvisited east gate names ???");
-   require(lacks(g,"West gate (left, cyan): Portland Street"),"D7-4: the unvisited west gate never names its destination");
-   require(lacks(g,"East gate (right, cyan): Canal"),"D7-4: the unvisited east gate never names its destination");
+   require(has(g,"West gate (left, stone arch): ???.\n"),"D7-4: the unvisited west gate names ???");
+   require(has(g,"East gate (right, stone arch): ???.\n"),"D7-4: the unvisited east gate names ???");
+   require(lacks(g,"West gate (left, stone arch): Portland Street"),"D7-4: the unvisited west gate never names its destination");
+   require(lacks(g,"East gate (right, stone arch): Canal"),"D7-4: the unvisited east gate never names its destination");
    const auto visited=guide(AreaId::Market,areaBit(AreaId::Market)|areaBit(AreaId::PortlandStreet)|areaBit(AreaId::Canal));
-   require(has(visited,"West gate (left, cyan): Portland Street - Union Station link, Technocopia.\n"),"D7-4: a visited destination is named");
-   require(has(visited,"East gate (right, cyan): Canal Ramen District - Green / Harding link.\n"),"D7-4: a visited east destination is named");
+   require(has(visited,"West gate (left, stone arch): Portland Street - Union Station link, Technocopia.\n"),"D7-4: a visited destination is named");
+   require(has(visited,"East gate (right, stone arch): Canal Ramen District - Green / Harding link.\n"),"D7-4: a visited east destination is named");
    const auto south=guide(AreaId::PortlandStreet,areaBit(AreaId::PortlandStreet));
-   require(has(south,"South gate (bottom, amber): ??? via Green Street and Franklin Street.\n"),"D7-4: the unvisited south gate names ??? but keeps its street");
-   require(lacks(south,"South gate (bottom, amber): Southbridge Street"),"D7-4: the unvisited south gate never names its destination");
+   require(has(south,"South gate (bottom, stone arch): ??? via Green Street and Franklin Street.\n"),"D7-4: the unvisited south gate names ??? but keeps its street");
+   require(lacks(south,"South gate (bottom, stone arch): Southbridge Street"),"D7-4: the unvisited south gate never names its destination");
    const auto southVisited=guide(AreaId::PortlandStreet,areaBit(AreaId::PortlandStreet)|areaBit(AreaId::SouthbridgeStreet));
-   require(has(southVisited,"South gate (bottom, amber): Southbridge Street - Miss Ramen and Hurricane Betty's via Green Street and Franklin Street.\n"),"D7-4: a visited south destination is named with its street"); }
+   require(has(southVisited,"South gate (bottom, stone arch): Southbridge Street - Miss Ramen and Hurricane Betty's via Green Street and Franklin Street.\n"),"D7-4: a visited south destination is named with its street"); }
  // --- H-F8: the landmark list is cut from the guide; the schematic
  // sentence stays. ---
  { const auto g=guide(AreaId::Market,areaBit(AreaId::Market));

@@ -22,6 +22,7 @@
 #include "gameplay/opening.h"
 #include "gameplay/session.h"
 #include "gameplay/opening_arena_blocks.h" // composed racks/lanterns + pad outlines, opening fight only (Boss photo 2026-12-10)
+#include "gameplay/gate_arch.h" // stone gate arch material + stay-lock barrier (Boss photos 2026-12-10)
 #include "gameplay/qa_lab.h" // RAMEN QA LAB checks (validation P5): scratch-state replay/codec checks, additive JNI only.
 #include "gameplay/voice_text.h" // Voice milestone (C4): speakableText() derivation, refreshed once per frame below
 #include "gameplay/cutaway.h" // world navigation 2026-11-16: buildings in front of a player drop to stubs
@@ -1474,34 +1475,39 @@ void drawDistrict(unsigned presence) {
     // Drawn for the current area's gates and for each neighbour's
     // return gate across the seam, so a passage reads as a passage
     // from both sides before crossing, not only after.
-    const auto drawGateArch = [&](int side, float cx, float cz, bool live, bool guarded) {
+    // Stone arch (Boss photos 2026-12-10): the old saturated cyan
+    // (east/west) and amber (north/south) read as big flat placeholder
+    // blocks. The arch is warm stone now (live lighter, idle dimmer),
+    // the threshold slab pale stone, the chevrons the wayfinding cue.
+    // A tour-locked gate draws the barrier bars too: the stay used to
+    // leave an open-looking arch over a crossing that did nothing.
+    const auto drawGateArch = [&](int side, float cx, float cz, bool live, bool guarded, bool stayLocked) {
       const bool cross = side == -2 || side == 2;
       const float dir = (side == -1 || side == 2) ? -1.f : 1.f;
-      float r, g, b;
-      if (cross) { r = live ? 1.f : .8f; g = live ? .85f : .6f; b = live ? .45f : .2f; }
-      else { r = live ? .45f : .2f; g = live ? 1.f : .75f; b = live ? 1.f : .8f; }
+      const auto mat = ramen::gateArchDraw(live, guarded, stayLocked);
+      const float r = mat.postR, g = mat.postG, b = mat.postB;
       if (!cross) {
-        box(cx, .025f, cz, .8f, .025f, 1.4f, r, g, b);
+        box(cx, .025f, cz, .8f, .025f, 1.4f, mat.plateR, mat.plateG, mat.plateB);
         box(cx, .8f, cz - 1.35f, .14f, .8f, .14f, r, g, b);
         box(cx, .8f, cz + 1.35f, .14f, .8f, .14f, r, g, b);
         box(cx, 1.72f, cz, .16f, .14f, 1.5f, r, g, b); // lintel
         box(cx + dir * 1.7f, .02f, cz, 1.7f, .02f, .65f, .78f, .74f, .66f); // path beyond
         for (int c = 0; c < 3; c++)
           box(cx + dir * (.55f + .45f * c), .045f, cz, .16f, .03f, .5f - .13f * c, .95f, .92f, .8f); // chevrons
-        if (guarded) {
+        if (mat.barrier) {
           box(cx, 1.f, cz, .12f, .12f, .9f, .25f, .25f, .28f);
           box(cx, .5f, cz, .12f, .5f, .12f, .25f, .25f, .28f);
           box(cx, .12f, cz, .12f, .12f, .9f, .25f, .25f, .28f);
         }
       } else {
-        box(cx, .025f, cz, 1.4f, .025f, .8f, r, g, b);
+        box(cx, .025f, cz, 1.4f, .025f, .8f, mat.plateR, mat.plateG, mat.plateB);
         box(cx - 1.35f, .8f, cz, .14f, .8f, .14f, r, g, b);
         box(cx + 1.35f, .8f, cz, .14f, .8f, .14f, r, g, b);
         box(cx, 1.72f, cz, 1.5f, .14f, .16f, r, g, b); // lintel
         box(cx, .02f, cz + dir * 1.7f, .65f, .02f, 1.7f, .78f, .74f, .66f); // path beyond
         for (int c = 0; c < 3; c++)
           box(cx, .045f, cz + dir * (.55f + .45f * c), .5f - .13f * c, .03f, .16f, .95f, .92f, .8f); // chevrons
-        if (guarded) {
+        if (mat.barrier) {
           box(cx, 1.f, cz, side == -2 ? 1.3f : .9f, .12f, .12f, .25f, .25f, .28f);
           box(cx, .5f, cz, .12f, .5f, .12f, .25f, .25f, .28f);
           box(cx, .12f, cz, side == -2 ? 1.3f : .9f, .12f, .12f, .25f, .25f, .28f);
@@ -1553,7 +1559,8 @@ void drawDistrict(unsigned presence) {
           const float gx = opp == -1 ? ndef.westGateX : opp == 1 ? ndef.eastGateX : 0.f;
           const float gz = opp == -2 ? ndef.southGateZ : opp == 2 ? ndef.northGateZ : 0.f;
           drawGateArch(opp, gx + ox, gz + oz, false,
-                       ramen::livingGateGuard(neighbour, opp, session.bossProgress) != ramen::BossId::Count);
+                       ramen::livingGateGuard(neighbour, opp, session.bossProgress) != ramen::BossId::Count,
+                       false); // entering is never stay-blocked
         }
       }
     }
@@ -1695,7 +1702,7 @@ void drawDistrict(unsigned presence) {
         if (gt.dest == ramen::AreaId::Count) continue;
         bool live = false;
         for (unsigned i = 0; i < 12; i++) if ((presence & (1u << i)) != 0 && world.gateSide(i) == gt.side) live = true;
-        drawGateArch(gt.side, gt.cx, gt.cz, live, world.gateGuarded(gt.side));
+        drawGateArch(gt.side, gt.cx, gt.cz, live, world.gateGuarded(gt.side), !session.stayInAreaReason().empty());
       }
     }
     // w10 one-slot alternative: the Convergence disc, after

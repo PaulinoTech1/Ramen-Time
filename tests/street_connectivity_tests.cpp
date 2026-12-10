@@ -128,13 +128,13 @@ int main() {
  {
   DistrictWorld w; w.enter(15);
   w.area=AreaId::KelleySquare; const auto kelleyText=worldText(w,15);
-  require(kelleyText.find("North gate (top, amber)")!=std::string::npos && kelleyText.find("Main Street")!=std::string::npos,"Kelley Square text names the Main Street north gate");
+  require(kelleyText.find("North gate (top, stone arch)")!=std::string::npos && kelleyText.find("Main Street")!=std::string::npos,"Kelley Square text names the Main Street north gate");
   w.area=AreaId::WorcesterCommon; const auto commonText=worldText(w,15);
-  require(commonText.find("South gate (bottom, amber)")!=std::string::npos && commonText.find("Main Street")!=std::string::npos,"Common text names the Main Street south gate");
+  require(commonText.find("South gate (bottom, stone arch)")!=std::string::npos && commonText.find("Main Street")!=std::string::npos,"Common text names the Main Street south gate");
   w.area=AreaId::SouthbridgeStreet; const auto southText=worldText(w,15);
-  require(southText.find("North gate (top, amber)")!=std::string::npos && southText.find("Green Street")!=std::string::npos && southText.find("Franklin Street")!=std::string::npos,"Southbridge text names the Green Street and Franklin Street north gate");
+  require(southText.find("North gate (top, stone arch)")!=std::string::npos && southText.find("Green Street")!=std::string::npos && southText.find("Franklin Street")!=std::string::npos,"Southbridge text names the Green Street and Franklin Street north gate");
   w.area=AreaId::PortlandStreet; const auto portlandText=worldText(w,15);
-  require(portlandText.find("South gate (bottom, amber)")!=std::string::npos && portlandText.find("Franklin Street")!=std::string::npos,"Portland text names the Franklin Street south gate");
+  require(portlandText.find("South gate (bottom, stone arch)")!=std::string::npos && portlandText.find("Franklin Street")!=std::string::npos,"Portland text names the Franklin Street south gate");
   w.area=AreaId::Market; const auto marketText=worldText(w,15);
   require(marketText.find("North gate")==std::string::npos && marketText.find("South gate")!=std::string::npos && marketText.find("Shrewsbury Street")!=std::string::npos,"the Market names its south cross-street");
   require(marketText.find("Cross-streets: Main Street")!=std::string::npos,"the street header names both cross-streets");
