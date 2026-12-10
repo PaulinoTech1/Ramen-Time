@@ -67,9 +67,32 @@ final class MenuControls {
   * Counts clamp at zero; a cancel ends the whole gesture. */
  static int touchPointerCount(int count,boolean down,boolean up,boolean cancel) {
   if(cancel) return 0;
-  if(down) return Math.max(0,count)+1;
-  if(up) return Math.max(0,count-1);
-  return Math.max(0,count);
+  int held=Math.min(16,Math.max(0,count)); // corrupt counts saturate, never wrap (touch depth 5)
+  if(down && up) return held; // a corrupt both-edges event changes nothing
+  if(down) return Math.min(16,held+1);
+  if(up) return Math.max(0,held-1);
+  return held;
+ }
+ /** Surface-drag axis from a pointer coordinate (touch depth 5):
+  * a zero-size surface or a non-finite coordinate reads neutral,
+  * never NaN into the published input. */
+ static float touchSurfaceAxis(float value,float size,float center,float scale) {
+  if(!Float.isFinite(value) || !Float.isFinite(size) || size<=0) return 0;
+  float axis=(value/size-center)*scale;
+  return Float.isFinite(axis)?Math.max(-1,Math.min(1,axis)):0;
+ }
+ /** Aim-drag axis from a raw delta (touch depth 5): corrupt
+  * coordinates or a zero reach read neutral. */
+ static float touchAimAxis(float delta,float reach) {
+  if(!Float.isFinite(delta) || !Float.isFinite(reach) || reach<=0) return 0;
+  float axis=delta/reach;
+  return Float.isFinite(axis)?Math.max(-1,Math.min(1,axis)):0;
+ }
+ /** A pointer index is usable only inside the event's pointer
+  * table (touch depth 5): corrupt indices fail closed instead
+  * of throwing out of getX/getPointerId. */
+ static boolean touchPointerIndexValid(int index,int pointerCount) {
+  return index>=0 && index<pointerCount;
  }
  static int touchHeldMask(int[] counts) {
   int mask=0;
