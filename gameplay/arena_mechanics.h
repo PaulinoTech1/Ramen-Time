@@ -112,6 +112,7 @@ inline void stepArenaMechanics(BossId id, Arena& arena, unsigned effectivePresen
   if ((effectivePresence & (1u << i)) == 0) continue;
   auto& p = arena.players[i];
   if (!p.connected || p.health <= 0) continue;
+  if (!std::isfinite(p.x) || !std::isfinite(p.z)) clampPlayer(p.x, p.z, arena.playerHalfWidth()); // arena depth 5
   const float prevX = p.x, prevZ = p.z;
   // Wind / current push (blocked behind Elm Park windbreak shelters at |x|>4.2 && |z|<1.5)
   if (st.windPushX != 0.f && !p.evading) {
@@ -139,7 +140,7 @@ inline void stepArenaMechanics(BossId id, Arena& arena, unsigned effectivePresen
     const auto& z = st.zones[static_cast<std::size_t>(zi)];
     if (z.phase != ArenaHazardPhase::Active) continue;
     if (std::abs(p.x - z.x) <= z.hx && std::abs(p.z - z.z) <= z.hz) {
-     int dmg = 6 * arena.kaedamaDamagePercent / 100;
+     int dmg = std::max(0, 6 * arena.kaedamaDamagePercent / 100); // arena depth 5: corrupt negative percent healed past max
      if (p.guarding) { dmg = std::max(1, dmg / 2); p.events |= kEventGuardBlock; }
      if (arena.reviveCoverActive[i]) dmg = std::max(1, dmg / 2);
      p.health = std::max(0, p.health - dmg);
