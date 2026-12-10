@@ -67,6 +67,12 @@ struct Convergence {
  // second charge can ever land.
  bool interact(int player,unsigned presence,BossProgress& p,DomainState& d) {
   if(active || player<0 || player>=12) return false;
+  // Endgame depth 5: the ritual needs its player present (presence-0
+  // seventh bowl unlocked the Domain for an empty party), and a
+  // corrupt step count refuses instead of wedging the ritual in an
+  // invalid incomplete state. Refusal mutates nothing.
+  if((presence&(1u<<static_cast<unsigned>(player)))==0u) return false;
+  if(stepsDone<0 || stepsDone>=stepCount()) return false;
   if(complete || !convergenceEarned(p)) return false;
   active=true; activePlayer=player;
   step=stepsDone;
@@ -76,12 +82,12 @@ struct Convergence {
    complete=true;
   }
   stepsDone=std::min(stepCount(),stepsDone+1);
-  (void)presence;
   return true;
  }
  void stepInteraction() {
   if(!active) return;
-  if(--dialogueTicks<=0) { active=false; activePlayer=-1; }
+  if(dialogueTicks<=1) { dialogueTicks=0; active=false; activePlayer=-1; return; }
+  --dialogueTicks;
  }
  // The current dialogue text. The initiating player is PLAYER N; a
  // second present player supplies the companion line at the fourth bowl.
@@ -122,6 +128,7 @@ inline bool loadConvergence(const std::string& text,Convergence& destination) {
  if(done<0 || done>1) return false;
  c.complete=done==1;
  s>>std::ws; if(!s.eof() || !validConvergence(c)) return false;
+ if(saveConvergence(c)!=text) return false; // canonicality, like RTCLOCK
  destination=c; return true;
 }
 } // namespace ramen

@@ -124,6 +124,11 @@ inline DomainShowSlot domainShowSlot(int index) {
 // tip toward +X. Guard and hilt ride the same tilt. Built at the given
 // anchor in world space.
 inline Model buildDomainBladeModel(float x,float y,float z,float draw,float angle) {
+ if(!std::isfinite(x)) x=0.f;
+ if(!std::isfinite(y)) y=0.f;
+ if(!std::isfinite(z)) z=0.f;
+ if(!std::isfinite(draw)) draw=0.f;
+ if(!std::isfinite(angle)) angle=0.f;
  const float len=0.15f+1.35f*std::clamp(draw,0.f,1.f);
  Mesh blade=latheMesh({{0.f,0.10f},{0.75f,0.085f},{1.35f,0.045f},{1.5f,0.0f}},6,1.f,0.28f);
  blade=scaleMesh(blade,1.f,len/kDomainShowBladeLength,1.f);
@@ -141,7 +146,7 @@ inline Model buildDomainBladeModel(float x,float y,float z,float draw,float angl
 // clamped so no vertex sinks below the anchor ground. Normals rotate
 // with the vertices, and the light bleaches the figure as it falls.
 inline Model tipDomainShowModel(Model m,float fall) {
- const float f=std::clamp(fall,0.f,1.f);
+ const float f=std::isfinite(fall)?std::clamp(fall,0.f,1.f):0.f;
  if(f<=0.f) return m;
  bool any=false;
  float minY=0.f,minZ=0.f,maxZ=0.f;
@@ -195,10 +200,11 @@ struct DomainShowScene {
    confirm=confirm || (!p.cancel && (p.interact || p.fire));
   }
   if(!anyConnected) return false;
+  if(ticks<0) ticks=0; // corrupt timer restarts the watch, never runs negative
   if(ticks<kDomainShowWatchEnd) ++ticks;
   if(ticks<kDomainShowWatchEnd) { neutralTicks=0; return false; }
   if(!armed) {
-   neutralTicks=neutral?neutralTicks+1:0;
+   neutralTicks=!neutral?0:(neutralTicks<0?1:std::min(kDomainShowNeutralTicks,neutralTicks>=kDomainShowNeutralTicks?kDomainShowNeutralTicks:neutralTicks+1));
    if(neutralTicks>=kDomainShowNeutralTicks) armed=true;
    return false;
   }
