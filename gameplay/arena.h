@@ -298,7 +298,7 @@ struct Arena {
   const float hx=x+dx*t-bx,hz=z+dz*t-bz;
   return hx*hx+hz*hz<=1.f;
  }
- void step(const std::array<Input,12>& inputs,Profiler* profiler=nullptr) {
+ void step(const std::array<Input,12>& inputs,Profiler* profiler=nullptr,bool separateFightTarget=false) {
   ++ticks;
   // Shop prop collision resolves against tick-start positions:
   // movement, separation, knockback, and pulls all block on entry
@@ -309,7 +309,10 @@ struct Arena {
    if(!shopCollisionEnabled) return;
    for(int i=0;i<12;++i) {
     auto& p=players[static_cast<std::size_t>(i)];
-    if(p.present) resolveBossShopCollision(shopBossId,shopPrevX[static_cast<std::size_t>(i)],shopPrevZ[static_cast<std::size_t>(i)],p.x,p.z,0.32f,false,static_cast<unsigned>(i));
+    if(p.present) {
+     resolveBossShopCollision(shopBossId,shopPrevX[static_cast<std::size_t>(i)],shopPrevZ[static_cast<std::size_t>(i)],p.x,p.z,0.32f,false,static_cast<unsigned>(i));
+     clampPlayer(p.x,p.z,playerHalfWidth());
+    }
    }
   };
   if(combat && !scalingLatched) {
@@ -469,13 +472,15 @@ struct Arena {
   // (separateParty, set by the encounter): the same 0.64 rule in both,
   // so two players can never share a spot in any fight and their
   // overhead numbers can never overlap. The practice/tutorial arena
-  // leaves separateParty false. separateBoss keeps its own guard
-  // (targetHealth>0), so it stays a no-op in regional arenas, where
-  // the encounter disables the practice target.
+  // leaves separateParty false. A grounded regional boss supplies its
+  // fight target so the same loop resolves both collision constraints.
   if(combat || separateParty) { ProfileSpan collision(profiler,ProfileMetric::Collision);
    int active[12]; int activeCount=0;
    for(int i=0;i<12;i++) if(players[i].connected && !players[i].evading) active[activeCount++]=i;
-   const bool checkBoss=targetHealth>0 && boss.height<=.6f;
+   const bool regionalBody=separateFightTarget && fightTargetValid;
+   const bool checkBoss=regionalBody || (targetHealth>0 && boss.height<=.6f);
+   const float bodyX=regionalBody?fightTargetX:boss.x;
+   const float bodyZ=regionalBody?fightTargetZ:boss.z;
    if(activeCount>0 && (checkBoss || activeCount>1)) {
     const float hw=playerHalfWidth();
     for(int pass=0;pass<12;++pass) {
@@ -484,7 +489,7 @@ struct Arena {
       auto& p=players[active[ai]];
       if(checkBoss) {
        const float ox=p.x,oz=p.z;
-       separateBoss(p.x,p.z,boss.x,boss.z,hw);
+       separateBoss(p.x,p.z,bodyX,bodyZ,hw);
        if(p.x!=ox || p.z!=oz) moved=true;
       }
       for(int aj=ai+1;aj<activeCount;aj++) {
