@@ -418,10 +418,14 @@ inline std::string bossShopOrderArmLine(BossId id,bool discovered,unsigned party
 // Shell Shock weight is named only once the world has named the
 // event (post-loss); an opening-win party ordering its first seal
 // bowl hears the shop go quiet without a claim nobody has made yet.
-inline std::string bossShopOrderAcceptedLine(BossId id,bool postLoss) {
+// After Susano falls the war is history, not a recurrence: a
+// sparring order in the settled city must not read as Shell Shock
+// all over again (lore depth pass 3).
+inline std::string bossShopOrderAcceptedLine(BossId id,bool postLoss,bool campaignComplete=false) {
  const auto& s=bossShopSpec(id);
  std::string out=std::string(s.chefName)+" sets down the "+s.signatureBowl+". The shop goes quiet.";
- if(postLoss) out+=" Shell Shock, all over again.";
+ if(campaignComplete) out+=" Shell Shock is history now. This bowl is just a bowl again.";
+ else if(postLoss) out+=" Shell Shock, all over again.";
  return out;
 }
 } // namespace ramen
