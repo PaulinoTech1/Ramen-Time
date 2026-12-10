@@ -9,7 +9,7 @@ public final class HudTextChecks {
   check(!HudText.partyLine("Do not feed human ramen to cats."),"dialogue cannot become a party card");
   check(HudText.readable("KURU KURU RAMEN COUNTER - prices in noodle tickets | Woostah, MA 01610 | 508-555-RAMN").equals("Kuru Kuru Ramen\nPay with noodle tickets."),"counter header reads as the Kuru Kuru shop name");
   check(HudText.readable("Do not feed human ramen to cats.").equals("Do not feed human ramen to cats."),"safety wording is preserved");
-  check(HudText.readable("MENU: Ajitama 1t +8 | Shoyu Ramen 4t +35 |").equals("Menu\nAjitama — 1 ticket, +8 fullness\nShoyu Ramen — 4 tickets, +35 fullness"),"food prices and fullness are readable without changing values");
+  check(HudText.readable("MENU: Ajitama 1t +8 | Shoyu Ramen 4t +35 |").equals("Menu\nAjitama: 1 ticket, +8 fullness\nShoyu Ramen: 4 tickets, +35 fullness"),"food prices and fullness are readable without changing values");
   check(HudText.readable("COUNTER COOK: Eat something.").contains("Eat something."),"authored cook dialogue is preserved");
   check(HudText.readable("> Buy Antidote").startsWith("\u203a "),"selected menu option keeps its selection marker");
   check(HudText.readable(">> UI Scale: Normal").equals("\u203a UI Scale: Normal"),"D11 fix: Settings double chevron renders as a single clean focus marker");
@@ -94,6 +94,14 @@ public final class HudTextChecks {
   check(HudText.readable("A boss waits just inside. Press Square to return to the Market if you need to leave.").contains("Press Square to return to the Market"),"controller: the retreat keeps Square at default bindings");
   check(HudText.readable("Page 1 of 3 - Press X to continue.").equals("Page 1 of 3 - Press X to continue."),"controller: default bindings are unchanged");
   check(HudText.readable("Press Square to return to the Market",a->a.equals("Retreat")?"Triangle":HudText.defaultLabel(a)).equals("Press Triangle to return to the Market"),"a remapped Collect renames the retreat phrase");
+  // Text depth 2: a long head line is body text, not a title; the
+  // title keeps only its short label and nothing is truncated.
+  String longHead="Next: Return to the Worcester Public Market, step inside the Kuru Kuru Ramen Counter, and order again.\nWALKING | Portland Street";
+  check(HudText.headInBody(longHead),"a long objective head renders in the body");
+  check(HudText.title(longHead).equals("Next"),"a long objective head titles by its label");
+  check(!HudText.headInBody("WALKING | Canal\nbody"),"a title-length head stays the title");
+  check(HudText.title("WALKING | Canal\nbody").equals("WALKING  ·  Canal"),"a title-length head titles as before");
+  check(HudText.title("A very long opening sentence with no label at all in it, running well past title length for sure.\nbody").equals("Details"),"an unlabeled long head titles as Details");
   System.out.println("HUD text checks="+checks+" PASS");
  }
 }

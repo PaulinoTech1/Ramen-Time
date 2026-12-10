@@ -44,12 +44,12 @@ int main() {
             "forward navigation skips undiscovered districts");
     require(cycleMapDestination(map,1,AreaId::Market,visited,-1) && map.destination==AreaId::PortlandStreet,
             "reverse navigation wraps over undiscovered districts");
-    require(cycleMapDestination(map,1,AreaId::Count,visited,1) && map.destination==AreaId::Market,
-            "the default route with no destination starts at the first visited area");
+    require(cycleMapDestination(map,1,AreaId::Count,visited,1) && map.destination==AreaId::PortlandStreet,
+            "the default route with no destination starts at the first visited area in map order");
     require(closeMap(map,1) && !cycleMapDestination(map,1,AreaId::Market,visited,1),
             "a closed map cannot accept navigation");
   }
-  // --- With every district visited, the cycle follows the AreaId order ---
+  // --- With every district visited, the cycle follows the map order ---
   {
     MapState map;
     constexpr int count=static_cast<int>(AreaId::Count);
@@ -57,12 +57,12 @@ int main() {
     require(openMap(map,0),"player 1 opens the map");
     for (int index=0;index<count;++index) {
       require(cycleMapDestination(map,0,map.destination,allVisited,1) &&
-              map.destination==static_cast<AreaId>(index),"navigation visits each area in order");
+              map.destination==kMapOrder[static_cast<std::size_t>(index)],"navigation visits each area in map order");
     }
     require(cycleMapDestination(map,0,map.destination,allVisited,1) &&
-            map.destination==AreaId::Market,"forward navigation wraps to the first area");
+            map.destination==AreaId::ElmPark,"forward navigation wraps to the first area on the map");
     require(cycleMapDestination(map,0,map.destination,allVisited,-1) &&
-            map.destination==static_cast<AreaId>(count-1),"reverse navigation wraps to the last area");
+            map.destination==AreaId::TechnocopiaResearch,"reverse navigation wraps to the last area on the map");
   }
   // --- The map lists all 12 areas west to east, in one fixed order ---
   {

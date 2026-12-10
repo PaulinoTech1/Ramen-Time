@@ -8,8 +8,22 @@ final class HudText {
  static float scaledSp(float baseSp,float scale) {
   return Float.isFinite(scale) && scale>0f ? baseSp*scale : baseSp;
  }
+ // Text depth 2: the first line is the HUD title only when it is
+ // title-length. A long head line (an objective sentence, a chat
+ // header with dialogue) rendered at title size wraps over the
+ // body at UI Scale Large; it belongs in the body at body size,
+ // with a short label as the title. Nothing is truncated: the
+ // full head line renders in the body.
+ static boolean headInBody(String text) {
+  return text.split("\n",2)[0].length()>72;
+ }
  static String title(String text) {
   String first=text.split("\n",2)[0].replace("RAMEN TIME | ","").replaceAll(" HP \\d+","").replaceAll(" - PHASE I{1,3}","");
+  if(headInBody(text)) {
+   int colon=first.indexOf(':');
+   if(colon>0 && colon<=24) return first.substring(0,colon);
+   return "Details";
+  }
   if(first.startsWith("PAUSED")) return "Paused";
   if(first.equals(first.toUpperCase(Locale.ROOT))) {
    StringBuilder out=new StringBuilder();
@@ -127,7 +141,7 @@ final class HudText {
    StringBuilder menu=new StringBuilder("Menu\n");
    for(String item:line.substring(6).split("\\|")) {
     java.util.regex.Matcher food=java.util.regex.Pattern.compile("(.+?) (\\d+)t \\+(\\d+)").matcher(item.trim());
-    if(food.matches()) menu.append(food.group(1)).append(" — ").append(food.group(2)).append(food.group(2).equals("1")?" ticket":" tickets").append(", +").append(food.group(3)).append(" fullness\n");
+    if(food.matches()) menu.append(food.group(1)).append(": ").append(food.group(2)).append(food.group(2).equals("1")?" ticket":" tickets").append(", +").append(food.group(3)).append(" fullness\n");
     else if(!item.trim().isEmpty()) menu.append(item.trim()).append('\n');
    }
    return menu.toString().trim();

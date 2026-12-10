@@ -40,6 +40,7 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <type_traits>
 #include "arena.h"
 #include "boss_registry.h"
 #include "boss_scaling.h"
@@ -113,7 +114,7 @@ struct RegionalBossEncounter {
   ++ticks;
   if(defeated) { arena.endFightTarget(); return; }
   arena.fightTargetValid=true; arena.fightTargetX=boss.x; arena.fightTargetZ=boss.z; // R3 lock-on aims at this boss
-  arena.step(inputs);
+  arena.step(inputs,nullptr,boss.height<=.6f);
   std::array<CombatantView,12> views{};
   for(int i=0;i<12;++i) views[static_cast<std::size_t>(i)]={arena.players[static_cast<std::size_t>(i)].x,arena.players[static_cast<std::size_t>(i)].z,arena.players[static_cast<std::size_t>(i)].connected,arena.players[static_cast<std::size_t>(i)].evading,arena.players[static_cast<std::size_t>(i)].health};
   const BossState stateBeforeBossStep=boss.state;
@@ -186,20 +187,33 @@ struct RegionalBossEncounter {
    if(!p.connected || p.evading || p.reviveProtectionTicks!=0) continue;
    if((boss.hitMask&(1u<<i))!=0) continue;
    if(!boss.danger(p.x,p.z)) continue;
-   int bossDmg=resistantDamage(arena.soy[static_cast<std::size_t>(i)],boss.damage(),false,false,false);
+   // Damage kind (build depth 2): the Golden rematch runs through this
+   // wrapper, so its Fire/BurntEgg/Electric/Pinball/Spiral kinds must
+   // reach resistantDamage exactly as the opening arena path passes
+   // them, or Dark/Tamari/Shellguard/Hearth resistance and Static's
+   // full charge silently die in the rematch. Regional bosses have no
+   // elemental kind; their hits stay plain.
+   bool fireKind=false,electricKind=false,eggProjectileKind=false;
+   if constexpr(std::is_same_v<Boss,GoldenChicken>) {
+    fireKind=boss.attack==BossAttack::Fire||boss.attack==BossAttack::BurntEgg;
+    electricKind=boss.attack==BossAttack::Electric;
+    eggProjectileKind=boss.attack==BossAttack::PinballPeck||boss.attack==BossAttack::SpiralPeck;
+   }
+   int bossDmg=resistantDamage(arena.soy[static_cast<std::size_t>(i)],boss.damage(),fireKind,electricKind,eggProjectileKind);
    bossDmg=bossDmg*arena.build[static_cast<std::size_t>(i)].bossDamagePercent/100;
    if(arena.garlicMarkTicks>0 && arena.garlicMarkCutsDamage) bossDmg=bossDmg*(100-arena.garlicMarkCutPercent)/100;
    if(p.charging && arena.build[static_cast<std::size_t>(i)].chargeShield) bossDmg=bossDmg*(100-arena.build[static_cast<std::size_t>(i)].chargeShieldPercent)/100;
-   if(p.guarding) { bossDmg/=2; ++arena.guardBlocks[static_cast<std::size_t>(i)]; p.events|=kEventGuardBlock; } // Guard halves direct boss damage (rounded down); poison, burn, and hazards are unaffected
+   bossDmg=arena.applyGuard(bossDmg,i); // Guard halves direct boss damage (rounded down); GuardShield shop buff cuts guarded hits a further 25%; poison, burn, and hazards are unaffected
    p.health=std::max(0,p.health-bossDmg);
    p.events|=32;
    boss.hitMask|=1u<<i;
    boss.damageDealt+=bossDmg;
    if(p.charging && arena.build[static_cast<std::size_t>(i)].chargeShield) arena.grantMastery(i,kTechBrothEmulsification);
    arena.grantMastery(i,kTechChashuBraise);
-   if(boss.stuns() && p.health>0 && p.stunImmuneTicks==0) { p.stunTicks=(arena.soy[static_cast<std::size_t>(i)]==Soy::White?27:45)*arena.build[static_cast<std::size_t>(i)].stunPercent/100; p.stunImmuneTicks=150; }
+   if(electricKind && arena.soy[static_cast<std::size_t>(i)]==Soy::Static) { p.chargeTicks=60; p.chargeTime=1.f; }
+   if(boss.stuns() && p.health>0 && p.stunImmuneTicks==0) { p.stunTicks=(arena.soy[static_cast<std::size_t>(i)]==Soy::White?27:45)*arena.build[static_cast<std::size_t>(i)].stunPercent/100; p.stunImmuneTicks=arena.soy[static_cast<std::size_t>(i)]==Soy::Resonant?300:150; }
    if(boss.poisons() && p.health>0 && p.poisonImmuneTicks==0) { p.poisonDoses=std::min(1,p.poisonDoses+1); p.events|=4096; }
-   if(boss.grabs() && p.health>0) { p.x=std::clamp(p.x+boss.directionX*4.f,-7.f,7.f); p.z=std::clamp(p.z+boss.directionZ*4.f,-4.5f,5.f); p.events|=8192; }
+   if(boss.grabs() && p.health>0) { const float grabThrow=arena.soy[static_cast<std::size_t>(i)]==Soy::Storm?2.f:4.f; p.x=std::clamp(p.x+boss.directionX*grabThrow,-arena.playerHalfWidth(),arena.playerHalfWidth()); p.z=std::clamp(p.z+boss.directionZ*grabThrow,-4.5f,5.f); p.events|=8192; }
    if(p.health==0) { p.poisonDoses=0; arena.cancelActions(i); }
   }
   // Garlic mark and chili burn tick down (same as the Arena).
@@ -227,7 +241,7 @@ struct RegionalBossEncounter {
 // The Kettle Warden encounter: solo base 400 HP, +300 per extra player.
 // (Early regional boss; the Golden Chicken opening is 600 + 450/player.)
 using KettleWardenEncounter=RegionalBossEncounter<KettleWarden>;
-// The Census Hen encounter: solo base 450 HP, +350 per extra player.
+// The Census Hen encounter: solo base 600 HP, +350 per extra player.
 // The Glassbeak encounter: solo base 500 HP, +350 per extra player.
 using CensusHenEncounter=RegionalBossEncounter<CensusHen>;
 using GlassbeakEncounter=RegionalBossEncounter<Glassbeak>;

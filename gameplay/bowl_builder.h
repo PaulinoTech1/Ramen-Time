@@ -118,6 +118,7 @@ inline std::string bowlBuilderText(const BowlBuilder& b,const std::array<Charact
  if(!b.open) return text;
  for(unsigned i=0;i<12;i++) if(presence&(1u<<i)) {
   const auto& l=loadouts[i]; const auto& level=levels[i];
+  const auto build=computePlayerBuild(level,l,mastery?&(*mastery)[i]:nullptr);
   const char* sectionName=b.section[i]==0?"Bowl":b.section[i]==1?"Ingredients":b.section[i]==2?"Techniques":"Attributes";
   text+=playerLabel(i)+" | "+sectionName+": ";
   const auto list=b.currentList(l,b.section[i]);
@@ -126,8 +127,14 @@ inline std::string bowlBuilderText(const BowlBuilder& b,const std::array<Charact
    const int item=list[static_cast<std::size_t>(b.cursor[i]%static_cast<int>(list.size()))];
    if(b.section[i]==0) { const auto& d=kBowls[static_cast<std::size_t>(item)]; text+=std::string(d.name)+" | "+d.specialization+" | Slots "+std::to_string(d.slots)+" | Capacity "+std::to_string(d.capacity); }
    else if(b.section[i]==1) { const auto& d=kIngredients[static_cast<std::size_t>(item)]; text+=std::string(d.name)+" | "+d.effect+" | Cost "+std::to_string(d.capacityCost); }
-   else if(b.section[i]==2) { const auto& d=kTechniques[static_cast<std::size_t>(item)]; text+=std::string(d.name)+" | "+d.effect+" | Min level "+std::to_string(d.minLevel); if(mastery) text+=" | Mastery "+std::string(masteryName(masteryTier((*mastery)[i].xp[static_cast<std::size_t>(item)]))); }
-   else { text+=std::string(kBuilderAttributeNames[static_cast<std::size_t>(item)])+" | "+kBuilderAttributeEffects[static_cast<std::size_t>(item)]+" | "+std::to_string(level.attributes[static_cast<std::size_t>(item)])+"/"+std::to_string(kMaxAttribute)+" | Unspent "+std::to_string(attributePoints(level)); }
+   else if(b.section[i]==2) { const auto& d=kTechniques[static_cast<std::size_t>(item)]; text+=std::string(d.name)+" | "+d.effect+" | Min level "+std::to_string(d.minLevel); if(mastery) { const int xp=(*mastery)[i].xp[static_cast<std::size_t>(item)]; const int tier=masteryTier(xp); text+=" | Mastery "+std::string(masteryName(tier))+" "+std::to_string(xp)+"/"+std::to_string(tier+1<kMasteryTierCount?kMasteryXpThresholds[static_cast<std::size_t>(tier+1)]:kMasteryMaxXp)+" | "+masteryBonusText(d.id,tier); } }
+   else { text+=std::string(kBuilderAttributeNames[static_cast<std::size_t>(item)])+" | "+kBuilderAttributeEffects[static_cast<std::size_t>(item)]+" | "+std::to_string(level.attributes[static_cast<std::size_t>(item)])+"/"+std::to_string(kMaxAttribute)+" | Unspent "+std::to_string(attributePoints(level));
+    // Floor honesty (build depth 2): stun and dodge cooldown floor at
+    // 50%, so a point can be silently dead once ingredients load the
+    // floor. Say so where the point would be spent.
+    if(item==static_cast<int>(Attribute::Endurance) && build.stunPercent<=50) text+=" | Stun already at its floor; more Endurance changes nothing";
+    if(item==static_cast<int>(Attribute::Agility) && build.dodgeCooldownPercent<=50) text+=" | Dodge cooldown at its floor; walk speed still gains";
+   }
    bool equipped=false;
    if(b.section[i]==0) equipped=l.bowl==item;
    else if(b.section[i]==1) for(int s=0;s<8;s++) equipped=equipped||l.ingredients[static_cast<std::size_t>(s)]==item;
@@ -154,7 +161,6 @@ inline std::string bowlBuilderText(const BowlBuilder& b,const std::array<Charact
   }
   if(first) text+="no techniques";
   // Active synergies, so the player can see which combinations are live.
-  const auto build=computePlayerBuild(level,l,mastery?&(*mastery)[i]:nullptr);
   std::vector<std::string> ingIds;
   for(int s=0;s<8;s++) if(l.ingredients[static_cast<std::size_t>(s)]>=0) ingIds.emplace_back(kIngredients[static_cast<std::size_t>(l.ingredients[static_cast<std::size_t>(s)])].id);
   const auto syns=activeSynergies(ingIds);
@@ -163,7 +169,7 @@ inline std::string bowlBuilderText(const BowlBuilder& b,const std::array<Charact
   else { first=true; for(const auto& s:syns) { const auto* d=synergyById(s); if(!first) text+=", "; first=false; text+=d?d->name:s; } }
   // Derived combat stats plus the attribute values, so the player can see
   // how much stronger the character becomes and what is left to spend.
-  text+="\n"+playerLabel(i)+" | Level "+std::to_string(level.level)+" | Unspent "+std::to_string(attributePoints(level))+" | HP "+std::to_string(build.maxHealth)+" | Egg +"+std::to_string(build.eggDamagePercent-100)+"% | Egg speed +"+std::to_string(build.eggSpeedPercent-100)+"% | Walk +"+std::to_string(build.walkPercent-100)+"% | Dodge cd "+std::to_string(build.dodgeCooldownPercent-100)+"% | Boss dmg "+std::to_string(build.bossDamagePercent-100)+"% | Synergy +"+std::to_string(build.synergyPercent-100)+"%";
+  text+="\n"+playerLabel(i)+" | Level "+std::to_string(level.level)+" | Unspent "+std::to_string(attributePoints(level))+" | HP "+std::to_string(build.maxHealth)+" | Egg +"+std::to_string(build.eggDamagePercent-100)+"% | Egg speed +"+std::to_string(build.eggSpeedPercent-100)+"% | Walk +"+std::to_string(build.walkPercent-100)+"% | Dodge cd "+std::to_string(build.dodgeCooldownPercent-100)+"% | Boss dmg "+std::to_string(build.bossDamagePercent-100)+"% | Charge +"+std::to_string(build.chargePercent-100)+"% | Stun "+std::to_string(build.stunPercent-100)+"% | Synergy +"+std::to_string(build.synergyPercent-100)+"%";
   text+="\n"+playerLabel(i)+" | Attributes: ";
   for(int a=0;a<kAttributeCount;a++) { if(a) text+=", "; text+=std::string(kBuilderAttributeNames[static_cast<std::size_t>(a)])+" "+std::to_string(level.attributes[static_cast<std::size_t>(a)]); }
   if(b.notice[i]==1) text+=" | Equipped";
