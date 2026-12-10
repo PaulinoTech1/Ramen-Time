@@ -1918,7 +1918,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
     movePauseSelection(menuNavigation.key(e.getDeviceId(),key==KeyEvent.KEYCODE_DPAD_UP?-1:1,down,android.os.SystemClock.uptimeMillis()));
    } else if(key==KeyEvent.KEYCODE_DPAD_LEFT || key==KeyEvent.KEYCODE_DPAD_RIGHT) {
     int adjust=menuNavigationX.key(e.getDeviceId(),key==KeyEvent.KEYCODE_DPAD_LEFT?-1:1,down,android.os.SystemClock.uptimeMillis());
-    if(adjust!=0 && pausePanel==3) { adjustSettings(adjust); refreshPauseHud(); }
+    if(adjust!=0 && pausePanel==3) { adjustSettings(adjust,false); refreshPauseHud(); } // D-pad left/right is never a Confirm (menus depth 5 signature)
    } else if(down && e.getRepeatCount()==0) {
     if(key==controllers.keyCodeFor(e.getDeviceId(),"Pause")) togglePause();
     else if(key==controllers.keyCodeFor(e.getDeviceId(),"Confirm")) { if(cues!=null) cues.playMenuConfirm();
