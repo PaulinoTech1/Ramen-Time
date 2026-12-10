@@ -25,6 +25,17 @@ public final class SaveSlotPolicy {
  public static final int BOSS_COUNT=19;
  public static final int MAX_DAY=100000;
 
+ /** Plain decimal as the native writer emits it: optional minus
+  * (checkpoint only), no plus sign, no leading zeros. */
+ private static boolean canonicalInt(String tok,boolean allowMinus) {
+  if(tok.isEmpty()) return false;
+  int start=0;
+  if(tok.charAt(0)=='-') { if(!allowMinus || tok.length()==1) return false; start=1; }
+  if(tok.length()-start>1 && tok.charAt(start)=='0') return false;
+  for(int i=start;i<tok.length();i++) if(tok.charAt(i)<'0' || tok.charAt(i)>'9') return false;
+  return true;
+ }
+
  /** True when a slot prefs file holds any record at all. */
  public static boolean occupied(int recordCount) { return recordCount>0; }
 
@@ -44,7 +55,13 @@ public final class SaveSlotPolicy {
   if(slot<0 || slot>=SLOT_COUNT || record==null) return null;
   String[] tok=record.trim().split("\\s+");
   if(tok.length!=8 || !"RTSLOT".equals(tok[0]) || !"1".equals(tok[1])) return null;
+  // Canonical integers only, hash included: the native writer emits
+  // plain decimal, so "+3", "03", or a non-numeric hash is a corrupt
+  // or foreign record, not a summary to claim (save depth pass 2).
+  for(int i=2;i<8;i++) if(!canonicalInt(tok[i],i==6)) return null;
   try {
+   long hash=Long.parseLong(tok[2]);
+   if(hash<0 || hash>0xffffffffL) return null;
    int recordSlot=Integer.parseInt(tok[3]);
    int occupied=Integer.parseInt(tok[4]);
    int seals=Integer.parseInt(tok[5]);
@@ -53,6 +70,11 @@ public final class SaveSlotPolicy {
    if(recordSlot!=slot || occupied!=1) return null;
    if(seals<0 || seals>SEAL_COUNT) return null;
    if(checkpointBoss<-1 || checkpointBoss>=BOSS_COUNT) return null;
+   // Susano never anchors a checkpoint (native validSaveSlotMeta
+   // rejects it); a summary naming it is corrupt.
+   if(checkpointBoss==BOSS_COUNT-1) return null;
+   // A seal means a regional boss fell, so a checkpoint shop exists.
+   if(seals>0 && checkpointBoss<0) return null;
    if(day<1 || day>MAX_DAY) return null;
    return new Summary(seals,day);
   } catch(NumberFormatException bad) { return null; }
