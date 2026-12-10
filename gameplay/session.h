@@ -601,7 +601,16 @@ struct Session {
   return bossProgress.bosses[static_cast<std::size_t>(spot)].defeated?spot:BossId::Count;
  }
  bool startOpenWorldRematch(BossId id,unsigned presence) {
-  if(id==BossId::Count) return false;
+  // Boss depth 5: sparring is a rematch, so entry carries its own
+  // guards instead of trusting the caller. An undefeated boss has
+  // no sparring door (the Golden Chicken still needs all fourteen
+  // seals, Susano a recorded defeat), a corrupt id starts nothing,
+  // and a live fight is never replaced mid-resolution. Refusal
+  // mutates nothing.
+  if(bossDef(id)==nullptr || regional.has_value()) return false;
+  if(!bossProgress.bosses[static_cast<std::size_t>(id)].defeated) return false;
+  if(id==BossId::GoldenChicken && !goldenRematchAvailable(bossProgress)) return false;
+  if(id==BossId::SusanoChicken && !bossProgress.susanoDefeated) return false;
   const bool allowSpecial=(id==BossId::GoldenChicken || id==BossId::SusanoChicken);
   if(!constructEncounter(id,presence,allowSpecial)) return false;
   activeSparringModifier=completeGameMode?bossModifier:BossModifier::Standard;

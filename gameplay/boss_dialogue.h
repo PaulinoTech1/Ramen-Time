@@ -376,8 +376,12 @@ inline std::string bossMemoryFor(BossId id,int defeatCount,const PartyView& view
  if(defeatCount<=0) return "";
  const int idx=static_cast<int>(id);
  if(idx<0 || idx>=kBossCount) return "";
+ // Boss depth 5: defeatCount saturates at 100000 in the durable
+ // record; a corrupt larger value clamps instead of overflowing
+ // the attempt number.
+ const int attempt=defeatCount>=100000?100001:defeatCount+1;
  return renderPartyTemplate(kBossMemoryTemplates[static_cast<std::size_t>(idx)],view)+
-        " Attempt "+std::to_string(defeatCount+1)+".";
+        " Attempt "+std::to_string(attempt)+".";
 }
 inline std::string bossMemoryLine(BossId id,int defeatCount) {
  return bossMemoryFor(id,defeatCount,makePartyView(1u));

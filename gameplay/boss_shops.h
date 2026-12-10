@@ -444,6 +444,10 @@ inline void clearBossShopSpawn(BossId id,float& x,float& z,float radius,float ha
 // undiscovered form without leaking identity (C2).
 inline bool bossShopIsOptionalPig(BossId id) { return bossIsOptionalPig(id); }
 inline std::string bossShopPromptLine(BossId id,bool discovered) {
+ // Boss depth 5: a corrupt id names no shop. bossShopSpec falls
+ // back to the Golden spec for drawing; order text fails closed
+ // instead of naming Kuru Kuru and Geno for an unknown boss.
+ if(bossDef(id)==nullptr) return "";
  const auto& s=bossShopSpec(id);
  const char* optional=bossShopIsOptionalPig(id)?kOptionalPigClause:"";
  if(!discovered) return std::string("A ramen shop waits here. Press Confirm to step inside and read the menu.")+optional;
@@ -451,6 +455,10 @@ inline std::string bossShopPromptLine(BossId id,bool discovered) {
  return std::string("Step inside ")+s.shopName+". Press Confirm twice to order the "+s.signatureBowl+"."+optional;
 }
 inline std::string bossShopOrderArmLine(BossId id,bool discovered,unsigned partyCount=1) {
+ // Boss depth 5: a corrupt id names no shop. bossShopSpec falls
+ // back to the Golden spec for drawing; order text fails closed
+ // instead of naming Kuru Kuru and Geno for an unknown boss.
+ if(bossDef(id)==nullptr) return "";
  const auto& s=bossShopSpec(id);
  const char* optional=bossShopIsOptionalPig(id)?kOptionalPigClause:"";
  const std::string party=partyCount>1?std::string("for the ")+countWord(partyCount)+" of you":"";
@@ -468,6 +476,10 @@ inline std::string bossShopOrderArmLine(BossId id,bool discovered,unsigned party
 // sparring order in the settled city must not read as Shell Shock
 // all over again (lore depth pass 3).
 inline std::string bossShopOrderAcceptedLine(BossId id,bool postLoss,bool campaignComplete=false) {
+ // Boss depth 5: a corrupt id names no shop. bossShopSpec falls
+ // back to the Golden spec for drawing; order text fails closed
+ // instead of naming Kuru Kuru and Geno for an unknown boss.
+ if(bossDef(id)==nullptr) return "";
  const auto& s=bossShopSpec(id);
  std::string out=std::string(s.chefName)+" sets down the "+s.signatureBowl+". The shop goes quiet.";
  if(campaignComplete) out+=" Shell Shock is history now. This bowl is just a bowl again.";
