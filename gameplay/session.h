@@ -2968,7 +2968,10 @@ struct Session {
    } else if(completeGameMode && nearSparringMat(world.area,world.walkers[i].x,world.walkers[i].z)) {
     if(!head.empty()) head+="\n";
     head+=playerLabel(i)+": Press Confirm to spar with the Practice Rooster & test your Bowl Loadout.";
-   } else {
+   } else if(talkCandidates(i).empty()) {
+    // Cats depth 4: talk branches route before pets, so beside a
+    // talk candidate the press talks; prompting a pet press there
+    // promised an action the press would not take.
     const int petIdx=streetPets.nearestPet(world.walkers[i].x,world.walkers[i].z);
     if(petIdx>=0) {
      const auto& pet=streetPets.pets[static_cast<std::size_t>(petIdx)];
@@ -2976,7 +2979,14 @@ struct Session {
      // Prompt and press agree: during cooldown a press explains itself,
      // so the guide names the wait instead of going silent.
      if(pet.petCooldown>0) head+=playerLabel(i)+": Give "+std::string(pet.name)+" some space before petting again.";
-     else head+=playerLabel(i)+": Press Confirm to pet "+std::string(pet.name)+" the "+pet.breed+(StreetPets::nightRest(clock.hour())?" (sleeping; pet gently).":".");
+     else {
+      // State the heal the press grants, actuals only: at full HP
+      // there is no gain to claim (cats depth 4).
+      const int heal=std::min(5,std::max(0,arena.build[i].maxHealth-arena.players[i].health));
+      head+=playerLabel(i)+": Press Confirm to pet "+std::string(pet.name)+" the "+pet.breed+
+       (heal>0?" (+"+std::to_string(heal)+" HP)":"")+
+       (StreetPets::nightRest(clock.hour())?" (sleeping; pet gently).":".");
+     }
     }
    }
   }
