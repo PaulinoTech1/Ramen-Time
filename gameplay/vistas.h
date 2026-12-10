@@ -75,7 +75,11 @@ inline constexpr std::array<Vista,5> kVistas{{
  {"elm_park","Elm Park","Elm Park, Worcester, Massachusetts",
   "Elm Park. One of the first public park purchases in the United States, 1854. Distant green mass, no new area.",
   "elmpark-01.jpg, CC BY-SA 3.0, https://commons.wikimedia.org/wiki/File:Elm_Park,_Wooden_Bridge,_Worcester,_MA.JPG",
-  AreaId::WorcesterCommon,-2.f,11.08f,-2.f,2.f,1.f,true,true,false,false},
+  // District visual depth 3: Elm Park is now the Common's north
+  // neighbour district (Highland Street gate); the vista predated
+  // it and sat south on the Kelley side. Backdrop and examine sit
+  // north, on the approach to the district itself.
+  AreaId::WorcesterCommon,-2.f,-11.08f,-2.f,-2.f,1.f,true,true,false,false},
  {"green_hill_park","Green Hill Park","301 Green Hill Parkway, Worcester, Massachusetts",
   "Green Hill Park, 301 Green Hill Parkway. Worcester's largest park, almost 500 acres. Distant green mass with a park-guide stand at (2,0); no live park shell.",
   "aerial-greenhill.jpg, public domain (USGS), https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/export",
