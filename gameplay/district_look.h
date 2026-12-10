@@ -102,7 +102,7 @@ inline DistrictLook districtLook(AreaId area) {
    add({3.6f,0.42f,2.6f, 0.75f,0.42f,0.55f, 0.54f,0.36f,0.22f}); // Sidewalk patio table east
    break;
   case AreaId::ElmPark:
-   // America's oldest public park land (1854): lush green lawn, twin ponds, iconic arched red footbridge, ramen kiosk.
+   // One of the first public park land purchases in America (1854): lush green lawn, twin ponds, iconic arched red footbridge, ramen kiosk.
    look={0.22f,0.44f,0.25f, 0.44f,0.46f,0.42f, {}, 0};
    add({-3.2f,0.02f,1.8f, 1.9f,0.02f,1.4f, 0.22f,0.48f,0.68f}); // West Elm Park pond
    add({3.2f,0.02f,1.8f, 1.9f,0.02f,1.4f, 0.22f,0.48f,0.68f}); // East Elm Park pond
