@@ -30,6 +30,16 @@ public final class SaveSlotPolicyChecks {
   require(SaveSlotPolicy.parseSummary(0,"RTSLOT 1 12345\n0 1 3 4 2 extra\n")==null,"trailing tokens fall back");
   require(SaveSlotPolicy.parseSummary(0,"RTSLOT 1 12345\n0 1 three 4 2\n")==null,"non-numeric seals falls back");
   require(SaveSlotPolicy.parseSummary(4,"RTSLOT 1 12345\n4 1 3 4 2\n")==null,"slot out of range falls back");
+  // Save depth pass 2 strictness: Susano checkpoint, seals without a
+  // checkpoint, non-canonical integers, non-numeric hash.
+  require(SaveSlotPolicy.parseSummary(0,"RTSLOT 1 12345\n0 1 14 18 2\n")==null,"Susano checkpoint falls back");
+  require(SaveSlotPolicy.parseSummary(0,"RTSLOT 1 12345\n0 1 3 -1 2\n")==null,"seals without a checkpoint falls back");
+  require(SaveSlotPolicy.parseSummary(0,"RTSLOT 1 12345\n0 1 0 15 2\n")!=null,"pig checkpoint at zero seals is a real summary");
+  require(SaveSlotPolicy.parseSummary(0,"RTSLOT 1 12345\n0 1 +3 4 2\n")==null,"plus-signed seals falls back");
+  require(SaveSlotPolicy.parseSummary(0,"RTSLOT 1 12345\n0 1 03 4 2\n")==null,"leading-zero seals falls back");
+  require(SaveSlotPolicy.parseSummary(0,"RTSLOT 1 notahash\n0 1 3 4 2\n")==null,"non-numeric hash falls back");
+  require(SaveSlotPolicy.parseSummary(0,"RTSLOT 1 4294967296\n0 1 3 4 2\n")==null,"hash past uint32 falls back");
+  require(SaveSlotPolicy.parseSummary(0,"RTSLOT 1 4294967295\n0 1 3 4 2\n")!=null,"max uint32 hash parses");
   System.out.println("SaveSlotPolicyChecks: "+checks+" checks passed");
  }
 }

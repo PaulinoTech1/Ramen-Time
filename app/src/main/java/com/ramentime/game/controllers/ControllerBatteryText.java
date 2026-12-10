@@ -16,7 +16,7 @@ final class ControllerBatteryText {
 
  /** Percent 0..100 from a BatteryState capacity (0..1, NaN when unknown); -1 when unknown. */
  static int percent(float capacity) {
-  if(Float.isNaN(capacity) || capacity<0f) return -1;
+  if(!Float.isFinite(capacity) || capacity<0f) return -1;
   return Math.round(Math.min(1f,capacity)*100f);
  }
 
@@ -31,6 +31,8 @@ final class ControllerBatteryText {
 
  /** One player's entry, or "" when the pad reports neither a level nor a charging state. */
  static String entry(int player,String name,int percent,int status) {
+  if(player<0 || player>=12) return "";
+  percent=Math.min(100,percent);
   boolean charging=status==STATUS_CHARGING, full=status==STATUS_FULL;
   if(percent<0 && !charging && !full) return "";
   StringBuilder s=new StringBuilder("P").append(player+1).append(' ').append(name).append(' ');

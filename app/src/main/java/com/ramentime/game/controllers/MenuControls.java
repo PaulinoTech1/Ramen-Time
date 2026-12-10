@@ -61,6 +61,21 @@ final class MenuControls {
   * is still held (touch depth pass 3). */
  static float touchAxisX(int mask) { return ((mask&8)!=0?1:0)-((mask&1)!=0?1:0); }
  static float touchAxisZ(int mask) { return ((mask&4)!=0?1:0)-((mask&2)!=0?1:0); }
+ /** Multi-pointer held state (touch depth pass 4): two fingers on one
+  * held button are two pointers, and lifting one must not clear a
+  * direction, interact, guard, or charge the other still holds.
+  * Counts clamp at zero; a cancel ends the whole gesture. */
+ static int touchPointerCount(int count,boolean down,boolean up,boolean cancel) {
+  if(cancel) return 0;
+  if(down) return Math.max(0,count)+1;
+  if(up) return Math.max(0,count-1);
+  return Math.max(0,count);
+ }
+ static int touchHeldMask(int[] counts) {
+  int mask=0;
+  if(counts!=null) for(int i=0;i<Math.min(4,counts.length);i++) if(counts[i]>0) mask|=1<<i;
+  return mask;
+ }
  /** Menu/counter touch commands act only for a live touch slot,
   * unpaused, with a menu open: the same gate the pause, journal,
   * and map touch branches already carried, so a stale tap can
@@ -80,6 +95,15 @@ final class MenuControls {
  static String focusedLabel(String label,boolean focused) {
   String base=label.startsWith("> ")?label.substring(2):label;
   return focused?"> "+base:base;
+ }
+ /** Rapid nav+confirm guard (menus depth 4): a Confirm landing
+  * inside the 100 ms nav throttle window after a selection move
+  * would activate the newly shown row unread, and another
+  * player's stick can scroll that row under a host Confirm.
+  * The press is held; a fresh press after the window activates
+  * what is shown, matching the native menu surfaces. */
+ static boolean confirmAfterMove(long lastMoveAtMs,long nowMs) {
+  return lastMoveAtMs<0 || nowMs<lastMoveAtMs || nowMs-lastMoveAtMs>=100;
  }
  static String counterTitle(int panel,boolean paused) {
   return (panel==2?"Market cat":panel==3 || panel==4?"Conversation":"Ramen counter")+(paused?" | PAUSED":"");

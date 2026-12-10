@@ -43,6 +43,13 @@ final class LobbyRows {
   return name==null?"P"+(slot+1)+" slot cleared.":"P"+(slot+1)+" now plays "+name+".";
  }
  static String hostAssigned(String name) { return name+" is now the host profile."; }
+ /** Save-slot choice label (menus depth 4): Continue offered
+  * empty slots whose tap closed the dialog with no feedback.
+  * The label states there is nothing to continue; new-game and
+  * occupied labels read plainly. */
+ static String slotChoiceLabel(String summary,boolean occupied,boolean newGame) {
+  return !occupied && !newGame?summary+" (nothing to continue)":summary;
+ }
  static String inventoryHeader(int connected,int registered,int capacity,int limit) {
   return "Detected gamepads: "+connected+" (registered: "+registered+"/"+capacity+", maximum assigned: "+limit+")";
  }

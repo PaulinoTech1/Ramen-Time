@@ -37,11 +37,10 @@ public final class AndroidFeedback implements Feedback {
   if(!HapticRouter.shouldPlay(lastEvent[p],lastPlayMs[p],event,nowMs)) return; // same-event repeats inside 90 ms read as one event, not a stutter
   try {
    Vibrator v=vibrator(p); if(v==null) { result[p]="UNSUPPORTED: no accessible controller vibrator"; return; }
-   long[] timings=HapticPatterns.timings(event); int[] amplitudes=HapticPatterns.amplitudes(event);
-   for(int i=0;i<amplitudes.length;i++) if(amplitudes[i]>0) {
-    if(v.hasAmplitudeControl()) amplitudes[i]=Math.max(1,Math.round(amplitudes[i]*scale));
-    else { amplitudes[i]=VibrationEffect.DEFAULT_AMPLITUDE; timings[i]=Math.max(1,Math.round(timings[i]*scale)); }
-   }
+   long[] timings; int[] amplitudes;
+   if(v.hasAmplitudeControl()) { timings=HapticPatterns.timings(event); amplitudes=HapticPatterns.scaledAmplitudes(event,scale); }
+   else { timings=HapticPatterns.scaledTimings(event,scale); amplitudes=HapticPatterns.amplitudes(event);
+    for(int i=0;i<amplitudes.length;i++) if(amplitudes[i]>0) amplitudes[i]=VibrationEffect.DEFAULT_AMPLITUDE; }
    v.cancel(); v.vibrate(VibrationEffect.createWaveform(timings,amplitudes,-1));
    lastEvent[p]=event; lastPlayMs[p]=nowMs;
    if(event==Event.GroundSlam) slamUntil[p]=nowMs+260;

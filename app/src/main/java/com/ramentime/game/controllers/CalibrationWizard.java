@@ -46,11 +46,13 @@ public final class CalibrationWizard {
   float hx=finite(raw.get(NormalizedGamepad.AXIS_HAT_X)),hy=finite(raw.get(NormalizedGamepad.AXIS_HAT_Y));
   if(step==Step.LEFT_STICK && (Math.abs(ax)>.5f || Math.abs(ay)>.5f)) { status="Move one stick at a time"; return false; }
   if(step==Step.RIGHT_STICK && (Math.abs(x)>.5f || Math.abs(y)>.5f)) { status="Move one stick at a time"; return false; }
-  if(step==Step.LEFT_STICK) { samplesX.add(x); samplesY.add(y); }
-  else if(step==Step.RIGHT_STICK) { samplesAimX.add(ax); samplesAimY.add(ay); }
-  else if(step==Step.TRIGGERS) { samplesTrigL.add(tl); samplesTrigR.add(tr); }
+  // Bounded storage: a step left open under a motion-event stream must
+  // not grow without limit; 4096 samples pin mean/deviation far past need.
+  if(step==Step.LEFT_STICK) { if(samplesX.size()<4096) { samplesX.add(x); samplesY.add(y); } }
+  else if(step==Step.RIGHT_STICK) { if(samplesAimX.size()<4096) { samplesAimX.add(ax); samplesAimY.add(ay); } }
+  else if(step==Step.TRIGGERS) { if(samplesTrigL.size()<4096) { samplesTrigL.add(tl); samplesTrigR.add(tr); } }
   else if(step==Step.DPAD) { if(Math.abs(hx)>.5f || Math.abs(hy)>.5f) dpadSeen=true; }
-  else if(step==Step.NEUTRAL) { if(Math.abs(x)>.3f || Math.abs(y)>.3f || Math.abs(ax)>.3f || Math.abs(ay)>.3f) neutralWarned=true; }
+  else if(step==Step.NEUTRAL) { neutralWarned=Math.abs(x)>.3f || Math.abs(y)>.3f || Math.abs(ax)>.3f || Math.abs(ay)>.3f; } // latest rest sample decides; recentering clears the warning
   status="";
   return true;
  }
