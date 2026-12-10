@@ -964,15 +964,15 @@ int main() {
   require(s.ambientText.find("Now entering Portland Street.")!=std::string::npos,"the banner names the area just entered");
   require(s.ambientText.find("Next: Fight.")!=std::string::npos,"the banner carries the objective line, not the generic arrival line (wayfinding re-pin: the objective direction now leads on arrival)");
   require(s.ambientText.find("Technocopia entrance (44 Portland Street)")==std::string::npos,"the Technocopia line no longer hides the objective on arrival");
-  require(s.ambientTextTicks==420,"first-visit banner lasts seven seconds for sign and landmark");
+  require(s.ambientTextTicks==600,"first-visit banner dwell follows the reading budget (district depth 4; was fixed 420)");
   require(s.ambientText.find("Sign: PORTLAND STREET")!=std::string::npos,"first visit reads the street sign");
   // It fires exactly once: sixty idle ticks later the same banner is still
   // showing with its timer decayed, not re-fired to a fresh 240.
   for(int t=0;t<60;t++) { auto i0=idle(); s.step(i0,1); }
-  require(s.ambientTextTicks==360 && s.ambientText.find("Portland Street")!=std::string::npos,"the banner does not re-fire while the party stays");
-  // It expires: after the full 240 ticks the guide returns.
-  for(int t=0;t<360;t++) { auto i0=idle(); s.step(i0,1); }
-  require(s.ambientText.empty() && s.ambientTextTicks==0,"the banner clears after seven seconds");
+  require(s.ambientTextTicks==540 && s.ambientText.find("Portland Street")!=std::string::npos,"the banner does not re-fire while the party stays");
+  // It expires: after the full dwell the guide returns.
+  for(int t=0;t<540;t++) { auto i0=idle(); s.step(i0,1); }
+  require(s.ambientText.empty() && s.ambientTextTicks==0,"the banner clears after its dwell");
   require(s.explorationGuideText(1).find("Portland Street")!=std::string::npos,"the guide names the area after the banner expires");
   // Rapid crossings: back to the Market, the banner fires again, once.
   // The Rail Conductor guards the Portland east gate, so it must fall
@@ -981,7 +981,7 @@ int main() {
   s.world.walkers[0].x=6.5f; s.world.walkers[0].z=0.f; // Portland east gate -> Market
   auto back=idle(); back[0].interact=true; s.step(back,1);
   require(s.world.area==AreaId::Market,"the party travels back to the Market");
-  require(s.ambientText.find("Worcester Public Ramen Market")!=std::string::npos && s.ambientTextTicks==240,"the return crossing fires its own banner once");
+  require(s.ambientText.find("Worcester Public Ramen Market")!=std::string::npos && s.ambientText.find("Sign: WORCESTER PUBLIC RAMEN MARKET")!=std::string::npos && s.ambientTextTicks==600,"the first return reads the Market sign once (district depth 4)");
   // The banner does not persist across a save/reload: it is transient
   // feedback, not state. A fresh session loading the record gets the area
   // and the guide, but no banner.
@@ -1259,7 +1259,7 @@ int main() {
     s.world.walkers[0]={c.gx,c.gz}; s.world.gateCooldown=0;
     press(s);
     require(s.world.area==c.dest,"the gate opens once its guard falls");
-    require(s.ambientText.find(std::string("Now entering ")+areaShortName(c.dest)+".")!=std::string::npos && (s.ambientTextTicks==240||s.ambientTextTicks==420),"the arrival banner fires on travel after the guard falls");
+    require(s.ambientText.find(std::string("Now entering ")+areaShortName(c.dest)+".")!=std::string::npos && (s.ambientTextTicks==240||s.ambientTextTicks==600),"the arrival banner fires on travel after the guard falls");
    }
   }
   // Portland Street's west gate has two guards: blocked while either

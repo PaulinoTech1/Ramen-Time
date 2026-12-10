@@ -3076,12 +3076,23 @@ struct Session {
   const std::string actPrefix=completeGameMode?(std::string(campaignActTitle(campaignActFor(bossProgress)))+"  ·  "):"";
   // District identity pass B: the banner closes with the district's
   // own time-of-day (and rain) atmosphere line from the identity
-  // table, so arrival reads as this district at this hour. Interiors
-  // have no weather, matching localWeather.
-  const std::string detail=districtArrivalDetail(world.area,world.visits[static_cast<std::size_t>(world.area)]<=1,bossProgress.susanoDefeated);
-  ambientText=actPrefix+"Now entering "+areaShortName(world.area)+".\n"+line+"\n"+districtAtmosphereNote(world.area,clock.hour(),localWeather())+detail;
+  // table, so arrival reads as this district at this hour. Interior
+  // districts read the outdoor weather through their authored
+  // inside lines (roof, footprints, windows); district depth 4.
+  const unsigned areaBit=1u<<static_cast<unsigned>(world.area);
+  const bool showSign=world.visits[static_cast<std::size_t>(world.area)]<=2 && (districtSignShownMask&areaBit)==0;
+  const bool showSettled=bossProgress.susanoDefeated && (districtSettledShownMask&areaBit)==0;
+  const std::string detail=districtArrivalDetail(world.area,showSign,showSettled);
+  if(showSign) districtSignShownMask|=areaBit;
+  if(showSettled) districtSettledShownMask|=areaBit;
+  ambientText=actPrefix+"Now entering "+areaShortName(world.area)+".\n"+line+"\n"+districtAtmosphereNote(world.area,clock.hour(),weather,inInterior())+detail;
   if(world.visits[static_cast<std::size_t>(world.area)]<=1) { const std::string crew=crewMomentText(CrewMoment::Arrival,companions.mask,static_cast<int>(world.area),areaShortName(world.area)); if(!crew.empty()) ambientText+="\n"+crew; }
-  ambientTextTicks=detail.empty()?240:420;
+  // District depth 4: the detail banner carries new information
+  // (sign, landmark, routine) at 341-424 chars, which the fixed
+  // 420 ticks ran at 49-61 chars/sec. Detail dwell follows the
+  // reading budget; the repeat banner keeps its authored 240,
+  // extended by the Longer prompts setting.
+  ambientTextTicks=detail.empty()?(longerPrompts?360:240):bannerDwellTicks(ambientText,420);
   if(world.visits[static_cast<std::size_t>(world.area)]>1) companions.noteCallout(CompanionState::CrewCallout::NewDistrict);
  }
  bool cinematicActive() const { return (cinematicDef!=nullptr && cinematic.active()) || transitionCutscene.active(); }
@@ -3112,6 +3123,15 @@ struct Session {
  // record (save-format changes need Boss's word).
  bool scooterMountedThisSession{};
  bool mapOpenedThisSession{};
+ // District depth pass 4: arrival-detail shown masks. Transient,
+ // never saved, like the hints above. The sign/landmark detail shows
+ // once per session while a district is still new (visits<=2: the
+ // Market starts at visits=1 and its first return reads 2, and a
+ // banner that yielded to a claimed line retries on the next
+ // arrival instead of losing the detail forever). The settled-city
+ // routine shows once per district per session, not every arrival.
+ unsigned districtSignShownMask{};
+ unsigned districtSettledShownMask{};
  // The Fourth Egg triggers when the chicken has arrived (entrance text
  // beat "SOMETHING GOLDEN DROPS IN", ticks 80-160) and raises its wing.
  static constexpr int kFourthEggTriggerTick=135;
