@@ -95,14 +95,21 @@ public final class HapticRouter {
   return dt<0 || dt>=REPEAT_SUPPRESS_MS;
  }
  /** True when an event is urgent enough to break the GroundSlam
-  * suppression window in AndroidFeedback: taking damage, being
-  * thrown, coming back up, or the boss falling must never be
-  * swallowed by a slam still playing. Routine events wait. */
+  * suppression window in AndroidFeedback. Haptics depth 3: every
+  * harm variant that outranks plain damage in resolve() must break
+  * it too, because resolve() returns the variant, not
+  * PlayerDamage, so a guarded/cluck/poison/scream hit inside the
+  * window was swallowed whole. Edge outcomes fired exactly once
+  * (party defeat, phase change, domain) likewise cannot wait out
+  * the window or they are never felt. Routine events wait. */
  public static boolean breaksSlam(Feedback.Event event) {
   if(event==null) return false;
   switch(event) {
    case GroundSlam: case PlayerDamage: case PlayerThrown:
-   case Revived: case BossDefeated: return true;
+   case GuardBlock: case Cluck: case PhoenixScream: case PoisonPeck:
+   case FireDamage: case ElectricExplosion: case PlayerGrabbed:
+   case Revived: case BossDefeated: case PartyDefeated:
+   case PhaseChange: case DomainExpansion: return true;
    default: return false;
   }
  }
@@ -117,6 +124,9 @@ public final class HapticRouter {
   * used inline. Each player's own intensity value drives their own
   * scale; the reduced-motion factor applies uniformly. */
  public static float scale(float global,float intensity,boolean reduced) {
+  // Non-finite settings (corrupt prefs) fail closed: silence,
+  // never a NaN waveform amplitude.
+  if(!Float.isFinite(global) || !Float.isFinite(intensity)) return 0f;
   return Math.max(0,Math.min(1,global*intensity*(reduced?.4f:1)));
  }
 }

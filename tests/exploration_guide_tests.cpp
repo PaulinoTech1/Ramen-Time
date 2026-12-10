@@ -160,9 +160,9 @@ int main() {
   for(const auto& def:kBossDefs) if(std::string(def.tier)=="regional") defeat(r,def.id);
   { auto& gld=r.bossProgress.bosses[static_cast<std::size_t>(BossId::GoldenChicken)]; gld.defeated=true; gld.encountered=true; gld.bestPhase=3; }
   r.domain.domainUnlocked=true; r.domain.domainActivatedOnFinalGolden=true; r.domain.domainLastSpentDay=1;
-  require(r.explorationGoal().find("Face what waits beyond it.")!=std::string::npos && r.explorationGoal().find("Susano")==std::string::npos,"the SusanoGate objective hides the name until the offer was shown");
+  require(r.explorationGoal().find("face what waits beyond it.")!=std::string::npos && r.explorationGoal().find("Susano")==std::string::npos,"the SusanoGate objective hides the name until the offer was shown");
   r.bossProgress.susanoDiscovered=true;
-  require(r.explorationGoal().find("Face the Susano Chicken.")!=std::string::npos,"the SusanoGate objective names Susano once discovered");
+  require(r.explorationGoal().find("face the Susano Chicken.")!=std::string::npos,"the SusanoGate objective names Susano once discovered");
  }
  // --- A5: the tether clamp surfaces, solo parties hear nothing. ---
  {
@@ -462,7 +462,11 @@ int main() {
   require(s.explorationGuideText(1).find("Scooter -> objective: EAST")!=std::string::npos,"the guide carries the scooter line while riding");
   s.world.area=AreaId::Canal;
   require(s.objectiveGateSide()==0,"no gate side when the objective is here");
-  require(s.scooterObjectiveLine(1).find("objective is here")!=std::string::npos,"the scooter line says the objective is here");
+  // Same-district pointer (traversal refinement 2026-12-09): the line
+  // now names the direction to the objective point instead of a bare
+  // "objective is here"; that wording remains only at the point itself
+  // (pinned in scooter_traversal_tests).
+  require(s.scooterObjectiveLine(1).find("Scooter -> objective:")!=std::string::npos,"the scooter line points within the district");
   s.world.scooters[0].dismount();
   require(s.scooterObjectiveLine(1).empty(),"the scooter line clears on dismount");
   // Southbound: the Geno errand from Portland Street to Miss Ramen

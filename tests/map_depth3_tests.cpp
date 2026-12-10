@@ -74,7 +74,7 @@ int main() {
   p.susanoDiscovered=true;
   std::string t=mapText(w,p);
   require(has(t,"The Susano Chicken (hidden arena; discovered)"),"discovered Susano line");
-  require(!has(t,"beaten"),"discovered Susano is not beaten");
+  require(!has(t,"hidden arena; beaten"),"discovered Susano is not beaten");
   p.susanoChallengeUnlocked=true;
   t=mapText(w,p);
   require(has(t,"hidden arena; discovered"),"prior challenge unlock does not reopen the gate after a reset");

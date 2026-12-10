@@ -49,7 +49,7 @@ inline std::string characterText(const std::array<CharacterLevel,12>& levels,con
   for(int a=0;a<kAttributeCount;a++) out+=std::string(" ") + attrs[a] + " " + std::to_string(lv.attributes[static_cast<std::size_t>(a)]);
   out+="\n";
   const auto* bowl=lo.bowl>=0 && lo.bowl<static_cast<int>(kBowls.size())?&kBowls[static_cast<std::size_t>(lo.bowl)]:nullptr;
-  int ownedIng=0; for(int bit=0;bit<32;bit++) if((lo.ownedIngredients&(1u<<bit))!=0) ownedIng++;
+  int ownedIng=0; for(int bit=0;bit<static_cast<int>(kIngredients.size());bit++) if((lo.ownedIngredients&(1u<<bit))!=0) ownedIng++; // catalog bits only: torn high bits never inflate the count
   out+=std::string("  Bowl: ") + (bowl?std::string(bowl->name)+" ("+std::to_string(bowl->slots)+" slots, capacity "+std::to_string(bowl->capacity)+") "+bowl->specialization:"(none)") + "\n";
   out+="  Equipped ingredients:";
   bool anyIng=false;
@@ -60,7 +60,7 @@ inline std::string characterText(const std::array<CharacterLevel,12>& levels,con
    anyIng=true;
   }
   if(!anyIng) out+=" (none)";
-  out+=" | " + std::to_string(ownedIng) + " owned\n";
+  out+=" | " + std::to_string(ownedIng) + " owned of " + std::to_string(kIngredients.size()) + "\n";
   out+="  Techniques:";
   bool any=false;
   for(int t=0;t<5;t++) {
@@ -204,29 +204,17 @@ inline QuestRewardGrantState questRewardGrantState(const QuestReward& r,const Qu
  if(r.seal!=-1 && ctx.bosses!=nullptr && r.seal>=0 && r.seal<kBossCount) g.seal=ctx.bosses->bosses[static_cast<std::size_t>(r.seal)].defeated;
  return g;
 }
-// Display-only suppression for rewards with no production grant
-// path (coherence G8): quests 2 and 3 promise achievements (Quiet
-// Kindness, Warmth for Two) that no production path grants. The only
-// achievement grants are the quest 0 mirror (Solo Bowl), the Susano
-// victory (The Fifth Bowl), and storyChoose option rewards (Base
-// Rate, The Last Noodle, Chairman of the Alley, Technically Ramen,
-// The Fourth Chair). The journal therefore shows no reward line for
-// these two quests, in any lifecycle state. This is display only:
-// the records keep their rewards, no ending is invented, quests 1-3
-// are not completed, and no grant path is added; the ending-code
-// decision for the hand-built quests stays Boss-gated. Quest 1 needs
-// no suppression (its record reward is empty); quest 0 keeps showing
-// its granted Solo Bowl achievement.
-inline bool questRewardDisplaySuppressed(const QuestRecord& rec) {
- return rec.id!=nullptr && (std::string(rec.id)=="soft_soul" || std::string(rec.id)=="two_bowls_winter");
-}
 // The reward display line content ("Reward: ..."), or "" when the
-// effective reward has no part or the reward is suppressed (see
-// questRewardDisplaySuppressed). Each part names its catalog entry
+// effective reward has no part. Journal depth 3: quests 2 and 3
+// show their achievement rewards like every other determined
+// reward; the old display suppression rested on a no-grant-path
+// premise that the production mirrors (mirrorSoftSoulQuest /
+// mirrorWinterQuest in quest_views.h, called from Session) have
+// since falsified by granting Quiet Kindness and Warmth for Two.
+// Each part names its catalog entry
 // and its granted state. A seal part never names an undiscovered
 // boss: the generic form shows until the boss is discovered.
 inline std::string questRewardDisplay(const QuestRecord& rec,const QuestStageView& view,const QuestJournalContext& ctx) {
- if(questRewardDisplaySuppressed(rec)) return "";
  // H-F1 (R6.1.7), corrected 2026-11-22: the gate is on the OUTCOME
  // being undiscovered, not on the part being ungranted. An undiscovered
  // quest shows no reward line (a); a story quest with a branch shows no
