@@ -56,13 +56,22 @@ inline bool addXp(CharacterLevel& c,int amount,bool isRepeatBossWin) {
 // Discretionary points: 1 per level gained (level-1 total) minus points
 // already allocated. Clamped at 0 for an out-of-range record.
 inline int attributePoints(const CharacterLevel& c) {
- int spent=0; for(int a:c.attributes) spent+=a;
- return std::max(0,(c.level-1)-spent);
+ // Corrupt records clamp instead of overflowing: level into
+ // 1..kMaxLevel, each attribute into 0..kMaxAttribute, so the
+ // stated points never exceed what a valid record can hold.
+ long long spent=0;
+ for(int a:c.attributes) spent+=std::clamp(a,0,kMaxAttribute);
+ const long long earned=std::clamp(c.level,1,kMaxLevel)-1;
+ return static_cast<int>(std::max<long long>(0,earned-spent));
 }
 // True when a point is available and the attribute is below the cap of 20.
 inline bool allocate(CharacterLevel& c,Attribute attribute) {
  const auto i=static_cast<std::size_t>(attribute);
  if(i>=static_cast<std::size_t>(kAttributeCount)) return false;
+ // Never spend into a corrupt record: out-of-range level or any
+ // attribute outside 0..kMaxAttribute refuses, mutating nothing.
+ if(c.level<1 || c.level>kMaxLevel) return false;
+ for(int a:c.attributes) if(a<0 || a>kMaxAttribute) return false;
  if(attributePoints(c)<=0 || c.attributes[i]>=kMaxAttribute) return false;
  ++c.attributes[i];
  return true;

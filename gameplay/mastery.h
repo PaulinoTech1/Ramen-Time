@@ -45,7 +45,7 @@ inline bool grantMasteryXp(TechniqueMastery& m,int techIndex,int amount) {
  const int before=masteryTier(m.xp[static_cast<std::size_t>(techIndex)]);
  // A corrupt negative XP normalizes to zero before the grant lands,
  // instead of the grant being spent climbing back to zero.
- m.xp[static_cast<std::size_t>(techIndex)]=std::min(kMasteryMaxXp,std::max(0,m.xp[static_cast<std::size_t>(techIndex)])+amount);
+ m.xp[static_cast<std::size_t>(techIndex)]=static_cast<int>(std::min<long long>(kMasteryMaxXp,static_cast<long long>(std::max(0,m.xp[static_cast<std::size_t>(techIndex)]))+amount));
  return masteryTier(m.xp[static_cast<std::size_t>(techIndex)])>before;
 }
 // Mastery bonus per technique per tier (tier 0 = Apprentice = 0 bonus).
