@@ -238,6 +238,10 @@ inline CreditResult applyCredit(ProfileStore& store,const CreditEvent& event,std
  for(auto id:appliedIds) if(id==event.eventId) return CreditResult::AlreadyApplied;
  CharacterProfile* p=findProfile(store.roster,event.profileId);
  if(!p) return CreditResult::Rejected;
+ // Profile depth 3: a corrupt profile accrues nothing. The event is
+ // rejected unrecorded, so it can still apply after repair, and no
+ // counter is pushed further out of its valid range.
+ if(!validProfile(*p)) return CreditResult::Rejected;
  if(event.kind==CreditKind::Revive && p->statistics.revives<100000) ++p->statistics.revives;
  if(event.kind==CreditKind::Support && p->statistics.supports<100000) ++p->statistics.supports;
  if(event.kind==CreditKind::Guard && p->statistics.guards<100000) ++p->statistics.guards;

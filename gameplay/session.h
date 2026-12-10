@@ -4725,11 +4725,19 @@ struct Session {
   profileSessionCounted[static_cast<std::size_t>(slot)]=false;
   legacyWritesSuppressed=true; if(hostProfileId==kInvalidProfileId) { hostSlot=slot; hostProfileId=id; campaign.hostId=id; } return deriveSlotsFromProfiles();
  }
- void unbindSlotProfile(int slot) { flushSlotsToProfiles(); unbindSlot(slotBindings,slot); if(slot>=0 && slot<12) profileSessionCounted[static_cast<std::size_t>(slot)]=false; revalidateHost(); }
+ void unbindSlotProfile(int slot) {
+  // Profile depth 3: unbinding a slot that holds no binding is a
+  // no-op; it must not flush unflushed earnings as a side effect.
+  if(slot<0 || slot>=12 || slotBindings.slot[static_cast<std::size_t>(slot)]==kInvalidProfileId) return;
+  flushSlotsToProfiles(); unbindSlot(slotBindings,slot); profileSessionCounted[static_cast<std::size_t>(slot)]=false; revalidateHost();
+ }
  // Name the host profile (the lobby calls this after applying the
  // bindings). The id must be bound to a slot; otherwise nothing
  // changes and the call fails closed.
  bool setHostProfile(ProfileId id) {
+  // Profile depth 3: the invalid id matches every unbound slot, so
+  // naming it host would move host confirmation to an unbound slot.
+  if(id==kInvalidProfileId) return false;
   for(int i=0;i<12;i++) if(slotBindings.slot[static_cast<std::size_t>(i)]==id) { hostSlot=i; hostProfileId=id; campaign.hostId=id; return true; }
   return false;
  }
@@ -4809,7 +4817,7 @@ struct Session {
  std::string profileListText() const {
   std::string out;
   for(int i=0;i<kCharacterTemplateCount;i++) { const auto& t=kCharacterTemplates[static_cast<std::size_t>(i)]; out+='T'; out+='\t'; out+=std::to_string(i); out+='\t'; out+=t.name; out+='\t'; out+=t.blurb; out+='\n'; }
-  for(const auto& p:profileStore.roster.profiles) { out+='P'; out+='\t'; out+=std::to_string(p.id); out+='\t'; out+=hexEncodeName(p.displayName); out+='\t'; out+=std::to_string(p.level.level); out+='\n'; }
+  for(const auto& p:profileStore.roster.profiles) { if(!validProfile(p)) continue; out+='P'; out+='\t'; out+=std::to_string(p.id); out+='\t'; out+=hexEncodeName(p.displayName); out+='\t'; out+=std::to_string(p.level.level); out+='\n'; } // profile depth 3: the lobby never offers a corrupt profile
   return out;
  }
  bool deriveSlotsFromProfiles() { dropInvalidBindings(profileStore,slotBindings); if(!profileGoverned()) return false; if(!deriveSlotProgression(profileStore,slotBindings,levels,loadouts,mastery)) return false; applyBuilds(); return true; }
@@ -6451,6 +6459,10 @@ struct Session {
    const ProfileId id=slotBindings.slot[static_cast<std::size_t>(i)];
    if(id==kInvalidProfileId) continue;
    if(CharacterProfile* p=findProfile(profileStore.roster,id); p) {
+    // Profile depth 3: clamp corrupt counters back into range so
+    // the tick never leaves an unloadable profile behind.
+    p->statistics.sessions=std::clamp(p->statistics.sessions,0,100000);
+    p->statistics.playTicks=std::clamp(p->statistics.playTicks,0,100000000);
     if(!profileSessionCounted[static_cast<std::size_t>(i)]) { profileSessionCounted[static_cast<std::size_t>(i)]=true; if(p->statistics.sessions<100000) ++p->statistics.sessions; }
     if(p->statistics.playTicks<100000000) ++p->statistics.playTicks;
    }

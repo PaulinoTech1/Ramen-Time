@@ -360,6 +360,10 @@ inline bool validRoster(const CharacterRoster& roster) {
  return true;
 }
 inline bool createProfile(CharacterRoster& roster,int templateIndex,const std::string& displayName,ProfileId& assignedId) {
+ // Profile depth 3: mutators fail closed on a corrupt roster. A
+ // rewound nextId would mint a duplicate id; refuse instead of
+ // compounding the corruption. Refusals change nothing.
+ if(!validRoster(roster)) return false;
  if(roster.profiles.size()>=static_cast<std::size_t>(kMaxProfiles)) return false;
  // Creation stops one id short of the bound: the largest issuable id is
  // INT64_MAX-1, so the roster stays loadable after the last create.
@@ -372,6 +376,7 @@ inline bool createProfile(CharacterRoster& roster,int templateIndex,const std::s
  return true;
 }
 inline bool renameProfile(CharacterRoster& roster,ProfileId id,const std::string& newName) {
+ if(id==kInvalidProfileId || !validRoster(roster)) return false;
  if(!validDisplayName(newName)) return false;
  for(auto& p:roster.profiles) if(p.id==id) { p.displayName=newName; return true; }
  return false;
@@ -380,13 +385,14 @@ inline bool renameProfile(CharacterRoster& roster,ProfileId id,const std::string
 // that leaves the roster untouched. The confirmation UI lands in Phase F;
 // this API enforces the rule so no caller can delete by accident.
 inline bool removeProfile(CharacterRoster& roster,ProfileId id,bool confirmed) {
- if(!confirmed) return false;
+ if(!confirmed || id==kInvalidProfileId || !validRoster(roster)) return false;
  const auto it=std::find_if(roster.profiles.begin(),roster.profiles.end(),[id](const CharacterProfile& p){ return p.id==id; });
  if(it==roster.profiles.end()) return false;
  roster.profiles.erase(it);
  return true;
 }
 inline bool setProfileAppearance(CharacterRoster& roster,ProfileId id,const CharacterAppearance& appearance) {
+ if(id==kInvalidProfileId || !validRoster(roster)) return false;
  if(!validAppearance(appearance)) return false;
  for(auto& p:roster.profiles) if(p.id==id) { p.appearance=appearance; return true; }
  return false;
