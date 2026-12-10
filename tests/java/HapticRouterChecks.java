@@ -13,8 +13,8 @@ public final class HapticRouterChecks {
  /** Priority table, written from the documented order (design doc
   * section F3), highest rank first. Bit 65536 is absent: it never
   * resolves. Bits sharing an event share a rank. */
- static final int[] BITS={32768,8192,4096,512,64,32,4,2,128,256,8,16,2048,16384,1024,1};
- static final Feedback.Event[] EVENTS={Feedback.Event.GroundSlam,Feedback.Event.PlayerThrown,Feedback.Event.PoisonPeck,Feedback.Event.PhoenixScream,Feedback.Event.Cluck,Feedback.Event.PlayerDamage,Feedback.Event.EggImpact,Feedback.Event.EggThrow,Feedback.Event.Revived,Feedback.Event.Revived,Feedback.Event.Dodge,Feedback.Event.ChargeReady,Feedback.Event.PhaseChange,Feedback.Event.Cured,Feedback.Event.TeleportHit,Feedback.Event.EggPickup};
+ static final int[] BITS={32768,8192,4096,512,64,1<<24,32,4,2,128,256,8,16,2048,16384,1024,1};
+ static final Feedback.Event[] EVENTS={Feedback.Event.GroundSlam,Feedback.Event.PlayerThrown,Feedback.Event.PoisonPeck,Feedback.Event.PhoenixScream,Feedback.Event.Cluck,Feedback.Event.GuardBlock,Feedback.Event.PlayerDamage,Feedback.Event.EggImpact,Feedback.Event.EggThrow,Feedback.Event.Revived,Feedback.Event.Revived,Feedback.Event.Dodge,Feedback.Event.ChargeReady,Feedback.Event.PhaseChange,Feedback.Event.Cured,Feedback.Event.TeleportHit,Feedback.Event.EggPickup};
  static int rankOf(int bit) { for(int i=0;i<BITS.length;i++) if(BITS[i]==bit) return BITS.length-i; return 0; }
  static Feedback.Event eventOf(int bit) { for(int i=0;i<BITS.length;i++) if(BITS[i]==bit) return EVENTS[i]; return Feedback.Event.EggPickup; }
 
@@ -65,9 +65,19 @@ public final class HapticRouterChecks {
   for(int x=1;x<65536;x++) check(HapticRouter.resolve(x)!=null);
   // Unknown bits fall through to the default, exactly as the old
   // inline chain did.
-  // (Bit 17 became the Living Arena prop-grab bit; bit 24 is the first unknown bit.)
-  check(HapticRouter.resolve(1<<24)==Feedback.Event.EggPickup);
-  check(HapticRouter.resolve(65536|(1<<24))==Feedback.Event.EggPickup);
+  // (Bits 17-23 are Living Arena props; bit 24 is the guard block;
+  // bit 25 is the first unknown bit.)
+  check(HapticRouter.resolve(1<<25)==Feedback.Event.EggPickup);
+  check(HapticRouter.resolve(65536|(1<<25))==Feedback.Event.EggPickup);
+  // Guard block: wins over the plain damage bit it always rides with,
+  // loses to cluck/poison/thrown/ground slam.
+  check(HapticRouter.resolve(HapticRouter.GUARD_BLOCK_BIT)==Feedback.Event.GuardBlock);
+  check(HapticRouter.resolve(HapticRouter.GUARD_BLOCK_BIT|32)==Feedback.Event.GuardBlock);
+  check(HapticRouter.resolve(HapticRouter.GUARD_BLOCK_BIT|64)==Feedback.Event.Cluck);
+  check(HapticRouter.resolve(HapticRouter.GUARD_BLOCK_BIT|4096)==Feedback.Event.PoisonPeck);
+  check(HapticRouter.resolve(HapticRouter.GUARD_BLOCK_BIT|8192)==Feedback.Event.PlayerThrown);
+  check(HapticRouter.resolve(HapticRouter.GUARD_BLOCK_BIT|32768)==Feedback.Event.GroundSlam);
+  check(HapticRouter.resolve(HapticRouter.GUARD_BLOCK_BIT|65536)==Feedback.Event.GuardBlock);
   // Living Arena prop moves: each prop impact has its own event, just below GroundSlam;
   // the grab sits just below PlayerDamage.
   check(HapticRouter.resolve(HapticRouter.PROP_SLAM_BIT)==Feedback.Event.PropSlam);
@@ -87,8 +97,8 @@ public final class HapticRouterChecks {
   // It resolves EggPickup with an unknown bit beside it (the pair
   // sweep above already covers every documented bit beside it),
   // and the sound-only cluck mask changes nothing.
-  check(HapticRouter.resolve(1|(1<<24))==Feedback.Event.EggPickup);
-  check(HapticRouter.resolve(1|65536|(1<<24))==Feedback.Event.EggPickup);
+  check(HapticRouter.resolve(1|(1<<25))==Feedback.Event.EggPickup);
+  check(HapticRouter.resolve(1|65536|(1<<25))==Feedback.Event.EggPickup);
   check(HapticRouter.resolve(1|1024|2048|16384)==Feedback.Event.PhaseChange);
   // Participant bit test over the whole mask space at 12 players.
   for(int mask=0;mask<4096;mask++) for(int p=0;p<12;p++)
@@ -149,6 +159,18 @@ public final class HapticRouterChecks {
     check(rec.calls.equals(want));
    }
   }
+  // Same-event repeat suppression: inside 90 ms a repeat is one
+  // event; a different event, the window edge, a wrapped clock, and
+  // the edge-fired victory/defeat events always play.
+  check(HapticRouter.shouldPlay(null,0,Feedback.Event.EggImpact,0));
+  check(!HapticRouter.shouldPlay(Feedback.Event.EggImpact,1000,Feedback.Event.EggImpact,1000));
+  check(!HapticRouter.shouldPlay(Feedback.Event.EggImpact,1000,Feedback.Event.EggImpact,1089));
+  check(HapticRouter.shouldPlay(Feedback.Event.EggImpact,1000,Feedback.Event.EggImpact,1090));
+  check(HapticRouter.shouldPlay(Feedback.Event.EggImpact,1000,Feedback.Event.PlayerDamage,1001));
+  check(HapticRouter.shouldPlay(Feedback.Event.GuardBlock,1000,Feedback.Event.GuardBlock,500));
+  check(HapticRouter.shouldPlay(Feedback.Event.BossDefeated,1000,Feedback.Event.BossDefeated,1001));
+  check(HapticRouter.shouldPlay(Feedback.Event.PartyDefeated,1000,Feedback.Event.PartyDefeated,1001));
+  check(HapticRouter.REPEAT_SUPPRESS_MS>=2*33 && HapticRouter.REPEAT_SUPPRESS_MS<150);
   System.out.println("HapticRouter checks="+checks+" PASS");
  }
 }

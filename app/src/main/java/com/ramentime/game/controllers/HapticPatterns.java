@@ -45,6 +45,8 @@ public final class HapticPatterns {
    case Cured: return new long[]{50,50,90};                                         // soft tap, then relief
    case Revived: return new long[]{90,80,90,80,180};                                // back on your feet
    case BossDefeated: return new long[]{90,70,90,70,90,70,260};                     // the fanfare: longer than a revive
+   case GuardBlock: return new long[]{45,30,45};                                // firm double-thunk: the block held
+   case PartyDefeated: return new long[]{160,70,220};                            // descending, unlike the rising BossDefeated
    case DomainExpansion: return new long[]{60,250,100,100,100,180};
    default: return new long[]{140};
   }
@@ -80,6 +82,8 @@ public final class HapticPatterns {
    case Cured: return new int[]{100,0,150};
    case Revived: return new int[]{140,0,180,0,220};
    case BossDefeated: return new int[]{150,0,180,0,210,0,255};
+   case GuardBlock: return new int[]{190,0,190};
+   case PartyDefeated: return new int[]{170,0,110};
    case DomainExpansion: return new int[]{100,0,80,130,180,255};
    default: return new int[]{230};
   }

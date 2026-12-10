@@ -16,7 +16,7 @@ public final class HapticPatternsChecks {
   // positive total duration, at least one on-segment, amplitudes
   // in 0..255, and no trailing off-segment.
   Feedback.Event[] events=Feedback.Event.values();
-  check(events.length==29);
+  check(events.length==31); // 29 + GuardBlock/PartyDefeated from the haptics audit union
   for(Feedback.Event e:events) {
    long[] t=HapticPatterns.timings(e); int[] a=HapticPatterns.amplitudes(e);
    check(t!=null && a!=null && t.length==a.length && t.length>0);
@@ -57,7 +57,8 @@ public final class HapticPatternsChecks {
   check(HapticRouter.resolve(16384|8)==Feedback.Event.Dodge);
   check(HapticRouter.resolve(1024|16)==Feedback.Event.ChargeReady);
   check(HapticRouter.resolve(2048|65536)==Feedback.Event.PhaseChange);
-  check(HapticRouter.resolve(1<<24)==Feedback.Event.EggPickup); // unknown bits keep the pinned default
+  check(HapticRouter.resolve(1<<24)==Feedback.Event.GuardBlock); // guard-block bit from the haptics audit union
+  check(HapticRouter.resolve(1<<25)==Feedback.Event.EggPickup); // unknown bits keep the pinned default
   // GroundSlam suppression: urgent meanings break through, routine
   // ones wait out the window, a second slam always plays.
   check(HapticRouter.breaksSlam(Feedback.Event.GroundSlam));

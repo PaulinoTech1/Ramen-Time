@@ -11,6 +11,8 @@ public final class AndroidFeedback implements Feedback {
  public boolean reduced=false;
  public final String[] result=new String[Assignments.LIMIT];
  private final long[] slamUntil=new long[Assignments.LIMIT];
+ private final Event[] lastEvent=new Event[Assignments.LIMIT];
+ private final long[] lastPlayMs=new long[Assignments.LIMIT];
  public AndroidFeedback(Assignments a) { assignments=a; java.util.Arrays.fill(enabled,true); java.util.Arrays.fill(intensity,.5f); java.util.Arrays.fill(result,"UNVERIFIED"); }
  @SuppressWarnings("deprecation")
  private Vibrator vibrator(int p) {
@@ -28,7 +30,9 @@ public final class AndroidFeedback implements Feedback {
  public void play(int p,Event event) {
   if(p<0 || p>=Assignments.LIMIT) return;
   if(!globallyEnabled || !enabled[p] || global<=0 || intensity[p]<=0) return;
-  if(!HapticRouter.breaksSlam(event) && SystemClock.uptimeMillis()<slamUntil[p]) return;
+  long nowMs=SystemClock.uptimeMillis();
+  if(!HapticRouter.breaksSlam(event) && nowMs<slamUntil[p]) return; // urgent events break the slam window; routine events wait
+  if(!HapticRouter.shouldPlay(lastEvent[p],lastPlayMs[p],event,nowMs)) return; // same-event repeats inside 90 ms read as one event, not a stutter
   try {
    Vibrator v=vibrator(p); if(v==null) { result[p]="UNSUPPORTED: no accessible controller vibrator"; return; }
    long[] timings=HapticPatterns.timings(event); int[] amplitudes=HapticPatterns.amplitudes(event);
@@ -38,10 +42,11 @@ public final class AndroidFeedback implements Feedback {
     else { amplitudes[i]=VibrationEffect.DEFAULT_AMPLITUDE; timings[i]=Math.max(1,Math.round(timings[i]*scale)); }
    }
    v.cancel(); v.vibrate(VibrationEffect.createWaveform(timings,amplitudes,-1));
-   if(event==Event.GroundSlam) slamUntil[p]=SystemClock.uptimeMillis()+260;
+   lastEvent[p]=event; lastPlayMs[p]=nowMs;
+   if(event==Event.GroundSlam) slamUntil[p]=nowMs+260;
    result[p]="UNVERIFIED: request accepted; confirm physical output";
   } catch(RuntimeException e) { result[p]="UNVERIFIED: "+e.getClass().getSimpleName(); }
  }
- public void stop(int p) { if(p<0 || p>=Assignments.LIMIT) return; slamUntil[p]=0; try { Vibrator v=vibrator(p); if(v!=null) v.cancel(); } catch(RuntimeException ignored) { result[p]="UNVERIFIED: cancellation failed"; } }
+ public void stop(int p) { if(p<0 || p>=Assignments.LIMIT) return; slamUntil[p]=0; lastEvent[p]=null; try { Vibrator v=vibrator(p); if(v!=null) v.cancel(); } catch(RuntimeException ignored) { result[p]="UNVERIFIED: cancellation failed"; } }
  public void stopAll() { for(int i=0;i<Assignments.LIMIT;i++) stop(i); }
 }
