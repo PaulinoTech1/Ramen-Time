@@ -30,6 +30,13 @@ int main() {
  require(bannerDwellTicks(std::string(400,'x'),240)==600,"dwell capped at 600 ticks");
  require(bannerDwellTicks("line one\nline two",90)==90+3*16,"newlines do not count as visible characters");
  require(bannerDwellTicks("",180)==180,"empty text keeps the floor");
+ // Longer prompts (accessibility depth 5): off byte-identical, on
+ // stretches floor, reading budget, and cap by half again.
+ require(bannerDwellTicks(std::string(120,'x'),240,false)==450,"longer off is byte-identical");
+ require(bannerDwellTicks("Short.",240,true)==360,"longer floor is half again");
+ require(bannerDwellTicks(std::string(120,'x'),240,true)==135+5*120,"longer reading budget is 5 ticks per char");
+ require(bannerDwellTicks(std::string(400,'x'),240,true)==900,"longer dwell capped at 900 ticks");
+ require(bannerDwellTicks(std::string(120,'x'),240,true)>bannerDwellTicks(std::string(120,'x'),240),"longer strictly extends a long line");
  // Every literal-length class reads at or under 20 chars/sec effective.
  for(std::size_t n=40;n<=200;n+=20) {
   const int ticks=bannerDwellTicks(std::string(n,'x'),240);

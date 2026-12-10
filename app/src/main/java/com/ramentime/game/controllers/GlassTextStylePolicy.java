@@ -64,6 +64,22 @@ final class GlassTextStylePolicy {
  static int qteArgb(boolean highContrast) { return highContrast?QTE_HIGH_CONTRAST_ARGB:QTE_ARGB; }
  static int buttonFocusArgb(boolean highContrast) { return highContrast?BUTTON_FOCUS_HIGH_CONTRAST_ARGB:BUTTON_FOCUS_ARGB; }
  static int buttonLockedArgb(boolean highContrast) { return highContrast?BUTTON_LOCKED_HIGH_CONTRAST_ARGB:BUTTON_LOCKED_ARGB; }
+ /** Lobby button fills (accessibility depth 5): the lobby read neither
+  * UI Scale nor high contrast, so its buttons stayed fixed glass.
+  * Glass values are the lobby's authored fills, unchanged when off;
+  * high-contrast variants are opaque and cream text clears 7:1.
+  * Focus also reads by the marker text, never by fill alone. */
+ static final int LOBBY_BUTTON_ARGB=0xff33485f;
+ static final int LOBBY_CONTINUE_ARGB=0xff2e6b50;
+ static final int LOBBY_FOCUS_ARGB=0xffb5892e;
+ static final int LOBBY_BUTTON_HIGH_CONTRAST_ARGB=0xFF1D2A3A;
+ static final int LOBBY_CONTINUE_HIGH_CONTRAST_ARGB=0xFF123524;
+ static final int LOBBY_FOCUS_HIGH_CONTRAST_ARGB=0xFF4A3D12;
+ static int lobbyButtonArgb(boolean highContrast,boolean primary) {
+  return highContrast?(primary?LOBBY_CONTINUE_HIGH_CONTRAST_ARGB:LOBBY_BUTTON_HIGH_CONTRAST_ARGB)
+                     :(primary?LOBBY_CONTINUE_ARGB:LOBBY_BUTTON_ARGB);
+ }
+ static int lobbyFocusArgb(boolean highContrast) { return highContrast?LOBBY_FOCUS_HIGH_CONTRAST_ARGB:LOBBY_FOCUS_ARGB; }
  static final int PANEL_CORNER_DP=16;
  static final int PANEL_STROKE_DP=1;
  static final int PANEL_ELEVATION_DP=4;
