@@ -28,15 +28,16 @@ public final class AndroidFeedback implements Feedback {
  }
  public boolean supportsRumble(int p) { try { return vibrator(p)!=null; } catch(RuntimeException e) { return false; } }
  public void play(int p,Event event) {
-  if(p<0 || p>=Assignments.LIMIT) return;
-  if(!globallyEnabled || !enabled[p] || global<=0 || intensity[p]<=0) return;
+  if(p<0 || p>=Assignments.LIMIT || event==null) return;
+  if(!globallyEnabled || !enabled[p] || !(global>0) || !(intensity[p]>0)) return;
+  float scale=HapticRouter.scale(global,intensity[p],reduced);
+  if(!(scale>0)) return; // non-finite or zero intensity: silence, not a faint buzz
   long nowMs=SystemClock.uptimeMillis();
   if(!HapticRouter.breaksSlam(event) && nowMs<slamUntil[p]) return; // urgent events break the slam window; routine events wait
   if(!HapticRouter.shouldPlay(lastEvent[p],lastPlayMs[p],event,nowMs)) return; // same-event repeats inside 90 ms read as one event, not a stutter
   try {
    Vibrator v=vibrator(p); if(v==null) { result[p]="UNSUPPORTED: no accessible controller vibrator"; return; }
    long[] timings=HapticPatterns.timings(event); int[] amplitudes=HapticPatterns.amplitudes(event);
-   float scale=HapticRouter.scale(global,intensity[p],reduced);
    for(int i=0;i<amplitudes.length;i++) if(amplitudes[i]>0) {
     if(v.hasAmplitudeControl()) amplitudes[i]=Math.max(1,Math.round(amplitudes[i]*scale));
     else { amplitudes[i]=VibrationEffect.DEFAULT_AMPLITUDE; timings[i]=Math.max(1,Math.round(timings[i]*scale)); }

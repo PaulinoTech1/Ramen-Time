@@ -40,7 +40,7 @@ public final class CalibrationWizardChecks {
   check(w.feedKey(200) && w.currentButtonAction().equals("Dodge"));
   check(!w.feedKey(200) && w.currentButtonAction().equals("Dodge"));
   check(w.skipButton() && w.currentButtonAction().equals("Collect"));
-  for(int i=2;i<MappingProfile.ACTIONS.length;i++) check(w.feedKey(300+i));
+  for(int i=2;i<MappingProfile.ACTIONS.length;i++) check(w.feedKey(188+i)); // BUTTON_3.. bindable capture keys
   check(w.step()==CalibrationWizard.Step.DPAD);
   check(!w.dpadSeen());
   check(w.feedAxes(sample(0,0,0,0,0,0,1,0)));
@@ -55,7 +55,7 @@ public final class CalibrationWizardChecks {
   check(Math.abs(done.neutral[2]-.02f)<1e-6f && Math.abs(done.neutral[3]-.03f)<1e-6f);
   check(done.deadZone>=.05f);
   check(Math.abs(done.triggerDeadZone-.07f)<1e-6f);
-  check(done.binding("Confirm")==200 && done.binding("Dodge")==97 && done.binding("Collect")==302);
+  check(done.binding("Confirm")==200 && done.binding("Dodge")==97 && done.binding("Collect")==190);
   check(start.neutral[0]==0 && start.binding("Confirm")==96);
   check(w.feedAxes(sample(0,0,0,0,0,0,0,0)));
   check(!w.feedKey(1) && !w.next());

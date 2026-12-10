@@ -192,12 +192,12 @@ inline std::string openingText(const MarketOpening& o,unsigned presence=1u,unsig
  if(o.walking()) {
   if(o.stage==OpeningStage::OutsideMarket) return "160 GREEN STREET | Walk with the left stick through the lit center doorway.";
   bool near=false; for(unsigned i=0;i<12;i++) near=near||o.nearCounter(i);
-  return near?"KURU KURU RAMEN\nPress Confirm (X) to order one bowl.":"Walk to the ramen counter at the far end. South doorway: return outside.";
+  return near?"KURU KURU RAMEN\nPress Confirm (X) to order one bowl.":"Walk to the ramen counter at the far end. The doorway behind you returns outside.";
  }
  if(o.stage==OpeningStage::Entrance) {
   if(o.entranceTicks<80) return "THE MARKET GOES QUIET: Four ajitama hit the counter. Every chopstick in the market stops mid-air.";
   if(o.entranceTicks<160) return "SOMETHING GOLDEN DROPS IN: THE GOLDEN CHICKEN has smelled the ajitama.";
-  return "EGGS EVERYWHERE: Your four ajitama scatter, and hundreds more eggs spill across the market floor. Square picks them up, R1 throws, Circle dodges. Fight!";
+  return "EGGS EVERYWHERE: Your four ajitama scatter, and hundreds more eggs spill across the market floor. Square picks them up, R1 throws, Circle dodges, hold R2 to charge, L1 guards. Fight!";
  }
  const auto& l=kOpeningScript[static_cast<std::size_t>(o.line)];
  const PartyView view=makePartyView(presence,companions);

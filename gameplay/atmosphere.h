@@ -177,8 +177,12 @@ inline TimeTint timeOfDayTint(int minuteOfDay) {
     keys[i].brightness+(keys[i+1].brightness-keys[i].brightness)*t};
   }
  }
- // 21:00 to midnight: hold the last keyframe (night), no wrap jump.
- return {keys.back().tint,keys.back().brightness};
+ // 21:00 to midnight: ease into the 00:00 keyframe so the tint and
+ // brightness are continuous across the day wrap, no midnight jump.
+ const float span=static_cast<float>(1440-keys.back().minute);
+ const float t=span>0.f?static_cast<float>(m-keys.back().minute)/span:0.f;
+ return {lerpRgb(keys.back().tint,keys.front().tint,t),
+  keys.back().brightness+(keys.front().brightness-keys.back().brightness)*t};
 }
 inline TimeTint timeOfDayTint(const WorldClock& clock) {
  return timeOfDayTint(clock.minuteOfDay);

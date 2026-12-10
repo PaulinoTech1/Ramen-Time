@@ -151,7 +151,7 @@ static void testOpening() {
  require(!contains(speakableTextAllSurfaces(s,1),"Order so far"),"opening: fresh session speakable excludes the order status line");
  require(speakableTextAllSurfaces(s,1)==voiceOpeningText(s.opening,s.tutorialOfferDue()),"opening: speakable delegates to the opening branch");
  s.opening.stage=OpeningStage::OutsideMarket; s.opening.arrivalPage=kArrivalPages;
- require(speakableTextAllSurfaces(s,1)=="160 GREEN STREET | Walk with the left stick through the lit center doorway.","opening: walking outside speaks the green street line");
+ require(speakableTextAllSurfaces(s,1)=="160 GREEN STREET | Walk with the left stick through the lit center doorway."+tutorialOfferLine(),"opening: walking outside speaks the green street line");
  // Arrival pages: story plus the offer line on every page while due
  // (H-FH-1 re-offer), no read-gate footer.
  s.opening=MarketOpening::newGame();
@@ -500,7 +500,7 @@ static void testFortune() {
  s.fortune.page=1;
  require(contains(speakableTextAllSurfaces(s,15),"A RAMEN READING"),"fortune: page past 0 blocks without establishment");
  s.opening.stage=OpeningStage::OutsideMarket; s.opening.arrivalPage=kArrivalPages; s.world.exploring=false;
- require(speakableTextAllSurfaces(s,15)=="160 GREEN STREET | Walk with the left stick through the lit center doorway.","fortune: outside-market stage suppresses the fortune branch");
+ require(speakableTextAllSurfaces(s,15)=="160 GREEN STREET | Walk with the left stick through the lit center doorway."+tutorialOfferLine(),"fortune: outside-market stage suppresses the fortune branch");
 }
 static void testModalShape() {
  require(voiceShapeModalText("Line one\nCross/R1: back to the counter\nLine two",false)=="Line one\nLine two","shape: Cross/R1 footer dropped");
