@@ -88,6 +88,30 @@ inline const char* npcRecognitionLine(NpcId id) {
 inline std::string genoTitledName() { const auto& geno=npcDef(NpcId::Geno); return std::string(geno.name)+" ("+geno.title+")"; }
 inline std::string genoSceneHeader(bool domain) { return genoTitledName()+(domain?": Domain":": Lesson"); }
 inline std::string genoPausedLine() { return "Listen to "+genoTitledName()+". Controls are paused."; }
+// Schedule legibility (weather/time refinement 2026-12-09): presence by
+// hour is a pure derivation from the authored window, and the away line
+// names the return hour so an absent NPC's spot explains itself instead
+// of the talk prompt silently vanishing at the window edge.
+inline bool npcPresentAtHour(const NpcDef& def,int hour) { return hour>=def.startHour && hour<def.endHour; }
+inline std::string npcAwayLine(const NpcDef& def) {
+ const auto pad=[](int v) { return (v<10?"0":"")+std::to_string(v); };
+ std::string name=def.name;
+ if(def.title!=nullptr && *def.title) { name+=" ("; name+=def.title; name+=")"; }
+ return name+" is away. Back at "+pad(def.startHour)+":00.";
+}
+// The nearest roster NPC in this area who is away by schedule at this
+// hour, within talk radius 2 of a walker, or Count if none. Pure: reads
+// the defs and the hour, never roster state.
+inline NpcId nearestAbsentNpc(AreaId area,float x,float z,int hour) {
+ NpcId best=NpcId::Count; float bestD=4.f;
+ for(int i=0;i<kNpcCount;i++) {
+  const auto& def=kNpcDefs[static_cast<std::size_t>(i)];
+  if(def.area!=area || npcPresentAtHour(def,hour)) continue;
+  const float dx=x-def.x,dz=z-def.z,d=dx*dx+dz*dz;
+  if(d<=bestD) { bestD=d; best=static_cast<NpcId>(i); }
+ }
+ return best;
+}
 // The Exploitative Owner's evidence chain: three facts that, together,
 // establish exploitation through credible evidence rather than gossip.
 // Each fact is learned by observing or talking, and each sets an event flag.
