@@ -83,22 +83,33 @@ inline std::string routeStopClause(const std::vector<AreaId>& path,unsigned visi
 // (objectiveRoute), origin first, destination last; `visited` is
 // the visited-area mask. Leading space included.
 inline std::string longRouteClause(const std::vector<AreaId>& path,unsigned visited) {
- if(path.size()<3) return ""; // fewer than two hops
- if(path.size()==3) return routeStopClause(path,visited);
- const int hops=static_cast<int>(path.size())-1;
+ // Midgame depth 4: the Technocopia interiors are rooms inside one
+ // building on Portland Street, not districts on the journey. A leg
+ // starting on the research floor counted the lobby and Portland as
+ // two of "four districts away" and named the lobby as a district
+ // passed through, while the direction clause already said "Exit to
+ // Portland Street". Count and name street districts only; the stop
+ // clause reads the same filtered path (interiors hold no stop).
+ std::vector<AreaId> street;
+ for(const AreaId a:path)
+  if(a!=AreaId::TechnocopiaLobby && a!=AreaId::TechnocopiaResearch) street.push_back(a);
+ if(street.size()<3) return ""; // fewer than two street hops
+ if(street.size()==3) return routeStopClause(street,visited);
+ const int hops=static_cast<int>(street.size())-1;
  std::string out=" "+pacingNumberWordCapital(hops)+" districts away";
  bool allVisited=true;
- for(std::size_t i=1;i+1<path.size();i++)
-  if((visited&(1u<<static_cast<unsigned>(path[i])))==0) allVisited=false;
+ for(std::size_t i=1;i+1<street.size();i++)
+  if((visited&(1u<<static_cast<unsigned>(street[i])))==0) allVisited=false;
  if(allVisited) {
   out+=", through ";
-  for(std::size_t i=1;i+1<path.size();i++) {
-   if(i>1) out+=(i+2==path.size()?", and ":", ");
-   out+=areaShortName(path[i]);
+  const std::size_t named=street.size()-2;
+  for(std::size_t i=1;i+1<street.size();i++) {
+   if(i>1) out+=(i+2==street.size()?(named==2?" and ":", and "):", ");
+   out+=areaShortName(street[i]);
   }
  }
  out+=".";
- out+=routeStopClause(path,visited);
+ out+=routeStopClause(street,visited);
  return out;
 }
 } // namespace ramen

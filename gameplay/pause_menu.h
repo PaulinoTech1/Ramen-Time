@@ -135,6 +135,13 @@ struct QuestJournalContext {
  bool recoveryActive=false;
  AreaId recoveryArea=AreaId::Count;
  std::string recoveryNext;
+ // Midgame depth 4: the synthesized campaign entry also heads the
+ // journal through the seal campaign (NextSeal), not only Recovery:
+ // at seals 4-10 the journal showed counts and "No quests discovered
+ // yet" while the guide named the next seal, and the cursor had no
+ // campaign line to rest on. The caller sets the entry title; empty
+ // keeps the Recovery errand title byte-identical.
+ std::string campaignTitle;
  // Journal/inventory clarity (2026-12-09): production opts in to a
  // campaign progress line (seals and roster counts) under the title.
  // Counts only, never names, so undiscovered bosses cannot leak.
@@ -521,7 +528,7 @@ inline std::string questJournalText(const QuestJournalContext& ctx) {
  // Session::explorationGoal), so journal and guide cannot disagree.
  // It is not one of the 24 quest records and stays out of the count.
  if(ctx.recoveryActive) {
-  active+=" [*] The errand (active)\n";
+  active+=" [*] "+(ctx.campaignTitle.empty()?std::string("The errand"):ctx.campaignTitle)+" (active)\n";
   if(!ctx.recoveryNext.empty()) active+=wrapJournalText(ctx.recoveryNext,"    ",140)+"\n";
  }
  for(int q=0;q<kQuestCount;q++) {

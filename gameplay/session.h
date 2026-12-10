@@ -1247,6 +1247,21 @@ struct Session {
  // from this while the phase is Recovery, so they cannot drift from
  // the guide head.
  bool recoveryObjectiveActive() const { return objectiveState().phase==ObjectivePhase::Recovery; }
+ // Midgame depth 4: the journal's synthesized campaign entry covers
+ // the seal campaign too, not only Recovery. Through seals 4-10 the
+ // journal showed counts alone (and "No quests discovered yet" with
+ // no quest found) while the guide named the next seal, and the
+ // journal cursor had no campaign line. The entry body is
+ // explorationGoal, so it stands down while a picked quest drives
+ // that line (the pick has its own journal entry) and in suite mode
+ // (the suite names its own step). Recovery keeps its entry exactly
+ // as before: the pick is dormant there.
+ bool campaignJournalActive() const {
+  if(suite.active) return false;
+  const auto phase=objectiveState().phase;
+  if(phase==ObjectivePhase::Recovery) return true;
+  return phase==ObjectivePhase::NextSeal && validatedActiveQuest()<0;
+ }
  std::string recoveryObjectiveShort() const {
   if(!recoveryObjectiveActive()) return "";
   return missInterior.sequenceComplete?"Prepare at the Market counter for the rematch":"Finish the Miss Ramen tour";
@@ -2149,6 +2164,7 @@ struct Session {
  // (guards only, no position). When false the retry is impossible
  // and the offer clears instead of lingering.
  bool wipeRetryChallengeable(BossId id) const {
+  if(bossDef(id)==nullptr) return false; // midgame depth 4: a corrupt id is never challengeable (it indexed the boss table)
   if(id==BossId::GoldenChicken) return goldenRematchAvailable(bossProgress);
   if(id==BossId::SusanoChicken) return susanoGateOpen(bossProgress,domain) && !bossProgress.susanoDefeated;
   return !bossProgress.bosses[static_cast<std::size_t>(id)].defeated;
@@ -2162,7 +2178,8 @@ struct Session {
  std::string regionalWipeRetryLine(unsigned presence=1u) const {
   if(!regionalWipeRetry.has_value()) return {};
   const auto* def=bossDef(*regionalWipeRetry);
-  const std::string name=def!=nullptr && def->displayName!=nullptr?def->displayName:"";
+  if(def==nullptr || def->displayName==nullptr) return {}; // corrupt id: no offer reads (midgame depth 4)
+  const std::string name=def->displayName;
   // Pigs depth 2: a pig wipe offer is an offer, not an obligation.
   const char* pigClause=bossIsOptionalPig(*regionalWipeRetry)?kOptionalPigClause:"";
   if(regionalWipeRetryArmed) return std::string("Press Confirm again to retry the fight against ")+name+". No progress was lost."+pigClause;
@@ -3681,7 +3698,8 @@ struct Session {
  // reaches this helper.
  std::string victoryBannerText(BossId id,bool domainWon,bool gateJustOpened) const {
   const auto* def=bossDef(id);
-  const std::string name=def&&def->displayName?def->displayName:"";
+  if(def==nullptr || def->displayName==nullptr) return ""; // corrupt id claims no victory (midgame depth 4)
+  const std::string name=def->displayName;
   if(domainWon && gateJustOpened) return "The secret gate stands open at Worcester Common. Face what waits beyond it.";
   if(def!=nullptr && std::string(def->tier)=="regional") return name+" is beaten. Seals "+std::to_string(sealCount(bossProgress))+"/"+std::to_string(kSealCount)+"."+sealMilestoneClause(sealCount(bossProgress));
   if(def!=nullptr && std::string(def->tier)=="pig") {
