@@ -3,6 +3,7 @@
 #include "boss_progress.h"
 #include <array>
 #include <cmath>
+#include <charconv>
 #include <string>
 namespace ramen {
 // District Ramen Shops: turns Worcester's ramen shops into lively places to
@@ -169,7 +170,18 @@ inline std::string districtShopBuffReplaceNote(ShopBuffKind current,int currentT
 inline std::string formatRamenPassport(unsigned tastedMask) {
  int count = 0;
  for (int i = 0; i < kDistrictShopCount; ++i) if ((tastedMask & (1u << static_cast<unsigned>(i))) != 0) ++count;
- std::string out = "Worcester Ramen Passport: " + std::to_string(count) + "/" + std::to_string(kDistrictShopCount) + " shops sampled";
+ std::string out;
+ out.reserve(80);
+ char num[16];
+ auto appendInt = [&out, &num](int v) {
+  const auto r = std::to_chars(num, num + sizeof(num), v);
+  out.append(num, r.ptr);
+ };
+ out += "Worcester Ramen Passport: ";
+ appendInt(count);
+ out += "/";
+ appendInt(kDistrictShopCount);
+ out += " shops sampled";
  if (count == kDistrictShopCount) out += " [MASTER TASTER OF THE 508!]";
  return out;
 }

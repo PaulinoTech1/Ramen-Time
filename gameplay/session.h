@@ -441,8 +441,10 @@ struct Session {
   return computeWorcesterLedger(bossProgress,world,quests,progress,static_cast<unsigned>(cooking.firstCookedMask),districtShopsTastedMask,easterEggs,wave3Lore,wooBoxes);
  }
  std::string worcesterLedgerText() const {
-  std::string out=formatWorcesterLedger(worcesterLedger(),kaedama)+"\n"+formatRamenPassport(districtShopsTastedMask);
-  if(activeShopBuff!=ShopBuffKind::None && activeShopBuffTicks>0) out+=" | Active Buff: "+std::string(shopBuffLabel(activeShopBuff))+" ("+shopBuffRemainingText(activeShopBuffTicks)+")";
+  std::string out=formatWorcesterLedger(worcesterLedger(),kaedama);
+  out+="\n";
+  out+=formatRamenPassport(districtShopsTastedMask);
+  if(activeShopBuff!=ShopBuffKind::None && activeShopBuffTicks>0) { out+=" | Active Buff: "; out+=shopBuffLabel(activeShopBuff); out+=" ("; out+=shopBuffRemainingText(activeShopBuffTicks); out+=")"; }
   return out;
  }
  FifthBowlEpilogue epilogue{};
@@ -538,7 +540,7 @@ struct Session {
   // by some loadout, or the house Chintan lesson (cooking.h).
   const auto spec=computeDailySpecial(clock.day,bossProgress);
   const int idx=ingredientIndex(spec.brothId);
-  bool cookable=std::string(spec.brothId)=="chintan_broth";
+  bool cookable=std::string_view(spec.brothId)=="chintan_broth";
   if(!cookable && idx>=0) for(const auto& l:loadouts)
    if((l.ownedIngredients&(1u<<static_cast<unsigned>(idx)))!=0) { cookable=true; break; }
   const int bountyXp=spec.bountyBoss==BossId::Count?-1:effectiveXpGrant(bossVictoryXp(spec.bountyBoss,kaedama.tier,false),false);
