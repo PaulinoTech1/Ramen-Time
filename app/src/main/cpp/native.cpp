@@ -277,7 +277,7 @@ ramen::BoxBatch<> boxBatch(flushBoxBatch,nullptr);
 void vkBox(float x,float y,float z,float sx,float sy,float sz,float r,float g,float b);
 void vkModel(const ramen::Model& model);
 bool vkDrawResidentNpc(const ramen::NpcMeshCacheEntry& entry,float x,float z,float bob);
-void vkDrawPlayer(int index,const ramen::Player& player,int ticks,bool showHealth,bool bossDefeated=false,const ramen::WalkCycle* walk=nullptr);
+void vkDrawPlayer(int index,const ramen::Player& player,int ticks,bool showHealth,bool bossDefeated=false,const ramen::WalkCycle* walk=nullptr,int maxHealth=100);
 void drawEggPiles(float fill,int count);
 void drawLockAndAim(const ramen::Arena& a,float bossX,float bossZ);
 void drawChargeStacks(const ramen::Arena& a);
@@ -413,9 +413,9 @@ void drawEggScatter(float progress) {
 #endif
  flushBoxes(); gpu.scatter(progress); legacyState();
 }
-void drawPlayer(int index,const ramen::Player& player,int ticks,bool showHealth,bool bossDefeated=false,const ramen::WalkCycle* walk=nullptr) {
+void drawPlayer(int index,const ramen::Player& player,int ticks,bool showHealth,bool bossDefeated=false,const ramen::WalkCycle* walk=nullptr,int maxHealth=100) {
 #if defined(RAMEN_BUILD_VULKAN_V5)
- if(vulkanBackendActive()) { vkDrawPlayer(index,player,ticks,showHealth,bossDefeated,walk); return; }
+ if(vulkanBackendActive()) { vkDrawPlayer(index,player,ticks,showHealth,bossDefeated,walk,maxHealth); return; }
 #endif
  // Idle breathing (Stage E): one derivation, threaded to the cache key
  // and to both builders, so the key and the model can never disagree.
@@ -424,7 +424,7 @@ void drawPlayer(int index,const ramen::Player& player,int ticks,bool showHealth,
  const int breathStep=walk&&walk->weight>0.f?0:ramen::breathStepFor(player,ticks,ramen::usesAnimeFigure(index),session.reducedMotion);
  const auto pose=walk?ramen::playerWalkPose(index,*walk,session.reducedMotion):ramen::WalkPose{};
  if(walk&&graphicsMode<2) {drawModel(ramen::posedWalkingPlayer(index,player,pose,ramen::breathLift(breathStep)));return;}
- if(graphicsMode<2) {drawModel(ramen::buildPlayerModel(index,player,ticks,showHealth,bossDefeated,breathStep));return;} // low-detail path: the same builder, drawn per frame
+ if(graphicsMode<2) {drawModel(ramen::buildPlayerModel(index,player,ticks,showHealth,bossDefeated,breathStep,false,maxHealth));return;} // low-detail path: the same builder, drawn per frame
  struct Cached {bool valid{};ramen::ActorKey key{};ramen::Model model;unsigned long long revision{};};
  static std::array<Cached,ramen::kRenderCacheActorSlots> cached;
  auto& entry=cached.at(size_t(index));const auto key=ramen::actorKey(player,showHealth,bossDefeated,breathStep,walk!=nullptr);
@@ -433,7 +433,7 @@ void drawPlayer(int index,const ramen::Player& player,int ticks,bool showHealth,
  // the limb swing actor.z drives) and the bar fractions ride the
  // bars uniform, so neither rebuilds the cached model.
  if(!entry.valid||entry.key!=key) {const auto t=ramen::gfxNow();entry.model=walk?ramen::walkingPlayerBase(index,player):ramen::buildPlayerModel(index,ramen::actorBase(player),0,showHealth,bossDefeated,0,true);ramen::glStats.buildMs+=ramen::gfxNow()-t;entry.key=key;entry.valid=true;++entry.revision;}
- const auto bars=walk?std::array<float,3>{pose.leftLift,pose.rightLift,pose.bodyScale}:ramen::actorBarFractions(player);
+ const auto bars=walk?std::array<float,3>{pose.leftLift,pose.rightLift,pose.bodyScale}:ramen::actorBarFractions(player,maxHealth);
  const float swing=walk?pose.swing:session.reducedMotion?0.f:ramen::actorBob(player,ticks);
  flushBoxes();gpu.cached(entry.model,ramen::actorCacheIndex(unsigned(index)),entry.revision,player.x,player.z,swing,player.facingX,player.facingZ,player.health>0,0,bars[0],bars[1],bars[2],ramen::breathLift(breathStep));legacyState();
 }
@@ -636,14 +636,14 @@ bool vkDrawResidentNpc(const ramen::NpcMeshCacheEntry& entry,float x,float z,flo
  vkRenderer->drawResident(index);
  return true;
 }
-void vkDrawPlayer(int index,const ramen::Player& player,int ticks,bool showHealth,bool bossDefeated,const ramen::WalkCycle* walk) {
+void vkDrawPlayer(int index,const ramen::Player& player,int ticks,bool showHealth,bool bossDefeated,const ramen::WalkCycle* walk,int maxHealth) {
  const int breathStep=walk&&walk->weight>0.f?0:ramen::breathStepFor(player,ticks,ramen::usesAnimeFigure(index),session.reducedMotion);
  const auto pose=walk?ramen::playerWalkPose(index,*walk,session.reducedMotion):ramen::WalkPose{};
  if(graphicsMode<2) {
-  vkModel(walk?ramen::posedWalkingPlayer(index,player,pose,ramen::breathLift(breathStep)):ramen::buildPlayerModel(index,player,session.reducedMotion?0:ticks,showHealth,bossDefeated,breathStep));
+  vkModel(walk?ramen::posedWalkingPlayer(index,player,pose,ramen::breathLift(breathStep)):ramen::buildPlayerModel(index,player,session.reducedMotion?0:ticks,showHealth,bossDefeated,breathStep,false,maxHealth));
   return;
  }
- const auto bars=walk?std::array<float,3>{pose.leftLift,pose.rightLift,pose.bodyScale}:ramen::actorBarFractions(player);
+ const auto bars=walk?std::array<float,3>{pose.leftLift,pose.rightLift,pose.bodyScale}:ramen::actorBarFractions(player,maxHealth);
  vkRenderer->setActorPose(player.x,player.z,walk?pose.swing:session.reducedMotion?0.f:ramen::actorBob(player,ticks),ramen::breathLift(breathStep),player.facingX,player.facingZ,bars[0],bars[1],bars[2]);
  struct Cached {bool valid{};ramen::ActorKey key{};ramen::Model model;unsigned long long revision{};};
  static std::array<Cached,ramen::kRenderCacheActorSlots> cached;
@@ -701,7 +701,7 @@ void vkDrawFightScene() {
   vkRenderer->box({ramen::Arena::pad(i),.03f,ramen::Arena::padZ(i),.85f,.035f,.8f,c[0]*.6f,c[1]*.6f,c[2]*.6f});
   if(!p.present) continue;
   vkRenderer->contactShadow(p.x,p.z,.48f,.32f);
-  vkDrawPlayer(i,p,arena.ticks,true,arena.boss.state==ramen::BossState::Defeated);
+  vkDrawPlayer(i,p,arena.ticks,true,arena.boss.state==ramen::BossState::Defeated,nullptr,arena.build[i].maxHealth);
  }
  drawLockAndAim(arena,arena.boss.x,arena.boss.z); // box cues; box() branches to Vulkan
  drawChargeStacks(arena);
@@ -1189,7 +1189,7 @@ void drawTutorial() {
   box(ramen::Arena::pad(i),.03f,ramen::Arena::padZ(i),.85f,.035f,.8f,c[0]*.6f,c[1]*.6f,c[2]*.6f);
   if(!p.present) continue;
   contactShadow(p.x,p.z,.48f,.32f);
-  drawPlayer(i,p,arena.ticks,true);
+  drawPlayer(i,p,arena.ticks,true,false,nullptr,arena.build[i].maxHealth);
  }
  // AAA Wave 2 Slice 6: moving practice target at live (arena.targetX, arena.targetZ),
  // or Ajitama Accuracy Challenge target when session.targetChallenge.active.
@@ -2677,7 +2677,7 @@ void drawRegionalFight() {
  if(rf.bossHealth()>0 && rf.bossState()!=(int)ramen::BossState::Defeated) contactShadow(bx,bz,1.1f,.7f,.28f/(1.f+bh));
  for(int i=0;i<12;++i) {
   const auto& p=ra.players[i]; if(!p.present) continue;
-  drawPlayer(i,p,ra.ticks,true,rf.bossState()==(int)ramen::BossState::Defeated); // regional boss fight: health bar shows; victory reads Happy
+  drawPlayer(i,p,ra.ticks,true,rf.bossState()==(int)ramen::BossState::Defeated,nullptr,ra.build[i].maxHealth); // regional boss fight: health bar shows; victory reads Happy
  }
  drawLockAndAim(ra,bx,bz); // R3 lock rings, L2 aim line
  drawChargeStacks(ra); // Batch G: charge-stack rings + connectors under grouped chargers
@@ -3039,14 +3039,14 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
   // seat order; now: never). debug.ramen.actorbatch=1 enables this order; the landed default is off (the old order) pending Boss device screenshot approval.
   for(int i=0;i<12;++i) { const auto& c=colors[i]; box(ramen::Arena::pad(i),.03f,ramen::Arena::padZ(i),.85f,.035f,.8f,c[0]*.6f,c[1]*.6f,c[2]*.6f); }
   for(int i=0;i<12;++i) { const auto& p=arena.players[i]; if(p.present) contactShadow(p.x,p.z,.48f,.32f); }
-  for(int i=0;i<12;++i) { const auto& p=arena.players[i]; if(p.present) drawPlayer(i,p,arena.ticks,true,arena.boss.state==ramen::BossState::Defeated); } // M7 (below)
+  for(int i=0;i<12;++i) { const auto& p=arena.players[i]; if(p.present) drawPlayer(i,p,arena.ticks,true,arena.boss.state==ramen::BossState::Defeated,nullptr,arena.build[i].maxHealth); } // M7 (below)
  } else
  for(int i=0;i<12;++i) {
   const auto& p=arena.players[i]; const auto& c=colors[i];
   box(ramen::Arena::pad(i),.03f,ramen::Arena::padZ(i),.85f,.035f,.8f,c[0]*.6f,c[1]*.6f,c[2]*.6f);
   if(!p.present) continue;
   contactShadow(p.x,p.z,.48f,.32f);
-  drawPlayer(i,p,arena.ticks,true,arena.boss.state==ramen::BossState::Defeated); // M7: the player model (body, spherical head, feet, egg, status, health, markers); arena is the Golden Chicken fight, so the health bar shows; victory reads Happy
+  drawPlayer(i,p,arena.ticks,true,arena.boss.state==ramen::BossState::Defeated,nullptr,arena.build[i].maxHealth); // M7: the player model (body, spherical head, feet, egg, status, health, markers); arena is the Golden Chicken fight, so the health bar shows; victory reads Happy
  }
  drawLockAndAim(arena,arena.boss.x,arena.boss.z); // R3 lock rings, L2 aim line
  drawChargeStacks(arena); // Batch G: charge-stack rings + connectors under grouped chargers
