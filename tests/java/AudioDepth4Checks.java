@@ -99,8 +99,8 @@ public final class AudioDepth4Checks {
   check(!AudioRoutePolicy.shouldRetryMusicOnResume(true,true,true,true),"still muted, no retry");
   // Wiring pins.
   String activity=read("app/src/main/java/com/ramentime/game/controllers/GameActivity.java");
-  check(activity.contains("textCueEdges.updateWorld(worldContent)"),"world cues derive from rising edges");
-  check(activity.contains("textCueEdges.updateCounter(counterContent)"),"slurp derives from rising edge");
+  check(activity.contains("textCueEdges.updateWorld(worldContent,CueMixer.gameplayCueAudible(focused,paused,videoActive))"),"world cues derive from audible-aware rising edges (depth 5)");
+  check(activity.contains("textCueEdges.updateCounter(counterContent,CueMixer.gameplayCueAudible(focused,paused,videoActive))"),"slurp derives from audible-aware rising edge (depth 5)");
   check(activity.contains("cues.playGate()"),"gate cue wired to the arrival banner");
   check(activity.contains("CueMixer.gameplayCueAudible(focused,paused,videoActive)"),"text cues honor the audible gate");
   check(activity.contains("if(!videoActive&&cues!=null) cues.playVictory()"),"victory cue honors the video gate like defeat");
@@ -111,9 +111,11 @@ public final class AudioDepth4Checks {
   check(music.contains("shouldRetryMusicOnResume"),"music controller retries on resume");
   String voice=read("app/src/main/java/com/ramentime/game/controllers/VoiceSpeaker.java");
   check(voice.contains("pendingNarrator")&&voice.contains("speak(text,r,p,n)"),"pending voice line keeps rate, pitch, and narrator surface");
-  // Dead-kind census: pop, rain, pet, scooter still have no
+  // Dead-kind census: pop, rain, scooter still have no
   // Java-visible edge (recorded, not wired by string guessing).
-  for(String dead:new String[]{"cues.playPop()","cues.playRain()","cues.playPetChime()","cues.playScooterBell()"})
+  // Pet wired in depth 5 on the street-pet line marker.
+  check(activity.contains("cues.playPetChime()"),"pet chime wired to the street-pet line (depth 5)");
+  for(String dead:new String[]{"cues.playPop()","cues.playRain()","cues.playScooterBell()"})
    check(!activity.contains(dead),dead+" remains unwired pending a real edge");
   System.out.println("AudioDepth4Checks: "+checks+" checks passed");
  }
