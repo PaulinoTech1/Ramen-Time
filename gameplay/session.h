@@ -2745,7 +2745,7 @@ struct Session {
   const auto cands=talkCandidates(i);
   if(cands.size()<2) return;
   const int cur=resolveTalkSelectionIndex(npcSelections[i],cands);
-  int next=(cur+dir)%static_cast<int>(cands.size());
+  int next=(cur+(dir>0?1:-1))%static_cast<int>(cands.size()); // sign only: corrupt magnitude cannot overflow (depth 5)
   if(next<0) next+=static_cast<int>(cands.size());
   const auto& pick=cands[static_cast<std::size_t>(next)];
   npcSelections[i]=NpcSelection{pick.kind,pick.id,true};

@@ -429,6 +429,7 @@ struct WalkupState {
   std::string line=walkupLine(index,slot);
   slot=(slot+1)%count;
   auto& heard=talkCount[static_cast<std::size_t>(index)];
+  if(heard<0 || heard>count+1) heard=heard<0?0:count+1; // corrupt count normalizes (depth 5)
   const bool recognition=heard==count;
   if(heard<count+1) heard++;
   if(recognition) {

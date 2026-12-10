@@ -178,6 +178,12 @@ struct NpcRoster {
  void recordEvent(NpcId id,NpcEvent ev) {
   if(!validNpcId(id)) return;
   auto& st=npcs[static_cast<std::size_t>(id)];
+  // Corrupt relationship values clamp before the event arithmetic
+  // (depth 5): INT_MAX trust + 2 overflowed instead of saturating.
+  st.rel.familiarity=std::clamp(st.rel.familiarity,0,10);
+  st.rel.trust=std::clamp(st.rel.trust,0,10);
+  st.rel.respect=std::clamp(st.rel.respect,0,10);
+  st.rel.resentment=std::clamp(st.rel.resentment,0,10);
   st.knownEvents|=static_cast<std::uint32_t>(ev);
   switch(ev) {
    case NpcEvent::Helped: st.rel.trust=std::min(10,st.rel.trust+2); st.rel.respect=std::min(10,st.rel.respect+1); break;

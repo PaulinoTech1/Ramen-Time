@@ -127,10 +127,13 @@ struct Wave2ResidentsState {
    liberatedTold[static_cast<std::size_t>(idx)] = true;
    return r.liberatedLine;
   }
-  const int li = lineIndex[static_cast<std::size_t>(idx)] % 3;
+  int& slot = lineIndex[static_cast<std::size_t>(idx)];
+  if (slot < 0 || slot > 2) slot = 0; // corrupt rotation normalizes (depth 5)
+  const int li = slot;
   lineIndex[static_cast<std::size_t>(idx)] = (li + 1) % 3;
   std::string out = r.lines[li];
   auto& heard = talkCount[static_cast<std::size_t>(idx)];
+  if (heard < 0 || heard > 4) heard = heard < 0 ? 0 : 4; // corrupt count normalizes
   const bool recognition = heard == 3;
   if (heard < 4) heard++;
   if (recognition) { out += " "; out += kWave2RecognitionLines[static_cast<std::size_t>(idx)]; }
