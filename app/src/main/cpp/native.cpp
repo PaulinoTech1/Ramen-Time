@@ -3382,7 +3382,7 @@ extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameAct
  // Batch C (R2): the validated active-quest pick rides the context so
  // the picked entry carries the " [ACTIVE]" marker; with no pick the
  // context default (-1) keeps the text byte-identical.
- std::string text; { std::lock_guard<std::mutex> lock(arenaMutex); const ramen::QuestDerivationInputs in{session.quests,session.story,session.hospital,session.fortune,session.winter,session.world}; ramen::QuestJournalContext ctx{in,&session.bossProgress,&session.progress,&session.loadouts,true,-1,false,ramen::AreaId::Count,""}; ctx.showCampaignProgress=true; ctx.activeQuest=session.validatedActiveQuest(); ctx.recoveryActive=session.recoveryObjectiveActive(); if(ctx.recoveryActive) { ctx.recoveryArea=session.objectiveState().area; ctx.recoveryNext=session.explorationGoal(); } text=ramen::questJournalText(ctx); }
+ std::string text; { std::lock_guard<std::mutex> lock(arenaMutex); const ramen::QuestDerivationInputs in{session.quests,session.story,session.hospital,session.fortune,session.winter,session.world}; ramen::QuestJournalContext ctx{in,&session.bossProgress,&session.progress,&session.loadouts,true,-1,false,ramen::AreaId::Count,""}; ctx.showCampaignProgress=true; ctx.activeQuest=session.validatedActiveQuest(); ctx.recoveryActive=session.campaignJournalActive(); if(ctx.recoveryActive) { ctx.recoveryArea=session.objectiveState().area; ctx.recoveryNext=session.explorationGoal(); if(!session.recoveryObjectiveActive()) ctx.campaignTitle="The fourteen seals"; } text=ramen::questJournalText(ctx); }
  return env->NewStringUTF(text.c_str());
 }
 // Batch C (R2): the S2 journal target list (see
@@ -3394,7 +3394,7 @@ extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameAct
 // IMPLEMENTED_UNVERIFIED until a PC/Android build compiles this call
 // site.
 extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_questJournalTargets(JNIEnv* env,jobject) {
- std::string text; { std::lock_guard<std::mutex> lock(arenaMutex); const ramen::QuestDerivationInputs in{session.quests,session.story,session.hospital,session.fortune,session.winter,session.world}; ramen::QuestJournalContext ctx{in,&session.bossProgress,&session.progress,&session.loadouts,true,-1,false,ramen::AreaId::Count,""}; ctx.recoveryActive=session.recoveryObjectiveActive(); if(ctx.recoveryActive) ctx.recoveryArea=session.objectiveState().area; text=ramen::questJournalTargetsText(ctx); }
+ std::string text; { std::lock_guard<std::mutex> lock(arenaMutex); const ramen::QuestDerivationInputs in{session.quests,session.story,session.hospital,session.fortune,session.winter,session.world}; ramen::QuestJournalContext ctx{in,&session.bossProgress,&session.progress,&session.loadouts,true,-1,false,ramen::AreaId::Count,""}; ctx.recoveryActive=session.campaignJournalActive(); if(ctx.recoveryActive) ctx.recoveryArea=session.objectiveState().area; text=ramen::questJournalTargetsText(ctx); }
  return env->NewStringUTF(text.c_str());
 }
 // Batch C (R2): set/clear/toggle the player-picked active quest
