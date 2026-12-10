@@ -1615,7 +1615,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   try { telemetryStore.append(TelemetryRecords.timingWindow(++telemetryTimingSeq,600,frameTiming.intervalPercentile(.5),frameTiming.intervalPercentile(.95),frameTiming.intervalPercentile(.99),frameTiming.intervalPercentile(1),frameTiming.submissionPercentile(.5),frameTiming.submissionPercentile(.95),frameTiming.submissionPercentile(.99),bossState,players,System.currentTimeMillis())+"\n"); } catch(RuntimeException ignored) {}
  }
  private float uiScaleTextSize() { return uiScale==0?14f:uiScale==2?20f:16f; }
- private void applyUiScale() { runOnUiThread(()->{ if(hud!=null) { hud.setTextSize(uiScaleTextSize()); hud.setHighContrast(highContrastUi); } if(pauseFooter!=null) pauseFooter.setTextSize(14f*uiScaleTextSize()/16f); }); }
+ private void applyUiScale() { runOnUiThread(()->{ if(hud!=null) { hud.setTextSize(uiScaleTextSize()); hud.setHighContrast(highContrastUi); } if(pauseFooter!=null) pauseFooter.setTextSize(14f*uiScaleTextSize()/16f); float touchSize=12f*PromptLabels.uiScaleFactor(uiScale); if(textToggle!=null) textToggle.setTextSize(touchSize); if(worldPause!=null) worldPause.setTextSize(touchSize); }); } // accessibility sweep 2: touch Pause and Hide/Show text follow UI Scale; high contrast from #123 survives
  private void cycleUiScale() { uiScale=(uiScale+1)%3; saveDisplaySettings(); applyUiScale(); hudDirty=true; }
  private void cycleRenderQuality() { renderQuality=(renderQuality+1)%3; saveDisplaySettings(); setRenderQuality(renderQuality); hudDirty=true; }
  private String settingsText() {
@@ -2439,7 +2439,8 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    if(shown) {
     float density=getResources().getDisplayMetrics().density;
     FrameLayout.LayoutParams promptLayout=(FrameLayout.LayoutParams)qtePrompt.getLayoutParams();
-    promptLayout.width=Math.round(350*density);promptLayout.height=Math.round(180*density);
+    float cueScale=PromptLabels.uiScaleFactor(uiScale); // accessibility sweep 2: cue box grows with UI Scale
+    promptLayout.width=Math.round(350*density*cueScale);promptLayout.height=Math.round(180*density*cueScale);
     promptLayout.gravity=Gravity.CENTER;
     promptLayout.setMargins(0,0,0,0);qtePrompt.setLayoutParams(promptLayout);
     int promptDevice=promptSlot>=0?controllers.assignments.devices[promptSlot]:-1;
@@ -2452,7 +2453,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
     String button=touchOnly?gesture.instruction:glyph!=null?glyph.text()+"\n"+glyph.instruction:rawAction;
     if(gesture!=null && !touchOnly) button+="\nP1 touch: "+gesture.instruction;
     String cueStatus=parts.length>3?PromptLabels.wrapStatus(parts[3]):"";
-    qtePrompt.setTextSize(PromptLabels.cueTextSizeSp(cueStatus));
+    qtePrompt.setTextSize(PromptLabels.cueTextSizeSp(cueStatus,uiScale));
     setQteGlyph(touchOnly?null:glyph);
     qtePrompt.setText((parts[0].startsWith("PHOENIX FLOWER - P")?parts[0].substring(parts[0].lastIndexOf("P"))+"\n":"")
         +button+(parts.length>2?"\n"+parts[2]+" seconds":"")+(cueStatus.isEmpty()?"":"\n"+cueStatus));
