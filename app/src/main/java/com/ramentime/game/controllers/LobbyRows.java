@@ -9,8 +9,9 @@ final class LobbyRows {
  private LobbyRows() {}
  /** One slot's join status: no identity means never joined, a null
   * device with an identity means disconnected-but-reserved. */
- static String slotStatus(String identity,int deviceId) {
-  if(identity==null) return "Press Confirm (X) to join";
+ static String slotStatus(String identity,int deviceId) { return slotStatus(identity,deviceId,"Confirm (X)"); }
+ static String slotStatus(String identity,int deviceId,String confirmLabel) {
+  if(identity==null) return "Press "+confirmLabel+" to join";
   return deviceId<0?"Reconnect your controller":"Ready";
  }
  static String slotLine(int slot,String identity,int deviceId) {

@@ -2,6 +2,12 @@ package com.ramentime.game.controllers;
 import java.util.Locale;
 /** Presentation only: no game state or authored dialogue changes. */
 final class HudText {
+ /** UI Scale derivation for every HUD text surface (accessibility
+  * depth 3): base size at Normal times the scale factor. A broken
+  * factor falls back to Normal so text can never vanish. */
+ static float scaledSp(float baseSp,float scale) {
+  return Float.isFinite(scale) && scale>0f ? baseSp*scale : baseSp;
+ }
  static String title(String text) {
   String first=text.split("\n",2)[0].replace("RAMEN TIME | ","").replaceAll(" HP \\d+","").replaceAll(" - PHASE I{1,3}","");
   if(first.startsWith("PAUSED")) return "Paused";
@@ -95,7 +101,9 @@ final class HudText {
   * touch hint). A touch-only player was told "Press X to continue" and
   * "Press Circle for moves practice" while the buttons read Interact and
   * Dodge / Back (emulator touch pass 2026-12-09). Guard and Charge are
-  * the fight and practice bar buttons. */
+  * the fight and practice bar buttons; Explore and Soy sauce are the
+  * Explore District and Soy Sauces action-bar buttons (touch audit
+  * 2026-12-09: both rendered the controller label L2/Triangle). */
  static String touchLabel(String action) {
   switch(action) {
    case "Confirm": return "Interact";
@@ -106,6 +114,8 @@ final class HudText {
    case "Pause": return "Pause";
    case "Guard": return "Guard";
    case "Charge": return "Charge";
+   case "Explore": return "Explore District";
+   case "Soy sauce": return "Soy Sauces";
    default: return null;
   }
  }
