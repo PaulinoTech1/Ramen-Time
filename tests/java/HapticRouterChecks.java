@@ -92,7 +92,10 @@ public final class HapticRouterChecks {
   check(HapticRouter.resolve(32|HapticRouter.PROP_MOVE_BIT)==Feedback.Event.PlayerDamage);
   check(HapticRouter.resolve(4|HapticRouter.PROP_MOVE_BIT)==Feedback.Event.PropMove);
   check(HapticRouter.resolve(HapticRouter.PROP_SLAM_BIT|HapticRouter.PROP_LANDING_BIT)==Feedback.Event.PropSlam);
-  check(HapticRouter.resolve(-1)==Feedback.Event.GroundSlam);
+  // Haptics depth 5: a negative word is corrupt (bit 31 is
+  // never allocated), so it fails closed instead of reading
+  // as every bit set. Supersedes the old GroundSlam pin.
+  check(HapticRouter.resolve(-1)==null);
   // Stage B: the pickup bit has an explicit lowest-priority entry.
   // It resolves EggPickup with an unknown bit beside it (the pair
   // sweep above already covers every documented bit beside it),
