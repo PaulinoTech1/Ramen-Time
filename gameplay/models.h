@@ -67,8 +67,9 @@ inline Mesh guardRingMesh(float x,float z) {
 }
 // Player health bar (graphics batch G1): dark backdrop, fill, a white
 // threshold tick, and a white diamond marker at low health. The fill
-// is centred, so its right edge sits at x + 0.19 * health / 100; the
-// tick stands at the 35 HP edge (x + 0.0665) and rises past the
+// is centred with half-width 0.38 * health / 100 (boxMesh takes
+// half-extents), so its right edge sits at x + 0.38 * health / 100;
+// the tick stands at the 35 HP edge (x + 0.133) and rises past the
 // backdrop top and bottom, so "below the tick" reads by position
 // alone. The fill stands proud of the backdrop top and front faces:
 // a coplanar fill top z-fights the backdrop and disappears on
@@ -97,9 +98,15 @@ inline void appendPlayerHealthBar(Model& m,float x,float z,float barY,int health
 // bars take the same shape: a dark backdrop at the full width, the fill proud of its front
 // face (the G1 z-fight lesson), centred so the resident shader's pos.x scaling matches the
 // per-frame build exactly. Both player builders append through this one helper.
-inline void appendPlayerProgressBar(Model& m,float x,float z,float fraction,float fullWidth,float r,float g,float b,int poseTag,bool residentBars) {
- m.parts.push_back(ModelPart{transformMesh(boxMesh(fullWidth,.035f,.05f),x,2.15f,z,0),.12f,.12f,.12f});
- ModelPart fill{transformMesh(boxMesh(residentBars?fullWidth:fullWidth*fraction,.03f,.05f),x,2.17f,z+.02f,0),r,g,b};
+// Accessibility sweep 2 (2026-12-09): the two bars stack by position, charge at 2.15 and
+// revive at 2.28 (below the poison marker at 2.4). They shared one height, so charging
+// while channeling a revive drew both bars in the same place and only fill colour (white
+// versus pale green) told them apart. Position carries the distinction now; colour is
+// redundant. Heights are fixed per bar whether or not the other bar is showing.
+inline constexpr float kChargeBarY=2.15f,kReviveBarY=2.28f;
+inline void appendPlayerProgressBar(Model& m,float x,float z,float fraction,float fullWidth,float r,float g,float b,int poseTag,bool residentBars,float barY=kChargeBarY) {
+ m.parts.push_back(ModelPart{transformMesh(boxMesh(fullWidth,.035f,.05f),x,barY,z,0),.12f,.12f,.12f});
+ ModelPart fill{transformMesh(boxMesh(residentBars?fullWidth:fullWidth*fraction,.03f,.05f),x,barY+.02f,z+.02f,0),r,g,b};
  if(residentBars) fill.poseTag=poseTag;
  m.parts.push_back(fill);
 }
@@ -236,7 +243,7 @@ inline Model buildLegacyPlayerModel(int i,const Player& p,int ticks,bool showHea
  // turned to clutter at 12. Undimmed, like the old markers.
  appendPlayerNumber(m,p.x,1.85f,p.z,i+1,r,g,b);
  if(p.poisonDoses>0) m.parts.push_back(ModelPart{transformMesh(boxMesh(.12f*static_cast<float>(p.poisonDoses),.08f,.12f),p.x,2.4f,p.z,0),.3f,.9f,.2f}); // poison
- if(p.reviveTicks>0) appendPlayerProgressBar(m,p.x,p.z,static_cast<float>(p.reviveTicks)/90.f,.4f,.8f,1,.8f,19,residentBars); // revive progress
+ if(p.reviveTicks>0) appendPlayerProgressBar(m,p.x,p.z,static_cast<float>(p.reviveTicks)/90.f,.4f,.8f,1,.8f,19,residentBars,kReviveBarY); // revive progress
  if(p.charging) appendPlayerProgressBar(m,p.x,p.z,p.chargeTime,.35f,1,1,1,18,residentBars); // charge progress
  if(p.dodgeTime>0) m.parts.push_back(ModelPart{transformMesh(boxMesh(.2f,.3f,.2f),p.x-p.dodgeX*.5f,.5f,p.z-p.dodgeZ*.5f,0),r*.45f,g*.45f,b*.45f}); // dodge ghost
  if(p.guarding) m.parts.push_back(ModelPart{guardRingMesh(p.x,p.z),kGuardRingR,kGuardRingG,kGuardRingB,.3f}); // guard shield ring
@@ -341,7 +348,7 @@ inline Model buildAnimePlayerModel(int i,const Player& p,int ticks,bool showHeal
  // and turned to clutter at 12. Undimmed, like the old markers.
  appendPlayerNumber(m,p.x,1.85f,p.z,i+1,r,g,b);
  if(p.poisonDoses>0) m.parts.push_back(ModelPart{transformMesh(boxMesh(.12f*static_cast<float>(p.poisonDoses),.08f,.12f),p.x,2.4f,p.z,0),.3f,.9f,.2f}); // poison
- if(p.reviveTicks>0) appendPlayerProgressBar(m,p.x,p.z,static_cast<float>(p.reviveTicks)/90.f,.4f,.8f,1,.8f,19,residentBars);
+ if(p.reviveTicks>0) appendPlayerProgressBar(m,p.x,p.z,static_cast<float>(p.reviveTicks)/90.f,.4f,.8f,1,.8f,19,residentBars,kReviveBarY);
  if(p.charging) appendPlayerProgressBar(m,p.x,p.z,p.chargeTime,.35f,1,1,1,18,residentBars);
  if(p.dodgeTime>0) m.parts.push_back(ModelPart{transformMesh(boxMesh(.2f,.3f,.2f),p.x-p.dodgeX*.5f,.5f,p.z-p.dodgeZ*.5f,0),r*.45f,g*.45f,b*.45f});
  if(p.guarding) m.parts.push_back(ModelPart{guardRingMesh(p.x,p.z),kGuardRingR,kGuardRingG,kGuardRingB,.3f}); // guard shield ring

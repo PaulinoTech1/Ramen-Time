@@ -240,10 +240,11 @@ int main() {
   const unsigned ingDiff0=s.loadouts[0].ownedIngredients&~beforeIng[0];
   require(broth>=0 && (ingDiff0&(1u<<static_cast<unsigned>(broth)))==0u,"switch grants never include pressure_broth: it stays with the challenge");
  }
- // The override list ships empty: the lookup finds nothing anywhere.
- require(kQuestDialogueOverrides.empty(),"dialogue override list ships with zero entries");
+ // Quest depth 3 filled the override list (branch-stage reactions);
+ // off-branch stages still find nothing.
+ require(!kQuestDialogueOverrides.empty(),"dialogue override list populated (quest depth 3)");
  for(int n=0;n<kNpcCount;n++) for(int q:{0,7,23}) for(int f:{0,1,5}) {
-  require(questDialogueOverride(static_cast<NpcId>(n),q,f)==nullptr,"dialogue override lookup finds nothing with zero entries");
+  require(questDialogueOverride(static_cast<NpcId>(n),q,f)==nullptr,"dialogue override lookup finds nothing off-branch");
  }
  std::cout<<"r1_record_crosscheck: "<<checks<<" checks passed\n";
  return 0;

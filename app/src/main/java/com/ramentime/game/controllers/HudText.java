@@ -2,8 +2,28 @@ package com.ramentime.game.controllers;
 import java.util.Locale;
 /** Presentation only: no game state or authored dialogue changes. */
 final class HudText {
+ /** UI Scale derivation for every HUD text surface (accessibility
+  * depth 3): base size at Normal times the scale factor. A broken
+  * factor falls back to Normal so text can never vanish. */
+ static float scaledSp(float baseSp,float scale) {
+  return Float.isFinite(scale) && scale>0f ? baseSp*scale : baseSp;
+ }
+ // Text depth 2: the first line is the HUD title only when it is
+ // title-length. A long head line (an objective sentence, a chat
+ // header with dialogue) rendered at title size wraps over the
+ // body at UI Scale Large; it belongs in the body at body size,
+ // with a short label as the title. Nothing is truncated: the
+ // full head line renders in the body.
+ static boolean headInBody(String text) {
+  return text.split("\n",2)[0].length()>72;
+ }
  static String title(String text) {
   String first=text.split("\n",2)[0].replace("RAMEN TIME | ","").replaceAll(" HP \\d+","").replaceAll(" - PHASE I{1,3}","");
+  if(headInBody(text)) {
+   int colon=first.indexOf(':');
+   if(colon>0 && colon<=24) return first.substring(0,colon);
+   return "Details";
+  }
   if(first.startsWith("PAUSED")) return "Paused";
   if(first.equals(first.toUpperCase(Locale.ROOT))) {
    StringBuilder out=new StringBuilder();
@@ -95,7 +115,9 @@ final class HudText {
   * touch hint). A touch-only player was told "Press X to continue" and
   * "Press Circle for moves practice" while the buttons read Interact and
   * Dodge / Back (emulator touch pass 2026-12-09). Guard and Charge are
-  * the fight and practice bar buttons. */
+  * the fight and practice bar buttons; Explore and Soy sauce are the
+  * Explore District and Soy Sauces action-bar buttons (touch audit
+  * 2026-12-09: both rendered the controller label L2/Triangle). */
  static String touchLabel(String action) {
   switch(action) {
    case "Confirm": return "Interact";
@@ -106,6 +128,8 @@ final class HudText {
    case "Pause": return "Pause";
    case "Guard": return "Guard";
    case "Charge": return "Charge";
+   case "Explore": return "Explore District";
+   case "Soy sauce": return "Soy Sauces";
    default: return null;
   }
  }
@@ -117,7 +141,7 @@ final class HudText {
    StringBuilder menu=new StringBuilder("Menu\n");
    for(String item:line.substring(6).split("\\|")) {
     java.util.regex.Matcher food=java.util.regex.Pattern.compile("(.+?) (\\d+)t \\+(\\d+)").matcher(item.trim());
-    if(food.matches()) menu.append(food.group(1)).append(", ").append(food.group(2)).append(food.group(2).equals("1")?" ticket":" tickets").append(", +").append(food.group(3)).append(" fullness\n");
+    if(food.matches()) menu.append(food.group(1)).append(": ").append(food.group(2)).append(food.group(2).equals("1")?" ticket":" tickets").append(", +").append(food.group(3)).append(" fullness\n");
     else if(!item.trim().isEmpty()) menu.append(item.trim()).append('\n');
    }
    return menu.toString().trim();

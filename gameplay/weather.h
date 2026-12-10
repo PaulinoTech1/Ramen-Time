@@ -75,9 +75,31 @@ inline bool validWeather(const Weather& w) {
  const int phase=static_cast<int>(w.phase);
  return phase>=0 && phase<=3 && w.phaseTicks>=0 && w.phaseTicks<w.duration() && w.wetness>=0 && w.wetness<=1000 && w.particleTick>=0 && w.particleTick<3600;
 }
+// Forecast legibility (weather depth pass 2, 2026-12-09): the cycle
+// is deterministic, so the next change and the game minutes until it
+// are exact derivations (60 ticks = 1 game minute), never a guess.
+// Before this, no surface stated either: pause showed the phase only
+// and the guide clock line carried no weather at all.
+inline std::string weatherForecastText(const Weather& w) {
+ constexpr const char* next[]={"Rain gathers","Full rain","Rain eases","Clear"};
+ const int remaining=std::max(1,w.duration()-w.phaseTicks);
+ const int minutes=std::max(1,(remaining+59)/60);
+ return std::string(next[static_cast<int>(w.phase)])+" in about "+std::to_string(minutes)+" min";
+}
+inline std::string weatherShortText(const Weather& w) {
+ constexpr const char* names[]={"Clear","Rain gathering","Rain","Rain easing"};
+ std::string forecast=weatherForecastText(w);
+ const std::string name=names[static_cast<int>(w.phase)];
+ if(forecast.rfind(name+" ",0)==0) forecast=forecast.substr(name.size()+1);
+ if(forecast[0]>='A' && forecast[0]<='Z') forecast[0]=static_cast<char>(forecast[0]-'A'+'a');
+ return name+", "+forecast;
+}
 inline std::string weatherText(const Weather& w) {
  constexpr const char* names[]={"CLEAR","RAIN GATHERING","RAIN","RAIN EASING"};
- return std::string("WORCESTER WEATHER: ")+names[static_cast<int>(w.phase)]+" | Rain "+std::to_string(w.intensity()/10)+"% | Exposed floor wetness "+std::to_string(w.wetness/10)+"% (cosmetic; no traction/combat change)";
+ // Percents round to nearest: truncating read 99% at 99.6% rain and
+ // 99% at saturated-but-one wetness, understating both transitions.
+ const auto percent=[](int milli){ return std::min(100,(milli+5)/10); };
+ return std::string("WORCESTER WEATHER: ")+names[static_cast<int>(w.phase)]+" | "+weatherForecastText(w)+" | Rain "+std::to_string(percent(w.intensity()))+"% | Ground wetness "+std::to_string(percent(w.wetness))+"% (cosmetic; no traction, scooter, or combat change)";
 }
 inline std::string saveWeather(const Weather& w) {
  const auto payload=std::to_string(static_cast<int>(w.phase))+" "+std::to_string(w.phaseTicks)+" "+std::to_string(w.wetness)+" "+std::to_string(w.particleTick);

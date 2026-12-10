@@ -29,20 +29,38 @@ inline constexpr int kPauseMenuEntryCount=8;
 // at the counter), not a loadout, so it is not shown here.
 inline std::string characterText(const std::array<CharacterLevel,12>& levels,const std::array<PlayerLoadout,12>& loadouts,const std::array<TechniqueMastery,12>& mastery,bool buildsKnown=true) {
  static constexpr const char* names[12]={"June","Theo","Wren","Sol","Noor","Pax","Ember","Nori","Ciel","Lou","Inez","Reed"};
- static constexpr const char* attrs[7]={"Vitality","Strength","Agility","Technique","Endurance","Precision","Culinary"};
+ static constexpr const char* attrs[7]={"Vitality","Strength","Agility","Technique","Endurance","Precision","Culinary Mastery"};
  std::string out="CHARACTER\n";
+ // Attribute legend, once, in the Builder's own effect words, so the
+ // bare numbers below read as plain terms (journal/inventory clarity,
+ // 2026-12-09). Hidden until the Builder is known, like the rest.
+ if(buildsKnown) out+="Attributes per point: Vitality +4 HP, Strength +2% egg damage, Agility +2% walk,\n  Technique +2% charge, Endurance -2% stun, Precision +2% egg speed, Culinary Mastery +2% synergy\n";
  for(int p=0;p<12;p++) {
   const auto& lv=levels[static_cast<std::size_t>(p)];
   const auto& lo=loadouts[static_cast<std::size_t>(p)];
   out+=std::string("P") + std::to_string(p+1) + " " + names[p] + " | Lv " + std::to_string(lv.level) + " | XP " + std::to_string(lv.xp);
+  if(lv.level>=kMaxLevel) out+=" (max level)";
+  else out+="/" + std::to_string(xpForLevel(lv.level)) + " to Lv " + std::to_string(lv.level+1);
+  out+=" (" + std::string(levelTitle(lv.level)) + ")";
   if(!buildsKnown) { out+="\n"; continue; }
-  out+=" | Points " + std::to_string(attributePoints(lv)) + "\n";
+  const int points=attributePoints(lv);
+  out+=" | Points " + std::to_string(points) + (points>0?" unspent (spend in the Bowl Builder)":"") + "\n";
   out+="  Attributes:";
   for(int a=0;a<kAttributeCount;a++) out+=std::string(" ") + attrs[a] + " " + std::to_string(lv.attributes[static_cast<std::size_t>(a)]);
   out+="\n";
   const auto* bowl=lo.bowl>=0 && lo.bowl<static_cast<int>(kBowls.size())?&kBowls[static_cast<std::size_t>(lo.bowl)]:nullptr;
   int ownedIng=0; for(int bit=0;bit<32;bit++) if((lo.ownedIngredients&(1u<<bit))!=0) ownedIng++;
-  out+=std::string("  Bowl: ") + (bowl?bowl->name:"(none)") + " | Ingredients: " + std::to_string(ownedIng) + " owned\n";
+  out+=std::string("  Bowl: ") + (bowl?std::string(bowl->name)+" ("+std::to_string(bowl->slots)+" slots, capacity "+std::to_string(bowl->capacity)+") "+bowl->specialization:"(none)") + "\n";
+  out+="  Equipped ingredients:";
+  bool anyIng=false;
+  for(int s=0;s<8;s++) {
+   const int ing=lo.ingredients[static_cast<std::size_t>(s)];
+   if(ing<0 || ing>=static_cast<int>(kIngredients.size())) continue;
+   out+=std::string(anyIng?", ":" ") + kIngredients[static_cast<std::size_t>(ing)].name;
+   anyIng=true;
+  }
+  if(!anyIng) out+=" (none)";
+  out+=" | " + std::to_string(ownedIng) + " owned\n";
   out+="  Techniques:";
   bool any=false;
   for(int t=0;t<5;t++) {
@@ -113,6 +131,11 @@ struct QuestJournalContext {
  bool recoveryActive=false;
  AreaId recoveryArea=AreaId::Count;
  std::string recoveryNext;
+ // Journal/inventory clarity (2026-12-09): production opts in to a
+ // campaign progress line (seals and roster counts) under the title.
+ // Counts only, never names, so undiscovered bosses cannot leak.
+ // Default off keeps every existing journal pin byte-identical.
+ bool showCampaignProgress=false;
 };
 // The target a journal entry points at and the trigger area a legacy
 // Npc key resolves in are questViewTarget and questTriggerArea in
@@ -472,11 +495,32 @@ inline std::string questJournalEntryText(const QuestRecord& rec,const QuestStage
   const std::string next=questNextStepLine(view.quest,ctx.derivation,ctx.bosses);
   if(!next.empty()) out+="    Next: "+next+"\n";
  }
+ // Quest depth 3: a branch-pending story entry names its objective
+ // as the next step (the marker's own objective text), so a branch
+ // entry is not an identical "Choose what happens next" for every
+ // quest. Beat entries already show their beat text. A gated target
+ // shows no objective, matching marker honesty.
+ if(view.lifecycle==2 && rec.kind==QuestKind::Story && view.branchPending) {
+  const ResolvedTarget resolved=resolveQuestTarget(target,targetCtx);
+  if(resolved.resolved && !resolved.gated) {
+   std::string objective=questObjectiveText(rec,view,resolved);
+   if(!objective.empty()) {
+    if(view.branchPending) objective+=" A choice is waiting.";
+    out+=wrapJournalText("Next: "+objective,"    ",140)+"\n";
+   }
+  }
+ }
  return out;
 }
 
 inline std::string questJournalText(const QuestJournalContext& ctx) {
  std::string out="QUEST JOURNAL\n";
+ if(ctx.showCampaignProgress && ctx.bosses!=nullptr) {
+  int defeated=0;
+  for(int b=0;b<kBossCount;b++) if(ctx.bosses->bosses[static_cast<std::size_t>(b)].defeated) ++defeated;
+  out+="Seals: "+std::to_string(sealCount(*ctx.bosses))+"/"+std::to_string(kSealCount)
+      +" | Bosses defeated: "+std::to_string(defeated)+"/"+std::to_string(kBossCount)+"\n";
+ }
  std::string active,completed;
  int done=0,known=0;
  // Intuitiveness (F1): the Recovery campaign entry heads the active
@@ -501,6 +545,23 @@ inline std::string questJournalText(const QuestJournalContext& ctx) {
  if(done>0) out+="--- Completed ---\n"+completed;
  if(known==0 && !ctx.recoveryActive) out+="No quests discovered yet.\n";
  else if(known>0) out+=std::string("Complete: ") + std::to_string(done) + "/" + std::to_string(known) + " known, of " + std::to_string(kQuestCount) + " quests.\n";
+ // Journal depth 2: earned achievements were invisible outside quest
+ // reward lines; the Fifth Bowl achievement was never named as an
+ // achievement anywhere. Name earned achievements only, with the
+ // honest count: unearned names never appear, so the secret ending
+ // stays secret until earned. No line before the first unlock, so
+ // a fresh journal is byte-identical to before.
+ {
+  std::string names;
+  int earned=0;
+  for(int a=0;a<kAchievementCount;a++) {
+   if(!ctx.derivation.log.hasAchievement(a)) continue;
+   ++earned;
+   if(!names.empty()) names+=", ";
+   names+=kAchievementNames[static_cast<std::size_t>(a)];
+  }
+  if(earned>0) out+=wrapJournalText("Achievements: "+std::to_string(earned)+"/"+std::to_string(kAchievementCount)+" earned: "+names+".","",140)+"\n";
+ }
  return out;
 }
 // Batch C (R2): the S2 journal target list, the data path behind the

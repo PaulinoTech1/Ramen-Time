@@ -75,6 +75,11 @@ struct WooBoxState {
   std::string out = "WOOBOX (" + std::to_string(foundCount()) + "/" + std::to_string(kWooBoxCount) + "): \"" +
                     b.title + "\" by " + b.artist + ", " + b.description;
   if (newlyFound && allFound()) out += " [TITLE UNLOCKED: 508 Street Curator!]";
+  else if (newlyFound) {
+   const int found = foundCount();
+   const int next = found < 3 ? 3 : found < 6 ? 6 : 10;
+   out += " Next milestone at " + std::to_string(next) + "/" + std::to_string(kWooBoxCount) + ".";
+  }
   return out;
  }
 };
