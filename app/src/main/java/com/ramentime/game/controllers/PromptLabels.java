@@ -92,25 +92,29 @@ final class PromptLabels {
   * resolved binding for actionFor(qteAction) on the prompt's device (target slot or global);
   * stick directions ignore them (the stick is not a remappable action). Null for an unknown
   * action, so the caller keeps its word-only fallback. */
- static Glyph glyphFor(String qteAction,int keyCode,String label) {
+ static Glyph glyphFor(String qteAction,int keyCode,String label) { return glyphFor(qteAction,keyCode,label,true); }
+ /** shapeSymbols false for letter-labelled pads (Xbox/Nintendo/generic):
+  * the face cap carries its printed letter, not a PlayStation shape the
+  * pad does not have. Sony keeps the shape symbols. */
+ static Glyph glyphFor(String qteAction,int keyCode,String label,boolean shapeSymbols) {
   if(qteAction==null) return null;
   switch(qteAction) {
    case "DODGE LEFT!": return new Glyph(GlyphShape.STICK,"◀","Left stick","Move left",false,1);
    case "DODGE RIGHT!": return new Glyph(GlyphShape.STICK,"▶","Left stick","Move right",false,1);
-   case "DODGE!": return buttonGlyph(keyCode,label,"Press",false,1);
-   case "PRESS CONFIRM!": return buttonGlyph(keyCode,label,"Press",false,1);
-   case "MASH DODGE!": return buttonGlyph(keyCode,label,"Mash",false,3);
-   case "HOLD, THEN RELEASE!": return buttonGlyph(keyCode,label,"Hold, then release",true,1);
+   case "DODGE!": return buttonGlyph(keyCode,label,"Press",false,1,shapeSymbols);
+   case "PRESS CONFIRM!": return buttonGlyph(keyCode,label,"Press",false,1,shapeSymbols);
+   case "MASH DODGE!": return buttonGlyph(keyCode,label,"Mash",false,3,shapeSymbols);
+   case "HOLD, THEN RELEASE!": return buttonGlyph(keyCode,label,"Hold, then release",true,1,shapeSymbols);
    default: return null;
   }
  }
- private static Glyph buttonGlyph(int keyCode,String label,String instruction,boolean holdRelease,int repeat) {
+ private static Glyph buttonGlyph(int keyCode,String label,String instruction,boolean holdRelease,int repeat,boolean shapeSymbols) {
   String safeLabel=label==null||label.isEmpty()?"Button":label;
   switch(keyCode) {
-   case KEY_BUTTON_A: return new Glyph(GlyphShape.FACE_CIRCLE,"×",safeLabel,instruction,holdRelease,repeat);
-   case KEY_BUTTON_B: return new Glyph(GlyphShape.FACE_CIRCLE,"○",safeLabel,instruction,holdRelease,repeat);
-   case KEY_BUTTON_X: return new Glyph(GlyphShape.FACE_CIRCLE,"□",safeLabel,instruction,holdRelease,repeat);
-   case KEY_BUTTON_Y: return new Glyph(GlyphShape.FACE_CIRCLE,"△",safeLabel,instruction,holdRelease,repeat);
+   case KEY_BUTTON_A: return new Glyph(GlyphShape.FACE_CIRCLE,shapeSymbols?"×":safeLabel,safeLabel,instruction,holdRelease,repeat);
+   case KEY_BUTTON_B: return new Glyph(GlyphShape.FACE_CIRCLE,shapeSymbols?"○":safeLabel,safeLabel,instruction,holdRelease,repeat);
+   case KEY_BUTTON_X: return new Glyph(GlyphShape.FACE_CIRCLE,shapeSymbols?"□":safeLabel,safeLabel,instruction,holdRelease,repeat);
+   case KEY_BUTTON_Y: return new Glyph(GlyphShape.FACE_CIRCLE,shapeSymbols?"△":safeLabel,safeLabel,instruction,holdRelease,repeat);
    case KEY_BUTTON_L1: case KEY_BUTTON_R1: return new Glyph(GlyphShape.SHOULDER,safeLabel,safeLabel,instruction,holdRelease,repeat);
    case KEY_BUTTON_L2: case KEY_BUTTON_R2: return new Glyph(GlyphShape.TRIGGER,safeLabel,safeLabel,instruction,holdRelease,repeat);
    case KEY_BUTTON_THUMBL: case KEY_BUTTON_THUMBR: return new Glyph(GlyphShape.STICK,"◎",safeLabel,instruction,holdRelease,repeat);
@@ -153,5 +157,18 @@ final class PromptLabels {
   int lines=1;
   for(int i=0;i<wrappedStatus.length();i++) if(wrappedStatus.charAt(i)=='\n') lines++;
   return lines<=1?30f:lines==2?24f:20f;
+ }
+ /** Accessibility sweep 2 (2026-12-09): the cue follows the player's UI Scale setting
+  * (0 Small, 1 Normal, 2 Large), by the same ratios the HUD text uses (14/16/20sp).
+  * The QTE cue is the most time-critical text in the game; a player who set Large
+  * because text is hard to read got a larger HUD and the same cue. Out-of-range
+  * values read as Normal. The caller scales the cue box by the same factor, so
+  * larger text keeps its room. */
+ static float uiScaleFactor(int uiScale) {
+  return uiScale==0?14f/16f:uiScale==2?20f/16f:1f;
+ }
+ /** The cue text size under a UI Scale setting. */
+ static float cueTextSizeSp(String wrappedStatus,int uiScale) {
+  return cueTextSizeSp(wrappedStatus)*uiScaleFactor(uiScale);
  }
 }

@@ -143,14 +143,18 @@ struct Bellringer {
   if(attack==BellringerAttack::ResonantFloor) return onFloor(px,pz);
   return false;
  }
- // The zone to draw this frame. The wave renders only while it
- // expands (Execute); the silence and floor zones render during the
+ // The zone to draw this frame. The wave renders during its
+ // Telegraph as a static ring at maximum radius (overstating the
+ // danger is fair: the player sees the full ground the wave will
+ // cross) and while it expands (Execute); the silence and floor
+ // zones render during the
  // Telegraph and the pre-discharge Execute (elapsed < 45), the window
  // in which stepping out is the counterplay. No zone renders in
  // Approach, Recovery, or Defeated, or at/after the discharge tick
  // (elapsed 45), when the hit has already landed.
  BellringerZoneShape visibleZone() const {
   if(state==BossState::Telegraph) {
+   if(attack==BellringerAttack::BellInterference) return {BellringerZone::Wave,x,z,kWaveMaxRadius};
    if(attack==BellringerAttack::TollingSilence) return {BellringerZone::Silence,silenceX,silenceZ,kSilenceRadius};
    if(attack==BellringerAttack::ResonantFloor) return {BellringerZone::Floor,floorX,floorZ,kFloorRadius};
    return {};
@@ -171,6 +175,20 @@ struct Bellringer {
    case BellringerAttack::ResonantFloor: return 15;
   }
   return 0;
+ }
+ // Phase 2b shape adapter over visibleZone() above, so generic
+ // consumers (the archetype balance instrument) read the same shapes
+ // the bespoke renderer draws. The wave ring overstates as a filled
+ // circle out to the ring's outer edge: fair overstatement, never
+ // understatement (zone_shape.h doctrine).
+ VisibleZones visibleZones() const {
+  VisibleZones out;
+  const auto z=visibleZone();
+  if(z.kind==BellringerZone::Silence || z.kind==BellringerZone::Floor)
+   out.add({ZoneKind::Circle,false,z.x,z.z,z.radius});
+  else if(z.kind==BellringerZone::Wave)
+   out.add({ZoneKind::Circle,false,z.x,z.z,z.radius+kWaveHalfWidth});
+  return out;
  }
  void syncPhaseToHealth(int,int) {}
  void step(const std::array<CombatantView,12>& players);

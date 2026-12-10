@@ -48,9 +48,9 @@ public final class MappingProfileChecks {
   MappingProfile dup=MappingProfile.parse("MP1;96,96,98,99,100,101,102,103,104,105;0.2;0,0,0,0;0,0,0,0;0",DEFAULTS);
   check(dup!=null && dup.repaired && dup.binding("Confirm")==96 && dup.binding("Dodge")==97 && !dup.hasOverlap());
   MappingProfile cal=MappingProfile.parse("MP1;96,97,98,99,100,101,102,103,104,105;5;2,0,0,0;0,0,0,0;9",DEFAULTS);
-  check(cal!=null && cal.repaired && cal.deadZone==.2f && cal.neutral[0]==0 && cal.triggerDeadZone==0);
+  check(cal!=null && cal.repaired && cal.deadZone==0f && cal.neutral[0]==0 && cal.triggerDeadZone==0);
   MappingProfile nan=MappingProfile.parse("MP1;96,97,98,99,100,101,102,103,104,105;NaN;0,0,0,0;0,0,0,0;0",DEFAULTS);
-  check(nan!=null && nan.repaired && nan.deadZone==.2f);
+  check(nan!=null && nan.repaired && nan.deadZone==0f); // repaired dead zone defers to the global slider
   MappingProfile c=p.copy();
   c.bind("Confirm",300); c.neutral[0]=.9f;
   check(p.binding("Confirm")==96 && p.neutral[0]==.1f);

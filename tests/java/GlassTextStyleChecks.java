@@ -48,7 +48,7 @@ public final class GlassTextStyleChecks {
   Path root=repoRoot();
   String hud=read(root,"app/src/main/java/com/ramentime/game/controllers/GameHudView.java");
   check(hud.contains("GlassTextStylePolicy.PANEL_ARGB") && hud.contains("GlassTextStylePolicy.PANEL_STROKE_ARGB"),"the HUD panel applies the glass fill and stroke");
-  check(hud.contains("GlassTextStylePolicy.ROW_ARGB") && hud.contains("GlassTextStylePolicy.SELECTION_ARGB"),"party rows and the selection apply the glass fills");
+  check(hud.contains("GlassTextStylePolicy.ROW_ARGB") && hud.contains("GlassTextStylePolicy.selectionArgb(highContrast)"),"party rows and the selection apply the glass fills");
   check(hud.contains("GlassTextStylePolicy.BAR_TRACK_ARGB"),"the boss bar track applies the glass fill");
   check(hud.contains("GlassTextStylePolicy.GOLD_ARGB") && hud.contains("GlassTextStylePolicy.MUTED_ARGB") && hud.contains("GlassTextStylePolicy.DAMAGE_ARGB"),"the HUD text colours come from the glass policy");
   check(hud.contains("GlassTextStylePolicy.DOWN_ARGB") && hud.contains("GlassTextStylePolicy.SELECTION_TEXT_ARGB"),"downed and selection text colours come from the glass policy");

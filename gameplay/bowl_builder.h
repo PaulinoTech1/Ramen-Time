@@ -163,7 +163,7 @@ inline std::string bowlBuilderText(const BowlBuilder& b,const std::array<Charact
   else { first=true; for(const auto& s:syns) { const auto* d=synergyById(s); if(!first) text+=", "; first=false; text+=d?d->name:s; } }
   // Derived combat stats plus the attribute values, so the player can see
   // how much stronger the character becomes and what is left to spend.
-  text+="\n"+playerLabel(i)+" | Level "+std::to_string(level.level)+" | Unspent "+std::to_string(attributePoints(level))+" | HP "+std::to_string(build.maxHealth)+" | Egg +"+std::to_string(build.eggDamagePercent-100)+"% | Egg speed +"+std::to_string(build.eggSpeedPercent-100)+"% | Walk +"+std::to_string(build.walkPercent-100)+"% | Dodge cd "+std::to_string(build.dodgeCooldownPercent-100)+"% | Boss dmg "+std::to_string(build.bossDamagePercent-100)+"%";
+  text+="\n"+playerLabel(i)+" | Level "+std::to_string(level.level)+" | Unspent "+std::to_string(attributePoints(level))+" | HP "+std::to_string(build.maxHealth)+" | Egg +"+std::to_string(build.eggDamagePercent-100)+"% | Egg speed +"+std::to_string(build.eggSpeedPercent-100)+"% | Walk +"+std::to_string(build.walkPercent-100)+"% | Dodge cd "+std::to_string(build.dodgeCooldownPercent-100)+"% | Boss dmg "+std::to_string(build.bossDamagePercent-100)+"% | Synergy +"+std::to_string(build.synergyPercent-100)+"%";
   text+="\n"+playerLabel(i)+" | Attributes: ";
   for(int a=0;a<kAttributeCount;a++) { if(a) text+=", "; text+=std::string(kBuilderAttributeNames[static_cast<std::size_t>(a)])+" "+std::to_string(level.attributes[static_cast<std::size_t>(a)]); }
   if(b.notice[i]==1) text+=" | Equipped";
