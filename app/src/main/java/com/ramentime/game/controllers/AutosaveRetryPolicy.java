@@ -22,6 +22,31 @@ public final class AutosaveRetryPolicy {
  /** Backoff ceiling: a failing store is retried at most this often. */
  public static final long MAX_RETRY_MS=30000L;
 
+ /** Save attempt outcomes (save depth pass 2). A refused save
+  * (mid-fight/cinematic, Boss design: saving only outside fights)
+  * wrote nothing, so it must not advance the saved-revision
+  * watermark: the old wiring treated refusal as success, so a seal
+  * earned mid-fight was marked saved and no autosave ran after the
+  * fight until some later change bumped the revision. Refusal is
+  * not a failure either: no backoff, no warning; the next frame
+  * retries and the save lands as soon as the fight ends. */
+ public static final int SAVED=0;
+ public static final int REFUSED=1;
+ public static final int FAILED=2;
+
+ /** Classify one persist attempt. Refusal wins over the boolean:
+  * persistFight reports refusal through its reason channel. */
+ public static int outcome(boolean stored,String refusalReason) {
+  if(refusalReason!=null) return REFUSED;
+  return stored?SAVED:FAILED;
+ }
+
+ /** Only a real commit advances the saved-revision watermark. */
+ public static boolean advancesWatermark(int outcome) { return outcome==SAVED; }
+
+ /** Only a real commit failure counts toward backoff/warning. */
+ public static boolean countsAsFailure(int outcome) { return outcome==FAILED; }
+
  /** True when an autosave attempt is due: the live revision differs
   * from the last successfully saved revision and any failure
   * backoff has elapsed. */

@@ -87,6 +87,21 @@ public final class MenuControlsChecks {
   if(!MenuControls.surfaceMoveAllowed(true,false,false,false,false)) throw new AssertionError("surface move live"); ++checks;
   if(MenuControls.surfaceMoveAllowed(true,false,false,false,true)) throw new AssertionError("surface move behind a menu"); ++checks;
   if(MenuControls.surfaceMoveAllowed(true,true,false,false,false)) throw new AssertionError("surface move paused"); ++checks;
+  // Touch depth pass 4: multi-pointer held state. Two fingers on one
+  // held button are two pointers; lifting one keeps the hold, a
+  // cancel ends the gesture, counts never go negative.
+  int held=0;
+  held=MenuControls.touchPointerCount(held,true,false,false);
+  held=MenuControls.touchPointerCount(held,true,false,false);
+  if(held!=2) throw new AssertionError("two pointers held"); ++checks;
+  held=MenuControls.touchPointerCount(held,false,true,false);
+  if(held!=1) throw new AssertionError("one lift keeps the hold"); ++checks;
+  held=MenuControls.touchPointerCount(held,false,true,false);
+  if(held!=0) throw new AssertionError("last lift clears"); ++checks;
+  if(MenuControls.touchPointerCount(0,false,true,false)!=0) throw new AssertionError("count clamps at zero"); ++checks;
+  if(MenuControls.touchPointerCount(3,false,false,true)!=0) throw new AssertionError("cancel ends the gesture"); ++checks;
+  if(MenuControls.touchHeldMask(new int[]{1,0,2,0})!=(1|4)) throw new AssertionError("held mask from counts"); ++checks;
+  if(MenuControls.touchHeldMask(null)!=0 || MenuControls.touchHeldMask(new int[]{0,0,0,0,9})!=0) throw new AssertionError("held mask bounds"); ++checks;
   // Applied wiring, house source-check style.
   String activity=readSource("app/src/main/java/com/ramentime/game/controllers/GameActivity.java");
   if(!activity.contains("MenuControls.menuTouchAllowed(touchSlotAvailable(),paused,menuActive())")) throw new AssertionError("menu touch handler gates on the touch slot"); ++checks;
@@ -97,6 +112,19 @@ public final class MenuControlsChecks {
   String hud=readSource("app/src/main/java/com/ramentime/game/controllers/GameHudView.java");
   if(!hud.contains("scaleBar(pauseBar,11f)")) throw new AssertionError("UI Scale reaches the touch pause bar"); ++checks;
   if(!hud.contains("tintBar(pauseBar)")) throw new AssertionError("high contrast reaches the touch pause bar"); ++checks;
+  // Touch depth pass 4 wiring: every touch gate reads the one
+  // fallback derivation. An empty P1 beside assigned pads must not
+  // summon touch through the surface, move/interact/collect/dodge,
+  // practice, combat, or skip-arrival paths; the only devices[0]
+  // read left is publish() presence for an already-joined touch P1.
+  if(activity.contains("surfaceTapAllowed(focused,paused,mapOpen(),videoActive) && controllers.assignments.devices[0]<0")) throw new AssertionError("surface gate reads the fallback derivation"); ++checks;
+  if(!activity.contains("surfaceTapAllowed(focused,paused,mapOpen(),videoActive) && touchSlotAvailable()")) throw new AssertionError("surface gate wired to touch slot"); ++checks;
+  if(activity.contains("touchPlayer=controllers.assignments.devices[0]<0")) throw new AssertionError("dodge tap never clears touchPlayer"); ++checks;
+  long deviceReads=activity.lines().filter(line->line.contains("controllers.assignments.devices[0]<0")||line.contains("controllers.assignments.devices[0]>=0")).count();
+  if(deviceReads!=1) throw new AssertionError("only publish presence reads devices[0], found "+deviceReads); ++checks;
+  if(!activity.contains("surfaceDragPointer") || !activity.contains("ACTION_POINTER_UP")) throw new AssertionError("surface drag tracks its pointer"); ++checks;
+  if(!activity.contains("MenuControls.touchHeldMask(touchDirectionPointers)")) throw new AssertionError("move buttons count pointers"); ++checks;
+  if(!activity.contains("touchGuardPointers") || !activity.contains("touchChargePointers") || !activity.contains("touchAimPointer")) throw new AssertionError("combat buttons count pointers"); ++checks;
   System.out.println(checks+" menu-control checks passed");
  }
 }
