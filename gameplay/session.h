@@ -2621,6 +2621,7 @@ struct Session {
   // have no weather, matching localWeather.
   ambientText=actPrefix+"Now entering "+areaShortName(world.area)+".\n"+line+"\n"+districtAtmosphereNote(world.area,clock.hour(),localWeather().raining());
   ambientTextTicks=240;
+  companions.noteCallout(CompanionState::CrewCallout::NewDistrict);
  }
  bool cinematicActive() const { return (cinematicDef!=nullptr && cinematic.active()) || transitionCutscene.active(); }
  // The cinematic camera (M5): follows the active cinematic's timeline,
@@ -3212,7 +3213,8 @@ struct Session {
   if(companions.mask!=0u) {
    auto effIn=in;
    const auto bstate=static_cast<BossState>(regional->bossState());
-   companions.synthesizeCombatInputs(effIn,regional->arena(),presence,regional->bossX(),regional->bossZ(),bstate,false,true);
+   const VisibleZones crewZones=regional->visibleZones();
+   companions.synthesizeCombatInputs(effIn,regional->arena(),presence,regional->bossX(),regional->bossZ(),bstate,false,true,&crewZones);
    const int hpBefore=regional->bossHealth();
    regional->step(effIn);
    stepLiveCoopActions(regional->arena(),effIn,companions.effectivePresence(presence));
@@ -5345,6 +5347,17 @@ struct Session {
     }
     ambientText=note;
     ambientTextTicks=240;
+   }
+   // Crew callouts: observe fight beats and surface one pending line
+   // only when the ambient banner is free, so objective/victory text
+   // always wins. Crew-off is a no-op (checksum-safe).
+   {
+    const Arena& calloutArena=regional.has_value()?regional->arena():arena;
+    companions.observeCallouts(calloutArena,presence&~companions.mask,inLiveFight);
+    if(ambientText.empty() || ambientTextTicks<=0) {
+     std::string line=companions.takeCallout();
+     if(!line.empty()) { ambientText=line; ambientTextTicks=180; }
+    }
    }
   }
   // Boss Suite (Batch S1): the suite consumes the frame before
