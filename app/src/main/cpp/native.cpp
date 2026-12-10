@@ -1659,6 +1659,26 @@ void drawDistrict(unsigned presence) {
     // spots show no disc (the map discovery gate); the guide gates its
     // challenge lines the same way. Same plate height as the gate
     // plates. NOT host-compiled: NEEDS ANDROID BUILD + DEVICE CHECK.
+    // Boss shop counters (host-testing audit 2026-12-09): every boss
+    // spot carries a counter collider at its centre (kPropColliders),
+    // so the counter itself is drawn at every spot, discovered or
+    // not: the shop building is visible, only the boss name/disc is
+    // spoiler-gated. Without this, 12 spot colliders were invisible
+    // walls. Counter body, top, corner posts, and awning: shape and
+    // position, never colour alone. NOT host-compiled: NEEDS ANDROID
+    // BUILD + DEVICE CHECK.
+    for (int bidx = 0; bidx < ramen::kBossCount; bidx++) {
+      const auto bid = static_cast<ramen::BossId>(bidx);
+      const auto spotArea = bid == ramen::BossId::GoldenChicken ? ramen::AreaId::Market : ramen::bossMapArea(bid);
+      if (spotArea != world.area) continue;
+      float sx = 0, sz = 0;
+      if (!ramen::bossSpotPosition(bid, sx, sz)) continue;
+      box(sx, .3f, sz, .45f, .3f, .45f, .36f, .2f, .11f); // counter body
+      box(sx, .65f, sz, .55f, .05f, .55f, .82f, .66f, .42f); // counter top
+      for (float px : {-0.5f, 0.5f}) for (float pz : {-0.5f, 0.5f})
+        box(sx + px, 1.1f, sz + pz, .05f, .55f, .05f, .25f, .16f, .1f); // awning posts
+      box(sx, 1.7f, sz, .62f, .05f, .62f, .72f, .22f, .16f); // awning
+    }
     for (int bidx = 0; bidx < ramen::kBossCount; bidx++) {
       const auto bid = static_cast<ramen::BossId>(bidx);
       const auto spotArea = bid == ramen::BossId::GoldenChicken ? ramen::AreaId::Market : ramen::bossMapArea(bid);
