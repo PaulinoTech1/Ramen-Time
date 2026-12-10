@@ -83,18 +83,32 @@ final class CueMixer {
   private final long[] last=new long[Kind.values().length];
   private final boolean[] seen=new boolean[Kind.values().length];
   boolean tryAcquire(Kind kind,long nowMs) {
+   if(!wouldPass(kind,nowMs)) return false;
+   commit(kind,nowMs);
+   return true;
+  }
+  /** Peek without consuming the interval (audio-depth-4): the
+   * dispatch path checks the gate, offers to the queue, and only
+   * commits when the cue actually queued. A cue dropped by a full
+   * queue (or coalesced into a pending copy) no longer burns its
+   * throttle, so a LOW_HP or SAVE_FAILED warning lost to a burst
+   * can still sound on the next edge inside the interval. */
+  boolean wouldPass(Kind kind,long nowMs) {
    if(kind.throttleMs<=0) return true;
    int i=kind.ordinal();
    // First offer always passes: last[] starts at 0, and a clock
    // reading inside the throttle interval after boot (uptime)
    // must not swallow the first warning cue.
-   if(seen[i] && nowMs-last[i]<kind.throttleMs) return false;
+   return !seen[i] || nowMs-last[i]>=kind.throttleMs;
+  }
+  void commit(Kind kind,long nowMs) {
+   if(kind.throttleMs<=0) return;
+   int i=kind.ordinal();
    seen[i]=true;
    last[i]=nowMs;
-   return true;
   }
  }
- enum Offer { ACCEPTED, COALESCED, DROPPED, EVICTED }
+ enum Offer { ACCEPTED, COALESCED, DROPPED, EVICTED, THROTTLED }
  static final class Request {
   final Kind kind;
   final int hz;
@@ -135,6 +149,71 @@ final class CueMixer {
   int pos;
   Voice(short[] pcm,Kind kind) { this.pcm=pcm; this.kind=kind; }
   boolean finished() { return pos>=pcm.length; }
+ }
+ /** The one dispatch seam (audio-depth-4): gate peek, queue offer,
+  * gate commit only when the cue queued (ACCEPTED or EVICTED).
+  * THROTTLED, COALESCED, and DROPPED offers consume no throttle.
+  * Caller serializes under its lock, as CuePlayer does. */
+ static Offer offerGated(Gate gate,Queue queue,Kind kind,int hz,int ms,long nowMs) {
+  if(!gate.wouldPass(kind,nowMs)) return Offer.THROTTLED;
+  Offer result=queue.offer(kind,hz,ms);
+  if(result==Offer.ACCEPTED || result==Offer.EVICTED) gate.commit(kind,nowMs);
+  return result;
+ }
+ /** Gameplay cues sound only while the game is focused, unpaused,
+  * and not under a video surface (audio-depth-4): the world and
+  * counter text cues and the victory cue previously skipped parts
+  * of this gate, so a chat blip, slurp, or victory rise could
+  * play over pause, an unfocused window, or a video. Party and
+  * save-failed cues keep their documented wider gates (joins and
+  * drops matter in pause); menu cues are the pause surface. */
+ static boolean gameplayCueAudible(boolean focused,boolean paused,boolean videoActive) {
+  return focused && !paused && !videoActive;
+ }
+ /** Rising-edge detection for the text-carried cue markers
+  * (audio-depth-4). The old dispatch fired whenever the whole
+  * HUD label changed while a marker was present, so a quest,
+  * level-up, unlock, order-arm, or conversation banner that
+  * stayed on screen re-cued on every clock or guide change.
+  * Each marker now cues once when it appears and re-arms when
+  * it leaves. GATE joins here: the arrival banner ("Now
+  * entering <district>.") is the Java-visible travel edge the
+  * gate recipe always lacked; the banner is its visual twin.
+  * Markers are the exact strings the native surfaces emit. */
+ static final class TextCueEdges {
+  private boolean chef,level,quest,unlock,gate,slurp;
+  private String chatKey="";
+  java.util.EnumSet<Kind> updateWorld(String world) {
+   java.util.EnumSet<Kind> out=java.util.EnumSet.noneOf(Kind.class);
+   if(world==null) world="";
+   // A conversation cues per bubble: the header line names the
+   // speaker, so a direct swap to another speaker re-cues while
+   // clock/guide changes under the same bubble do not.
+   String nowChatKey="";
+   if(world.startsWith("CONVERSATION")) {
+    int nl=world.indexOf('\n');
+    nowChatKey=nl>=0?world.substring(0,nl):world;
+   }
+   boolean nowChef=world.contains("Press Confirm again to confirm the order");
+   boolean nowLevel=world.contains("reached level");
+   boolean nowQuest=world.contains("Quest complete:");
+   boolean nowUnlock=world.contains("Unlocked:");
+   boolean nowGate=world.contains("Now entering ");
+   if(!nowChatKey.isEmpty()&&!nowChatKey.equals(chatKey)) out.add(Kind.CHAT);
+   if(nowChef&&!chef) out.add(Kind.CHEF_CHIME);
+   if(nowLevel&&!level) out.add(Kind.LEVEL_UP);
+   if(nowQuest&&!quest) out.add(Kind.QUEST_COMPLETE);
+   if(nowUnlock&&!unlock) out.add(Kind.UNLOCK);
+   if(nowGate&&!gate) out.add(Kind.GATE);
+   chatKey=nowChatKey; chef=nowChef; level=nowLevel; quest=nowQuest; unlock=nowUnlock; gate=nowGate;
+   return out;
+  }
+  boolean updateCounter(String counter) {
+   boolean now=counter!=null && counter.contains("Ate ");
+   boolean fire=now&&!slurp;
+   slurp=now;
+   return fire;
+  }
  }
  /** Starts voices from the queue until MAX_VOICES sound or the
   * queue empties. This is the only synthesis point, so a caller
