@@ -53,10 +53,10 @@ public final class GlassTextStyleChecks {
   check(hud.contains("GlassTextStylePolicy.GOLD_ARGB") && hud.contains("GlassTextStylePolicy.MUTED_ARGB") && hud.contains("GlassTextStylePolicy.DAMAGE_ARGB"),"the HUD text colours come from the glass policy");
   check(hud.contains("GlassTextStylePolicy.DOWN_ARGB") && hud.contains("GlassTextStylePolicy.SELECTION_TEXT_ARGB"),"downed and selection text colours come from the glass policy");
   String activity=read(root,"app/src/main/java/com/ramentime/game/controllers/GameActivity.java");
-  check(activity.contains("GlassTextStylePolicy.PANEL_ARGB"),"the pause footer applies the glass panel fill");
-  check(activity.contains("GlassTextStylePolicy.BUTTON_ARGB") && activity.contains("GlassTextStylePolicy.BUTTON_LOCKED_ARGB"),"the touch buttons apply the glass fills");
-  check(activity.contains("GlassTextStylePolicy.QTE_ARGB") && activity.contains("GlassTextStylePolicy.QTE_TEXT_ARGB"),"the QTE cue applies the amber glass fill and text");
-  check(activity.contains("GlassTextStylePolicy.BUTTON_FOCUS_ARGB"),"the hide-text focus applies the glass focus fill");
+  check(activity.contains("GlassTextStylePolicy.panelArgb(highContrastUi)"),"the pause footer applies the panel fill for the high-contrast setting (glass when off)");
+  check(activity.contains("GlassTextStylePolicy.buttonArgb(highContrastUi)") && activity.contains("GlassTextStylePolicy.buttonLockedArgb(highContrastUi)"),"the touch buttons apply the button fills for the high-contrast setting (glass when off)");
+  check(activity.contains("GlassTextStylePolicy.qteArgb(highContrastUi)") && activity.contains("GlassTextStylePolicy.QTE_TEXT_ARGB"),"the QTE cue applies the amber fill for the high-contrast setting and its text");
+  check(activity.contains("GlassTextStylePolicy.buttonFocusArgb(highContrastUi)"),"the hide-text focus applies the focus fill for the high-contrast setting (glass when off)");
   System.out.println("GlassTextStyle checks="+checks+" PASS");
  }
 }
