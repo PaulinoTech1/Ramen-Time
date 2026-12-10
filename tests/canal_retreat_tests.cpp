@@ -78,7 +78,7 @@ int main() {
  {
   HEAP_SESSION(s); exploreIn(s,AreaId::Canal,3);
   require(retreats(s,3),"retreat reaches the Market");
-  require(!s.ambientText.empty() && s.ambientTextTicks==240,"return banner set on arrival");
+  require(!s.ambientText.empty() && s.ambientTextTicks>=239 && s.ambientTextTicks<=240,"return banner set on arrival (the per-tick dwell may already have counted the arrival tick)");
   s.step(idle(),3); // first Market tick: the branch opens
   require(s.marketStoryModalOpen(),"quest-13 branch owns the frame after arrival");
   require(s.choiceModalActive(),"the open Market branch is a choice modal: Java routes the D-pad hat to its choices (0.1.51 finding 1)");
@@ -97,7 +97,7 @@ int main() {
   HEAP_SESSION(s); exploreIn(s,AreaId::Canal,3);
   require(retreats(s,3),"repro: retreat reaches the Market");
   for(int t=0;t<300;t++) s.step(idle(),3);
-  require(!s.ambientText.empty() && s.ambientTextTicks==240,"repro: banner still pinned while the branch waits (the freeze signature)");
+  require(s.ambientTextTicks<240,"repro: the banner dwell counts down while the branch waits (soak depth 2 removed the freeze)");
   // Pure idle: the walker must not have moved while the branch waits.
   require(s.world.walkers[0].x==-1.8f,"repro: P1 does not move while the branch waits");
   for(int t=0;t<1200;t++) s.step(idle(),3); // past the 1200-tick idle limit
@@ -188,7 +188,7 @@ int main() {
   require(retreats(s,3),"fortune: retreat reaches the Market");
   for(int t=0;t<1500;t++) s.step(idle(),3);
   require(s.fortune.page==0 && s.fortuneBlocking(),"fortune: no input for 1500 ticks does not skip the mandatory encounter");
-  require(!s.ambientText.empty() && s.ambientTextTicks==240,"fortune: the banner stays pinned while the encounter waits");
+  require(s.ambientTextTicks<240,"fortune: the banner dwell counts down with the clock while the encounter waits (soak depth 2)");
   for(int k=0;k<3;k++) { // three spaced Confirms, 30 idle ticks apart
    for(int t=0;t<30;t++) s.step(idle(),3);
    pressX(s,3,0);

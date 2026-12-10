@@ -47,10 +47,16 @@ inline constexpr int kMaxSlotBindings{12};
 struct SlotBindings {
  std::array<ProfileId,kMaxSlotBindings> slot{};
 };
-inline bool bindSlot(const ProfileStore& store,SlotBindings& bindings,int slot,ProfileId id) {
+// Would bindSlot accept this binding? Callers validate BEFORE any
+// side effect (flush) so a refused bind changes nothing at all.
+inline bool canBindSlot(const ProfileStore& store,const SlotBindings& bindings,int slot,ProfileId id) {
  if(slot<0 || slot>=kMaxSlotBindings) return false;
  if(!storeIsCommitted(store,id)) return false;
  for(int i=0;i<kMaxSlotBindings;i++) if(bindings.slot[static_cast<std::size_t>(i)]==id) return false;
+ return true;
+}
+inline bool bindSlot(const ProfileStore& store,SlotBindings& bindings,int slot,ProfileId id) {
+ if(!canBindSlot(store,bindings,slot,id)) return false;
  bindings.slot[static_cast<std::size_t>(slot)]=id;
  return true;
 }

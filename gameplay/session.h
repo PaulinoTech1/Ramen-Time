@@ -266,6 +266,11 @@ struct Session {
  // profile_routing.h). Bindings are set by the lobby (Phase F) after
  // restores complete; a profile restore clears them.
  SlotBindings slotBindings{};
+ // Profile depth 2: per-slot session-counted latch. A profile's
+ // sessions statistic counts the first played tick after a bind,
+ // not the bind itself, so lobby binding and snapshot-restore
+ // rebinding preserve roster bytes until play actually starts.
+ std::array<bool,12> profileSessionCounted{};
  // Legacy-write suppression (expansion Phase H): once latched, the
  // legacy RTLEVEL/RTLOADOUT/RTMASTERY writers return "" and Java
  // skips those keys, so a governed session never writes legacy
@@ -519,7 +524,14 @@ struct Session {
  bool holdToMash{false};
  std::array<std::uint64_t,kBossCount> openWorldBestTicks{};
  std::string dailyChalkboardText() const {
-  return formatDailyChalkboard(clock.day,bossProgress,kaedama);
+  // Cookable means the cooking modal would offer today's broth: owned
+  // by some loadout, or the house Chintan lesson (cooking.h).
+  const auto spec=computeDailySpecial(clock.day,bossProgress);
+  const int idx=ingredientIndex(spec.brothId);
+  bool cookable=std::string(spec.brothId)=="chintan_broth";
+  if(!cookable && idx>=0) for(const auto& l:loadouts)
+   if((l.ownedIngredients&(1u<<static_cast<unsigned>(idx)))!=0) { cookable=true; break; }
+  return formatDailyChalkboard(clock.day,bossProgress,kaedama,cookable);
  }
  // The counter offer derives from campaign state each time it is read:
  // Kaedama appears only once Susano has fallen, so the secret cycle is
@@ -554,8 +566,14 @@ struct Session {
   if(res.satisfied) {
    customer.lastRegularDay=clock.day;
    customer.regularsServed=std::min(100000,customer.regularsServed+1);
-   awardXp(presence,res.xpAwarded,false);
+   // Result states the actual grant: effective XP under the Bonus XP
+   // buff (awardXp banks it from the nominal amount), tickets the cap
+   // actually let through.
+   const int nominalXp=res.xpAwarded;
+   res.xpAwarded=effectiveXpGrant(nominalXp,false);
+   awardXp(presence,nominalXp,false);
    res.ticketsAwarded=awardPartyTickets(meal,presence,res.ticketsAwarded);
+   res.line+=" (+"+std::to_string(res.xpAwarded)+" XP each, "+ticketGrantPhrase(res.ticketsAwarded)+")";
    progress.changed();
   }
   return res;
@@ -1473,7 +1491,7 @@ struct Session {
    int pigs=0;
    for(const auto id:{BossId::ChashuEmperor,BossId::TonkotsuTitan,BossId::TruffleTyrant})
     if(bossProgress.bosses[static_cast<std::size_t>(id)].defeated) ++pigs;
-   std::string line="The crownless bowl is claimed. Fourteen seals, every gate open. Worcester is yours. Post-game: hold Guard + Confirm at any liberated venue for a sparring rematch";
+   std::string line="The crownless bowl is claimed. Fourteen seals, every gate open. Worcester is yours. Post-game: hold Guard + Confirm at any liberated venue for a sparring rematch (R3 arms a Chef's Special), rematch the Golden Chicken at the Market counter";
    if(pigs<3) line+=", challenge the optional pigs";
    line+=", or order Kaedama at the Kuru Kuru counter for a second helping.";
    return line;
@@ -1603,6 +1621,30 @@ struct Session {
  // coordinates. False when there is no walkable hop (Collect retreat)
  // or no objective spot.
  enum class WaypointIntent : std::uint8_t { MainObjective=0, SideQuest=1, NearestShop=2 };
+ // Midgame depth 3: the open heal shop one visited, unguarded gate
+ // away, or nullptr. Destination districts whose shop is shut until
+ // their boss falls (seals 5, 7, 10) still have a heal stop next
+ // door; the heal line and the arrow share this derivation so they
+ // never disagree about where recovery is. Unvisited districts are
+ // never named or steered to (C2/B11).
+ const DistrictRamenShop* adjacentHealShop(int& sideOut) const {
+  const auto& def=kAreas[static_cast<std::size_t>(world.area)];
+  const AreaId dests[4]={def.west,def.east,def.south,def.north};
+  const int sides[4]={-1,1,-2,2};
+  for(int k=0;k<4;k++) {
+   const AreaId dest=dests[k];
+   if(dest==AreaId::Count) continue;
+   if((world.visited&(1u<<static_cast<unsigned>(dest)))==0) continue;
+   if(livingGateGuard(world.area,sides[k],bossProgress)!=BossId::Count) continue;
+   for(const auto& shop:kDistrictRamenShops) {
+    if(shop.area!=dest) continue;
+    if(shop.requiredBoss!=BossId::Count && !bossProgress.bosses[static_cast<std::size_t>(shop.requiredBoss)].defeated) continue;
+    sideOut=sides[k];
+    return &shop;
+   }
+  }
+  return nullptr;
+ }
  // AAA Slice 4.2: intent-aware wayfinding target. When any present player is
  // below 50% HP and the current district has an open ramen shop, gently steer
  // toward that shop (Warm Coral); otherwise route main objectives (Gold) or
@@ -1623,6 +1665,17 @@ struct Session {
      if(sh.area==world.area && open) {
       x=sh.x; z=sh.z; intent=WaypointIntent::NearestShop; return true;
      }
+    }
+    // No open shop here: steer to the gate toward the adjacent
+    // heal shop the guide names, not onward to the boss.
+    int healSide=0;
+    if(adjacentHealShop(healSide)!=nullptr) {
+     const auto& def=kAreas[static_cast<std::size_t>(world.area)];
+     if(healSide==-1) { x=def.westGateX; z=0.f; }
+     else if(healSide==1) { x=def.eastGateX; z=0.f; }
+     else if(healSide==-2) { x=0.f; z=def.southGateZ; }
+     else { x=0.f; z=def.northGateZ; }
+     intent=WaypointIntent::NearestShop; return true;
     }
    }
   }
@@ -1714,11 +1767,19 @@ struct Session {
  // the nearest honest heal: an open district shop in this area, or
  // the Market counter. A shut shop is never named.
  std::string healGuidanceLine(unsigned presence) const {
+  // Below half of the player's own build maxHealth, the same
+  // threshold the wayfinding arrow steers by (midgame depth 3:
+  // the old absolute 35 HP left the arrow pointing at a shop the
+  // guide never mentioned at 45/100 or 60/140). The named player
+  // is the lowest fraction, not the lowest absolute HP.
   int lowest=-1;
   for(unsigned i=0;i<12;i++) {
    if((presence&(1u<<i))==0) continue;
    const int hp=arena.players[i].health;
-   if(hp>0 && hp<35 && (lowest<0 || hp<arena.players[static_cast<unsigned>(lowest)].health)) lowest=static_cast<int>(i);
+   if(hp<=0 || hp*2>=arena.build[i].maxHealth) continue;
+   if(lowest<0 || hp*arena.build[static_cast<unsigned>(lowest)].maxHealth
+        <arena.players[static_cast<unsigned>(lowest)].health*arena.build[i].maxHealth)
+    lowest=static_cast<int>(i);
   }
   if(lowest<0) return "";
   std::string line=playerLabel(static_cast<unsigned>(lowest))+" is low on health ("+std::to_string(arena.players[static_cast<unsigned>(lowest)].health)+"). ";
@@ -1729,6 +1790,12 @@ struct Session {
   }
   if(world.area==AreaId::Market) return line+"Eat at the ramen counter here in the Market to recover.";
   if(world.inTechnocopia()) return line+"Exit to Portland Street and return to the Market counter to eat and recover.";
+  // The local shop is shut until its boss falls; an open heal shop
+  // one visited gate away keeps the journey, where Collect would
+  // abandon the leg. The arrow steers to the same gate.
+  int healSide=0;
+  if(const auto* shop=adjacentHealShop(healSide))
+   return line+"Eat at "+shop->shopName+" in "+areaShortName(shop->area)+", one gate "+gateSideWord(healSide)+", to recover "+std::to_string(shop->healAmount)+" HP.";
   return line+"Press Square (Collect) to return to the Market counter and eat to recover.";
  }
  std::string gatePromptLines(unsigned presence) const {
@@ -2744,7 +2811,7 @@ struct Session {
    const int unspent=attributePoints(levels[i]);
    if(unspent<=0) continue;
    if(!head.empty()) head+="\n";
-   head+=playerLabel(i)+": "+std::to_string(unspent)+" unspent attribute point"+(unspent==1?"":"s")+". Spend them in the Bowl Builder at the ramen counter.";
+   head+=playerLabel(i)+": "+std::to_string(unspent)+" unspent attribute point"+(unspent==1?"":"s")+". Spend "+(unspent==1?"it":"them")+" in the Bowl Builder at the ramen counter.";
   }
   const auto scooterLine=scooterObjectiveLine(presence);
   if(!scooterLine.empty()) { if(!head.empty()) head+="\n"; head+=scooterLine; }
@@ -3448,9 +3515,13 @@ struct Session {
   r.encountered=true; r.defeated=true; r.rewardClaimed=true;
   r.victoryCount=std::min(100000,r.victoryCount+1);
   r.bestPhase=5;
+  const bool firstVictoryThisCycle=!bossProgress.susanoDefeated;
   bossProgress.susanoDefeated=true; bossProgress.susanoRewardClaimed=true; bossProgress.susanoBestStage=5;
   quests.unlockAchievement(kAchievementFifthBowl);
-  epilogue.open();
+  // The epilogue is the ending, not a sparring reward: circle
+  // rematch wins do not replay it. A Kaedama cycle resets
+  // susanoDefeated, so the next cycle's victory earns it again.
+  if(firstVictoryThisCycle) epilogue.open();
   ambientText="THE FIFTH BOWL\nYOU HAVE DEFEATED THE CHICKEN THAT WAS NOT SUPPOSED TO LOSE.";
   ambientTextTicks=240;
   // The Susano reward (the crownless bowl): the victors carry every item
@@ -3573,6 +3644,14 @@ struct Session {
    return;
   }
   if(startRegionalIntro(presence)) { stepCinematic(in,presence); return; }
+  // Fight readability depth 2: ambient dwell decrements in the live
+  // regional fight. The regional branch returns before the
+  // exploration decrement, so the intro banner pinned for the whole
+  // fight and the telegraph-callout gate never opened. The entrance
+  // cinematic above still freezes the dwell, so the intro is read
+  // during the entrance and expires during the fight.
+  // Soak depth 2 decrements the dwell once per sim tick before this
+  // branch runs, so the regional fight no longer decrements it again.
   // Limitless Ajitama (Susano M8): Square (interact) spends the party's
   // daily Domain charge for the rest of this fight. A revive or poison
   // cure in progress (or in range for a held interact) suppresses the
@@ -3642,13 +3721,17 @@ struct Session {
   }
   // Fight-feel telegraph callout: on the tick a regional/pig boss
   // enters Telegraph, name the attack and its counter in text (the
-  // Golden pressure-callout channel). Suite fights stay silent; the
-  // callout never overrides a longer-lived banner already showing.
+  // Golden pressure-callout channel). Suite fights stay silent. A
+  // longer-lived banner already showing (intro, phase, enrage) keeps
+  // its line and gains the callout as its own line; the callout is
+  // never dropped (fight readability depth 2).
   if(!suite.active && prevBossState!=static_cast<int>(BossState::Telegraph)
-     && regional->bossState()==static_cast<int>(BossState::Telegraph)
-     && ambientTextTicks<=90) {
+     && regional->bossState()==static_cast<int>(BossState::Telegraph)) {
    const std::string callout=telegraphCallout(regional->id(),regional->attackOrdinal());
-   if(!callout.empty()) { ambientText=callout; ambientTextTicks=150; }
+   if(!callout.empty()) {
+    const auto merged=mergeTelegraphCallout(ambientText,ambientTextTicks,callout);
+    ambientText=merged.first; ambientTextTicks=merged.second;
+   }
   }
   if(suite.active) {
    // Suite per-tick guard (S1): bank nothing. Zero the arena
@@ -3679,8 +3762,8 @@ struct Session {
     recordSusanoVictory(presence);
     if(sparringWin && completeGameMode) {
      const int tickets=activeSparringModifier!=BossModifier::Standard?4:2;
-     awardPartyTickets(meal,presence,tickets);
-     std::string line="Sparring win: +"+std::to_string(tickets)+" tickets each.";
+     const int grantedTickets=awardPartyTickets(meal,presence,tickets);
+     std::string line="Sparring win: +"+std::to_string(grantedTickets)+" tickets each"+ticketCapNote(tickets,grantedTickets)+".";
      if(activeSparringModifier!=BossModifier::Standard && progressionV2Enabled) {
       const int bonusXp=bossVictoryXp(BossId::SusanoChicken,kaedama.tier,false)/4;
       awardXp(presence,bonusXp,true);
@@ -4481,7 +4564,27 @@ struct Session {
  // M-4 watermark so newly created ids become usable elsewhere.
  // A successful restore drops bindings the rewound store no longer
  // resolves (Phase E re-validation rule); it does not derive.
- bool restoreProfiles(const std::string& text) { if(!storeRestore(profileStore,text)) return false; dropInvalidBindings(profileStore,slotBindings); revalidateHost(); return true; }
+ bool restoreProfiles(const std::string& text) {
+  const SlotBindings before=slotBindings;
+  if(!storeRestore(profileStore,text)) return false;
+  dropInvalidBindings(profileStore,slotBindings); revalidateHost();
+  // Profile depth 2: the restored roster is authoritative. Derive it
+  // into the slots (dropped bindings reset fresh in derivation) so a
+  // later flush cannot resurrect pre-restore slot progression over
+  // the restored profiles. With no bindings left, reset the slots
+  // whose bindings the restore dropped.
+  if(profileGoverned()) deriveSlotsFromProfiles();
+  else {
+   bool reset=false;
+   for(int i=0;i<12;i++) if(before.slot[static_cast<std::size_t>(i)]!=kInvalidProfileId) { resetSlotProgression(i); reset=true; }
+   if(reset) applyBuilds();
+  }
+  return true;
+ }
+ void resetSlotProgression(int slot) {
+  const auto i=static_cast<std::size_t>(slot);
+  levels[i]=CharacterLevel{}; loadouts[i]=startingLoadout(); mastery[i]=TechniqueMastery{};
+ }
  void confirmProfilesCommitted() { storeConfirmCommitted(profileStore); }
  // Slot bindings (expansion Phase E): see profile_routing.h. Binding
  // flushes live slot progression into the currently bound profiles
@@ -4494,8 +4597,18 @@ struct Session {
  // store no longer resolves, then derives from the rest; with no
  // bindings left the session is ungoverned and nothing derives.
  bool profileGoverned() const { return ::ramen::profileGoverned(slotBindings); }
- bool bindSlotProfile(int slot,ProfileId id) { flushSlotsToProfiles(); if(!bindSlot(profileStore,slotBindings,slot,id)) return false; legacyWritesSuppressed=true; if(hostProfileId==kInvalidProfileId) { hostSlot=slot; hostProfileId=id; campaign.hostId=id; } return deriveSlotsFromProfiles(); }
- void unbindSlotProfile(int slot) { flushSlotsToProfiles(); unbindSlot(slotBindings,slot); revalidateHost(); }
+ bool bindSlotProfile(int slot,ProfileId id) {
+  // Validate before any side effect: a refused bind (duplicate id,
+  // uncommitted id, bad slot) must not flush earnings. The sessions
+  // statistic counts at the first played tick after the bind (see
+  // the playTicks producer in step).
+  if(!canBindSlot(profileStore,slotBindings,slot,id)) return false;
+  flushSlotsToProfiles();
+  if(!bindSlot(profileStore,slotBindings,slot,id)) return false;
+  profileSessionCounted[static_cast<std::size_t>(slot)]=false;
+  legacyWritesSuppressed=true; if(hostProfileId==kInvalidProfileId) { hostSlot=slot; hostProfileId=id; campaign.hostId=id; } return deriveSlotsFromProfiles();
+ }
+ void unbindSlotProfile(int slot) { flushSlotsToProfiles(); unbindSlot(slotBindings,slot); if(slot>=0 && slot<12) profileSessionCounted[static_cast<std::size_t>(slot)]=false; revalidateHost(); }
  // Name the host profile (the lobby calls this after applying the
  // bindings). The id must be bound to a slot; otherwise nothing
  // changes and the call fails closed.
@@ -4561,7 +4674,18 @@ struct Session {
  // profile and revalidates the host, so no dangling binding survives.
  bool profileCreate(int templateIndex,const std::string& displayName,ProfileId& assignedId) { return storeCreateProfile(profileStore,templateIndex,displayName,assignedId); }
  bool profileRename(ProfileId id,const std::string& newName) { return renameProfile(profileStore.roster,id,newName); }
- bool profileDelete(ProfileId id,bool confirmed) { if(confirmed) flushSlotsToProfiles(); if(!removeProfile(profileStore.roster,id,confirmed)) return false; dropInvalidBindings(profileStore,slotBindings); revalidateHost(); return true; }
+ bool profileDelete(ProfileId id,bool confirmed) {
+  int boundSlot=-1;
+  for(int i=0;i<12;i++) if(slotBindings.slot[static_cast<std::size_t>(i)]==id) boundSlot=i;
+  if(confirmed) flushSlotsToProfiles();
+  if(!removeProfile(profileStore.roster,id,confirmed)) return false;
+  dropInvalidBindings(profileStore,slotBindings); revalidateHost();
+  // Profile depth 2: the deleted character does not keep playing
+  // from the slot arrays. Derivation resets the now-unbound slot
+  // when other bindings remain; otherwise reset it directly.
+  if(boundSlot>=0) { if(profileGoverned()) deriveSlotsFromProfiles(); else { resetSlotProgression(boundSlot); applyBuilds(); } }
+  return true;
+ }
  // Roster listing for the lobby UI: one "T" line per template (index,
  // name, blurb) then one "P" line per profile (id, hex name, level).
  // Tab-separated; names are hex-encoded so the lines stay parseable.
@@ -5812,12 +5936,12 @@ struct Session {
   // stated bonus once per day. Missed days never punish; the bonus
   // simply waits for the next serve. Gated with the chalkboard itself
   // (completeGameMode), like the cooking milestones above.
-  if(completeGameMode && kaedama.lastDailyBrothDay!=clock.day &&
+  if(completeGameMode && (presence&4095u)!=0u && kaedama.lastDailyBrothDay!=clock.day &&
      id==computeDailySpecial(clock.day,bossProgress).brothId) {
    kaedama.lastDailyBrothDay=clock.day;
    awardXp(presence,kDailyBrothBonusXp,false);
    progress.changed();
-   const std::string daily="Daily Broth Special served: +"+std::to_string(kDailyBrothBonusXp)+" XP each.";
+   const std::string daily="Daily Broth Special served: +"+std::to_string(effectiveXpGrant(kDailyBrothBonusXp,false))+" XP each.";
    cookMsg=cookMsg.empty()?daily:cookMsg+" "+daily;
   }
   if(!cookMsg.empty()) { ambientText=cookMsg; ambientTextTicks=bannerDwellTicks(ambientText,240); }
@@ -6008,7 +6132,24 @@ struct Session {
     // Co-op depth 3: the join/leave note appends to a live banner
     // instead of replacing it, so churn never eats a victory or
     // objective line the party is still reading.
-    if(!ambientText.empty() && ambientTextTicks>0) { ambientText+="\n"+note; ambientTextTicks=std::max(ambientTextTicks,240); }
+    // Soak depth 2: a new churn note replaces the previous churn note
+    // instead of stacking under it, so join/leave every tick keeps the
+    // banner bounded (it grew to megabytes) while non-churn lines the
+    // party is reading stay.
+    if(!ambientText.empty() && ambientTextTicks>0) {
+     std::string kept; kept.reserve(ambientText.size());
+     std::size_t at=0;
+     while(at<ambientText.size()) {
+      const auto nl=ambientText.find('\n',at);
+      const std::string_view line(ambientText.data()+at,(nl==std::string::npos?ambientText.size():nl)-at);
+      const bool churn=line.find(" joined the party.")!=std::string_view::npos || line.find(" left the party.")!=std::string_view::npos;
+      if(!churn && !line.empty()) { if(!kept.empty()) kept+='\n'; kept.append(line.data(),line.size()); }
+      if(nl==std::string::npos) break;
+      at=nl+1;
+     }
+     ambientText=kept.empty()?note:kept+"\n"+note;
+     ambientTextTicks=std::max(ambientTextTicks,240);
+    }
     else { ambientText=note; ambientTextTicks=240; }
    }
    // Crew callouts: observe fight beats and surface one pending line
@@ -6158,6 +6299,32 @@ struct Session {
   if(world.exploring && !regional.has_value() && !cinematicActive() && arena.boss.state!=ramen::BossState::Transition && !reducedMotion) camera.followExploration(world,cameraPresence(in,presence)); // a disconnected walker's stale position must not pull the party camera; a regional fight draws arena coordinates: the exploration pan (the trigger spot) warped every Common arena (Boss playtest 2026-12-08)
   weather.step(); // One active fixed tick; opening/dialogue included, Android pause excluded.
   clock.step(); // The world clock advances with gameplay (1 in-game minute per 60 ticks).
+  // Profile depth 2: playTicks/sessions producers. A bound slot that
+  // is present (and not companion-driven) accrues one play tick per
+  // sim tick, saturating at the validProfile cap; the first such
+  // tick after a bind counts one session. Ungoverned sessions accrue
+  // nothing, so the bench checksum path is untouched.
+  if(profileGoverned()) for(unsigned i=0;i<12;i++) {
+   if((presence&(1u<<i))==0 || companions.isCompanion(static_cast<int>(i))) continue;
+   const ProfileId id=slotBindings.slot[static_cast<std::size_t>(i)];
+   if(id==kInvalidProfileId) continue;
+   if(CharacterProfile* p=findProfile(profileStore.roster,id); p) {
+    if(!profileSessionCounted[static_cast<std::size_t>(i)]) { profileSessionCounted[static_cast<std::size_t>(i)]=true; if(p->statistics.sessions<100000) ++p->statistics.sessions; }
+    if(p->statistics.playTicks<100000000) ++p->statistics.playTicks;
+   }
+  }
+  // Soak depth 2: second-scale timers tick with the clock on every sim
+  // tick, not only in exploration. The banner dwell, the boss-order arm
+  // window, and the district-shop XP cooldown used to freeze for whole
+  // fights and modal visits (a 90-tick TEAM OPENING banner stayed up for
+  // an entire fight; an armed order outlived a Bowl Builder visit and
+  // confirmed stale on return; the shop cooldown text promised seconds
+  // that never elapsed outside exploration). Suite and video returns
+  // above consume no sim ticks, so they stay frozen there by design;
+  // tutorial/epilogue keep their own decrement before their returns.
+  if(ambientTextTicks>0 && --ambientTextTicks==0) ambientText.clear();
+  if(pendingBossChallengeTicks>0 && --pendingBossChallengeTicks==0) { pendingBossChallenge.reset(); pendingBossChallengeBy=-1; }
+  for(auto& cd:shopCooldownTicks) if(cd>0) --cd;
   syncDomainDay(domain,clock); // The Domain day follows the WorldClock (Susano M8): a new day restores the charge when unlocked.
   advanceMemoryDay(npcMemory,clock.day); // NPC memory recency: a new day re-arms acknowledged lines.
   if(fortuneBlocking()) {
@@ -6417,7 +6584,6 @@ struct Session {
    brothWalkers.step(world.walkers,presence);
    brothWalkers.stepInteraction();
    if(brothWalkers.maybeSpawn(world.area,clock.day,world.visits[static_cast<std::size_t>(world.area)],cinematicDef!=nullptr || regional.has_value() || chats.active() || winter.modalActive()) && (ambientText.empty() || ambientTextTicks==0)) { ambientText=brothWalkers.text(presence); ambientTextTicks=bannerDwellTicks(ambientText,240); } // spawn announcement yields to a live banner
-   if(ambientTextTicks>0 && --ambientTextTicks==0) ambientText.clear();
    if(world.area==AreaId::KelleySquare) {
     StuggleContext sctx; sctx.raining=weather.rainFelt(); sctx.liberatedRestaurants=sealCount(bossProgress); sctx.maxPlayerLevel=maxPlayerLevel(); sctx.susanoDefeated=bossProgress.susanoDefeated; sctx.chickenNearby=false; sctx.kelleyVisits=world.visits[2];
     stuggle.step(world.walkers,presence,clock,sctx);
@@ -6482,7 +6648,6 @@ struct Session {
      }
     }
    }
-   for(auto& cd:shopCooldownTicks) if(cd>0) --cd;
    // Interiors depth 4: walking away cancels the armed order, as the
    // arm line promises. The arm held for its full 5 s after the
    // arming player left the shop (or the guarded gate), so returning
@@ -6494,7 +6659,6 @@ struct Session {
     const bool atGuardedGate=side!=0 && livingGateGuard(world.area,side,bossProgress)==*pendingBossChallenge;
     if(!atShop && !atGuardedGate) { pendingBossChallenge.reset(); pendingBossChallengeTicks=0; pendingBossChallengeBy=-1; }
    }
-   if(pendingBossChallengeTicks>0 && --pendingBossChallengeTicks==0) { pendingBossChallenge.reset(); pendingBossChallengeBy=-1; }
    pendingBossChallengeFresh=false; // an arm from an earlier tick may now be completed
    if(world.area!=npcSelectionArea) { npcSelections={}; npcSelectionArea=world.area; }
    for(unsigned i=0;i<12;i++) if(npcCycleEdge[i]!=0) cycleTalkSelection(i,npcCycleEdge[i]);
