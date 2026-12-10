@@ -98,10 +98,13 @@ int main() {
    HEAP_SESSION(s); exploreIn(s,static_cast<AreaId>(a),15);
    s.ambientText.clear(); s.ambientTextTicks=0;
    s.showArrivalBanner(1u);
-   require(s.ambientTextTicks==240,"the arrival banner runs 240 ticks");
+   require(s.ambientTextTicks==420,"first-visit arrival banner runs 420 ticks for sign and landmark");
+   require(s.ambientText.find("Sign: ")!=std::string::npos,"first visit reads the street sign");
    const auto ls=linesOf(s.ambientText);
-   // Two lines, plus the district micro-event line ("[Burnside Fountain Bell] ...") when the area has one today.
-   require(ls.size()==2 || (ls.size()==3 && ls[2].size()>2 && ls[2][0]=='[' && ls[2].find("] ")!=std::string::npos),"the arrival banner is two lines, plus an optional bracketed micro-event line");
+   // Name, objective, atmosphere (district identity pass B), plus the
+   // district micro-event line ("[Burnside Fountain Bell] ...") before
+   // the atmosphere line when the area has one today.
+   require((ls.size()==5 || ls.size()==6) && ls[ls.size()-3][0]=='[' && ls.back().rfind("Landmark: ",0)==0,"the arrival banner carries atmosphere, sign, then landmark on first visit");
    require(ls[0]==std::string("Now entering ")+areaShortName(static_cast<AreaId>(a))+".","the banner names the area first");
    require(!ls[1].empty(),"the banner carries an objective or arrival line");
   }
@@ -309,7 +312,7 @@ int main() {
   {
    QuestLog log; log.stages[7]=2;
    Debate d; d.begin();
-   require(storyModalText(log,4,StoryTrigger::Counter,&d,nullptr,nullptr,nullptr,480)=="[The Perfect Pressure] The engineers ask. Choose what happens next:\n> Add tasting data to the objective\n  Tell them the model is the achievement\n  Ask a chef to taste it\nLeft stick up/down: choose | Cross/R1: decide.\nCircle: back.","non-modal: a branch menu renders alone through the helper");
+   require(storyModalText(log,4,StoryTrigger::Counter,&d,nullptr,nullptr,nullptr,480)=="[The Perfect Pressure] The engineers ask. Choose what happens next:\n> Add tasting data to the objective\n  Tell them the model is the achievement\n  Ask a chef to taste it\nThe choice is final.\nLeft stick up/down: choose | Cross/R1: decide.\nCircle: back.","non-modal: a branch menu renders alone through the helper");
    require(storyOnly(log,4,StoryTrigger::Counter,&d,nullptr,nullptr,nullptr,480).find("Choose what happens next:")!=std::string::npos,"non-modal: the branch menu renders through storyText");
   }
  }
@@ -362,7 +365,7 @@ int main() {
     measureBounds(restaurantText(s.meal,15,s.progress.openingVictory)+"\n"+narrativeText(s.story)+"\n"+catText(s.cat,s.story,15,s.catWeather())+"\n"+hospitalText(s.hospital)+storyText(s.quests,s.story.visits,StoryTrigger::Counter,s.weather.raining(),s.storyQuests.selection,&s.storyQuests.debate,&s.storyQuests.restaurant,&s.storyQuests.competition,&s.storyQuests.lateNight,s.clock.minuteOfDay),ml,mc,mll);
    }
   }
-  require(ml<=50,"the default counter view stays within 50 lines (measured 46)");
+  require(ml<=52,"the default counter view stays within 52 lines (measured 51; +1 branch consequence line, quest depth pass 2)");
   require(mc<=4600,"the default counter view stays within 4600 chars (measured 4199)");
   require(mll<=280,"no default-view line exceeds 280 chars (measured 243)");
  }
@@ -439,8 +442,8 @@ int main() {
    for(int i=0;i<12;i++) { levels[static_cast<std::size_t>(i)].level=lv; levels[static_cast<std::size_t>(i)].xp=99999; levels[static_cast<std::size_t>(i)].attributes.fill(10); levels[static_cast<std::size_t>(i)].bossWins=20; levels[static_cast<std::size_t>(i)].repeatWins=30; if(owned) { loadouts[static_cast<std::size_t>(i)].ownedBowls=(1u<<kBowls.size())-1; loadouts[static_cast<std::size_t>(i)].ownedIngredients=(1u<<kIngredients.size())-1; loadouts[static_cast<std::size_t>(i)].ownedTechniques=(1u<<kTechniques.size())-1; } for(auto& x:mastery[static_cast<std::size_t>(i)].xp) x=5000; }
    measureBounds(characterText(levels,loadouts,mastery,known!=0),ml,mc,mll);
   }
-  require(ml<=55,"the character sheet stays within 55 lines (measured 49)");
-  require(mc<=2900,"the character sheet stays within 2900 chars (measured 2687)");
+  require(ml<=68,"the character sheet stays within 68 lines (measured 63; journal/inventory clarity 2026-12-09 added the attribute legend and equipped-ingredient lines)");
+  require(mc<=5000,"the character sheet stays within 5000 chars (measured 4714; same addition)");
   require(mll<=120,"no character line exceeds 120 chars (measured 99)");
   ml=0; mc=0; mll=0;
   for(int mode=0;mode<4;mode++) {

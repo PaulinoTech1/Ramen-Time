@@ -77,7 +77,10 @@ inline bool validWeather(const Weather& w) {
 }
 inline std::string weatherText(const Weather& w) {
  constexpr const char* names[]={"CLEAR","RAIN GATHERING","RAIN","RAIN EASING"};
- return std::string("WORCESTER WEATHER: ")+names[static_cast<int>(w.phase)]+" | Rain "+std::to_string(w.intensity()/10)+"% | Ground wetness "+std::to_string(w.wetness/10)+"% (cosmetic; no traction/combat change)";
+ // Percents round to nearest: truncating read 99% at 99.6% rain and
+ // 99% at saturated-but-one wetness, understating both transitions.
+ const auto percent=[](int milli){ return std::min(100,(milli+5)/10); };
+ return std::string("WORCESTER WEATHER: ")+names[static_cast<int>(w.phase)]+" | Rain "+std::to_string(percent(w.intensity()))+"% | Ground wetness "+std::to_string(percent(w.wetness))+"% (cosmetic; no traction/combat change)";
 }
 inline std::string saveWeather(const Weather& w) {
  const auto payload=std::to_string(static_cast<int>(w.phase))+" "+std::to_string(w.phaseTicks)+" "+std::to_string(w.wetness)+" "+std::to_string(w.particleTick);

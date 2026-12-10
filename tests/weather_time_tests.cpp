@@ -107,7 +107,7 @@ int main() {
   s.world.walkers[0]={0.f,-0.5f};
   s.step(idle(),1);
   const std::string text=s.explorationGuideText(1);
-  require(has(text,"Mara (Kind Employee) is away. Back at 08:00."),"guide names Mara's absence and return hour at night");
+  require(has(text,"Mara (Kind Employee) is not here now. Back tomorrow at 08:00."),"guide names Mara's absence and return hour at night");
   require(!has(text,"Press Confirm to talk to Mara"),"no talk press offered for an absent NPC");
  }
  // By day the same spot offers the talk press and no away line.
@@ -118,7 +118,7 @@ int main() {
   s.step(idle(),1);
   const std::string text=s.explorationGuideText(1);
   require(has(text,"Press Confirm to talk to Mara"),"talk press offered while Mara is present");
-  require(!has(text,"Mara (Kind Employee) is away"),"no away line while Mara is present");
+  require(!has(text,"Mara (Kind Employee) is not here now"),"no away line while Mara is present");
  }
  // Southbridge wiring: Tomas at 20:00 is away until his 11:00 break.
  {
@@ -127,7 +127,7 @@ int main() {
   s.world.walkers[0]={-4.f,1.f};
   s.step(idle(),1);
   const std::string text=s.explorationGuideText(1);
-  require(has(text,"Tomas (Vance's line cook, on break) is away. Back at 11:00."),"guide names Tomas's absence and return hour");
+  require(has(text,"Tomas (Vance's line cook, on break) is not here now. Back tomorrow at 11:00."),"guide names Tomas's absence and return hour");
  }
  std::cout<<"weather_time: "<<checks<<" checks passed\n";
 }

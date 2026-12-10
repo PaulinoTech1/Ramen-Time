@@ -53,7 +53,7 @@ int kept=0;for(std::size_t i=0;i<payload.size();i++) if(payload[i]==' ' && ++kep
   require(openingText(o).find("Page 2 of 3")!=std::string::npos,"the second page shows its number");
   for(int t=0;t<90;t++) o.step(gateIn,1);
   require(o.arrivalPage==1,"the gate alone does not turn the page");
-  require(openingText(o).find("Press X to continue.")!=std::string::npos,"an open gate invites the press");
+  require(openingText(o).find("Press Confirm (X) to continue.")!=std::string::npos,"an open gate invites the press");
   o.step(gatePress,1);
   require(o.arrivalPage==2 && openingText(o).find("Page 3 of 3")!=std::string::npos,"a press on an open gate turns the page at once");
   for(int t=0;t<100;t++) o.step(gatePress,1);

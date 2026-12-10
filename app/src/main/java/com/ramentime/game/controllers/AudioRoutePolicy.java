@@ -61,6 +61,14 @@ final class AudioRoutePolicy {
  static boolean shouldRebuildMusic(boolean hasPlayer,boolean prepared,int[] oldRoute,int[] newRoute) {
   return hasPlayer && prepared && !sameRoute(oldRoute,newRoute);
  }
+ /** A failed music player has no player to rebuild, so the rebuild rule
+  * above never revives it: one asset/route failure silenced music until
+  * the track changed. A sink-set change is new evidence about the
+  * route, so a failed selection retries once per route change while
+  * the game is active and unmuted. */
+ static boolean shouldRetryMusicAfterRoute(boolean failed,boolean hasSelection,boolean active,boolean muted,int[] oldRoute,int[] newRoute) {
+  return failed && hasSelection && active && !muted && !sameRoute(oldRoute,newRoute);
+ }
  /** Loop position to resume after a route rebuild: the same offset inside the loop, or 0
   * when the duration is unknown. */
  static int resumePositionMs(int positionMs,int durationMs) {

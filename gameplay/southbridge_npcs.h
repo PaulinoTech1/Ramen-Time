@@ -59,6 +59,20 @@ inline SouthbridgeNpcId nearestAbsentSouthbridgeNpc(float x,float z,int hour) {
  }
  return best;
 }
+// Recognition lines (named NPC depth, 2026-12-09), same contract as
+// the roster table in worcester_npcs.h: on the talk that raises
+// familiarity to 5, the rotating line gains this coda, once per save,
+// rotation not consumed. Indexed by SouthbridgeNpcId.
+inline constexpr std::array<const char*,4> kSouthbridgeRecognition{{
+ "\"Stool is yours when you want it, honey. I stopped asking your order.\"", // June
+ "\"You listen. Most people just nod. That counts for something.\"", // Rosa
+ "\"You are not going to tell Vance. I can tell by now.\"", // Tomas
+ "\"You get it. One bowl. You are one of us now.\"", // Eddie
+}};
+inline const char* southbridgeRecognitionLine(SouthbridgeNpcId id) {
+ if(id<static_cast<SouthbridgeNpcId>(0) || id>=SouthbridgeNpcId::Count) return "";
+ return kSouthbridgeRecognition[static_cast<std::size_t>(id)];
+}
 struct SouthbridgeNpcState {
  int familiarity{};
  bool present{};
@@ -71,7 +85,7 @@ struct SouthbridgeNpcs {
  // Southbridge Street.
  void step(const WorldClock& clock,AreaId playerArea) {
   const int h=clock.hour();
-  for(int i=0;i<4;i++) { const auto& def=kSouthbridgeNpcDefs[static_cast<std::size_t>(i)]; npcs[static_cast<std::size_t>(i)].present=(h>=def.startHour && h<def.endHour && playerArea==AreaId::SouthbridgeStreet); }
+  for(int i=0;i<4;i++) { const auto& def=kSouthbridgeNpcDefs[static_cast<std::size_t>(i)]; npcs[static_cast<std::size_t>(i)].present=(hourWindowPresent(def.startHour,def.endHour,h) && playerArea==AreaId::SouthbridgeStreet); }
  }
  bool present(SouthbridgeNpcId id) const { return npcs[static_cast<std::size_t>(id)].present; }
  // The nearest present local within radius 2 of a walker, or Count if none.
@@ -86,13 +100,16 @@ struct SouthbridgeNpcs {
   return best;
  }
  // Talk to a local: familiarity grows (bounded), and a dialogue line is
- // returned (rotating through their lines).
- const char* talk(SouthbridgeNpcId id) {
+ // returned (rotating through their lines). The talk that raises
+ // familiarity to 5 appends the recognition coda.
+ std::string talk(SouthbridgeNpcId id) {
   auto& st=npcs[static_cast<std::size_t>(id)];
+  const bool recognition=st.familiarity==4;
   st.familiarity=std::min(10,st.familiarity+1);
   const auto& def=southbridgeNpcDef(id);
-  const char* line=def.lines[st.lineIndex%4];
+  std::string line=def.lines[st.lineIndex%4];
   st.lineIndex=(st.lineIndex+1)%4;
+  if(recognition) { line+=" "; line+=southbridgeRecognitionLine(id); }
   return line;
  }
 };
