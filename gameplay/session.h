@@ -1,4 +1,5 @@
 #include "geno_scene.h"
+#include "telegraph_callout.h"
 #pragma once
 #include "transition_cutscene.h"
 #include "moves_tutorial.h"
@@ -168,8 +169,18 @@ struct RegionalFight {
  // bossPhase is the Golden Chicken's phase (1-3) and 0 for single-phase
  // bosses (the Susano stage comes from susanoStage(), not a phase field).
  int bossState() const { return std::visit([](const auto& e){ return static_cast<int>(e.boss.state); },enc); }
+ // Fight-feel telegraph callout: the current attack's enum ordinal
+ // (registry order for regionals/pigs; Golden/Susano ordinals are
+ // never looked up, telegraphCallout returns "" for them).
+ int attackOrdinal() const { return std::visit([](const auto& e){ if constexpr (requires { static_cast<int>(e.boss.attack); }) return static_cast<int>(e.boss.attack); else return -1; },enc); }
  float bossHeight() const { return std::visit([](const auto& e){ return e.boss.height; },enc); }
  int bossPhase() const { return std::visit([](const auto& e){ if constexpr (requires { e.boss.phase; }) return e.boss.phase; else return 0; },enc); }
+ // The telegraph shapes a player sees this tick (Phase 2b: the renderer
+ // draws exactly these, so the picture is the damage). Exposed here so
+ // presentation and the archetype balance instrument read the same
+ // visible state a human reads. Bellringer and Truffle Tyrant expose
+ // no zones yet; they report none.
+ VisibleZones visibleZones() const { return std::visit([](const auto& e){ if constexpr (requires { e.boss.visibleZones(); }) return e.boss.visibleZones(); else return VisibleZones{}; },enc); }
  // PIG-03 presentation: the Truffle Tyrant's trial (0 Idle / 1
  // Presented / 2 Judged), critics judgment (0 Rejection / 1 Revision /
  // 2 Approval), and aroma state (0 Fresh / 1 Concentrated /
@@ -3039,6 +3050,15 @@ struct Session {
   auto& r=bossProgress.bosses[static_cast<std::size_t>(BossId::SusanoChicken)];
   r.bestPhase=std::max(r.bestPhase,stage);
  }
+ // A mastery tier-up changes combat modifiers immediately, so it is
+ // announced like a level-up, never silent: technique and new tier by
+ // name. Rides a live banner instead of overwriting it.
+ void announceMasteryTierUp(unsigned player,int tech) {
+  const std::string line=playerLabel(player)+" mastery: "+kTechniques[static_cast<std::size_t>(tech)].name+
+   " is now "+masteryName(masteryTier(mastery[player].xp[static_cast<std::size_t>(tech)]))+".";
+  if(!ambientText.empty() && ambientTextTicks>0) ambientText+="\n"+line;
+  else { ambientText=line; ambientTextTicks=240; }
+ }
  // Drain the regional arena's accumulated mastery XP into this Session's
  // mastery state (same rule as drainMasteryXp). A tier-up re-applies
  // builds to both arenas.
@@ -3047,7 +3067,7 @@ struct Session {
   bool tierUp=false;
   for(unsigned p=0;p<12;p++) for(int t=0;t<13;t++) {
    const int xp=regional->arena().masteryXp[static_cast<std::size_t>(p)][static_cast<std::size_t>(t)];
-   if(xp>0 && !companions.isCompanion(static_cast<int>(p)) && grantMasteryXp(mastery[p],t,xp)) tierUp=true;
+   if(xp>0 && !companions.isCompanion(static_cast<int>(p)) && grantMasteryXp(mastery[p],t,xp)) { tierUp=true; announceMasteryTierUp(p,t); }
    regional->arena().masteryXp[static_cast<std::size_t>(p)][static_cast<std::size_t>(t)]=0;
   }
   if(tierUp) { applyBuilds(); regional->applyBuilds(arena.build); }
@@ -3165,6 +3185,7 @@ struct Session {
   // Suite fights leave it false (the suite is a harness, not a live
   // fight; the suite opening path below likewise never sets it).
   regional->arena().stackEnabled=!suite.active;
+  const int prevBossState=regional->bossState();
   if(companions.mask!=0u) {
    auto effIn=in;
    const auto bstate=static_cast<BossState>(regional->bossState());
@@ -3179,6 +3200,16 @@ struct Session {
    regional->step(in);
    stepLiveCoopActions(regional->arena(),in,presence);
    stepArenaMechanics(regional->id(),regional->arena(),presence);
+  }
+  // Fight-feel telegraph callout: on the tick a regional/pig boss
+  // enters Telegraph, name the attack and its counter in text (the
+  // Golden pressure-callout channel). Suite fights stay silent; the
+  // callout never overrides a longer-lived banner already showing.
+  if(!suite.active && prevBossState!=static_cast<int>(BossState::Telegraph)
+     && regional->bossState()==static_cast<int>(BossState::Telegraph)
+     && ambientTextTicks<=90) {
+   const std::string callout=telegraphCallout(regional->id(),regional->attackOrdinal());
+   if(!callout.empty()) { ambientText=callout; ambientTextTicks=150; }
   }
   if(suite.active) {
    // Suite per-tick guard (S1): bank nothing. Zero the arena
@@ -3585,7 +3616,7 @@ struct Session {
   bool tierUp=false;
   for(unsigned p=0;p<12;p++) for(int t=0;t<13;t++) {
    const int xp=arena.masteryXp[static_cast<std::size_t>(p)][static_cast<std::size_t>(t)];
-   if(xp>0 && !companions.isCompanion(static_cast<int>(p)) && grantMasteryXp(mastery[p],t,xp)) tierUp=true;
+   if(xp>0 && !companions.isCompanion(static_cast<int>(p)) && grantMasteryXp(mastery[p],t,xp)) { tierUp=true; announceMasteryTierUp(p,t); }
    arena.masteryXp[static_cast<std::size_t>(p)][static_cast<std::size_t>(t)]=0;
   }
   if(tierUp) applyBuilds();
@@ -4502,6 +4533,7 @@ struct Session {
   if(!world.exploring || world.area==AreaId::Market || missInterior.ordering || bettysInterior.active) return false; // Technocopia interiors included: Collect always recovers (playtest 2026-12-08)
   if(meal.counterOpen || progress.shopOpen || builder.open || fortuneBlocking() || !counterAllowed() || regional.has_value() || story.active || cat.menuOpen || customer.open || cooking.open || challenge.open || festival.open() || winter.modalActive() || chats.active()) return false;
   if(!world.retreatToMarket(presence)) return false;
+  progress.changed(); // the Android autosave trigger: the party's district changed (no new save record)
   missInterior.endBeat(); // the retreat interrupts the tour beat
   retreatNeedsCollectRelease=true;
   ambientText=partyView(presence).solo()?"You return to the Worcester Public Market.":"The party returns to the Worcester Public Market.";
