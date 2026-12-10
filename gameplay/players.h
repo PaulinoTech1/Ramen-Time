@@ -31,6 +31,17 @@ inline std::string playerLabel(unsigned slot) {
  if(slot>=12) return "";
  return std::string("P")+std::to_string(slot+1)+" ("+kPlayerIdentities[slot].name+")";
 }
+// Perf depth 4: append form for per-frame guide lines; byte-identical
+// to playerLabel, no temporary string.
+inline void appendPlayerLabel(std::string& out,unsigned slot) {
+ if(slot>=12) return;
+ out+='P';
+ if(slot+1>=10) out+=static_cast<char>('0'+(slot+1)/10);
+ out+=static_cast<char>('0'+(slot+1)%10);
+ out+=" (";
+ out+=kPlayerIdentities[slot].name;
+ out+=')';
+}
 // Companion speaker label for two-voice ambient dialogue (Feel Alive
 // A29): the lowest-index present player other than the initiator, as
 // "PLAYER N", matching the initiator's "PLAYER N" label in the same
