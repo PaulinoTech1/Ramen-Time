@@ -101,7 +101,7 @@ int main() {
     require(!phase.empty() && !enrage.empty(), "Golden phase 3 and enrage lines exist");
     auto merged = mergeFightAnnouncement("intro", 600, phase + "\n" + enrage);
     require(has(merged.first, "Phase 3") && has(merged.first, "ENRAGED"), "phase and enrage both read");
-    require(merged.second == 240, "announcement dwell");
+    require(merged.second == bannerDwellTicks(merged.first,240), "announcement dwell follows the reading budget (text depth 4, was fixed 240)");
     const std::string callout = "[!] PRESSURE DEBT! Step off the marked panels before they burst.";
     merged = mergeFightAnnouncement("intro banner\n" + callout, 600, phase);
     require(has(merged.first, "Phase 3") && has(merged.first, callout), "live callout rides under the announcement");
@@ -127,9 +127,9 @@ int main() {
     const std::string wing = "WING SWEEP! The wing knocks you flying, then a shock ring spreads.\nHit by the wing? DODGE to break the suck-back.";
     const std::string hole = "BLACK HOLE! It pulls everyone in.\nWalk out from the rim; DODGE out near the core.";
     auto merged = mergePressureCallout("", 0, wing);
-    require(merged.first == wing && merged.second == 150, "empty banner takes the callout");
+    require(merged.first == wing && merged.second == bannerDwellTicks(wing,150), "empty banner takes the callout (text depth 4: reading-budget dwell, was fixed 150)");
     merged = mergePressureCallout("routine", 90, wing);
-    require(merged.first == wing && merged.second == 150, "short banner yields");
+    require(merged.first == wing && merged.second == bannerDwellTicks(wing,150), "short banner yields");
     merged = mergePressureCallout("The Golden Chicken: intro line.", 600, wing);
     require(has(merged.first, "intro line.") && has(merged.first, wing), "long banner keeps its line");
     require(merged.second == 600, "long banner dwell not cut to 150");
@@ -137,7 +137,7 @@ int main() {
     require(has(merged.first, "intro line.") && has(merged.first, hole) && !has(merged.first, "WING SWEEP"),
             "newer pressure callout replaces the old block, banner kept");
     merged = mergePressureCallout(wing, 400, hole);
-    require(merged.first == hole && merged.second == 150, "lone pressure callout replaced whole");
+    require(merged.first == hole && merged.second == bannerDwellTicks(hole,150), "lone pressure callout replaced whole");
     merged = mergePressureCallout("banner", 300, "");
     require(merged.first == "banner" && merged.second == 300, "empty callout changes nothing");
   }

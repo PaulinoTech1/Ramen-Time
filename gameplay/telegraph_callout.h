@@ -3,6 +3,7 @@
 #include <string>
 #include <utility>
 #include "boss_registry.h"
+#include "text_presentation.h"
 namespace ramen {
 // Fight-feel (2026-12-09): every regional/pig telegraph names the
 // attack and its counter in text at windup start, the same channel
@@ -88,14 +89,18 @@ inline std::string telegraphCallout(BossId id,int attackOrdinal) {
 // long banner keeps its line and gains the callout as its own line,
 // and a newer callout replaces the previous callout line so the
 // banner never stacks stale warnings. Dwell is the longer of the two.
-inline std::pair<std::string,int> mergeTelegraphCallout(const std::string& ambient,int ambientTicks,const std::string& callout) {
+inline std::pair<std::string,int> mergeTelegraphCallout(const std::string& ambient,int ambientTicks,const std::string& callout,bool longerPrompts=false) {
  if(callout.empty()) return {ambient,ambientTicks};
- if(ambient.empty() || ambientTicks<=90) return {callout,150};
+ // Text depth 4: the fixed 150 ticks ran a 64-char callout at
+ // 26 chars/sec and ignored Longer prompts; dwell follows the
+ // reading budget with the authored 150 as floor.
+ const int calloutTicks=bannerDwellTicks(callout,150,longerPrompts);
+ if(ambient.empty() || ambientTicks<=90) return {callout,calloutTicks};
  std::string base=ambient;
  const std::size_t at=base.find("\n[!] ");
  if(at!=std::string::npos) base.erase(at);
- else if(base.rfind("[!] ",0)==0) return {callout,std::max(ambientTicks,150)};
- return {base+"\n"+callout,std::max(ambientTicks,150)};
+ else if(base.rfind("[!] ",0)==0) return {callout,std::max(ambientTicks,calloutTicks)};
+ return {base+"\n"+callout,std::max(ambientTicks,calloutTicks)};
 }
 // Fight readability depth 3: the reverse merge. A phase/enrage
 // announcement overwrote the whole banner, so Golden crossing a phase
@@ -103,12 +108,16 @@ inline std::pair<std::string,int> mergeTelegraphCallout(const std::string& ambie
 // (the phase line was assigned, then replaced in the same tick), and
 // any live [!] callout line died with the banner it rode under. The
 // announcement takes the banner; a live callout line rides under it.
-inline std::pair<std::string,int> mergeFightAnnouncement(const std::string& ambient,int ambientTicks,const std::string& announcement) {
+inline std::pair<std::string,int> mergeFightAnnouncement(const std::string& ambient,int ambientTicks,const std::string& announcement,bool longerPrompts=false) {
  if(announcement.empty()) return {ambient,ambientTicks};
+ // Text depth 4: the fixed 240 ticks ran phase+enrage (157 chars)
+ // at 39 chars/sec and ignored Longer prompts; the merged text
+ // dwells on the reading budget with 240 as floor.
+ std::string merged=announcement;
  const std::size_t at=ambient.find("\n[!] ");
- if(at!=std::string::npos) return {announcement+ambient.substr(at),240};
- if(ambient.rfind("[!] ",0)==0) return {announcement+"\n"+ambient,240};
- return {announcement,240};
+ if(at!=std::string::npos) merged=announcement+ambient.substr(at);
+ else if(ambient.rfind("[!] ",0)==0) merged=announcement+"\n"+ambient;
+ return {merged,bannerDwellTicks(merged,240,longerPrompts)};
 }
 // The Golden pressure callouts (opening arena) also overwrote the
 // whole banner at 150 ticks, cutting a longer intro/announcement
@@ -118,14 +127,17 @@ inline std::pair<std::string,int> mergeFightAnnouncement(const std::string& ambi
 inline bool isPressureCallout(const std::string& text) {
  return text.rfind("WING SWEEP!",0)==0 || text.rfind("BLACK HOLE!",0)==0 || text.rfind("LOUD CLUCK!",0)==0;
 }
-inline std::pair<std::string,int> mergePressureCallout(const std::string& ambient,int ambientTicks,const std::string& callout) {
+inline std::pair<std::string,int> mergePressureCallout(const std::string& ambient,int ambientTicks,const std::string& callout,bool longerPrompts=false) {
  if(callout.empty()) return {ambient,ambientTicks};
- if(ambient.empty() || ambientTicks<=90 || isPressureCallout(ambient)) return {callout,150};
+ // Text depth 4: same reading budget as the telegraph merge; the
+ // wing-sweep block is 113 chars, which 150 ticks ran at 45/sec.
+ const int calloutTicks=bannerDwellTicks(callout,150,longerPrompts);
+ if(ambient.empty() || ambientTicks<=90 || isPressureCallout(ambient)) return {callout,calloutTicks};
  std::string base=ambient;
  for(const char* head:{"\nWING SWEEP!","\nBLACK HOLE!","\nLOUD CLUCK!"}) {
   const std::size_t at=base.find(head);
   if(at!=std::string::npos) { base.erase(at); break; }
  }
- return {base+"\n"+callout,std::max(ambientTicks,150)};
+ return {base+"\n"+callout,std::max(ambientTicks,calloutTicks)};
 }
 }
