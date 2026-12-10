@@ -1362,7 +1362,19 @@ struct Session {
    if(!clause.empty()) line+=" "+clause;
    return line;
   }
-  return "The crownless bowl is claimed. Fourteen seals, every gate open. Worcester is yours.";
+  // Endgame polish: completion is a beginning, not a dead end. Name
+  // the post-game doors that actually exist: sparring rematches at
+  // liberated venues, any optional pigs still standing, and the
+  // Kaedama second helping at the Kuru Kuru counter.
+  {
+   int pigs=0;
+   for(const auto id:{BossId::ChashuEmperor,BossId::TonkotsuTitan,BossId::TruffleTyrant})
+    if(bossProgress.bosses[static_cast<std::size_t>(id)].defeated) ++pigs;
+   std::string line="The crownless bowl is claimed. Fourteen seals, every gate open. Worcester is yours. Post-game: hold Guard + Confirm at any liberated venue for a sparring rematch";
+   if(pigs<3) line+=", challenge the optional pigs";
+   line+=", or order Kaedama at the Kuru Kuru counter for a second helping.";
+   return line;
+  }
  }
  // Batch E (R3): the victory handoff, the symmetric counterpart of
  // the defeat lesson. The defeat path ends by naming Miss Ramen and
@@ -3983,7 +3995,7 @@ struct Session {
  // as seals fall. Appended to their normal talk line; guidance
  // overrides (June/Geno recovery) stay clean.
  std::string withAjitamaLore(std::string text,AjitamaSpeakerKind kind,int key) const {
-  const std::string lore=ajitamaLoreLine(kind,key,progress.defeats>0,sealCount(bossProgress));
+  const std::string lore=ajitamaLoreLine(kind,key,progress.defeats>0,sealCount(bossProgress),bossProgress.susanoDefeated);
   if(!lore.empty()) { text+="\n"; text+=lore; }
   return text;
  }
