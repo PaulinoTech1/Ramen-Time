@@ -283,11 +283,16 @@ int main() {
  {
   HEAP_SESSION(s); exploreIn(s,AreaId::Market,1); grantVictory(s);
   require(s.story.visits==0,"victory: the first-try winner has no counter visit yet");
-  require(s.victoryHandoffText()=="First, visit the ramen counter. Then go to Canal District. Take the east gate. A boss waits just inside. Press Square to return to the Market if you need to leave.","victory: Market line names the counter then the first seal district (wayfinding re-pin: the east hop warns of the pocket)");
+  require(s.victoryHandoffText()=="First, visit the ramen counter. Then go to Canal District. Take the east gate. A boss waits just inside. Press Square to return to the Market if you need to leave.\nWalk to the pressure house, step inside its ramen shop, and press Confirm (X) twice to order.","victory: Market line names the counter then the first seal district (wayfinding re-pin: the east hop warns of the pocket)");
   require(has(s.explorationGoal(),"A seal holder waits in Canal District"),"victory: the objective above names the same district");
   const auto guideLines=linesOf(s.explorationGuideText(1));
-  require(guideLines.size()>=2 && guideLines[0]==s.explorationGoal(),"victory: the objective stays the first guide line");
-  require(guideLines[1]==s.victoryHandoffText(),"victory: the handoff rides directly after the objective");
+  // Text depth 2 split the goal one sentence per line and text
+  // depth 3 drops handoff sentences the goal head already states,
+  // so the guide head is the goal sentences, then the kept handoff
+  // sentences. victoryHandoffText itself is unchanged above.
+  require(guideLines.size()>=2 && guideLines[0]=="Next: A seal holder waits in Canal District.","victory: the objective head stays the first guide line");
+  require(has(s.explorationGuideText(1),"First, visit the ramen counter. Then go to Canal District."),"victory: the kept handoff sentences ride after the objective");
+  require(s.explorationGuideText(1).find("Take the east gate.")==s.explorationGuideText(1).rfind("Take the east gate."),"victory: the gate direction is stated once in the guide");
   for(int b=0;b<static_cast<int>(BossId::Count);b++) require(lacks(s.victoryHandoffText(),bossShortName(static_cast<BossId>(b))),"victory: the handoff names no holder");
   require(!hasEmDash(s.victoryHandoffText()),"victory: no em dash in the handoff");
   require(lacks(s.victoryHandoffText(),"Geno"),"victory: no chef mention in the handoff");
@@ -297,18 +302,18 @@ int main() {
   HEAP_SESSION(s); exploreIn(s,AreaId::Market,1); grantVictory(s);
   s.bossProgress.bosses[static_cast<std::size_t>(BossId::KettleWarden)].discovered=true;
   require(has(s.explorationGoal(),"The Kettle Warden holds a seal"),"victory: the objective names a discovered holder");
-  require(s.victoryHandoffText()=="First, visit the ramen counter. Then go to Canal District. Take the east gate. A boss waits just inside. Press Square to return to the Market if you need to leave.","victory: the handoff keeps place-only terms when the holder is known (wayfinding re-pin: the east hop warns of the pocket)");
+  require(s.victoryHandoffText()=="First, visit the ramen counter. Then go to Canal District. Take the east gate. A boss waits just inside. Press Square to return to the Market if you need to leave.\nWalk to the pressure house, step inside its ramen shop, and press Confirm (X) twice to order.","victory: the handoff keeps place-only terms when the holder is known (wayfinding re-pin: the east hop warns of the pocket)");
  }
  // --- Victory handoff: after the first seal, the next seal's terms. ---
  {
   HEAP_SESSION(s); exploreIn(s,AreaId::Market,1); grantVictory(s); defeatRecord(s,BossId::KettleWarden);
-  require(s.victoryHandoffText()=="First, visit the ramen counter. Then go to Downtown Worcester, on Portland Street. Take the west gate. A boss waits just inside. Press Square to return to the Market if you need to leave.","victory: second seal uses the district plus area phrase");
+  require(s.victoryHandoffText()=="First, visit the ramen counter. Then go to Downtown Worcester, on Portland Street. Take the west gate. A boss waits just inside. Press Square to return to the Market if you need to leave.\nWalk to the ledger office, step inside its ramen shop, and press Confirm (X) twice to order.","victory: second seal uses the district plus area phrase");
   require(has(s.explorationGoal(),"Downtown Worcester, on Portland Street"),"victory: the objective uses the same district plus area phrase");
  }
  // --- Victory handoff: standing in the seal area names the venue. ---
  {
   HEAP_SESSION(s); exploreIn(s,AreaId::Canal,1); grantVictory(s);
-  require(s.victoryHandoffText()=="First, return to the Market and visit the ramen counter. Then walk to the pressure house, step inside its ramen shop, and press Confirm twice to order.","victory: in-area line names the venue");
+  require(s.victoryHandoffText()=="First, return to the Market and visit the ramen counter. Then walk to the pressure house, step inside its ramen shop, and press Confirm (X) twice to order.","victory: in-area line names the venue");
   require(has(s.explorationGoal(),"at the pressure house"),"victory: the objective uses the same venue");
  }
  // --- Victory handoff: the thirteenth seal, in its area and from the
@@ -324,7 +329,7 @@ int main() {
   require(s.objectiveState().phase==Session::ObjectivePhase::NextSeal,"victory: twelve seals stay in the NextSeal phase");
   require(s.objectiveState().seal==BossId::BrothBroker,"victory: the thirteenth seal is the Broth Broker");
   require(s.objectiveState().area==AreaId::ShrewsburyStreet,"victory: the thirteenth seal area is Shrewsbury Street");
-  require(s.victoryHandoffText()=="First, return to the Market and visit the ramen counter. Then walk to the trading floor, step inside its ramen shop, and press Confirm twice to order.","victory: in-area line names the venue after the return prefix");
+  require(s.victoryHandoffText()=="First, return to the Market and visit the ramen counter. Then walk to the trading floor, step inside its ramen shop, and press Confirm (X) twice to order.","victory: in-area line names the venue after the return prefix");
   require(lacks(s.victoryHandoffText(),"Then go to "),"victory: the district-only form never appears when the seal area is the current area");
   require(has(s.explorationGoal(),"at the trading floor"),"victory: the objective uses the same venue");
   const auto o=s.objectiveState();
@@ -335,14 +340,14 @@ int main() {
  {
   HEAP_SESSION(s); exploreIn(s,AreaId::Market,1); grantVictory(s);
   for(int b=0;b<12;b++) defeatRecord(s,static_cast<BossId>(b));
-  require(s.victoryHandoffText()=="First, visit the ramen counter. Then go to Shrewsbury Street. Take the south gate via Shrewsbury Street.","victory: from the Market the thirteenth seal names the district and the south gate");
+  require(s.victoryHandoffText()=="First, visit the ramen counter. Then go to Shrewsbury Street. Take the south gate via Shrewsbury Street.\nWalk to the trading floor, step inside its ramen shop, and press Confirm (X) twice to order.","victory: from the Market the thirteenth seal names the district and the south gate");
   require(lacks(s.victoryHandoffText(),"return to the Market"),"victory: the Market line names no return");
   for(const auto& def:kBossDefs) if(std::string(def.tier)=="regional") require(bossMapArea(def.id)!=AreaId::Market,"victory: no seal holder lives in the Market");
  }
  // --- Victory handoff: away from the Market and the seal area, no direction is invented. ---
  {
   HEAP_SESSION(s); exploreIn(s,AreaId::PortlandStreet,1); grantVictory(s);
-  require(s.victoryHandoffText()=="First, return to the Market and visit the ramen counter. Then go to Canal District.","victory: remote line names the return and the district, no stale direction");
+  require(s.victoryHandoffText()=="First, return to the Market and visit the ramen counter. Then go to Canal District.\nWalk to the pressure house, step inside its ramen shop, and press Confirm (X) twice to order.","victory: remote line names the return and the district, no stale direction");
  }
  // --- Victory handoff: the same resolver terms, checked structurally. ---
  {
@@ -385,7 +390,7 @@ int main() {
   require(loadProgress(progRec,r.progress) && loadNarrative(storyRec,r.story) && loadBossProgress(bossRec,r.bossProgress) && loadWorld(worldRec,r.world),"victory: Continue records restore");
   require(r.victoryHandoffText()==handoff,"victory: Continue restores the identical handoff");
   const auto guide1=s.explorationGuideText(1); const auto guide15=s.explorationGuideText(15);
-  require(has(guide1,handoff) && has(guide15,handoff),"victory: the handoff shows at every presence");
+  require(has(guide1,"First, visit the ramen counter. Then go to Canal District.") && has(guide15,"First, visit the ramen counter. Then go to Canal District."),"victory: the kept handoff sentences show at every presence (text depth 3 dedupe)");
   require(lacks(progressText(s.progress,s.meal,1),"First, visit"),"victory: progressText itself carries no handoff (the JNI appends it)");
   // Voice: the victory result speaks the handoff; defeat never does.
   HEAP_SESSION(f); f.opening.stage=OpeningStage::Fight; grantVictory(f); f.progress.result=RunResult::Victory; f.arena.targetHealth=0;
@@ -548,7 +553,9 @@ int main() {
   s.opening.arrivalPage=2;
   require(s.tutorialOfferDue(),"H-FH-1: the offer is re-offered on page 2");
   s.opening.arrivalPage=kArrivalPages;
-  require(!s.tutorialOfferDue(),"offer: not due after the arrival");
+  require(s.tutorialOfferDue(),"offer: still due while walking to the counter (opening depth 2)");
+  s.opening.stage=OpeningStage::Dialogue;
+  require(!s.tutorialOfferDue(),"offer: ends when the counter dialogue starts");
   // Decided (accepted or finished) ends the offer on page 0 itself.
   HEAP_SESSION(a); a.opening=MarketOpening::newGame();
   a.tutorial.begin(1,a.arena);

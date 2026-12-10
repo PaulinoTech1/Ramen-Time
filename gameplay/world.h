@@ -643,6 +643,11 @@ struct DistrictWorld {
  // Set on the tick step() crosses a gate, cleared on the next step.
  // Transient, never saved: saveWorld serializes named fields only.
  bool crossedGate{};
+ // Scooter mount refusal (traversal refinement 2026-12-09): set on the
+ // tick step() refuses a mount indoors, cleared on the next step, so
+ // Session can explain the refusal instead of Dodge doing nothing.
+ // Transient, never saved, same pattern as crossedGate.
+ bool mountRefusedIndoors{};
  // Feel Alive A5: transient tether-clamp observation for the guide.
  // Set when clampToTether holds a mover at the party edge (240 ticks
  // of notice), never saved: the RTWORLD record is unchanged.
@@ -1377,6 +1382,7 @@ struct DistrictWorld {
  void step(const std::array<Input,12>& in,unsigned presence,Profiler* profiler=nullptr,bool allowStreetTravel=true) {
   if(!exploring) return;
   crossedGate=false;
+  mountRefusedIndoors=false;
   gateCooldown=std::max(0,gateCooldown-1);
   if(tetherClampTicks>0) --tetherClampTicks;
   bool travelled=false;
@@ -1402,11 +1408,12 @@ struct DistrictWorld {
    const bool scooterDown=in[i].dodge, scooterEdge=scooterDown && !scooterHeld[i]; scooterHeld[i]=scooterDown;
    if(scooterEdge) {
     if(scooters[i].riding) scooters[i].dismount();
-    else scooters[i].mount(!inTechnocopia());
+    else if(!scooters[i].mount(!inTechnocopia())) mountRefusedIndoors=true;
    }
    float x=Arena::safe(in[i].x),z=Arena::safe(in[i].z); const float length=std::sqrt(x*x+z*z); if(length>1) { x/=length; z/=length; }
    // Walking is direct; the scooter accelerates and coasts (momentum).
    scooters[i].step(x,z);
+   const float intendedX=scooters[i].displacementX(),intendedZ=scooters[i].displacementZ();
    float nx=std::clamp(walkers[i].x+scooters[i].displacementX(),-kWalkBoundX,kWalkBoundX),nz=std::clamp(walkers[i].z+scooters[i].displacementZ(),-kWalkBoundZ,kWalkBoundZ);
    if(area==AreaId::Market && std::abs(nx)<2.95f && nz< -8.38f) { if(walkers[i].z< -8.38f) nx=walkers[i].x; else nz=-8.38f; } // simple counter AABB; buildings are outside walk bounds
    // One radial push-out per prop: a circle's push-out keeps the
@@ -1429,7 +1436,8 @@ struct DistrictWorld {
    // never reach this. Only the player who just moved is clamped; idle
    // players are never moved by the tether.
    const unsigned anchor=tetherAnchorMask(presence,i,in);
-   if(clampToTether(walkers,anchor,i)) { tetherClampTicks=240; lastTetherClampPlayer=static_cast<int>(i); }
+   const bool tetherClamped=clampToTether(walkers,anchor,i);
+   if(tetherClamped) { tetherClampTicks=240; lastTetherClampPlayer=static_cast<int>(i); }
    // A player at (or past) the tether circle is held, whether the clamp
    // moved them this tick or they are standing still on the circle: a
    // still player on the circle must not cross alone on Confirm either.
@@ -1440,6 +1448,22 @@ struct DistrictWorld {
    // their own position, so the distance is zero.
    unsigned anchorCount=0; for(unsigned j=0;j<12;j++) if((anchor&(1u<<j))!=0) ++anchorCount;
    tetherHeld[static_cast<std::size_t>(i)]=tetherDistance(walkers,anchor,i)>=tetherRadiusForCount(anchorCount)-1e-4f;
+   // Blocked momentum bleeds (scooter depth 3): a rider held by the
+   // tether, pressed against the walk bound, or stopped at the Market
+   // counter kept full cruise velocity while standing still, then
+   // launched or drifted a full coast when the block cleared.
+   // Velocity now reflects realized displacement on a hard block:
+   // what the world did not let the scooter do, it does not keep.
+   // Prop/water slide is untouched: tangential push-out is real
+   // motion, and bleeding it made riders crawl around props.
+   if(scooters[i].riding) {
+    const float realizedX=walkers[i].x-preMoveWalkers[i].x,realizedZ=walkers[i].z-preMoveWalkers[i].z;
+    const bool boundX=std::abs(walkers[i].x)>=kWalkBoundX-1e-4f && intendedX*walkers[i].x>0.f;
+    const bool boundZ=std::abs(walkers[i].z)>=kWalkBoundZ-1e-4f && intendedZ*walkers[i].z>0.f;
+    const bool counter=area==AreaId::Market && std::abs(walkers[i].x)<2.95f && walkers[i].z<=-8.38f+1e-4f && intendedZ<0.f;
+    if((tetherClamped || boundX) && std::abs(realizedX)<std::abs(intendedX)) scooters[i].vx=realizedX;
+    if((tetherClamped || boundZ || counter) && std::abs(realizedZ)<std::abs(intendedZ)) scooters[i].vz=realizedZ;
+   }
    walkCycles[i].step(walkers[i].x-preMoveWalkers[i].x,walkers[i].z-preMoveWalkers[i].z,!scooters[i].riding,kWalkSpeedPerTick);
    // Street gates require a fresh Confirm/X press while standing in
    // the trigger (Boss, playtest G-054). Walking in no longer crosses.
@@ -1498,10 +1522,10 @@ inline bool validWorld(const DistrictWorld& w) {
 // other first line is unconditional. Returns "" only for AreaId::Count.
 inline std::string areaArrivalLine(AreaId area,bool missRamenEnterable,unsigned bossDiscovered=0) {
  switch(area) {
-  case AreaId::Market: return "Square / RAMEN COUNTER: return to restaurant.";
+  case AreaId::Market: return "Square / RAMEN COUNTER: return to restaurant. The Smiley face and valentine plaques stand here; Worcester labels everything.";
   case AreaId::Canal: return "Blue paving marks the BURIED canal, not an existing open waterway. Return to Market for food/customer/cat.";
   case AreaId::PortlandStreet: return "Technocopia entrance (44 Portland Street): Press Confirm at the building to enter the lobby.";
-  case AreaId::KelleySquare: return "The Stuggle Brother wanders here on afternoons. Listen for the shout.";
+  case AreaId::KelleySquare: return "Kelley Square: the square, the circle, the negotiations. A three-decker row marker stands here. The Stuggle Brother wanders here on afternoons. Listen for the shout.";
   case AreaId::WorcesterCommon: return "Burnside Fountain (Turtle Boy) stands at the Common. Press Confirm to examine it.";
   case AreaId::SouthbridgeStreet: return missRamenEnterable?"Miss Ramen (west): a 1948 lunch car, now serving ramen. Blue pillar, striped awning, elevated railroad behind it. The door stands open. Press Confirm to enter Miss Ramen.":"Miss Ramen (west): a 1948 lunch car, now serving ramen. Blue pillar, striped awning, elevated railroad behind it. Press Confirm to examine it.";
   case AreaId::NorwichStreet: return "Norwich Street: Dead City filmed here in May 2024 (8 Norwich Street, Norwich and Foster). No cars, just ramen and the occasional hungry shuffle.";
@@ -1509,7 +1533,7 @@ inline std::string areaArrivalLine(AreaId area,bool missRamenEnterable,unsigned 
   case AreaId::TechnocopiaLobby: return "Lobby: reception, directory, elevator (right). Exit to Portland Street (left).";
   case AreaId::TechnocopiaResearch: return "Floor 6 research: programming, chemistry, electronics, fabrication, tasting. Elevator (right) returns to the lobby.";
   case AreaId::ShrewsburyStreet: return "Shrewsbury Street: Worcester's Restaurant Row! Visit the Tasting Hall (north-center) for a three-broth flight, or stroll with neighborhood pets.";
-  case AreaId::ElmPark: return "Elm Park: America's oldest public park land (1854). Cross the red footbridge, try Yuzu-Shio at the kiosk, or pet the park's cats and dogs.";
+  case AreaId::ElmPark: return "Elm Park: one of the first public park land purchases in America (1854). Cross the red footbridge, try Yuzu-Shio at the kiosk, or pet the park's cats and dogs.";
   default: return "";
  }
 }
@@ -1580,7 +1604,7 @@ inline std::string worldText(const DistrictWorld& w,unsigned presence,bool canal
  // the retry line at the guide head is the press instruction.
   if(w.area==AreaId::WorcesterCommon) { text+=areaArrivalLine(w.area,missRamenEnterable,bossDiscovered); text+="\n"; text+="City Hall steps (west): the Common has stood since 1669. Press Confirm to examine it.\n"; text+="Mechanics Hall (east): built 1857, home of the Hook Organ. Press Confirm to examine it.\n"; text+="Bancroft Tower (west): built 1900, a stone memorial to George Bancroft. Press Confirm to examine it.\n"; text+=commonLiberated?bossVenueHeading(BossId::Glassbeak)+" (east): quiet now. Glassbeak is beaten and this restaurant is liberated.\n":discovered(BossId::Glassbeak)?bossVenueHeading(BossId::Glassbeak)+" (east): Glassbeak refracts the Common here. Step inside its ramen shop and press Confirm twice to order.\n":""; text+=truffleLiberated?"Truffle house (west): quiet now. The Truffle Tyrant is beaten and this truffle house is liberated.\n":discovered(BossId::TruffleTyrant)?"Truffle house (west): the Truffle Tyrant holds court in the truffle house here. Step inside its ramen shop and press Confirm twice to order.\n":""; text+=chalkLiberated?bossVenueHeading(BossId::ChalkComb)+" (south): quiet now. The Chalk Comb is beaten and this lecture hall is liberated.\n":discovered(BossId::ChalkComb)?bossVenueHeading(BossId::ChalkComb)+" (south): the Chalk Comb divides by zero in the "+std::string(bossVenue(BossId::ChalkComb))+" here. Step inside its ramen shop and press Confirm twice to order.\n":""; text+=bellLiberated?bossVenueHeading(BossId::Bellringer)+" (south-west): quiet now. The Bellringer is beaten and the echo is still.\n":discovered(BossId::Bellringer)?bossVenueHeading(BossId::Bellringer)+" (south-west): the Bellringer returns every echo from the "+std::string(bossVenue(BossId::Bellringer))+" here. Step inside its ramen shop and press Confirm twice to order.\n":""; if(susanoDefeated) text+="Convergence circle (east): the Susano Chicken has fallen. The crownless bowl is claimed: every item in the game is yours to carry.\n"; else if(susanoGateOpen) text+=susanoRetryLive?"Convergence circle (east): the secret gate stands open where no gate was.\n":"Convergence circle (east): the secret gate stands open where no gate was. Press Confirm to face the choice.\n"; else if(convergenceComplete) text+="Convergence circle (east): fourteen seals rest here now. Limitless Ajitama is awake.\n"; else if(convergenceAvailable) text+="Convergence circle (east): fourteen seals, one bowl. Press Confirm to begin the Ramen Convergence.\n"; if((eggsFound&140u)==140u) text+="Plaques: every marker on the Common is in the field guide.\n"; else { if((eggsFound&4u)==0) text+="1850 convention marker: a marker stands here. Press Confirm to read it.\n"; if((eggsFound&8u)==0) text+="Burnside Fountain plaque: a marker stands here. Press Confirm to read it.\n"; if((eggsFound&128u)==0) text+="Elm Park marker: a marker stands here. Press Confirm to read it.\n"; } }
   if(w.area==AreaId::SouthbridgeStreet) { text+=areaArrivalLine(w.area,missRamenEnterable,bossDiscovered); text+="\n"; text+="Totality wall (center): geometric faces on the side wall of George's Coney Ramen. Press Confirm to examine the wall.\n"; text+="Hurricane Betty's (east): the only storefront that does not sell ramen. Its sign reads SAVING THE WORLD ONE BOWL AT A TIME."; text+=bettysEnterable?" The door stands open. Press Confirm to step inside.\n":" Press Confirm to examine it.\n"; text+="Locals: June cooks at Miss Ramen, Rosa and Tomas are here, Eddie holds court at Betty's. Press Confirm to talk.\n"; text+=chimneyLiberated?bossVenueHeading(BossId::ChimneyRooster)+" (south): quiet now. The Chimney Rooster is beaten and the flue is clear.\n":discovered(BossId::ChimneyRooster)?bossVenueHeading(BossId::ChimneyRooster)+" (south): the Chimney Rooster fans the soot in the "+std::string(bossVenue(BossId::ChimneyRooster))+" here. Step inside its ramen shop and press Confirm twice to order.\n":""; }
-  if(w.area==AreaId::NorwichStreet) { text+=areaArrivalLine(w.area,missRamenEnterable,bossDiscovered); text+="\n"; text+="American Antiquarian Society (north): founded 1812 by Isaiah Thomas, the nation's oldest historical society with a national focus. Press Confirm to examine it.\n"; text+=latticeLiberated?bossVenueHeading(BossId::LatticeBantam)+" (south-east): quiet now. The Lattice Bantam is beaten and this machine shop is liberated.\n":discovered(BossId::LatticeBantam)?bossVenueHeading(BossId::LatticeBantam)+" (south-east): the Lattice Bantam checks the load path in the "+std::string(bossVenue(BossId::LatticeBantam))+" here. Step inside its ramen shop and press Confirm twice to order.\n":""; if(brothWalkerActive) text+="A hungry resident shuffles nearby, arms raised. Press Confirm to offer a bowl.\n"; }
+  if(w.area==AreaId::NorwichStreet) { text+=areaArrivalLine(w.area,missRamenEnterable,bossDiscovered); text+="\n"; text+="American Antiquarian Society (north): founded 1812 by Isaiah Thomas, the first historical society in America with a national scope. Press Confirm to examine it.\n"; text+=latticeLiberated?bossVenueHeading(BossId::LatticeBantam)+" (south-east): quiet now. The Lattice Bantam is beaten and this machine shop is liberated.\n":discovered(BossId::LatticeBantam)?bossVenueHeading(BossId::LatticeBantam)+" (south-east): the Lattice Bantam checks the load path in the "+std::string(bossVenue(BossId::LatticeBantam))+" here. Step inside its ramen shop and press Confirm twice to order.\n":""; if(brothWalkerActive) text+="A hungry resident shuffles nearby, arms raised. Press Confirm to offer a bowl.\n"; }
   if(w.area==AreaId::QuinsigamondLake) { text+=areaArrivalLine(w.area,missRamenEnterable,bossDiscovered); text+="\n"; text+=brineLiberated?bossVenueHeading(BossId::BrineMatriarch)+" (east): open as Regatta Point Brine Shack. Press Confirm to order.\n":discovered(BossId::BrineMatriarch)?bossVenueHeading(BossId::BrineMatriarch)+" (east): the Brine Matriarch tests every bowl's salinity here. Step inside its ramen shop and press Confirm twice to order.\n":""; text+=orchardLiberated?bossVenueHeading(BossId::OrchardHen)+" (north): quiet now. The Orchard Hen is beaten and the scallions are safe.\n":discovered(BossId::OrchardHen)?bossVenueHeading(BossId::OrchardHen)+" (north): the Orchard Hen keeps the ledger in the "+std::string(bossVenue(BossId::OrchardHen))+" here. Step inside its ramen shop and press Confirm twice to order.\n":""; }
   if(w.area==AreaId::ShrewsburyStreet) { text+=areaArrivalLine(w.area,missRamenEnterable,bossDiscovered)+"\nRestaurant Row Tasting Hall (north-center): open for bowls and broth flights. Press Confirm to eat.\n"; text+=brokerLiberated?bossVenueHeading(BossId::BrothBroker)+" (south-east): quiet now. The Broth Broker is beaten and the chart is still.\n":discovered(BossId::BrothBroker)?bossVenueHeading(BossId::BrothBroker)+" (south-east): the Broth Broker sells broth futures on the "+std::string(bossVenue(BossId::BrothBroker))+" here. Step inside its ramen shop and press Confirm twice to order.\n":""; }
   if(w.area==AreaId::ElmPark) { text+=areaArrivalLine(w.area,missRamenEnterable,bossDiscovered)+"\nHighland Footbridge Ramen Kiosk (north-center): open for Yuzu-Shio bowls. Press Confirm to eat.\n"; text+=blizzardLiberated?bossVenueHeading(BossId::BlizzardBroody)+" (north): quiet now. The Blizzard Broody is beaten and this snowfield is liberated.\n":discovered(BossId::BlizzardBroody)?bossVenueHeading(BossId::BlizzardBroody)+" (north): the Blizzard Broody brings the whiteout in the "+std::string(bossVenue(BossId::BlizzardBroody))+" here. Step inside its ramen shop and press Confirm twice to order.\n":""; }

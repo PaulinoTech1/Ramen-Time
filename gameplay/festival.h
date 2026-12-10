@@ -57,6 +57,8 @@ struct FestivalModal {
  int contextHour{12}; bool contextRaining{}; int contextSeals{};
  bool contextComplete{}; bool contextShellShock{};
  int tastingPoolLeft{-1}; // pool ingredients at least one loadout still lacks (-1 unknown)
+ std::string nextTastingNames{}; // distinct next ingredient per loadout, named before commitment
+ int contextParty{1}; // present party size, refreshed by the Session
  std::array<bool,12> confirmHeld{}, navHeld{}, dodgeHeld{};
  void requireRelease() { confirmHeld.fill(true); navHeld.fill(true); dodgeHeld.fill(true); }
  bool open() const { return stage!=FestivalStage::Closed; }
@@ -109,15 +111,20 @@ struct FestivalModal {
  std::string text() const {
   std::string out="[Super Bowl Ramen Festival] ";
   if(stage==FestivalStage::Tasting) {
-   out+="The tasting stall. A row of small bowls, each one a lesson.\n";
-   if(lastTasted.empty()) out+="You have tasted them all. Nothing new today.";
-   else out+="You taste the "+(lastTastedNames.empty()?lastTastedName:lastTastedNames)+". It is yours now.";
+   out+="The tasting stall. A row of small bowls, each one a lesson.";
+   if(contextRaining) out+=" Rain drums on the stall awning; the bowls steam underneath it.";
+   else if(contextHour>=22 || contextHour<6) out+=" The row of bowls is lit by lanterns at this hour.";
+   out+="\n";
+   if(lastTasted.empty()) out+="You have tasted them all. The stall has nothing new to teach.";
+   else out+="You taste the "+(lastTastedNames.empty()?lastTastedName:lastTastedNames)+". It is yours now, on every loadout.";
    out+="\nCross/R1: back to the festival. Circle: leave.";
    return out;
   }
   if(stage==FestivalStage::Chicken) {
    out+="A chicken is trying to enforce the three-ajitama limit. The organizers insist it register as a participant before making announcements. The chicken demands to speak to the tournament director.";
    if(contextShellShock) out+=" Since the Shell Shock, it has brought paperwork.";
+   if(contextComplete) out+=" In the settled city it still insists the limit holds.";
+   else if(contextSeals>=7) out+=" It has heard of your seals and is unimpressed.";
    out+="\n";
    if(chickenChoice<0) {
     out+=std::string(selection==0?"> ":"  ")+"Side with the chicken (the rule is the rule)\n";
@@ -133,8 +140,12 @@ struct FestivalModal {
    return out;
   }
   if(stage==FestivalStage::Competition) {
-   out+="The amateur competition. Anyone can enter. Overall 75 or better earns the highest praise";
+   out+="The amateur competition. Anyone can enter.";
+   if(contextRaining) out+=" The judges sit dry under the awning, scorecards weighted against the rain.";
+   else if(contextHour>=22 || contextHour<6) out+=" The judges keep festival hours by lanterns.";
+   out+=" Overall 75 or better earns the highest praise";
    if(tastingPoolLeft==0) out+=", but the tasting pool is already yours: no ingredient remains to win";
+   else if(!nextTastingNames.empty()) out+=" and you win the "+nextTastingNames;
    else out+=" and the next tasting ingredient";
    out+=". The judges, and what each values:\n";
    for(const auto& j:kCompetitionJudges) out+=std::string(" - ")+j.name+": "+j.priority+".\n";
@@ -164,9 +175,10 @@ struct FestivalModal {
   else if(contextHour>=22 || contextHour<6) out+="The festival by lanterns. The stalls are quieter at this hour, but the steam and the regulars remain.\n";
   else out+="The Market is a festival today. Stalls, steam, and everyone who has ever cooked ramen in this city.\n";
   if(contextSeals>=7 && !contextComplete) out+="Word of your seals has reached the stalls; more than one cook nods as you pass.\n";
+  if(contextParty>1) out+="The stalls make room for the party of "+std::to_string(contextParty)+".\n";
   out+=std::string(selection==0?"> ":"  ")+"Amateur competition: cook a bowl\n";
   out+=std::string(selection==1?"> ":"  ")+"Ingredient tasting";
-  if(tastingPoolLeft>0) out+=" ("+std::to_string(tastingPoolLeft)+" of 8 still to taste)";
+  if(tastingPoolLeft>0) { out+=" ("+std::to_string(tastingPoolLeft)+" of 8 still to taste"; if(!nextTastingNames.empty()) out+="; next: "+nextTastingNames; out+=")"; }
   else if(tastingPoolLeft==0) out+=" (all 8 tasted)";
   out+="\n";
   out+=std::string(selection==2?"> ":"  ")+"The chicken and the director\n";
