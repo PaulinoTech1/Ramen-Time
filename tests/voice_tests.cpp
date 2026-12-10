@@ -249,7 +249,7 @@ static void testOpening() {
  // the search. The counter test is positional, not textual.
  s.opening.stage=OpeningStage::InsideMarket; s.opening.arrivalPage=kArrivalPages;
  s.opening.walkers[0].x=0; s.opening.walkers[0].z=0;
- require(voiceOpeningText(s.opening,false)=="Walk to the ramen counter at the far end. South doorway: return outside.","opening: far from the counter speaks the search line");
+ require(voiceOpeningText(s.opening,false)=="Walk to the ramen counter at the far end. The doorway behind you returns outside.","opening: far from the counter speaks the search line");
  s.opening.walkers[0].x=0; s.opening.walkers[0].z=-2;
  require(voiceOpeningText(s.opening,false)=="KURU KURU RAMEN\nPress Confirm (X) to order one bowl.","opening: near the counter speaks the order line");
  // Fight stage: the opening branch yields to the fight branch.

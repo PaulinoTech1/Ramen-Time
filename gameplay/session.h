@@ -1234,8 +1234,8 @@ struct Session {
   switch(opening.stage) {
    case OpeningStage::OutsideMarket: return "Next: Walk through the lit center doorway into the Market.";
    case OpeningStage::InsideMarket: return "Next: Walk to the ramen counter at the far end and press Confirm (X) to order.";
-   case OpeningStage::Dialogue: return kOpeningScript[static_cast<std::size_t>(opening.line)].choices>0?"Next: Order at the counter. Left stick up/down to choose, press Confirm (X) to answer.":"Next: Order at the counter. Press Confirm (X) to continue.";
-   case OpeningStage::Entrance: return "Next: Square picks up eggs, R1 throws, Circle dodges. Then fight.";
+   case OpeningStage::Dialogue: return opening.line>=0 && opening.line<kOpeningLineCount && kOpeningScript[static_cast<std::size_t>(opening.line)].choices>0?"Next: Order at the counter. Left stick up/down to choose, press Confirm (X) to answer.":"Next: Order at the counter. Press Confirm (X) to continue.";
+   case OpeningStage::Entrance: return "Next: Square picks up eggs, R1 throws, Circle dodges, hold R2 to charge, L1 guards. Then fight.";
    case OpeningStage::Fight: return "Next: Fight.";
   }
   return "Next: Fight.";
