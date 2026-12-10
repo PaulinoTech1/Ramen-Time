@@ -142,6 +142,26 @@ struct TruffleTyrant {
   return AromaState::Dissipating;
  }
  TrialState trialState() const { return trial; }
+ // Fight-feel (2026-12-09): the Tyrant's danger ground, drawn by the
+ // generic zone loop like every other boss. Before this, the aroma
+ // ring drew only during Execute and the rejection disc never drew,
+ // so two of three telegraphs had no floor read. Zones overstate,
+ // never understate: aroma r3.5 through Telegraph and the poisoning
+ // Execute thirds, rejection r3.0, plate r1.5 while marked.
+ VisibleZones visibleZones() const {
+  VisibleZones out;
+  if(state!=BossState::Telegraph && state!=BossState::Execute) return out;
+  if(attackSpoiled) return out;
+  if(attack==TruffleAttack::AromaticOverload) {
+   if(state==BossState::Telegraph || aromaState()!=AromaState::Dissipating)
+    out.add({ZoneKind::Circle,false,x,z,3.5f});
+  } else if(attack==TruffleAttack::PerfectPlate) {
+   if(plateMarked) out.add({ZoneKind::Circle,false,plateX,plateZ,1.5f});
+  } else if(attack==TruffleAttack::CriticsRejection) {
+   out.add({ZoneKind::Circle,false,x,z,3.f});
+  }
+  return out;
+ }
  CriticsJudgment judgmentState() const { return judgment; }
  static const char* judgmentName(CriticsJudgment j) {
   switch(j) {

@@ -10,6 +10,20 @@ final class VoicePolicy {
   * artifacts on Android TTS; 1.05x stays brisk without sounding synthetic. */
  static final float SPEECH_RATE=1.05f;
  static final float BASE_PITCH=0.96f;
+ /** Settings row honesty (accessibility depth 3): the Reading voice
+  * row names a failed or still-initialising engine instead of a
+  * silent ON, and the Voice style row names a single installed voice
+  * whose cycle press changes nothing. */
+ static String readingVoiceLabel(boolean enabled,boolean ready,boolean failed) {
+  if(!enabled) return "OFF";
+  if(failed) return "ON (unavailable)";
+  return ready ? "ON" : "ON (starting)";
+ }
+ static String voiceStyleLabel(String activeLabel,int voiceCount,boolean failed) {
+  if(failed || voiceCount<=0) return "Unavailable";
+  return voiceCount==1 ? activeLabel+" (only voice)" : activeLabel;
+ }
+ static boolean voiceStyleActs(int voiceCount,boolean ready) { return ready && voiceCount>1; }
  /** Rank candidate Android TTS voices so the speaker automatically picks
   * the most natural, high-quality local neural English voice instead of
   * the robotic engine default. Returns -1 for unusable voices. */

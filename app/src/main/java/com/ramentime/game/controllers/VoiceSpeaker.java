@@ -21,7 +21,7 @@ final class VoiceSpeaker implements TextToSpeech.OnInitListener {
  private static final int MAX_VOICES=6;
  private final Context context;
  private TextToSpeech tts;
- private boolean enabled,characterVoices,muted,ready,closed,loggedMissing;
+ private boolean enabled,characterVoices,muted,ready,failed,closed,loggedMissing;
  private String pending;
  private final List<Voice> naturalVoices=new ArrayList<>();
  private int activeVoiceIndex=-1;
@@ -29,9 +29,12 @@ final class VoiceSpeaker implements TextToSpeech.OnInitListener {
   context=owner;
   enabled=owner.getSharedPreferences(PREFS,Context.MODE_PRIVATE).getBoolean("enabled",true);
   characterVoices=owner.getSharedPreferences(PREFS,Context.MODE_PRIVATE).getBoolean(PREF_CHAR_VOICES,true);
-  try { tts=new TextToSpeech(owner,this); } catch(RuntimeException error) { tts=null; Log.w("RamenVoice","TextToSpeech unavailable: "+error.getClass().getSimpleName()); }
+  try { tts=new TextToSpeech(owner,this); } catch(RuntimeException error) { tts=null; failed=true; Log.w("RamenVoice","TextToSpeech unavailable: "+error.getClass().getSimpleName()); }
  }
  synchronized boolean enabled() { return enabled; }
+ synchronized boolean ready() { return ready; }
+ synchronized boolean failed() { return failed; }
+ synchronized int voiceCount() { return naturalVoices.size(); }
  synchronized boolean characterVoicesEnabled() { return characterVoices; }
  synchronized void toggleEnabled() {
   enabled=!enabled;
@@ -138,7 +141,7 @@ final class VoiceSpeaker implements TextToSpeech.OnInitListener {
  @Override public synchronized void onInit(int status) {
   if(closed) return;
   if(status!=TextToSpeech.SUCCESS || tts==null) {
-   ready=false;
+   ready=false; failed=true;
    if(!loggedMissing) { loggedMissing=true; Log.w("RamenVoice","No on-device TTS engine; the game stays silent and fully playable."); }
    return;
   }
@@ -152,7 +155,7 @@ final class VoiceSpeaker implements TextToSpeech.OnInitListener {
    tts.setSpeechRate(VoicePolicy.SPEECH_RATE);
    tts.setPitch(VoicePolicy.BASE_PITCH);
    tts.setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build());
-  } catch(RuntimeException error) { ready=false; return; }
+  } catch(RuntimeException error) { ready=false; failed=true; return; }
   ready=true;
   if(pending!=null) { String text=pending; pending=null; speak(text); }
  }

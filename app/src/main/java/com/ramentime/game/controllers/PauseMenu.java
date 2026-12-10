@@ -37,6 +37,33 @@ final class PauseMenu {
   return !inOpening && !inCounter && !inSoy && !inBuilder && !inChallenge && !inCooking && !inWorld && !inFortune;
  }
  static final String[] ENTRIES={"Resume","Character","Bowl Builder","Quest Journal","World Map","Settings","Controller Options","Return to Main Menu","Restart fight","Back to Boss Select"};
+ // Menus depth 2: the touch MENU shortcuts in the action bar obey
+ // the same visibility mask as the controller list. QA Lab has no
+ // pause entry of its own; it rides the Settings entry (5), so the
+ // suite mask that hides Settings also closes the touch QA Lab
+ // shortcut instead of letting it bypass the suite hiding.
+ static final int QA_LAB_TOUCH=10;
+ static boolean touchAllowed(int mask,int action) {
+  if(action==QA_LAB_TOUCH) return visible(mask,5);
+  return visible(mask,action);
+ }
+ // Destructive pause entries (Restart fight, Return to Main Menu)
+ // share the two-press arm: the first Confirm arms and the entry
+ // names the second press, moving the selection disarms. Every
+ // other entry reads plainly whether armed or not.
+ static String entryLabel(int action,boolean armed,String confirmName) {
+  if(armed && (action==RESTART || action==7)) return ENTRIES[action]+"? Press "+confirmName+" again";
+  return ENTRIES[action];
+ }
+ // Settings rows that Confirm can change. Row 3 (Cast Gameplay) is
+ // informational text only, and the voice rows (4-6) cannot act
+ // when no voice engine is available; the panel footnotes say so
+ // instead of letting Confirm press silently do nothing.
+ static boolean settingsRowActs(int row,boolean voiceAvailable) {
+  if(row==3) return false;
+  if(row>=4 && row<=6) return voiceAvailable;
+  return row>=0 && row<=9;
+ }
  static boolean visible(int mask,int action) {
   if(action==RESTART) return (mask&RESTART_BIT)!=0;
   if(action==BACK_TO_SELECT) return (mask&BACK_TO_SELECT_BIT)!=0;

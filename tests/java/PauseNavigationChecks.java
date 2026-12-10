@@ -126,6 +126,26 @@ public final class PauseNavigationChecks {
   check(nav.axis(42,1,0,220)==0,"late duplicate axis cannot double-step a physical key press");
   check(nav.axis(42,0,0,300)==0,"duplicate axis can release");
   check(nav.axis(42,1,0,500)==1,"a later intentional press still works");
+  // Menus depth 2: touch MENU shortcuts obey the same visibility mask
+  // as the controller list (suite mode hides Settings/QA Lab), and
+  // Return to Main Menu is a two-press destructive entry like Restart.
+  int suite=PauseMenu.suiteMask(true);
+  check(!PauseMenu.touchAllowed(suite,1),"touch Character shortcut is closed in suite mode");
+  check(!PauseMenu.touchAllowed(suite,5),"touch Settings shortcut is closed in suite mode");
+  check(!PauseMenu.touchAllowed(suite,PauseMenu.QA_LAB_TOUCH),"touch QA Lab shortcut is closed in suite mode");
+  check(PauseMenu.touchAllowed(suite,6),"touch Controllers shortcut stays open in suite mode");
+  check(PauseMenu.touchAllowed(suite,7),"touch Exit shortcut stays open in suite mode");
+  check(PauseMenu.touchAllowed(base,1),"touch Character shortcut is open in campaign pause");
+  check(PauseMenu.touchAllowed(base,PauseMenu.QA_LAB_TOUCH),"touch QA Lab shortcut is open when Settings is visible");
+  check(!PauseMenu.touchAllowed(base,2),"touch Bowl Builder shortcut stays closed before discovery");
+  check(PauseMenu.entryLabel(7,false,"Confirm (X)").equals("Return to Main Menu"),"unarmed Return entry reads plainly");
+  check(PauseMenu.entryLabel(7,true,"Confirm (X)").equals("Return to Main Menu? Press Confirm (X) again"),"armed Return entry names the second press");
+  check(PauseMenu.entryLabel(PauseMenu.RESTART,true,"Confirm (X)").equals("Restart fight? Press Confirm (X) again"),"armed Restart entry names the second press");
+  check(PauseMenu.entryLabel(0,true,"Confirm (X)").equals("Resume"),"non-destructive entries never arm");
+  check(PauseMenu.settingsRowActs(3,false)==false,"Cast Gameplay row is informational, Confirm changes nothing");
+  check(PauseMenu.settingsRowActs(4,false)==false,"voice rows do not act when voice is unavailable");
+  check(PauseMenu.settingsRowActs(4,true)==true,"voice rows act when voice is available");
+  check(PauseMenu.settingsRowActs(0,false)==true,"UI Scale row always acts");
   System.out.println("Pause navigation checks="+checks+" PASS");
  }
 }
