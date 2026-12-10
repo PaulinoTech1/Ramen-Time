@@ -1149,7 +1149,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   hudScroll.setVisibility(!paused && inWorld && text.length()==0?View.GONE:View.VISIBLE);
   String pauseFooterText=null; // pinned footer (Large UI FAIL 2): the hints live outside the ScrollView so they are always on glass; null unless paused.
   if(paused) {
-   String pauseWeather=weatherText();int detail=pauseWeather.indexOf('|');if(detail>=0)pauseWeather=pauseWeather.substring(0,detail).trim();pauseWeather=HudText.title(pauseWeather.replace("WORCESTER WEATHER: ","Weather: "));
+   String pauseWeather=weatherText();int detail=pauseWeather.indexOf('|');int forecastEnd=detail>=0?pauseWeather.indexOf('|',detail+1):-1;if(forecastEnd>=0)pauseWeather=pauseWeather.substring(0,forecastEnd).trim();else if(detail>=0)pauseWeather=pauseWeather.substring(0,detail).trim();pauseWeather=HudText.title(pauseWeather.replace("WORCESTER WEATHER: ","Weather: "));
    String menu=pauseMenuText(); int heading=menu.indexOf('\n');
    // Footer hints are chrome, not scrollable content: they ride the pinned footer view below the ScrollView (PauseScrollPolicy.footerPinned), never the scrolling body, so they stay on glass even when the menu content is taller than the viewport. The panel-2 quest line rides with them; save notices stay in the scrolling body (single-surface rule: they live on the pause menu only).
    pauseFooterText=touchMode?"Up / Down: choose | Select: choose it | Back: back\nWorld Map button: world map | Dodge / Back in the world: scooter (2x speed)"
