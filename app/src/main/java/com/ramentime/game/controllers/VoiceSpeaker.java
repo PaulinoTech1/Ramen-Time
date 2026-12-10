@@ -51,9 +51,10 @@ final class VoiceSpeaker implements TextToSpeech.OnInitListener {
   if(naturalVoices.isEmpty() || activeVoiceIndex<0 || activeVoiceIndex>=naturalVoices.size()) return "Default";
   return VoicePolicy.voiceDisplayName(naturalVoices.get(activeVoiceIndex).getName(),activeVoiceIndex);
  }
- synchronized void cycleVoice() {
+ synchronized void cycleVoice() { cycleVoice(1); }
+ synchronized void cycleVoice(int direction) {
   if(tts==null || !ready || naturalVoices.size()<=1) return;
-  activeVoiceIndex=(activeVoiceIndex+1)%naturalVoices.size();
+  activeVoiceIndex=Math.floorMod(activeVoiceIndex+(direction<0?-1:1),naturalVoices.size());
   Voice chosen=naturalVoices.get(activeVoiceIndex);
   try {
    tts.setVoice(chosen);

@@ -244,6 +244,8 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private boolean restartArmed=false; // Restart fight needs a second Confirm while armed (Batch B/A2)
  private boolean returnArmed=false; // Return to Main Menu needs a second Confirm while armed (menus depth 2, same guard as Restart)
  private final MenuNavigation menuNavigation=new MenuNavigation();
+ private final MenuNavigation menuNavigationX=new MenuNavigation(); // settings left/right adjust (menus depth 4)
+ private long lastPauseMoveAt=-1; // rapid nav+confirm guard (menus depth 4)
  private final android.os.Handler mainHandler=new android.os.Handler(android.os.Looper.getMainLooper()); // delayed masked-impact replay (Batch B/A6)
  private List<JournalBridgePolicy.Target> journalTargets=null; // Batch C (R2): S2 cursor list, parsed from questJournalTargets() on journal-panel entry; the sim is frozen while paused, so the list is stable while paused.
  private int journalCursor=-1; // Batch C (R2): index into journalTargets, -1 when the list is empty.
@@ -517,6 +519,8 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private native boolean useAntidote(int player);
  private Button qtePrompt,worldPause,textToggle;
  private String lastQteGlyphKey=""; // QTE glyph identity on the cue; the drawable is rebuilt only when it changes
+ private PromptLabels.Glyph lastQteGlyph; // accessibility depth 5: live cue glyph/status, so applyUiScale can resize the cue mid-QTE
+ private String lastCueStatus="";
  private boolean textHidden; // TextHidePolicy: Create (or the touch toggle) hides the passive text panel; not saved
  private boolean textToggleOffered; // last showHud offer verdict; the input path gates controller focus on it
  private boolean textToggleFocused; // controller focus sits on the toggle (D-pad focuses, Confirm activates); cleared when the offer ends or the toggle fires
@@ -1431,7 +1435,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   if(framePump) Choreographer.getInstance().postFrameCallback(renderTick);
   requestFrame();
  }
- private void togglePause() { paused=!paused; if(!paused) { journalTargets=null; journalCursor=-1; journalTargetsLoaded=false; } restartArmed=false; returnArmed=false; menuNavigation.reset(); cancelControls(); if(paused && voice!=null) voice.stop(); if(paused) videoPauseForMenu(); else videoResumeFromMenu(); updateRendering(); }
+ private void togglePause() { paused=!paused; if(!paused) { journalTargets=null; journalCursor=-1; journalTargetsLoaded=false; } restartArmed=false; returnArmed=false; menuNavigation.reset(); menuNavigationX.reset(); lastPauseMoveAt=-1; cancelControls(); if(paused && voice!=null) voice.stop(); if(paused) videoPauseForMenu(); else videoResumeFromMenu(); updateRendering(); }
  private int visiblePauseFeatures() { if(bossSuite) return PauseMenu.suiteMask(fightActiveCached); return (resetRequested?PauseMenu.BASELINE:knownPauseFeatures()) | (restartable()?PauseMenu.RESTART_BIT:0); } // Batch S1: the suite mask is computed in Java from the cached fight flag (fork default F1); Settings and the QA Lab row stay hidden in suite mode.
  private boolean restartable() { return !(bossSuite && !fightActiveCached) && PauseMenu.restartable(inOpening,inCounter,inSoy,inBuilder,inChallenge,inCooking,inWorld,inFortune); } // Batch S0, A7: Restart fight is offered while any fight is paused, opening or regional; the predicate lives in PauseMenu so the Java checks pin it. Batch S1: never offered on the suite select/results screens (no fight is live there).
  private void refreshPauseHud() { hudDirty=true; requestFrame(); }
@@ -1485,6 +1489,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  }
  private void movePauseSelection(int direction) {
   if(direction==0) return;
+  lastPauseMoveAt=android.os.SystemClock.uptimeMillis();
   if(cues!=null) cues.playMenuMove(); // menu navigation was silent; the selection text and TTS carry the same news
   restartArmed=false; returnArmed=false;
   if(pausePanel==0) pauseSelection=PauseMenu.move(pauseSelection,direction,visiblePauseFeatures());
@@ -1513,11 +1518,21 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  // two-press arm included) and Back never strands a panel.
  private void activatePauseSelection() {
   if(pausePanel==0) activatePauseEntry();
-  else if(pausePanel==3) { if(settingsSelection==0) cycleUiScale(); else if(settingsSelection==1) cycleRenderQuality(); else if(settingsSelection==2) toggleReducedMotion(); else if(settingsSelection==3) toggleHoldToMash(); else if(settingsSelection==4) toggleAutoCrossStreets(); else if(settingsSelection==5) toggleHighContrastUi(); else if(settingsSelection==7 && voice!=null) voice.toggleEnabled(); else if(settingsSelection==8 && voice!=null) { voice.cycleVoice(); hudDirty=true; } else if(settingsSelection==9 && voice!=null) { voice.toggleCharacterVoices(); hudDirty=true; } else if(settingsSelection==10) toggleTelemetry(); else if(settingsSelection==11) { pausePanel=5; qaLabSelection=0; hudDirty=true; } else if(settingsSelection==13) { controllers.longerPrompts=!controllers.longerPrompts; controllers.saveSettings(); setAccessibilityOptions(controllers.reducedMotion,autoCrossStreets,holdToMash,controllers.longerPrompts); hudDirty=true; } else if(settingsSelection==12) { final int pres; synchronized(inputLock) { pres=Math.max(1,presence); } queueRenderEvent(()->startFieldManual(pres)); togglePause(); } }
+  else if(pausePanel==3) adjustSettings(1);
   else if(pausePanel==4) activateControllerPanel();
   else if(pausePanel==5) activateQaLabRow();
   else if(pausePanel==2) toggleJournalQuest();
   else { pausePanel=0; controllers.reclaim=-1; }
+ }
+ // Settings adjust (menus depth 4): Confirm and D-pad right step
+ // forward, D-pad left steps cycle rows backward; toggle rows
+ // flip either way, action rows launch on Confirm only, and the
+ // informational Cast row never acts (PauseMenu.settingsAdjustKind).
+ private void adjustSettings(int direction) {
+  int kind=PauseMenu.settingsAdjustKind(settingsSelection);
+  if(kind==PauseMenu.SETTINGS_NONE) return;
+  if(kind==PauseMenu.SETTINGS_ACTION && direction<0) return;
+  if(settingsSelection==0) cycleUiScale(direction); else if(settingsSelection==1) cycleRenderQuality(direction); else if(settingsSelection==2) toggleReducedMotion(); else if(settingsSelection==3) toggleHoldToMash(); else if(settingsSelection==4) toggleAutoCrossStreets(); else if(settingsSelection==5) toggleHighContrastUi(); else if(settingsSelection==7 && voice!=null) voice.toggleEnabled(); else if(settingsSelection==8 && voice!=null) { voice.cycleVoice(direction); hudDirty=true; } else if(settingsSelection==9 && voice!=null) { voice.toggleCharacterVoices(); hudDirty=true; } else if(settingsSelection==10) toggleTelemetry(); else if(settingsSelection==11) { pausePanel=5; qaLabSelection=0; hudDirty=true; } else if(settingsSelection==13) { controllers.longerPrompts=!controllers.longerPrompts; controllers.saveSettings(); setAccessibilityOptions(controllers.reducedMotion,autoCrossStreets,holdToMash,controllers.longerPrompts); hudDirty=true; } else if(settingsSelection==12) { final int pres; synchronized(inputLock) { pres=Math.max(1,presence); } queueRenderEvent(()->startFieldManual(pres)); togglePause(); }
  }
  private void backPause() {
   int target=PauseMenu.back(pausePanel,qaLabRunner.isRunning());
@@ -1627,7 +1642,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   try { telemetryStore.append(TelemetryRecords.timingWindow(++telemetryTimingSeq,600,frameTiming.intervalPercentile(.5),frameTiming.intervalPercentile(.95),frameTiming.intervalPercentile(.99),frameTiming.intervalPercentile(1),frameTiming.submissionPercentile(.5),frameTiming.submissionPercentile(.95),frameTiming.submissionPercentile(.99),bossState,players,System.currentTimeMillis())+"\n"); } catch(RuntimeException ignored) {}
  }
  private float uiScaleTextSize() { return uiScale==0?14f:uiScale==2?20f:16f; }
- private void applyUiScale() { runOnUiThread(()->{ if(hud!=null) { hud.setTextSize(uiScaleTextSize()); hud.setHighContrast(highContrastUi); } if(pauseFooter!=null) pauseFooter.setTextSize(14f*uiScaleTextSize()/16f); if(pauseFooterPanel!=null) pauseFooterPanel.setColor(GlassTextStylePolicy.panelArgb(highContrastUi)); float touchSize=12f*PromptLabels.uiScaleFactor(uiScale); if(textToggle!=null) textToggle.setTextSize(touchSize); if(worldPause!=null) { worldPause.setTextSize(touchSize); worldPause.setBackgroundTintList(android.content.res.ColorStateList.valueOf(GlassTextStylePolicy.buttonArgb(highContrastUi))); } if(qtePrompt!=null) qtePrompt.setBackgroundTintList(android.content.res.ColorStateList.valueOf(GlassTextStylePolicy.qteArgb(highContrastUi))); scaleTouchBar(actionScroll!=null&&actionScroll.getChildCount()>0?(android.view.ViewGroup)actionScroll.getChildAt(0):null,touchSize); scaleTouchBar(touchWorldBar,touchSize); scaleTouchBar(touchCombatBar,touchSize); refreshTextToggle(); }); } // accessibility depth 4: every GameActivity touch surface follows UI Scale and high contrast, not only the HUD card
+ private void applyUiScale() { runOnUiThread(()->{ if(hud!=null) { hud.setTextSize(uiScaleTextSize()); hud.setHighContrast(highContrastUi); } if(pauseFooter!=null) pauseFooter.setTextSize(14f*uiScaleTextSize()/16f); if(pauseFooterPanel!=null) pauseFooterPanel.setColor(GlassTextStylePolicy.panelArgb(highContrastUi)); float touchSize=12f*PromptLabels.uiScaleFactor(uiScale); if(textToggle!=null) textToggle.setTextSize(touchSize); if(worldPause!=null) { worldPause.setTextSize(touchSize); worldPause.setBackgroundTintList(android.content.res.ColorStateList.valueOf(GlassTextStylePolicy.buttonArgb(highContrastUi))); } if(qtePrompt!=null) { qtePrompt.setBackgroundTintList(android.content.res.ColorStateList.valueOf(GlassTextStylePolicy.qteArgb(highContrastUi))); qtePrompt.setTextSize(PromptLabels.cueTextSizeSp(lastCueStatus,uiScale)); if(qtePrompt.getLayoutParams() instanceof FrameLayout.LayoutParams) { FrameLayout.LayoutParams promptLayout=(FrameLayout.LayoutParams)qtePrompt.getLayoutParams(); float density=getResources().getDisplayMetrics().density; float cueScale=PromptLabels.uiScaleFactor(uiScale); promptLayout.width=Math.round(350*density*cueScale); promptLayout.height=Math.round(180*density*cueScale); qtePrompt.setLayoutParams(promptLayout); } setQteGlyph(lastQteGlyph); } scaleTouchBar(actionScroll!=null&&actionScroll.getChildCount()>0?(android.view.ViewGroup)actionScroll.getChildAt(0):null,touchSize); scaleTouchBar(touchWorldBar,touchSize); scaleTouchBar(touchCombatBar,touchSize); refreshTextToggle(); }); } // accessibility depth 4: every GameActivity touch surface follows UI Scale and high contrast, not only the HUD card
  // One derivation for touch-bar buttons: text size from UI Scale, fill
  // from high contrast. Locked action buttons keep their locked fill
  // (and locked text) so scaling never un-greys a locked button; the
@@ -1644,10 +1659,10 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    }
   }
  }
- private void cycleUiScale() { uiScale=(uiScale+1)%3; saveDisplaySettings(); applyUiScale(); hudDirty=true; }
- private void cycleRenderQuality() { renderQuality=(renderQuality+1)%3; saveDisplaySettings(); setRenderQuality(renderQuality); hudDirty=true; }
+ private void cycleUiScale(int direction) { uiScale=PauseMenu.cycleValue(uiScale,direction,3); saveDisplaySettings(); applyUiScale(); hudDirty=true; }
+ private void cycleRenderQuality(int direction) { renderQuality=PauseMenu.cycleValue(renderQuality,direction,3); saveDisplaySettings(); setRenderQuality(renderQuality); hudDirty=true; }
  private String settingsText() {
-  StringBuilder s=new StringBuilder(touchOnly()?"SETTINGS (Up / Down: move | Select: change | Back: back)\n":"SETTINGS (D-pad: move | Press "+buttonLabel(controllers.keyCodeFor(-1,"Confirm"))+": change | "+buttonLabel(controllers.keyCodeFor(-1,"Dodge"))+": back)\n");
+  StringBuilder s=new StringBuilder(touchOnly()?"SETTINGS (Up / Down: move | Select: change | Back: back)\n":"SETTINGS (D-pad up/down: move | Left/Right or Press "+buttonLabel(controllers.keyCodeFor(-1,"Confirm"))+": change | "+buttonLabel(controllers.keyCodeFor(-1,"Dodge"))+": back)\n");
   s.append(settingsSelection==0?">> ":"   ").append("UI Scale: ").append(uiScale==0?"Small":uiScale==2?"Large":"Normal").append('\n');
   s.append(settingsSelection==1?">> ":"   ").append("Render Quality: ").append(renderQuality==0?"Performance":renderQuality==2?"Automatic":"Balanced").append('\n');
   s.append(settingsSelection==2?">> ":"   ").append("Reduced motion: ").append(controllers.reducedMotion?"ON":"OFF").append('\n');
@@ -1832,7 +1847,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  @Override public boolean dispatchGenericMotionEvent(MotionEvent e) {
   if(controllers!=null && controllers.motion(e)) {
    if(paused) {
-    if(focused) movePauseSelection(menuNavigation.axis(e.getDeviceId(),e.getAxisValue(MotionEvent.AXIS_HAT_Y),e.getAxisValue(MotionEvent.AXIS_Y),android.os.SystemClock.uptimeMillis()));
+    if(focused) { movePauseSelection(menuNavigation.axis(e.getDeviceId(),e.getAxisValue(MotionEvent.AXIS_HAT_Y),e.getAxisValue(MotionEvent.AXIS_Y),android.os.SystemClock.uptimeMillis())); int adjust=menuNavigationX.axis(e.getDeviceId(),e.getAxisValue(MotionEvent.AXIS_HAT_X),0f,android.os.SystemClock.uptimeMillis()); if(adjust!=0 && pausePanel==3) { adjustSettings(adjust); refreshPauseHud(); } }
     return true;
    }
    int p=controllers.assignments.slot(e.getDeviceId());
@@ -1878,10 +1893,14 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    int key=e.getKeyCode(); boolean down=e.getAction()==KeyEvent.ACTION_DOWN;
    if(key==KeyEvent.KEYCODE_DPAD_UP || key==KeyEvent.KEYCODE_DPAD_DOWN) {
     movePauseSelection(menuNavigation.key(e.getDeviceId(),key==KeyEvent.KEYCODE_DPAD_UP?-1:1,down,android.os.SystemClock.uptimeMillis()));
+   } else if(key==KeyEvent.KEYCODE_DPAD_LEFT || key==KeyEvent.KEYCODE_DPAD_RIGHT) {
+    int adjust=menuNavigationX.key(e.getDeviceId(),key==KeyEvent.KEYCODE_DPAD_LEFT?-1:1,down,android.os.SystemClock.uptimeMillis());
+    if(adjust!=0 && pausePanel==3) { adjustSettings(adjust); refreshPauseHud(); }
    } else if(down && e.getRepeatCount()==0) {
     if(key==controllers.keyCodeFor(e.getDeviceId(),"Pause")) togglePause();
     else if(key==controllers.keyCodeFor(e.getDeviceId(),"Confirm")) { if(cues!=null) cues.playMenuConfirm();
      if(reclaimArmed && slotBefore<0 && pausePanel==4) { /* this press answered the armed reclaim in controllers.key(e): consume it, no menu action */ }
+     else if(!MenuControls.confirmAfterMove(lastPauseMoveAt,android.os.SystemClock.uptimeMillis())) { /* menus depth 4: Confirm inside the nav window after a move would activate the newly shown row unread; a fresh press activates what is shown */ }
      else activatePauseSelection(); // G-1 Ruling 1 (Boss, 2026-11-18) lives in the shared path: journal Confirm toggles the active quest and stays; Dodge remains the exit path. The Map bridge still calls setActiveQuest, never the toggle.
     } else if(controllers.isBackKey(e.getDeviceId(),key)) { if(cues!=null) cues.playMenuCancel(); backPause(); } // F3: Back never strands on a remapped profile (isBackKey falls back to the physical Circle button); every panel backs out, the menu list resumes, and the Lab backs out to Settings. D7: leaving a panel disarms the pause-menu reclaim; Dodge during a Lab check cancels the check
     else if(pausePanel==2 && controllers.keyCodeFor(e.getDeviceId(),"Map")!=0 && key==controllers.keyCodeFor(e.getDeviceId(),"Map")) runJournalBridge(p); // Batch C (R2): the journal-to-map bridge; Map in other paused panels keeps its current behavior (consumed, no effect).
@@ -2331,6 +2350,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  // mirroring the tutorial button model's vocabulary, so no font glyph carries the meaning and
  // colour never does either.
  private void setQteGlyph(PromptLabels.Glyph glyph) {
+  lastQteGlyph=glyph;
   String key=glyph==null?"":glyph.shape+"|"+glyph.symbol+"|"+glyph.label+"|"+glyph.holdRelease+"|"+glyph.repeat+"|"+uiScale;
   if(key.equals(lastQteGlyphKey)) return;
   lastQteGlyphKey=key;
@@ -2492,6 +2512,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
     String button=touchOnly?gesture.instruction:glyph!=null?glyph.text()+"\n"+glyph.instruction:rawAction;
     if(gesture!=null && !touchOnly) button+="\nP1 touch: "+gesture.instruction;
     String cueStatus=parts.length>3?PromptLabels.wrapStatus(parts[3]):"";
+    lastCueStatus=cueStatus;
     qtePrompt.setTextSize(PromptLabels.cueTextSizeSp(cueStatus,uiScale));
     setQteGlyph(touchOnly?null:glyph);
     qtePrompt.setText((parts[0].startsWith("PHOENIX FLOWER - P")?parts[0].substring(parts[0].lastIndexOf("P"))+"\n":"")
@@ -2586,7 +2607,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    if(frameTiming.record(interval,submission)) { android.util.Log.i("RamenPerf",frameTiming.summary()+runtimeDelta()+" bossState="+(int)snapshot[122]+" players="+Integer.bitCount(mask)); telemetryWindow((int)snapshot[122],Integer.bitCount(mask)); frameTiming.reset(); } }
   try {
   // Haptic event loop (controller Stage F): all 12 players; HapticRouter owns the cluck mask + priority chain.
-  for(int p=0;p<Assignments.LIMIT;p++) { final int player=p; final Feedback.Event event=HapticRouter.resolve((int)snapshot[p*10+4]); if(event!=null) runOnUiThread(()->{ if(!focused || paused) return; controllers.feedback.play(player,event); }); if(HapticRouter.maskedImpact((int)snapshot[p*10+4])) mainHandler.postDelayed(()->{ if(focused&&!paused) controllers.feedback.play(player,Feedback.Event.EggImpact); },150); }
+  for(int p=0;p<Assignments.LIMIT;p++) { final int player=p; final Feedback.Event event=HapticRouter.resolve((int)snapshot[p*10+4]); if(event!=null) runOnUiThread(()->{ if(!focused || paused) return; controllers.feedback.play(player,event); }); if(HapticRouter.maskedImpact((int)snapshot[p*10+4])) mainHandler.postDelayed(()->{ if(focused&&!paused) controllers.feedback.play(player,Feedback.Event.EggImpact); },HapticRouter.maskedImpactDelayMs((int)snapshot[p*10+4])); }
   int damaged=0; for(int p=0;p<12;p++) if(((int)snapshot[p*10+4]&32)!=0) damaged|=1<<p;
   if(damaged!=0) { final int hitPlayers=damaged; runOnUiThread(()->{ if(focused&&!paused&&!videoActive) { hud.damage(hitPlayers,controllers.reducedMotion); if(cues!=null) cues.playDamage(); } }); }
   int impactEvents=0; for(int p=0;p<12;p++) impactEvents|=(int)snapshot[p*10+4];

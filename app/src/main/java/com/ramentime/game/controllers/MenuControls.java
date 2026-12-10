@@ -96,6 +96,15 @@ final class MenuControls {
   String base=label.startsWith("> ")?label.substring(2):label;
   return focused?"> "+base:base;
  }
+ /** Rapid nav+confirm guard (menus depth 4): a Confirm landing
+  * inside the 100 ms nav throttle window after a selection move
+  * would activate the newly shown row unread, and another
+  * player's stick can scroll that row under a host Confirm.
+  * The press is held; a fresh press after the window activates
+  * what is shown, matching the native menu surfaces. */
+ static boolean confirmAfterMove(long lastMoveAtMs,long nowMs) {
+  return lastMoveAtMs<0 || nowMs<lastMoveAtMs || nowMs-lastMoveAtMs>=100;
+ }
  static String counterTitle(int panel,boolean paused) {
   return (panel==2?"Market cat":panel==3 || panel==4?"Conversation":"Ramen counter")+(paused?" | PAUSED":"");
  }
