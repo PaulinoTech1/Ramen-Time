@@ -149,7 +149,7 @@ struct NpcScheduler {
   for(int i=0;i<kPedestrianCrowdCapacity;i++) {
    ticksSinceStep[static_cast<std::size_t>(i)]=0;
    lastPeriod[static_cast<std::size_t>(i)]=1;
-   if(i<c.count) {
+   if(i<pedestrianCrowdStepCount(c)) {
     prev[static_cast<std::size_t>(i)]=npcSimTransformOf(c.pedestrians[static_cast<std::size_t>(i)],0.f);
     curr[static_cast<std::size_t>(i)]=prev[static_cast<std::size_t>(i)];
    } else {
@@ -160,6 +160,7 @@ struct NpcScheduler {
  }
  // Category of one slot from its distance to the party focus.
  NpcSimCategory categoryForSlot(const PedestrianCrowd& c,int index,float focusX,float focusZ) const {
+  if(index<0 || index>=kPedestrianCrowdCapacity) return NpcSimCategory::OffscreenAmbient; // corrupt slot (depth 5)
   const auto& p=c.pedestrians[static_cast<std::size_t>(index)];
   const float dx=p.x-focusX,dz=p.z-focusZ;
   return npcCategoryForDistance(std::sqrt(dx*dx+dz*dz));
@@ -171,6 +172,7 @@ struct NpcScheduler {
  // until the next tick's fraction accrues, and a slot whose next step
  // is overdue never extrapolates past its current transform.
  float renderAlpha(int index,float tickFraction) const {
+  if(index<0 || index>=kPedestrianCrowdCapacity) return 0.f; // corrupt slot (depth 5)
   const std::size_t i=static_cast<std::size_t>(index);
   const int period=lastPeriod[i]>0 ? lastPeriod[i] : 1;
   return std::clamp((static_cast<float>(ticksSinceStep[i])+std::clamp(tickFraction,0.f,1.f))/static_cast<float>(period),0.f,1.f);
@@ -179,6 +181,7 @@ struct NpcScheduler {
  // Render-only: never feed the result back into simulation, clearance,
  // or trigger checks.
  NpcSimTransform renderTransform(int index,float alpha) const {
+  if(index<0 || index>=kPedestrianCrowdCapacity) return NpcSimTransform{}; // corrupt slot (depth 5)
   const std::size_t i=static_cast<std::size_t>(index);
   return npcInterpolateTransform(prev[i],curr[i],alpha);
  }
@@ -188,7 +191,7 @@ struct NpcScheduler {
  // stepPedestrian step (clearance enforced there, as before).
  void stepWithCategories(PedestrianCrowd& c,const std::array<NpcSimCategory,kPedestrianCrowdCapacity>& categories) {
   tick++;
-  for(int i=0;i<c.count;i++) {
+  for(int i=0;i<pedestrianCrowdStepCount(c);i++) {
    const std::size_t s=static_cast<std::size_t>(i);
    const NpcSimCategory cat=categories[s];
    const int period=npcSimPeriodTicks(cat);
@@ -206,7 +209,7 @@ struct NpcScheduler {
  // party focus. This is the call-site form used by Session.
  void stepCrowd(PedestrianCrowd& c,float focusX,float focusZ) {
   std::array<NpcSimCategory,kPedestrianCrowdCapacity> categories{};
-  for(int i=0;i<c.count;i++) categories[static_cast<std::size_t>(i)]=categoryForSlot(c,i,focusX,focusZ);
+  for(int i=0;i<pedestrianCrowdStepCount(c);i++) categories[static_cast<std::size_t>(i)]=categoryForSlot(c,i,focusX,focusZ);
   stepWithCategories(c,categories);
  }
 };
@@ -229,7 +232,7 @@ inline void stepPedestrianCrowdScheduled(PedestrianCrowd& c,NpcScheduler& schedu
 // the bob) still comes from the simulated pedestrian.
 inline Model buildPedestrianCrowdModelScheduled(const PedestrianCrowd& c,const NpcScheduler& scheduler,float alpha,int ticks) {
  Model out;
- for(int i=0;i<c.count;i++) {
+ for(int i=0;i<pedestrianCrowdStepCount(c);i++) {
   const std::size_t s=static_cast<std::size_t>(i);
   AmbientPedestrian renderPed=c.pedestrians[s];
   const NpcSimTransform t=scheduler.renderTransform(i,alpha);
