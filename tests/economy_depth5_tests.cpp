@@ -64,13 +64,15 @@ int main() {
   const std::string prompt = districtShopPrompt(kDistrictRamenShops[9]);
   require(contains(prompt, "up to +45 HP party"), "district prompt up-to heal");
  }
- // Cooking milestone states the effective XP the caller banked
- // (30 under the Bonus XP buff), never a second nominal claim.
+ // Cooking milestone never re-claims XP: the caller states the
+ // effective amount once (cooking depth 3), so neither the buffed 30
+ // nor the nominal 25 appears in the milestone text.
  {
   Restaurant meal; std::array<PlayerLoadout, 12> lo{};
   const std::string msg = applyCookingBrothMilestone(0x3, 1u, lo, meal, 30);
-  require(contains(msg, "+30 XP"), "milestone effective XP");
+  require(!contains(msg, "+30 XP"), "milestone leaves the XP claim to the caller");
   require(!contains(msg, "+25 XP"), "milestone no nominal XP");
+  require(contains(msg, "Tickets"), "milestone still states its ticket grant");
  }
  // Mabel with nobody present claims no fullness grant.
  {

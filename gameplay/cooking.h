@@ -188,7 +188,7 @@ struct Cooking {
   // lists are never empty; the pantry stocks every noodle. The broth list
   // always holds at least the house Chintan. Guard anyway: a modal with an
   // empty list cannot advance, so refuse to open instead of softlocking.
-  if(brothOptions.empty() || tareOptions.empty() || toppingOptions.empty()) { open=false; return; }
+  if(brothOptions.empty() || tareOptions.empty() || toppingOptions.empty()) { open=false; serveOffered=false; orderHint.clear(); restaurantEntry=false; competitionEntry=false; festivalEntry=false; lateNightEntry=false; return; }
   // Phase 2 roles: the player who confirmed Cook at the counter drives
   // selection; anyone present can heat. Fall back to the lowest present
   // slot when the opener is not in the party (defensive; the counter
@@ -235,6 +235,8 @@ struct Cooking {
   completedWasHouseLesson=houseLesson && broth==22;
   chosenOil=selectedOil(); chosenTopping=selectedTopping();
   const int catalog=static_cast<int>(kIngredients.size());
+  if(chosenOil<0 || chosenOil>=catalog) chosenOil=-1;
+  if(chosenTopping<0 || chosenTopping>=catalog) chosenTopping=-1;
   if(broth<0 || broth>=catalog || noodle<0 || noodle>=catalog || chosenTare<0 || chosenTare>=catalog) { evaluation=BowlEvaluation{}; evaluation.grade=cookingGrade(0); stage=CookingStage::Done; return; }
   const auto& brothDef=kIngredients[static_cast<std::size_t>(broth)];
   const auto& noodleDef=kIngredients[static_cast<std::size_t>(noodle)];
@@ -318,7 +320,7 @@ struct Cooking {
      return CookingOutcome::Completed;
     }
     if(stage==CookingStage::Broth) { chosenBroth=selectedBroth(); stage=CookingStage::Noodles; cursor=0; }
-    else if(stage==CookingStage::Noodles) { chosenNoodle=16+cursor; stage=CookingStage::Heat; }
+    else if(stage==CookingStage::Noodles) { chosenNoodle=16+wrapIndex(cursor,4); stage=CookingStage::Heat; }
     else if(stage==CookingStage::Tare) { chosenTare=selectedTare(); stage=CookingStage::Assembly; cursor=0; }
     notice=0;
     return CookingOutcome::None; // first edge wins the tick
@@ -369,6 +371,7 @@ inline std::string cookingText(const Cooking& c,unsigned presence) {
    out+=(static_cast<int>(i)==cursorIndex?"> ":"  ");
    const int idx=options[i];
    if(idx<0) out+=noneLabel!=nullptr?noneLabel:"None";
+   else if(idx>=static_cast<int>(kIngredients.size())) out+="Unknown";
    else { const auto& d=kIngredients[static_cast<std::size_t>(idx)]; out+=d.name; out+=" | "; out+=d.effect; }
    if(i+1<options.size()) out+="\n";
   }
@@ -384,8 +387,9 @@ inline std::string cookingText(const Cooking& c,unsigned presence) {
   text+="\n";
   for(std::size_t i=0;i<c.brothOptions.size();i++) {
    const int idx=c.brothOptions[i];
+   if(idx<0 || idx>=static_cast<int>(kIngredients.size())) { text+=(static_cast<int>(i)==Cooking::wrapIndex(c.cursor,c.brothOptions.size())?"> ":"  ")+std::string("Unknown\n"); continue; }
    const auto& d=kIngredients[static_cast<std::size_t>(idx)];
-   text+=(static_cast<int>(i)==c.cursor?"> ":"  ")+std::string(d.name)+" | "+d.effect;
+   text+=(static_cast<int>(i)==Cooking::wrapIndex(c.cursor,c.brothOptions.size())?"> ":"  ")+std::string(d.name)+" | "+d.effect;
    const int bit=cookingBrothBit(d.id);
    if(bit>=0 && (c.firstCookedMask&(1<<bit))==0) text+=" | first bowl +25 XP";
    text+="\n";
