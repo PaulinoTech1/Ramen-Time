@@ -2588,7 +2588,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    if(frameTiming.record(interval,submission)) { android.util.Log.i("RamenPerf",frameTiming.summary()+runtimeDelta()+" bossState="+(int)snapshot[122]+" players="+Integer.bitCount(mask)); telemetryWindow((int)snapshot[122],Integer.bitCount(mask)); frameTiming.reset(); } }
   try {
   // Haptic event loop (controller Stage F): all 12 players; HapticRouter owns the cluck mask + priority chain.
-  for(int p=0;p<Assignments.LIMIT;p++) { final int player=p; final Feedback.Event event=HapticRouter.resolve((int)snapshot[p*10+4]); if(event!=null) runOnUiThread(()->{ if(!focused || paused) return; controllers.feedback.play(player,event); }); if(HapticRouter.maskedImpact((int)snapshot[p*10+4])) mainHandler.postDelayed(()->{ if(focused&&!paused) controllers.feedback.play(player,Feedback.Event.EggImpact); },150); }
+  for(int p=0;p<Assignments.LIMIT;p++) { final int player=p; final Feedback.Event event=HapticRouter.resolve((int)snapshot[p*10+4]); if(event!=null) runOnUiThread(()->{ if(!focused || paused) return; controllers.feedback.play(player,event); }); if(HapticRouter.maskedImpact((int)snapshot[p*10+4])) mainHandler.postDelayed(()->{ if(focused&&!paused) controllers.feedback.play(player,Feedback.Event.EggImpact); },HapticRouter.maskedImpactDelayMs((int)snapshot[p*10+4])); }
   int damaged=0; for(int p=0;p<12;p++) if(((int)snapshot[p*10+4]&32)!=0) damaged|=1<<p;
   if(damaged!=0) { final int hitPlayers=damaged; runOnUiThread(()->{ if(focused&&!paused&&!videoActive) { hud.damage(hitPlayers,controllers.reducedMotion); if(cues!=null) cues.playDamage(); } }); }
   int impactEvents=0; for(int p=0;p<12;p++) impactEvents|=(int)snapshot[p*10+4];
