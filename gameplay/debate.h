@@ -61,9 +61,16 @@ struct Debate {
  // the generic branch path records its confirmer the same way).
  int confirmSlot{-1};
  std::array<bool,12> confirmHeld{}, navHeld{}, wasPresent{};
+ // The tick the modal opens, a Circle press already in flight was
+ // aimed at whatever was on screen before the debate (leaving the
+ // counter, joining): it must not defer the debate for the whole
+ // visit before anyone has seen it. Confirm/nav already require
+ // release on open; dodge is a one-shot, so the opening tick simply
+ // does not hear it.
+ bool justOpened{};
  void requireRelease() { confirmHeld.fill(true); navHeld.fill(true); }
  bool open() const { return stage!=DebateStage::Closed; }
- void begin() { stage=DebateStage::Position; position=-1; support=-1; selection=0; confirmSlot=-1; requireRelease(); }
+ void begin() { stage=DebateStage::Position; position=-1; support=-1; selection=0; confirmSlot=-1; justOpened=true; requireRelease(); }
  void close() { stage=DebateStage::Closed; requireRelease(); }
  // One tick of the modal. Resolved: the player picked the correct support
  // for their position (the caller records the choice via storyChoose).
@@ -71,6 +78,15 @@ struct Debate {
  // is set so the debate is not re-offered until the next visit. Closed:
  // the collapse notice was dismissed (or the modal was never open).
  DebateOutcome step(const std::array<Input,12>& in,unsigned presence,int clock,int hostSlot=-1) {
+  const bool opening=justOpened; justOpened=false;
+  // A corrupt stage fails closed back to the positions: it read as
+  // Support in the confirm path, so a garbage stage with a valid
+  // position and the correct evidence resolved the debate.
+  if(stage!=DebateStage::Closed && stage!=DebateStage::Position &&
+     stage!=DebateStage::Support && stage!=DebateStage::Collapsed) {
+   stage=DebateStage::Position; position=-1; support=-1; selection=0;
+   requireRelease(); return DebateOutcome::Open;
+  }
   bool confirm=false; int nav=0; bool dodge=false;
   for(unsigned i=0;i<12;i++) {
    const bool connected=(presence&(1u<<i))!=0 && in[i].connected && !in[i].cancel;
@@ -91,13 +107,19 @@ struct Debate {
    confirmHeld[i]=down;
    const float z=connected?Arena::safe(in[i].z):0.f;
    const int direction=z<-.5f?-1:z>.5f?1:0;
-   if(direction!=0 && !navHeld[i] && nav==0) nav=direction;
+   // Nav stays shared deliberation, but a fresh slot's held stick
+   // must not move the cursor unread on its join tick either; the
+   // latch below still records the held stick, so it must return
+   // toward neutral before it can move the cursor.
+   if(direction!=0 && !navHeld[i] && !fresh && nav==0) nav=direction;
    navHeld[i]=std::abs(z)>.3f;
    // Dodge is a one-shot (the native frame clears it after one step),
    // so a true level here is a fresh Circle press. Backing out is
    // non-destructive, so any present player may do it, host or not:
-   // it is also the escape when the host slot is absent.
-   if(connected && in[i].dodge) dodge=true;
+   // it is also the escape when the host slot is absent. A fresh
+   // slot's press is spent joining, though: it must not back out of
+   // Support, defer from Position, or dismiss a collapse unread.
+   if(connected && in[i].dodge && !fresh && !opening) dodge=true;
   }
   if(stage==DebateStage::Collapsed) {
    if(confirm || dodge) { close(); return DebateOutcome::Closed; }
