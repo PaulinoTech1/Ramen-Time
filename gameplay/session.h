@@ -3693,6 +3693,11 @@ struct Session {
  // teammate revive yet: the Arena's revive is gated on combat arenas).
  void stepRegionalFight(const std::array<Input,12>& in,unsigned presence) {
   if(!regional.has_value()) return;
+  // Co-op depth 4: no human, no fight. When every human left, the
+  // crew kept fighting alone, killed a low boss, and the seal was
+  // granted to an empty party. The fight holds until a player
+  // returns; the suite harness is exempt (it drives its own party).
+  if(presence==0u && !suite.active) return;
   // A regional entrance cinematic freezes the encounter until the QTE
   // resolves (the Fourth Egg pattern, applied to regional fights). The
   // def stays set until the outcome is applied, so this catches the
@@ -6215,6 +6220,8 @@ struct Session {
      if(!note.empty()) note+=" ";
      note+=playerLabel(i)+" left the party.";
     }
+    // Co-op depth 4: the last human leaving a live fight holds it.
+    if(inLiveFight && presence==0u) note+=" The fight holds until a player returns.";
     // Co-op depth 3: the join/leave note appends to a live banner
     // instead of replacing it, so churn never eats a victory or
     // objective line the party is still reading.
@@ -7836,6 +7843,10 @@ struct Session {
    if(held && !antidoteHeld[i]) useAntidote(i);
    antidoteHeld[i]=held;arena.soy[i]=progress.combatSoy(i);
   }
+  // Co-op depth 4: no human, no fight (Golden arena form). The crew
+  // must not finish, or be finished by, the Golden Chicken while
+  // every human is gone; the fight holds until a player returns.
+  if(presence==0u && !suite.active && bossFightActive()) return;
   const bool active=!fightOver(arena);
   // Charge-stack gate (Batch G): the flag reads the live fight
   // predicate, so the opening walk, the counter, QTE/cinematic freezes
