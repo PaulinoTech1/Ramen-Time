@@ -545,6 +545,23 @@ inline std::string questJournalText(const QuestJournalContext& ctx) {
  if(done>0) out+="--- Completed ---\n"+completed;
  if(known==0 && !ctx.recoveryActive) out+="No quests discovered yet.\n";
  else if(known>0) out+=std::string("Complete: ") + std::to_string(done) + "/" + std::to_string(known) + " known, of " + std::to_string(kQuestCount) + " quests.\n";
+ // Journal depth 2: earned achievements were invisible outside quest
+ // reward lines; the Fifth Bowl achievement was never named as an
+ // achievement anywhere. Name earned achievements only, with the
+ // honest count: unearned names never appear, so the secret ending
+ // stays secret until earned. No line before the first unlock, so
+ // a fresh journal is byte-identical to before.
+ {
+  std::string names;
+  int earned=0;
+  for(int a=0;a<kAchievementCount;a++) {
+   if(!ctx.derivation.log.hasAchievement(a)) continue;
+   ++earned;
+   if(!names.empty()) names+=", ";
+   names+=kAchievementNames[static_cast<std::size_t>(a)];
+  }
+  if(earned>0) out+=wrapJournalText("Achievements: "+std::to_string(earned)+"/"+std::to_string(kAchievementCount)+" earned: "+names+".","",140)+"\n";
+ }
  return out;
 }
 // Batch C (R2): the S2 journal target list, the data path behind the
