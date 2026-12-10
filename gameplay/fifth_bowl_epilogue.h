@@ -67,7 +67,8 @@ struct FifthBowlEpilogue {
   }
   return "POST-GAME UNLOCKED (4/4)\n"
          "- The Crownless Bowl: every bowl, ingredient, technique, and soy sauce unlocked.\n"
-         "- Open-World Sparring: hold Guard (L1) + Confirm at any liberated boss venue to rematch.\n"
+         "- Open-World Sparring: hold Guard (L1) + Confirm at any liberated boss venue to rematch; R3 arms a Chef's Special modifier for bonus rewards.\n"
+         "- The Golden Chicken rematch waits at the Market counter: order The Four-Ajitama Bowl again.\n"
          "- Daily 508-555-RAMN Specials & Counter Regulars rotate every in-game day.\n"
          "- Ready for a Second Helping? Order Kaedama (NG+) at the Kuru Kuru counter!\n"
          "Press Confirm or Dodge to step back into Worcester.";
