@@ -91,12 +91,6 @@ inline const DistrictRamenShop* openShopAt(AreaId area,float px,float pz,const B
 enum class ShopBuffKind : int;
 inline ShopBuffKind shopBuffFor(int shopIdx);
 inline const char* shopBuffLabel(ShopBuffKind k);
-inline std::string districtShopPrompt(const DistrictRamenShop& shop) {
- const int shopIdx=static_cast<int>(&shop-kDistrictRamenShops.data());
- std::string out=std::string("Press Confirm to eat at ")+shop.shopName+" ("+shop.signatureBowl+") - free, +"+std::to_string(shop.healAmount)+" HP party";
- if(shopIdx>=0 && shopIdx<kDistrictShopCount) out+=std::string(", ")+shopBuffLabel(shopBuffFor(shopIdx));
- return out+".";
-}
 // Interiors depth 3: a chef line must not claim a time or weather that
 // is not true. Dev's quiet night, Hannah's sunlight, Mei's park breeze,
 // and Lin's fresh-off-the-lake rowing each hold only in their condition;
@@ -153,5 +147,10 @@ inline std::string formatRamenPassport(unsigned tastedMask) {
  std::string out = "Worcester Ramen Passport: " + std::to_string(count) + "/" + std::to_string(kDistrictShopCount) + " shops sampled";
  if (count == kDistrictShopCount) out += " [MASTER TASTER OF THE 508!]";
  return out;
+}
+inline std::string districtShopPrompt(const DistrictRamenShop& shop) {
+ const int shopIdx=static_cast<int>(&shop-kDistrictRamenShops.data());
+ return std::string("Press Confirm to eat at ")+shop.shopName+" ("+shop.signatureBowl+", free: +"+
+  std::to_string(shop.healAmount)+" HP party, "+shopBuffLabel(shopBuffFor(shopIdx))+" for 5 min).";
 }
 } // namespace ramen
