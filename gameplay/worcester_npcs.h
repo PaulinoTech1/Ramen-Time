@@ -59,7 +59,12 @@ inline constexpr std::array<NpcDef,9> kNpcDefs{{
  {NpcId::Geno,"geno","Chef Geno","Tenka Manmen no Hasha · Ajitama Musō no Shinsen",AreaId::Market,-3.f,4.f,0,24,"Gruff, exacting. A master who teaches by telling you to get good.",
   {"\"So, the chicken beat you. Get good.\"","\"Beat the bosses, cook bowls, finish the quests, and level up. That is how Kuru Kuru got good.\"","\"Eat. Train. Kuru Kuru settled first place. Everyone else still has work to do for second. So do you. The chicken will still be here.\"","\"Tenka Manmen no Hasha. Ajitama Musō no Shinsen. That is the way.\""}},
 }};
-inline const NpcDef& npcDef(NpcId id) { return kNpcDefs[static_cast<std::size_t>(id)]; }
+inline const NpcDef& npcDef(NpcId id) {
+ // Corrupt id fails closed to an empty def (depth 6): the unchecked
+ // table read returned whatever followed the roster.
+ static constexpr NpcDef kEmpty{NpcId::Count,"","",nullptr,AreaId::Count,0.f,0.f,0,0,"",{"","","",""}};
+ return validNpcId(id) ? kNpcDefs[static_cast<std::size_t>(id)] : kEmpty;
+}
 // Recognition lines (named NPC depth, 2026-12-09): familiarity was
 // tracked and persisted but never changed a word anyone said, so the
 // fifth conversation read exactly like the first. On the talk that
@@ -94,8 +99,16 @@ inline std::string genoPausedLine() { return "Listen to "+genoTitledName()+". Co
 // hour is a pure derivation from the authored window, and the away line
 // names the return hour so an absent NPC's spot explains itself instead
 // of the talk prompt silently vanishing at the window edge.
-inline bool npcPresentAtHour(const NpcDef& def,int hour) { return hour>=def.startHour && hour<def.endHour; }
+inline bool npcPresentAtHour(const NpcDef& def,int hour) {
+ // One derivation with the roster step (depth 6): the raw comparison
+ // read a corrupt window/hour as present while step() disagreed.
+ return hourWindowPresent(def.startHour,def.endHour,hour);
+}
 inline std::string npcAwayLine(const NpcDef& def) {
+ // Null name crashed string construction and a corrupt window
+ // fabricated "Back at 99:00" (depth 6, scheduleAwayText parity).
+ if(def.name==nullptr || !*def.name) return "";
+ if(def.startHour<0 || def.endHour<=def.startHour || def.endHour>24) return "";
  const auto pad=[](int v) { return (v<10?"0":"")+std::to_string(v); };
  std::string name=def.name;
  if(def.title!=nullptr && *def.title) { name+=" ("; name+=def.title; name+=")"; }
@@ -177,6 +190,10 @@ struct NpcRoster {
  // Record a meaningful event. Relationship changes are bounded and explicit.
  void recordEvent(NpcId id,NpcEvent ev) {
   if(!validNpcId(id)) return;
+  // A corrupt/composite event word set unknown knownEvents bits and
+  // made the roster unloadable (depth 6); single authored bits only.
+  const auto evBits=static_cast<std::uint32_t>(ev);
+  if(evBits==0 || (evBits&~0x1ffu)!=0 || (evBits&(evBits-1))!=0) return;
   auto& st=npcs[static_cast<std::size_t>(id)];
   // Corrupt relationship values clamp before the event arithmetic
   // (depth 5): INT_MAX trust + 2 overflowed instead of saturating.
@@ -208,10 +225,14 @@ inline bool validNpcRoster(const NpcRoster& r) {
  }
  return true;
 }
-inline std::string saveNpcRoster(const NpcRoster& r) {
+inline std::string npcRosterPayload(const NpcRoster& r,int count) {
  std::ostringstream s; s.imbue(std::locale::classic());
- for(int i=0;i<kNpcCount;i++) { const auto& st=r.npcs[static_cast<std::size_t>(i)]; s<<st.rel.familiarity<<' '<<st.rel.trust<<' '<<st.rel.respect<<' '<<st.rel.resentment<<' '<<st.knownEvents<<' '<<st.lineIndex<<' '; }
- const auto payload=s.str(); return "RTNPC 2 "+std::to_string(mealHash(payload))+"\n"+payload;
+ for(int i=0;i<count;i++) { const auto& st=r.npcs[static_cast<std::size_t>(i)]; s<<st.rel.familiarity<<' '<<st.rel.trust<<' '<<st.rel.respect<<' '<<st.rel.resentment<<' '<<st.knownEvents<<' '<<st.lineIndex<<' '; }
+ return s.str();
+}
+inline std::string saveNpcRoster(const NpcRoster& r) {
+ const auto payload=npcRosterPayload(r,kNpcCount);
+ return "RTNPC 2 "+std::to_string(mealHash(payload))+"\n"+payload;
 }
 inline bool loadNpcRoster(const std::string& text,NpcRoster& destination) {
  if(text.size()>2048) return false;
@@ -226,6 +247,9 @@ inline bool loadNpcRoster(const std::string& text,NpcRoster& destination) {
  const int count=version==1?8:kNpcCount;
  for(int i=0;i<count;i++) { auto& st=r.npcs[static_cast<std::size_t>(i)]; if(!(s>>st.rel.familiarity>>st.rel.trust>>st.rel.respect>>st.rel.resentment>>st.knownEvents>>st.lineIndex)) return false; st.present=false; st.mood=0; }
  s>>std::ws; if(!s.eof() || !validNpcRoster(r)) return false;
+ // Non-canonical payloads with a matching hash refuse (depth 6,
+ // RTCLOCK parity); legacy v1 keeps its 8-record shape.
+ if(payload!=npcRosterPayload(r,count)) return false;
  destination=r; return true;
 }
 // Ambient pedestrians: lightweight walkers who make a district feel occupied
@@ -238,6 +262,12 @@ struct AmbientPedestrian {
  std::uint32_t seed{1};
  unsigned nextRand() { seed=seed*1664525u+1013904223u; return seed>>16; }
  void step() {
+  // Corrupt state repairs instead of wedging (depth 6): a NaN body
+  // stayed NaN forever (clamp passes NaN) and a huge pause pinned
+  // the walker for years of ticks.
+  pauseTicks=std::clamp(pauseTicks,0,100000);
+  if(!std::isfinite(x) || !std::isfinite(z)) { x=0.f; z=-2.4f; }
+  if(!std::isfinite(waypointX) || !std::isfinite(waypointZ)) { waypointX=x; waypointZ=z; }
   if(pauseTicks>0) { pauseTicks--; return; }
   const float dx=waypointX-x,dz=waypointZ-z,d=std::sqrt(dx*dx+dz*dz);
   if(d<0.1f) {
@@ -253,6 +283,6 @@ struct AmbientPedestrian {
  }
 };
 inline bool validPedestrian(const AmbientPedestrian& p) {
- return std::isfinite(p.x) && std::isfinite(p.z) && std::abs(p.x)<=7.f && std::abs(p.z)<=9.28f && std::isfinite(p.waypointX) && std::isfinite(p.waypointZ) && p.pauseTicks>=0;
+ return std::isfinite(p.x) && std::isfinite(p.z) && std::abs(p.x)<=7.f && std::abs(p.z)<=9.28f && std::isfinite(p.waypointX) && std::isfinite(p.waypointZ) && p.pauseTicks>=0 && p.pauseTicks<=100000;
 }
 }

@@ -294,6 +294,17 @@ inline PedestrianCrowd makePedestrianCrowd(AreaId area,int day) {
 // or any other keep-out zone is refused and a new waypoint is picked
 // instead, so the pedestrian never occupies a forbidden point.
 inline void stepPedestrian(AreaId area,AmbientPedestrian& p) {
+ // Corrupt state repairs (depth 6): a NaN body never satisfied
+ // pedestrianClear and stayed NaN forever; a huge pause pinned it.
+ p.pauseTicks=std::clamp(p.pauseTicks,0,100000);
+ if(!std::isfinite(p.x) || !std::isfinite(p.z)) {
+  p.x=0.f; p.z=-2.4f;
+  if(!detail::pickPedestrianSpawn(area,p)) { p.x=-2.5f; p.z=-2.5f; }
+  p.waypointX=p.x; p.waypointZ=p.z;
+  detail::pickPedestrianWaypoint(area,p);
+  return;
+ }
+ if(!std::isfinite(p.waypointX) || !std::isfinite(p.waypointZ)) { p.waypointX=p.x; p.waypointZ=p.z; }
  if(p.pauseTicks>0) { p.pauseTicks--; return; }
  // District routine pacing (identity pass B): commuter districts
  // hurry and rarely pause, park districts stroll and linger. Pure
@@ -334,37 +345,50 @@ inline void stepPedestrianCrowd(PedestrianCrowd& c) {
 // default 0 reproduces the previous geometry exactly, so existing
 // callers and tests are unaffected.
 inline Model buildPedestrianModel(const AmbientPedestrian& p,const PedestrianLook& look,int ticks,float rotY=0.f) {
+ // Corrupt inputs sanitize (depth 6): NaN height/rotation/position
+ // poisoned every vertex. Authored looks pass unchanged.
+ AmbientPedestrian cleanP=p;
+ if(!std::isfinite(cleanP.x)) cleanP.x=0.f;
+ if(!std::isfinite(cleanP.z)) cleanP.z=-2.4f;
+ PedestrianLook cleanLook=look;
+ auto channel=[](float v) { return std::isfinite(v) ? std::clamp(v,0.f,1.f) : 0.f; };
+ cleanLook.r=channel(cleanLook.r); cleanLook.g=channel(cleanLook.g); cleanLook.b=channel(cleanLook.b);
+ cleanLook.height=std::isfinite(cleanLook.height) ? std::clamp(cleanLook.height,0.5f,1.5f) : 1.f;
+ cleanLook.width=std::isfinite(cleanLook.width) ? std::clamp(cleanLook.width,0.1f,0.5f) : 0.27f;
+ if(!std::isfinite(rotY)) rotY=0.f;
+ const AmbientPedestrian& pRef=cleanP;
+ const PedestrianLook& lookRef=cleanLook;
  Model m;
- const float s=look.height;
- const float bob=(p.pauseTicks==0)?0.03f*std::sin(static_cast<float>(ticks)*0.3f):0.f;
- const float w=look.width;
+ const float s=lookRef.height;
+ const float bob=(pRef.pauseTicks==0)?0.03f*std::sin(static_cast<float>(ticks)*0.3f):0.f;
+ const float w=lookRef.width;
  const float c=std::cos(rotY),sn=std::sin(rotY);
- m.parts.push_back(ModelPart{transformMesh(boxMesh(w,0.5f*s,0.25f),p.x,0.65f*s+bob,p.z,rotY),look.r,look.g,look.b});
- m.parts.push_back(ModelPart{transformMesh(sphereMesh(0.23f,6,8),p.x,1.3f*s+bob,p.z,rotY),0.85f,0.72f,0.56f});
- m.parts.push_back(ModelPart{transformMesh(boxMesh(0.1f,0.18f,0.18f),p.x-0.16f*c,0.18f,p.z+0.16f*sn,rotY),0.1f,0.13f,0.18f});
- m.parts.push_back(ModelPart{transformMesh(boxMesh(0.1f,0.18f,0.18f),p.x+0.16f*c,0.18f,p.z-0.16f*sn,rotY),0.1f,0.13f,0.18f});
- switch(look.accessory) {
+ m.parts.push_back(ModelPart{transformMesh(boxMesh(w,0.5f*s,0.25f),pRef.x,0.65f*s+bob,pRef.z,rotY),lookRef.r,lookRef.g,lookRef.b});
+ m.parts.push_back(ModelPart{transformMesh(sphereMesh(0.23f,6,8),pRef.x,1.3f*s+bob,pRef.z,rotY),0.85f,0.72f,0.56f});
+ m.parts.push_back(ModelPart{transformMesh(boxMesh(0.1f,0.18f,0.18f),pRef.x-0.16f*c,0.18f,pRef.z+0.16f*sn,rotY),0.1f,0.13f,0.18f});
+ m.parts.push_back(ModelPart{transformMesh(boxMesh(0.1f,0.18f,0.18f),pRef.x+0.16f*c,0.18f,pRef.z-0.16f*sn,rotY),0.1f,0.13f,0.18f});
+ switch(lookRef.accessory) {
   case 1: // cap
-   m.parts.push_back(ModelPart{transformMesh(boxMesh(0.12f,0.03f,0.12f),p.x,1.52f*s+bob,p.z,rotY),0.15f,0.15f,0.18f});
+   m.parts.push_back(ModelPart{transformMesh(boxMesh(0.12f,0.03f,0.12f),pRef.x,1.52f*s+bob,pRef.z,rotY),0.15f,0.15f,0.18f});
    break;
   case 2: // wide-brim hat
-   m.parts.push_back(ModelPart{transformMesh(boxMesh(0.21f,0.02f,0.21f),p.x,1.5f*s+bob,p.z,rotY),0.3f,0.22f,0.12f});
-   m.parts.push_back(ModelPart{transformMesh(boxMesh(0.12f,0.08f,0.12f),p.x,1.58f*s+bob,p.z,rotY),0.3f,0.22f,0.12f});
+   m.parts.push_back(ModelPart{transformMesh(boxMesh(0.21f,0.02f,0.21f),pRef.x,1.5f*s+bob,pRef.z,rotY),0.3f,0.22f,0.12f});
+   m.parts.push_back(ModelPart{transformMesh(boxMesh(0.12f,0.08f,0.12f),pRef.x,1.58f*s+bob,pRef.z,rotY),0.3f,0.22f,0.12f});
    break;
   case 3: // scarf
-   m.parts.push_back(ModelPart{transformMesh(boxMesh(0.15f,0.04f,0.14f),p.x,1.05f*s+bob,p.z,rotY),0.9f,0.85f,0.6f});
+   m.parts.push_back(ModelPart{transformMesh(boxMesh(0.15f,0.04f,0.14f),pRef.x,1.05f*s+bob,pRef.z,rotY),0.9f,0.85f,0.6f});
    break;
   case 4: // hood
-   m.parts.push_back(ModelPart{transformMesh(sphereMesh(0.26f,6,8),p.x,1.3f*s+bob,p.z,rotY),look.r*0.7f,look.g*0.7f,look.b*0.7f});
+   m.parts.push_back(ModelPart{transformMesh(sphereMesh(0.26f,6,8),pRef.x,1.3f*s+bob,pRef.z,rotY),lookRef.r*0.7f,lookRef.g*0.7f,lookRef.b*0.7f});
    break;
   case 5: // apron
-   m.parts.push_back(ModelPart{transformMesh(boxMesh(0.1f,0.17f,0.025f),p.x+0.14f*sn,0.6f*s+bob,p.z+0.14f*c,rotY),0.9f,0.86f,0.78f});
+   m.parts.push_back(ModelPart{transformMesh(boxMesh(0.1f,0.17f,0.025f),pRef.x+0.14f*sn,0.6f*s+bob,pRef.z+0.14f*c,rotY),0.9f,0.86f,0.78f});
    break;
   case 6: // satchel
-   m.parts.push_back(ModelPart{transformMesh(boxMesh(0.09f,0.11f,0.04f),p.x+0.2f*c,0.7f*s+bob,p.z-0.2f*sn,rotY),0.4f,0.28f,0.16f});
+   m.parts.push_back(ModelPart{transformMesh(boxMesh(0.09f,0.11f,0.04f),pRef.x+0.2f*c,0.7f*s+bob,pRef.z-0.2f*sn,rotY),0.4f,0.28f,0.16f});
    break;
   case 7: // tall hat
-   m.parts.push_back(ModelPart{transformMesh(cylinderMesh(0.12f,0.25f,8),p.x,1.58f*s+bob,p.z,rotY),0.12f,0.12f,0.12f});
+   m.parts.push_back(ModelPart{transformMesh(cylinderMesh(0.12f,0.25f,8),pRef.x,1.58f*s+bob,pRef.z,rotY),0.12f,0.12f,0.12f});
    break;
   default: break; // 0: no accessory, the plain figure
  }

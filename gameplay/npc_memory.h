@@ -1,4 +1,5 @@
 #pragma once
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <sstream>
@@ -151,6 +152,9 @@ struct NpcMemoryRecord {
 struct NpcMemoryStore { std::array<NpcMemoryRecord,kMemorySubjectCount> records{}; };
 inline bool validNpcMemoryRecord(const NpcMemoryRecord& r) {
  if((r.facts&~kAllNpcFacts)!=0 || (r.rumored&~r.facts)!=0) return false;
+ // Derived facts are never stored (depth 6): recordFact rejects
+ // them, but a crafted load stored them as known fact.
+ if((r.facts&kDerivedNpcFacts)!=0) return false;
  if(r.introducedMask>4095 || r.helpedMask>4095) return false;
  if((r.acknowledged&~r.facts)!=0) return false;
  if(r.ackDay<0 || r.ackDay>100000 || r.lastVariant<0 || r.lastVariant>2) return false;
@@ -169,7 +173,9 @@ inline bool recordFact(NpcMemoryStore& store,MemorySubject subject,NpcFact fact,
  if(subject>=MemorySubject::Count || !factIsSingleKnownBit(fact)) return false;
  const auto v=static_cast<std::uint32_t>(fact);
  if((v&kDerivedNpcFacts)!=0) return false;
- if(player<-1 || player>11 || day<0) return false;
+ if(player<-1 || player>11 || day<0 || day>100000) return false;
+ // A corrupt source shifted 1u by 99 (depth 6, UBSan on base).
+ if(source<NpcKnowledgeSource::Direct || source>NpcKnowledgeSource::Quest) return false;
  if(source!=NpcKnowledgeSource::Rumor && (factSourceMask(fact)&sourceBit(source))==0) return false;
  auto& rec=store.records[static_cast<std::size_t>(subject)];
  const bool alreadyKnown=(rec.facts&v)!=0;
@@ -223,6 +229,7 @@ inline bool noteMemoryVariant(NpcMemoryStore& store,MemorySubject subject,int va
 // referenced again much later, but never dominates every conversation.
 inline void advanceMemoryDay(NpcMemoryStore& store,int day) {
  if(day<0) return;
+ day=std::min(day,100000); // corrupt day made the store unloadable (depth 6)
  for(auto& rec:store.records) if(day>rec.ackDay) { rec.acknowledged=0; rec.ackDay=day; }
 }
 // Tier 3 derivation: Mira and Eli's household and adoption are read from
@@ -352,6 +359,7 @@ inline bool loadNpcMemory(const std::string& text,NpcMemoryStore& destination) {
   rec.introducedMask=static_cast<std::uint16_t>(introduced); rec.helpedMask=static_cast<std::uint16_t>(helped);
  }
  s>>std::ws; if(!s.eof() || !validNpcMemoryStore(store)) return false;
+ if(text!=saveNpcMemory(store)) return false; // canonical only (depth 6)
  destination=store; return true;
 }
 }
