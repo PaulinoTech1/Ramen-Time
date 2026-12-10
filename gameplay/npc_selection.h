@@ -16,7 +16,9 @@
 // fires for the press, and stays untouched, so it is behaviorally
 // identical with or without selection.
 #pragma once
-#include <vector>
+#include <array>
+#include <cstddef>
+#include <initializer_list>
 
 namespace ramen {
 enum class TalkCandidateKind { Chat, Southbridge, BrothWalker, Roster, Walkup, Count };
@@ -31,6 +33,30 @@ struct TalkCandidate {
   TalkCandidateKind kind{TalkCandidateKind::Count};
   int id{-1};
   float dist2{};
+};
+
+// The candidate list for one player: fixed capacity, stack resident,
+// zero heap (perf depth 4: the vector form built up to 7 allocations
+// per player per guide derivation). Capacity covers every branch at
+// once by construction: 1 chat + 4 Southbridge locals + 1 Broth
+// Walker + 9 roster + 38 walk-up speakers = 53; 64 leaves headroom
+// and push drops past capacity rather than overflowing.
+struct TalkCandidateList {
+  static constexpr std::size_t kCapacity = 64;
+  std::array<TalkCandidate, kCapacity> items{};
+  std::size_t count{};
+  TalkCandidateList() = default;
+  TalkCandidateList(std::initializer_list<TalkCandidate> init) {
+    for (const auto& c : init) push_back(c);
+  }
+  bool empty() const { return count == 0; }
+  std::size_t size() const { return count; }
+  const TalkCandidate& operator[](std::size_t k) const { return items[k]; }
+  const TalkCandidate* begin() const { return items.data(); }
+  const TalkCandidate* end() const { return items.data() + count; }
+  void push_back(const TalkCandidate& c) {
+    if (count < kCapacity) items[count++] = c;
+  }
 };
 
 // A player's stored pick: an identity (kind + id), never a list
@@ -49,7 +75,7 @@ struct NpcSelection {
 // Pure, shared by the routing loop and the guide prompt, so the press
 // and the prompt agree by construction.
 inline int resolveTalkSelectionIndex(const NpcSelection& sel,
-                                     const std::vector<TalkCandidate>& cands) {
+                                     const TalkCandidateList& cands) {
   if (cands.empty()) return -1;
   if (sel.has) {
     for (std::size_t k = 0; k < cands.size(); k++) {
