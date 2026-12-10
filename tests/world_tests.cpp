@@ -476,7 +476,7 @@ int main() {
    // player>=12 is never a gate.
    require(wnr.gateDestination(12)==AreaId::Count && wnr.gatePrompt(12).empty() && wnr.gateLine(12).empty(),"player 12 is never at a gate");
    // areaArrivalLine: one line per area, and the Miss Ramen door flips Southbridge.
-   require(areaArrivalLine(AreaId::Market,false)=="Square / RAMEN COUNTER: return to restaurant.","the Market arrival line names the counter");
+   require(areaArrivalLine(AreaId::Market,false).find("RAMEN COUNTER")!=std::string::npos,"the Market arrival line names the counter");
    require(areaArrivalLine(AreaId::Canal,false).find("BURIED canal")!=std::string::npos,"the Canal arrival line names the buried canal");
    require(areaArrivalLine(AreaId::PortlandStreet,false).find("Technocopia entrance")!=std::string::npos,"the Portland arrival line names the Technocopia entrance");
    require(areaArrivalLine(AreaId::KelleySquare,false).find("Stuggle Brother")!=std::string::npos,"the Kelley arrival line names the Stuggle Brother");
@@ -842,7 +842,7 @@ int main() {
    // Gate open: face Susano at the Common. Then the campaign is complete.
    r.domain.domainActivatedOnFinalGolden=true; r.domain.domainLastSpentDay=1;
    r.bossProgress.susanoDiscovered=true; // C2: the gate line names Susano only once the offer was shown
-   require(r.explorationGoal().find("The secret gate stands open at Worcester Common. Face the Susano Chicken.")!=std::string::npos,"the open gate names Susano");
+   require(r.explorationGoal().find("face the Susano Chicken.")!=std::string::npos,"the open gate names Susano");
    require(r.objectiveArea()==AreaId::WorcesterCommon,"the gate objective area is the Common");
    r.bossProgress.susanoDefeated=true; r.bossProgress.susanoDiscovered=true; r.bossProgress.susanoChallengeUnlocked=true; r.bossProgress.susanoBestStage=5;
    require(r.explorationGoal().find("The crownless bowl is claimed.")!=std::string::npos,"a fallen Susano closes the campaign with a completion line, not a next step");

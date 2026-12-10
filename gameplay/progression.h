@@ -84,7 +84,9 @@ inline std::string progressText(const CampaignProgress& p,const Restaurant& meal
  std::string text=p.shopOpen?"SOY SAUCE CASE | Left stick: choose | Confirm: buy/equip | Circle: close\n":"";
  if(p.shopOpen) for(unsigned i=0;i<12;i++) if(presence&(1u<<i)) {
   const auto& item=kSoy[static_cast<std::size_t>(p.cursor[i])]; text+=playerLabel(i)+" | Tickets "+std::to_string(meal.diners[i].tickets)+" | "+item.name+" | "+item.effect;
-  text+=(p.owned[i]&(1u<<p.cursor[i]))?" | Owned":item.quest[0]!=0?std::string(" | Earned by completing ")+item.quest:" | Cost "+std::to_string(item.price);
+  if(p.owned[i]&(1u<<p.cursor[i])) text+=static_cast<int>(p.equipped[i])==p.cursor[i]?" | Owned, equipped now":" | Owned (equip free)";
+  else if(item.quest[0]!=0) text+=std::string(" | Earned by completing ")+item.quest;
+  else { text+=" | Cost "+std::to_string(item.price); if(meal.diners[i].tickets<item.price) text+=" (need "+std::to_string(item.price-meal.diners[i].tickets)+" more)"; }
   text+=" | Equipped: "+std::string(kSoy[static_cast<std::size_t>(p.equipped[i])].name);
   if(p.notice[i]==1) text+=" | Not enough tickets"; if(p.notice[i]==2) text+=" | Equipped"; if(p.notice[i]==3) text+=" | Earned by completing a quest, not bought"; if(p.notice[i]==4) text+=" | Bought for "+std::to_string(p.lastPaid[i])+" tickets ("+std::to_string(meal.diners[i].tickets)+" left), equipped"; text+='\n';
  }

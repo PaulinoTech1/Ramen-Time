@@ -93,7 +93,7 @@ inline constexpr std::array<Wave3PlaqueDef, kWave3LandmarkCount> kWave3Plaques{{
   "Even Freud could not explain why everyone in Woostah orders four ajitama."},
  {4, "major_taylor", AreaId::KelleySquare, 4.5f, 4.8f, "Major Taylor Monument (Dedicated 2008)",
   "Dedicated May 21, 2008 outside the Worcester Public Library at Salem Square, the bronze monument honors 1899 world sprint cycling champion Marshall \"Major\" Taylor, Worcester's first monument to an individual African American.",
-  "No cars anywhere in Woostah — Major Taylor would approve of the two-wheel speed."},
+  "No cars anywhere in Woostah, Major Taylor would approve of the two-wheel speed."},
  {5, "coes_monkey_wrench", AreaId::Canal, -4.5f, 5.2f, "Loring Coes Screw-Wrench (1841)",
   "Worcester inventor Loring Coes patented the one-handed screw-adjustable monkey wrench on April 16, 1841, powering generations of Worcester machine shops.",
   "Handy for tightening pressure kettles along Harding Street."},
@@ -117,7 +117,7 @@ inline const char* districtZipCode(AreaId area) {
  }
 }
 
-inline constexpr const char* kParisOfTheEightiesSign = "WOOSTAH: PARIS OF THE EIGHTIES (AND THE BROTH OF TODAY) — HEART OF THE COMMONWEALTH";
+inline constexpr const char* kParisOfTheEightiesSign = "WOOSTAH: PARIS OF THE EIGHTIES (AND THE BROTH OF TODAY), HEART OF THE COMMONWEALTH";
 inline constexpr const char* kSpaceSaverChairLine = "A folding lawn chair guards an empty shoveled scooter spot. Nobody drives cars in Woostah, and nobody dares move the chair.";
 
 struct Wave3LoreState {
@@ -147,7 +147,7 @@ struct Wave3LoreState {
   totalExamined = std::min(100000, totalExamined + 1);
   std::string out = std::string(p.title) + (reread ? " (in Field Guide): " : " [NEW 508 LORE]: ");
   out += p.body;
-  out += " — ";
+  out += ", ";
   out += p.quip;
   if (!party.solo()) out += " (" + namesOf(party) + " nod in appreciation.)";
   return out;

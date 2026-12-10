@@ -158,9 +158,8 @@ inline std::string questMarkerText(const QuestRecord& rec,const QuestStageView& 
  const std::string objective=questObjectiveText(rec,view,resolved);
  if(objective.empty()) return "";
  std::string line=std::string(resolved.marker)+" "+rec.title+": "+objective;
- // Quest depth 3: a branch-pending marker says the choice is
- // waiting, matching the guidance objective; beat markers unchanged.
- if(view.branchPending) line+=" A choice is waiting.";
+ // Quest depth 4: questObjectiveText already appends the waiting
+ // choice clause; appending it here said it twice on every marker.
  return line;
 }
 // All quest markers for the map, in registry order. Each active

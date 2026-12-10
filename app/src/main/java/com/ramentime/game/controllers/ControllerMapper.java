@@ -52,13 +52,16 @@ public final class ControllerMapper {
   return -1;
  }
  private static float finite(Float v) { return v==null || !Float.isFinite(v)?0:v; }
+ private static float boundedDeadZone(float v) { return Float.isFinite(v)?Math.max(0,Math.min(.9f,v)):0; }
  private static float stick(Map<Integer,Float> raw,Map<Integer,AxisRange> ranges,int axis,MappingProfile profile,int cal,float globalDeadZone) {
   AxisRange r=ranges.get(axis);
   if(r==null) return 0;
   float extent=Math.max(Math.abs(r.min),Math.abs(r.max));
-  if(extent<=0) return 0;
-  float value=(finite(raw.get(axis))-profile.neutral[cal])/extent;
-  float dz=Math.max(globalDeadZone,Math.max(profile.deadZone,extent>0?r.flat/extent:0));
+  if(!Float.isFinite(extent) || extent<=0) return 0;
+  float neutral=Float.isFinite(profile.neutral[cal])?Math.max(-1,Math.min(1,profile.neutral[cal])):0;
+  float value=(finite(raw.get(axis))-neutral)/extent;
+  float flat=Float.isFinite(r.flat)?Math.max(0,r.flat/extent):0;
+  float dz=Math.max(boundedDeadZone(globalDeadZone),Math.max(boundedDeadZone(profile.deadZone),Math.min(.9f,flat)));
   if(Math.abs(value)<=dz) return 0;
   value=Math.copySign((Math.abs(value)-dz)/Math.max(.001f,1-dz),value);
   if(profile.invert[cal]) value=-value;
@@ -72,9 +75,9 @@ public final class ControllerMapper {
   AxisRange r=ranges.get(axis);
   if(r==null) return 0;
   float range=r.max-r.min;
-  if(range<=0) return 0;
+  if(!Float.isFinite(range) || range<=0 || !Float.isFinite(r.min)) return 0;
   float value=Math.max(0,Math.min(1,(finite(raw.get(axis))-r.min)/range));
-  float dz=profile.triggerDeadZone;
+  float dz=Float.isFinite(profile.triggerDeadZone)?Math.max(0,Math.min(.5f,profile.triggerDeadZone)):0;
   if(dz<=0) return value;
   if(value<=dz) return 0;
   return Math.max(0,Math.min(1,(value-dz)/Math.max(.001f,1-dz)));
