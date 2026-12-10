@@ -521,9 +521,7 @@ struct Session {
    customer.lastRegularDay=clock.day;
    customer.regularsServed=std::min(100000,customer.regularsServed+1);
    awardXp(presence,res.xpAwarded,false);
-   for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) {
-    meal.diners[i].tickets=std::min(kMaxTickets,meal.diners[i].tickets+res.ticketsAwarded);
-   }
+   res.ticketsAwarded=awardPartyTickets(meal,presence,res.ticketsAwarded);
    progress.changed();
   }
   return res;
@@ -532,11 +530,9 @@ struct Session {
   const auto spec=computeDailySpecial(clock.day,bossProgress);
   if(spec.bountyBoss==BossId::Count || spec.bountyBoss!=wonId || kaedama.lastBountyClaimedDay==clock.day) return false;
   kaedama.lastBountyClaimedDay=clock.day;
-  pendingBountyNote="508 SPARRING BOUNTY CLEARED: +3 Noodle Tickets and bonus XP each.";
   awardXp(presence,bossVictoryXp(wonId,kaedama.tier,false),false);
-  for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) {
-   meal.diners[i].tickets=std::min(kMaxTickets,meal.diners[i].tickets+3);
-  }
+  const int bountyGranted=awardPartyTickets(meal,presence,3);
+  pendingBountyNote="508 SPARRING BOUNTY CLEARED: "+ticketGrantPhrase(bountyGranted)+" and bonus XP each.";
   progress.changed();
   return true;
  }
@@ -3448,8 +3444,9 @@ struct Session {
     const auto wonId=regional->id();
     const bool wasDefeated=wonId!=BossId::Count && bossProgress.bosses[static_cast<std::size_t>(wonId)].defeated;
     recordRegionalVictory(wonId,presence);
+    int victoryTicketsGranted=-1;
     if(completeGameMode) {
-     awardPartyTickets(meal,presence,wasDefeated?(bossModifier!=BossModifier::Standard?4:2):6);
+     victoryTicketsGranted=awardPartyTickets(meal,presence,wasDefeated?(bossModifier!=BossModifier::Standard?4:2):6);
      if(wasDefeated && bossModifier!=BossModifier::Standard && progressionV2Enabled) {
       awardXp(presence,bossVictoryXp(wonId,kaedama.tier,false)/4,true);
      }
@@ -3459,7 +3456,7 @@ struct Session {
     const std::string outro=bossOutroFor(wonId,partyView(presence));
     std::string full=!outro.empty()?(outro+"\n"+banner):banner;
     if(completeGameMode) {
-     full+="\n"+formatBossVictorySummary(wonId,!wasDefeated,bossProgress,bossModifier);
+     full+="\n"+formatBossVictorySummary(wonId,!wasDefeated,bossProgress,bossModifier,victoryTicketsGranted);
     }
     if(!lastVictoryXpText.empty()) full+="\n"+lastVictoryXpText;
     if(!pendingBountyNote.empty()) { full+="\n"+pendingBountyNote; pendingBountyNote.clear(); }
@@ -5523,12 +5520,16 @@ struct Session {
   const bool firstSatisfied=verdict.satisfied && customer.orderState!=3;
   if(verdict.satisfied) customer.orderState=3;
   if(firstSatisfied) awardXp(presence,kCustomerFirstServiceXp,false);
-  if(verdict.satisfied && completeGameMode) {
-   awardPartyTickets(meal,presence,3);
-   for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) meal.diners[i].fullness=std::min(kMaxFullness,meal.diners[i].fullness+15);
+  // Economy depth 4: only the first satisfied service pays tickets and
+  // fullness, like the XP. Repeat bowls still earn her verdict, but
+  // cooking the same bowl forever is not a ticket farm.
+  int mabelGranted=0; int mabelFullness=15;
+  if(firstSatisfied && completeGameMode) {
+   mabelGranted=awardPartyTickets(meal,presence,3);
+   for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) { const int before=meal.diners[i].fullness; meal.diners[i].fullness=std::min(kMaxFullness,meal.diners[i].fullness+15); mabelFullness=std::min(mabelFullness,meal.diners[i].fullness-before); }
   }
   customer.verdict=verdict.line;
-  if(verdict.satisfied && completeGameMode) customer.verdict+=" (+3 Noodle Tickets, +15 fullness for the party.)";
+  if(firstSatisfied && completeGameMode) customer.verdict+=" ("+ticketGrantPhrase(mabelGranted)+", +"+std::to_string(mabelFullness)+" fullness for the party.)";
   customer.showVerdict=true; customer.openTalk();
  }
  // The maximum player level (for the Stuggle Brother's high-level line and
@@ -5840,8 +5841,8 @@ struct Session {
    if(targetChallenge.finished) {
     targetChallengeCrownPlayer=targetChallenge.winnerPlayer();
     if(completeGameMode && targetChallengeCrownPlayer>=0) {
-     awardPartyTickets(meal,presence,2);
-     ambientText+=" (+2 Noodle Tickets & Golden Crown!)";
+     const int tossGranted=awardPartyTickets(meal,presence,2);
+     ambientText+=" ("+ticketGrantPhrase(tossGranted)+" & Golden Crown!)";
      ambientTextTicks=240;
     }
    }
@@ -6819,7 +6820,7 @@ struct Session {
       const int healBefore=arena.players[i].health;
       for(unsigned p=0;p<12;p++) {
        if((presence&(1u<<p))==0) continue;
-       arena.players[p].health=std::min(100,arena.players[p].health+shop->healAmount);
+       arena.players[p].health=std::max(arena.players[p].health,std::min(arena.build[p].maxHealth,arena.players[p].health+shop->healAmount));
       }
       const int healActual=arena.players[i].health-healBefore;
       std::string unlockNote;
@@ -7249,7 +7250,7 @@ struct Session {
     }
    }
   }
-  if(arena.poltriumphDefeated && !meal.fightRewarded) { meal.reward(presence); if(!ambientText.empty()) ambientText+="\n+"+std::to_string(kWinTickets)+" Noodle Tickets each."; }
+  if(arena.poltriumphDefeated && !meal.fightRewarded) { const int granted=meal.reward(presence); if(!ambientText.empty()) ambientText+="\n"+(granted>0?"+"+std::to_string(granted)+" Noodle Tickets each.":std::string("Ticket pouch full, no tickets added.")); }
  }
 };
 }
