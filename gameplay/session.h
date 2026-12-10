@@ -1052,6 +1052,9 @@ struct Session {
   return 0;
  }
  std::string scooterObjectiveLine(unsigned presence) const {
+  // Guidance depth 4: suite mode names its own next step in the
+  // guide goal; a campaign scooter pointer under it contradicts it.
+  if(suite.active) return "";
   int rider=-1;
   for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0 && world.scooters[i].riding) { rider=static_cast<int>(i); break; }
   if(rider<0) return "";
@@ -1571,6 +1574,9 @@ struct Session {
  // destination never affects the guidance line.
  AreaId mapDestinationEffective() const {
   if(map.destination!=AreaId::Count) return map.destination;
+  // Guidance depth 4: no campaign default destination in suite mode;
+  // the suite step is the objective there. Manual pick above wins.
+  if(suite.active) return AreaId::Count;
   const auto o=objectiveState();
   if(o.phase==ObjectivePhase::Recovery) return o.area;
   const int pick=validatedActiveQuest();
@@ -1581,6 +1587,7 @@ struct Session {
  // Early-game ground arrow. One derivation for visibility and the
  // waypoint: host tests and the renderer share this. No save record.
  bool wayfindingArrowVisible() const {
+  if(suite.active) return false; // guidance depth 4: no campaign arrow under the suite step
   if(!world.exploring) return false;
   if(map.open) return false;
   if(regional.has_value()) return false;
