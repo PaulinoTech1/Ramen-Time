@@ -46,9 +46,9 @@ struct FifthBowlEpilogue {
 
  std::string cardText(int index, const PartyView& party, const WorcesterLedger& ledger, const KaedamaState& kaedama, int regularsServed) const {
   if (index == 0) {
-   return "THE FIFTH BOWL — EPILOGUE (1/4)\n" +
+   return "THE FIFTH BOWL: EPILOGUE (1/4)\n" +
           namesOf(party) + (party.solo() ? " stood alone and defeated " : " stood together and defeated ") +
-          "the Susano Chicken — the chicken that was not supposed to lose.\n"
+          "the Susano Chicken: the chicken that was not supposed to lose.\n"
           "Press Confirm: next | Dodge: return to Worcester";
   }
   if (index == 1) {
@@ -61,7 +61,7 @@ struct FifthBowlEpilogue {
   }
   if (index == 2) {
    return "FOR KURU KURU RAMEN & THE 508 (3/4)\n"
-          "From 160 Green Street to Elm Park's red bridges, from Kelley Square's peanut to Shrewsbury Street's mismatched 1916 griffins — "
+          "From 160 Green Street to Elm Park's red bridges, from Kelley Square's peanut to Shrewsbury Street's mismatched 1916 griffins: "
           "dedicated to the workers and owner of Kuru Kuru Ramen.\n"
           "Press Confirm: next | Dodge: return to Worcester";
   }

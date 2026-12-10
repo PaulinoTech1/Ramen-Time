@@ -842,7 +842,7 @@ int main() {
    // Gate open: face Susano at the Common. Then the campaign is complete.
    r.domain.domainActivatedOnFinalGolden=true; r.domain.domainLastSpentDay=1;
    r.bossProgress.susanoDiscovered=true; // C2: the gate line names Susano only once the offer was shown
-   require(r.explorationGoal().find("The secret gate stands open at Worcester Common. Face the Susano Chicken.")!=std::string::npos,"the open gate names Susano");
+   require(r.explorationGoal().find("face the Susano Chicken.")!=std::string::npos,"the open gate names Susano");
    require(r.objectiveArea()==AreaId::WorcesterCommon,"the gate objective area is the Common");
    r.bossProgress.susanoDefeated=true; r.bossProgress.susanoDiscovered=true; r.bossProgress.susanoChallengeUnlocked=true; r.bossProgress.susanoBestStage=5;
    require(r.explorationGoal().find("The crownless bowl is claimed.")!=std::string::npos,"a fallen Susano closes the campaign with a completion line, not a next step");

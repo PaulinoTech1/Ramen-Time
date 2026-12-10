@@ -27,7 +27,7 @@ inline constexpr int kWorldAreas=12,kChunksPerArea=4,kWorldChunks=48,kDetailSlot
 // gates: the lobby is entered from Portland Street and the research floor
 // is reached by the elevator from the lobby. Norwich Street (Broth
 // Walkers): downtown, west of the Common; Dead City filmed here in May
-// 2024 (8 Norwich St, Norwich and Foster), so it is the first Broth
+// 2024 (8 Norwich Street, Norwich and Foster), so it is the first Broth
 // Walker district. Compressed geography: the real Norwich Street sits
 // near Main Street, here it anchors the west end of the chain.
 // Quinsigamond Lake (Fourteen Seals M2): the east end of the chain, past
@@ -60,12 +60,18 @@ inline constexpr float kWalkBoundX=7.f;
 inline constexpr float kWalkBoundZ=9.28f;
 // Half-width of a street-gate arch. drawGateArch draws posts at +/-1.35
 // with half-extent 0.14 (outer edge 1.49) and a lintel of half-extent
-// 1.5. 1.65 covers that frame plus a short step past it, and stays
-// clear of the boss spots that sit at |z|=2 one unit inside an
-// east/west gate. An east gate at x=6 only keeps |z|<=1.05 inside the
-// disc at x=7, so a straight push into the frame used to stay on
-// NEAR GATE with Confirm doing nothing.
-inline constexpr float kGateMouthHalf=1.65f;
+// 1.5. 1.80 is that frame plus the player radius (0.32): a walker
+// pushing straight into a post slides around its collider disc
+// (post radius 0.08 + player radius) and ends at lateral 1.75 with
+// its body still touching the frame, so a narrower cap left that
+// push outside the trigger at the walk bound (Elm Park east,
+// open_world_gate_boss, 2026-12-09). It stays clear of the boss
+// spots that sit at |z|=2 one unit inside an east/west gate: the
+// cap only runs from the gate centre outward. An east gate at x=6
+// only keeps |z|<=1.05 inside the disc at x=7, so a straight push
+// into the frame used to stay on NEAR GATE with Confirm doing
+// nothing.
+inline constexpr float kGateMouthHalf=1.80f;
 inline constexpr std::array<AreaDefinition,12> kAreas{{
  {AreaId::Market,"Worcester Public Ramen Market",AreaId::PortlandStreet,AreaId::Canal,-6.f,6.f,AreaId::QuinsigamondLake,AreaId::Count,"Shrewsbury Street",nullptr,8.78f,0.f},
  {AreaId::Canal,"Canal Ramen District - Green / Harding link",AreaId::Market,AreaId::KelleySquare,-6.f,6.f,AreaId::NorwichStreet,AreaId::Count,"Foster Street",nullptr,8.78f,0.f},
@@ -101,6 +107,7 @@ inline std::pair<float,float> areaNeighborOffset(AreaId from,AreaId to) {
  if(to==def.north) return {0.f,-21.56f};
  return {0.f,0.f};
 }
+#include "area_edges.h" // edge representation + deep-water rects (inside namespace ramen)
 inline constexpr std::array<const char*,8> kWorldShops{{
  "Worcester Public Ramen Market","Kuru Kuru Ramen","BirchTree Ramen Broth Company","George's Coney Ramen",
  "Bay State Ramen and Soup Room","Armsby Ramen Abbey","Polar Ramen Park","Union Ramen Station"
@@ -285,6 +292,14 @@ inline constexpr float kTechnocopiaLobbyExitX=-5.f,kTechnocopiaLobbyExitZ=0.f;
 inline constexpr float kTechnocopiaElevatorX=5.f,kTechnocopiaElevatorZ=0.f;
 inline constexpr float kTechnocopiaLobbyElevatorX=kTechnocopiaElevatorX,kTechnocopiaLobbyElevatorZ=kTechnocopiaElevatorZ;
 inline constexpr float kTechnocopiaFloor6ElevatorX=kTechnocopiaElevatorX,kTechnocopiaFloor6ElevatorZ=kTechnocopiaElevatorZ;
+// The lobby bulletin board (interiors depth 2026-12-09): wall mounted
+// on the south wall at (0,3.7), the drawn placement in
+// scenes/technocopia_scene.h (kTechnocopiaBulletinPlacement, pinned
+// equal in tests/interiors_depth_tests.cpp). Confirm within radius 2
+// reads the authored signage rotation. Clearances: Hana and Victor
+// stand at (+/-6.5,3.5), Sam at (0,-1.5), the exit and elevator
+// triggers 7.4 and 6.2 away, so no talk or door press is shadowed.
+inline constexpr float kTechnocopiaBulletinX=0.f,kTechnocopiaBulletinZ=3.7f;
 // American Antiquarian Society (Historical Worcester M14): the 1812
 // learned society, examined from Norwich Street's north-center
 // (0,-2), the condensed-map stand-in for 185 Salisbury Street.
@@ -628,6 +643,11 @@ struct DistrictWorld {
  // Set on the tick step() crosses a gate, cleared on the next step.
  // Transient, never saved: saveWorld serializes named fields only.
  bool crossedGate{};
+ // Scooter mount refusal (traversal refinement 2026-12-09): set on the
+ // tick step() refuses a mount indoors, cleared on the next step, so
+ // Session can explain the refusal instead of Dodge doing nothing.
+ // Transient, never saved, same pattern as crossedGate.
+ bool mountRefusedIndoors{};
  // Feel Alive A5: transient tether-clamp observation for the guide.
  // Set when clampToTether holds a mover at the party edge (240 ticks
  // of notice), never saved: the RTWORLD record is unchanged.
@@ -757,7 +777,7 @@ struct DistrictWorld {
   for(int i=1;i<loadedCount;i++) for(int j=i;j>0 && before(loaded[static_cast<std::size_t>(j)],loaded[static_cast<std::size_t>(j-1)]);j--) std::swap(loaded[static_cast<std::size_t>(j)],loaded[static_cast<std::size_t>(j-1)]);
   for(int i=0;i<2;i++) { auto& slot=details[static_cast<std::size_t>(i)]; const int id=loaded[static_cast<std::size_t>(i)]; const auto level=lod[static_cast<std::size_t>(id)]; if(slot.chunk!=id || slot.lod!=level) build(slot,id,level); }
  }
- void dismountAll() { for(auto& s:scooters) s.dismount(); }
+ void dismountAll() { for(auto& s:scooters) s.park(); } // interiors/retreat/counter: fully parked, no coast indoors
  void enter(unsigned presence) { exploring=true; gateCooldown=12; requireRelease(); resetTetherParticipation(); refresh(presence); }
  void returnMarket() { dismountAll(); exploring=false; area=AreaId::Market; unload(); gateCooldown=12; requireRelease(); resetTetherParticipation(); }
  // Which street gate a player stands at: -1 west, +1 east, -2 south,
@@ -855,9 +875,18 @@ struct DistrictWorld {
  // One per-player status line: the prompt at a gate, " walking" away.
  // The guide's trailing status list and Session's prepended prompt use
  // this same function, so the two surfaces cannot disagree.
+ // Perf depth 2: append form so the guide's 12-player status list
+ // builds in place instead of allocating a string per player.
+ void appendGateLine(std::string& out,unsigned player) const {
+  if(player>=12) return;
+  out+=playerLabel(player);
+  if(nearGate(player)) { out+=" AT GATE - "; out+=gatePrompt(player); }
+  else out+=" walking";
+ }
  std::string gateLine(unsigned player) const {
-  if(player>=12) return "";
-  return playerLabel(player)+(nearGate(player)?" AT GATE - "+gatePrompt(player):" walking");
+  std::string out;
+  appendGateLine(out,player);
+  return out;
  }
  // The Kettle Warden's pressure house: Canal only, radius 2.
  bool nearPressureHouse(unsigned player) const {
@@ -1298,6 +1327,10 @@ struct DistrictWorld {
    const float dx=wk.x-c.x,dz=wk.z-c.z,d=std::hypot(dx,dz),need=c.r+0.33f;
    if(d<need) { const float ux=d>0.001f?dx/d:1.f,uz=d>0.001f?dz/d:0.f; wk.x=c.x+ux*need; wk.z=c.z+uz*need; }
   }
+  // Arrival momentum is parked (depth pass 2): riding survives the
+  // crossing, but cruising velocity used to coast the arrival
+  // formation 0.478 units with no input, into props and trigger discs.
+  for(auto& s:scooters) { s.vx=0; s.vz=0; s.coast=false; }
   gateCooldown=15; requireRelease(); resetTetherParticipation(); refresh(presence,profiler); return true;
  }
  // Technocopia interiors are entered by interaction, not by a street gate.
@@ -1349,6 +1382,7 @@ struct DistrictWorld {
  void step(const std::array<Input,12>& in,unsigned presence,Profiler* profiler=nullptr,bool allowStreetTravel=true) {
   if(!exploring) return;
   crossedGate=false;
+  mountRefusedIndoors=false;
   gateCooldown=std::max(0,gateCooldown-1);
   if(tetherClampTicks>0) --tetherClampTicks;
   bool travelled=false;
@@ -1360,17 +1394,26 @@ struct DistrictWorld {
    const bool down=active && (in[i].interact || in[i].fire);
    const bool confirmEdge=down && !confirmHeld[i];
    confirmHeld[i]=down;
-   if(!active) { walkCycles[i].step(0.f,0.f,!scooters[i].riding,kWalkSpeedPerTick); continue; }
+   if(!active) {
+    // Interruption parks momentum (depth pass 2): a disconnected,
+    // cancelling, or absent rider used to keep cruising velocity
+    // frozen and launch on the reconnect tick with no input. Riding
+    // itself is kept, so the scooter is never lost; the dodge latch
+    // re-arms so the first press after reconnect is a fresh edge.
+    scooters[i].vx=0; scooters[i].vz=0; scooters[i].coast=false; scooterHeld[i]=false;
+    walkCycles[i].step(0.f,0.f,!scooters[i].riding,kWalkSpeedPerTick); continue;
+   }
    // Scooter mount/dismount on the dodge button (free in exploration).
    // Edge-triggered so holding the button does not toggle repeatedly.
    const bool scooterDown=in[i].dodge, scooterEdge=scooterDown && !scooterHeld[i]; scooterHeld[i]=scooterDown;
    if(scooterEdge) {
     if(scooters[i].riding) scooters[i].dismount();
-    else scooters[i].mount(!inTechnocopia());
+    else if(!scooters[i].mount(!inTechnocopia())) mountRefusedIndoors=true;
    }
    float x=Arena::safe(in[i].x),z=Arena::safe(in[i].z); const float length=std::sqrt(x*x+z*z); if(length>1) { x/=length; z/=length; }
    // Walking is direct; the scooter accelerates and coasts (momentum).
    scooters[i].step(x,z);
+   const float intendedX=scooters[i].displacementX(),intendedZ=scooters[i].displacementZ();
    float nx=std::clamp(walkers[i].x+scooters[i].displacementX(),-kWalkBoundX,kWalkBoundX),nz=std::clamp(walkers[i].z+scooters[i].displacementZ(),-kWalkBoundZ,kWalkBoundZ);
    if(area==AreaId::Market && std::abs(nx)<2.95f && nz< -8.38f) { if(walkers[i].z< -8.38f) nx=walkers[i].x; else nz=-8.38f; } // simple counter AABB; buildings are outside walk bounds
    // One radial push-out per prop: a circle's push-out keeps the
@@ -1381,6 +1424,7 @@ struct DistrictWorld {
    // every tick and stall on its rim; playable path 2026-12-09.)
    const float moveX=nx-walkers[i].x,moveZ=nz-walkers[i].z;
    resolvePropCollision(area,nx,nz,i,moveX,moveZ);
+   resolveDeepWater(area,walkers[i].x,walkers[i].z,nx,nz); // deep ponds block; footbridge/shallows cross
    walkers[i].x=nx; walkers[i].z=nz;
    // Player tether (gameplay/tether.h): after movement, before the travel
    // check. At the 6.0 radius the clamp kept a lone player out of the
@@ -1392,7 +1436,8 @@ struct DistrictWorld {
    // never reach this. Only the player who just moved is clamped; idle
    // players are never moved by the tether.
    const unsigned anchor=tetherAnchorMask(presence,i,in);
-   if(clampToTether(walkers,anchor,i)) { tetherClampTicks=240; lastTetherClampPlayer=static_cast<int>(i); }
+   const bool tetherClamped=clampToTether(walkers,anchor,i);
+   if(tetherClamped) { tetherClampTicks=240; lastTetherClampPlayer=static_cast<int>(i); }
    // A player at (or past) the tether circle is held, whether the clamp
    // moved them this tick or they are standing still on the circle: a
    // still player on the circle must not cross alone on Confirm either.
@@ -1403,6 +1448,22 @@ struct DistrictWorld {
    // their own position, so the distance is zero.
    unsigned anchorCount=0; for(unsigned j=0;j<12;j++) if((anchor&(1u<<j))!=0) ++anchorCount;
    tetherHeld[static_cast<std::size_t>(i)]=tetherDistance(walkers,anchor,i)>=tetherRadiusForCount(anchorCount)-1e-4f;
+   // Blocked momentum bleeds (scooter depth 3): a rider held by the
+   // tether, pressed against the walk bound, or stopped at the Market
+   // counter kept full cruise velocity while standing still, then
+   // launched or drifted a full coast when the block cleared.
+   // Velocity now reflects realized displacement on a hard block:
+   // what the world did not let the scooter do, it does not keep.
+   // Prop/water slide is untouched: tangential push-out is real
+   // motion, and bleeding it made riders crawl around props.
+   if(scooters[i].riding) {
+    const float realizedX=walkers[i].x-preMoveWalkers[i].x,realizedZ=walkers[i].z-preMoveWalkers[i].z;
+    const bool boundX=std::abs(walkers[i].x)>=kWalkBoundX-1e-4f && intendedX*walkers[i].x>0.f;
+    const bool boundZ=std::abs(walkers[i].z)>=kWalkBoundZ-1e-4f && intendedZ*walkers[i].z>0.f;
+    const bool counter=area==AreaId::Market && std::abs(walkers[i].x)<2.95f && walkers[i].z<=-8.38f+1e-4f && intendedZ<0.f;
+    if((tetherClamped || boundX) && std::abs(realizedX)<std::abs(intendedX)) scooters[i].vx=realizedX;
+    if((tetherClamped || boundZ || counter) && std::abs(realizedZ)<std::abs(intendedZ)) scooters[i].vz=realizedZ;
+   }
    walkCycles[i].step(walkers[i].x-preMoveWalkers[i].x,walkers[i].z-preMoveWalkers[i].z,!scooters[i].riding,kWalkSpeedPerTick);
    // Street gates require a fresh Confirm/X press while standing in
    // the trigger (Boss, playtest G-054). Walking in no longer crosses.
@@ -1437,7 +1498,10 @@ struct DistrictWorld {
   }
   // Separation can push a walker into a prop; resolve again so no
   // walker ends a tick inside solid geometry.
-  if(!travelled) for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) resolvePropCollision(area,walkers[i].x,walkers[i].z,i);
+  if(!travelled) for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) {
+   resolvePropCollision(area,walkers[i].x,walkers[i].z,i);
+   resolveDeepWater(area,prePushWalkers[i].x,prePushWalkers[i].z,walkers[i].x,walkers[i].z);
+  }
   if(!travelled) refresh(presence,profiler);
  }
 };
@@ -1464,7 +1528,7 @@ inline std::string areaArrivalLine(AreaId area,bool missRamenEnterable,unsigned 
   case AreaId::KelleySquare: return "Kelley Square: the square, the circle, the negotiations. A three-decker row marker stands here. The Stuggle Brother wanders here on afternoons. Listen for the shout.";
   case AreaId::WorcesterCommon: return "Burnside Fountain (Turtle Boy) stands at the Common. Press Confirm to examine it.";
   case AreaId::SouthbridgeStreet: return missRamenEnterable?"Miss Ramen (west): a 1948 lunch car, now serving ramen. Blue pillar, striped awning, elevated railroad behind it. The door stands open. Press Confirm to enter Miss Ramen.":"Miss Ramen (west): a 1948 lunch car, now serving ramen. Blue pillar, striped awning, elevated railroad behind it. Press Confirm to examine it.";
-  case AreaId::NorwichStreet: return "Norwich Street: Dead City filmed here in May 2024 (8 Norwich St, Norwich and Foster). No cars, just ramen and the occasional hungry shuffle.";
+  case AreaId::NorwichStreet: return "Norwich Street: Dead City filmed here in May 2024 (8 Norwich Street, Norwich and Foster). No cars, just ramen and the occasional hungry shuffle.";
   case AreaId::QuinsigamondLake: return (bossDiscovered&(1u<<static_cast<unsigned>(BossId::BrineMatriarch)))!=0?"Quinsigamond Lake: four miles of still water between Worcester and Shrewsbury, rowed since 1857, a 2,000-meter course at Regatta Point. The shallows are the Matriarch's broth-testing platform.":"Quinsigamond Lake: four miles of still water between Worcester and Shrewsbury, rowed since 1857, a 2,000-meter course at Regatta Point.";
   case AreaId::TechnocopiaLobby: return "Lobby: reception, directory, elevator (right). Exit to Portland Street (left).";
   case AreaId::TechnocopiaResearch: return "Floor 6 research: programming, chemistry, electronics, fabrication, tasting. Elevator (right) returns to the lobby.";
@@ -1489,7 +1553,9 @@ inline std::string worldText(const DistrictWorld& w,unsigned presence,bool canal
  // "this machine shop is liberated") is pre-existing wording,
  // not table-derived. The pigs keep their literals: they have no
  // venue entry by design.
- std::string text=std::string("WALKING | ")+kAreas[static_cast<std::size_t>(w.area)].name+"\n";
+ std::string text;
+ text.reserve(2048); // perf depth 2: guide body growth reallocations
+ text+="WALKING | "; text+=kAreas[static_cast<std::size_t>(w.area)].name; text+="\n";
  // H-F8: the landmark list is cut from the guide (no landmark-to-area
  // mapping exists, and the named landmarks cannot be visited); the
  // hand-authored schematic sentence (street links) stays, on the first
@@ -1497,21 +1563,21 @@ inline std::string worldText(const DistrictWorld& w,unsigned presence,bool canal
  // the ruling cuts the landmark list, it does not make the schematic
  // every-visit). Gates, POIs, and boss lines below are unaffected.
  if(w.visits[static_cast<std::size_t>(w.area)]<=1)
-  text+="Hand-authored schematic: Green Street link, Harding Street buried Blackstone Canal trace, Kelley Square to the south, Southbridge Street farther south, Quinsigamond Lake to the east. Cross-streets: Main Street joins Kelley Square to the Common; Green Street and Franklin Street join Southbridge Street to Portland Street. Not a navigation map.\nWoostah, the city of 7 Bowls, MA 01610 - every storefront sells ramen. Daily special: call 508-555-RAMN.\n";
+  text+="Hand-authored schematic: Green Street link, Harding Street buried Blackstone Canal trace, Kelley Square to the south, Southbridge Street farther south, Quinsigamond Lake to the east.\nCross-streets: Main Street joins Kelley Square to the Common; Green Street and Franklin Street join Southbridge Street to Portland Street.\nNot a navigation map.\nWoostah, the city of 7 Bowls, MA 01610 - every storefront sells ramen. Daily special: call 508-555-RAMN.\n";
  const auto& def=kAreas[static_cast<std::size_t>(w.area)];
- if(w.inTechnocopia()) text+=areaArrivalLine(w.area,missRamenEnterable,bossDiscovered)+"\n";
+ if(w.inTechnocopia()) { text+=areaArrivalLine(w.area,missRamenEnterable,bossDiscovered); text+="\n"; }
  else {
   // D7-4: an unvisited destination is never named in the guide,
   // mirroring the map's "??? (unvisited)" rule and the B11 gate
   // prompts; the gate direction is a presence fact and always named.
   // The "via" street clause stays: the street links are published in
   // the schematic sentence above and name no destination.
-  const auto gateDestName=[&w](AreaId dest) { return (w.visited&(1u<<static_cast<unsigned>(dest)))!=0?std::string(kAreas[static_cast<std::size_t>(dest)].name):std::string("???"); };
-  if(def.west!=AreaId::Count) text+=std::string("West gate (left, cyan): ")+gateDestName(def.west)+".\n";
-  if(def.east!=AreaId::Count) text+=std::string("East gate (right, cyan): ")+gateDestName(def.east)+".\n";
-  if(def.south!=AreaId::Count) text+=std::string("South gate (bottom, amber): ")+gateDestName(def.south)+" via "+def.southStreet+".\n";
-  if(def.north!=AreaId::Count) text+=std::string("North gate (top, amber): ")+gateDestName(def.north)+" via "+def.northStreet+".\n";
-  if(w.area==AreaId::Market) { text+=areaArrivalLine(w.area,missRamenEnterable,bossDiscovered)+"\n"; }
+  const auto gateDestName=[&w](AreaId dest) -> const char* { return (w.visited&(1u<<static_cast<unsigned>(dest)))!=0?kAreas[static_cast<std::size_t>(dest)].name:"???"; };
+  if(def.west!=AreaId::Count) { text+="West gate (left, cyan): "; text+=gateDestName(def.west); text+=".\n"; }
+  if(def.east!=AreaId::Count) { text+="East gate (right, cyan): "; text+=gateDestName(def.east); text+=".\n"; }
+  if(def.south!=AreaId::Count) { text+="South gate (bottom, amber): "; text+=gateDestName(def.south); text+=" via "; text+=def.southStreet; text+=".\n"; }
+  if(def.north!=AreaId::Count) { text+="North gate (top, amber): "; text+=gateDestName(def.north); text+=" via "; text+=def.northStreet; text+=".\n"; }
+  if(w.area==AreaId::Market) { text+=areaArrivalLine(w.area,missRamenEnterable,bossDiscovered); text+="\n"; }
   if(w.area==AreaId::Market) {
    if(goldenDefeated) text+="The Golden Chicken is beaten, but it returns for a rematch. Step inside the Kuru Kuru Ramen Counter and press Confirm twice to order The Four-Ajitama Bowl again.\n";
    else if(goldenRematchAvailable) text+="The Golden Chicken has returned to the Market. All fourteen seals are collected. Step inside the Kuru Kuru Ramen Counter and press Confirm twice to order The Four-Ajitama Bowl for the final rematch.\n";
@@ -1529,26 +1595,30 @@ inline std::string worldText(const DistrictWorld& w,unsigned presence,bool canal
     if((eggsFound&2u)==0) text+="Valentine plaque (east): a marker stands here. Press Confirm to read it.\n";
    }
   }
-  if(w.area==AreaId::Canal) { text+=areaArrivalLine(w.area,missRamenEnterable,bossDiscovered)+"\n"; text+="Blackstone Canal trace (west): blue paving marks the buried canal, 1828-1848. Press Confirm to examine it.\n"; text+=canalLiberated?bossVenueHeading(BossId::KettleWarden)+" (east): quiet now. The Kettle Warden is beaten and this restaurant is liberated.\n":discovered(BossId::KettleWarden)?bossVenueHeading(BossId::KettleWarden)+" (east): the Kettle Warden enforces the three-ajitama rule here. Step inside its ramen shop and press Confirm twice to order.\n":""; text+=titanLiberated?"Broth lab (west): quiet now. The Tonkotsu Titan is beaten and this laboratory is liberated.\n":discovered(BossId::TonkotsuTitan)?"Broth lab (west): the Tonkotsu Titan stirs the underground laboratory here. Step inside its ramen shop and press Confirm twice to order.\n":""; text+=((eggsFound&32u)!=0)?"Plaques: the canal marker is in the field guide.\n":"Blackstone Canal marker: a marker stands here. Press Confirm to read it.\n"; }
-  if(w.area==AreaId::PortlandStreet) { text+=areaArrivalLine(w.area,missRamenEnterable,bossDiscovered)+"\n"; text+="Union Station (east): opened 1911, Watson & Huckel. Press Confirm to examine it.\n"; text+="Dead City filmed on Portland and Franklin in 2024, and hordes returned in December 2025. Sometimes a hungry resident shuffles by here, asking for broth.\n"; text+=portlandLiberated?bossVenueHeading(BossId::CensusHen)+" (west): quiet now. The Census Hen is beaten and this restaurant is liberated.\n":discovered(BossId::CensusHen)?bossVenueHeading(BossId::CensusHen)+" (west): the Census Hen audits every bowl here. Step inside its ramen shop and press Confirm twice to order.\n":""; text+=railLiberated?bossVenueHeading(BossId::RailConductor)+" (east south): quiet now. The Rail Conductor is beaten and this restaurant is liberated.\n":discovered(BossId::RailConductor)?bossVenueHeading(BossId::RailConductor)+" (east south): the Rail Conductor runs the timetable here. Step inside its ramen shop and press Confirm twice to order.\n":""; text+=((eggsFound&16u)!=0)?"Plaques: the mansion marker is in the field guide.\n":"Salisbury Mansion marker: a marker stands here. Press Confirm to read it.\n"; text+=lanternLiberated?bossVenueHeading(BossId::LanternFowl)+" (west): quiet now. The Lantern Fowl is beaten and the lantern is dark.\n":discovered(BossId::LanternFowl)?bossVenueHeading(BossId::LanternFowl)+" (west): the Lantern Fowl opens its eye in the "+std::string(bossVenue(BossId::LanternFowl))+" here. Step inside its ramen shop and press Confirm twice to order.\n":""; }
-  if(w.area==AreaId::KelleySquare) { text+=areaArrivalLine(w.area,missRamenEnterable,bossDiscovered)+"\n"; text+=kelleyLiberated?"Pork house (west): quiet now. The Chashu Emperor is beaten and this pork house is liberated.\n":discovered(BossId::ChashuEmperor)?"Pork house (west): the Chashu Emperor rules the pork house here. Step inside its ramen shop and press Confirm twice to order.\n":""; text+=((eggsFound&64u)!=0)?"Plaques: the three-decker row is in the field guide.\n":"Three-decker row: a marker stands here. Press Confirm to read it.\n"; text+=archiveLiberated?bossVenueHeading(BossId::ArchivistChick)+" (north-east): quiet now. The Archivist Chick is beaten and the record is closed.\n":discovered(BossId::ArchivistChick)?bossVenueHeading(BossId::ArchivistChick)+" (north-east): the Archivist Chick reads the record in the "+std::string(bossVenue(BossId::ArchivistChick))+" here. Step inside its ramen shop and press Confirm twice to order.\n":""; }
+  if(w.area==AreaId::Canal) { text+=areaArrivalLine(w.area,missRamenEnterable,bossDiscovered); text+="\n"; text+="Blackstone Canal trace (west): blue paving marks the buried canal, 1828-1848. Press Confirm to examine it.\n"; text+=canalLiberated?bossVenueHeading(BossId::KettleWarden)+" (east): quiet now. The Kettle Warden is beaten and this restaurant is liberated.\n":discovered(BossId::KettleWarden)?bossVenueHeading(BossId::KettleWarden)+" (east): the Kettle Warden enforces the three-ajitama rule here. Step inside its ramen shop and press Confirm twice to order.\n":""; text+=titanLiberated?"Broth lab (west): quiet now. The Tonkotsu Titan is beaten and this laboratory is liberated.\n":discovered(BossId::TonkotsuTitan)?"Broth lab (west): the Tonkotsu Titan stirs the underground laboratory here. Step inside its ramen shop and press Confirm twice to order.\n":""; text+=((eggsFound&32u)!=0)?"Plaques: the canal marker is in the field guide.\n":"Blackstone Canal marker: a marker stands here. Press Confirm to read it.\n"; }
+  if(w.area==AreaId::PortlandStreet) { text+=areaArrivalLine(w.area,missRamenEnterable,bossDiscovered); text+="\n"; text+="Union Station (east): opened 1911, Watson & Huckel. Press Confirm to examine it.\n"; text+="Dead City filmed on Portland and Franklin in 2024, and hordes returned in December 2025. Sometimes a hungry resident shuffles by here, asking for broth.\n"; text+=portlandLiberated?bossVenueHeading(BossId::CensusHen)+" (west): quiet now. The Census Hen is beaten and this restaurant is liberated.\n":discovered(BossId::CensusHen)?bossVenueHeading(BossId::CensusHen)+" (west): the Census Hen audits every bowl here. Step inside its ramen shop and press Confirm twice to order.\n":""; text+=railLiberated?bossVenueHeading(BossId::RailConductor)+" (east south): quiet now. The Rail Conductor is beaten and this restaurant is liberated.\n":discovered(BossId::RailConductor)?bossVenueHeading(BossId::RailConductor)+" (east south): the Rail Conductor runs the timetable here. Step inside its ramen shop and press Confirm twice to order.\n":""; text+=((eggsFound&16u)!=0)?"Plaques: the mansion marker is in the field guide.\n":"Salisbury Mansion marker: a marker stands here. Press Confirm to read it.\n"; text+=lanternLiberated?bossVenueHeading(BossId::LanternFowl)+" (west): quiet now. The Lantern Fowl is beaten and the lantern is dark.\n":discovered(BossId::LanternFowl)?bossVenueHeading(BossId::LanternFowl)+" (west): the Lantern Fowl opens its eye in the "+std::string(bossVenue(BossId::LanternFowl))+" here. Step inside its ramen shop and press Confirm twice to order.\n":""; }
+  if(w.area==AreaId::KelleySquare) { text+=areaArrivalLine(w.area,missRamenEnterable,bossDiscovered); text+="\n"; text+=kelleyLiberated?"Pork house (west): quiet now. The Chashu Emperor is beaten and this pork house is liberated.\n":discovered(BossId::ChashuEmperor)?"Pork house (west): the Chashu Emperor rules the pork house here. Step inside its ramen shop and press Confirm twice to order.\n":""; text+=((eggsFound&64u)!=0)?"Plaques: the three-decker row is in the field guide.\n":"Three-decker row: a marker stands here. Press Confirm to read it.\n"; text+=archiveLiberated?bossVenueHeading(BossId::ArchivistChick)+" (north-east): quiet now. The Archivist Chick is beaten and the record is closed.\n":discovered(BossId::ArchivistChick)?bossVenueHeading(BossId::ArchivistChick)+" (north-east): the Archivist Chick reads the record in the "+std::string(bossVenue(BossId::ArchivistChick))+" here. Step inside its ramen shop and press Confirm twice to order.\n":""; }
  // A8: while the Susano wipe retry is live the circle line keeps
  // the landmark description but drops its press clause: the press
  // arms or fires the retry, it never faces the choice again, and
  // the retry line at the guide head is the press instruction.
-  if(w.area==AreaId::WorcesterCommon) { text+=areaArrivalLine(w.area,missRamenEnterable,bossDiscovered)+"\n"; text+="City Hall steps (west): the Common has stood since 1669. Press Confirm to examine it.\n"; text+="Mechanics Hall (east): built 1857, home of the Hook Organ. Press Confirm to examine it.\n"; text+="Bancroft Tower (west): built 1900, a stone memorial to George Bancroft. Press Confirm to examine it.\n"; text+=commonLiberated?bossVenueHeading(BossId::Glassbeak)+" (east): quiet now. Glassbeak is beaten and this restaurant is liberated.\n":discovered(BossId::Glassbeak)?bossVenueHeading(BossId::Glassbeak)+" (east): Glassbeak refracts the Common here. Step inside its ramen shop and press Confirm twice to order.\n":""; text+=truffleLiberated?"Truffle house (west): quiet now. The Truffle Tyrant is beaten and this truffle house is liberated.\n":discovered(BossId::TruffleTyrant)?"Truffle house (west): the Truffle Tyrant holds court in the truffle house here. Step inside its ramen shop and press Confirm twice to order.\n":""; text+=chalkLiberated?bossVenueHeading(BossId::ChalkComb)+" (south): quiet now. The Chalk Comb is beaten and this lecture hall is liberated.\n":discovered(BossId::ChalkComb)?bossVenueHeading(BossId::ChalkComb)+" (south): the Chalk Comb divides by zero in the "+std::string(bossVenue(BossId::ChalkComb))+" here. Step inside its ramen shop and press Confirm twice to order.\n":""; text+=bellLiberated?bossVenueHeading(BossId::Bellringer)+" (south-west): quiet now. The Bellringer is beaten and the echo is still.\n":discovered(BossId::Bellringer)?bossVenueHeading(BossId::Bellringer)+" (south-west): the Bellringer returns every echo from the "+std::string(bossVenue(BossId::Bellringer))+" here. Step inside its ramen shop and press Confirm twice to order.\n":""; if(susanoDefeated) text+="Convergence circle (east): the Susano Chicken has fallen. The crownless bowl is claimed: every item in the game is yours to carry.\n"; else if(susanoGateOpen) text+=susanoRetryLive?"Convergence circle (east): the secret gate stands open where no gate was.\n":"Convergence circle (east): the secret gate stands open where no gate was. Press Confirm to face the choice.\n"; else if(convergenceComplete) text+="Convergence circle (east): fourteen seals rest here now. Limitless Ajitama is awake.\n"; else if(convergenceAvailable) text+="Convergence circle (east): fourteen seals, one bowl. Press Confirm to begin the Ramen Convergence.\n"; if((eggsFound&140u)==140u) text+="Plaques: every marker on the Common is in the field guide.\n"; else { if((eggsFound&4u)==0) text+="1850 convention marker: a marker stands here. Press Confirm to read it.\n"; if((eggsFound&8u)==0) text+="Burnside Fountain plaque: a marker stands here. Press Confirm to read it.\n"; if((eggsFound&128u)==0) text+="Elm Park marker: a marker stands here. Press Confirm to read it.\n"; } }
-  if(w.area==AreaId::SouthbridgeStreet) { text+=areaArrivalLine(w.area,missRamenEnterable,bossDiscovered)+"\n"; text+="Totality wall (center): geometric faces on the side wall of George's Coney Ramen. Press Confirm to examine the wall.\n"; text+="Hurricane Betty's (east): the only storefront that does not sell ramen. Its sign reads SAVING THE WORLD ONE BOWL AT A TIME."; text+=bettysEnterable?" The door stands open. Press Confirm to step inside.\n":" Press Confirm to examine it.\n"; text+="Locals: June cooks at Miss Ramen, Rosa and Tomas are here, Eddie holds court at Betty's. Press Confirm to talk.\n"; text+=chimneyLiberated?bossVenueHeading(BossId::ChimneyRooster)+" (south): quiet now. The Chimney Rooster is beaten and the flue is clear.\n":discovered(BossId::ChimneyRooster)?bossVenueHeading(BossId::ChimneyRooster)+" (south): the Chimney Rooster fans the soot in the "+std::string(bossVenue(BossId::ChimneyRooster))+" here. Step inside its ramen shop and press Confirm twice to order.\n":""; }
-  if(w.area==AreaId::NorwichStreet) { text+=areaArrivalLine(w.area,missRamenEnterable,bossDiscovered)+"\n"; text+="American Antiquarian Society (north): founded 1812 by Isaiah Thomas, the first historical society in America with a national scope. Press Confirm to examine it.\n"; text+=latticeLiberated?bossVenueHeading(BossId::LatticeBantam)+" (south-east): quiet now. The Lattice Bantam is beaten and this machine shop is liberated.\n":discovered(BossId::LatticeBantam)?bossVenueHeading(BossId::LatticeBantam)+" (south-east): the Lattice Bantam checks the load path in the "+std::string(bossVenue(BossId::LatticeBantam))+" here. Step inside its ramen shop and press Confirm twice to order.\n":""; if(brothWalkerActive) text+="A hungry resident shuffles nearby, arms raised. Press Confirm to offer a bowl.\n"; }
-  if(w.area==AreaId::QuinsigamondLake) { text+=areaArrivalLine(w.area,missRamenEnterable,bossDiscovered)+"\n"; text+=brineLiberated?bossVenueHeading(BossId::BrineMatriarch)+" (east): open as Regatta Point Brine Shack. Press Confirm to order.\n":discovered(BossId::BrineMatriarch)?bossVenueHeading(BossId::BrineMatriarch)+" (east): the Brine Matriarch tests every bowl's salinity here. Step inside its ramen shop and press Confirm twice to order.\n":""; text+=orchardLiberated?bossVenueHeading(BossId::OrchardHen)+" (north): quiet now. The Orchard Hen is beaten and the scallions are safe.\n":discovered(BossId::OrchardHen)?bossVenueHeading(BossId::OrchardHen)+" (north): the Orchard Hen keeps the ledger in the "+std::string(bossVenue(BossId::OrchardHen))+" here. Step inside its ramen shop and press Confirm twice to order.\n":""; }
+  if(w.area==AreaId::WorcesterCommon) { text+=areaArrivalLine(w.area,missRamenEnterable,bossDiscovered); text+="\n"; text+="City Hall steps (west): the Common has stood since 1669. Press Confirm to examine it.\n"; text+="Mechanics Hall (east): built 1857, home of the Hook Organ. Press Confirm to examine it.\n"; text+="Bancroft Tower (west): built 1900, a stone memorial to George Bancroft. Press Confirm to examine it.\n"; text+=commonLiberated?bossVenueHeading(BossId::Glassbeak)+" (east): quiet now. Glassbeak is beaten and this restaurant is liberated.\n":discovered(BossId::Glassbeak)?bossVenueHeading(BossId::Glassbeak)+" (east): Glassbeak refracts the Common here. Step inside its ramen shop and press Confirm twice to order.\n":""; text+=truffleLiberated?"Truffle house (west): quiet now. The Truffle Tyrant is beaten and this truffle house is liberated.\n":discovered(BossId::TruffleTyrant)?"Truffle house (west): the Truffle Tyrant holds court in the truffle house here. Step inside its ramen shop and press Confirm twice to order.\n":""; text+=chalkLiberated?bossVenueHeading(BossId::ChalkComb)+" (south): quiet now. The Chalk Comb is beaten and this lecture hall is liberated.\n":discovered(BossId::ChalkComb)?bossVenueHeading(BossId::ChalkComb)+" (south): the Chalk Comb divides by zero in the "+std::string(bossVenue(BossId::ChalkComb))+" here. Step inside its ramen shop and press Confirm twice to order.\n":""; text+=bellLiberated?bossVenueHeading(BossId::Bellringer)+" (south-west): quiet now. The Bellringer is beaten and the echo is still.\n":discovered(BossId::Bellringer)?bossVenueHeading(BossId::Bellringer)+" (south-west): the Bellringer returns every echo from the "+std::string(bossVenue(BossId::Bellringer))+" here. Step inside its ramen shop and press Confirm twice to order.\n":""; if(susanoDefeated) text+="Convergence circle (east): the Susano Chicken has fallen. The crownless bowl is claimed: every item in the game is yours to carry.\n"; else if(susanoGateOpen) text+=susanoRetryLive?"Convergence circle (east): the secret gate stands open where no gate was.\n":"Convergence circle (east): the secret gate stands open where no gate was. Press Confirm to face the choice.\n"; else if(convergenceComplete) text+="Convergence circle (east): fourteen seals rest here now. Limitless Ajitama is awake.\n"; else if(convergenceAvailable) text+="Convergence circle (east): fourteen seals, one bowl. Press Confirm to begin the Ramen Convergence.\n"; if((eggsFound&140u)==140u) text+="Plaques: every marker on the Common is in the field guide.\n"; else { if((eggsFound&4u)==0) text+="1850 convention marker: a marker stands here. Press Confirm to read it.\n"; if((eggsFound&8u)==0) text+="Burnside Fountain plaque: a marker stands here. Press Confirm to read it.\n"; if((eggsFound&128u)==0) text+="Elm Park marker: a marker stands here. Press Confirm to read it.\n"; } }
+  if(w.area==AreaId::SouthbridgeStreet) { text+=areaArrivalLine(w.area,missRamenEnterable,bossDiscovered); text+="\n"; text+="Totality wall (center): geometric faces on the side wall of George's Coney Ramen. Press Confirm to examine the wall.\n"; text+="Hurricane Betty's (east): the only storefront that does not sell ramen. Its sign reads SAVING THE WORLD ONE BOWL AT A TIME."; text+=bettysEnterable?" The door stands open. Press Confirm to step inside.\n":" Press Confirm to examine it.\n"; text+="Locals: June cooks at Miss Ramen, Rosa and Tomas are here, Eddie holds court at Betty's. Press Confirm to talk.\n"; text+=chimneyLiberated?bossVenueHeading(BossId::ChimneyRooster)+" (south): quiet now. The Chimney Rooster is beaten and the flue is clear.\n":discovered(BossId::ChimneyRooster)?bossVenueHeading(BossId::ChimneyRooster)+" (south): the Chimney Rooster fans the soot in the "+std::string(bossVenue(BossId::ChimneyRooster))+" here. Step inside its ramen shop and press Confirm twice to order.\n":""; }
+  if(w.area==AreaId::NorwichStreet) { text+=areaArrivalLine(w.area,missRamenEnterable,bossDiscovered); text+="\n"; text+="American Antiquarian Society (north): founded 1812 by Isaiah Thomas, the first historical society in America with a national scope. Press Confirm to examine it.\n"; text+=latticeLiberated?bossVenueHeading(BossId::LatticeBantam)+" (south-east): quiet now. The Lattice Bantam is beaten and this machine shop is liberated.\n":discovered(BossId::LatticeBantam)?bossVenueHeading(BossId::LatticeBantam)+" (south-east): the Lattice Bantam checks the load path in the "+std::string(bossVenue(BossId::LatticeBantam))+" here. Step inside its ramen shop and press Confirm twice to order.\n":""; if(brothWalkerActive) text+="A hungry resident shuffles nearby, arms raised. Press Confirm to offer a bowl.\n"; }
+  if(w.area==AreaId::QuinsigamondLake) { text+=areaArrivalLine(w.area,missRamenEnterable,bossDiscovered); text+="\n"; text+=brineLiberated?bossVenueHeading(BossId::BrineMatriarch)+" (east): open as Regatta Point Brine Shack. Press Confirm to order.\n":discovered(BossId::BrineMatriarch)?bossVenueHeading(BossId::BrineMatriarch)+" (east): the Brine Matriarch tests every bowl's salinity here. Step inside its ramen shop and press Confirm twice to order.\n":""; text+=orchardLiberated?bossVenueHeading(BossId::OrchardHen)+" (north): quiet now. The Orchard Hen is beaten and the scallions are safe.\n":discovered(BossId::OrchardHen)?bossVenueHeading(BossId::OrchardHen)+" (north): the Orchard Hen keeps the ledger in the "+std::string(bossVenue(BossId::OrchardHen))+" here. Step inside its ramen shop and press Confirm twice to order.\n":""; }
   if(w.area==AreaId::ShrewsburyStreet) { text+=areaArrivalLine(w.area,missRamenEnterable,bossDiscovered)+"\nRestaurant Row Tasting Hall (north-center): open for bowls and broth flights. Press Confirm to eat.\n"; text+=brokerLiberated?bossVenueHeading(BossId::BrothBroker)+" (south-east): quiet now. The Broth Broker is beaten and the chart is still.\n":discovered(BossId::BrothBroker)?bossVenueHeading(BossId::BrothBroker)+" (south-east): the Broth Broker sells broth futures on the "+std::string(bossVenue(BossId::BrothBroker))+" here. Step inside its ramen shop and press Confirm twice to order.\n":""; }
   if(w.area==AreaId::ElmPark) { text+=areaArrivalLine(w.area,missRamenEnterable,bossDiscovered)+"\nHighland Footbridge Ramen Kiosk (north-center): open for Yuzu-Shio bowls. Press Confirm to eat.\n"; text+=blizzardLiberated?bossVenueHeading(BossId::BlizzardBroody)+" (north): quiet now. The Blizzard Broody is beaten and this snowfield is liberated.\n":discovered(BossId::BlizzardBroody)?bossVenueHeading(BossId::BlizzardBroody)+" (north): the Blizzard Broody brings the whiteout in the "+std::string(bossVenue(BossId::BlizzardBroody))+" here. Step inside its ramen shop and press Confirm twice to order.\n":""; }
  }
  int presentCount=0; for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) ++presentCount;
- text+=presentCount<=1
+ // Interiors depth 2026-12-09: Technocopia has no street gates and
+ // scooters stay outside, so the footer teaches doors and the
+ // elevator there instead of gate crossings.
+ if(w.inTechnocopia()) text+="Left stick / lower-left touch: walk. Doors and the elevator open with Confirm. Scooters stay outside.\nPress Map to see the world map (no fast travel; walk or scooter).\nDetail: two detail slots follow the two closest chunks; adjacent areas stay loaded.\nNearest ramen shop: ";
+ else text+=presentCount<=1
   ?"Left stick / lower-left touch: walk. Stand at a gate and press Confirm to cross.\nDodge/Circle: mount or dismount your scooter (2x walking speed, outdoors only; no cars in Worcester).\nPress Map to see the world map (no fast travel; walk or scooter).\nDetail: two detail slots follow the two closest chunks; adjacent areas stay loaded.\nNearest ramen shop: "
   :"Left stick / lower-left touch: walk. Stand at a gate and press Confirm to move the whole party.\nDodge/Circle: mount or dismount your scooter (2x walking speed, outdoors only; no cars in Worcester).\nPress Map to see the world map (no fast travel; walk or scooter).\nDetail: two detail slots follow the two closest chunks; adjacent areas stay loaded.\nNearest ramen shop: ";
  for(const auto& slot:w.details) if(slot.lod==WorldLod::High && slot.chunk>=0 && slot.chunk<kWorldChunks) text+=kWorldShops[static_cast<std::size_t>(slot.chunk%8)]; // the 8 shops cycle across the 40 chunks; Market/Canal keep their original mapping. (A pre-existing latent OOB: chunk ids run to 39 but the shop list has 8 entries. It only fired once a worldText call happened outside Market/Canal, which Historical Worcester M2 did first.)
- for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) text+="\n"+w.gateLine(i);
+ for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) { text+="\n"; w.appendGateLine(text,i); }
  return text;
 }
 inline std::string saveWorld(const DistrictWorld& w) {
@@ -1584,7 +1654,7 @@ inline bool loadWorld(const std::string& text,DistrictWorld& destination) {
  if(version>=3) {
   // Scooter ownership persists; riding and velocity are transient (a load
   // always starts dismounted, which is the safe default).
-  for(int i=0;i<(version>=7?12:4);i++) { int owned{-1}; if(!(s>>owned) || owned<0 || owned>1) return false; w.scooters[static_cast<std::size_t>(i)].owned=owned==1; w.scooters[static_cast<std::size_t>(i)].riding=false; w.scooters[static_cast<std::size_t>(i)].vx=0; w.scooters[static_cast<std::size_t>(i)].vz=0; }
+  for(int i=0;i<(version>=7?12:4);i++) { int owned{-1}; if(!(s>>owned) || owned<0 || owned>1) return false; w.scooters[static_cast<std::size_t>(i)].owned=owned==1; w.scooters[static_cast<std::size_t>(i)].riding=false; w.scooters[static_cast<std::size_t>(i)].vx=0; w.scooters[static_cast<std::size_t>(i)].vz=0; w.scooters[static_cast<std::size_t>(i)].coast=false; }
  } else {
   // v1/v2 saves predate scooters; scooters are owned from the opening.
   for(int i=0;i<12;i++) w.scooters[static_cast<std::size_t>(i)].owned=true;
