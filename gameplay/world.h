@@ -442,9 +442,13 @@ inline constexpr std::array<PropCollider,169> kPropColliders{{
  // prop-collision audit states the player crosses on the bridge.
  // Three circles per pond impose the water and leave the bridge
  // lane (z=1.8, |x|<=1.5) clear.
- {AreaId::ElmPark,3.2f,0.95f,0.8f,"east pond water"},
- {AreaId::ElmPark,3.2f,2.65f,0.8f,"east pond water"},
- {AreaId::ElmPark,4.4f,1.8f,0.8f,"east pond water"},
+ // East pond: the east gate's approach corridor (x>=3.8, |z|<=1.6,
+ // gate_mouth_traversal) crosses the pond's east shore, so the east
+ // water is imposed from its centre westward and the gate lanes stay
+ // walkable.
+ {AreaId::ElmPark,2.6f,1.8f,0.6f,"east pond water"},
+ {AreaId::ElmPark,2.7f,0.75f,0.5f,"east pond water"},
+ {AreaId::ElmPark,2.7f,2.85f,0.5f,"east pond water"},
  {AreaId::ElmPark,-3.2f,0.95f,0.8f,"west pond water"},
  {AreaId::ElmPark,-3.2f,2.65f,0.8f,"west pond water"},
  {AreaId::ElmPark,-4.4f,1.8f,0.8f,"west pond water"},
