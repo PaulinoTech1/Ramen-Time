@@ -68,23 +68,27 @@ struct FestivalModal {
   bool confirm=false; int nav=0; bool dodge=false;
   for(unsigned i=0;i<12;i++) {
    const bool connected=(presence&(1u<<i))!=0 && in[i].connected && !in[i].cancel;
-   const bool down=connected && (in[i].interact || in[i].fire);
+   if(!connected) { confirmHeld[i]=true; navHeld[i]=true; dodgeHeld[i]=true; continue; } // joiner rule: an absent slot must release first, so joining holding Confirm/Dodge/stick never acts unread
+   const bool down=in[i].interact || in[i].fire;
    confirm=confirm || (down && !confirmHeld[i]); confirmHeld[i]=down;
    // A16: Dodge closes the festival, like cooking, the builder, and
    // the challenge. Edge-triggered, not the cooking level trigger:
    // the festival reopens at the CompetitionResult stage after the
    // cooking modal closes, and a dodge held through that close must
    // not instantly dismiss the judging. Any player may leave.
-   const bool dodgeDown=connected && in[i].dodge;
+   const bool dodgeDown=in[i].dodge;
    dodge=dodge || (dodgeDown && !dodgeHeld[i]); dodgeHeld[i]=dodgeDown;
-   const float z=connected?Arena::safe(in[i].z):0.f;
+   const float z=Arena::safe(in[i].z);
    const int direction=z<-.5f?-1:z>.5f?1:0;
    if(direction!=0 && !navHeld[i] && nav==0) nav=direction;
    navHeld[i]=std::abs(z)>.3f;
   }
   if(stage==FestivalStage::Closed) return FestivalOutcome::Closed;
+  if(stage!=FestivalStage::Hub && stage!=FestivalStage::Tasting && stage!=FestivalStage::Chicken && stage!=FestivalStage::Competition && stage!=FestivalStage::CompetitionResult) { close(); return FestivalOutcome::Closed; } // corrupt stage fails closed, never falls into the result branch
+  if(chickenChoice>2) chickenChoice=-1; // corrupt choice re-asks, never reads as the director
   if(dodge) { close(); return FestivalOutcome::Closed; }
   const int count=stage==FestivalStage::Hub?4:stage==FestivalStage::Chicken && chickenChoice<0?3:2;
+  selection=((selection%count)+count)%count; // corrupt selection wraps into the shown lines
   if(nav!=0 && (stage==FestivalStage::Hub || (stage==FestivalStage::Chicken && chickenChoice<0) || stage==FestivalStage::Competition || stage==FestivalStage::CompetitionResult)) {
    selection=(selection+nav+count)%count;
    return FestivalOutcome::Open; // nav+confirm same tick moves only: never confirm a line scrolled unread this tick
@@ -110,11 +114,17 @@ struct FestivalModal {
   hasPending=false; close(); openCooking=true; return FestivalOutcome::CookRequested;
  }
  std::string text() const {
+  if(stage!=FestivalStage::Closed && stage!=FestivalStage::Hub && stage!=FestivalStage::Tasting && stage!=FestivalStage::Chicken && stage!=FestivalStage::Competition && stage!=FestivalStage::CompetitionResult) return "";
+  const int count=stage==FestivalStage::Hub || stage==FestivalStage::Closed?4:stage==FestivalStage::Chicken && chickenChoice<0?3:2;
+  const int sel=((selection%count)+count)%count;
+  const int hour=contextHour<0?0:contextHour>23?23:contextHour;
+  const int party=contextParty<1?1:contextParty>12?12:contextParty;
+  const int poolLeft=tastingPoolLeft<-1?-1:tastingPoolLeft>8?8:tastingPoolLeft;
   std::string out="[Super Bowl Ramen Festival] ";
   if(stage==FestivalStage::Tasting) {
    out+="The tasting stall. A row of small bowls, each one a lesson.";
    if(contextRaining) out+=" Rain drums on the stall awning; the bowls steam underneath it.";
-   else if(contextHour>=22 || contextHour<6) out+=" The row of bowls is lit by lanterns at this hour.";
+   else if(hour>=22 || hour<6) out+=" The row of bowls is lit by lanterns at this hour.";
    out+="\n";
    if(lastTasted.empty()) out+="You have tasted them all. The stall has nothing new to teach.";
    else out+="You taste the "+(lastTastedNames.empty()?lastTastedName:lastTastedNames)+". It is yours now, on every loadout.";
@@ -124,15 +134,15 @@ struct FestivalModal {
   if(stage==FestivalStage::Chicken) {
    out+="A chicken is trying to enforce the three-ajitama limit. The organizers insist it register as a participant before making announcements. The chicken demands to speak to the tournament director.";
    if(contextRaining) out+=" Rain drips off the chicken; it does not blink.";
-   else if(contextHour>=22 || contextHour<6) out+=" By lantern light, the chicken is still on duty.";
+   else if(hour>=22 || hour<6) out+=" By lantern light, the chicken is still on duty.";
    if(contextShellShock) out+=" Since the Shell Shock, it has brought paperwork.";
    if(contextComplete) out+=" In the settled city it still insists the limit holds.";
    else if(contextSeals>=7) out+=" It has heard of your seals and is unimpressed.";
    out+="\n";
-   if(chickenChoice<0) {
-    out+=std::string(selection==0?"> ":"  ")+"Side with the chicken (the rule is the rule)\n";
-    out+=std::string(selection==1?"> ":"  ")+"Side with the organizers (it must register first)\n";
-    out+=std::string(selection==2?"> ":"  ")+"Ask for the director\n";
+   if(chickenChoice<0 || chickenChoice>2) {
+    out+=std::string(sel==0?"> ":"  ")+"Side with the chicken (the rule is the rule)\n";
+    out+=std::string(sel==1?"> ":"  ")+"Side with the organizers (it must register first)\n";
+    out+=std::string(sel==2?"> ":"  ")+"Ask for the director\n";
     out+="Left stick up/down: choose | Cross/R1: decide | Circle: leave.";
     return out;
    }
@@ -145,15 +155,15 @@ struct FestivalModal {
   if(stage==FestivalStage::Competition) {
    out+="The amateur competition. Anyone can enter.";
    if(contextRaining) out+=" The judges sit dry under the awning, scorecards weighted against the rain.";
-   else if(contextHour>=22 || contextHour<6) out+=" The judges keep festival hours by lanterns.";
+   else if(hour>=22 || hour<6) out+=" The judges keep festival hours by lanterns.";
    out+=" Overall 75 or better earns the highest praise";
-   if(tastingPoolLeft==0) out+=", but the tasting pool is already yours: no ingredient remains to win";
+   if(poolLeft==0) out+=", but the tasting pool is already yours: no ingredient remains to win";
    else if(!nextTastingNames.empty()) out+=" and you win the "+nextTastingNames;
    else out+=" and the next tasting ingredient";
    out+=". The judges, and what each values:\n";
    for(const auto& j:kCompetitionJudges) out+=std::string(" - ")+j.name+": "+j.priority+".\n";
-   out+=std::string(selection==0?"> ":"  ")+"Cook your entry\n";
-   out+=std::string(selection==1?"> ":"  ")+"Not now\n";
+   out+=std::string(sel==0?"> ":"  ")+"Cook your entry\n";
+   out+=std::string(sel==1?"> ":"  ")+"Not now\n";
    out+="Left stick up/down: choose | Cross/R1: decide | Circle: leave.";
    return out;
   }
@@ -167,28 +177,28 @@ struct FestivalModal {
     else out+=" You have won everything there is to win here.";
    } else out+=" Not the highest praise. 75 earns it. Cook another entry and try again.";
    out+="\n";
-   out+=std::string(selection==0?"> ":"  ")+"Back to the festival\n";
-   out+=std::string(selection==1?"> ":"  ")+"Cook another entry\n";
+   out+=std::string(sel==0?"> ":"  ")+"Back to the festival\n";
+   out+=std::string(sel==1?"> ":"  ")+"Cook another entry\n";
    out+="Left stick up/down: choose | Cross/R1: decide | Circle: leave.";
    return out;
   }
   // Hub (or Closed, the entry menu).
   if(contextComplete) { out+="The festival goes on in the settled city. Stalls, steam, and everyone who has ever cooked ramen in this city, celebrating without anything left to fear.";
    if(contextRaining) out+=" Rain on the Market, and nobody minds; the stalls carry on under the awnings.";
-   else if(contextHour>=22 || contextHour<6) out+=" The stalls glow by lanterns at this hour.";
+   else if(hour>=22 || hour<6) out+=" The stalls glow by lanterns at this hour.";
    out+="\n"; }
   else if(contextRaining) out+="Rain on the Market, and the festival carries on under the stall awnings. Steam rises into the wet air.\n";
-  else if(contextHour>=22 || contextHour<6) out+="The festival by lanterns. The stalls are quieter at this hour, but the steam and the regulars remain.\n";
+  else if(hour>=22 || hour<6) out+="The festival by lanterns. The stalls are quieter at this hour, but the steam and the regulars remain.\n";
   else out+="The Market is a festival today. Stalls, steam, and everyone who has ever cooked ramen in this city.\n";
   if(contextSeals>=7 && !contextComplete) out+="Word of your seals has reached the stalls; more than one cook nods as you pass.\n";
-  if(contextParty>1) out+="The stalls make room for the party of "+std::to_string(contextParty)+".\n";
-  out+=std::string(selection==0?"> ":"  ")+"Amateur competition: cook a bowl\n";
-  out+=std::string(selection==1?"> ":"  ")+"Ingredient tasting";
-  if(tastingPoolLeft>0) { out+=" ("+std::to_string(tastingPoolLeft)+" of 8 still to taste"; if(!nextTastingNames.empty()) out+="; next: "+nextTastingNames; out+=")"; }
-  else if(tastingPoolLeft==0) out+=" (all 8 tasted)";
+  if(party>1) out+="The stalls make room for the party of "+std::to_string(party)+".\n";
+  out+=std::string(sel==0?"> ":"  ")+"Amateur competition: cook a bowl\n";
+  out+=std::string(sel==1?"> ":"  ")+"Ingredient tasting";
+  if(poolLeft>0) { out+=" ("+std::to_string(poolLeft)+" of 8 still to taste"; if(!nextTastingNames.empty()) out+="; next: "+nextTastingNames; out+=")"; }
+  else if(poolLeft==0) out+=" (all 8 tasted)";
   out+="\n";
-  out+=std::string(selection==2?"> ":"  ")+"The chicken and the director\n";
-  out+=std::string(selection==3?"> ":"  ")+"Leave the festival\n";
+  out+=std::string(sel==2?"> ":"  ")+"The chicken and the director\n";
+  out+=std::string(sel==3?"> ":"  ")+"Leave the festival\n";
   out+="Left stick up/down: choose | Cross/R1: decide | Circle: leave.";
   return out;
  }

@@ -58,7 +58,8 @@ inline constexpr std::array<CompetitionJudge,3> kCompetitionJudges{{
 }};
 struct CompetitionJudging { int scores[3]{}; int overall{}; bool remember{}; };
 inline int competitionJudgeScore(const CompetitionJudge& j,const BowlEvaluation& e) {
- return (j.wTexture*e.texture + j.wBalance*e.balance + j.wTemperature*e.temperature + j.wComposition*e.composition + j.wTechnique*e.technique)/100;
+ const auto field=[](int v){ return v<0?0:v>100?100:v; }; // corrupt evaluation fields clamp to the judged range, never overflow or score past 100
+ return (j.wTexture*field(e.texture) + j.wBalance*field(e.balance) + j.wTemperature*field(e.temperature) + j.wComposition*field(e.composition) + j.wTechnique*field(e.technique))/100;
 }
 inline CompetitionJudging judgeCompetitionBowl(const BowlEvaluation& e) {
  CompetitionJudging r; int total=0;
@@ -85,7 +86,7 @@ struct CompetitionModal {
  void requireRelease() { confirmHeld.fill(true); navHeld.fill(true); }
  bool open() const { return stage!=CompetitionStage::Closed; }
  void begin(CompetitionStage s) { stage=s; selection=0; option=-1; openCooking=false; requireRelease(); }
- void close() { stage=CompetitionStage::Closed; openCooking=false; requireRelease(); }
+ void close() { stage=CompetitionStage::Closed; openCooking=false; hasPending=false; requireRelease(); } // leave means leave: a pending judging must not reopen behind the player
  // One tick of the modal. Register advances the chain (marks step 1);
  // Cook requests the cooking modal (CookRequested); Judged records the
  // entry (marks step 2 + praise flag); Branch resolves to the chosen
@@ -95,20 +96,23 @@ struct CompetitionModal {
   bool confirm=false; int nav=0;
   for(unsigned i=0;i<12;i++) {
    const bool connected=(presence&(1u<<i))!=0 && in[i].connected && !in[i].cancel;
-   const bool down=connected && (in[i].interact || in[i].fire);
+   if(!connected) { confirmHeld[i]=true; navHeld[i]=true; continue; } // joiner rule: an absent slot must release first, so joining holding Confirm never resolves unread
+   const bool down=in[i].interact || in[i].fire;
    // Host authority (Phase F): when hostSlot names a slot, only that
    // slot's confirm resolves the competition; nav stays shared
    // deliberation. hostSlot<0 is the legacy any-player rule. Edge
    // tracking still runs for every slot, so a held button never fires
    // on a later handoff.
    confirm=confirm || (down && !confirmHeld[i] && (hostSlot<0 || static_cast<int>(i)==hostSlot)); confirmHeld[i]=down;
-   const float z=connected?Arena::safe(in[i].z):0.f;
+   const float z=Arena::safe(in[i].z);
    const int direction=z<-.5f?-1:z>.5f?1:0;
    if(direction!=0 && !navHeld[i] && nav==0) nav=direction;
    navHeld[i]=std::abs(z)>.3f;
   }
   if(stage==CompetitionStage::Closed) return CompetitionOutcome::Closed;
+  if(stage!=CompetitionStage::Register && stage!=CompetitionStage::Cook && stage!=CompetitionStage::Judged && stage!=CompetitionStage::Branch) { close(); return CompetitionOutcome::Closed; } // corrupt stage fails closed, never falls into the branch resolve
   const int count=stage==CompetitionStage::Branch?5:2;
+  selection=((selection%count)+count)%count; // corrupt selection wraps into the shown lines, never resolves an unshown option
   const bool praise=competitionEarnedPraise(log);
   if(nav!=0) {
    int next=selection;
@@ -116,6 +120,7 @@ struct CompetitionModal {
    // entry did not earn it).
    do { next=(next+nav+count)%count; } while(stage==CompetitionStage::Branch && next==4 && !praise);
    selection=next;
+   return CompetitionOutcome::Open; // nav+confirm same tick moves only: never confirm a line scrolled unread this tick
   }
   if(!confirm) return CompetitionOutcome::Open;
   if(stage==CompetitionStage::Register) {
@@ -141,13 +146,16 @@ struct CompetitionModal {
  // begin(). The Cook stage lists the judges and their priorities, so the
  // criteria are transparent before the player cooks.
  std::string text(const std::array<const char*,4>& beats,const std::array<const char*,5>& options,bool praise) const {
+  if(stage!=CompetitionStage::Closed && stage!=CompetitionStage::Register && stage!=CompetitionStage::Cook && stage!=CompetitionStage::Judged && stage!=CompetitionStage::Branch) return "";
+  const int count=stage==CompetitionStage::Branch?5:2;
+  const int sel=((selection%count)+count)%count;
   std::string out="[The Last Bowl] ";
   if(stage==CompetitionStage::Cook) {
    out+=std::string(beats[1])+"\n";
    out+="The judges, and what each values:\n";
    for(const auto& j:kCompetitionJudges) out+=std::string(" - ")+j.name+": "+j.priority+".\n";
-   out+=std::string(selection==0?"> ":"  ")+"Cook your competition entry\n";
-   out+=std::string(selection==1?"> ":"  ")+"Not now\n";
+   out+=std::string(sel==0?"> ":"  ")+"Cook your competition entry\n";
+   out+=std::string(sel==1?"> ":"  ")+"Not now\n";
    out+="Left stick up/down: choose | Cross/R1: decide.";
    return out;
   }
@@ -156,15 +164,15 @@ struct CompetitionModal {
    out+="The chef tastes every bowl. The judges score yours:\n";
    for(int i=0;i<3;i++) out+=std::string(" - ")+kCompetitionJudges[static_cast<std::size_t>(i)].name+": "+std::to_string(pending.scores[static_cast<std::size_t>(i)])+"\n";
    out+="Overall: "+std::to_string(pending.overall)+". The chef's card says '"+std::string(pending.remember?"remember":"close")+"'.\n";
-   out+=std::string(selection==0?"> ":"  ")+"See the results\n";
-   out+=std::string(selection==1?"> ":"  ")+"Cook another entry\n";
+   out+=std::string(sel==0?"> ":"  ")+"See the results\n";
+   out+=std::string(sel==1?"> ":"  ")+"Cook another entry\n";
    out+="Left stick up/down: choose | Cross/R1: decide.";
    return out;
   }
   if(stage==CompetitionStage::Branch) {
    out+=std::string(beats[3])+"\n";
    for(int i=0;i<5;i++) {
-    out+=std::string(i==selection?"> ":"  ")+options[static_cast<std::size_t>(i)];
+    out+=std::string(i==sel?"> ":"  ")+options[static_cast<std::size_t>(i)];
     if(i==4 && !praise) out+=" (the card did not say 'remember')";
     out+="\n";
    }
@@ -173,8 +181,8 @@ struct CompetitionModal {
   }
   // Register (or Closed, the entry menu).
   out+=std::string(beats[0])+"\n";
-  out+=std::string(selection==0?"> ":"  ")+"Register for the competition\n";
-  out+=std::string(selection==1?"> ":"  ")+"Not now\n";
+  out+=std::string(sel==0?"> ":"  ")+"Register for the competition\n";
+  out+=std::string(sel==1?"> ":"  ")+"Not now\n";
   out+="Left stick up/down: choose | Cross/R1: decide.";
   return out;
  }
