@@ -142,14 +142,15 @@ int main() {
   }
  }
  // Torn choice: a completed quest whose choice exceeds the option
- // range renders the empty result, matching the old table read of an
- // empty option slot.
+ // range is never result-due (quest depth 6), so it renders nothing
+ // instead of the old header with an empty result line.
  { const QuestLog tornLog=logWith(7,3,5,4,0,1);
-   require(storyText(tornLog,5,StoryTrigger::Counter,false,0)=="\n[The Perfect Pressure] ","M5: torn choice renders the empty result"); }
+   require(storyText(tornLog,5,StoryTrigger::Counter,false,0).empty(),"M5: torn choice renders no empty result"); }
  // Choice 255 is loader-unreachable (validQuestLog caps choices at 5)
- // and must render the same empty result, never index out of range.
+ // and must render the same as any torn choice (nothing), never index
+ // out of range.
  { const QuestLog torn255=logWith(7,3,255,4,0,1);
-   require(storyText(torn255,5,StoryTrigger::Counter,false,0)=="\n[The Perfect Pressure] ","M5: choice 255 renders the empty result"); }
+   require(storyText(torn255,5,StoryTrigger::Counter,false,0).empty(),"M5: choice 255 renders no empty result"); }
  // Multi-quest concatenation follows the story order, with several
  // quests active at once, over the clock sweep.
  for(int clock=0;clock<=40;clock++) {
