@@ -3632,7 +3632,8 @@ struct Session {
   // fight and the telegraph-callout gate never opened. The entrance
   // cinematic above still freezes the dwell, so the intro is read
   // during the entrance and expires during the fight.
-  if(ambientTextTicks>0 && --ambientTextTicks==0) ambientText.clear();
+  // Soak depth 2 decrements the dwell once per sim tick before this
+  // branch runs, so the regional fight no longer decrements it again.
   // Limitless Ajitama (Susano M8): Square (interact) spends the party's
   // daily Domain charge for the rest of this fight. A revive or poison
   // cure in progress (or in range for a held interact) suppresses the
@@ -6072,7 +6073,24 @@ struct Session {
     // Co-op depth 3: the join/leave note appends to a live banner
     // instead of replacing it, so churn never eats a victory or
     // objective line the party is still reading.
-    if(!ambientText.empty() && ambientTextTicks>0) { ambientText+="\n"+note; ambientTextTicks=std::max(ambientTextTicks,240); }
+    // Soak depth 2: a new churn note replaces the previous churn note
+    // instead of stacking under it, so join/leave every tick keeps the
+    // banner bounded (it grew to megabytes) while non-churn lines the
+    // party is reading stay.
+    if(!ambientText.empty() && ambientTextTicks>0) {
+     std::string kept; kept.reserve(ambientText.size());
+     std::size_t at=0;
+     while(at<ambientText.size()) {
+      const auto nl=ambientText.find('\n',at);
+      const std::string_view line(ambientText.data()+at,(nl==std::string::npos?ambientText.size():nl)-at);
+      const bool churn=line.find(" joined the party.")!=std::string_view::npos || line.find(" left the party.")!=std::string_view::npos;
+      if(!churn && !line.empty()) { if(!kept.empty()) kept+='\n'; kept.append(line.data(),line.size()); }
+      if(nl==std::string::npos) break;
+      at=nl+1;
+     }
+     ambientText=kept.empty()?note:kept+"\n"+note;
+     ambientTextTicks=std::max(ambientTextTicks,240);
+    }
     else { ambientText=note; ambientTextTicks=240; }
    }
    // Crew callouts: observe fight beats and surface one pending line
@@ -6222,6 +6240,18 @@ struct Session {
   if(world.exploring && !regional.has_value() && !cinematicActive() && arena.boss.state!=ramen::BossState::Transition && !reducedMotion) camera.followExploration(world,cameraPresence(in,presence)); // a disconnected walker's stale position must not pull the party camera; a regional fight draws arena coordinates: the exploration pan (the trigger spot) warped every Common arena (Boss playtest 2026-12-08)
   weather.step(); // One active fixed tick; opening/dialogue included, Android pause excluded.
   clock.step(); // The world clock advances with gameplay (1 in-game minute per 60 ticks).
+  // Soak depth 2: second-scale timers tick with the clock on every sim
+  // tick, not only in exploration. The banner dwell, the boss-order arm
+  // window, and the district-shop XP cooldown used to freeze for whole
+  // fights and modal visits (a 90-tick TEAM OPENING banner stayed up for
+  // an entire fight; an armed order outlived a Bowl Builder visit and
+  // confirmed stale on return; the shop cooldown text promised seconds
+  // that never elapsed outside exploration). Suite and video returns
+  // above consume no sim ticks, so they stay frozen there by design;
+  // tutorial/epilogue keep their own decrement before their returns.
+  if(ambientTextTicks>0 && --ambientTextTicks==0) ambientText.clear();
+  if(pendingBossChallengeTicks>0 && --pendingBossChallengeTicks==0) { pendingBossChallenge.reset(); pendingBossChallengeBy=-1; }
+  for(auto& cd:shopCooldownTicks) if(cd>0) --cd;
   syncDomainDay(domain,clock); // The Domain day follows the WorldClock (Susano M8): a new day restores the charge when unlocked.
   advanceMemoryDay(npcMemory,clock.day); // NPC memory recency: a new day re-arms acknowledged lines.
   if(fortuneBlocking()) {
@@ -6481,7 +6511,6 @@ struct Session {
    brothWalkers.step(world.walkers,presence);
    brothWalkers.stepInteraction();
    if(brothWalkers.maybeSpawn(world.area,clock.day,world.visits[static_cast<std::size_t>(world.area)],cinematicDef!=nullptr || regional.has_value() || chats.active() || winter.modalActive()) && (ambientText.empty() || ambientTextTicks==0)) { ambientText=brothWalkers.text(presence); ambientTextTicks=bannerDwellTicks(ambientText,240); } // spawn announcement yields to a live banner
-   if(ambientTextTicks>0 && --ambientTextTicks==0) ambientText.clear();
    if(world.area==AreaId::KelleySquare) {
     StuggleContext sctx; sctx.raining=weather.raining(); sctx.liberatedRestaurants=sealCount(bossProgress); sctx.maxPlayerLevel=maxPlayerLevel(); sctx.susanoDefeated=bossProgress.susanoDefeated; sctx.chickenNearby=false; sctx.kelleyVisits=world.visits[2];
     stuggle.step(world.walkers,presence,clock,sctx);
@@ -6546,7 +6575,6 @@ struct Session {
      }
     }
    }
-   for(auto& cd:shopCooldownTicks) if(cd>0) --cd;
    // Interiors depth 4: walking away cancels the armed order, as the
    // arm line promises. The arm held for its full 5 s after the
    // arming player left the shop (or the guarded gate), so returning
@@ -6558,7 +6586,6 @@ struct Session {
     const bool atGuardedGate=side!=0 && livingGateGuard(world.area,side,bossProgress)==*pendingBossChallenge;
     if(!atShop && !atGuardedGate) { pendingBossChallenge.reset(); pendingBossChallengeTicks=0; pendingBossChallengeBy=-1; }
    }
-   if(pendingBossChallengeTicks>0 && --pendingBossChallengeTicks==0) { pendingBossChallenge.reset(); pendingBossChallengeBy=-1; }
    pendingBossChallengeFresh=false; // an arm from an earlier tick may now be completed
    if(world.area!=npcSelectionArea) { npcSelections={}; npcSelectionArea=world.area; }
    for(unsigned i=0;i<12;i++) if(npcCycleEdge[i]!=0) cycleTalkSelection(i,npcCycleEdge[i]);
