@@ -98,7 +98,7 @@ int main() {
    HEAP_SESSION(s); exploreIn(s,static_cast<AreaId>(a),15);
    s.ambientText.clear(); s.ambientTextTicks=0;
    s.showArrivalBanner(1u);
-   require(s.ambientTextTicks==420,"first-visit arrival banner runs 420 ticks for sign and landmark");
+   require(s.ambientTextTicks==600,"first-visit arrival banner dwell follows the reading budget (district depth 4; was fixed 420)");
    require(s.ambientText.find("Sign: ")!=std::string::npos,"first visit reads the street sign");
    const auto ls=linesOf(s.ambientText);
    // Name, objective, atmosphere (district identity pass B), plus the
