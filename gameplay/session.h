@@ -6192,7 +6192,7 @@ struct Session {
   int mabelGranted=0; int mabelFullness=15; bool mabelAny=false;
   if(firstSatisfied && completeGameMode) {
    mabelGranted=awardPartyTickets(meal,presence,3);
-   for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) { mabelAny=true; const int before=meal.diners[i].fullness; if(before<kMaxFullness) meal.diners[i].fullness=std::min(kMaxFullness,before+15); mabelFullness=std::min(mabelFullness,meal.diners[i].fullness-before); }
+   for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) { mabelAny=true; const int before=std::clamp(meal.diners[i].fullness,0,kMaxFullness); meal.diners[i].fullness=before; if(before<kMaxFullness) meal.diners[i].fullness=std::min(kMaxFullness,before+15); mabelFullness=std::min(mabelFullness,meal.diners[i].fullness-before); }
    if(!mabelAny) mabelFullness=0;
   }
   customer.verdict=verdict.line;
