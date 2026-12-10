@@ -100,6 +100,8 @@ struct RegionalBossEncounter {
   arena.setPresence(effectiveMask);
   arena.allowRevive=capabilities.allowRevive;
   arena.separateParty=true; // regional fights separate players like combat arenas (device finding 2026-11-24: without this, two players could share a spot and their overhead numbers overlapped exactly)
+  arena.shopCollisionEnabled=true; // solid shop furniture/differentials impose in the fight (audit remainder 2026-12-09)
+  arena.shopBossId=bossId;
   int n=0; for(unsigned i=0;i<12;i++) if((humanMask&(1u<<i))!=0) ++n;
   bossMaxHealth=baseHealth+perPlayer*std::max(0,n-1);
   bossHealth=bossMaxHealth;
@@ -115,7 +117,14 @@ struct RegionalBossEncounter {
   std::array<CombatantView,12> views{};
   for(int i=0;i<12;++i) views[static_cast<std::size_t>(i)]={arena.players[static_cast<std::size_t>(i)].x,arena.players[static_cast<std::size_t>(i)].z,arena.players[static_cast<std::size_t>(i)].connected,arena.players[static_cast<std::size_t>(i)].evading,arena.players[static_cast<std::size_t>(i)].health};
   const BossState stateBeforeBossStep=boss.state;
+  const float bossPrevX=boss.x,bossPrevZ=boss.z;
   boss.step(views);
+  // Solid shop props impose on the boss too, while it is grounded
+  // (height <= 0.6, the separation rule's ground test): a flying
+  // boss crosses over the furniture, a grounded boss slides along
+  // it and never enters. Movement-blocking, so a boss spawning
+  // inside a differential footprint walks out freely.
+  if(boss.height<=0.6f) resolveBossShopCollision(id,bossPrevX,bossPrevZ,boss.x,boss.z,0.55f,true);
   // A phase transition breaks every lock: completion fires inside
   // boss.step when the transition timer ends (entry is caught at the
   // syncPhaseToHealth call below). Single-phase bosses never enter

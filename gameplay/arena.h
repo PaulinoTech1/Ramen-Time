@@ -8,6 +8,7 @@
 #include <arm_neon.h>
 #endif
 #include "bosses/golden_chicken.h"
+#include "boss_shops.h" // shop prop colliders (data + pure resolve; no fight runs there)
 #include "arena_props.h"
 #include "boss_scaling.h"
 #include "build_types.h"
@@ -142,6 +143,15 @@ struct Arena {
  // Session's observation tolerates counter regression (a reset arena
  // reads below the last-seen value) by re-syncing without granting.
  std::array<int,12> reviveCompletions{},cureCompletions{},guardBlocks{};
+ // Regional poison age (balance pass 2026-12-09): a regional dose
+ // expires after kRegionalPoisonTicks instead of ticking forever.
+ // Solo, one dose was a permanent 1 HP/30-tick death clock with no
+ // self-cure (the cure channel needs an ally); the archetype balance
+ // instrument showed defensive parties grinding to death on Census
+ // Hen and Truffle Tyrant poison alone. Combat (Golden opening)
+ // poison is untouched. Transient, never serialized.
+ static constexpr int kRegionalPoisonTicks=1800; // 30 s at 60 ticks/s
+ std::array<int,12> poisonAgeTicks{};
  // Technique mastery XP: accumulated grants per player per technique
  // (13 kTech* indices), drained by Session::drainMasteryXp after each
  // arena step. masteryCooldown is the anti-farm gate: after a technique
@@ -157,6 +167,13 @@ struct Arena {
  // charging false->true edge (0 = unset); stackBroken latches when a
  // stack member moves during a charge, until release/cancel.
  bool stackEnabled{};
+ // Arena shop prop collision (audit remainder, 2026-12-09): solid
+ // shop furniture and differential props block player entry in
+ // regional fights. Transient, never serialized; false by default,
+ // set only by RegionalBossEncounter, so direct-Arena fixtures, the
+ // Golden opening arena, and the host bench are unchanged.
+ bool shopCollisionEnabled{};
+ BossId shopBossId{BossId::GoldenChicken};
  std::array<std::uint64_t,12> chargeStartTick{};
  std::array<bool,12> stackBroken{};
  // Grant 1 mastery XP to a player for a technique, if the technique is
@@ -283,6 +300,18 @@ struct Arena {
  }
  void step(const std::array<Input,12>& inputs,Profiler* profiler=nullptr) {
   ++ticks;
+  // Shop prop collision resolves against tick-start positions:
+  // movement, separation, knockback, and pulls all block on entry
+  // and never shove a player who started inside a footprint.
+  std::array<float,12> shopPrevX{},shopPrevZ{};
+  if(shopCollisionEnabled) for(int i=0;i<12;++i) { shopPrevX[static_cast<std::size_t>(i)]=players[static_cast<std::size_t>(i)].x; shopPrevZ[static_cast<std::size_t>(i)]=players[static_cast<std::size_t>(i)].z; }
+  auto resolveShopProps=[&]() {
+   if(!shopCollisionEnabled) return;
+   for(int i=0;i<12;++i) {
+    auto& p=players[static_cast<std::size_t>(i)];
+    if(p.present) resolveBossShopCollision(shopBossId,shopPrevX[static_cast<std::size_t>(i)],shopPrevZ[static_cast<std::size_t>(i)],p.x,p.z,0.32f,false,static_cast<unsigned>(i));
+   }
+  };
   if(combat && !scalingLatched) {
    scalingLatched=true;
    int n=0;
@@ -464,6 +493,7 @@ struct Arena {
     }
    }
   }
+  resolveShopProps(); // separation may push a player into furniture; block the entry
   // A short, bounded sidestep reacts to an approaching projectile. No
   // evasion during telegraphs, execution or recovery: committed attacks
   // and recovery remain reliable punish windows, with unchanged hitboxes.
@@ -648,7 +678,8 @@ struct Arena {
   for(std::uint32_t pm=presentMask;pm;pm&=(pm-1u)) {
    const int i=std::countr_zero(pm); auto& p=players[i]; // poison: 1 HP per dose every 30 ticks until cured; contagious at 2 doses. Phase 3 (F1): ungated from combat-only so regional poison (Census Red Tape, Truffle Aromatic Overload) actually ticks; the encounter caps regional doses at 1, so contagion stays combat-only in practice.
    if(!combat && p.connected && p.health>0 && p.poisonImmuneTicks>0) --p.poisonImmuneTicks; // regional immunity ticks down here (the combat path decrements it in the ash-hazard block above); without this a dodge-cure would grant permanent regional immunity.
-   if(!p.present || !p.connected || p.health<=0 || p.poisonDoses==0) continue; // D1: a disconnected player's poison neither ticks nor spreads, matching every other damage path; doses stay intact and resume on reconnect, so a dropped controller can never record an unfair defeat.
+   if(!p.present || !p.connected || p.health<=0 || p.poisonDoses==0) { if(p.poisonDoses==0) poisonAgeTicks[static_cast<std::size_t>(i)]=0; continue; } // D1: a disconnected player's poison neither ticks nor spreads, matching every other damage path; doses stay intact and resume on reconnect, so a dropped controller can never record an unfair defeat.
+   if(!combat && ++poisonAgeTicks[static_cast<std::size_t>(i)]>=kRegionalPoisonTicks) { p.poisonDoses=0; p.poisonTicks=0; poisonAgeTicks[static_cast<std::size_t>(i)]=0; continue; } // regional dose expires (balance pass 2026-12-09); combat poison never expires
    if(++p.poisonTicks>=30) { p.poisonTicks=0; if(soy[i]!=Soy::Garlic || ((ticks/30u)&1u)!=0) { p.health=std::max(0,p.health-p.poisonDoses); p.events|=32; } if(p.health==0) { if(!(combat && boss.phase==3)) p.poisonDoses=0; cancelActions(i); } }
    if(combat && p.poisonDoses>=2) for(std::uint32_t jm=connectedMask;jm;jm&=(jm-1u)) { const int j=std::countr_zero(jm); if(j!=i && players[j].connected && players[j].health>0 && players[j].poisonDoses==0) { float dx=players[j].x-p.x,dz=players[j].z-p.z; if(dx*dx+dz*dz<=.81f) { players[j].poisonDoses=1; players[j].events|=4096; } } } // contagion stays combat-only: regional doses cap at 1, so it cannot trigger in a regional fight, and spreading in non-combat arenas stalls the cure channel (save_progression fixture). Targets are connected-gated (D1, same as the grab contagion above): a disconnected player cannot be infected while dropped.
   }
@@ -674,7 +705,7 @@ struct Arena {
     helper.reviveTicks=0; helper.reviveTarget=-1; helper.events|=256;
    }
   }
-
+  resolveShopProps(); // knockback/pulls this tick block on furniture entry too
  }
 };
 // Thrown-egg presentation (tutorial rework, Boss 2026-11-24): the one
