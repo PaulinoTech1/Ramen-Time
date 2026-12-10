@@ -53,12 +53,16 @@ int main() {
   const std::string t3=mapText(w,p,bad);
   require(!has(t3,"(you are here)"),"corrupt destination at corrupt area is not here");
  }
- // --- Spoken map: corrupt manual destination speaks no route ---
+ // --- Spoken map: a corrupt manual destination is no manual destination ---
+ // Guidance depth 5: mapDestinationEffective falls back to the
+ // objective default, so the spoken map reads exactly as with no pick
+ // (never an out-of-range route).
  {
   Session s; s.world.area=AreaId::Market; s.world.visited=allVisited;
+  const std::string unset=voiceMapText(s);
   s.map.destination=bad;
   const std::string v=voiceMapText(s);
-  require(!has(v,"Route to") && !has(v,"No route") && !has(v,"Destination:"),"corrupt destination silent in spoken map");
+  require(v==unset,"corrupt destination speaks as no destination");
  }
  // --- Destination agreement: every pair routes to its destination ---
  for(int from=0;from<12;from++) for(int to=0;to<12;to++) {

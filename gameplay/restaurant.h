@@ -65,8 +65,10 @@ struct Diner {
  std::array<int,kFoodCount> tray{};
  std::array<int,kMissMenuCount> missTray{}; // Miss Ramen bowls (#812, Showroom Special, Blue Pillar); shares tickets/fullness with the Kuru Kuru tray
  int cursor{}; MealResult last{MealResult::None}; int lastItem{-1}; // UI only, not persisted
- int trayCount() const { int n=0; for(int c:tray) n+=c; return n; }
- int missTrayCount() const { int n=0; for(int c:missTray) n+=c; return n; }
+ // Economy depth 6: corrupt counts saturate instead of overflowing
+ // the sum (UBSan) or reading negative; valid trays are unchanged.
+ int trayCount() const { int n=0; for(int c:tray) n+=std::clamp(c,0,kTrayCapacity); return n; }
+ int missTrayCount() const { int n=0; for(int c:missTray) n+=std::clamp(c,0,kTrayCapacity); return n; }
 };
 inline HungerTier tierOf(int fullness) { return fullness<20?HungerTier::Starving:fullness<60?HungerTier::Peckish:fullness<kTooFullToEat?HungerTier::Satisfied:HungerTier::Full; }
 inline const char* tierName(HungerTier t) { switch(t) { case HungerTier::Starving: return "STARVING"; case HungerTier::Peckish: return "PECKISH"; case HungerTier::Satisfied: return "SATISFIED"; default: return "FULL"; } }
@@ -84,6 +86,7 @@ inline MealResult eat(Diner& d,int item) {
  if(item<0 || item>=kFoodCount) return MealResult::BadItem;
  auto& count=d.tray[static_cast<std::size_t>(item)];
  if(count<=0) return MealResult::NothingToEat;
+ d.fullness=std::clamp(d.fullness,0,kMaxFullness); // corrupt fullness repairs, never stays negative
  if(d.fullness>=kTooFullToEat) return MealResult::TooFull; // item stays in the tray
  --count; d.fullness=std::min(kMaxFullness,d.fullness+kMenu[static_cast<std::size_t>(item)].fullness); d.decayTicks=0; return MealResult::Ate;
 }
@@ -104,6 +107,7 @@ inline MealResult eatMiss(Diner& d,int item) {
  if(item<0 || item>=kMissMenuCount) return MealResult::BadItem;
  auto& count=d.missTray[static_cast<std::size_t>(item)];
  if(count<=0) return MealResult::NothingToEat;
+ d.fullness=std::clamp(d.fullness,0,kMaxFullness);
  if(d.fullness>=kTooFullToEat) return MealResult::TooFull; // item stays on the tray
  --count; d.fullness=std::min(kMaxFullness,d.fullness+kMissMenu[static_cast<std::size_t>(item)].fullness); d.decayTicks=0; return MealResult::Ate;
 }
@@ -131,6 +135,8 @@ struct Restaurant {
  // Called once per active-fight tick (fight not yet won or lost).
  void hungerTick(unsigned presence) {
   for(unsigned i=0;i<12;i++) { if((presence&(1u<<i))==0) continue; auto& d=diners[i];
+   d.decayTicks=std::clamp(d.decayTicks,0,kHungerDecayTicks-1);
+   d.fullness=std::clamp(d.fullness,0,kMaxFullness);
    if(++d.decayTicks>=kHungerDecayTicks) { d.decayTicks=0; d.fullness=std::max(0,d.fullness-1); } }
  }
  // Returns the smallest actual grant among present diners (cap-honest:
@@ -138,7 +144,7 @@ struct Restaurant {
  int reward(unsigned presence) {
   if(fightRewarded) return 0; fightRewarded=true;
   int actual=kWinTickets; bool any=false;
-  for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) { any=true; const int before=diners[i].tickets; if(before<kMaxTickets) diners[i].tickets=std::min(kMaxTickets,before+kWinTickets); actual=std::min(actual,diners[i].tickets-before); }
+  for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) { any=true; const int before=std::max(0,diners[i].tickets); diners[i].tickets=before; if(before<kMaxTickets) diners[i].tickets=std::min(kMaxTickets,before+kWinTickets); actual=std::min(actual,diners[i].tickets-before); }
   return any?actual:0;
  }
  // Applies hunger to a freshly built fight. The fight-start health scales
@@ -160,6 +166,7 @@ struct Restaurant {
   if(action==kActionFestival) { out=CounterAction::Festival; return MealResult::None; }
   if(action==kActionAntidote) {
    d.lastItem=-2;
+   if(d.antidotes<0) d.antidotes=0; // corrupt stock repairs before the sale
    if(d.antidotes>=6) return d.last=MealResult::TrayFull;
    if(d.tickets<2) return d.last=MealResult::NoTickets;
    d.tickets-=2;++d.antidotes;return d.last=MealResult::Ordered;
@@ -235,20 +242,20 @@ struct Restaurant {
 inline std::string actionLabel(const Diner& d,int action) {
  if(action==kActionKaedama) return "Order Kaedama (Second Helping)";
  if(action<0 || action>=kCounterActions) return "No action";
- if(action==kActionAntidote) { std::string label="Buy Antidote - 2 tickets (have "+std::to_string(d.antidotes)+"/6; cures poison)"; if(d.antidotes>=6) label+=" (full)"; else if(d.tickets<2) label+=" (need "+std::to_string(2-d.tickets)+" more)"; return label; }
+ if(action==kActionAntidote) { std::string label="Buy Antidote - 2 tickets (have "+std::to_string(std::clamp(d.antidotes,0,6))+"/6; cures poison)"; if(d.antidotes>=6) label+=" (full)"; else if(d.tickets<2) label+=" (need "+std::to_string(2-d.tickets)+" more)"; return label; }
  if(action==kActionFightAgain) return "Challenge the Golden Chicken again (hunger sets your start)";
  if(action==kActionLeave) return "Leave the counter";
  if(action==kActionCook) return "Cook a bowl at the counter to learn the recipe and earn XP (the cook shows you how)";
  if(action==kActionTalk) return "Talk to Mabel, the morning regular (she wants the old way)";
  if(action==kActionFestival) return "Super Bowl Ramen Festival (competition, tasting, and a chicken)";
  if(action==kActionRest) return "Rest until morning (a new day begins at 08:00)";
- if(action>=kActionEatMissBase && action<kActionEatMissBase+kMissMenuCount) { const int item=action-kActionEatMissBase; const auto& mf=kMissMenu[static_cast<std::size_t>(item)]; const int have=d.missTray[static_cast<std::size_t>(item)]; if(have<=0) return std::string("Eat ")+mf.name+" (none on your tray; order one at Miss Ramen first)"; if(d.fullness>=kTooFullToEat) return std::string("Eat ")+mf.name+" (too full to eat now; have "+std::to_string(have)+")"; return std::string("Eat ")+mf.name+", +"+std::to_string(std::min(mf.fullness,kMaxFullness-d.fullness))+" fullness (have "+std::to_string(have)+")"; }
+ if(action>=kActionEatMissBase && action<kActionEatMissBase+kMissMenuCount) { const int item=action-kActionEatMissBase; const auto& mf=kMissMenu[static_cast<std::size_t>(item)]; const int have=d.missTray[static_cast<std::size_t>(item)]; if(have<=0) return std::string("Eat ")+mf.name+" (none on your tray; order one at Miss Ramen first)"; if(d.fullness>=kTooFullToEat) return std::string("Eat ")+mf.name+" (too full to eat now; have "+std::to_string(have)+")"; return std::string("Eat ")+mf.name+", +"+std::to_string(std::min(mf.fullness,kMaxFullness-std::clamp(d.fullness,0,kMaxFullness)))+" fullness (have "+std::to_string(have)+")"; }
  const auto& f=kMenu[static_cast<std::size_t>(action%kFoodCount)];
  if(action<kFoodCount) { std::string label=std::string("Order ")+f.name+" - "+std::to_string(f.cost)+" ticket"+(f.cost==1?"":"s")+", +"+std::to_string(f.fullness)+" fullness ("+f.blurb+")"; if(d.trayCount()+d.missTrayCount()>=kTrayCapacity) label+=" (tray full)"; else if(d.tickets<f.cost) label+=" (need "+std::to_string(f.cost-d.tickets)+" more)"; return label; }
  const int have=d.tray[static_cast<std::size_t>(action%kFoodCount)];
  if(have<=0) return std::string("Eat ")+f.name+" (none on your tray; order one first)";
  if(d.fullness>=kTooFullToEat) return std::string("Eat ")+f.name+" (too full to eat now; have "+std::to_string(have)+")";
- return std::string("Eat ")+f.name+", +"+std::to_string(std::min(f.fullness,kMaxFullness-d.fullness))+" fullness (have "+std::to_string(have)+")";
+ return std::string("Eat ")+f.name+", +"+std::to_string(std::min(f.fullness,kMaxFullness-std::clamp(d.fullness,0,kMaxFullness)))+" fullness (have "+std::to_string(have)+")";
 }
 inline std::string Restaurant::labelFor(const Diner& d,int action) const {
  if(action!=kActionKaedama) return actionLabel(d,action);
