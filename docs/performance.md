@@ -181,3 +181,26 @@ Readings:
 Known limits:
 - **Probe 1 overflows the vertex stream, so it drains mid-frame.** Its colour draws then run before the shadow pass and are counted under the shadow fence. Its total busy time is right; its split is not. It also had 34 of 1320 frames unresolved.
 - **Presentation is still the scene's own fixture.** These are probe scenes, not scenarios B/E, and 20 s runs are not a sustained or thermal claim.
+
+## Host performance depth pass 2 (2026-12-09, autonomous refinement run)
+
+Re-measured on main b5561e05 (host Release, shared-CPU VM, relative
+only; allocation counts are the deterministic figures). Scene budgets
+unchanged from the PR #71 audit: worst district Canal 273 parts /
+10,104 verts / 4 prefetch chunk frames, Market hall 225 / 11,352 / 4,
+boss arena venue 42-43 boxes for all 19 bosses. Arena tick 0.32 us
+(1p), 0.40 us (4p), 0.94 us (12p), zero allocations; roughly linear,
+no O(n^2) term visible at 12 players.
+
+Guidance derivation, the largest host churn PR #71 recorded, reduced
+with byte-identical output (hash-verified over 48 seal/area states):
+explorationGuideText mid-campaign 64 -> 39 allocations per call
+(12,367 -> 9,246 bytes), worldText 27 -> 9, explorationGoal 16 -> 12.
+Fixes: dedupeRepeatedLine compares line views and reserves once
+(was a substring allocation per line), worldText and the guide head
+reserve their final size, the 12-player gate status list appends in
+place (appendGateLine), and both BFS route searches use a fixed
+array queue instead of std::queue deque chunks. Allocation ceilings
+pinned by tests/perf_depth2_tests.cpp. No behavior change;
+HOST_BENCH_CHECKSUM=3521 unchanged. Device frame proof remains
+Boss's on return.

@@ -2185,14 +2185,20 @@ struct Session {
  // line are removed; order and every other line are unchanged.
  static std::string dedupeRepeatedLine(const std::string& text,const std::string& line) {
   if(line.empty() || text.empty()) return text;
+  // Perf depth 2: compare line views and reserve once; the old form
+  // allocated a substring per line plus growth reallocations of the
+  // output on every guide derivation. Output bytes unchanged.
   std::string out;
+  out.reserve(text.size());
+  const std::string_view whole(text);
+  const std::string_view needle(line);
   bool seen=false;
   std::size_t pos=0;
   while(pos<text.size()) {
    const std::size_t nl=text.find('\n',pos);
    const std::size_t end=(nl==std::string::npos)?text.size():nl;
-   const std::string cur=text.substr(pos,end-pos);
-   if(cur==line) {
+   const std::string_view cur=whole.substr(pos,end-pos);
+   if(cur==needle) {
     if(seen) { if(nl==std::string::npos) break; pos=nl+1; continue; }
     seen=true;
    }
@@ -2406,6 +2412,7 @@ struct Session {
   // moment a walker enters a trigger and clears the moment they leave,
   // because the guide is re-derived live from walker positions.
   std::string head;
+  head.reserve(1024); // perf depth 2: guide head growth reallocations
   // A8: the wipe-retry line reads first, ahead of the objective:
   // it is the standing offer for the wiped boss, and the wiped
   // boss's own challenge prompt is suppressed below while the
