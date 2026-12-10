@@ -63,6 +63,8 @@ inline constexpr std::array<RegionalShopUnlock, kDistrictShopCount> kRegionalSho
  {"high_hydration_noodles","High-Hydration Noodles",2},   // 7: Regatta Point Brine (Quinsigamond)
  {"thick_wavy_noodles",    "Thick Wavy Noodles",    2},   // 8: Restaurant Row Tasting Hall
  {"vegetable_broth",       "Vegetable Broth",       2},   // 9: Elm Park Bridge Noodle Cart
+ {"paitan_broth",          "Paitan Broth",          2},   // 10: Underground Broth Laboratory (Tonkotsu Titan)
+ {"wood_ear",              "Wood Ear Mushrooms",    2},   // 11: Luxury Truffle Tasting Room (Truffle Tyrant)
 }};
 
 inline void awardPartyTickets(Restaurant& meal, unsigned presence, int tickets) {
@@ -74,7 +76,7 @@ inline void awardPartyTickets(Restaurant& meal, unsigned presence, int tickets) 
 }
 
 // Grants a regional ingredient + bonus tickets across all loadouts on first taste;
-// completing all 10 Worcester shops awards Master Chef Bowl + Double Soup!
+// completing all Worcester shops awards Master Chef Bowl + Double Soup!
 inline std::string applyRegionalShopFirstTaste(
  int shopIdx,
  unsigned tastedMaskAfter,
