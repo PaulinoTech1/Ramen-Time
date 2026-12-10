@@ -601,7 +601,7 @@ struct Session {
   return bossProgress.bosses[static_cast<std::size_t>(spot)].defeated?spot:BossId::Count;
  }
  bool startOpenWorldRematch(BossId id,unsigned presence) {
-  if(id==BossId::Count) return false;
+  if(id>=BossId::Count || (presence&4095u)==0u) return false; // corrupt id / no human, no fight
   const bool allowSpecial=(id==BossId::GoldenChicken || id==BossId::SusanoChicken);
   if(!constructEncounter(id,presence,allowSpecial)) return false;
   activeSparringModifier=completeGameMode?bossModifier:BossModifier::Standard;
@@ -3435,6 +3435,7 @@ struct Session {
  // scaling table (encounterScaling, gameplay/boss_scaling.h), latched at
  // construction from the current presence mask.
  bool startRegionalFight(BossId id,unsigned presence) {
+  if(id>=BossId::Count || (presence&4095u)==0u) return false; // corrupt id / no human, no fight
   if(regional.has_value()) return false;
   if(bossProgress.bosses[static_cast<std::size_t>(id)].defeated) return false;
   clearRegionalWipeRetry(); // A8: a fight starting ends the wipe return
@@ -3637,6 +3638,7 @@ struct Session {
  // and no seal (the Golden Chicken is tier "golden", not regional).
  // Called exactly once per victory.
  void recordRegionalVictory(BossId id,unsigned presence) {
+  if(id>=BossId::Count) return; // corrupt id mutates nothing
   auto& r=bossProgress.bosses[static_cast<std::size_t>(id)];
   const bool repeat=r.victoryCount>0; // Repeat is per boss: the same boss defeated again.
   r.encountered=true; r.defeated=true; r.restaurantLiberated=true; r.rewardClaimed=true;
@@ -3648,8 +3650,17 @@ struct Session {
   // idempotent (grantIngredient only sets the owned bit), so a rematch
   // does not double-grant. Cooking stays optional for combat: the
   // preparation is a topping, not a combat stat.
-  const bool chashuNew=id==BossId::ChashuEmperor && ingredientIndex("emperor_chashu")>=0 && !(loadouts[0].ownedIngredients&(1u<<static_cast<unsigned>(ingredientIndex("emperor_chashu"))));
-  if(id==BossId::ChashuEmperor) for(auto& l:loadouts) grantIngredient(l,"emperor_chashu");
+  // Pigs depth 3: the unlock line and the grant follow the reward
+  // mask (present plus banked participants), not loadout slot 0 and
+  // not every slot: a participant newly unlocking it hears the line
+  // even when slot 0 already owns it, and absent slots gain nothing.
+  const unsigned chashuMask=(presence|regionalParticipantMask)&4095u;
+  const int chashuIdx=ingredientIndex("emperor_chashu");
+  bool chashuNew=false;
+  if(id==BossId::ChashuEmperor && chashuIdx>=0)
+   for(unsigned i=0;i<12;i++) if((chashuMask&(1u<<i))!=0 && !(loadouts[i].ownedIngredients&(1u<<static_cast<unsigned>(chashuIdx)))) chashuNew=true;
+  if(id==BossId::ChashuEmperor)
+   for(unsigned i=0;i<12;i++) if((chashuMask&(1u<<i))!=0) grantIngredient(loadouts[i],"emperor_chashu");
   awardVictoryXp(presence|regionalParticipantMask,repeat,id,false);
   if(chashuNew) { lastVictoryXpText+="\nUnlocked: Emperor Chashu for the Bowl Builder."; if(!ambientText.empty()) ambientText+="\nUnlocked: Emperor Chashu for the Bowl Builder."; }
   grantVictoryCredit(id,r.victoryCount,presence|regionalParticipantMask,id==BossId::GoldenChicken);
@@ -3680,6 +3691,7 @@ struct Session {
  // Susano victory keeps its own banner (recordSusanoVictory) and never
  // reaches this helper.
  std::string victoryBannerText(BossId id,bool domainWon,bool gateJustOpened) const {
+  if(id>=BossId::Count) return ""; // corrupt id renders nothing
   const auto* def=bossDef(id);
   const std::string name=def&&def->displayName?def->displayName:"";
   if(domainWon && gateJustOpened) return "The secret gate stands open at Worcester Common. Face what waits beyond it.";
@@ -3687,7 +3699,10 @@ struct Session {
   if(def!=nullptr && std::string(def->tier)=="pig") {
    bool guarded=false,open=true;
    for(const auto& g:kGateGuards) if(g.boss==id) { guarded=true; if(livingGateGuard(g.area,g.side,bossProgress)!=BossId::Count) open=false; }
-   if(guarded && open) return name+" is beaten. No seal, but the gate it guarded stands open.";
+   // Pigs depth 3: the gate-opening claim belongs to the first win
+   // (victoryCount==1 after recordRegionalVictory); a sparring re-win
+   // does not re-announce a gate that opened long ago.
+   if(guarded && open && bossProgress.bosses[static_cast<std::size_t>(id)].victoryCount<=1) return name+" is beaten. No seal, but the gate it guarded stands open.";
   }
   return name+" is beaten.";
  }
