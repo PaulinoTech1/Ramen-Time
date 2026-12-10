@@ -1600,6 +1600,57 @@ void drawDistrict(unsigned presence) {
       const auto& mark = look.marks[static_cast<std::size_t>(m)];
       box(mark.x, mark.y, mark.z, mark.sx, mark.sy, mark.sz, mark.r, mark.g, mark.b);
     }
+    // Area-edge representation (audit remainder, 2026-12-09): the
+    // walk bounds read in-world (storefronts, canal/shore rail,
+    // hedge, fence) with gaps only at gate mouths, instead of
+    // invisible stops. Current area only; a neighbour's seam edge is
+    // the same line from the other side and drawing both would
+    // double it. Shape/height/repetition carry the read, never
+    // colour alone. Box count pinned host-side (areaEdgeBoxCount).
+    {
+      const auto drawEdgeSegment = [&](const ramen::AreaEdgeSegment& s) {
+        const bool alongZ = s.hz > s.hx;
+        switch (s.kind) {
+          case ramen::AreaEdgeKind::Storefront:
+            box(s.x, 1.1f, s.z, s.hx, 1.1f, s.hz, look.facadeR, look.facadeG, look.facadeB);
+            box(s.x, 2.28f, s.z, s.hx + 0.06f, 0.08f, s.hz + 0.06f, look.facadeR * 0.7f, look.facadeG * 0.7f, look.facadeB * 0.7f);
+            break;
+          case ramen::AreaEdgeKind::Hedge:
+            box(s.x, 0.45f, s.z, s.hx + 0.1f, 0.45f, s.hz + 0.1f, 0.16f, 0.34f, 0.18f);
+            box(s.x, 0.95f, s.z, s.hx, 0.08f, s.hz, 0.24f, 0.46f, 0.24f);
+            break;
+          case ramen::AreaEdgeKind::Fence:
+          case ramen::AreaEdgeKind::CanalRail:
+          case ramen::AreaEdgeKind::ShoreRail: {
+            const float r = s.kind == ramen::AreaEdgeKind::Fence ? 0.42f : 0.30f;
+            const float g = s.kind == ramen::AreaEdgeKind::Fence ? 0.32f : 0.34f;
+            const float b = s.kind == ramen::AreaEdgeKind::Fence ? 0.22f : 0.38f;
+            box(s.x, 0.72f, s.z, s.hx, 0.07f, s.hz, r, g, b); // top rail
+            box(s.x, 0.36f, s.z, s.hx, 0.05f, s.hz, r, g, b); // mid rail
+            const int posts = ramen::areaEdgePostCount(s);
+            const float length = 2.f * (alongZ ? s.hz : s.hx);
+            for (int p = 0; p < posts; p++) {
+              const float off = posts > 1 ? -length / 2.f + length * float(p) / float(posts - 1) : 0.f;
+              box(s.x + (alongZ ? 0.f : off), 0.45f, s.z + (alongZ ? off : 0.f),
+                  0.09f, 0.45f, 0.09f, r * 0.85f, g * 0.85f, b * 0.85f);
+            }
+            break;
+          }
+        }
+      };
+      const auto edgeSegs = ramen::areaEdgeSegments(world.area);
+      for (int s = 0; s < edgeSegs.count; s++)
+        drawEdgeSegment(edgeSegs.segments[static_cast<std::size_t>(s)]);
+      // Elm Park pond rims: deep water reads as edged water, with a
+      // gap where the footbridge lands.
+      if (world.area == ramen::AreaId::ElmPark) {
+        const auto rim = ramen::pondRimSegments();
+        for (int s = 0; s < rim.count; s++) {
+          const auto& g = rim.segments[static_cast<std::size_t>(s)];
+          box(g.x, 0.14f, g.z, g.hx, 0.14f, g.hz, 0.52f, 0.50f, 0.46f);
+        }
+      }
+    }
     // Detail props and Low boxes for the current area only: a neighbour's
     // slots and chunks are drawn at its offset in the block above, never
     // at area-local coordinates on top of this area.
@@ -2401,15 +2452,17 @@ void drawZoneShape(const ramen::ZoneShape& s, bool exec) {
   dot(s.x,s.z,.18f);
  }
 }
-// Phase 2b: draw the current boss's visibleZones(). Bellringer and Truffle
-// keep their bespoke zone drawing later in drawRegionalFight; their
-// overloads are no-ops so the generic loop never double-draws them.
+// Phase 2b: draw the current boss's visibleZones(). Bellringer keeps
+// its bespoke zone drawing later in drawRegionalFight; its overload
+// is a no-op so the generic loop never double-draws it. The Truffle
+// Tyrant joined the generic loop 2026-12-09 (fight-feel): its
+// visibleZones() now carries the aroma/rejection/plate ground, and
+// only the trial plates stay bespoke below.
 template<typename Boss> void drawBossZones(const Boss& boss, bool exec) {
  const auto zones=boss.visibleZones();
  for(int i=0;i<zones.count;i++) drawZoneShape(zones.shapes[static_cast<std::size_t>(i)],exec);
 }
 void drawBossZones(const ramen::Bellringer&, bool) {}
-void drawBossZones(const ramen::TruffleTyrant&, bool) {}
 
 // Regional fight presentation (Operation Big Screen D3): the Pixel
 // used to render the stale opening scene during a regional fight (the
@@ -2631,7 +2684,7 @@ void drawRegionalFight() {
   for(int i=0;i<32;i++) { const std::size_t idx=static_cast<std::size_t>(i); box(x+lut.c[idx]*radius,.08f,z+lut.s[idx]*radius,.075f,.04f,.075f,r,g,b); }
  };
  // Phase 2b: draw the sim's own danger zones (visibleZones) under the boss
- // model and rings. Bellringer/Truffle overloads are no-ops; their bespoke
+ // model and rings. The Bellringer overload is a no-op; its bespoke
  // zone drawing runs later in this function.
  std::visit([&](const auto& e){ drawBossZones(e.boss,state==(int)ramen::BossState::Execute); },rf.enc);
  if(rf.bossHealth()>0 && state!=(int)ramen::BossState::Defeated) {
@@ -2722,16 +2775,15 @@ void drawRegionalFight() {
    ring(bx, bz, rings.radii[static_cast<std::size_t>(r)], col.r, col.g, col.b);
   }
  }
- // PIG-03: the Truffle Tyrant's trial plates and aroma cloud. Only the
+ // PIG-03: the Truffle Tyrant's trial plates. Only the
  // Tyrant presents a trial; every other boss skips this block. The
  // plates are flat boxes on the floor: the steaming plate (the true
  // one) is gold with a steam wisp above it, decoys are plain gray, so
  // the clue is shape and brightness, never color alone. The real plate
  // is drawn whenever it is marked (the danger zone stays visible
  // after the trial is judged); decoys only while the trial is
- // presented. The cloud is a ring at the boss's feet while Aromatic
- // Overload executes: full radius while fresh or concentrated, a
- // smaller ring while dissipating, when the poison has stopped.
+ // presented. The aroma/rejection/plate danger ground itself draws
+ // through the generic visibleZones loop (fight-feel 2026-12-09).
  if(const auto* ty=std::get_if<ramen::TruffleTyrantEncounter>(&rf.enc)) {
   const auto& w=ty->boss;
   if(w.plateMarked) {
@@ -2742,11 +2794,6 @@ void drawRegionalFight() {
     box(w.trialX[static_cast<std::size_t>(i)],.06f,w.trialZ[static_cast<std::size_t>(i)],1.5f,.05f,1.5f,real?1.f:.55f,real?.8f:.55f,real?.1f:.5f);
     if(real && presented) box(w.trialX[static_cast<std::size_t>(i)],.35f,w.trialZ[static_cast<std::size_t>(i)],.15f,.3f,.15f,.95f,.95f,.9f);
    }
-  }
-  if(w.state==ramen::BossState::Execute && w.attack==ramen::TruffleAttack::AromaticOverload) {
-   const float r=w.aromaState()==ramen::AromaState::Dissipating?2.f:3.5f;
-   ring(w.x,w.z,r,.7f,.55f,.75f);
-   ring(w.x,w.z,r*.66f,.7f,.55f,.75f);
   }
  }
  // A12 (Batch C): the Bellringer's danger zones, drawn from the sim's
