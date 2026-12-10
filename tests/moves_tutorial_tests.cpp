@@ -555,8 +555,8 @@ int main() {
   {
    MovesTutorial t; t.lesson=TutorialLesson::Hunger;
    const auto text=tutorialText(t);
-   require(contains(text,"Starving (under 20 fullness): 90 health, 9 eggs") && contains(text,"Peckish (20 to 59): 100 health, 12 eggs"),"teach: the hunger card states the Starving and Peckish rows");
-   require(contains(text,"Satisfied (60 to 89): 100 health, 14 eggs") && contains(text,"Full (90 and up): 100 health, 16 eggs"),"teach: the hunger card states the Satisfied and Full rows");
+   require(contains(text,"Starving (under 20 fullness): 90% health, 9 eggs") && contains(text,"Peckish (20 to 59): full health, 12 eggs"),"teach: the hunger card states the Starving and Peckish rows");
+   require(contains(text,"Satisfied (60 to 89): full health, 14 eggs") && contains(text,"Full (90 and up): full health, 16 eggs"),"teach: the hunger card states the Satisfied and Full rows");
    require(fightStartFor(tierOf(0)).health==90 && fightStartFor(tierOf(0)).eggs==9,"teach: the Starving row matches fightStartFor");
    require(fightStartFor(tierOf(40)).health==100 && fightStartFor(tierOf(40)).eggs==12,"teach: the Peckish row matches fightStartFor");
    require(fightStartFor(tierOf(60)).eggs==14 && fightStartFor(tierOf(90)).eggs==16,"teach: the Satisfied and Full rows match fightStartFor");
