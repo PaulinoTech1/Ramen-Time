@@ -74,7 +74,11 @@ int main() {
   s.ambientText.clear(); s.ambientTextTicks=0; s.world.area=AreaId::PortlandStreet;
   s.showArrivalBanner(1u);
   require(has(s.ambientText,"Take the south gate via Green Street and Franklin Street"),"the Portland arrival banner shows the objective direction");
-  { const auto nl=s.ambientText.find('\n'); const auto goal=nl==std::string::npos?s.ambientText:s.ambientText.substr(nl+1);
+  { const auto nl=s.ambientText.find('\n'); std::string goal=nl==std::string::npos?s.ambientText:s.ambientText.substr(nl+1);
+  // District depth 3: a first visit appends the street sign and
+  // landmark ("Technocopia at number 44" is the sign's own text);
+  // that is district identity, not the goal, so the goal ends there.
+  if(const auto sign=goal.find("\nSign: "); sign!=std::string::npos) goal.resize(sign);
   require(lacks(goal,"Technocopia"),"the Portland arrival banner goal does not advertise Technocopia"); }
   s.world.area=AreaId::SouthbridgeStreet;
   require(has(s.explorationGoal(),"west side") && has(s.explorationGoal(),"examine it, step inside, and finish the tour"),"the Southbridge line still describes the diner");

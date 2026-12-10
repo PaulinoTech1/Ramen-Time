@@ -38,6 +38,21 @@ inline const char* districtPeriodLine(const DistrictIdentity& d, DayPeriod p) {
  }
 }
 
+
+// District depth pass 3: the identity table sign, landmark, and
+// routine fields had no production consumer. First arrival reads
+// the street sign and names the landmark; after Susano falls the
+// arrival names the district routine carrying on. Repeat visits
+// before completion add nothing, so the banner stays short.
+inline std::string districtArrivalDetail(AreaId area, bool firstVisit, bool complete) {
+ const DistrictIdentity* d = districtIdentity(area);
+ if (!d) return "";
+ std::string out;
+ if (firstVisit) out += std::string("\nSign: ") + d->signText + "\nLandmark: " + d->landmark + ".";
+ if (complete) out += std::string("\nSettled city: ") + d->routine + ", as before.";
+ return out;
+}
+
 // Phase-aware note (weather depth 3): the bool form claimed full rain
 // from the first Gathering tick (0.3% intensity, no drops drawn) and
 // said nothing about wet ground after the rain stopped, while puddles
