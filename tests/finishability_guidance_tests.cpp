@@ -59,7 +59,7 @@ int main() {
   require(!goal.empty(),"in-area seal guidance is never blank");
   require(has(goal,bossShopSpec(next).shopName),"in-area seal guidance names the ramen shop to step inside");
   require(has(goal,bossShopSpec(next).signatureBowl),"in-area seal guidance names the bowl to order");
-  require(has(goal,"Confirm twice"),"in-area seal guidance names the two-Confirm order");
+  require(has(goal,"Confirm (X) twice"),"in-area seal guidance names the two-Confirm order");
   require(has(goal,("Seals "+std::to_string(seals)+"/14").c_str()),"seal guidance carries the seal count");
   // Remote: from the Market (or Canal when the seal is in the Market's
   // neighbour set) the line must still route the player.
@@ -79,7 +79,7 @@ int main() {
   const std::string goal=s.explorationGoal();
   require(has(goal,"Kuru Kuru"),"rematch guidance names the Kuru Kuru counter");
   require(has(goal,"Four-Ajitama Bowl"),"rematch guidance names the bowl to order again");
-  require(has(goal,"Confirm twice"),"rematch guidance names the two-Confirm order");
+  require(has(goal,"Confirm (X) twice"),"rematch guidance names the two-Confirm order");
   // Golden defeated, Domain still locked: Convergence.
   s.bossProgress.bosses[static_cast<std::size_t>(BossId::GoldenChicken)].defeated=true;
   require(s.objectiveState().phase==Session::ObjectivePhase::Convergence,"Golden defeat opens the Convergence objective");
