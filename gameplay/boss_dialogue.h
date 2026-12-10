@@ -116,7 +116,7 @@ inline constexpr std::array<BossDialogueSet,kBossCount> kBossDialogues{{
   "The Chashu Emperor: Slow-braised perfection rules Kelley Square! Step up and taste the weight of the pork house!",
   "The Chashu Emperor: Tender to the bone... Take my finest chashu recipe, you earned every slice!",
   "The Chashu Emperor: The roast rolls on without you, cook. Kelley Square keeps its emperor today. Return hungrier.",
-  "The Chashu Emperor: A second audience? The braise is deep and the seal is warm. Seven ways, same as before.",
+  "The Chashu Emperor: A second audience? The braise is deep and the imperial stamp is warm. Seven ways, same as before.",
   "Kitchen open, chashu sliced thick for the whole roundabout. Imperial portions, neighborhood prices."},
  {BossId::TonkotsuTitan,
   "The Tonkotsu Titan: Beneath the buried canal, the broth boils for forty-eight hours! Brace for full collagen pressure!",

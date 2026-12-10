@@ -51,11 +51,13 @@ int main() {
  require(goldenMax==35,"opening Golden Chicken (phase 1) max single hit is 35 (Dive, registry)");
  require(kettleMax<chashuMax && chashuMax<goldenMax,"max single hit: Kettle < Chashu < opening Golden");
  // (2) Mean cycle damage rate: same ladder, by sustained pressure.
- // Kettle ~0.098, Chashu ~0.114, opening Golden phase 1 ~0.239.
+ // Kettle ~0.098, Chashu ~0.106 (re-measured pigs depth 2: registry
+ // telegraphs lengthened after the 0.114 pin; ladder unchanged),
+ // opening Golden phase 1 ~0.239.
  require(kettleRate<chashuRate,"mean cycle rate: Kettle below Chashu");
  require(chashuRate<goldenRate,"mean cycle rate: Chashu below the opening Golden");
  require(std::abs(kettleRate-0.0984)<0.001,"Kettle mean cycle rate is ~0.098");
- require(std::abs(chashuRate-0.1142)<0.001,"Chashu mean cycle rate is ~0.114");
+ require(std::abs(chashuRate-0.1056)<0.001,"Chashu mean cycle rate is ~0.106");
  require(std::abs(goldenRate-0.2393)<0.001,"opening Golden phase-1 mean cycle rate is ~0.239");
  // HP ladder: the same solo bars Session constructs, and the opening
  // Arena bar. The Chashu ceiling (550) holds after the PIG-01 rework.
