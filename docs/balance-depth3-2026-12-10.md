@@ -65,7 +65,7 @@ is median across all 8 seeds at 12P):
 | ChashuEmperor | 550 | 8/8 | 19s | 8/8 | 16s | 8/8 | 17s | 72% |
 | TonkotsuTitan | 600 | 1/8 | 39s | 8/8 | 28s | 8/8 | 21s | 78% |
 | TruffleTyrant | 650 | 6/8 | 40s | 8/8 | 27s | 8/8 | 20s | 78% |
-| GoldenChicken | 1200 | 0/8 | - | 0/8 | - | 8/8 | 0/8 | 2% |
+| GoldenChicken | 1200 | 0/8 | - | 0/8 | - | 0/8 | - | 2% |
 | SusanoChicken | 2000 | 1/8 | 104s | 8/8 | 49s | 8/8 | 34s | 60% |
 
 Depth 2 outliers, re-measured on the evolved policy: Bellringer
