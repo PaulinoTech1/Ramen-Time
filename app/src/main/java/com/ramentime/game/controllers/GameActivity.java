@@ -996,6 +996,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   });
   return button;
  }
+ private boolean touchOnly() { return touchSlotAvailable(); } // pause headers name touch controls when the touch fallback is live
  private boolean touchSlotAvailable() {
   // One derivation (touch depth 2 supersedes the touch-audit slot
   // rule): bars, hints, and prompt names all read touchFallbackActive.
@@ -1450,7 +1451,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   int known=visiblePauseFeatures(); pauseSelection=PauseMenu.normalize(pauseSelection,known);
   if(pausePanel==2 && !PauseMenu.visible(known,3)) pausePanel=0;
   if(pausePanel!=2) journalTargetsLoaded=false;
-  StringBuilder m=new StringBuilder(touchOnly()?"PAUSE MENU (Up / Down: move | Select: choose | Back: back)\n":"PAUSE MENU (D-pad: move | Press X: select | Circle: back)\n");
+  StringBuilder m=new StringBuilder(touchOnly()?"PAUSE MENU (Up / Down: move | Select: choose | Back: back)\n":"PAUSE MENU (D-pad: move | Press "+buttonLabel(controllers.keyCodeFor(-1,"Confirm"))+": select | "+buttonLabel(controllers.keyCodeFor(-1,"Dodge"))+": back)\n");
   if(pausePanel==0) for(int i=0;i<PauseMenu.ENTRIES.length;i++) { if(PauseMenu.visible(known,i)) m.append(i==pauseSelection?"> ":"  ").append(i==PauseMenu.RESTART && restartArmed?"Restart fight? Press "+controlName("Confirm")+" again":PauseMenu.ENTRIES[i]).append('\n'); }
   else if(pausePanel==1) m.append(characterText());
   else if(pausePanel==2) { ensureJournalTargets(); m.append(JournalBridgePolicy.markJournalCursor(questJournalText(),journalCursor)); }
@@ -1509,7 +1510,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   for(String action:MappingProfile.ACTIONS) m.append(action).append(": ").append(buttonLabel(controllers.keyCodeFor(-1,action))).append('\n');
   m.append("Rebind from the controller lobby (main menu).\n");
   if(slots.length==0) m.append("   No disconnected reserved slots.\n");
-  for(int r=0;r<slots.length;r++) m.append(r==controllersSelection?">> ":"   ").append("P").append(slots[r]+1).append(" RECLAIM: then press X on matching controller\n");
+  for(int r=0;r<slots.length;r++) m.append(r==controllersSelection?">> ":"   ").append("P").append(slots[r]+1).append(" RECLAIM: then press ").append(buttonLabel(controllers.keyCodeFor(-1,"Confirm"))).append(" on matching controller\n");
   m.append(slots.length==controllersSelection?">> ":"   ").append("Open controller lobby\n");
   m.append(controllers.notice).append('\n');
   return m.toString();
@@ -1575,7 +1576,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private void cycleUiScale() { uiScale=(uiScale+1)%3; saveDisplaySettings(); applyUiScale(); hudDirty=true; }
  private void cycleRenderQuality() { renderQuality=(renderQuality+1)%3; saveDisplaySettings(); setRenderQuality(renderQuality); hudDirty=true; }
  private String settingsText() {
-  StringBuilder s=new StringBuilder(touchOnly()?"SETTINGS (Up / Down: move | Select: change | Back: back)\n":"SETTINGS (D-pad: move | Press X: change | Circle: back)\n");
+  StringBuilder s=new StringBuilder(touchOnly()?"SETTINGS (Up / Down: move | Select: change | Back: back)\n":"SETTINGS (D-pad: move | Press "+buttonLabel(controllers.keyCodeFor(-1,"Confirm"))+": change | "+buttonLabel(controllers.keyCodeFor(-1,"Dodge"))+": back)\n");
   s.append(settingsSelection==0?">> ":"   ").append("UI Scale: ").append(uiScale==0?"Small":uiScale==2?"Large":"Normal").append('\n');
   s.append(settingsSelection==1?">> ":"   ").append("Render Quality: ").append(renderQuality==0?"Performance":renderQuality==2?"Automatic":"Balanced").append('\n');
   s.append(settingsSelection==2?">> ":"   ").append("Reduced motion: ").append(controllers.reducedMotion?"ON":"OFF").append('\n');
@@ -1587,7 +1588,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   s.append(settingsSelection==8?">> ":"   ").append("RAMEN QA LAB: on-demand device checks\n");
   s.append(settingsSelection==9?">> ":"   ").append("20-Lesson Field Manual: replay full moves guide\n");
   if(settingsSelection==3) s.append("   Use Android Quick Settings > Screen cast. It mirrors the\n   whole screen, not just the game, and shares notifications.\n   App-only casting (Ramen Time Cast) is not built yet.\n");
-  if(settingsSelection==5) s.append("   Picks the highest-quality local neural voice on this device.\n   "+(touchOnly()?"Select cycles":"Press X to cycle")+" through installed natural voices.\n");
+  if(settingsSelection==5) s.append("   Picks the highest-quality local neural voice on this device.\n   "+(touchOnly()?"Select cycles":"Press "+buttonLabel(controllers.keyCodeFor(-1,"Confirm"))+" to cycle")+" through installed natural voices.\n");
   if(settingsSelection==6) s.append("   Gives NPCs, ramen chefs, and bosses their own distinct voices.\n");
   if(settingsSelection==7) s.append("   Records frame and thermal summaries on this device only.\n   Nothing leaves the device.\n");
   if(settingsSelection==8) s.append("   One-tap checks that run only when you tap them.\n   Nothing runs on its own; your save is never touched.\n");
@@ -1601,7 +1602,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  // store mechanism (same retention caps, separate directory and
  // filename prefix); retrieval is Boss's explicit adb pull.
  private String qaLabText() {
-  StringBuilder s=new StringBuilder(touchOnly()?"RAMEN QA LAB (Up / Down: move | Select: run | Back: back)\n":"RAMEN QA LAB (D-pad: move | Press X: run | Circle: back)\n");
+  StringBuilder s=new StringBuilder(touchOnly()?"RAMEN QA LAB (Up / Down: move | Select: run | Back: back)\n":"RAMEN QA LAB (D-pad: move | Press "+buttonLabel(controllers.keyCodeFor(-1,"Confirm"))+": run | "+buttonLabel(controllers.keyCodeFor(-1,"Dodge"))+": back)\n");
   boolean running=qaLabRunner.isRunning();
   for(int i=0;i<3;i++) {
    String value=running && QaLabPolicy.CHECKS[i].equals(qaLabRunner.runningCheck())?"RUNNING...":qaLabRunner.lastOutcome(QaLabPolicy.CHECKS[i]);
@@ -2217,23 +2218,14 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   return buttonLabel(controllers.keyCodeFor(-1,"Retreat".equals(action)?"Collect":action));
  }
  private String buttonLabel(int keycode) {
-  switch(keycode) {
-   case KeyEvent.KEYCODE_BUTTON_A: return "X";
-   case KeyEvent.KEYCODE_BUTTON_B: return "Circle";
-   case KeyEvent.KEYCODE_BUTTON_X: return "Square";
-   case KeyEvent.KEYCODE_BUTTON_Y: return "Triangle";
-   case KeyEvent.KEYCODE_BUTTON_START: return "Start";
-   case KeyEvent.KEYCODE_BUTTON_SELECT: return "Select";
-   case KeyEvent.KEYCODE_BUTTON_L1: return "L1";
-   case KeyEvent.KEYCODE_BUTTON_R1: return "R1";
-   case KeyEvent.KEYCODE_BUTTON_L2: return "L2";
-   case KeyEvent.KEYCODE_BUTTON_R2: return "R2";
-   case KeyEvent.KEYCODE_BUTTON_THUMBL: return "L3";
-   case KeyEvent.KEYCODE_BUTTON_THUMBR: return "R3";
-   case KeyEvent.KEYCODE_BUTTON_1: return "Button 1";
-   case KeyEvent.KEYCODE_BUTTON_2: return "Button 2";
-   default: return KeyEvent.keyCodeToString(keycode);
-  }
+  // Pad-family naming: prompts name the buttons printed on the first
+  // assigned pad (PadLabels); Sony naming is unchanged. Legacy or
+  // non-button bindings keep the Android key name.
+  return buttonLabelFor(-1,keycode);
+ }
+ private String buttonLabelFor(int deviceId,int keycode) {
+  if(MappingProfile.isBindableKey(keycode)) return PadLabels.label(controllers.padFamilyForDevice(deviceId),keycode);
+  return KeyEvent.keyCodeToString(keycode);
  }
  // QTE button glyph (Boss playtest 2026-12-01: prompts need a visual representation of the
  // button, not just the word). The cap drawable is the primary representation; the cue text
@@ -2341,7 +2333,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   int targetDevice=targetSlot>=0?controllers.assignments.devices[targetSlot]:-1;
   String mappedAction=PromptLabels.actionFor(action);
   int glyphKey=mappedAction!=null?controllers.keyCodeFor(targetDevice,mappedAction):0;
-  PromptLabels.Glyph glyph=PromptLabels.glyphFor(action,glyphKey,mappedAction!=null?buttonLabel(glyphKey):"");
+  PromptLabels.Glyph glyph=PromptLabels.glyphFor(action,glyphKey,mappedAction!=null?buttonLabelFor(targetDevice,glyphKey):"",controllers.padFamilyForDevice(targetDevice)==PadLabels.Family.SONY);
   if(glyph!=null) button=glyph.text()+(glyph.holdRelease?" (hold, then release)":"");
   else if(action.equals("DODGE LEFT!")) button="Left stick left";
   else if(action.equals("DODGE RIGHT!")) button="Left stick right";
@@ -2395,7 +2387,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
     int promptDevice=promptSlot>=0?controllers.assignments.devices[promptSlot]:-1;
     String promptAction=PromptLabels.actionFor(rawAction);
     int promptKey=promptAction!=null?controllers.keyCodeFor(promptDevice,promptAction):0;
-    PromptLabels.Glyph glyph=PromptLabels.glyphFor(rawAction,promptKey,promptAction!=null?buttonLabel(promptKey):"");
+    PromptLabels.Glyph glyph=PromptLabels.glyphFor(rawAction,promptKey,promptAction!=null?buttonLabelFor(promptDevice,promptKey):"",controllers.padFamilyForDevice(promptDevice)==PadLabels.Family.SONY);
     boolean anyController=false;
     for(int device:controllers.assignments.devices) anyController|=device>=0;
     boolean touchOnly=gesture!=null && (promptSlot==0 || !anyController);

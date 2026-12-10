@@ -146,19 +146,20 @@ public final class ControllerActivity extends Activity {
   text("Global vibration intensity"); slider(Math.round(controllers.feedback.global*100),n->{ controllers.feedback.global=n/100f; controllers.feedback.stopAll(); });
   CheckBox reduced=new CheckBox(this); reduced.setText("Reduced intensity (fixed-amplitude devices cannot scale intensity)"); reduced.setChecked(controllers.feedback.reduced); root.addView(reduced);
   reduced.setOnCheckedChangeListener((b,on)->{ controllers.feedback.reduced=on; controllers.feedback.stopAll(); });
-  text("Stick dead zone"); slider(Math.round(controllers.deadZone*100),n->{ controllers.deadZone=Math.min(.9f,n/100f); });
+  text("Stick dead zone (calibration can raise it per controller)"); slider(Math.round(controllers.deadZone*100),n->{ controllers.deadZone=Math.min(.9f,n/100f); controllers.saveSettings(); });
   for(int i=0;i<Assignments.LIMIT;i++) {
    final int p=i; rows[i]=text("PLAYER "+(i+1)+": Waiting...");
    button("P"+(i+1)+" TEST VIBRATION",()->{ controllers.feedback.play(p,Feedback.Event.EggThrow); schedule(); });
    button("P"+(i+1)+" STOP",()->controllers.feedback.stop(p));
    CheckBox enabled=new CheckBox(this); enabled.setText("P"+(i+1)+" rumble enabled"); enabled.setChecked(controllers.feedback.enabled[p]); root.addView(enabled); enabled.setOnCheckedChangeListener((b,on)->{ controllers.feedback.enabled[p]=on; controllers.feedback.stop(p); });
    slider(Math.round(controllers.feedback.intensity[p]*100),n->{ controllers.feedback.intensity[p]=n/100f; controllers.feedback.stop(p); });
-   Button reclaimButton=button("P"+(i+1)+" RECLAIM: then press X on matching controller",()->{ controllers.armReclaim(p); schedule(); }); reclaimButton.setTag("reclaim:"+p); // N-4: the tag marks the reclaim button for the dispatch pre-check below.
+   Button reclaimButton=button("P"+(i+1)+" RECLAIM: then press Confirm on matching controller",()->{ controllers.armReclaim(p); schedule(); }); reclaimButton.setTag("reclaim:"+p); // N-4: the tag marks the reclaim button for the dispatch pre-check below.
    button("P"+(i+1)+" RELEASE SLOT",()->new AlertDialog.Builder(this).setMessage("Release reserved player identity?").setPositiveButton("Release",(d,w)->{ controllers.feedback.stop(p); controllers.assignments.release(p); controllers.latest[p]="Waiting..."; schedule(); }).setNegativeButton("Cancel",null).show());
   }
   button("REMAP BUTTON ACTION",()->{
+   if(controllers.binding!=null) { controllers.notice="Remap cancelled; "+controllers.binding+" unchanged"; controllers.binding=null; schedule(); return; }
    String[] actions=MappingProfile.ACTIONS.clone();
-   new AlertDialog.Builder(this).setItems(actions,(d,w)->{ controllers.binding=actions[w]; controllers.notice="Press desired controller button for "+actions[w]; schedule(); }).show();
+   new AlertDialog.Builder(this).setItems(actions,(d,w)->{ controllers.binding=actions[w]; controllers.notice="Press desired controller button for "+actions[w]+" (tap REMAP BUTTON ACTION again to cancel)"; schedule(); }).show();
   });
   button("CALIBRATE CONTROLLER",()->startActivity(new Intent(this,CalibrationActivity.class)));
   button("STOP ALL FEEDBACK",()->controllers.feedback.stopAll());
@@ -338,7 +339,7 @@ public final class ControllerActivity extends Activity {
   }
   if(partyRosterText!=null) partyRosterText.setText("12-Player Roster:\n"+fullSlots.toString());
   String title=joined==0?(crewEnabled?"Solo + Crew Ready (June, Theo & Wren)":"Solo Play Ready"):(joined==1?(crewEnabled?"P1 Ready + Crew (Theo & Wren)":"Player 1 Ready"):"Co-op Party Ready ("+joined+" players)");
-  heading.setText(title+"  ·  Press X on any controller to join (up to 12)\nD-pad: navigate  ·  X: select  ·  Options: start"+activeSlots.toString());
+  String confirmName=PadLabels.label(controllers.padFamily(),controllers.keyCodeFor(-1,"Confirm")); heading.setText(title+"  ·  Press "+confirmName+" on any controller to join (up to 12)\nD-pad: navigate  ·  "+confirmName+": select  ·  "+PadLabels.label(controllers.padFamily(),controllers.keyCodeFor(-1,"Pause"))+": start"+activeSlots.toString());
   UsbManager usb=getSystemService(UsbManager.class);
   StringBuilder list=new StringBuilder(LobbyRows.inventoryHeader(controllers.connected.size(),controllers.registry.size(),ControllerRegistry.CAPACITY,Assignments.LIMIT)+"\n");
   for(InputDevice d:controllers.connected.values()) {

@@ -8,14 +8,14 @@ public final class LobbyRowsChecks {
  private static void check(boolean ok,String why) { ++checks; if(!ok) throw new AssertionError(why); }
  public static void main(String[] args) {
   for(int slot=0;slot<12;slot++) {
-   check(LobbyRows.slotLine(slot,null,-1).equals("Player "+(slot+1)+": Press X to join"),"an empty slot invites joining");
+   check(LobbyRows.slotLine(slot,null,-1).equals("Player "+(slot+1)+": Press Confirm to join"),"an empty slot invites joining");
    check(LobbyRows.slotLine(slot,"Pad",-1).equals("Player "+(slot+1)+": Reconnect your controller"),"a reserved slot asks for reconnection");
    check(LobbyRows.slotLine(slot,"Pad",7).equals("Player "+(slot+1)+": Ready"),"a connected slot is ready");
   }
-  check(LobbyRows.slotStatus(null,7).equals("Press X to join"),"no identity means never joined, even with a device id");
+  check(LobbyRows.slotStatus(null,7).equals("Press Confirm to join"),"no identity means never joined, even with a device id");
   // Churn: one slot through join, disconnect, reconnect, release.
   String identity=null; int device=-1;
-  check(LobbyRows.slotStatus(identity,device).equals("Press X to join"),"churn: waiting");
+  check(LobbyRows.slotStatus(identity,device).equals("Press Confirm to join"),"churn: waiting");
   identity="Pad1"; device=11;
   check(LobbyRows.slotStatus(identity,device).equals("Ready"),"churn: joined");
   device=-1;
@@ -23,7 +23,7 @@ public final class LobbyRowsChecks {
   device=11;
   check(LobbyRows.slotStatus(identity,device).equals("Ready"),"churn: reconnected");
   identity=null; device=-1;
-  check(LobbyRows.slotStatus(identity,device).equals("Press X to join"),"churn: released");
+  check(LobbyRows.slotStatus(identity,device).equals("Press Confirm to join"),"churn: released");
   // A mid-lobby disconnect of one slot leaves the others truthful.
   String[] identities=new String[12]; int[] devices=new int[12];
   for(int i=0;i<12;i++) { identities[i]="Pad"+i; devices[i]=20+i; }
