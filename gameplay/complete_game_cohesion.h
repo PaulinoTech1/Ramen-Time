@@ -257,28 +257,36 @@ inline const char* campaignActTitle(CampaignAct act) {
  return "ACT I: LUNCH RUSH ON GREEN STREET";
 }
 
+// grantedTickets is what awardPartyTickets actually paid (the 99 cap
+// can eat some or all of it); -1 keeps the nominal claim for callers
+// that do not grant. The summary never claims tickets not paid.
 inline std::string formatBossVictorySummary(
  BossId wonId,
  bool firstDefeat,
  const BossProgress& bpAfter,
- BossModifier modifier
+ BossModifier modifier,
+ int grantedTickets = -1
 ) {
+ const int nominalTickets = firstDefeat ? 6 : (modifier != BossModifier::Standard ? 4 : 2);
+ const int paidTickets = grantedTickets < 0 ? nominalTickets : grantedTickets;
+ const std::string ticketText = "+" + std::to_string(paidTickets) + " Tickets" +
+                                ticketCapNote(nominalTickets, paidTickets);
  const int seals = countDefeatedSeals(bpAfter);
  const bool isSeal = (static_cast<int>(wonId) >= 0 && static_cast<int>(wonId) < kSealCount);
  std::string out;
  if (firstDefeat && isSeal) {
-  out = "SEAL " + std::to_string(seals) + "/14 CLAIMED, " + bossShortName(wonId) + " Defeated! District counter & gate liberated (+6 Tickets)!";
+  out = "SEAL " + std::to_string(seals) + "/14 CLAIMED, " + bossShortName(wonId) + " Defeated! District counter & gate liberated (" + ticketText + ")!";
   if (seals == 4)      out += "\nCHAPTER UNLOCKED, " + std::string(campaignActTitle(CampaignAct::Act2_BridgesAndLakes)) + "! Kuru Kuru Market hangs your first district banners!";
   else if (seals == 9) out += "\nCHAPTER UNLOCKED, " + std::string(campaignActTitle(CampaignAct::Act3_SevenHills)) + "! Lanterns light up Kuru Kuru Market!";
   else if (seals == 14) out += "\nCHAPTER UNLOCKED, " + std::string(campaignActTitle(CampaignAct::Finale_FifthBowl)) + "! All 14 Seals gathered, return to the Market!";
  } else if (firstDefeat) {
-  out = bossShortName(wonId) + " Defeated! (+6 Tickets)";
+  out = bossShortName(wonId) + " Defeated! (" + ticketText + ")";
  } else {
   out = bossShortName(wonId) + " Defeated!";
   if (modifier != BossModifier::Standard) {
-   out += " [" + std::string(bossModifierLabel(modifier)) + " BONUS: +25% XP & +4 Tickets total!]";
+   out += " [" + std::string(bossModifierLabel(modifier)) + " BONUS: +25% XP & " + ticketText + " total!]";
   } else {
-   out += " (+2 Tickets)";
+   out += " (" + ticketText + ")";
   }
  }
  return out;

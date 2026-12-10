@@ -1467,7 +1467,7 @@ struct Session {
    int pigs=0;
    for(const auto id:{BossId::ChashuEmperor,BossId::TonkotsuTitan,BossId::TruffleTyrant})
     if(bossProgress.bosses[static_cast<std::size_t>(id)].defeated) ++pigs;
-   std::string line="The crownless bowl is claimed. Fourteen seals, every gate open. Worcester is yours. Post-game: hold Guard + Confirm at any liberated venue for a sparring rematch";
+   std::string line="The crownless bowl is claimed. Fourteen seals, every gate open. Worcester is yours. Post-game: hold Guard + Confirm at any liberated venue for a sparring rematch (R3 arms a Chef's Special), rematch the Golden Chicken at the Market counter";
    if(pigs<3) line+=", challenge the optional pigs";
    line+=", or order Kaedama at the Kuru Kuru counter for a second helping.";
    return line;
@@ -3396,9 +3396,13 @@ struct Session {
   r.encountered=true; r.defeated=true; r.rewardClaimed=true;
   r.victoryCount=std::min(100000,r.victoryCount+1);
   r.bestPhase=5;
+  const bool firstVictoryThisCycle=!bossProgress.susanoDefeated;
   bossProgress.susanoDefeated=true; bossProgress.susanoRewardClaimed=true; bossProgress.susanoBestStage=5;
   quests.unlockAchievement(kAchievementFifthBowl);
-  epilogue.open();
+  // The epilogue is the ending, not a sparring reward: circle
+  // rematch wins do not replay it. A Kaedama cycle resets
+  // susanoDefeated, so the next cycle's victory earns it again.
+  if(firstVictoryThisCycle) epilogue.open();
   ambientText="THE FIFTH BOWL\nYOU HAVE DEFEATED THE CHICKEN THAT WAS NOT SUPPOSED TO LOSE.";
   ambientTextTicks=240;
   // The Susano reward (the crownless bowl): the victors carry every item
@@ -3627,8 +3631,8 @@ struct Session {
     recordSusanoVictory(presence);
     if(sparringWin && completeGameMode) {
      const int tickets=activeSparringModifier!=BossModifier::Standard?4:2;
-     awardPartyTickets(meal,presence,tickets);
-     std::string line="Sparring win: +"+std::to_string(tickets)+" tickets each.";
+     const int grantedTickets=awardPartyTickets(meal,presence,tickets);
+     std::string line="Sparring win: +"+std::to_string(grantedTickets)+" tickets each"+ticketCapNote(tickets,grantedTickets)+".";
      if(activeSparringModifier!=BossModifier::Standard && progressionV2Enabled) {
       const int bonusXp=bossVictoryXp(BossId::SusanoChicken,kaedama.tier,false)/4;
       awardXp(presence,bonusXp,true);
@@ -3646,10 +3650,11 @@ struct Session {
     const bool wasDefeated=wonId!=BossId::Count && bossProgress.bosses[static_cast<std::size_t>(wonId)].defeated;
     recordRegionalVictory(wonId,presence);
     std::string sparringLine;
+    int grantedTickets=-1;
     if(completeGameMode) {
      const int tickets=wasDefeated?(activeSparringModifier!=BossModifier::Standard?4:2):6;
-     awardPartyTickets(meal,presence|regionalParticipantMask,tickets);
-     if(wasDefeated) sparringLine="Sparring win: +"+std::to_string(tickets)+" tickets each.";
+     grantedTickets=awardPartyTickets(meal,presence|regionalParticipantMask,tickets);
+     if(wasDefeated) sparringLine="Sparring win: +"+std::to_string(grantedTickets)+" tickets each"+ticketCapNote(tickets,grantedTickets)+".";
      if(wasDefeated && activeSparringModifier!=BossModifier::Standard && progressionV2Enabled) {
       const int bonusXp=bossVictoryXp(wonId,kaedama.tier,false)/4;
       awardXp(presence|regionalParticipantMask,bonusXp,true);
@@ -3661,7 +3666,7 @@ struct Session {
     const std::string outro=bossOutroFor(wonId,partyView(presence));
     std::string full=!outro.empty()?(outro+"\n"+banner):banner;
     if(completeGameMode) {
-     full+="\n"+formatBossVictorySummary(wonId,!wasDefeated,bossProgress,activeSparringModifier);
+     full+="\n"+formatBossVictorySummary(wonId,!wasDefeated,bossProgress,activeSparringModifier,grantedTickets);
     }
     if(!sparringLine.empty()) full+="\n"+sparringLine;
     if(!lastVictoryXpText.empty()) full+="\n"+lastVictoryXpText;

@@ -201,6 +201,7 @@ struct Restaurant {
      const int nextTab=(curTab+xDir+4)%4;
      static constexpr std::array<int,4> kTabStarts{{0,kFoodCount,kActionCook,kActionLeave}};
      d.cursor=kTabStarts[static_cast<std::size_t>(nextTab)];
+     if(static_cast<int>(i)==kaedamaArmedBy) disarmKaedama(); // tab move cancels like cursor move
     }
     navXHeld[i]=std::abs(x)>.3f;
    }

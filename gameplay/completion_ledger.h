@@ -21,7 +21,7 @@ struct WorcesterLedger {
  int endgameBosses{}, endgameTotal{2}; // Final Golden Rematch + Susano
  int districts{}, districtsTotal{kWorldAreas};
  int questsDone{}, questsTotal{kQuestCount};
- int soysOwned{}, soysTotal{18};
+ int soysOwned{}, soysTotal{17}; // 17 real sauces; the always-owned "No sauce" bit is not a collected sauce
  int brothsCooked{}, brothsTotal{kCookingBrothCount};
  int shopsTasted{}, shopsTotal{kDistrictShopCount};
  int plaquesFound{}, plaquesTotal{kHistoricalEasterEggCount + kWave3LandmarkCount};
@@ -59,7 +59,7 @@ inline WorcesterLedger computeWorcesterLedger(const BossProgress& bp,
  for (int q = 0; q < kQuestCount; ++q) if (quests.stages[static_cast<std::size_t>(q)] == 3) ++l.questsDone;
  unsigned soyUnion = 0u;
  for (unsigned m : progress.owned) soyUnion |= m;
- for (int s = 0; s < 18; ++s) if ((soyUnion & (1u << static_cast<unsigned>(s))) != 0) ++l.soysOwned;
+ for (int s = 1; s < 18; ++s) if ((soyUnion & (1u << static_cast<unsigned>(s))) != 0) ++l.soysOwned;
  for (int b = 0; b < kCookingBrothCount; ++b) if ((cookedBrothMask & (1u << static_cast<unsigned>(b))) != 0) ++l.brothsCooked;
  for (int sh = 0; sh < kDistrictShopCount; ++sh) if ((shopsTastedMask & (1u << static_cast<unsigned>(sh))) != 0) ++l.shopsTasted;
  l.plaquesFound = eggs.foundCount() + wave3.foundCount();
