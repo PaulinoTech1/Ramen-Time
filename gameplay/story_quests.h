@@ -522,7 +522,9 @@ inline bool debateStep(StoryQuestRuntime& runtime,const std::array<Input,12>& in
  const auto outcome=debate.step(in,presence,clock,hostSlot);
  if(outcome==DebateOutcome::Resolved) {
   if(storyChoose(log,progress,quest,debate.position,clock,canLiberate)) {
-   runtime.lastChoiceQuest=quest; runtime.lastChoiceOption=debate.position; runtime.lastChoicePlayer=hostSlot;
+   // Governed: the host presented it. Ungoverned: attribute the slot
+   // whose Confirm presented the evidence, like the generic path.
+   runtime.lastChoiceQuest=quest; runtime.lastChoiceOption=debate.position; runtime.lastChoicePlayer=hostSlot>=0?hostSlot:debate.confirmSlot;
    debate.close(); runtime.lastPending=-1; return true;
   }
   return true; // choice failed at branch (should not happen): stay on the modal
