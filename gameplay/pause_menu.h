@@ -216,15 +216,19 @@ inline QuestReward questDisplayReward(const QuestRecord& rec,const QuestStageVie
 struct QuestRewardGrantState { bool soy=false; bool achievement=false; bool bowl=false; bool technique=false; bool ingredient=false; bool seal=false; };
 inline QuestRewardGrantState questRewardGrantState(const QuestReward& r,const QuestJournalContext& ctx) {
  QuestRewardGrantState g;
- if(r.soy!=-1 && ctx.progress!=nullptr) {
+ // Journal depth 5: reward ids are range-checked before any shift;
+ // a corrupt id (past the catalog, or negative past -1) shifted 1u
+ // out of range. Corrupt parts read ungranted, matching the display
+ // guards in questRewardDisplay.
+ if(r.soy>=0 && r.soy<static_cast<int>(kSoy.size()) && ctx.progress!=nullptr) {
   const unsigned bit=1u<<static_cast<unsigned>(r.soy);
   for(const auto& owned:ctx.progress->owned) if((owned&bit)!=0) { g.soy=true; break; }
  }
  if(r.achievement!=-1) g.achievement=ctx.derivation.log.hasAchievement(r.achievement);
  if(ctx.loadouts!=nullptr) {
-  if(r.bowl!=-1) for(const auto& l:*ctx.loadouts) if((l.ownedBowls&(1u<<static_cast<unsigned>(r.bowl)))!=0) { g.bowl=true; break; }
-  if(r.technique!=-1) for(const auto& l:*ctx.loadouts) if((l.ownedTechniques&(1u<<static_cast<unsigned>(r.technique)))!=0) { g.technique=true; break; }
-  if(r.ingredient!=-1) for(const auto& l:*ctx.loadouts) if((l.ownedIngredients&(1u<<static_cast<unsigned>(r.ingredient)))!=0) { g.ingredient=true; break; }
+  if(r.bowl>=0 && r.bowl<static_cast<int>(kBowls.size())) for(const auto& l:*ctx.loadouts) if((l.ownedBowls&(1u<<static_cast<unsigned>(r.bowl)))!=0) { g.bowl=true; break; }
+  if(r.technique>=0 && r.technique<static_cast<int>(kTechniques.size())) for(const auto& l:*ctx.loadouts) if((l.ownedTechniques&(1u<<static_cast<unsigned>(r.technique)))!=0) { g.technique=true; break; }
+  if(r.ingredient>=0 && r.ingredient<static_cast<int>(kIngredients.size())) for(const auto& l:*ctx.loadouts) if((l.ownedIngredients&(1u<<static_cast<unsigned>(r.ingredient)))!=0) { g.ingredient=true; break; }
  }
  if(r.seal!=-1 && ctx.bosses!=nullptr && r.seal>=0 && r.seal<kBossCount) g.seal=ctx.bosses->bosses[static_cast<std::size_t>(r.seal)].defeated;
  return g;
@@ -309,6 +313,7 @@ inline std::string wrapJournalText(const std::string& text,const std::string& in
  // Returns the lines joined with "\n" and no trailing newline; the
  // caller terminates the block. Empty text wraps to nothing.
  if(text.empty()) return "";
+ if(width==0) width=1; // journal depth 5: room 0 hard-split forever
  std::string out,line=indent;
  const std::size_t cap=indent.size()+width;
  std::size_t i=0;
@@ -547,7 +552,11 @@ inline std::string questJournalText(const QuestJournalContext& ctx) {
  }
  for(int q=0;q<kQuestCount;q++) {
   const QuestStageView view=questStageView(q,ctx.derivation);
-  if(view.record==nullptr || view.lifecycle==0) continue;
+  // Journal depth 5: a corrupt lifecycle past 3 rendered a
+  // blank-glyph entry leaking where/reward lines, while its target
+  // line carried the corrupt lifecycle the Java parser drops, so
+  // cursor rows shifted off the journal titles. Only 1..3 visible.
+  if(view.record==nullptr || view.lifecycle<1 || view.lifecycle>3) continue;
   ++known;
   // Undiscovered quests stay hidden entirely. Active and discovered
   // entries list first, in registry order; completed entries stay
@@ -584,8 +593,9 @@ inline std::string questJournalText(const QuestJournalContext& ctx) {
 // in registry order, the same two passes questJournalText builds),
 // so the cursor index and the journal title lines can never disagree.
 // Format per line: "index,lifecycle,area,visited", where lifecycle is
-// 1/2/3 (undiscovered entries never appear), area is the resolved
-// target area ordinal 0..9 or -1 when the resolved target has no
+// 1/2/3 (undiscovered and corrupt-lifecycle entries never appear,
+// journal depth 5), area is the resolved
+// target area ordinal 0..11 or -1 when the resolved target has no
 // area, and visited is 1 when that area is visited, else 0 (0 for
 // area -1). Resolution uses the standard (non-directed) context,
 // matching the journal where line. A gated target still reports its
@@ -602,18 +612,23 @@ inline std::string questJournalTargetsText(const QuestJournalContext& ctx) {
  // unpickable (JournalBridgePolicy requires quest>=0 to pick).
  if(ctx.recoveryActive) {
   const QuestTargetContext recoveryCtx{&ctx.derivation.world,ctx.bosses,AreaId::Count};
-  const int area=ctx.recoveryArea!=AreaId::Count?static_cast<int>(ctx.recoveryArea):-1;
+  // Journal depth 5: a corrupt recovery area was emitted verbatim
+  // (the parser drops it, shifting cursor rows) and shifted the
+  // visited mask out of range. Only a real area ordinal is emitted.
+  const int recoveryOrdinal=static_cast<int>(ctx.recoveryArea);
+  const int area=recoveryOrdinal>=0 && recoveryOrdinal<kWorldAreas?recoveryOrdinal:-1;
   const int visited=area>=0 && targetAreaVisited(recoveryCtx,ctx.recoveryArea)?1:0;
   out+="-1,2,"+std::to_string(area)+","+std::to_string(visited)+"\n";
  }
  auto emit=[&](bool completedPass) {
   for(int q=0;q<kQuestCount;q++) {
    const QuestStageView view=questStageView(q,ctx.derivation);
-   if(view.record==nullptr || view.lifecycle==0) continue;
+   if(view.record==nullptr || view.lifecycle<1 || view.lifecycle>3) continue;
    if((view.lifecycle==3)!=completedPass) continue;
    const QuestTargetContext targetCtx{&ctx.derivation.world,ctx.bosses,questTriggerArea(*view.record)};
    const ResolvedTarget resolved=resolveQuestTarget(questViewTarget(*view.record,view),targetCtx);
-   const int area=resolved.resolved && resolved.area!=AreaId::Count?static_cast<int>(resolved.area):-1;
+   const int resolvedOrdinal=static_cast<int>(resolved.area);
+   const int area=resolved.resolved && resolvedOrdinal>=0 && resolvedOrdinal<kWorldAreas?resolvedOrdinal:-1;
    const int visited=area>=0 && targetAreaVisited(targetCtx,resolved.area)?1:0;
    out+=std::to_string(q)+","+std::to_string(view.lifecycle)+","+std::to_string(area)+","+std::to_string(visited)+"\n";
   }

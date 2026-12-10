@@ -1078,6 +1078,7 @@ struct Session {
   return resolution.resolved.area==AreaId::Count?o.area:resolution.resolved.area;
  }
  int objectiveGateSide() const {
+  if(!world.areaValid()) return 0; // guidance depth 5: corrupt area, no fabricated gate
   const AreaId target=effectiveObjectiveArea();
   if(target==AreaId::Count || target==world.area) return 0;
   const auto route=objectiveRoute(world.area,target,bossProgress);
@@ -1094,6 +1095,7 @@ struct Session {
   // Guidance depth 4: suite mode names its own next step in the
   // guide goal; a campaign scooter pointer under it contradicts it.
   if(suite.active) return "";
+  if(!world.areaValid()) return ""; // guidance depth 5: corrupt area, no pointer
   if(world.inTechnocopia()) return ""; // scooters stay outside; a corrupt indoor riding state gets no pointer (depth 5)
   int rider=-1;
   for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0 && world.scooters[i].riding) { rider=static_cast<int>(i); break; }
@@ -1632,7 +1634,10 @@ struct Session {
  // to the campaign area. Manual precedence is unchanged: a manual
  // destination never affects the guidance line.
  AreaId mapDestinationEffective() const {
-  if(map.destination!=AreaId::Count) return map.destination;
+  // Guidance depth 5: a corrupt manual destination falls back to
+  // the objective default instead of indexing the area table in
+  // the map text and spoken map.
+  if(static_cast<int>(map.destination)>=0 && static_cast<int>(map.destination)<kWorldAreas) return map.destination;
   // Guidance depth 4: no campaign default destination in suite mode;
   // the suite step is the objective there. Manual pick above wins.
   if(suite.active) return AreaId::Count;
@@ -1666,6 +1671,7 @@ struct Session {
  // never disagree about where recovery is. Unvisited districts are
  // never named or steered to (C2/B11).
  const DistrictRamenShop* adjacentHealShop(int& sideOut) const {
+  if(!world.areaValid()) return nullptr; // guidance depth 5
   const auto& def=kAreas[static_cast<std::size_t>(world.area)];
   const AreaId dests[4]={def.west,def.east,def.south,def.north};
   const int sides[4]={-1,1,-2,2};
@@ -1723,6 +1729,7 @@ struct Session {
   return true;
  }
  bool wayfindingWaypoint(float& x,float& z) const {
+  if(!world.areaValid()) return false; // guidance depth 5: corrupt area, no waypoint
   // Guidance depth 2: with a picked quest driving guidance, the
   // arrow routes to the pick's area, and in that area it stands
   // down rather than pointing at the campaign spot.
@@ -1837,6 +1844,7 @@ struct Session {
   return line+"Press Square (Collect) to return to the Market counter and eat to recover.";
  }
  std::string gatePromptLines(unsigned presence) const {
+  if(!world.areaValid()) return ""; // guidance depth 5: corrupt area, no gate prompt
   std::string out;
   const auto stay=stayInAreaReason();
   // Approach legibility (Boss playtest 2026-12-08: "I can't get
@@ -2864,7 +2872,10 @@ struct Session {
   // 320-tick victory banner; a player who missed it carried dead
   // points for seals. The guide keeps naming them (per present
   // player) until spent in the Bowl Builder at the ramen counter.
-  for(unsigned i=0;i<12;i++) {
+  // Guidance depth 5: suite mode names its own step (depth 4);
+  // the campaign head lines below (unspent points, heal, story,
+  // Market signal, victory handoff) stand down under it too.
+  for(unsigned i=0;i<12 && !suite.active;i++) {
    if((presence&(1u<<i))==0) continue;
    const int unspent=attributePoints(levels[i]);
    if(unspent<=0) continue;
@@ -2873,7 +2884,7 @@ struct Session {
   }
   const auto scooterLine=scooterObjectiveLine(presence);
   if(!scooterLine.empty()) { if(!head.empty()) head+="\n"; head+=scooterLine; }
-  const auto healLine=healGuidanceLine(presence);
+  const auto healLine=suite.active?std::string{}:healGuidanceLine(presence);
   if(!healLine.empty()) { if(!head.empty()) head+="\n"; head+=healLine; }
   // M4 Change 2 (design 3.3): the story-quest guidance line. One
   // line, directly after the campaign objective, naming the first
@@ -2884,7 +2895,7 @@ struct Session {
   // During Recovery the pick is dormant, so the story line behaves
   // exactly as today and the Recovery guide is byte-identical.
   const QuestDerivationInputs questIn{quests,story,hospital,fortune,winter,world};
-  const auto storyLine=activeQuestGuidanceActive()?std::string{}:storyQuestGuidanceLine(questIn,&bossProgress,world.area);
+  const auto storyLine=(suite.active||activeQuestGuidanceActive())?std::string{}:storyQuestGuidanceLine(questIn,&bossProgress,world.area);
   if(!storyLine.empty()) { if(!head.empty()) head+="\n"; head+=storyLine; }
   // Batch F (R5): the Market signal line rides the guide head, after
   // the story line and before the handoff, while exploring the Market
@@ -2892,7 +2903,7 @@ struct Session {
   // shows here (the counter text carries it); the prompt suffix below
   // is Counter-first, so a pending counter choice still surfaces in
   // the Market prompt block.
-  if(world.area==AreaId::Market) { const auto marketSig=marketSignalLine(); if(!marketSig.empty()) { if(!head.empty()) head+="\n"; head+=marketSig; } }
+  if(!suite.active && world.area==AreaId::Market) { const auto marketSig=marketSignalLine(); if(!marketSig.empty()) { if(!head.empty()) head+="\n"; head+=marketSig; } }
   // Batch E (R3): the victory handoff rides after the story line, so
   // the story line's "directly after the campaign objective" placement
   // holds whenever the handoff is absent, and the handoff never pushes
@@ -2902,7 +2913,7 @@ struct Session {
   // (one per line), so the guide keeps only handoff sentences the
   // head does not already state. victoryHandoffText itself stays
   // whole for the results and voice views.
-  const auto handoff=victoryHandoffText();
+  const auto handoff=suite.active?std::string{}:victoryHandoffText();
   if(!handoff.empty()) {
    // Allocation-free (perf_depth2 guide ceiling): sentences are views,
    // checked against the head as it stood before the handoff, and the

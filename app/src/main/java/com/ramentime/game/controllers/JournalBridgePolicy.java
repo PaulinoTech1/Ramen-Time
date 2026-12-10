@@ -57,7 +57,11 @@ final class JournalBridgePolicy {
     // never pickable (cursorPickable requires quest>=0).
     if(quest<-1 || quest>=24) continue;
     if(lifecycle<1 || lifecycle>3) continue;
-    if(area<-1 || area>9) continue;
+    // Journal depth 5: areas run 0..11 since Wave 2 (Shrewsbury
+    // Street 10, Elm Park 11); the old cap of 9 dropped those
+    // entries from the cursor list, shifting every later cursor
+    // row off its journal title line.
+    if(area<-1 || area>11) continue;
     if(visited!=0 && visited!=1) continue;
     out.add(new Target(quest,lifecycle,area,visited));
    } catch(NumberFormatException ignored) { /* skip the bad line */ }
