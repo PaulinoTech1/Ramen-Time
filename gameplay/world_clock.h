@@ -36,12 +36,22 @@ inline std::string clockText(const WorldClock& c) {
 // end exclusive, in-game hours. Presence, prompts, and away text all read
 // this, so they can never disagree about who is here.
 inline bool hourWindowPresent(int startHour,int endHour,int hour) {
- return hour>=startHour && hour<endHour;
+ // Depth 6: a corrupt window (negative/inverted/over-day) read as
+ // present or fabricated a return hour; only authored-shape windows
+ // (0<=start<end<=24) at a real hour can be present.
+ return startHour>=0 && endHour>startHour && endHour<=24 &&
+  hour>=startHour && hour<endHour;
 }
 // The away line for a windowed NPC outside their window: empty while
 // present, otherwise names the NPC and the return hour (today before the
 // window, tomorrow after it), so nobody vanishes without explanation.
 inline std::string scheduleAwayText(const char* name,int startHour,int endHour,int hour) {
+ // Depth 6: null name crashed string construction and a corrupt
+ // window fabricated "Back at 99:00"; both fail closed to silence.
+ // A corrupt hour clamps into the day, like clockText.
+ if(name==nullptr || !*name) return "";
+ if(startHour<0 || endHour<=startHour || endHour>24) return "";
+ hour=std::clamp(hour,0,23);
  if(hourWindowPresent(startHour,endHour,hour)) return "";
  const std::string back=(startHour<10?"0":"")+std::to_string(startHour)+":00";
  return std::string(name)+" is not here now. Back "+(hour<startHour?"at ":"tomorrow at ")+back+".";

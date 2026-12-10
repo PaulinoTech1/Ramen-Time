@@ -38,14 +38,21 @@ namespace ramen {
 // multipliers; brightness is a separate scalar so a dark night is a
 // dim cool tint, not a black one.
 struct Rgb { float r{}, g{}, b{}; };
+// Depth 6: std::clamp passes NaN through, so one corrupt tint,
+// sheen, or fog value poisoned every channel downstream. Non-finite
+// inputs fail closed to the dry/dark bound; valid values unchanged.
+inline float finiteClamp(float v,float lo,float hi) {
+ return std::isnan(v)?lo:std::clamp(v,lo,hi);
+}
 inline Rgb clampedRgb(float r,float g,float b) {
- return {std::clamp(r,0.f,1.f),std::clamp(g,0.f,1.f),std::clamp(b,0.f,1.f)};
+ return {finiteClamp(r,0.f,1.f),finiteClamp(g,0.f,1.f),finiteClamp(b,0.f,1.f)};
 }
 inline Rgb lerpRgb(const Rgb& a,const Rgb& b,float t) {
- const float u=std::clamp(t,0.f,1.f);
- return {a.r+(b.r-a.r)*u,a.g+(b.g-a.g)*u,a.b+(b.b-a.b)*u};
+ const float u=finiteClamp(t,0.f,1.f);
+ const Rgb x=clampedRgb(a.r,a.g,a.b),y=clampedRgb(b.r,b.g,b.b);
+ return {x.r+(y.r-x.r)*u,x.g+(y.g-x.g)*u,x.b+(y.b-x.b)*u};
 }
-inline Rgb mulRgb(const Rgb& a,const Rgb& b) { return {a.r*b.r,a.g*b.g,a.b*b.b}; }
+inline Rgb mulRgb(const Rgb& a,const Rgb& b) { return clampedRgb(a.r*b.r,a.g*b.g,a.b*b.b); }
 inline Rgb scaleRgb(const Rgb& a,float s) { return clampedRgb(a.r*s,a.g*s,a.b*s); }
 inline bool rgbInRange(const Rgb& c,float lo,float hi) {
  return c.r>=lo && c.r<=hi && c.g>=lo && c.g<=hi && c.b>=lo && c.b<=hi;
@@ -194,7 +201,7 @@ inline TimeTint timeOfDayTint(const WorldClock& clock) {
 inline TimeTint interiorTint(const TimeTint& outdoor) {
  static constexpr Rgb kInteriorWarm{1.0f,0.88f,0.70f};
  return {lerpRgb(outdoor.tint,kInteriorWarm,0.6f),
-  std::max(outdoor.brightness,kAtmosphereInteriorBrightnessMin)};
+  std::max(finiteClamp(outdoor.brightness,0.f,1.f),kAtmosphereInteriorBrightnessMin)};
 }
 // Apply a tint to a base colour: chromatic tint times brightness.
 // This is what the shader patch does to litColor in the lit model
@@ -211,7 +218,7 @@ inline Rgb tintedColour(const Rgb& colour,const TimeTint& tint) {
 // brightness. Direction, ambient/diffuse ratio, and the three warm
 // interior pools and rim term in the shader are untouched.
 inline DirectionalLight atmosphereLight(const TimeTint& tint) {
- const float b=std::clamp(tint.brightness,kAtmosphereBrightnessMin,kAtmosphereBrightnessMax);
+ const float b=finiteClamp(tint.brightness,kAtmosphereBrightnessMin,kAtmosphereBrightnessMax);
  return DirectionalLight{kDefaultLight.dx,kDefaultLight.dy,kDefaultLight.dz,
   kDefaultLight.ambient*b,kDefaultLight.diffuse*b};
 }
@@ -239,10 +246,10 @@ inline float wetSheenFactor(AreaId area,const Weather& weather,float x,float z) 
 // rises with sheen. Both stay in range for any base roughness and
 // any sheen, and dry ground (sheen 0) is unchanged.
 inline float wetRoughness(float baseRoughness,float sheen) {
- return std::clamp(baseRoughness-std::clamp(sheen,0.f,1.f)*0.55f,0.05f,1.f);
+ return finiteClamp(finiteClamp(baseRoughness,0.05f,1.f)-finiteClamp(sheen,0.f,1.f)*0.55f,0.05f,1.f);
 }
 inline float wetSpecular(float sheen) {
- return std::clamp(sheen,0.f,1.f)*0.35f;
+ return finiteClamp(sheen,0.f,1.f)*0.35f;
 }
 // --- Rain ---
 // Rain streak parameters inside the existing 96-streak budget. The
@@ -300,7 +307,7 @@ inline Rgb fogColour(const TimeTint& tint) {
  return tintedColour(kFogBase,tint);
 }
 inline Rgb applyFog(const Rgb& colour,float fog,const Rgb& fogCol) {
- return lerpRgb(colour,fogCol,std::clamp(fog,0.f,kAtmosphereFogMax));
+ return lerpRgb(colour,fogCol,finiteClamp(fog,0.f,kAtmosphereFogMax));
 }
 // --- Contrast: telegraphs and HUD ---
 // Relative luminance with sRGB linearisation, and the WCAG contrast
@@ -315,7 +322,7 @@ inline Rgb applyFog(const Rgb& colour,float fog,const Rgb& fogCol) {
 // faster than blue ground, which is why the patch keeps rings untinted.
 inline float relativeLuminance(const Rgb& c) {
  auto lin=[](float v) {
-  const float u=std::clamp(v,0.f,1.f);
+  const float u=finiteClamp(v,0.f,1.f);
   return u<=0.04045f?u/12.92f:std::pow((u+0.055f)/1.055f,2.4f);
  };
  return 0.2126f*lin(c.r)+0.7152f*lin(c.g)+0.0722f*lin(c.b);
@@ -340,7 +347,7 @@ inline float telegraphContrast(const Rgb& telegraph,const Rgb& ground,const Time
 // 2.50 vs 2.49 measured, white top 10.87 vs 10.87, amber top 7.20 vs
 // 7.07, and the old scatter egg (0.72,0.55,0.26) at indoor band-1 AO
 // 0.80 renders (170,108,37) vs the device sample (175,109,38).
-inline float grayLuma(const Rgb& c) { return 0.299f*c.r+0.587f*c.g+0.114f*c.b; }
+inline float grayLuma(const Rgb& c) { const Rgb x=clampedRgb(c.r,c.g,c.b); return 0.299f*x.r+0.587f*x.g+0.114f*x.b; }
 inline float telegraphContrastBothTinted(const Rgb& telegraph,const Rgb& ground,const TimeTint& tint) {
  return contrastRatio(tintedColour(telegraph,tint),tintedColour(ground,tint));
 }
