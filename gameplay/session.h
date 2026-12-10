@@ -1429,7 +1429,7 @@ struct Session {
  bool wayfindingIntentWaypoint(unsigned presence,float& x,float& z,WaypointIntent& intent) const {
   if(!world.inTechnocopia()) {
    bool lowHp=false;
-   for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0 && arena.players[i].health>0 && arena.players[i].health<50) { lowHp=true; break; }
+   for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0 && arena.players[i].health>0 && arena.players[i].health*2<arena.build[i].maxHealth) { lowHp=true; break; } // below 50% of build maxHealth, as documented above
    if(lowHp) {
     for(int s=0;s<kDistrictShopCount;s++) {
      const auto& sh=kDistrictRamenShops[static_cast<std::size_t>(s)];
@@ -2387,6 +2387,17 @@ struct Session {
   if(!wipeRetry.empty()) head=wipeRetry;
   const auto goal=explorationGoal();
   if(!goal.empty()) { if(!head.empty()) head+="\n"; head+=goal; }
+  // Midgame depth 2: unspent attribute points were named only in the
+  // 320-tick victory banner; a player who missed it carried dead
+  // points for seals. The guide keeps naming them (per present
+  // player) until spent in the Bowl Builder at the ramen counter.
+  for(unsigned i=0;i<12;i++) {
+   if((presence&(1u<<i))==0) continue;
+   const int unspent=attributePoints(levels[i]);
+   if(unspent<=0) continue;
+   if(!head.empty()) head+="\n";
+   head+=playerLabel(i)+": "+std::to_string(unspent)+" unspent attribute point"+(unspent==1?"":"s")+". Spend them in the Bowl Builder at the ramen counter.";
+  }
   const auto scooterLine=scooterObjectiveLine(presence);
   if(!scooterLine.empty()) { if(!head.empty()) head+="\n"; head+=scooterLine; }
   // M4 Change 2 (design 3.3): the story-quest guidance line. One
@@ -3645,6 +3656,11 @@ struct Session {
    if(c.level>before[i].level) {
     const int points=c.level-before[i].level;
     line=playerLabel(i)+" reached level "+std::to_string(c.level)+" (+"+std::to_string(points)+" attribute point"+(points==1?"":"s")+" to spend in the Bowl Builder: Vitality +4 HP, Strength +2% egg damage, Agility +2% walk speed, Technique +2% charge, Endurance -2% stun, Precision +2% egg speed, Culinary Mastery +2% synergy).";
+    // Midgame depth 2: level titles (levels.h) had no production
+    // consumer; name the new title when this level-up crosses a
+    // threshold (5/10/15/20/30/40/50), never otherwise.
+    if(std::string(levelTitle(c.level))!=levelTitle(before[i].level))
+     line+=" New title: "+std::string(levelTitle(c.level))+".";
    } else if(c.level<kMaxLevel) {
     line=playerLabel(i)+": level "+std::to_string(c.level)+", "+std::to_string(c.xp)+"/"+std::to_string(xpForLevel(c.level))+" XP to level "+std::to_string(c.level+1)+".";
    } else {
@@ -6357,7 +6373,7 @@ struct Session {
       const int shopIdx=static_cast<int>(shop-kDistrictRamenShops.data());
       for(unsigned p=0;p<12;p++) {
        if((presence&(1u<<p))==0) continue;
-       arena.players[p].health=std::min(100,arena.players[p].health+shop->healAmount);
+       arena.players[p].health=std::min(arena.build[p].maxHealth,arena.players[p].health+shop->healAmount); // cap at build maxHealth (Vitality builds exceed 100 by midgame)
       }
       std::string unlockNote;
       if(shopIdx>=0 && shopIdx<kDistrictShopCount) {
@@ -6452,7 +6468,7 @@ struct Session {
      if(petIdx>=0) {
       ambientText=streetPets.pet(petIdx,static_cast<int>(i),weather.raining());
       ambientTextTicks=180;
-      arena.players[i].health=std::min(100,arena.players[i].health+5);
+      arena.players[i].health=std::min(arena.build[i].maxHealth,arena.players[i].health+5);
       world.requireRelease(); return;
      }
     }
