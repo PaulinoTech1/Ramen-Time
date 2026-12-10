@@ -8,6 +8,7 @@
 // pointer named no direction when the objective was in the same
 // district; resting skipped a day silently; a boss fight started with
 // the party still riding at speed, velocity retained for the return.
+#include <algorithm>
 #include <iostream>
 #include <string>
 #include <memory>
@@ -135,22 +136,57 @@ int main() {
    w.walkers[0]={0.f,0.f};
    for(int i=1;i<12;i++) w.walkers[static_cast<std::size_t>(i)]={0.f,5.f};
    w.scooters[0].mount(true);
-   bool reached=false;
-   for(int t=0;t<3600 && !reached;t++) {
-    if(w.gateSide(0)==g.side) { reached=true; break; }
-    // Steer at the gate, veering around any prop directly ahead.
-    float tx=g.gx-w.walkers[0].x,tz=g.gz-w.walkers[0].z;
-    const float len=std::hypot(tx,tz); tx/=len; tz/=len;
-    for(const auto& c:kPropColliders) {
-     if(c.area!=w.area) continue;
-     const float px=c.x-w.walkers[0].x,pz=c.z-w.walkers[0].z;
-     const float ahead=px*tx+pz*tz,side=px*tz-pz*tx;
-     if(ahead>0.f && ahead<2.2f && std::abs(side)<c.r+0.7f) {
-      const float veer=side>=0.f?-1.f:1.f;
-      tx+=veer*tz*1.4f; tz-=veer*tx*1.4f;
-      const float l2=std::hypot(tx,tz); tx/=l2; tz/=l2;
+   // Route: BFS over the real collider model (0.1-unit cells, player
+   // radius 0.32 plus a momentum margin), the same model
+   // prop_collision_audit proves reachable. The single-prop veer this
+   // replaced was measured against 28 colliders; the merged 163-collider
+   // table (Portland, the Common) needs a planned path, as a player
+   // would steer one.
+   const int nx=141,nz=186;
+   const auto X=[](int i){ return -7.f+0.1f*static_cast<float>(i); };
+   const auto Z=[](int j){ return -9.28f+0.1f*static_cast<float>(j); };
+   const auto blockedAt=[&](float x,float z,float margin) {
+    if(std::abs(x)>kWalkBoundX || std::abs(z)>kWalkBoundZ) return true;
+    for(const auto& c:kPropColliders) if(c.area==w.area) { const float dx=x-c.x,dz=z-c.z,rr=c.r+0.32f+margin; if(dx*dx+dz*dz<rr*rr) return true; }
+    return w.area==AreaId::Market && std::abs(x)<2.95f+margin && z<-8.38f+margin;
+   };
+   std::vector<std::pair<float,float>> path;
+   for(const float margin:{0.2f,0.1f,0.f}) {
+    int si=-1,sj=-1; float bestD=1e9f;
+    for(int j=0;j<nz;j++) for(int i=0;i<nx;i++) if(!blockedAt(X(i),Z(j),margin)) { const float d=std::hypot(X(i)-w.walkers[0].x,Z(j)-w.walkers[0].z); if(d<bestD) { bestD=d; si=i; sj=j; } }
+    if(si<0) continue;
+    std::vector<int> parent(static_cast<std::size_t>(nx*nz),-2);
+    std::queue<int> q; q.push(sj*nx+si); parent[static_cast<std::size_t>(sj*nx+si)]=-1;
+    int goal=-1;
+    while(!q.empty() && goal<0) {
+     const int c=q.front(); q.pop();
+     const int ci=c%nx,cj=c/nx;
+     if(std::hypot(X(ci)-g.gx,Z(cj)-g.gz)<=0.45f) { goal=c; break; }
+     const int d[4][2]={{1,0},{-1,0},{0,1},{0,-1}};
+     for(const auto& dd:d) {
+      const int ni=ci+dd[0],nj=cj+dd[1];
+      if(ni<0 || nj<0 || ni>=nx || nj>=nz) continue;
+      const int n=nj*nx+ni;
+      if(parent[static_cast<std::size_t>(n)]!=-2 || blockedAt(X(ni),Z(nj),margin)) continue;
+      parent[static_cast<std::size_t>(n)]=c; q.push(n);
      }
     }
+    if(goal<0) continue;
+    for(int c=goal;c>=0;c=parent[static_cast<std::size_t>(c)]) path.push_back({X(c%nx),Z(c/nx)});
+    std::reverse(path.begin(),path.end());
+    break;
+   }
+   require(!path.empty(),"every gate has a planned scooter route over the collider model");
+   bool reached=false;
+   std::size_t k=0;
+   for(int t=0;t<3600 && !reached;t++) {
+    if(w.gateSide(0)==g.side) { reached=true; break; }
+    // Steer at a waypoint a few cells ahead on the planned route.
+    while(k+1<path.size() && std::hypot(path[k].first-w.walkers[0].x,path[k].second-w.walkers[0].z)<0.35f) ++k;
+    const auto& wp=path[std::min(path.size()-1,k+3)];
+    float tx=wp.first-w.walkers[0].x,tz=wp.second-w.walkers[0].z;
+    if(std::hypot(tx,tz)<1e-4f) { tx=g.gx-w.walkers[0].x; tz=g.gz-w.walkers[0].z; }
+    const float len=std::max(1e-4f,std::hypot(tx,tz)); tx/=len; tz/=len;
     auto in=idle(); in[0].x=tx; in[0].z=tz;
     w.step(in,1);
    }
