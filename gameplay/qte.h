@@ -201,7 +201,7 @@ struct QteSequence {
   if(paused) { observePresence(presence); return; }
   presence&=4095u;
   lastPresence=presence;
-  ++stateTicks;
+  if(stateTicks<100000) ++stateTicks; // soak depth 4: saturate corrupt state ticks
   switch(state) {
    case QteState::CinematicStart:
     if(stateTicks>=kQteCinematicStartTicks) { state=QteState::CameraTransition; stateTicks=0; }
@@ -255,7 +255,7 @@ struct QteSequence {
      anyFailure=true; disconnectTimeout=true; state=QteState::ResultAnimation; stateTicks=0; return;
     }
     if(anySuspended) {
-     ++suspendTicks;
+     if(suspendTicks<100000) ++suspendTicks; // soak depth 4
      if(suspendTicks>kQteDisconnectTimeoutTicks) {
       for(unsigned i=0;i<12;i++) if(promptTargets[i] && (presence&(1u<<i))!=0 && !results[i].responded) { results[i].responded=true; results[i].success=false; }
       anyFailure=true; disconnectTimeout=true; state=QteState::ResultAnimation; stateTicks=0;
@@ -263,7 +263,7 @@ struct QteSequence {
      return; // the deadline does not advance while suspended
     }
     if(stopOnMiss && pr.targetPlayer>=0 && anyFailure) {state=QteState::ResultAnimation;stateTicks=0;return;}
-    ++ticksInPrompt;
+    if(ticksInPrompt<100000) ++ticksInPrompt; // soak depth 4
     if(allResponded) { state=QteState::ResultAnimation; stateTicks=0; return; }
     const int window=effectiveWindowTicks(pr.windowTicks);
     if(ticksInPrompt>=window) {

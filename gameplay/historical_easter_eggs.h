@@ -90,6 +90,7 @@ struct HistoricalEasterEggs {
  }
  void stepInteraction() {
   if(!active) return;
+  dialogueTicks=std::clamp(dialogueTicks,0,100000); // soak depth 4: corrupt ticks cannot overflow or pin the dialogue
   if(--dialogueTicks<=0) { active=false; activePlayer=-1; activeEgg=-1; }
  }
  // The current plaque text: the initiating player's line, then the
