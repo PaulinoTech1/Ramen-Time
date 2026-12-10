@@ -239,6 +239,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private int pauseSelection=0,pausePanel=0; // pause menu: selection 0-9; panel 0 none, 1 character, 2 quests, 3 settings, 4 controllers, 5 QA Lab
  private boolean lastHudPaused=false; private int lastHudPausePanel=0; // pause-menu scroll state: entering pause or switching panels resets the scroll to the top (PauseScrollPolicy).
  private boolean restartArmed=false; // Restart fight needs a second Confirm while armed (Batch B/A2)
+ private boolean returnArmed=false; // Return to Main Menu needs a second Confirm while armed (menus depth 2, same guard as Restart)
  private final MenuNavigation menuNavigation=new MenuNavigation();
  private final android.os.Handler mainHandler=new android.os.Handler(android.os.Looper.getMainLooper()); // delayed masked-impact replay (Batch B/A6)
  private List<JournalBridgePolicy.Target> journalTargets=null; // Batch C (R2): S2 cursor list, parsed from questJournalTargets() on journal-panel entry; the sim is frozen while paused, so the list is stable while paused.
@@ -831,13 +832,13 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   upscaleButton.setOnClickListener(v->{ upscaleMode=(upscaleMode+1)%3; upscaleButton.setText(upscaleMode==0?"UPSCALE OFF":upscaleMode==1?"UPSCALE GPU":"UPSCALE GPU+ML"); final int mode=upscaleMode; queueRenderEvent(()->{ setUpscaleMode(mode); hudDirty=true; }); requestFrame(); }); actions.addView(upscaleButton);
   Button pause=new Button(this); pause.setText("PAUSE / RESUME"); pause.setFocusable(false); pause.setOnClickListener(v->togglePause()); actions.addView(pause);
   Button resume=new Button(this); resume.setText("MENU: RESUME"); resume.setFocusable(false); resume.setOnClickListener(v->{ if(paused) togglePause(); }); actions.addView(resume);
-  Button character=new Button(this); character.setText("MENU: CHARACTER"); character.setFocusable(false); character.setOnClickListener(v->{ if(paused) { pausePanel=1; controllers.reclaim=-1; refreshPauseHud(); } }); actions.addView(character);
+  Button character=new Button(this); character.setText("MENU: CHARACTER"); character.setFocusable(false); character.setOnClickListener(v->{ if(paused && PauseMenu.touchAllowed(visiblePauseFeatures(),1)) { pausePanel=1; controllers.reclaim=-1; refreshPauseHud(); } }); actions.addView(character);
   Button menuBuilder=new Button(this); menuBuilder.setText("MENU: BOWL BUILDER"); menuBuilder.setFocusable(false); menuBuilder.setOnClickListener(v->{ if(paused && PauseMenu.visible(visiblePauseFeatures(),2)) { openBowlBuilderRequested=true; togglePause(); } }); actions.addView(menuBuilder);
   Button quests=new Button(this); quests.setText("MENU: QUESTS"); quests.setFocusable(false); quests.setOnClickListener(v->{ if(paused && PauseMenu.visible(visiblePauseFeatures(),3)) { openJournal(); refreshPauseHud(); } }); actions.addView(quests);
-  Button settings=new Button(this); settings.setText("MENU: SETTINGS"); settings.setFocusable(false); settings.setOnClickListener(v->{ if(paused) { pausePanel=3; controllers.reclaim=-1; refreshPauseHud(); } }); actions.addView(settings);
-  Button qaLab=new Button(this); qaLab.setText("MENU: QA LAB"); qaLab.setFocusable(false); qaLab.setOnClickListener(v->{ if(paused) { pausePanel=5; qaLabSelection=0; controllers.reclaim=-1; refreshPauseHud(); } }); actions.addView(qaLab);
-  Button menuControllers=new Button(this); menuControllers.setText("MENU: CONTROLLERS"); menuControllers.setFocusable(false); menuControllers.setOnClickListener(v->{ if(paused) startActivity(new android.content.Intent(this,ControllerActivity.class)); }); actions.addView(menuControllers);
-  Button exit=new Button(this); exit.setText("MENU: EXIT TO MAIN MENU"); exit.setFocusable(false); exit.setOnClickListener(v->{ if(paused) finish(); }); actions.addView(exit);
+  Button settings=new Button(this); settings.setText("MENU: SETTINGS"); settings.setFocusable(false); settings.setOnClickListener(v->{ if(paused && PauseMenu.touchAllowed(visiblePauseFeatures(),5)) { pausePanel=3; controllers.reclaim=-1; refreshPauseHud(); } }); actions.addView(settings);
+  Button qaLab=new Button(this); qaLab.setText("MENU: QA LAB"); qaLab.setFocusable(false); qaLab.setOnClickListener(v->{ if(paused && PauseMenu.touchAllowed(visiblePauseFeatures(),PauseMenu.QA_LAB_TOUCH)) { pausePanel=5; qaLabSelection=0; controllers.reclaim=-1; refreshPauseHud(); } }); actions.addView(qaLab);
+  Button menuControllers=new Button(this); menuControllers.setText("MENU: CONTROLLERS"); menuControllers.setFocusable(false); menuControllers.setOnClickListener(v->{ if(paused && PauseMenu.touchAllowed(visiblePauseFeatures(),6)) startActivity(new android.content.Intent(this,ControllerActivity.class)); }); actions.addView(menuControllers);
+  Button exit=new Button(this); exit.setText("MENU: EXIT TO MAIN MENU"); exit.setFocusable(false); exit.setOnClickListener(v->{ if(!paused) return; if(returnArmed) { returnArmed=false; finish(); } else { returnArmed=true; exit.setText("Menu: Exit to Main Menu? Tap again"); refreshPauseHud(); } }); actions.addView(exit);
   Button lobby=new Button(this); lobbyButton=lobby; lobby.setText("CONTROLLERS"); lobby.setFocusable(false); lobby.setOnClickListener(v->{ long now=android.os.SystemClock.uptimeMillis(); if(MenuControls.confirmTap(lobbyArmMs,now)) finish(); else { lobbyArmMs=now; lobby.setText("Tap again: controllers"); } }); actions.addView(lobby);
   for(int i=0;i<actions.getChildCount();i++) if(actions.getChildAt(i) instanceof Button) {
    Button action=(Button)actions.getChildAt(i); String actionName=action.getText().toString(); int discovery=0;
@@ -1119,7 +1120,10 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    String pauseWeather=weatherText();int detail=pauseWeather.indexOf('|');if(detail>=0)pauseWeather=pauseWeather.substring(0,detail).trim();pauseWeather=HudText.title(pauseWeather.replace("WORCESTER WEATHER: ","Weather: "));
    String menu=pauseMenuText(); int heading=menu.indexOf('\n');
    // Footer hints are chrome, not scrollable content: they ride the pinned footer view below the ScrollView (PauseScrollPolicy.footerPinned), never the scrolling body, so they stay on glass even when the menu content is taller than the viewport. The panel-2 quest line rides with them; save notices stay in the scrolling body (single-surface rule: they live on the pause menu only).
-   pauseFooterText=touchMode?"Up / Down: choose | Select: choose it | Back: back\nWorld Map button: world map | Dodge / Back in the world: scooter (2x speed)":"D-pad: choose. "+"Press "+controlName("Confirm")+" to select\n"+controlName("Dodge")+": back\nMap button: world map | Dodge in the world: scooter (2x speed)";
+   pauseFooterText=touchMode?"Up / Down: choose | Select: choose it | Back: back\nWorld Map button: world map | Dodge / Back in the world: scooter (2x speed)"
+    :pausePanel==1?"D-pad: scroll\n"+controlName("Dodge")+": back"
+    :pausePanel==3?"D-pad: choose. "+"Press "+controlName("Confirm")+" to change\n"+controlName("Dodge")+": back"
+    :"D-pad: choose. "+"Press "+controlName("Confirm")+" to select\n"+controlName("Dodge")+": back\nMap button: world map | Dodge in the world: scooter (2x speed)";
    if(pausePanel==2) pauseFooterText=touchMode
        ?"Up / Down: choose a quest | Set / clear: toggle guidance | Show on map: open route"
        :pauseFooterText+"\nD-pad: choose quest | "+controlName("Confirm")
@@ -1383,7 +1387,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   if(framePump) Choreographer.getInstance().postFrameCallback(renderTick);
   requestFrame();
  }
- private void togglePause() { paused=!paused; if(!paused) { journalTargets=null; journalCursor=-1; journalTargetsLoaded=false; } restartArmed=false; menuNavigation.reset(); cancelControls(); if(paused && voice!=null) voice.stop(); if(paused) videoPauseForMenu(); else videoResumeFromMenu(); updateRendering(); }
+ private void togglePause() { paused=!paused; if(!paused) { journalTargets=null; journalCursor=-1; journalTargetsLoaded=false; } restartArmed=false; returnArmed=false; menuNavigation.reset(); cancelControls(); if(paused && voice!=null) voice.stop(); if(paused) videoPauseForMenu(); else videoResumeFromMenu(); updateRendering(); }
  private int visiblePauseFeatures() { if(bossSuite) return PauseMenu.suiteMask(fightActiveCached); return (resetRequested?PauseMenu.BASELINE:knownPauseFeatures()) | (restartable()?PauseMenu.RESTART_BIT:0); } // Batch S1: the suite mask is computed in Java from the cached fight flag (fork default F1); Settings and the QA Lab row stay hidden in suite mode.
  private boolean restartable() { return !(bossSuite && !fightActiveCached) && PauseMenu.restartable(inOpening,inCounter,inSoy,inBuilder,inChallenge,inCooking,inWorld,inFortune); } // Batch S0, A7: Restart fight is offered while any fight is paused, opening or regional; the predicate lives in PauseMenu so the Java checks pin it. Batch S1: never offered on the suite select/results screens (no fight is live there).
  private void refreshPauseHud() { hudDirty=true; requestFrame(); }
@@ -1438,7 +1442,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private void movePauseSelection(int direction) {
   if(direction==0) return;
   if(cues!=null) cues.playMenuMove(); // menu navigation was silent; the selection text and TTS carry the same news
-  restartArmed=false;
+  restartArmed=false; returnArmed=false;
   if(pausePanel==0) pauseSelection=PauseMenu.move(pauseSelection,direction,visiblePauseFeatures());
   else if(pausePanel==3) settingsSelection=(settingsSelection+direction+10)%10;
   else if(pausePanel==4) { int rows=controllerReclaimSlots().length+1; controllersSelection=(controllersSelection+direction+rows)%rows; }
@@ -1452,7 +1456,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   if(pausePanel==2 && !PauseMenu.visible(known,3)) pausePanel=0;
   if(pausePanel!=2) journalTargetsLoaded=false;
   StringBuilder m=new StringBuilder(touchOnly()?"PAUSE MENU (Up / Down: move | Select: choose | Back: back)\n":"PAUSE MENU (D-pad: move | Press "+buttonLabel(controllers.keyCodeFor(-1,"Confirm"))+": select | "+buttonLabel(controllers.keyCodeFor(-1,"Dodge"))+": back)\n");
-  if(pausePanel==0) for(int i=0;i<PauseMenu.ENTRIES.length;i++) { if(PauseMenu.visible(known,i)) m.append(i==pauseSelection?"> ":"  ").append(i==PauseMenu.RESTART && restartArmed?"Restart fight? Press "+controlName("Confirm")+" again":PauseMenu.ENTRIES[i]).append('\n'); }
+  if(pausePanel==0) for(int i=0;i<PauseMenu.ENTRIES.length;i++) { if(PauseMenu.visible(known,i)) m.append(i==pauseSelection?"> ":"  ").append(PauseMenu.entryLabel(i,i==PauseMenu.RESTART?restartArmed:returnArmed,controlName("Confirm"))).append('\n'); }
   else if(pausePanel==1) m.append(characterText());
   else if(pausePanel==2) { ensureJournalTargets(); m.append(JournalBridgePolicy.markJournalCursor(questJournalText(),journalCursor)); }
   else if(pausePanel==3) m.append(settingsText());
@@ -1487,7 +1491,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    case 4: if(mapToggle(0)) { mapDestination(12); togglePause(); } break;
    case 5: pausePanel=3; settingsSelection=0; hudDirty=true; break;
    case 6: pausePanel=4; controllersSelection=0; hudDirty=true; break; // D7: Controller Options is now an in-game panel (reclaim + lobby row); the lobby stays one row away.
-   case 7: finish(); break; // in suite mode finish() runs the exitBossSuite hygiene: Return to Main Menu is Exit Suite there (S1).
+   case 7: if(returnArmed) { returnArmed=false; finish(); } else returnArmed=true; break; // two-press arm (menus depth 2); in suite mode finish() runs the exitBossSuite hygiene: Return to Main Menu is Exit Suite there (S1).
    case 8: if(restartArmed) { restartArmed=false; restartPractice(); } else restartArmed=true; break; // Ruling F8: the two-press arm applies in suite mode as well as campaign mode.
    case 9: if(bossSuite) { abandonSuiteFightRequested=true; togglePause(); } break; // S1: Back to Boss Select abandons the live suite fight; the frame loop consumes the flag on the GL thread.
   }
@@ -1506,7 +1510,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private String controllerPanelText() {
   int[] slots=controllerReclaimSlots(); int rows=slots.length+1;
   if(controllersSelection>=rows) controllersSelection=rows-1; if(controllersSelection<0) controllersSelection=0;
-  StringBuilder m=new StringBuilder("CONTROLLER OPTIONS\n");
+  StringBuilder m=new StringBuilder("CONTROLLER OPTIONS (D-pad: move | Press "+controlName("Confirm")+": select | "+controlName("Dodge")+": back)\n");
   for(String action:MappingProfile.ACTIONS) m.append(action).append(": ").append(buttonLabel(controllers.keyCodeFor(-1,action))).append('\n');
   m.append("Rebind from the controller lobby (main menu).\n");
   if(slots.length==0) m.append("   No disconnected reserved slots.\n");
@@ -1587,7 +1591,9 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   s.append(settingsSelection==7?">> ":"   ").append("Passive telemetry: ").append(telemetryEnabled?"ON":"OFF").append('\n');
   s.append(settingsSelection==8?">> ":"   ").append("RAMEN QA LAB: on-demand device checks\n");
   s.append(settingsSelection==9?">> ":"   ").append("20-Lesson Field Manual: replay full moves guide\n");
-  if(settingsSelection==3) s.append("   Use Android Quick Settings > Screen cast. It mirrors the\n   whole screen, not just the game, and shares notifications.\n   App-only casting (Ramen Time Cast) is not built yet.\n");
+  if(settingsSelection==1) s.append("   Automatic currently applies Balanced until device\n   measurements drive a dynamic choice.\n");
+  if(settingsSelection==3) s.append("   Informational only: Confirm changes nothing here.\n   Use Android Quick Settings > Screen cast. It mirrors the\n   whole screen, not just the game, and shares notifications.\n   App-only casting (Ramen Time Cast) is not built yet.\n");
+  if(settingsSelection>=4 && settingsSelection<=6 && voice==null) s.append("   Voice is unavailable on this device; Confirm\n   changes nothing on this row.\n");
   if(settingsSelection==5) s.append("   Picks the highest-quality local neural voice on this device.\n   "+(touchOnly()?"Select cycles":"Press "+buttonLabel(controllers.keyCodeFor(-1,"Confirm"))+" to cycle")+" through installed natural voices.\n");
   if(settingsSelection==6) s.append("   Gives NPCs, ramen chefs, and bosses their own distinct voices.\n");
   if(settingsSelection==7) s.append("   Records frame and thermal summaries on this device only.\n   Nothing leaves the device.\n");
