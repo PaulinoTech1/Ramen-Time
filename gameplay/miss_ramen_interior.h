@@ -52,6 +52,7 @@ struct MissRamenInterior {
  int orderCursor{};
  int orderTicks{};
  std::array<bool,12> orderConfirmHeld{},orderNavHeld{},orderDodgeHeld{};
+ unsigned orderSeenMask{}; // depth 6: slots seen since the menu opened
  std::string lastOrderResult{};
  // The interior sequence, one beat per press during a visit.
  static int stepCount() { return 5; }
@@ -75,19 +76,26 @@ struct MissRamenInterior {
  // as a fallback for a player who never presses. Returns false only for an
  // invalid player slot.
  bool interact(int player,int visit,unsigned presence) {
-  if(player<0 || player>=12) return false;
+  // Interiors depth 6: the beat belongs to a present player; an
+  // absent slot or empty party starts nothing and mutates nothing.
+  // Corrupt counts repair/saturate into the valid range instead of
+  // rendering the final beat or overflowing.
+  if(player<0 || player>=12 || (presence&(1u<<static_cast<unsigned>(player)))==0) return false;
+  if(visit<0 || visit>100000) return false;
   if(visit!=lastVisit) { lastVisit=visit; interactionsThisVisit=0; }
+  interactionsThisVisit=std::clamp(interactionsThisVisit,0,100000);
+  totalInteractions=std::clamp(totalInteractions,0,100000);
   active=true; activePlayer=player;
   step=std::min(interactionsThisVisit,stepCount()-1);
   interactionsThisVisit=std::min(100000,interactionsThisVisit+1);
   totalInteractions=std::min(100000,totalInteractions+1);
   if(step==stepCount()-1) sequenceComplete=true;
   dialogueTicks=240;
-  (void)presence;
   return true;
  }
  void stepInteraction() {
   if(!active) return;
+  dialogueTicks=std::clamp(dialogueTicks,0,100000);
   if(--dialogueTicks<=0) { active=false; activePlayer=-1; }
  }
  // End the active beat at once: ordering and retreat interrupt it
@@ -105,7 +113,7 @@ struct MissRamenInterior {
  bool beginOrder(int player) {
   if(ordering || player<0 || player>=12) return false;
   endBeat();
-  ordering=true; orderPlayer=player; orderCursor=0; orderTicks=0; lastOrderResult.clear();
+  ordering=true; orderPlayer=player; orderCursor=0; orderTicks=0; orderSeenMask=0; lastOrderResult.clear();
   requireOrderRelease();
   return true;
  }
@@ -155,6 +163,11 @@ struct MissRamenInterior {
   MissOrderResult result=MissOrderResult::None;
   for(unsigned i=0;i<12;i++) {
    const bool present=(presence&(1u<<i))!=0 && in[i].connected;
+   // Interiors depth 6: joiner rule, same as the counter. A slot
+   // never seen since the menu opened latches Confirm/Dodge held
+   // while absent; joining holding either spends the press joining.
+   if(!present) { const bool unseen=(orderSeenMask&(1u<<i))==0; orderConfirmHeld[i]=orderDodgeHeld[i]=unseen; orderNavHeld[i]=false; continue; }
+   orderSeenMask|=1u<<i;
    // Dodge leaves the diner (same as the counter): no dialog traps the player.
    const bool dodgePressed=present && in[i].dodge;
    const bool dodgeEdge=dodgePressed && !orderDodgeHeld[i];
@@ -190,10 +203,10 @@ struct MissRamenInterior {
   for(const auto& f:kMissMenu) text+=std::string(" ")+f.name+" "+std::to_string(f.cost)+"t +"+std::to_string(f.fullness)+" |";
   for(unsigned i=0;i<12;i++) {
    if((presence&(1u<<i))==0) continue; const auto& d=meal.diners[i];
-   text+="\n"+playerLabel(i)+" Fullness "+std::to_string(d.fullness)+" "+tierName(tierOf(d.fullness))+" | Tickets "+std::to_string(d.tickets)+" | Tray "+std::to_string(d.trayCount()+d.missTrayCount())+"/"+std::to_string(kTrayCapacity)+":";
+   text+="\n"+playerLabel(i)+" Fullness "+std::to_string(std::clamp(d.fullness,0,kMaxFullness))+" "+tierName(tierOf(d.fullness))+" | Tickets "+std::to_string(std::clamp(d.tickets,0,kMaxTickets))+" | Tray "+std::to_string(std::min(kTrayCapacity,d.trayCount()+d.missTrayCount()))+"/"+std::to_string(kTrayCapacity)+":";
    bool empty=true;
-   for(int k=0;k<kFoodCount;k++) if(d.tray[static_cast<std::size_t>(k)]>0) { empty=false; text+=std::string(" ")+kMenu[static_cast<std::size_t>(k)].name+" x"+std::to_string(d.tray[static_cast<std::size_t>(k)]); }
-   for(int k=0;k<kMissMenuCount;k++) if(d.missTray[static_cast<std::size_t>(k)]>0) { empty=false; text+=std::string(" ")+kMissMenu[static_cast<std::size_t>(k)].name+" x"+std::to_string(d.missTray[static_cast<std::size_t>(k)]); }
+   for(int k=0;k<kFoodCount;k++) if(d.tray[static_cast<std::size_t>(k)]>0) { empty=false; text+=std::string(" ")+kMenu[static_cast<std::size_t>(k)].name+" x"+std::to_string(std::min(kTrayCapacity,d.tray[static_cast<std::size_t>(k)])); }
+   for(int k=0;k<kMissMenuCount;k++) if(d.missTray[static_cast<std::size_t>(k)]>0) { empty=false; text+=std::string(" ")+kMissMenu[static_cast<std::size_t>(k)].name+" x"+std::to_string(std::min(kTrayCapacity,d.missTray[static_cast<std::size_t>(k)])); }
    if(empty) text+=" empty";
   }
   const int labelPlayer=orderPlayer>=0 && orderPlayer<12?orderPlayer:0;
@@ -215,6 +228,7 @@ struct MissRamenInterior {
   // Interiors depth 5: no active player, no beat; the shift below
   // must never see a negative or oversize slot.
   if(!active || activePlayer<0 || activePlayer>=12) return "";
+  if(step<0 || step>=stepCount()) return ""; // depth 6: corrupt step is no beat, not the finale
   const std::string p="PLAYER "+std::to_string(activePlayer+1);
   const bool multiplayer=(presence&~ (1u<<static_cast<unsigned>(activePlayer)))!=0;
   const std::string second=companionLabel(presence,activePlayer);

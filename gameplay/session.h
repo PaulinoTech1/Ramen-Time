@@ -7612,8 +7612,11 @@ struct Session {
       int healMin=0,healMax=0; bool healSeen=false;
       for(unsigned p=0;p<12;p++) {
        if((presence&(1u<<p))==0) continue;
-       const int before=arena.players[p].health;
-       arena.players[p].health=std::max(arena.players[p].health,std::min(arena.build[p].maxHealth,arena.players[p].health+shop->healAmount));
+       // Interiors depth 6: corrupt health clamps before the heal;
+       // INT_MAX health overflowed the addition and stated a
+       // negative party gain.
+       const int before=std::clamp(arena.players[p].health,0,arena.build[p].maxHealth);
+       arena.players[p].health=std::min(arena.build[p].maxHealth,before+shop->healAmount);
        const int actual=arena.players[p].health-before;
        if(!healSeen || actual<healMin) healMin=actual;
        if(!healSeen || actual>healMax) healMax=actual;
@@ -7637,7 +7640,7 @@ struct Session {
         awardXp(presence,xp,false);
         xpGranted=effectiveXpGrant(xp,false);
         shopCooldownTicks[static_cast<std::size_t>(shopIdx)]=3600; // 1 min cooldown on bonus XP
-       } else xpCooldownLeft=shopCooldownTicks[static_cast<std::size_t>(shopIdx)];
+       } else { auto& cd=shopCooldownTicks[static_cast<std::size_t>(shopIdx)]; cd=std::min(cd,3600); xpCooldownLeft=cd; } // depth 6: corrupt cooldown cannot overflow the banner seconds
       }
       coopEmotes.trigger(static_cast<int>(i),CoopEmoteKind::RamenTime);
       ambientText=chefMilestoneGreeting(districtShopChefLine(shopIdx,clock.hour(),weather.rainFelt()).c_str(),quests.hasAchievement(kAchievementFifthBowl),kaedama.tier,wooBoxes.allFound(),weather.rainFelt())+" ("+districtShopHealNote(healMin,healMax)+" | "+std::string(shopBuffLabel(activeShopBuff))+" 5 min | "+formatRamenPassport(districtShopsTastedMask)+")";

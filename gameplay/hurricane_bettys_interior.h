@@ -54,19 +54,26 @@ struct HurricaneBettysInterior {
  // old refusal silently refreshed the same beat for another 240
  // ticks). Returns false only for an invalid player slot.
  bool interact(int player,int visit,unsigned presence) {
-  if(player<0 || player>=12) return false;
+  // Interiors depth 6: the beat belongs to a present player; an
+  // absent slot or empty party starts nothing and mutates nothing.
+  // Corrupt counts repair/saturate into the valid range instead of
+  // rendering the final beat or overflowing.
+  if(player<0 || player>=12 || (presence&(1u<<static_cast<unsigned>(player)))==0) return false;
+  if(visit<0 || visit>100000) return false;
   if(visit!=lastVisit) { lastVisit=visit; interactionsThisVisit=0; }
+  interactionsThisVisit=std::clamp(interactionsThisVisit,0,100000);
+  totalInteractions=std::clamp(totalInteractions,0,100000);
   active=true; activePlayer=player;
   step=std::min(interactionsThisVisit,stepCount()-1);
   interactionsThisVisit=std::min(100000,interactionsThisVisit+1);
   totalInteractions=std::min(100000,totalInteractions+1);
   if(step==stepCount()-1) sequenceComplete=true;
   dialogueTicks=240;
-  (void)presence;
   return true;
  }
  void stepInteraction() {
   if(!active) return;
+  dialogueTicks=std::clamp(dialogueTicks,0,100000);
   if(--dialogueTicks<=0) { active=false; activePlayer=-1; }
  }
  // The current dialogue text. The initiating player is PLAYER N; a second
@@ -75,6 +82,7 @@ struct HurricaneBettysInterior {
   // Interiors depth 5: no active player, no beat; the shift below
   // must never see a negative or oversize slot.
   if(!active || activePlayer<0 || activePlayer>=12) return "";
+  if(step<0 || step>=stepCount()) return ""; // depth 6: corrupt step is no beat, not the finale
   const std::string p="PLAYER "+std::to_string(activePlayer+1);
   const bool multiplayer=(presence&~ (1u<<static_cast<unsigned>(activePlayer)))!=0;
   const std::string second=companionLabel(presence,activePlayer);
