@@ -157,7 +157,7 @@ int main() {
   std::array<PlayerLoadout, 12> loadouts{};
   Restaurant meal{};
   const std::string msg = applyCookingBrothMilestone(1, 1u, loadouts, meal);
-  require(has(msg, "+25 XP"), "cooking milestone names the 25 XP");
+  require(!has(msg, "XP"), "cooking milestone does not re-claim the first-broth XP");
   require(has(msg, "+2"), "cooking milestone names the tickets");
  }
 
