@@ -204,7 +204,7 @@ inline std::string voiceOpeningText(const MarketOpening& o,bool offerDue,unsigne
  } else if(o.stage==OpeningStage::Entrance) {
   if(o.entranceTicks<80) out="THE MARKET GOES QUIET: Four ajitama hit the counter. Every chopstick in the market stops mid-air.";
   else if(o.entranceTicks<160) out="SOMETHING GOLDEN DROPS IN: THE GOLDEN CHICKEN has smelled the ajitama.";
-  else out="EGGS EVERYWHERE: Your four ajitama scatter, and hundreds more eggs spill across the market floor. Square picks them up, R1 throws, Circle dodges. Fight!";
+  else out="EGGS EVERYWHERE: Your four ajitama scatter, and hundreds more eggs spill across the market floor. Square picks them up, R1 throws, Circle dodges, hold R2 to charge, L1 guards. Fight!";
  } else {
   if(o.line<0 || o.line>=kOpeningLineCount) return "";
   const auto& l=kOpeningScript[static_cast<std::size_t>(o.line)];
@@ -461,22 +461,47 @@ inline std::string voiceCounterText(const Session& s,unsigned presence) {
  return out;
 }
 // The map speakable: a bounded summary, never the full 10-area list.
-// Heading, the current area, and the destination name when one is
-// picked and a route exists. The intermediate areas on the route stay
-// silent: they are places the party passes, and the TTS limit fix
-// silences pass-bys (travel speaks the arrival area name once, in the
-// ambient branch). The walk/scooter times stay silent with them. The
-// area list, discovered-boss lines, cross-streets, and historical text
-// stay silent: reading the whole map aloud would be a monster dump.
+// Heading, the current area, and the destination line the map text
+// shows, in the same words: route when a visited-street route exists,
+// destination-here when it resolves here, and the explained empty
+// route (unvisited destination never named, visited destination with
+// no visited-street route named) with its first hop. Guidance depth
+// 4: the spoken summary used to fall silent in exactly those states,
+// so a TTS player heard no destination while the map text stated one.
+// The intermediate areas on the route stay silent: they are places
+// the party passes, and the TTS limit fix silences pass-bys (travel
+// speaks the arrival area name once, in the ambient branch). The
+// walk/scooter times stay silent with them. The area list,
+// discovered-boss lines, cross-streets, and historical text stay
+// silent: reading the whole map aloud would be a monster dump.
 // Speaks only while exploring (see speakableText).
 inline std::string voiceMapText(const Session& s) {
  std::string out="WORLD MAP";
  const int area=static_cast<int>(s.world.area);
  if(area>=0 && area<static_cast<int>(AreaId::Count)) out+="\nCurrent area: "+std::string(kAreas[static_cast<std::size_t>(area)].name);
  const AreaId dest=s.mapDestinationEffective();
- if(dest!=AreaId::Count && dest!=s.world.area) {
+ if(dest!=AreaId::Count && dest==s.world.area) {
+  out+="\nDestination: "+areaShortName(dest)+" (you are here).";
+ } else if(dest!=AreaId::Count) {
   const auto route=objectiveRoute(s.world.area,dest,s.bossProgress,s.world.visited);
   if(!route.path.empty()) out+="\nRoute to "+areaShortName(dest);
+  else {
+   std::string hop=firstHopGateText(s.world.area,dest);
+   if(hop.empty() && s.world.inTechnocopia()) {
+    const auto full=mapRoute(s.world.area,dest);
+    if(full.path.size()>=2) {
+     if(full.path[1]==AreaId::TechnocopiaLobby) hop="Take the elevator to the lobby";
+     else if(full.path[1]==AreaId::TechnocopiaResearch) hop="Take the elevator to floor 6";
+     else if(full.path[1]==AreaId::PortlandStreet) hop="Exit to Portland Street";
+    }
+   }
+   if((s.world.visited&(1u<<static_cast<unsigned>(dest)))==0) out+="\nNo route yet: that district is unvisited.";
+   else out+="\nNo visited-street route to "+areaShortName(dest)+" yet; the way runs through unvisited districts.";
+   if(!hop.empty()) {
+    if(hop[0]>='A' && hop[0]<='Z') hop[0]=static_cast<char>(hop[0]-'A'+'a');
+    out+=" From here, "+hop+".";
+   }
+  }
  }
  return out;
 }
@@ -577,18 +602,18 @@ inline std::string voicePracticeRoosterText(const Session& s,unsigned presence) 
    out+="Step 1 of 5. Move with the left stick and face the Practice Rooster. Hold {Guard} and {Explore} anytime to skip.";
    break;
   case TutorialStep::CollectAndThrow:
-   out+="Step 2 of 5. Grab a glowing egg with {Collect} and hit the Practice Rooster with {Throw}!";
+   out+="Step 2 of 5. Grab a glowing egg with {Collect}, aim with the right stick, and hit the Practice Rooster with {Throw}!";
    break;
   case TutorialStep::ReadTelegraph:
    out+="Step 3 of 5. Watch the broad wind-up, and press {Dodge} while the Practice Rooster rattles!";
    break;
   case TutorialStep::HelpOrRecover:
    out+=pCount>1
-    ?"Step 4 of 5. Stand close to cover a partner or hold {Guard} to brace together!"
+    ?"Step 4 of 5. Hold {Confirm} beside a downed partner to revive them, or hold {Guard} to brace together!"
     :"Step 4 of 5. Hold {Guard} to brace and practice recovery!";
    break;
   case TutorialStep::WinAndContinue:
-   out+="Step 5 of 5. Land your throws on the Practice Rooster to finish the warm-up!";
+   out+="Step 5 of 5. Land your throws on the Practice Rooster to finish the warm-up! Hold {Charge} to charge an egg, release to throw it harder!";
    break;
   default:
    return "";

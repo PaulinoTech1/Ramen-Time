@@ -87,16 +87,16 @@ int main() {
   DistrictWorld w; w.enter(15); w.area=AreaId::Market; // Market visited by default
   HistoricalMap m;
   const auto fresh=historicalMapText(m,w);
-  require(contains(fresh,"HISTORICAL MAP — 0 / 18 discovered"),"the empty map counts 0 of 18");
+  require(contains(fresh,"HISTORICAL MAP, 0 / 18 discovered"),"the empty map counts 0 of 18");
   require(contains(fresh,"Market:"),"a visited district is listed");
   require(contains(fresh,"3 undiscovered sites here."),"an undiscovered district counts its sites");
   require(!contains(fresh,"Smiley") && !contains(fresh,"Valentine"),"an undiscovered site is never named");
   require(!contains(fresh,"Southbridge"),"an unvisited district shows nothing at all");
   m.discover("smiley"); m.discover("valentines");
   const auto partial=historicalMapText(m,w);
-  require(contains(partial,"HISTORICAL MAP — 2 / 18 discovered"),"the partial map counts 2 of 18");
-  require(contains(partial,"Smiley face plaque — Harvey Ball drew the smiley face in 1963"),"a discovered site shows its label and one-liner");
-  require(contains(partial,"Valentine card plaque — Esther Howland began making valentines in 1847"),"a second discovered site shows too");
+  require(contains(partial,"HISTORICAL MAP, 2 / 18 discovered"),"the partial map counts 2 of 18");
+  require(contains(partial,"Smiley face plaque, Harvey Ball drew the smiley face in 1963"),"a discovered site shows its label and one-liner");
+  require(contains(partial,"Valentine card plaque, Esther Howland began making valentines in 1847"),"a second discovered site shows too");
   require(contains(partial,"1 undiscovered site here."),"the one remaining Market site is counted, singular");
   require(!contains(partial,"Green Hill"),"the undiscovered Market site is not named");
   w.visited|=(1u<<static_cast<unsigned>(AreaId::SouthbridgeStreet));
@@ -105,7 +105,7 @@ int main() {
   require(contains(south,"3 undiscovered sites here."),"its three sites are counted, none named");
   for(int i=0;i<kHistoricalMapSiteCount;i++) m.discover(i);
   const auto full=historicalMapText(m,w);
-  require(contains(full,"HISTORICAL MAP — 18 / 18 discovered"),"the full map counts 18 of 18");
+  require(contains(full,"HISTORICAL MAP, 18 / 18 discovered"),"the full map counts 18 of 18");
   require(contains(full,"Every historical site in Worcester is on the map."),"the full map carries the completion line");
   require(!contains(full,"undiscovered"),"a full map has no undiscovered lines left");
  }
@@ -116,7 +116,7 @@ int main() {
   require(!contains(mapText(w,p),"HISTORICAL MAP"),"the world map without a HistoricalMap has no historical section");
   HistoricalMap m; m.discover("smiley");
   const auto withMap=mapText(w,p,AreaId::Count,&m);
-  require(contains(withMap,"HISTORICAL MAP — 1 / 18 discovered"),"the world map with a HistoricalMap carries the historical section");
+  require(contains(withMap,"HISTORICAL MAP, 1 / 18 discovered"),"the world map with a HistoricalMap carries the historical section");
   require(contains(withMap,"Smiley face plaque"),"the section names the discovered site");
   require(contains(withMap,"Worcester Public Ramen Market"),"the area listing is unchanged by the section");
  }
@@ -155,7 +155,7 @@ int main() {
   require(s.historicalMap.discoveredInArea(AreaId::SouthbridgeStreet)==1,"Southbridge Street shows one discovered site");
   s.world.visited|=(1u<<static_cast<unsigned>(AreaId::SouthbridgeStreet)); // exploreIn assigns the area directly, so mark it visited as real travel would
   const auto text=historicalMapText(s.historicalMap,s.world);
-  require(contains(text,"Totality wall — Totality mural by Kai Griffiths and Ryan Gardell, 2017"),"the map text names the wall with its one-liner");
+  require(contains(text,"Totality wall, Totality mural by Kai Griffiths and Ryan Gardell, 2017"),"the map text names the wall with its one-liner");
   require(contains(text,"2 undiscovered sites here."),"the two remaining Southbridge sites are counted, not named");
   // The record round-trips through a fresh session.
   const auto saved=saveHistoricalMap(s.historicalMap);
