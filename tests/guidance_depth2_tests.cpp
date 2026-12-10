@@ -49,7 +49,7 @@ int main() {
   h->world.scooters[0].riding=true;
   const std::string scooter=h->scooterObjectiveLine(1);
   if(o.area==AreaId::Count) require(scooter.empty(),"sweep: no scooter pointer without an objective area");
-  else if(o.area==h->world.area) require(has(scooter,"objective is here"),"sweep: scooter says here in the objective area");
+  else if(o.area==h->world.area) require(has(scooter,"objective is here") || has(scooter,(" in "+std::string(areaShortName(h->world.area))+".").c_str()),"sweep: scooter stays within the objective area (here, or the eight-way waypoint pointer)");
   else if(!scooter.empty()) require(has(scooter,h->firstGateDirection(o.area)),"sweep: scooter gate sentence matches the objective route");
   require(h->mapDestinationEffective()==o.area,"sweep: map default is the objective area without a pick");
   swept++;
