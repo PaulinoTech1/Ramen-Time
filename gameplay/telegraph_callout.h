@@ -1,5 +1,7 @@
 #pragma once
+#include <algorithm>
 #include <string>
+#include <utility>
 #include "boss_registry.h"
 namespace ramen {
 // Fight-feel (2026-12-09): every regional/pig telegraph names the
@@ -76,5 +78,23 @@ inline std::string telegraphCallout(BossId id,int attackOrdinal) {
   if(std::string(c.attackId)==attackId)
    return std::string("[!] ")+c.name+"! "+c.hint;
  return "";
+}
+// Fight readability depth 2 (2026-12-10): a callout is never dropped
+// because a longer banner is showing. The intro/phase/enrage banners
+// dwell 240+ ticks and the old gate (ambientTextTicks<=90) suppressed
+// every callout behind them; ambient ticks also never decremented
+// inside a regional fight, so the intro pinned and no attack was
+// ever named. Merge instead: a short or empty banner yields whole, a
+// long banner keeps its line and gains the callout as its own line,
+// and a newer callout replaces the previous callout line so the
+// banner never stacks stale warnings. Dwell is the longer of the two.
+inline std::pair<std::string,int> mergeTelegraphCallout(const std::string& ambient,int ambientTicks,const std::string& callout) {
+ if(callout.empty()) return {ambient,ambientTicks};
+ if(ambient.empty() || ambientTicks<=90) return {callout,150};
+ std::string base=ambient;
+ const std::size_t at=base.find("\n[!] ");
+ if(at!=std::string::npos) base.erase(at);
+ else if(base.rfind("[!] ",0)==0) return {callout,std::max(ambientTicks,150)};
+ return {base+"\n"+callout,std::max(ambientTicks,150)};
 }
 }

@@ -80,12 +80,21 @@ inline Mesh guardRingMesh(float x,float z) {
 // between them. Parts: backdrop, fill, tick, then the diamond only
 // when health < 35.
 inline constexpr float kPlayerHealthLowThreshold=35.f;
-inline void appendPlayerHealthBar(Model& m,float x,float z,float barY,int health,bool residentBars=false) {
+// Fight readability depth 2 (2026-12-10): the fill fraction is
+// health/maxHealth. It read health/100 while build maxHealth runs
+// past 100 (Vitality, bowl, synergy), so a 140 HP player drew a fill
+// 1.4x the track and 70/140 read as 70% full. maxHealth defaults to
+// the 100 baseline for callers with no build (exploration figures).
+inline float playerHealthFraction(int health,int maxHealth) {
+ const int max=maxHealth>0?maxHealth:100;
+ return std::clamp(static_cast<float>(health)/static_cast<float>(max),0.f,1.f);
+}
+inline void appendPlayerHealthBar(Model& m,float x,float z,float barY,int health,bool residentBars=false,int maxHealth=100) {
  m.parts.push_back(ModelPart{transformMesh(boxMesh(.38f,.035f,.05f),x,barY,z,0),.12f,.12f,.12f});
  // Resident builds carry the fill at full width under pose tag 17;
  // the vertex shader scales x by the health fraction per frame, so
  // an HP change no longer rebuilds the cached model.
- ModelPart fill{transformMesh(boxMesh(residentBars?.38f:.38f*static_cast<float>(health)/100.f,.03f,.05f),x,barY+.02f,z+.02f,0),health<35?1.f:.3f,health<35?.3f:.9f,.3f};
+ ModelPart fill{transformMesh(boxMesh(residentBars?.38f:.38f*playerHealthFraction(health,maxHealth),.03f,.05f),x,barY+.02f,z+.02f,0),health<35?1.f:.3f,health<35?.3f:.9f,.3f};
  if(residentBars) fill.poseTag=17;
  m.parts.push_back(fill);
  m.parts.push_back(ModelPart{transformMesh(boxMesh(.012f,.055f,.05f),x+.133f,barY+.015f,z+.03f,0),1.f,1.f,1.f});
@@ -106,11 +115,11 @@ inline void appendPlayerHealthBar(Model& m,float x,float z,float barY,int health
 inline constexpr float kChargeBarY=2.15f,kReviveBarY=2.28f;
 inline void appendPlayerProgressBar(Model& m,float x,float z,float fraction,float fullWidth,float r,float g,float b,int poseTag,bool residentBars,float barY=kChargeBarY) {
  m.parts.push_back(ModelPart{transformMesh(boxMesh(fullWidth,.035f,.05f),x,barY,z,0),.12f,.12f,.12f});
- ModelPart fill{transformMesh(boxMesh(residentBars?fullWidth:fullWidth*fraction,.03f,.05f),x,barY+.02f,z+.02f,0),r,g,b};
+ ModelPart fill{transformMesh(boxMesh(residentBars?fullWidth:fullWidth*std::clamp(fraction,0.f,1.f),.03f,.05f),x,barY+.02f,z+.02f,0),r,g,b};
  if(residentBars) fill.poseTag=poseTag;
  m.parts.push_back(fill);
 }
-inline Model buildLegacyPlayerModel(int i,const Player& p,int ticks,bool showHealth,bool residentBars=false) {
+inline Model buildLegacyPlayerModel(int i,const Player& p,int ticks,bool showHealth,bool residentBars=false,int maxHealth=100) {
  Model m;
  float r,g,b; playerColor(i,r,g,b);
  // Per-player secondary (apron) colours, distinct from the body colour
@@ -237,7 +246,7 @@ inline Model buildLegacyPlayerModel(int i,const Player& p,int ticks,bool showHea
  // Health bar: backdrop, fill, threshold tick, low-health diamond
  // (appendPlayerHealthBar). Shown only in boss fights; exploration
  // and the opening hide it, so the figure reads clean outside a fight.
- if(showHealth) appendPlayerHealthBar(m,p.x,p.z,1.57f,p.health,residentBars);
+ if(showHealth) appendPlayerHealthBar(m,p.x,p.z,1.57f,p.health,residentBars,maxHealth);
  // Player number above the head: the digit shape carries the identity
  // (player_number.h). The old slot+1 white dots read at 4 players and
  // turned to clutter at 12. Undimmed, like the old markers.
@@ -282,7 +291,7 @@ inline bool usesAnimeFigure(int slot) { return slot>=0 && slot<12; }
 // build without the step). The builder never re-derives the
 // breathing gate: the cached path builds from actorBase, whose
 // velocity is zero, so gating here would breathe while walking.
-inline Model buildAnimePlayerModel(int i,const Player& p,int ticks,bool showHealth,FaceExpression expr,int breathStep=0,bool residentBars=false) {
+inline Model buildAnimePlayerModel(int i,const Player& p,int ticks,bool showHealth,FaceExpression expr,int breathStep=0,bool residentBars=false,int maxHealth=100) {
  Model m;
  float r,g,b; playerColor(i,r,g,b);
  static constexpr float secondary[12][3]={{.92f,.94f,.98f},{1.f,.85f,.6f},{.85f,.75f,1.f},{.8f,1.f,.85f},{.968f,.968f,.952f},{.62f,.82f,.82f},{.96f,.66f,.68f},{.648f,.768f,.712f},{.848f,.944f,1.f},{.96f,.72f,.84f},{.82f,.752f,.68f},{.84f,.96f,.7f}};
@@ -342,7 +351,7 @@ inline Model buildAnimePlayerModel(int i,const Player& p,int ticks,bool showHeal
  // it clears the head exactly as it does for the standard figure;
  // standard, broad, and compact figures keep the legacy heights.
  const float barLift=std::max(0.f,headPlaceY+kAnimeHeadHeight/2*headY-(kAnimeHeadY+kAnimeHeadHeight/2));
- if(showHealth) appendPlayerHealthBar(m,p.x,p.z,1.57f+barLift,p.health,residentBars);
+ if(showHealth) appendPlayerHealthBar(m,p.x,p.z,1.57f+barLift,p.health,residentBars,maxHealth);
  // Player number above the head (player_number.h): the digit shape
  // carries the identity; the old slot+1 white dots read at 4 players
  // and turned to clutter at 12. Undimmed, like the old markers.
@@ -363,12 +372,12 @@ inline Model buildAnimePlayerModel(int i,const Player& p,int ticks,bool showHeal
 // same derivation, so the cache rebuilds on victory. breathStep is forwarded to the anime builder only;
 // the legacy builder never sees it, so legacy figures are
 // byte-identical for any step value.
-inline Model buildPlayerModel(int i,const Player& p,int ticks,bool showHealth,bool bossDefeated=false,int breathStep=0,bool residentBars=false) {
+inline Model buildPlayerModel(int i,const Player& p,int ticks,bool showHealth,bool bossDefeated=false,int breathStep=0,bool residentBars=false,int maxHealth=100) {
  if(p.health>0 && usesAnimeFigure(i)) {
-  Model m=buildAnimePlayerModel(i,p,ticks,showHealth,playerExpression(p,showHealth,bossDefeated),breathStep,residentBars);
+  Model m=buildAnimePlayerModel(i,p,ticks,showHealth,playerExpression(p,showHealth,bossDefeated),breathStep,residentBars,maxHealth);
   if(animeFigureValid(m)) return m;
  }
- return buildLegacyPlayerModel(i,p,ticks,showHealth,residentBars);
+ return buildLegacyPlayerModel(i,p,ticks,showHealth,residentBars,maxHealth);
 }
 // Phase colours for the Golden Chicken: golden (phase 1), Phoenix black
 // flames (phase 2), Poltriumph green (phase 3).

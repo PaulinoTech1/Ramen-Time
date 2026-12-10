@@ -27,9 +27,12 @@ int main() {
  const auto canal=districtLook(AreaId::Canal);
  for(int i=0;i<canal.count;i++) {
   const auto& m=canal.marks[i];
-  const float x0=m.x-m.sx/2.f, x1=m.x+m.sx/2.f;
-  const float y0=m.y-m.sy/2.f, y1=m.y+m.sy/2.f;
-  const float z0=m.z-m.sz/2.f, z1=m.z+m.sz/2.f;
+  // DistrictMark extents are half extents (box() semantics); the
+  // depth-2 audit found this check halving them again, understating
+  // every footprint it was meant to keep off the inlay.
+  const float x0=m.x-m.sx, x1=m.x+m.sx;
+  const float y0=m.y-m.sy, y1=m.y+m.sy;
+  const float z0=m.z-m.sz, z1=m.z+m.sz;
   const bool hitsInlay=x1>-3.5f && x0<3.5f && y1>0.005f && y0<0.015f && z1>-2.125f && z0<-1.875f;
   require(!hitsInlay,"no Canal district mark overlaps the scene inlay");
  }
