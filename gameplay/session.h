@@ -2612,7 +2612,7 @@ struct Session {
   // own time-of-day (and rain) atmosphere line from the identity
   // table, so arrival reads as this district at this hour. Interiors
   // have no weather, matching localWeather.
-  ambientText=actPrefix+"Now entering "+areaShortName(world.area)+".\n"+line+"\n"+districtAtmosphereNote(world.area,clock.hour(),localWeather().raining());
+  ambientText=actPrefix+"Now entering "+areaShortName(world.area)+".\n"+line+"\n"+districtAtmosphereNote(world.area,clock.hour(),localWeather());
   ambientTextTicks=240;
  }
  bool cinematicActive() const { return (cinematicDef!=nullptr && cinematic.active()) || transitionCutscene.active(); }
