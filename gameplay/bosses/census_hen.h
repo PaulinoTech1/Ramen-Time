@@ -6,7 +6,7 @@
 //     the long execution the zone stuns anyone inside it (0 damage).
 //     Counterplay: leave the marked circle before the audit closes.
 //   UNPAID BALANCE: a debt orb appears on the target. If it is still
-//     unpaid at execute tick 30 it detonates (10 damage, radius 2.0).
+//     unpaid at execute tick 30 it detonates (25 damage, radius 2.0).
 //     Counterplay: throw an egg at the orb to pay the balance safely.
 //   RED TAPE: two tape bands are laid across the target's line. During
 //     the execution anyone inside a band is poisoned (0 direct damage).

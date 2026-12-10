@@ -192,7 +192,7 @@ int main() {
   auto walk=idle(); walk[0].z=-1.0f;
   int ticks=0; for(;ticks<400 && s.opening.stage==OpeningStage::OutsideMarket;ticks++) s.step(walk,1);
   require(s.opening.stage==OpeningStage::InsideMarket,"none: the driven walk reaches the Market interior");
-  require(s.explorationGoal()=="Next: Walk to the north ramen counter and press Confirm to order.","none: inside line names the counter");
+  require(s.explorationGoal()=="Next: Walk to the ramen counter at the far end and press Confirm to order.","none: inside line names the counter");
   auto north=idle(); north[0].z=-1.0f;
   ticks=0; for(;ticks<300 && !s.opening.nearCounter(0);ticks++) s.step(north,1);
   require(s.opening.nearCounter(0),"none: the driven walk reaches the counter");
@@ -222,7 +222,7 @@ int main() {
  }
  // --- None phase: no boss name, no undiscovered place, no em dash, no Geno mention. ---
  {
-  const char* lines[]={"Next: Finish the arrival story, then go inside and find the counter.","Next: Walk through the lit center doorway into the Market.","Next: Walk to the north ramen counter and press Confirm to order.","Next: Order at the counter. Press Confirm to continue.","Next: Watch for the prompt, then fight.","Next: Fight."};
+  const char* lines[]={"Next: Finish the arrival story, then go inside and find the counter.","Next: Walk through the lit center doorway into the Market.","Next: Walk to the ramen counter at the far end and press Confirm to order.","Next: Order at the counter. Press Confirm to continue.","Next: Watch for the prompt, then fight.","Next: Fight."};
   for(const char* line:lines) {
    for(int b=0;b<static_cast<int>(BossId::Count);b++) require(lacks(line,bossShortName(static_cast<BossId>(b))),"none: no boss name in the opening lines");
    require(lacks(line,"???"),"none: no suppressed place marker in the opening lines");

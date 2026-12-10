@@ -38,6 +38,7 @@
 #pragma once
 #include <array>
 #include <cmath>
+#include <string>
 #include "area_dialogue.h"
 #include "area_dialogue_more.h"
 #include "boss_registry.h"
@@ -154,6 +155,56 @@ inline constexpr std::array<const char*,38> kWalkupLiberatedLines{{
  "The canal is buried under Harding Street, and the blue stone inlay marks where the water used to run. Today the canyon of brick felt like a street again, not a held breath.", // Irene
  "I tend the grasses on the peanut islands. The granite walls hold the soil, the soil holds the grasses, and today the square held still long enough to enjoy it.", // Otis
 }};
+// Recognition lines (named NPC depth, 2026-12-09), spot-table order.
+// Walk-up speakers have no familiarity record, so recognition is
+// transient like the rotation: once a player has heard a speaker's
+// whole rotation and comes back, that talk gains this coda, once per
+// session. It claims no quest, no reward, and no saved fact; a
+// Continue re-arms it, exactly like the liberation lines.
+inline constexpr std::array<const char*,38> kWalkupRecognitionLines{{
+ "You keep stopping at this bench. I will save you the fountain side of it.", // Ruth
+ "You walk the oval enough that the lawn knows your shoes. So do I.", // Marcus
+ "Lunch regular. Same bench, same fountain. I respect a routine.", // Fern
+ "You count windows too, or you just like the street. Either way, welcome back.", // Sal
+ "Platform regular. If the signs lie to you again, I will hear about it first.", // Denise
+ "You sweep past here often enough. Mind the clean strip, it is yours too now.", // Walt
+ "Counter seat has your shape in it by now. Coffee first, questions later.", // Carla
+ "You look at the wall every time. The face appreciates an audience.", // Marco
+ "Night crew recognizes night crew. You are on the list now.", // Selma
+ "Shore regular. The buoys have stopped being surprised by you.", // Tom
+ "You come back to this bank like the fish do. Quietly, and on schedule.", // Grace
+ "Morning walker. The loose plank and I both expect you now.", // Henry
+ "You sign in without being asked now. The table approves.", // Sam
+ "Crate route regular. If the elevator stalls, you are helping me carry.", // Nadia
+ "You were new here once. Now you point other visitors at the elevator.", // Leo
+ "Bench visitor. I have started leaving the good stool out for you.", // Farah
+ "You know the five stations by smell now. That makes you floor six people.", // Gus
+ "Your visits are in the notebook. Page with the good batches.", // Kit
+ "Archive regular. I keep the quiet-shops folder where you can reach it.", // Ada
+ "Morning side, every time. The glazing and I have your schedule down.", // Frank
+ "Shortcut regular. Norwich gets you to Main, and I get the credit.", // Molly
+ "You check the trees like a volunteer. The Common notices that.", // Iris
+ "Oval walker. Twice around, same as me. The turtle approves of us both.", // Owen
+ "You read the board like a local now. Towers, signs, home.", // Bea
+ "You watch mortar cure for fun. Masonry people recognize each other.", // Ray
+ "Regular. I know your order and your stool. Do not move either.", // Nina
+ "Tower lights, street bright, and you under them again. Good.", // Cole
+ "Dawn paddler energy, even at this hour. The basin knows you.", // Willa
+ "You count herons with me now. The lake counts us both back.", // Ezra
+ "Toolbox route, sign-in sheet, elevator. You have the whole ritual down.", // Hana
+ "You ride the loud elevator without flinching now. Maintenance respects that.", // Victor
+ "Cooling bench regular. Fans hum, broth steams, you appear. Clockwork.", // Dana
+ "You are a notebook entry now. 'Fixed, and keeps visiting.'", // Felix
+ "Bookshop regular. The light lands on the same shelf when you come in.", // Clara
+ "You look up at lintels. Most people never do. I remember that.", // Hugo
+ "Stall regular. Flowers for the table, ramen after. I know the order.", // Vera
+ "You walk the buried canal like you can hear it. Archivists notice.", // Irene
+ "Island regular. Grasses, granite, and you. The square holds still for us.", // Otis
+}};
+inline const char* walkupRecognitionLine(int index) {
+ if(index<0 || index>=kWalkupSpeakerCount) return "";
+ return kWalkupRecognitionLines[static_cast<std::size_t>(index)];
+}
 // Unified speaker access. Out-of-range indices return empty values, so
 // a bad index degrades to silence instead of reading past a table.
 inline const char* walkupName(int index) {
@@ -340,6 +391,8 @@ inline bool validWalkupSpeakers() {
   if(lineCount<2 || lineCount>3) return false;
   const char* lib=kWalkupLiberatedLines[static_cast<std::size_t>(i)];
   if(lib==nullptr || !*lib) return false;
+  const char* rec=kWalkupRecognitionLines[static_cast<std::size_t>(i)];
+  if(rec==nullptr || !*rec) return false;
   if(std::abs(spot.x)>7.f || std::abs(spot.z)>9.28f) return false;
  }
  return true;
@@ -355,7 +408,16 @@ inline bool validWalkupSpeakers() {
 struct WalkupState {
  std::array<int,kWalkupSpeakerCount> lineIndex{};
  std::array<bool,kWalkupSpeakerCount> liberatedShown{};
- const char* talk(int index,bool liberated=false) {
+ // Ordinary talks heard this session, capped at lineCount+1 so the
+ // recognition coda fires exactly once (on talk lineCount+1, the
+ // first return after the full rotation). Liberation talks do not
+ // count. Transient, never saved.
+ std::array<int,kWalkupSpeakerCount> talkCount{};
+ bool recognitionDue(int index) const {
+  if(index<0 || index>=kWalkupSpeakerCount) return false;
+  return talkCount[static_cast<std::size_t>(index)]==walkupLineCount(index);
+ }
+ std::string talk(int index,bool liberated=false) {
   if(liberated && index>=0 && index<kWalkupSpeakerCount && !liberatedShown[static_cast<std::size_t>(index)]) {
    liberatedShown[static_cast<std::size_t>(index)]=true;
    return walkupLiberatedLine(index);
@@ -364,8 +426,15 @@ struct WalkupState {
   if(count<=0) return "";
   auto& slot=lineIndex[static_cast<std::size_t>(index)];
   if(slot<0 || slot>=count) slot=0;
-  const char* line=walkupLine(index,slot);
+  std::string line=walkupLine(index,slot);
   slot=(slot+1)%count;
+  auto& heard=talkCount[static_cast<std::size_t>(index)];
+  const bool recognition=heard==count;
+  if(heard<count+1) heard++;
+  if(recognition) {
+   line+=" ";
+   line+=walkupRecognitionLine(index);
+  }
   return line;
  }
 };
@@ -373,6 +442,8 @@ inline bool validWalkupState(const WalkupState& st) {
  for(int i=0;i<kWalkupSpeakerCount;i++) {
   const int slot=st.lineIndex[static_cast<std::size_t>(i)];
   if(slot<0 || slot>=walkupLineCount(i)) return false;
+  const int heard=st.talkCount[static_cast<std::size_t>(i)];
+  if(heard<0 || heard>walkupLineCount(i)+1) return false;
  }
  return true;
 }

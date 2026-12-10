@@ -62,7 +62,7 @@ int main(){
   MarketOpening o; o.stage=OpeningStage::Entrance; o.entranceTicks=200;
   const std::string text=openingText(o,1,0);
   require(has(text,"Square picks them up"),"entrance names collect");
-  require(has(text,"Throw"),"entrance names throw");
+  require(has(text,"R1 throws"),"entrance names throw");
   require(has(text,"dodge"),"entrance names dodge");
  }
  // 4. Opening fight archetypes: aggressive inputs damage the boss;
