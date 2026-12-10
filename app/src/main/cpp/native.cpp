@@ -3560,6 +3560,8 @@ extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameAct
     // view only, after the quest text, derived in
     // Session::counterQuestHandoffText. Panels and modals above own
     // the display alone and never see them.
+    const auto completion=session.counterQuestCompletionText();
+    if(!completion.empty()) text+="\n"+completion;
     const auto handoff=session.counterQuestHandoffText();
     if(!handoff.empty()) text+="\n"+handoff;
     // Batch F (R5): the counter signal line rides the default view

@@ -1432,6 +1432,10 @@ struct Session {
  // logs). Undiscovered, discovered-only, and completed quests show no
  // line. Pure over durable state. Views: the restaurantText JNI
  // default view and the counter speakable (voiceCounterText).
+ std::string counterQuestCompletionText() const {
+  if(ambientTextTicks>0 && ambientText.starts_with("Quest complete: ")) return ambientText;
+  return {};
+ }
  std::string counterQuestHandoffText() const {
   const QuestDerivationInputs in{quests,story,hospital,fortune,winter,world};
   std::string out;
@@ -4847,6 +4851,33 @@ struct Session {
    grantStoryLoadoutRewards(quest);
   }
   if(progressionV2Enabled) awardXp(presence,kStoryQuestCompletionXp,false);
+  // Completion feedback (quest/errand depth audit 2026-12-09): the
+  // choice grants soy/achievement (storyChoose), loadout parts
+  // (grantStoryLoadoutRewards) and XP with no announcement; the
+  // result text arrives next visit and the journal names rewards,
+  // but the completion moment itself was silent. Announce it on the
+  // ambient banner, naming every granted part. Quest 7's loadout
+  // parts are challenge-earned, not granted here, so they are not
+  // named as granted. Text only; no grant logic changes.
+  {
+   const QuestRecord* rec=questRecord(quest);
+   std::string banner="Quest complete: "+std::string(rec!=nullptr&&rec->title!=nullptr?rec->title:"")+".";
+   std::string parts;
+   auto addPart=[&](const std::string& name){ if(!parts.empty()) parts+=", "; parts+=name; };
+   const QuestOptionDef* opt=storyOption(quest,option);
+   if(opt!=nullptr) {
+    if(opt->reward.soy>=0 && opt->reward.soy<static_cast<int>(kSoy.size())) addPart(kSoy[static_cast<std::size_t>(opt->reward.soy)].name);
+    else if(opt->reward.achievement>=0 && opt->reward.achievement<kAchievementCount) addPart(std::string(kAchievementNames[static_cast<std::size_t>(opt->reward.achievement)])+" achievement");
+   }
+   if(rec!=nullptr && quest!=7) {
+    if(rec->reward.bowl>=0 && rec->reward.bowl<static_cast<int>(kBowls.size())) addPart(kBowls[static_cast<std::size_t>(rec->reward.bowl)].name);
+    if(rec->reward.technique>=0 && rec->reward.technique<static_cast<int>(kTechniques.size())) addPart(std::string(kTechniques[static_cast<std::size_t>(rec->reward.technique)].name)+" technique");
+    if(rec->reward.ingredient>=0 && rec->reward.ingredient<static_cast<int>(kIngredients.size())) addPart(std::string(kIngredients[static_cast<std::size_t>(rec->reward.ingredient)].name)+" ingredient");
+   }
+   if(!parts.empty()) banner+=" Reward: "+parts+".";
+   if(progressionV2Enabled) banner+=" +"+std::to_string(effectiveXpGrant(kStoryQuestCompletionXp,false))+" XP each.";
+   ambientText=banner; ambientTextTicks=300;
+  }
   if(quest==21 && option==2) startHungryFight(presence);
  }
  // A fresh fight owns no cinematic: the def/QTE/target clear sits with
@@ -6455,7 +6486,11 @@ struct Session {
       // texts themselves are unchanged). The count is the per-visit
       // counter after this press, capped at the step count; leaving
       // Southbridge Street starts a new visit and restarts it.
-      ambientText=missInterior.text(presence)+"\nTour beat "+std::to_string(std::min(missInterior.interactionsThisVisit,MissRamenInterior::stepCount()))+" of "+std::to_string(MissRamenInterior::stepCount())+". Stay on Southbridge Street until the tour is done; leaving restarts the count."; ambientTextTicks=240;
+      ambientText=missInterior.text(presence)+"\nTour beat "+std::to_string(std::min(missInterior.interactionsThisVisit,MissRamenInterior::stepCount()))+" of "+std::to_string(MissRamenInterior::stepCount())+". Stay on Southbridge Street until the tour is done; leaving restarts the count.";
+      // Completion feedback (quest/errand depth audit 2026-12-09):
+      // the errand XP grant was silent; name it at the transition.
+      if(!wasComplete && missInterior.sequenceComplete) ambientText+="\nErrand complete: the Miss Ramen tour is done. +"+std::to_string(effectiveXpGrant(kMissRamenErrandXp,false))+" XP each.";
+      ambientTextTicks=240;
      } else {
       missRamen.interact(static_cast<int>(i),world.visits[7],presence);
       ambientText=missRamen.text(presence)+"\nExamine "+std::to_string(std::min(missRamen.interactionsThisVisit,MissRamenExterior::stepCount()))+" of "+std::to_string(MissRamenExterior::stepCount())+". Stay on Southbridge Street until the tour is done; leaving restarts the count."; ambientTextTicks=240;
