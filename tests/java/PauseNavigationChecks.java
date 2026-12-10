@@ -126,6 +126,84 @@ public final class PauseNavigationChecks {
   check(nav.axis(42,1,0,220)==0,"late duplicate axis cannot double-step a physical key press");
   check(nav.axis(42,0,0,300)==0,"duplicate axis can release");
   check(nav.axis(42,1,0,500)==1,"a later intentional press still works");
+  // Menus depth 2: touch MENU shortcuts obey the same visibility mask
+  // as the controller list (suite mode hides Settings/QA Lab), and
+  // Return to Main Menu is a two-press destructive entry like Restart.
+  int suite=PauseMenu.suiteMask(true);
+  check(!PauseMenu.touchAllowed(suite,1),"touch Character shortcut is closed in suite mode");
+  check(!PauseMenu.touchAllowed(suite,5),"touch Settings shortcut is closed in suite mode");
+  check(!PauseMenu.touchAllowed(suite,PauseMenu.QA_LAB_TOUCH),"touch QA Lab shortcut is closed in suite mode");
+  check(PauseMenu.touchAllowed(suite,6),"touch Controllers shortcut stays open in suite mode");
+  check(PauseMenu.touchAllowed(suite,7),"touch Exit shortcut stays open in suite mode");
+  check(PauseMenu.touchAllowed(base,1),"touch Character shortcut is open in campaign pause");
+  check(PauseMenu.touchAllowed(base,PauseMenu.QA_LAB_TOUCH),"touch QA Lab shortcut is open when Settings is visible");
+  check(!PauseMenu.touchAllowed(base,2),"touch Bowl Builder shortcut stays closed before discovery");
+  check(PauseMenu.entryLabel(7,false,"Confirm (X)").equals("Return to Main Menu"),"unarmed Return entry reads plainly");
+  check(PauseMenu.entryLabel(7,true,"Confirm (X)").equals("Return to Main Menu? Press Confirm (X) again"),"armed Return entry names the second press");
+  check(PauseMenu.entryLabel(PauseMenu.RESTART,true,"Confirm (X)").equals("Restart fight? Press Confirm (X) again"),"armed Restart entry names the second press");
+  check(PauseMenu.entryLabel(0,true,"Confirm (X)").equals("Resume"),"non-destructive entries never arm");
+  check(PauseMenu.settingsRowActs(6,false)==false,"Cast Gameplay row is informational, Confirm changes nothing");
+  check(PauseMenu.settingsRowActs(7,false)==false,"voice rows do not act when voice is unavailable");
+  check(PauseMenu.settingsRowActs(7,true)==true,"voice rows act when voice is available");
+  check(PauseMenu.settingsRowActs(0,false)==true,"UI Scale row always acts");
+  // Settings rows (menus refinement 2026-12-09): the accessibility
+  // options that already existed in prefs and the engine (hold to
+  // mash, auto-cross streets, high contrast) must be reachable rows.
+  // The row model lives in PauseMenu so navigation is testable here.
+  check(PauseMenu.SETTINGS_ROWS==14,"settings has fourteen rows including accessibility and longer prompts");
+  check(PauseMenu.SETTINGS_HOLD_TO_MASH==3,"hold to mash is a settings row");
+  check(PauseMenu.SETTINGS_AUTO_CROSS==4,"auto-cross streets is a settings row");
+  check(PauseMenu.SETTINGS_HIGH_CONTRAST==5,"high contrast is a settings row");
+  check(PauseMenu.SETTINGS_QA_LAB==11,"QA Lab row index follows the accessibility rows");
+  check(PauseMenu.SETTINGS_FIELD_MANUAL==12,"Field Manual row follows QA Lab");
+  check(PauseMenu.SETTINGS_LONGER_PROMPTS==13,"Longer prompts is the last settings row");
+  check(PauseMenu.settingsMove(0,-1)==13,"settings up wraps to the last row");
+  check(PauseMenu.settingsMove(13,1)==0,"settings down wraps to the first row");
+  check(PauseMenu.settingsMove(2,1)==3,"settings down reaches hold to mash");
+  {
+   int row=0; java.util.HashSet<Integer> reached=new java.util.HashSet<>();
+   do { reached.add(row); row=PauseMenu.settingsMove(row,1); check(row>=0 && row<PauseMenu.SETTINGS_ROWS,"settings selection stays in range"); } while(row!=0 && reached.size()<20);
+   check(reached.size()==PauseMenu.SETTINGS_ROWS,"every settings row is reachable in one cycle");
+  }
+  // Stochastic menu mashing (archetype navigation): seeded random
+  // up/down/confirm/back over the pause state machine must never
+  // soft-lock, never select a hidden entry, never leave the settings
+  // range, and Back must always reach resume in at most three presses.
+  {
+   java.util.Random rng=new java.util.Random(20261209L);
+   int mask=base|(1<<2)|(1<<3)|(1<<4)|PauseMenu.RESTART_BIT;
+   int panel=0,selection=0,settings=0;
+   for(int step=0;step<200000;step++) {
+    int action=rng.nextInt(4); // 0 up, 1 down, 2 confirm, 3 back
+    if(action<2) {
+     int dir=action==0?-1:1;
+     if(panel==0) selection=PauseMenu.move(selection,dir,mask);
+     else if(panel==3) settings=PauseMenu.settingsMove(settings,dir);
+    } else if(action==2) {
+     if(panel==0) {
+      if(selection==1) panel=1; else if(selection==3) panel=2;
+      else if(selection==5) { panel=3; settings=0; }
+      else if(selection==6) panel=4;
+      // Resume, Bowl Builder, World Map, Return, Restart leave pause;
+      // the model restarts at the menu list, as reopening pause does.
+      else { panel=0; selection=0; }
+     } else if(panel==3 && settings==PauseMenu.SETTINGS_QA_LAB) panel=5;
+     else if(panel==1) panel=0; // character sheet confirm backs out
+    } else {
+     int target=PauseMenu.back(panel,false);
+     if(target==PauseMenu.BACK_RESUME) { panel=0; selection=0; }
+     else panel=target;
+    }
+    if(step%1000==0) {
+     check(PauseMenu.visible(mask,selection),"mashing never selects a hidden pause entry");
+     check(settings>=0 && settings<PauseMenu.SETTINGS_ROWS,"mashing never leaves the settings range");
+     check(panel>=0 && panel<=5,"mashing never leaves the panel set");
+     int probe=panel,presses=0;
+     while(probe!=0 && presses<4) { int t=PauseMenu.back(probe,false); if(t==PauseMenu.BACK_RESUME) { probe=0; presses++; break; } probe=t; presses++; }
+     check(probe==0 && presses<=3,"back always reaches resume in at most three presses");
+    }
+   }
+  }
   System.out.println("Pause navigation checks="+checks+" PASS");
  }
 }

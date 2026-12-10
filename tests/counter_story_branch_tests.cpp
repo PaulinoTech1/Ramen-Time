@@ -87,14 +87,14 @@ static void testBranchRendersAlone() {
  // The pending branch renders alone through the modal helper, with the
  // cursor on the first unlocked option and the Circle exit named.
  const std::string modal=storyModalText(logWith(11,2),15,StoryTrigger::Counter,nullptr,nullptr,nullptr,nullptr,480,1);
- require(modal=="[Fourth Egg Syndrome] The activists ask. Choose what happens next:\n  Liberation (win the opening fight first)\n> Philosophical victory\n  Everyone orders three\nLeft stick up/down: choose | Cross/R1: decide.\nCircle: back.","render: the pending branch renders alone, cursor on the first unlocked option, Circle named");
+ require(modal=="[Fourth Egg Syndrome] The activists ask. Choose what happens next:\n  Liberation (win the opening fight first)\n> Philosophical victory\n  Everyone orders three\nThe choice is final. Some endings carry a reward.\nLeft stick up/down: choose | Cross/R1: decide.\nCircle: back.","render: the pending branch renders alone, cursor on the first unlocked option, Circle named");
  int lines=1,longest=0,cur=0;
  for(char c:modal) { if(c=='\n') { longest=std::max(longest,cur); cur=0; ++lines; } else ++cur; }
  longest=std::max(longest,cur);
  require(lines<=12 && modal.size()<=600 && longest<=220,"render: the modal branch text fits the modal bounds");
  // The full-mode block is byte-identical after the shared-helper
  // refactor; the renderer is a pure function of the selection.
- require(storyText(logWith(11,2),15,StoryTrigger::Counter,false,0)=="\n[Fourth Egg Syndrome] The activists ask. Choose what happens next:\n> Liberation (win the opening fight first)\n  Philosophical victory\n  Everyone orders three\nLeft stick up/down: choose | Cross/R1: decide.","render: the full-mode block is byte-identical after the shared-helper refactor");
+ require(storyText(logWith(11,2),15,StoryTrigger::Counter,false,0)=="\n[Fourth Egg Syndrome] The activists ask. Choose what happens next:\n> Liberation (win the opening fight first)\n  Philosophical victory\n  Everyone orders three\nThe choice is final. Some endings carry a reward.\nLeft stick up/down: choose | Cross/R1: decide.","render: the full-mode block is byte-identical after the shared-helper refactor");
 }
 // Playable-path polish: the branch header agrees with its NPC. "The
 // engineers asks" shipped for the six plural quest NPCs.

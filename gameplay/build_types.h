@@ -19,6 +19,14 @@ struct BuildModifiers {
  int bossDamagePercent{100};
  int eggSpeedPercent{100};
  int synergyPercent{100};
+ // Synergy effectiveness scaling for synergy-derived magnitudes (percent
+ // bonuses and flat impact bonuses alike): the identity at 100%, so the
+ // level-1 baseline and every build without a synergy source are unchanged.
+ // Culinary Mastery, Kombu, Double Soup, Layered Umami, and the synergy
+ // bowls feed synergyPercent in computeBuild; the arena and the regional
+ // encounter scale Dark Tare, Grand Emulsion, Heavy Miso, Spicy Miso,
+ // Thundering Shoyu, Smoked Inferno, and Midnight Tonkotsu through this.
+ int synergyBonus(int base) const { return base*synergyPercent/100; }
  int pickupBonus{0};
  int healOnPickup{0};
  bool ricochet{false};
