@@ -416,7 +416,7 @@ public final class ControllerActivity extends Activity {
    if(rows[p]==null) continue;
    int id=controllers.assignments.devices[p]; InputDevice d=id>=0?InputDevice.getDevice(id):null;
    StringBuilder s=new StringBuilder("PLAYER "+(p+1)+"\n");
-   if(d==null) s.append(controllers.assignments.identities[p]==null?"Waiting...":"DISCONNECTED — identity reserved; controls disabled");
+   if(d==null) s.append(controllers.assignments.identities[p]==null?"Waiting...":"DISCONNECTED, identity reserved; controls disabled");
    else {
     boolean usbCandidate=false; for(UsbDevice u:usb.getDeviceList().values()) if(u.getVendorId()==d.getVendorId() && u.getProductId()==d.getProductId()) usbCandidate=true;
     s.append("Controller: ").append(d.getName()).append("\nConnection: ").append(usbCandidate?"USB candidate (VID/PID matched; verify cable)":"UNVERIFIED").append("\nDevice ID: ").append(id).append(" Descriptor: ").append(d.getDescriptor()).append("\nVID/PID: ").append(d.getVendorId()).append("/").append(d.getProductId()).append(" Sources: 0x").append(Integer.toHexString(d.getSources()));
@@ -482,7 +482,7 @@ public final class ControllerActivity extends Activity {
   textIn(charSelect,"Roster ("+select.roster().size()+" profiles)");
   for(CharacterSelect.Entry entry:select.roster()) {
    int at=select.slotOf(entry.id);
-   textIn(charSelect,entry.name+" (Lv "+entry.level+")"+(at>=0?" — P"+(at+1):""));
+   textIn(charSelect,entry.name+" (Lv "+entry.level+")"+(at>=0?", P"+(at+1):""));
    buttonIn(charSelect,"Rename "+entry.name,()->showRenameDialog(entry));
    buttonIn(charSelect,"Delete "+entry.name,()->showDeleteDialog(entry));
   }
@@ -505,7 +505,7 @@ public final class ControllerActivity extends Activity {
   List<CharacterSelect.Template> templates=select.templates();
   if(templates.isEmpty()) { charStatus.setText("No character templates are available."); return; }
   String[] names=new String[templates.size()];
-  for(int i=0;i<names.length;i++) names[i]=templates.get(i).name+" — "+templates.get(i).blurb;
+  for(int i=0;i<names.length;i++) names[i]=templates.get(i).name+", "+templates.get(i).blurb;
   LinearLayout form=new LinearLayout(this); form.setOrientation(LinearLayout.VERTICAL);
   final EditText nameInput=new EditText(this); nameInput.setHint("Character name"); form.addView(nameInput);
   final Spinner templateInput=new Spinner(this);
@@ -618,7 +618,7 @@ public final class ControllerActivity extends Activity {
   final boolean[] checked=new boolean[proposal.slots.size()];
   for(int i=0;i<names.length;i++) {
    MigrationDriver.SlotProposal slot=proposal.slots.get(i);
-   names[i]=slot.name+" — Lv "+slot.level+", "+slot.bossWins+" boss wins";
+   names[i]=slot.name+", Lv "+slot.level+", "+slot.bossWins+" boss wins";
    checked[i]=true;
   }
   new AlertDialog.Builder(this).setTitle("Migrate legacy save")

@@ -59,10 +59,10 @@ int main() {
       {
         StreetPets pets;
         pets.rebuildForArea(area);
-        const std::string settled = pets.pet(i, 0, false, true, true);
+        const std::string settled = pets.pet(i, 0, false, true, 12, true);
         require(has(settled, "settled"), "pet notices the settled city");
         require(!has(settled, "chicken"), "no sky-checking after completion");
-        const std::string settledReturn = pets.pet(i, 0, true, true, true);
+        const std::string settledReturn = pets.pet(i, 0, true, true, 12, true);
         require(has(settledReturn, "remembers") && has(settledReturn, "settled") &&
                 has(settledReturn, "rain"),
                 "settled returning line keeps recognition and rain");
