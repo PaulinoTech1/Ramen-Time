@@ -3,6 +3,7 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <limits>
 #include <string>
 #include "arena.h"
 #include "bosses/zone_shape.h"
@@ -72,7 +73,12 @@ struct CompanionState {
  std::array<bool, 12> calloutHumanWasDown{};
 
  void noteCallout(CrewCallout ev) {
-  if (!crewEnabled || mask == 0u || ev == CrewCallout::None) return;
+  // Depth 6: a corrupt enum queued at routine priority and spoke a
+  // NewDistrict line; only the five authored beats queue.
+  if (ev != CrewCallout::FightStart && ev != CrewCallout::HumanDown &&
+      ev != CrewCallout::HumanRevived && ev != CrewCallout::Victory &&
+      ev != CrewCallout::NewDistrict) return;
+  if (!crewEnabled || (mask & 4095u) == 0u) return;
   // Queue priority: urgent beats (down/revived/victory) replace
   // anything, a fight start replaces district routine, and a routine
   // line never replaces a queued beat. Equal priority: latest wins.
@@ -93,7 +99,7 @@ struct CompanionState {
  // arena state; crew-off is a zero-cost no-op.
  void observeCallouts(const Arena& arena, unsigned humanMask, bool inFight) {
   if (calloutCooldownTicks > 0) --calloutCooldownTicks;
-  if (!crewEnabled || mask == 0u) { pendingCallout = CrewCallout::None; return; }
+  if (!crewEnabled || (mask & 4095u) == 0u) { pendingCallout = CrewCallout::None; return; }
   if (inFight && !calloutWasInFight) noteCallout(CrewCallout::FightStart);
   calloutWasInFight = inFight;
   // Stale beats expire: fight beats queued behind a busy banner do
@@ -126,7 +132,15 @@ struct CompanionState {
  // rotates across companion slots so Theo and Wren both talk; each
  // identity has its own phrasing per beat (night-shift kid vs student).
  std::string takeCallout() {
-  if (pendingCallout == CrewCallout::None || calloutCooldownTicks > 0) return {};
+  if (pendingCallout != CrewCallout::FightStart &&
+      pendingCallout != CrewCallout::HumanDown &&
+      pendingCallout != CrewCallout::HumanRevived &&
+      pendingCallout != CrewCallout::Victory &&
+      pendingCallout != CrewCallout::NewDistrict) {
+   pendingCallout = CrewCallout::None; // corrupt beat speaks nothing
+   return {};
+  }
+  if (calloutCooldownTicks > 0) return {};
   int speaker = -1, seen = 0;
   for (int c = 0; c < 12; ++c) if (isCompanion(c)) ++seen;
   if (seen == 0) { pendingCallout = CrewCallout::None; return {}; }
@@ -250,6 +264,7 @@ struct CompanionState {
  //   departures wait for the next safe beat.
  void syncSlots(unsigned humanMask, bool inFight) {
   humanMask &= 4095u;
+  mask &= 4095u; // depth 6: bits past slot 11 are not party members
   lastHumanMask = humanMask;
   if (!crewEnabled) {
    mask = 0u;
@@ -281,15 +296,21 @@ struct CompanionState {
  }
 
  unsigned effectivePresence(unsigned humanMask) const {
-  return (humanMask & 4095u) | (mask & ~(humanMask & 4095u));
+  return (humanMask & 4095u) | ((mask & 4095u) & ~(humanMask & 4095u));
  }
 
  int maxAllowedDamage() const {
-  return (fightBossMaxHealth * kCrewDamageCapPercent) / 100;
+  // Depth 6: 64-bit, saturating. A corrupt huge boss HP overflowed
+  // the 35% cap in int and wrapped it near zero.
+  const long long cap = static_cast<long long>(std::max(0, fightBossMaxHealth)) *
+                        kCrewDamageCapPercent / 100;
+  return static_cast<int>(std::min<long long>(
+      cap, std::numeric_limits<int>::max()));
  }
 
  bool damageCapReached() const {
-  return fightBossMaxHealth > 0 && companionDamageDealt >= maxAllowedDamage();
+  return fightBossMaxHealth > 0 &&
+         std::max(0, companionDamageDealt) >= maxAllowedDamage();
  }
 
  // Damage already committed: dealt plus companion eggs still in flight
@@ -298,18 +319,25 @@ struct CompanionState {
  // 13/14 measured regional fights because eggs in flight and same-tick
  // double fire landed after the gate had already passed.
  int projectedDamage(const Arena& arena) const {
-  int total = companionDamageDealt;
+  // Depth 6: saturating 64-bit. Negative dealt bought cap headroom
+  // and a corrupt stacked egg wrapped the projection back under it.
+  long long total = std::max(0, companionDamageDealt);
   for (const auto& e : arena.eggs)
-   if (e.active && isCompanion(e.owner))
-    total += e.stacked ? (e.damage * 3 + 1) / 2 : e.damage;
-  return total;
+   if (e.active && isCompanion(e.owner)) {
+    const long long dmg = std::max(0, e.damage);
+    total += e.stacked ? (dmg * 3 + 1) / 2 : dmg;
+   }
+  return static_cast<int>(std::min<long long>(
+      total, std::numeric_limits<int>::max()));
  }
 
  // May the crew commit `amount` more damage this tick, given damage
  // already reserved by an earlier companion in the same synthesis?
  bool canDeal(const Arena& arena, int amount, int reservedThisTick) const {
   if (fightBossMaxHealth <= 0) return true;
-  return projectedDamage(arena) + reservedThisTick + amount <= maxAllowedDamage();
+  return static_cast<long long>(projectedDamage(arena)) +
+             std::max(0, reservedThisTick) + std::max(0, amount) <=
+         maxAllowedDamage();
  }
 
  // Worst-case damage one companion egg can commit, mirroring the
@@ -320,10 +348,14 @@ struct CompanionState {
  // before observeBossDamage ever sees it land.
  static int worstEggDamage(const Arena& arena, int slot, bool fullCharge,
                            bool stacked) {
+  // Depth 6: a corrupt slot indexed the build table out of bounds;
+  // it reserves more than any cap so the gate refuses.
+  if (slot < 0 || slot >= 12) return std::numeric_limits<int>::max() / 2;
   const auto& b = arena.build[static_cast<std::size_t>(slot)];
-  int dmg = eggDamage(arena.soy[static_cast<std::size_t>(slot)],
-                      fullCharge ? 30 : 10) *
-            b.eggDamagePercent / 100;
+  long long dmg = static_cast<long long>(
+                      eggDamage(arena.soy[static_cast<std::size_t>(slot)],
+                                fullCharge ? 30 : 10)) *
+                  b.eggDamagePercent / 100;
   if (fullCharge) {
    if (b.tareReduction) dmg = dmg * 125 / 100;
    if (b.masteryChargedDamage > 0) dmg = dmg * (100 + b.masteryChargedDamage) / 100;
@@ -337,7 +369,8 @@ struct CompanionState {
   }
   if (b.spicyMiso) dmg += b.synergyBonus(5);
   if (stacked) dmg = (dmg * 3 + 1) / 2;
-  return dmg;
+  return static_cast<int>(std::clamp<long long>(
+      dmg, 0, std::numeric_limits<int>::max() / 2));
  }
 
  // Signed safety margin at a point against the drawn telegraph zones:
@@ -346,8 +379,13 @@ struct CompanionState {
  // cone/wedge use an angular approximation. Overstating danger is
  // fair; the crew reads the same zones the renderer draws.
  static float zoneMargin(const VisibleZones& vz, float x, float z) {
+  // Depth 6: corrupt count read past the 12 shape slots; a
+  // non-finite point is danger, never safe ground.
+  if (!std::isfinite(x) || !std::isfinite(z)) return -1e9f;
   float margin = 1e9f;
-  for (int i = 0; i < vz.count; ++i) {
+  const int count = std::clamp(vz.count, 0,
+                               static_cast<int>(vz.shapes.size()));
+  for (int i = 0; i < count; ++i) {
    const ZoneShape& s = vz.shapes[static_cast<std::size_t>(i)];
    float m = 0.f;
    switch (s.kind) {
@@ -381,7 +419,7 @@ struct CompanionState {
     }
    }
    if (s.safe) m = -m;
-   margin = std::min(margin, m);
+   if (std::isfinite(m)) margin = std::min(margin, m);
   }
   return margin;
  }
@@ -391,15 +429,15 @@ struct CompanionState {
  void observeBossDamage(const Arena& arena, int bossHpBefore, int bossHpAfter) {
   const bool hadSnapshot = eggSnapshotValid;
   eggSnapshotValid = false;
-  if (mask == 0u || bossHpBefore <= bossHpAfter) return;
-  const int delta = bossHpBefore - bossHpAfter;
+  if ((mask & 4095u) == 0u || bossHpBefore <= bossHpAfter) return;
+  const long long delta = static_cast<long long>(bossHpBefore) - bossHpAfter;
   if (hadSnapshot) {
    // Weight by committed egg damage: snapshot eggs that left flight
    // while their owner registered an impact landed this tick.
    // Hit-count attribution leaked the cap when a companion's big
    // egg landed beside a human tap (counted half the drop) and
    // starved the crew in the mirror case.
-   int accounted = 0;
+   long long accounted = 0;
    for (std::size_t e = 0; e < arena.eggs.size(); ++e) {
     const auto& snap = eggSnapshot[e];
     if (!snap.active || !isCompanion(snap.owner)) continue;
@@ -407,10 +445,14 @@ struct CompanionState {
         arena.eggs[e].damage == snap.damage) continue; // still flying
     if ((arena.players[static_cast<std::size_t>(snap.owner)].events & 4u) == 0)
      continue; // expired or blocked, no impact
-    accounted += snap.stacked ? snap.damage * 3 / 2 : snap.damage;
+    const long long snapDmg = std::max(0, snap.damage);
+    accounted += snap.stacked ? snapDmg * 3 / 2 : snapDmg;
    }
    if (accounted > 0) {
-    companionDamageDealt += std::min(accounted, delta);
+    companionDamageDealt = static_cast<int>(std::min<long long>(
+        static_cast<long long>(std::max(0, companionDamageDealt)) +
+            std::min(accounted, delta),
+        std::numeric_limits<int>::max()));
     return;
    }
   }
@@ -422,7 +464,10 @@ struct CompanionState {
    }
   }
   if (compHits > 0 && totalHits > 0) {
-   companionDamageDealt += (delta * compHits + totalHits - 1) / totalHits;
+   companionDamageDealt = static_cast<int>(std::min<long long>(
+       static_cast<long long>(std::max(0, companionDamageDealt)) +
+           (delta * compHits + totalHits - 1) / totalHits,
+       std::numeric_limits<int>::max()));
   }
  }
 
@@ -431,6 +476,7 @@ struct CompanionState {
  // charge, throw priorities) instead of duplicating the same channel,
  // so a downed human gets one rescuer and one covering thrower.
  int assignedHelper(const Arena& arena, float tx, float tz) const {
+  if (!std::isfinite(tx) || !std::isfinite(tz)) return -1;
   int best = -1;
   float bestD = 1e9f;
   for (int c = 0; c < 12; ++c) {
@@ -452,6 +498,10 @@ struct CompanionState {
  bool channelStandPoint(const Arena& arena, bool isCombatArena,
                         float tx, float tz, float fromX, float fromZ,
                         float& outX, float& outZ) const {
+  if (!std::isfinite(tx) || !std::isfinite(tz) ||
+      !std::isfinite(fromX) || !std::isfinite(fromZ)) {
+   outX = 0.f; outZ = 0.f; return false; // depth 6: fail closed
+  }
   float ax = fromX - tx, az = fromZ - tz;
   const float ad = std::sqrt(ax * ax + az * az);
   if (ad > 0.01f) { ax /= ad; az /= ad; } else { ax = 0.f; az = 1.f; }
@@ -498,7 +548,7 @@ struct CompanionState {
                              unsigned humanMask, float bx, float bz, BossState bstate,
                              bool isCombatArena, bool allowCure = true,
                              const VisibleZones* zones = nullptr) {
-  if (mask == 0u) return;
+  if ((mask & 4095u) == 0u) return;
   humanMask &= 4095u;
   for (std::size_t e = 0; e < arena.eggs.size(); ++e) {
    const auto& egg = arena.eggs[e];
@@ -605,7 +655,9 @@ struct CompanionState {
    in.cancel = false;
 
    const auto& me = arena.players[static_cast<std::size_t>(c)];
-   if (me.health <= 0) {
+   if (me.health <= 0 || !std::isfinite(me.x) || !std::isfinite(me.z)) {
+    // Depth 6: a non-finite companion emits neutral input, never
+    // NaN movement/aim into the arena step that follows.
     inputs[static_cast<std::size_t>(c)] = in;
     continue;
    }
@@ -615,8 +667,10 @@ struct CompanionState {
     in.guard = true;
    }
 
-   const float dxB = bx - me.x;
-   const float dzB = bz - me.z;
+   const float safeBx = std::isfinite(bx) ? bx : me.x;
+   const float safeBz = std::isfinite(bz) ? bz : me.z - 1.f;
+   const float dxB = safeBx - me.x;
+   const float dzB = safeBz - me.z;
    const float distB = std::sqrt(dxB * dxB + dzB * dzB);
    const float dirBx = distB > 0.01f ? dxB / distB : 0.f;
    const float dirBz = distB > 0.01f ? dzB / distB : -1.f;
@@ -905,7 +959,7 @@ struct CompanionState {
     for (int s = 0; s < pileCount; ++s) {
      const float sx = Arena::supplyX(s), sz = Arena::supplyZ(s);
      const float dp = std::sqrt((sx - me.x) * (sx - me.x) + (sz - me.z) * (sz - me.z));
-     const float db = std::sqrt((sx - bx) * (sx - bx) + (sz - bz) * (sz - bz));
+     const float db = std::sqrt((sx - safeBx) * (sx - safeBx) + (sz - safeBz) * (sz - safeBz));
      const float score = dp + (db < 2.2f ? 6.f : 0.f);
      if (score < bestScore) { bestScore = score; bestPile = s; }
     }
@@ -925,8 +979,8 @@ struct CompanionState {
    const float flankSign = (myOrd % 2 == 0) ? 1.f : -1.f;
    const float flankLat = lowHp ? 3.0f : 2.4f;
    const float flankBack = lowHp ? 4.6f : 3.2f;
-   float desiredX = bx + (-dirBz * flankSign * flankLat - dirBx * flankBack);
-   float desiredZ = bz + (dirBx * flankSign * flankLat - dirBz * flankBack);
+   float desiredX = safeBx + (-dirBz * flankSign * flankLat - dirBx * flankBack);
+   float desiredZ = safeBz + (dirBx * flankSign * flankLat - dirBz * flankBack);
    if (leadHuman >= 0) {
     const auto& lh = arena.players[static_cast<std::size_t>(leadHuman)];
     // Blend gently toward flanking the human so crew feels coordinated.
@@ -1013,6 +1067,9 @@ struct CompanionState {
   if (soloSlot < 0) return false;
   auto& p = arena.players[static_cast<std::size_t>(soloSlot)];
   if (p.health > 0) { secondWindTimer = 0; return false; }
+  // Depth 6: a corrupt INT_MAX timer overflowed negative on ++ and
+  // the solo human never revived; clamp into the countdown range.
+  secondWindTimer = std::clamp(secondWindTimer, 0, kSecondWindDownTicks - 1);
   if (++secondWindTimer >= kSecondWindDownTicks) {
    p.health = 50;
    p.connected = true;
@@ -1031,11 +1088,12 @@ struct CompanionState {
  // Exploration formation: companions smoothly trail the lead human, never
  // drive the tether anchor, and never trigger gates or NPCs.
  void stepExplorationFormation(DistrictWorld& world, unsigned humanMask) {
-  if (mask == 0u || !world.exploring) return;
+  if ((mask & 4095u) == 0u || !world.exploring) return;
   int lead = -1;
   for (int i = 0; i < 12; ++i) if ((humanMask & (1u << static_cast<unsigned>(i))) != 0) { lead = i; break; }
   if (lead < 0) return;
   const auto& lw = world.walkers[static_cast<std::size_t>(lead)];
+  if (!std::isfinite(lw.x) || !std::isfinite(lw.z)) return;
   int ord = 0;
   for (int c = 0; c < 12; ++c) {
    if (!isCompanion(c)) continue;
@@ -1046,7 +1104,12 @@ struct CompanionState {
    auto& cw = world.walkers[static_cast<std::size_t>(c)];
    const float dx = tx - cw.x, dz = tz - cw.z;
    const float d = std::sqrt(dx * dx + dz * dz);
-   if (d > 8.f) {
+   if (!std::isfinite(cw.x) || !std::isfinite(cw.z)) {
+    // Depth 6: NaN distance never passed the snap test, so a corrupt
+    // companion walker stayed lost for the session.
+    cw.x = tx; cw.z = tz;
+    world.walkCycles[static_cast<std::size_t>(c)].step(0.f, 0.f, true, kWalkSpeedPerTick);
+   } else if (d > 8.f) {
     // Snap only after gate travel or Market retreat (area-scale jump).
     // A scooter lead (2x walk speed) must never trigger this: catch-up
     // speed below closes a scooter gap without a visible teleport.
@@ -1079,11 +1142,12 @@ struct CompanionState {
  // Opening walk-in formation (OutsideMarket / InsideMarket): companions walk
  // cleanly beside the human so they're visibly present from minute 0.
  void stepOpeningFormation(MarketOpening& opening, unsigned humanMask) {
-  if (mask == 0u || !opening.walking()) return;
+  if ((mask & 4095u) == 0u || !opening.walking()) return;
   int lead = -1;
   for (int i = 0; i < 12; ++i) if ((humanMask & (1u << static_cast<unsigned>(i))) != 0) { lead = i; break; }
   if (lead < 0) return;
   const auto& lw = opening.walkers[static_cast<std::size_t>(lead)];
+  if (!std::isfinite(lw.x) || !std::isfinite(lw.z)) return;
   int ord = 0;
   for (int c = 0; c < 12; ++c) {
    if (!isCompanion(c)) continue;
@@ -1095,7 +1159,7 @@ struct CompanionState {
    auto& cw = opening.walkers[static_cast<std::size_t>(c)];
    const float dx = tx - cw.x, dz = tz - cw.z;
    const float d = std::sqrt(dx * dx + dz * dz);
-   if (d > 4.f) { cw.x = tx; cw.z = tz; }
+   if (!std::isfinite(cw.x) || !std::isfinite(cw.z) || d > 4.f) { cw.x = tx; cw.z = tz; }
    else if (d > 0.12f) {
     const float spd = std::min(d, 0.055f);
     opening.moveWalker(static_cast<unsigned>(c), (dx / d) * spd, (dz / d) * spd);
