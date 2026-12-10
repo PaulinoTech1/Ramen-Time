@@ -48,7 +48,7 @@ static void testBranchConsequencesStated() {
  // Modal branches: debate (reward only for a sound argument),
  // restaurant (reward varies), competition and late-night (final only).
  Debate debate; debate.begin();
- require(has(storyText(activeLog(6),7,StoryTrigger::Counter,false,0,&debate),"Only a sound argument earns the reward."),"debate: reward condition stated before arguing");
+ require(has(storyText(activeLog(6),7,StoryTrigger::Counter,false,0,&debate),"A sound argument settles the debate for good. Only the best reasoning earns the Dialectic Shoyu."),"debate: reward condition stated before arguing");
  RestaurantModal restaurant; restaurant.begin(RestaurantStage::Branch);
  require(has(storyText(activeLog(15),16,StoryTrigger::Counter,false,0,nullptr,&restaurant),"The choice is final. Some endings carry a reward."),"restaurant: finality and reward variance stated at the branch");
  CompetitionModal competition; competition.begin(CompetitionStage::Branch);
