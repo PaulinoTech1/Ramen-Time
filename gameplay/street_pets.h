@@ -150,6 +150,13 @@ struct StreetPets {
   for(int i=0;i<count;i++) {
    auto& p=pets[static_cast<std::size_t>(i)];
    if(p.petCooldown>0) --p.petCooldown;
+   // The follow window is sim ticks: it elapses during the petting
+   // animation and through night rest, so a dog petted at dusk does
+   // not resume following a stale player at dawn (cats depth 4).
+   if(p.kind==PetKind::Dog && p.followTicks>0 &&
+      (p.petAnimTicks>0 || nightRest(hour))) {
+    if(--p.followTicks==0) p.followPlayer=-1;
+   }
    if(p.petAnimTicks>0) {
     --p.petAnimTicks;
     p.walkPhase+=0.35f; // excited tail wag / purr bounce
@@ -227,7 +234,16 @@ struct StreetPets {
   if(p.kind==PetKind::Dog) { p.followPlayer=player; p.followTicks=240; }
   p.vx=0.f; p.vz=0.f;
   if(nightRest(hour)) {
-   return std::string(p.name)+" the "+p.breed+" wakes, stretches, and leans into the petting before settling again.";
+   // Night lines keep recognition, weather, and era (cats depth 4):
+   // the generic wake-up read the same in every era.
+   std::string line=std::string(p.name)+" the "+p.breed+" wakes";
+   if(returning) line+=", recognizes you,";
+   line+=" and leans into the petting";
+   if(raining) line+=", shaking rain off first";
+   if(campaignComplete) line+=". The settled city sleeps easy, and so do they.";
+   else if(shellShock) line+=", one ear on the sky for chickens since Shell Shock, then settles again.";
+   else line+=" before settling again.";
+   return line;
   }
   const char* comesOver=p.kind==PetKind::Dog?"trots":"pads";
   if(campaignComplete) {
