@@ -1,5 +1,8 @@
 import com.ramentime.game.controllers.Assignments;
+import com.ramentime.game.controllers.CalibrationWizard;
 import com.ramentime.game.controllers.ControllerMapper;
+import com.ramentime.game.controllers.ControllerRegistry;
+import com.ramentime.game.controllers.DeviceRecord;
 import com.ramentime.game.controllers.MappingProfile;
 import com.ramentime.game.controllers.NormalizedGamepad;
 import com.ramentime.game.controllers.PadLabels;
@@ -86,6 +89,63 @@ public final class ControllerDepthChecks {
   int freshSlot=a.join(11,"pad:1",false); // ambiguous twin: fresh slot, fail-closed
   check(freshSlot==1,"ambiguous twin takes fresh slot");
   check(a.reservedSlotFor("pad:1")==0,"original reservation still named");
+
+  // Depth 3: invalid devices/identities fail closed. -1 is the
+  // disconnected marker, never a device that can join or hold a slot.
+  Assignments inv=new Assignments();
+  check(inv.join(10,"pad:1",true)==0,"depth3 join");
+  inv.disconnect(10);
+  check(inv.slot(-1)==-1,"disconnected marker holds no slot");
+  check(inv.join(-1,"pad:1",true)==-1,"negative device cannot join");
+  check(inv.join(50,null,true)==-1,"null identity cannot join");
+  check(inv.join(50,"",true)==-1,"empty identity cannot join");
+  check(!inv.reclaim(0,-1,"pad:1"),"negative device cannot reclaim");
+  check(!inv.reclaim(0,51,null),"null identity cannot reclaim");
+  inv.release(-1); inv.release(12);
+  check(inv.reservedSlotFor("pad:1")==0,"invalid release calls change nothing");
+
+  // Calibration capture obeys the same bindable-key policy as remap:
+  // D-pad/MODE presses are refused honestly and do not advance.
+  MappingProfile wizStart=new MappingProfile(DEFAULTS);
+  wizStart.deadZone=Float.NaN;
+  CalibrationWizard wiz=new CalibrationWizard(wizStart);
+  Map<Integer,Float> rest=new HashMap<>(); rest.put(0,2f); rest.put(1,2f); rest.put(11,0f); rest.put(14,0f);
+  check(wiz.feedAxes(rest) && wiz.next(),"wizard left stick");
+  Map<Integer,Float> restAim=new HashMap<>(); restAim.put(0,0f); restAim.put(1,0f); restAim.put(11,2f); restAim.put(14,2f);
+  check(wiz.feedAxes(restAim) && wiz.next(),"wizard right stick");
+  check(wiz.feedAxes(rest) && wiz.next(),"wizard triggers");
+  check("Confirm".equals(wiz.currentButtonAction()),"wizard at Confirm");
+  check(!wiz.feedKey(19) && "Confirm".equals(wiz.currentButtonAction()),"wizard refuses D-pad");
+  check(wiz.status().contains("cannot be bound"),"wizard refusal is honest");
+  check(!wiz.feedKey(110) && "Confirm".equals(wiz.currentButtonAction()),"wizard refuses MODE");
+  check(wiz.feedKey(96),"wizard accepts gamepad button");
+  while(wiz.currentButtonAction()!=null) wiz.skipButton();
+  check(wiz.next() && wiz.next() && wiz.result()!=null,"wizard completes");
+  check(Float.isFinite(wiz.result().deadZone) && wiz.result().neutral[0]==1f,"wizard result sanitized");
+
+  // Non-finite calibration values never propagate NaN into input.
+  MappingProfile nanProfile=new MappingProfile(DEFAULTS);
+  nanProfile.deadZone=Float.NaN; nanProfile.neutral[0]=Float.NaN; nanProfile.triggerDeadZone=Float.NaN;
+  Map<Integer,ControllerMapper.AxisRange> axes=new HashMap<>();
+  axes.put(0,new ControllerMapper.AxisRange(-1,1,Float.NaN));
+  axes.put(18,new ControllerMapper.AxisRange(0,1,0));
+  Map<Integer,Float> half=new HashMap<>(); half.put(0,.5f); half.put(18,.5f);
+  NormalizedGamepad ng=ControllerMapper.map(half,axes,nanProfile,Float.NaN);
+  check(Float.isFinite(ng.stickX) && ng.stickX>0,"NaN dead zones do not kill stick");
+  check(ng.triggerR==.5f,"NaN trigger dead zone reads as none");
+
+  // MODE has a printed name on every family, never "Button 110".
+  check(PadLabels.label(PadLabels.Family.SONY,110).equals("PS"),"sony PS button");
+  check(PadLabels.label(PadLabels.Family.XBOX,110).equals("Xbox"),"xbox button");
+  check(PadLabels.label(PadLabels.Family.NINTENDO,110).equals("Home"),"nintendo home");
+  check(PadLabels.label(PadLabels.Family.GENERIC,110).equals("Mode"),"generic mode");
+
+  // Registry seats count only real slots 0..11.
+  ControllerRegistry reg=new ControllerRegistry();
+  DeviceRecord seated=new DeviceRecord(1,"pad",1,2,"a"); seated.slot=11;
+  DeviceRecord bogus=new DeviceRecord(2,"pad",1,3,"b"); bogus.slot=99;
+  reg.synchronize(Arrays.asList(seated,bogus));
+  check(reg.joinedCount()==1,"out-of-range slot holds no seat");
   System.out.println("ControllerDepthChecks: "+checks+" checks PASS");
  }
 }
