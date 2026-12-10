@@ -80,9 +80,15 @@ struct BowlBuilder {
    if(item<0 || item>=static_cast<int>(kIngredients.size())) { notice[player]=2; return; }
    for(int s=0;s<8;s++) if(l.ingredients[static_cast<std::size_t>(s)]==item) { l.ingredients[static_cast<std::size_t>(s)]=-1; notice[player]=3; return; }
    const int slots=kBowls[static_cast<std::size_t>(bowl)].slots;
+   // The equipped count binds, not just a free low slot: ingredients
+   // sitting past the bowl's slot count (a record the builder did not
+   // write) already fill the bowl, and equipping into the free low
+   // slot produced a loadout validLoadout rejects.
+   int equipped=0; for(int s=0;s<8;s++) if(l.ingredients[static_cast<std::size_t>(s)]>=0) ++equipped;
+   if(equipped>=slots) { notice[player]=4; return; }
    int slot=-1; for(int s=0;s<slots;s++) if(l.ingredients[static_cast<std::size_t>(s)]<0) { slot=s; break; }
    if(slot<0) { notice[player]=4; return; }
-   int capacity=0; for(int s=0;s<8;s++) if(l.ingredients[static_cast<std::size_t>(s)]>=0) capacity+=kIngredients[static_cast<std::size_t>(l.ingredients[static_cast<std::size_t>(s)])].capacityCost;
+   int capacity=0; for(int s=0;s<8;s++) { const int i=l.ingredients[static_cast<std::size_t>(s)]; if(i>=0 && i<static_cast<int>(kIngredients.size())) capacity+=kIngredients[static_cast<std::size_t>(i)].capacityCost; }
    if(capacity+kIngredients[static_cast<std::size_t>(item)].capacityCost>kBowls[static_cast<std::size_t>(bowl)].capacity) { notice[player]=5; return; }
    if(equipIngredient(l,item,slot)) notice[player]=1; else notice[player]=2;
    return;
@@ -91,6 +97,8 @@ struct BowlBuilder {
   if(item<0 || item>=static_cast<int>(kTechniques.size())) { notice[player]=2; return; }
   for(int s=0;s<5;s++) if(l.techniques[static_cast<std::size_t>(s)]==item) { l.techniques[static_cast<std::size_t>(s)]=-1; notice[player]=3; return; }
   const int slots=techniqueSlotsForLevel(level.level);
+  int equipped=0; for(int s=0;s<5;s++) if(l.techniques[static_cast<std::size_t>(s)]>=0) ++equipped;
+  if(equipped>=slots) { notice[player]=4; return; }
   int slot=-1; for(int s=0;s<slots;s++) if(l.techniques[static_cast<std::size_t>(s)]<0) { slot=s; break; }
   if(slot<0) { notice[player]=4; return; }
   if(equipTechnique(l,item,slot,level)) notice[player]=1; else notice[player]=2;
@@ -133,7 +141,8 @@ inline std::string bowlBuilderText(const BowlBuilder& b,const std::array<Charact
   const auto list=b.currentList(l,b.section[i]);
   if(list.empty()) text+="nothing owned yet";
   else { text+="> "; // cursor marker on the selected item (F3: the HUD reveal scrolls this segment into view)
-   const int item=list[static_cast<std::size_t>(b.cursor[i]%static_cast<int>(list.size()))];
+   const int listSize=static_cast<int>(list.size());
+   const int item=list[static_cast<std::size_t>(((b.cursor[i]%listSize)+listSize)%listSize)];
    if(b.section[i]==0) { const auto& d=kBowls[static_cast<std::size_t>(item)]; text+=std::string(d.name)+" | "+d.specialization+" | Slots "+std::to_string(d.slots)+" | Capacity "+std::to_string(d.capacity); }
    else if(b.section[i]==1) { const auto& d=kIngredients[static_cast<std::size_t>(item)]; text+=std::string(d.name)+" | "+d.effect+" | Cost "+std::to_string(d.capacityCost); }
    else if(b.section[i]==2) { const auto& d=kTechniques[static_cast<std::size_t>(item)]; text+=std::string(d.name)+" | "+d.effect+" | Min level "+std::to_string(d.minLevel); if(mastery) { const int xp=(*mastery)[i].xp[static_cast<std::size_t>(item)]; const int tier=masteryTier(xp); text+=" | Mastery "+std::string(masteryName(tier))+" "+std::to_string(xp)+"/"+std::to_string(tier+1<kMasteryTierCount?kMasteryXpThresholds[static_cast<std::size_t>(tier+1)]:kMasteryMaxXp)+" | "+masteryBonusText(d.id,tier); } }
@@ -142,8 +151,11 @@ inline std::string bowlBuilderText(const BowlBuilder& b,const std::array<Charact
     // 50%, so a point can be silently dead once ingredients load the
     // floor. Say so where the point would be spent.
     if(item==static_cast<int>(Attribute::Endurance) && build.stunPercent<=50) text+=" | Stun already at its floor; more Endurance changes nothing";
+    if(item==static_cast<int>(Attribute::Endurance) && build.stunPercent>50 && build.stunPercent<52) text+=" | Next Endurance point only reaches the stun floor (half its usual effect)";
     if(item==static_cast<int>(Attribute::Agility) && build.dodgeCooldownPercent<=50) text+=" | Dodge cooldown at its floor; walk speed still gains";
+    if(item==static_cast<int>(Attribute::Agility) && build.dodgeCooldownPercent>50 && build.dodgeCooldownPercent<52) text+=" | Next Agility point only reaches the dodge floor (walk speed still gains in full)";
     if(item==static_cast<int>(Attribute::CulinaryMastery) && build.synergyPercent>=200) text+=" | Synergy effectiveness at its cap; more Culinary Mastery changes nothing";
+    if(item==static_cast<int>(Attribute::CulinaryMastery) && build.synergyPercent==199) text+=" | Next Culinary Mastery point only reaches the synergy cap (half its usual effect)";
    }
    bool equipped=false;
    if(b.section[i]==0) equipped=l.bowl==item;
@@ -157,23 +169,23 @@ inline std::string bowlBuilderText(const BowlBuilder& b,const std::array<Charact
   // Ingredient slots and capacity used, so the player can see why an item
   // cannot be equipped (no free slot vs over capacity) before trying.
   int usedSlots=0,usedCapacity=0;
-  for(int s=0;s<8;s++) if(l.ingredients[static_cast<std::size_t>(s)]>=0) { ++usedSlots; usedCapacity+=kIngredients[static_cast<std::size_t>(l.ingredients[static_cast<std::size_t>(s)])].capacityCost; }
+  for(int s=0;s<8;s++) { const int idx=l.ingredients[static_cast<std::size_t>(s)]; if(idx>=0 && idx<static_cast<int>(kIngredients.size())) { ++usedSlots; usedCapacity+=kIngredients[static_cast<std::size_t>(idx)].capacityCost; } }
   text+=playerLabel(i)+" | Loadout: "+bowlDef.name+" | Slots "+std::to_string(usedSlots)+"/"+std::to_string(bowlDef.slots)+" | Capacity "+std::to_string(usedCapacity)+"/"+std::to_string(bowlDef.capacity)+" | ";
   bool first=true;
-  for(int s=0;s<8;s++) if(l.ingredients[static_cast<std::size_t>(s)]>=0) { if(!first) text+=", "; first=false; text+=kIngredients[static_cast<std::size_t>(l.ingredients[static_cast<std::size_t>(s)])].name; }
+  for(int s=0;s<8;s++) { const int idx=l.ingredients[static_cast<std::size_t>(s)]; if(idx>=0 && idx<static_cast<int>(kIngredients.size())) { if(!first) text+=", "; first=false; text+=kIngredients[static_cast<std::size_t>(idx)].name; } }
   if(first) text+="no ingredients";
   text+=" | ";
   first=true;
-  for(int s=0;s<5;s++) if(l.techniques[static_cast<std::size_t>(s)]>=0) {
+  for(int s=0;s<5;s++) { const int idx=l.techniques[static_cast<std::size_t>(s)]; if(idx>=0 && idx<static_cast<int>(kTechniques.size())) {
    if(!first) text+=", "; first=false;
-   text+=kTechniques[static_cast<std::size_t>(l.techniques[static_cast<std::size_t>(s)])].name;
-   if(mastery) text+=" ("+std::string(masteryName(masteryTier((*mastery)[i].xp[static_cast<std::size_t>(l.techniques[static_cast<std::size_t>(s)])])))+")";
-  }
+   text+=kTechniques[static_cast<std::size_t>(idx)].name;
+   if(mastery) text+=" ("+std::string(masteryName(masteryTier((*mastery)[i].xp[static_cast<std::size_t>(idx)])))+")";
+  } }
   if(first) text+="no techniques";
-  // Active synergies, so the player can see which combinations are live.
-  std::vector<std::string> ingIds;
-  for(int s=0;s<8;s++) if(l.ingredients[static_cast<std::size_t>(s)]>=0) ingIds.emplace_back(kIngredients[static_cast<std::size_t>(l.ingredients[static_cast<std::size_t>(s)])].id);
-  const auto syns=activeSynergies(ingIds);
+  // Active synergies, so the player can see which combinations are
+  // live: derived from the ingredients computeBuild will see, so an
+  // over-slot or over-capacity loadout never claims a trimmed combo.
+  const auto syns=activeSynergies(effectiveIngredientIds(l));
   text+="\n"+playerLabel(i)+" | Synergies: ";
   if(syns.empty()) text+="none";
   else { first=true; for(const auto& s:syns) { const auto* d=synergyById(s); if(!first) text+=", "; first=false; text+=d?d->name:s; } }
