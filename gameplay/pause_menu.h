@@ -34,7 +34,7 @@ inline std::string characterText(const std::array<CharacterLevel,12>& levels,con
  // Attribute legend, once, in the Builder's own effect words, so the
  // bare numbers below read as plain terms (journal/inventory clarity,
  // 2026-12-09). Hidden until the Builder is known, like the rest.
- if(buildsKnown) out+="Attributes per point: Vitality +4 HP, Strength +2% egg damage, Agility +2% walk,\n  Technique +2% charge, Endurance -2% stun, Precision +2% egg speed, Culinary Mastery +2% synergy\n";
+ if(buildsKnown) out+="Attributes per point: Vitality +4 HP, Strength +2% egg damage, Agility +2% walk, -2% dodge cooldown,\n  Technique +2% charge, Endurance -2% stun, Precision +2% egg speed, Culinary Mastery +2% synergy\n";
  for(int p=0;p<12;p++) {
   const auto& lv=levels[static_cast<std::size_t>(p)];
   const auto& lo=loadouts[static_cast<std::size_t>(p)];
@@ -56,6 +56,8 @@ inline std::string characterText(const std::array<CharacterLevel,12>& levels,con
   for(int s=0;s<8;s++) {
    const int ing=lo.ingredients[static_cast<std::size_t>(s)];
    if(ing<0 || ing>=static_cast<int>(kIngredients.size())) continue;
+   bool dup=false; for(int e=0;e<s;e++) if(lo.ingredients[static_cast<std::size_t>(e)]==ing) dup=true;
+   if(dup) continue; // computeBuild dedupes: one effect, listed once (journal depth 4)
    out+=std::string(anyIng?", ":" ") + kIngredients[static_cast<std::size_t>(ing)].name;
    anyIng=true;
   }
@@ -66,6 +68,8 @@ inline std::string characterText(const std::array<CharacterLevel,12>& levels,con
   for(int t=0;t<5;t++) {
    const int tech=lo.techniques[static_cast<std::size_t>(t)];
    if(tech<0 || tech>=static_cast<int>(kTechniques.size())) continue;
+   bool dup=false; for(int e=0;e<t;e++) if(lo.techniques[static_cast<std::size_t>(e)]==tech) dup=true;
+   if(dup) continue; // computeBuild dedupes: one effect, listed once (journal depth 4)
    any=true;
    out+=std::string(" ") + kTechniques[static_cast<std::size_t>(tech)].name + " (" + masteryName(masteryTier(mastery[static_cast<std::size_t>(p)].xp[static_cast<std::size_t>(tech)])) + ")";
   }
