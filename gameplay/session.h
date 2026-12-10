@@ -6163,6 +6163,10 @@ struct Session {
       Arena& ar=regional.has_value()?regional->arena():arena;
       auto& p=ar.players[i];
       p.x=Arena::pad(static_cast<int>(i)); p.z=Arena::padZ(static_cast<int>(i));
+      // Arena depth 4: pads overlap differential footprints by
+      // layout; construction clears them, a mid-fight joiner
+      // placed on the raw pad re-embedded in furniture.
+      if(regional.has_value()) clearBossShopSpawn(regional->id(),p.x,p.z,0.32f,ar.playerHalfWidth());
       if(p.health>0) p.reviveProtectionTicks=std::max(p.reviveProtectionTicks,60);
      } else if(world.exploring && lead>=0 && static_cast<int>(i)!=lead) {
       // Co-op depth 3: one arrival spot per slot. The old parity offset

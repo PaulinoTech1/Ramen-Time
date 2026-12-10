@@ -397,10 +397,34 @@ inline void clearBossShopSpawn(BossId id,float& x,float& z,float radius,float ha
   for(int i=0;i<colliders.count;i++) {
    const auto& c=colliders.props[static_cast<std::size_t>(i)];
    if(!insideShopProp(c,x,z,radius)) continue;
-   const float penX=(c.hx+radius)-std::abs(x-c.x);
-   const float penZ=(c.hz+radius)-std::abs(z-c.z);
-   if(penX<penZ) x=c.x+(x<c.x?-1.f:1.f)*(c.hx+radius+0.001f);
-   else z=c.z+(z<c.z?-1.f:1.f)*(c.hz+radius+0.001f);
+   // Nearest face exit that stays in bounds and clear of every
+   // prop (arena depth 4: a least-penetration push past the wall
+   // clamped straight back inside a wall-side table). Ties keep
+   // the historical z-face choice, so existing clears are
+   // byte-identical wherever they already worked.
+   const float cand[4][2]={
+    {c.x-(c.hx+radius+0.001f),z},{c.x+(c.hx+radius+0.001f),z},
+    {x,c.z-(c.hz+radius+0.001f)},{x,c.z+(c.hz+radius+0.001f)}};
+   int best=-1; float bestDist=0.f;
+   for(int k=0;k<4;k++) {
+    const float cx=cand[k][0],cz=cand[k][1];
+    if(cx<-halfWidth || cx>halfWidth || cz<-4.5f || cz>5.f) continue;
+    bool clear=true;
+    for(int j=0;j<colliders.count;j++)
+     if(insideShopProp(colliders.props[static_cast<std::size_t>(j)],cx,cz,radius)) { clear=false; break; }
+    if(!clear) continue;
+    const float dist=std::abs(cx-x)+std::abs(cz-z);
+    if(best<0 || dist<bestDist-1e-6f || (dist<=bestDist+1e-6f && k>=2 && best<2)) {
+     best=k; bestDist=dist;
+    }
+   }
+   if(best>=0) { x=cand[best][0]; z=cand[best][1]; }
+   else {
+    const float penX=(c.hx+radius)-std::abs(x-c.x);
+    const float penZ=(c.hz+radius)-std::abs(z-c.z);
+    if(penX<penZ) x=c.x+(x<c.x?-1.f:1.f)*(c.hx+radius+0.001f);
+    else z=c.z+(z<c.z?-1.f:1.f)*(c.hz+radius+0.001f);
+   }
    moved=true;
   }
   x=std::clamp(x,-halfWidth,halfWidth);
