@@ -27,7 +27,7 @@ inline constexpr int kWorldAreas=12,kChunksPerArea=4,kWorldChunks=48,kDetailSlot
 // gates: the lobby is entered from Portland Street and the research floor
 // is reached by the elevator from the lobby. Norwich Street (Broth
 // Walkers): downtown, west of the Common; Dead City filmed here in May
-// 2024 (8 Norwich St, Norwich and Foster), so it is the first Broth
+// 2024 (8 Norwich Street, Norwich and Foster), so it is the first Broth
 // Walker district. Compressed geography: the real Norwich Street sits
 // near Main Street, here it anchors the west end of the chain.
 // Quinsigamond Lake (Fourteen Seals M2): the east end of the chain, past
@@ -1475,7 +1475,7 @@ inline std::string areaArrivalLine(AreaId area,bool missRamenEnterable,unsigned 
   case AreaId::KelleySquare: return "The Stuggle Brother wanders here on afternoons. Listen for the shout.";
   case AreaId::WorcesterCommon: return "Burnside Fountain (Turtle Boy) stands at the Common. Press Confirm to examine it.";
   case AreaId::SouthbridgeStreet: return missRamenEnterable?"Miss Ramen (west): a 1948 lunch car, now serving ramen. Blue pillar, striped awning, elevated railroad behind it. The door stands open. Press Confirm to enter Miss Ramen.":"Miss Ramen (west): a 1948 lunch car, now serving ramen. Blue pillar, striped awning, elevated railroad behind it. Press Confirm to examine it.";
-  case AreaId::NorwichStreet: return "Norwich Street: Dead City filmed here in May 2024 (8 Norwich St, Norwich and Foster). No cars, just ramen and the occasional hungry shuffle.";
+  case AreaId::NorwichStreet: return "Norwich Street: Dead City filmed here in May 2024 (8 Norwich Street, Norwich and Foster). No cars, just ramen and the occasional hungry shuffle.";
   case AreaId::QuinsigamondLake: return (bossDiscovered&(1u<<static_cast<unsigned>(BossId::BrineMatriarch)))!=0?"Quinsigamond Lake: four miles of still water between Worcester and Shrewsbury, rowed since 1857, a 2,000-meter course at Regatta Point. The shallows are the Matriarch's broth-testing platform.":"Quinsigamond Lake: four miles of still water between Worcester and Shrewsbury, rowed since 1857, a 2,000-meter course at Regatta Point.";
   case AreaId::TechnocopiaLobby: return "Lobby: reception, directory, elevator (right). Exit to Portland Street (left).";
   case AreaId::TechnocopiaResearch: return "Floor 6 research: programming, chemistry, electronics, fabrication, tasting. Elevator (right) returns to the lobby.";

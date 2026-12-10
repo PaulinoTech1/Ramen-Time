@@ -2597,7 +2597,11 @@ struct Session {
   const auto ev=evaluateLivingEvent(world.area,clock.minuteOfDay);
   if(ev.active) line+=std::string("\n[")+ev.title+"] "+ev.description;
   const std::string actPrefix=completeGameMode?(std::string(campaignActTitle(campaignActFor(bossProgress)))+"  ·  "):"";
-  ambientText=actPrefix+"Now entering "+areaShortName(world.area)+".\n"+line;
+  // District identity pass B: the banner closes with the district's
+  // own time-of-day (and rain) atmosphere line from the identity
+  // table, so arrival reads as this district at this hour. Interiors
+  // have no weather, matching localWeather.
+  ambientText=actPrefix+"Now entering "+areaShortName(world.area)+".\n"+line+"\n"+districtAtmosphereNote(world.area,clock.hour(),localWeather().raining());
   ambientTextTicks=240;
  }
  bool cinematicActive() const { return (cinematicDef!=nullptr && cinematic.active()) || transitionCutscene.active(); }

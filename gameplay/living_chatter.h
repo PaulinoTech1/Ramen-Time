@@ -1,11 +1,14 @@
 #pragma once
 #include <string>
+#include "district_identity.h"
 #include "world.h"
 #include "world_clock.h"
 namespace ramen {
 // LIVING-WORCESTER-2 Phase 5: Display-time time-of-day, weather, and milestone
 // reactivity layer. Pure functions over live state (zero save impact, zero
-// HOST_BENCH_CHECKSUM change).
+// HOST_BENCH_CHECKSUM change). District lines come from the district
+// identity table (gameplay/district_identity.h), one home per district,
+// so the arrival banner, guide, and tests read the same words.
 enum class DayPeriod { Morning, Midday, Evening, LateNight };
 
 inline DayPeriod dayPeriodForHour(int hour) {
@@ -27,20 +30,14 @@ inline const char* dayPeriodLabel(DayPeriod p) {
 inline std::string districtAtmosphereNote(AreaId area, int hour, bool raining) {
  const DayPeriod p = dayPeriodForHour(hour);
  std::string out = std::string("[") + dayPeriodLabel(p) + (raining ? " | Rain" : "") + "] ";
- if (raining) {
-  if (area == AreaId::ElmPark) return out + "Raindrops dimple the Elm Park ponds beneath the red footbridges.";
-  if (area == AreaId::ShrewsburyStreet) return out + "Red restaurant awnings hiss softly in the Worcester rain.";
-  return out + "Rain slides off Worcester's three-decker porches — prime hot-broth weather.";
- }
+ const DistrictIdentity* d = districtIdentity(area);
+ if (!d) return out + "Rain slides off Worcester's three-decker porches, prime hot-broth weather.";
+ if (raining) return out + d->rain;
  switch (p) {
-  case DayPeriod::Morning:
-   return out + "Steam rises from morning prep kettles across the 508.";
-  case DayPeriod::Midday:
-   return out + "Lunch lines form down every block — watch for the Stuggle Brother in Kelley Square.";
-  case DayPeriod::Evening:
-   return out + "Neon signs hum over Southbridge and Shrewsbury Street as evening regulars roll in.";
-  default:
-   return out + "Quiet wet brick and 18-hour tonkotsu pots simmering — rumors whisper of a 2:13 AM pop-up.";
+  case DayPeriod::Morning: return out + d->morning;
+  case DayPeriod::Midday: return out + d->midday;
+  case DayPeriod::Evening: return out + d->evening;
+  default: return out + d->lateNight;
  }
 }
 
@@ -51,7 +48,7 @@ inline std::string chefMilestoneGreeting(const char* baseChefLine, bool fifthBow
  } else if (kaedamaTier > 0) {
   out += " [Back for a Second Helping across Woostah? Pot's hotter this cycle.]";
  } else if (curatorUnlocked) {
-  out += " [Word is you spotted every WooBox in Worcester — 508 Street Curator!]";
+  out += " [Word is you spotted every WooBox in Worcester, 508 Street Curator!]";
  } else if (raining) {
   out += " [Step out of the Worcester rain and warm up!]";
  }

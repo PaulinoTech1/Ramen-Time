@@ -100,8 +100,10 @@ int main() {
    s.showArrivalBanner(1u);
    require(s.ambientTextTicks==240,"the arrival banner runs 240 ticks");
    const auto ls=linesOf(s.ambientText);
-   // Two lines, plus the district micro-event line ("[Burnside Fountain Bell] ...") when the area has one today.
-   require(ls.size()==2 || (ls.size()==3 && ls[2].size()>2 && ls[2][0]=='[' && ls[2].find("] ")!=std::string::npos),"the arrival banner is two lines, plus an optional bracketed micro-event line");
+   // Name, objective, atmosphere (district identity pass B), plus the
+   // district micro-event line ("[Burnside Fountain Bell] ...") before
+   // the atmosphere line when the area has one today.
+   require((ls.size()==3 || ls.size()==4) && ls.back().size()>2 && ls.back()[0]=='[' && ls.back().find("] ")!=std::string::npos,"the arrival banner ends with the bracketed atmosphere line, micro-event optional before it");
    require(ls[0]==std::string("Now entering ")+areaShortName(static_cast<AreaId>(a))+".","the banner names the area first");
    require(!ls[1].empty(),"the banner carries an objective or arrival line");
   }
