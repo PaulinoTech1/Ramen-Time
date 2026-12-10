@@ -3975,6 +3975,20 @@ extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameAc
  if(!data || env->GetArrayLength(data)>1024) return false; std::string text(static_cast<std::size_t>(env->GetArrayLength(data)),'\0'); env->GetByteArrayRegion(data,0,static_cast<jsize>(text.size()),reinterpret_cast<jbyte*>(text.data())); if(env->ExceptionCheck()) return false; std::lock_guard<std::mutex> lock(arenaMutex); return session.restoreCampaign(text);
 }
 extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_assignFreshCampaignId(JNIEnv*,jobject,jlong nonce) { std::lock_guard<std::mutex> lock(arenaMutex); session.assignFreshCampaignId(static_cast<std::uint64_t>(nonce)); }
+// Save slots + shop checkpoints (Boss design 2026-12-09, format
+// extension approved): the RTSLOT 1 record lives in the slot's prefs
+// file (key "slot"). canSaveNow gates the lifecycle save: a fight, an
+// ambush, or a QTE cinematic refuses, and the last checkpoint save
+// stands. applyCheckpointPlacement runs after Continue restores, so
+// the party resumes at the furthest valid ramen-shop checkpoint.
+// Frame contract unchanged: 156/139/13.
+extern "C" JNIEXPORT jbyteArray JNICALL Java_com_ramentime_game_controllers_GameActivity_saveSlotMeta(JNIEnv* env,jobject,jint slot) {
+ std::lock_guard<std::mutex> lock(arenaMutex); const auto text=session.saveSlotMetaText(slot); auto data=env->NewByteArray(static_cast<jsize>(text.size())); if(data) env->SetByteArrayRegion(data,0,static_cast<jsize>(text.size()),reinterpret_cast<const jbyte*>(text.data())); return data;
+}
+extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_canSaveNow(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); return session.canSaveNow(); }
+extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_saveRefusalReason(JNIEnv* env,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); return env->NewStringUTF(session.saveRefusalReason().c_str()); }
+extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_checkpointLabel(JNIEnv* env,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); return env->NewStringUTF(session.checkpointLabel().c_str()); }
+extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_applyCheckpointPlacement(JNIEnv*,jobject,jint presence) { std::lock_guard<std::mutex> lock(arenaMutex); session.applyCheckpointPlacement(static_cast<unsigned>(presence)); }
 extern "C" JNIEXPORT jbyteArray JNICALL Java_com_ramentime_game_controllers_GameActivity_saveCreditLog(JNIEnv* env,jobject) {
  std::lock_guard<std::mutex> lock(arenaMutex); const auto text=session.saveCreditLogText(); auto data=env->NewByteArray(static_cast<jsize>(text.size())); if(data) env->SetByteArrayRegion(data,0,static_cast<jsize>(text.size()),reinterpret_cast<const jbyte*>(text.data())); return data;
 }

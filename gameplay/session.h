@@ -23,6 +23,7 @@
 #include "loadouts.h"
 #include "mastery.h"
 #include "save_separation.h"
+#include "save_slots.h"
 #include "profile_routing.h"
 #include "credit_log.h"
 #include "pressure_challenge.h"
@@ -4187,6 +4188,51 @@ struct Session {
  void assignFreshCampaignId(std::uint64_t nonce) { if(campaign.campaignId==0) campaign.campaignId=deriveFreshCampaignId(nonce); }
  bool restoreCampaign(const std::string& text) { CampaignSave c; if(!loadCampaign(text,c)) return false; if(c.hostId!=kInvalidProfileId && findProfile(profileStore.roster,c.hostId)==nullptr) c.hostId=kInvalidProfileId; campaign=c; return true; }
  std::string saveCampaignText() const { if(campaign.campaignId==0) return std::string{}; return saveCampaign(campaign); }
+ // Save slots + shop checkpoints (Boss design 2026-12-09): saving
+ // happens only outside fights. A boss fight, a gate ambush (a
+ // regional fight), or a QTE cinematic refuses the save, so a slot
+ // always holds a resumable state. Continue places the party at the
+ // furthest valid ramen-shop checkpoint (valid only after that
+ // shop's boss is defeated), outside its order trigger.
+ bool canSaveNow() const {
+  if(suite.active) return false;
+  if(regional.has_value()) return false;
+  if(cinematic.active()) return false;
+  if(bossFightActive()) return false;
+  return world.exploring;
+ }
+ std::string saveRefusalReason() const {
+  if(canSaveNow()) return std::string{};
+  if(cinematic.active()) return "Cannot save during a cinematic sequence. The checkpoint stands.";
+  return "Cannot save during a fight. The checkpoint stands.";
+ }
+ std::string saveSlotMetaText(int slot) const {
+  return saveSlotMeta(slotMetaFor(slot,bossProgress,clock.day));
+ }
+ std::string checkpointLabel() const {
+  const int boss=checkpointBossFor(bossProgress);
+  if(boss<0) return "Checkpoint: Worcester Public Ramen Market (start)";
+  return std::string("Checkpoint: ")+bossShopSpec(static_cast<BossId>(boss)).shopName;
+ }
+ // Continue placement: party at the checkpoint shop, exploring,
+ // no fight state carried over. Presence re-forms around the anchor
+ // with the gate-arrival spacing so nobody lands in the trigger.
+ void applyCheckpointPlacement(unsigned presence) {
+  const CheckpointPlacement place=checkpointPlacement(bossProgress);
+  regional.reset();
+  world.area=place.area;
+  world.enter(presence);
+  int placed=0;
+  for(unsigned i=0;i<12;i++) {
+   if(!(presence&(1u<<i))) continue;
+   const float across=(placed%4-1.5f)*0.6f;
+   const float back=(placed/4)*0.8f;
+   world.walkers[i].x=std::max(-kWalkBoundX,std::min(kWalkBoundX,place.x+across));
+   world.walkers[i].z=std::max(-kWalkBoundZ,std::min(kWalkBoundZ,place.z+back));
+   ++placed;
+  }
+  if(placed==0) { world.walkers[0].x=place.x; world.walkers[0].z=place.z; }
+ }
  // Credit-log save/restore (expansion Phase H): the RTAPPLIED 1
  // record under the "creditApplied" key. Transactional restore: a
  // corrupt record keeps the current log (fail-closed: already-granted
