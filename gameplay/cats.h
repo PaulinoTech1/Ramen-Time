@@ -131,6 +131,7 @@ inline std::string catText(const MarketCat& cat,const Narrative& story,unsigned 
  for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) {
   text+="\nP"+std::to_string(i+1)+" Trust "+std::to_string(cat.relationships[i].trust)+(cat.befriended(static_cast<int>(i))?" FRIEND":cat.recognized(static_cast<int>(i))?" RECOGNIZED":" NEW FACE");
   text+="\n > "+std::string(actions[cat.cursor[i]])+"\n"+catResultText(cat.result[i]);
+  if(cat.result[i]==CatResult::Fed) text+=" (1 ticket spent; trust "+std::to_string(cat.relationships[i].trust)+", hunger "+std::to_string(cat.hunger)+")";
  }
  text+="\nLeft stick up/down: choose | Cross/R1 or right-half tap: act. Return exits; Square still observes customer afterward.";
  return text;

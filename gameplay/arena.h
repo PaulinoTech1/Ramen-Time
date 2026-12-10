@@ -115,6 +115,23 @@ struct Arena {
  // arena never sets it (the final Golden rematch arrives in M9). The
  // charge itself lives in DomainState (RTDOMAIN 1), never here.
  bool domainActive{};
+ // District shop buff (economy depth 3): transient party-wide buff kind
+ // mirroring ShopBuffKind in ramen_shops.h (1 DodgeSnap, 2 ChargedThrow,
+ // 3 ReviveSpeed, 4 BonusXp, 5 GuardShield). Session syncs it every step
+ // from the active district-shop buff; 0 (none) is the host-bench and
+ // direct-fixture default, so unbuffed behavior is unchanged. Never
+ // serialized (checkpoint.h uses an explicit field list).
+ int shopBuffKind{};
+ // Guard halving, plus the GuardShield shop buff: guarded hits take a
+ // further 25% less after halving. A hit already reduced to 0 stays 0.
+ int applyGuard(int dmg,int i) {
+  if(players[static_cast<std::size_t>(i)].guarding) {
+   dmg/=2;
+   if(shopBuffKind==5 && dmg>0) dmg=std::max(1,dmg*3/4);
+   ++guardBlocks[static_cast<std::size_t>(i)];
+  }
+  return dmg;
+ }
  // Teammate revive in regional fights (Fourteen Seals M1): the Arena's
  // revive/cure block is gated on combat arenas, so a regional (non-combat)
  // arena never ran it. The encounter sets this true; the opening and
@@ -207,7 +224,7 @@ struct Arena {
   dmg=dmg*build[static_cast<std::size_t>(i)].bossDamagePercent/100;
   if(garlicMarkTicks>0 && garlicMarkCutsDamage) dmg=dmg*90/100;
   if(p.charging && build[static_cast<std::size_t>(i)].chargeShield) dmg=dmg*(100-build[static_cast<std::size_t>(i)].chargeShieldPercent)/100;
-  if(p.guarding) { dmg/=2; ++guardBlocks[static_cast<std::size_t>(i)]; }
+  dmg=applyGuard(dmg,i);
   if(reviveCoverActive[static_cast<std::size_t>(i)]) dmg=std::max(1,dmg/2);
   p.health=std::max(0,p.health-dmg); p.events|=32; cancelActions(i);
  }
@@ -378,13 +395,13 @@ struct Arena {
     breakLock(p); // a dodge breaks the lock the tick it starts
     const float n=std::sqrt(x*x+z*z);
     p.dodgeX=n>.15f?x/n:p.facingX; p.dodgeZ=n>.15f?z/n:p.facingZ;
-    p.dodgeTime=soy[i]==Soy::Midnight?.25f:.18f; p.dodgeCooldown=(soy[i]==Soy::Light?.55f:.65f)*static_cast<float>(build[i].dodgeCooldownPercent)/100.f; p.events|=8;
+    p.dodgeTime=soy[i]==Soy::Midnight?.25f:.18f; p.dodgeCooldown=(soy[i]==Soy::Light?.55f:.65f)*static_cast<float>(build[i].dodgeCooldownPercent)/100.f*(shopBuffKind==1?.85f:1.f); p.events|=8;
     if(soy[i]==Soy::Harmony && stackEnabled && p.charging) stackBroken[static_cast<std::size_t>(i)]=true; // Harmony keeps the charge across a dodge, but the dodge moves: the member drops from the stack (bonus-only break) while the solo charge survives. Non-Harmony cancels the charge below, which drops the member by itself.
     if(soy[i]!=Soy::Harmony) { p.charging=false; p.chargeTime=0; p.chargeTicks=0; } p.chargeBlocked=true;
     if(build[i].dodgeCuresPoison && !(combat && boss.phase==3) && p.poisonDoses>0) { --p.poisonDoses; p.events|=16384; grantMastery(i,kTechBlanchAndShock); if(build[i].masteryPoisonImmunity>0) p.poisonImmuneTicks=build[i].masteryPoisonImmunity; }
     grantMastery(i,kTechWokHei); grantMastery(i,kTechNoodleHydration);
    }
-   const float walkSpeed=(soy[i]==Soy::Light?4.6f:soy[i]==Soy::Hearth?3.6f:4.f)*static_cast<float>(build[i].walkPercent)/100.f;
+   const float walkSpeed=(soy[i]==Soy::Light?4.6f:soy[i]==Soy::Hearth?3.6f:4.f)*static_cast<float>(build[i].walkPercent)/100.f*(shopBuffKind==1?1.15f:1.f);
    const float dodgeSpeed=10.f*(build[i].wokHei?1.25f:1.f)*(1.f+static_cast<float>(build[i].masteryDodgeSpeed)/100.f);
    const float aimedWalk=p.aiming?walkSpeed*kAimWalkFactor:walkSpeed;
    p.vx=p.dodgeTime>0?p.dodgeX*dodgeSpeed:x*aimedWalk; p.vz=p.dodgeTime>0?p.dodgeZ*dodgeSpeed:z*aimedWalk;
@@ -424,6 +441,7 @@ struct Arena {
    if((released || (in.fire && !p.charging)) && !in.cancel && !p.guarding && p.dodgeTime<=0 && (p.inventory>0 || domainActive) && p.throwCooldown<=0) for(auto& e:eggs) if(!e.active) { // no egg leaves a guarding hand
     const float speed=(12+6*power)*static_cast<float>(build[i].eggSpeedPercent)/100.f;
     int dmg=eggDamage(soy[i],damage)*build[i].eggDamagePercent/100;
+    if(shopBuffKind==2 && power>0.f) dmg=dmg*115/100; // ChargedThrow shop buff: charged eggs only, tap throws unchanged
     if(fullCharge) { if(build[i].tareReduction) dmg=dmg*125/100; if(build[i].masteryChargedDamage>0) dmg=dmg*(100+build[i].masteryChargedDamage)/100; if(build[i].darkTare) dmg=dmg*115/100; if(build[i].grandEmulsion) dmg=dmg*125/100; if(build[i].heavyNoodle) dmg=dmg*115/100; if(build[i].heavyMiso) dmg=dmg*115/100; if(build[i].pressureDouble) dmg*=2; }
     e={p.x,p.z,p.facingX*speed,p.facingZ*speed,0,i,true,dmg}; e.fullCharge=fullCharge; e.stacked=stackGroups.groupSize[static_cast<std::size_t>(i)]>=2; // charge-stack: the egg is stacked iff its releaser was grouped at tick start; stored damage is unchanged (hit-time placement only)
     if(combat) { float targetDX=boss.x-p.x,targetDZ=boss.z-p.z; e.targetHeight=.9f+boss.height; e.travelTime=std::clamp(std::sqrt(targetDX*targetDX+targetDZ*targetDZ)/speed,.1f,2.f); }
@@ -553,7 +571,7 @@ struct Arena {
      // More players bring greater attack pressure, not another HP increase.
      // Latch the party size for this fight; losing a teammate does not lower it.
      bossDmg=std::min(80,bossDmg*damageScalePercent(encounterPartySize)/100);
-     bossDmg=bossDmg*build[i].bossDamagePercent/100; if(garlicMarkTicks>0 && garlicMarkCutsDamage) bossDmg=bossDmg*90/100; if(p.charging && build[i].chargeShield) bossDmg=bossDmg*(100-build[i].chargeShieldPercent)/100; if(p.guarding) { bossDmg/=2; ++guardBlocks[static_cast<std::size_t>(i)]; } if(reviveCoverActive[static_cast<std::size_t>(i)]) bossDmg=std::max(1,bossDmg/2); p.health=std::max(0,p.health-bossDmg); p.events|=32; boss.hitMask|=1u<<i; if(p.charging && build[i].chargeShield) grantMastery(i,kTechBrothEmulsification); grantMastery(i,kTechChashuBraise);
+     bossDmg=bossDmg*build[i].bossDamagePercent/100; if(garlicMarkTicks>0 && garlicMarkCutsDamage) bossDmg=bossDmg*90/100; if(p.charging && build[i].chargeShield) bossDmg=bossDmg*(100-build[i].chargeShieldPercent)/100; bossDmg=applyGuard(bossDmg,i); if(reviveCoverActive[static_cast<std::size_t>(i)]) bossDmg=std::max(1,bossDmg/2); p.health=std::max(0,p.health-bossDmg); p.events|=32; boss.hitMask|=1u<<i; if(p.charging && build[i].chargeShield) grantMastery(i,kTechBrothEmulsification); grantMastery(i,kTechChashuBraise);
      if(boss.attack==BossAttack::Cluck) p.events|=64;
      if(boss.attack==BossAttack::Scream) p.events|=512;
      if(boss.attack==BossAttack::Teleport) p.events|=1024;
@@ -590,7 +608,7 @@ struct Arena {
     damage=damage*build[i].bossDamagePercent/100;
     if(garlicMarkTicks>0 && garlicMarkCutsDamage) damage=damage*90/100;
     if(p.charging && build[i].chargeShield) damage=damage*(100-build[i].chargeShieldPercent)/100;
-    if(p.guarding) { damage/=2; ++guardBlocks[static_cast<std::size_t>(i)]; }
+    damage=applyGuard(damage,i);
     if(reviveCoverActive[static_cast<std::size_t>(i)]) damage=std::max(1,damage/2);
     p.health=std::max(0,p.health-damage); p.events|=32; cancelActions(i); f.active=false; break;
    }
@@ -639,7 +657,7 @@ struct Arena {
     damage=damage*build[i].bossDamagePercent/100;
     if(garlicMarkTicks>0 && garlicMarkCutsDamage)damage=damage*90/100;
     if(p.charging && build[i].chargeShield)damage=damage*(100-build[i].chargeShieldPercent)/100;
-    if(p.guarding) { damage/=2; ++guardBlocks[static_cast<std::size_t>(i)]; }
+    damage=applyGuard(damage,i);
     p.health=std::max(0,p.health-damage);cancelActions(i);
    } else if(inPoison) { p.poisonDoses=std::min(soy[i]==Soy::Antivenom?1:2,p.poisonDoses+1); p.events|=4096; p.health=std::max(0,p.health-4); } else { p.health=std::max(0,p.health-(soy[i]==Soy::Hearth?4:8)); if(boss.phase==3) {p.poisonDoses=std::min(2,p.poisonDoses+1);p.events|=4096;} } p.events|=32; hazardCooldown[i]=30; if(p.health==0) { if(!(combat && boss.phase==3)) p.poisonDoses=0; cancelActions(i); } }
   }
@@ -666,7 +684,7 @@ struct Arena {
    }
    if(target<0) { helper.reviveTicks=0; helper.reviveTarget=-1; continue; }
    if(helper.reviveTarget!=target) { helper.reviveTarget=target; helper.reviveTicks=0; }
-   if(++helper.reviveTicks>=90) {
+   if(++helper.reviveTicks>=(shopBuffKind==3?75:90)) { // ReviveSpeed shop buff: 20% faster channel
     auto& revived=players[target];
     if(revived.health>0) { revived.poisonDoses=0; revived.poisonTicks=0; revived.events|=16384; ++cureCompletions[static_cast<std::size_t>(i)]; helper.reviveTicks=0; helper.reviveTarget=-1; helper.events|=256; continue; }
     revived.health=50; revived.connected=inputs[target].connected; revived.inventory=std::max(6,revived.inventory); cancelActions(target); revived.reviveProtectionTicks=60; revived.events|=128; ++reviveCompletions[static_cast<std::size_t>(i)];

@@ -181,7 +181,7 @@ struct RegionalBossEncounter {
    bossDmg=bossDmg*arena.build[static_cast<std::size_t>(i)].bossDamagePercent/100;
    if(arena.garlicMarkTicks>0 && arena.garlicMarkCutsDamage) bossDmg=bossDmg*90/100;
    if(p.charging && arena.build[static_cast<std::size_t>(i)].chargeShield) bossDmg=bossDmg*(100-arena.build[static_cast<std::size_t>(i)].chargeShieldPercent)/100;
-   if(p.guarding) { bossDmg/=2; ++arena.guardBlocks[static_cast<std::size_t>(i)]; } // Guard halves direct boss damage (rounded down); poison, burn, and hazards are unaffected
+   bossDmg=arena.applyGuard(bossDmg,i); // Guard halves direct boss damage (rounded down); GuardShield shop buff cuts guarded hits a further 25%; poison, burn, and hazards are unaffected
    p.health=std::max(0,p.health-bossDmg);
    p.events|=32;
    boss.hitMask|=1u<<i;
