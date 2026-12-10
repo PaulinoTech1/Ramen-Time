@@ -123,11 +123,11 @@ int main() {
   require(s->claimDaily508BountyIfMatched(BossId::KettleWarden, 1u),
           "matching bounty claim pays");
   require(s->meal.diners[0].tickets == tickets0 + 3, "bounty pays 3 tickets");
-  require(has(s->lastDailyBountyLine, "508 Sparring Bounty"),
+  require(has(s->pendingBountyNote, "508 Sparring Bounty"),
           "bounty claim line recorded for the victory banner");
-  require(has(s->lastDailyBountyLine, "+3 Noodle Tickets"),
+  require(has(s->pendingBountyNote, "+3 Noodle Tickets"),
           "bounty line names the tickets");
-  require(has(s->lastDailyBountyLine, "XP"), "bounty line names the XP");
+  require(has(s->pendingBountyNote, "XP"), "bounty line names the XP");
   require(!s->claimDaily508BountyIfMatched(BossId::KettleWarden, 1u),
           "bounty pays once per day");
   s->clock.day = 4;

@@ -1,14 +1,19 @@
 #pragma once
 #include <string>
+#include "district_identity.h"
 #include "world.h"
+#include "weather.h"
 #include "world_clock.h"
 namespace ramen {
 // LIVING-WORCESTER-2 Phase 5: Display-time time-of-day, weather, and milestone
 // reactivity layer. Pure functions over live state (zero save impact, zero
-// HOST_BENCH_CHECKSUM change).
+// HOST_BENCH_CHECKSUM change). District lines come from the district
+// identity table (gameplay/district_identity.h), one home per district,
+// so the arrival banner, guide, and tests read the same words.
 enum class DayPeriod { Morning, Midday, Evening, LateNight };
 
 inline DayPeriod dayPeriodForHour(int hour) {
+ hour = ((hour % 24) + 24) % 24; // a wrapped clock never reads Late Night at 25:00
  if (hour >= 6 && hour < 11) return DayPeriod::Morning;
  if (hour >= 11 && hour < 17) return DayPeriod::Midday;
  if (hour >= 17 && hour < 23) return DayPeriod::Evening;
@@ -24,24 +29,69 @@ inline const char* dayPeriodLabel(DayPeriod p) {
  }
 }
 
-inline std::string districtAtmosphereNote(AreaId area, int hour, bool raining) {
- const DayPeriod p = dayPeriodForHour(hour);
- std::string out = std::string("[") + dayPeriodLabel(p) + (raining ? " | Rain" : "") + "] ";
- if (raining) {
-  if (area == AreaId::ElmPark) return out + "Raindrops dimple the Elm Park ponds beneath the red footbridges.";
-  if (area == AreaId::ShrewsburyStreet) return out + "Red restaurant awnings hiss softly in the Worcester rain.";
-  return out + "Rain slides off Worcester's three-decker porches — prime hot-broth weather.";
- }
+inline const char* districtPeriodLine(const DistrictIdentity& d, DayPeriod p) {
  switch (p) {
-  case DayPeriod::Morning:
-   return out + "Steam rises from morning prep kettles across the 508.";
-  case DayPeriod::Midday:
-   return out + "Lunch lines form down every block — watch for the Stuggle Brother in Kelley Square.";
-  case DayPeriod::Evening:
-   return out + "Neon signs hum over Southbridge and Shrewsbury Street as evening regulars roll in.";
-  default:
-   return out + "Quiet wet brick and 18-hour tonkotsu pots simmering — rumors whisper of a 2:13 AM pop-up.";
+  case DayPeriod::Morning: return d.morning;
+  case DayPeriod::Midday: return d.midday;
+  case DayPeriod::Evening: return d.evening;
+  default: return d.lateNight;
  }
+}
+
+
+// District depth pass 3: the identity table sign, landmark, and
+// routine fields had no production consumer. First arrival reads
+// the street sign and names the landmark; after Susano falls the
+// arrival names the district routine carrying on. Repeat visits
+// before completion add nothing, so the banner stays short.
+inline std::string districtArrivalDetail(AreaId area, bool firstVisit, bool complete) {
+ const DistrictIdentity* d = districtIdentity(area);
+ if (!d) return "";
+ std::string out;
+ if (firstVisit) out += std::string("\nSign: ") + d->signText + "\nLandmark: " + d->landmark + ".";
+ if (complete) out += std::string("\nSettled city: ") + d->routine + ", as before.";
+ return out;
+}
+
+// Phase-aware note (weather depth 3): the bool form claimed full rain
+// from the first Gathering tick (0.3% intensity, no drops drawn) and
+// said nothing about wet ground after the rain stopped, while puddles
+// and sheen were still on screen. Gathering/easing below half
+// intensity keep the district period line and name the transition;
+// at or above half, the district rain line is honest. Clear with
+// residual wetness names the wet ground. Cosmetic only, as weather.h
+// states: no traction, scooter, or combat change follows from it.
+inline std::string districtAtmosphereNote(AreaId area, int hour, const Weather& weather) {
+ const DayPeriod p = dayPeriodForHour(hour);
+ const DistrictIdentity* d = districtIdentity(area);
+ const char* tag = "";
+ switch (weather.phase) {
+  case WeatherPhase::Gathering: tag = " | Rain gathering"; break;
+  case WeatherPhase::Rain: tag = " | Rain"; break;
+  case WeatherPhase::Easing: tag = " | Rain easing"; break;
+  case WeatherPhase::Clear: tag = weather.wetness > 0 ? " | Wet ground" : ""; break;
+ }
+ std::string out = std::string("[") + dayPeriodLabel(p) + tag + "] ";
+ if (!d) {
+  // Fallback never claims rain that is not falling.
+  if (weather.intensity() >= 500) return out + "Rain slides off Worcester's three-decker porches, prime hot-broth weather.";
+  if (weather.phase == WeatherPhase::Gathering) return out + "Clouds gather over Worcester's three-decker porches; broth weather is on its way.";
+  if (weather.phase == WeatherPhase::Easing) return out + "The rain eases over Worcester's three-decker porches.";
+  if (weather.wetness > 0) return out + "Worcester's three-decker porches drip over wet pavement.";
+  return out + "Worcester's three-decker porches stand over dry pavement.";
+ }
+ if (weather.intensity() >= 500) return out + d->rain;
+ out += districtPeriodLine(*d, p);
+ if (weather.phase == WeatherPhase::Gathering) out += " Clouds are gathering; rain is on its way.";
+ else if (weather.phase == WeatherPhase::Easing) out += " The rain is easing off.";
+ else if (weather.phase == WeatherPhase::Clear && weather.wetness > 0) out += " The ground is still wet from the rain.";
+ return out;
+}
+
+inline std::string districtAtmosphereNote(AreaId area, int hour, bool raining) {
+ Weather weather;
+ if (raining) { weather.phase = WeatherPhase::Rain; weather.wetness = 1000; }
+ return districtAtmosphereNote(area, hour, weather);
 }
 
 inline std::string chefMilestoneGreeting(const char* baseChefLine, bool fifthBowlUnlocked, int kaedamaTier, bool curatorUnlocked, bool raining) {
@@ -51,7 +101,7 @@ inline std::string chefMilestoneGreeting(const char* baseChefLine, bool fifthBow
  } else if (kaedamaTier > 0) {
   out += " [Back for a Second Helping across Woostah? Pot's hotter this cycle.]";
  } else if (curatorUnlocked) {
-  out += " [Word is you spotted every WooBox in Worcester — 508 Street Curator!]";
+  out += " [Word is you spotted every WooBox in Worcester, 508 Street Curator!]";
  } else if (raining) {
   out += " [Step out of the Worcester rain and warm up!]";
  }

@@ -24,7 +24,7 @@ struct CounterRegularDef {
 inline constexpr int kCounterRegularCount = 8;
 inline constexpr std::array<CounterRegularDef, kCounterRegularCount> kCounterRegulars{{
  {"mabel_encore", "Mabel", "Morning regular on stool three", "chintan_broth", "shio_tare", 75, 90, 2,
-  "MABEL: Back for another morning bowl. Clear Chintan and Shio, the old way, show me you still have the touch.",
+  "MABEL: Back for another morning bowl. Clear Chintan and Shio, the old way. Show me you still have the touch.",
   "MABEL: Still got it. Clear, salty, honest. Best stool in Worcester.",
   "MABEL: Close, dear, but I'm still waiting on a clean Chintan and Shio bowl."},
  {"louisa_er", "Louisa", "3rd-shift Belmont Hill nurse", "tonkotsu_broth", "miso_tare", 65, 110, 3,
@@ -51,7 +51,7 @@ inline constexpr std::array<CounterRegularDef, kCounterRegularCount> kCounterReg
   "PROF. KLEIN: Freud visited Clark in 1909, yet nobody has explained why Worcester craves balance. Cook me any harmonious bowl, 80 or better.",
   "PROF. KLEIN: Remarkable harmony. No analysis required, just a genuinely great bowl.",
   "PROF. KLEIN: Interesting attempt, though a truly harmonious pairing scoring 80+ would prove the thesis."},
- {"southbridge_sal", "Rico", "Southbridge Street neon crew", "tonkotsu_broth", "shoyu_tare", 70, 115, 3,
+ {"rico_neon", "Rico", "Southbridge Street neon crew", "tonkotsu_broth", "shoyu_tare", 70, 115, 3,
   "RICO: Been fixing neon bulbs down by George's Coney Ramen all night. Gimme hot Tonkotsu and Shoyu, no scorch!",
   "RICO: Bright as the Southbridge tower at midnight! Appreciate you.",
   "RICO: Almost! Bring me Tonkotsu and Shoyu cooked clean next time."},

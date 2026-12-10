@@ -8,6 +8,7 @@
 #include <arm_neon.h>
 #endif
 #include "bosses/golden_chicken.h"
+#include "boss_shops.h" // shop prop colliders (data + pure resolve; no fight runs there)
 #include "arena_props.h"
 #include "boss_scaling.h"
 #include "build_types.h"
@@ -80,7 +81,7 @@ struct Player {
  bool present{},connected{},evading{};
  int lastPickupDelta{}; // Batch B/A8: eggs gained by the latest pickup (the ACTUAL delta after the cap clips it), for the +N reload display
  std::uint64_t lastPickupTick{}; // arena tick of the latest pickup; the display window is 60 ticks (see Arena::freshPickupDelta)
- unsigned events{}; // pickup=1, throw=2, impact=4, dodge=8, charge ready=16, damage=32, cluck=64, revived=128, reviver=256, scream=512, teleport hit=1024, phase change=2048, poison peck=4096, thrown=8192, cured=16384, ground impact=32768, boss cluck sound=65536 (sound only: Java plays the cluck cue and masks this bit out of haptics; never reuse bit 64, which is the Cluck-attack damage haptic)
+ unsigned events{}; // pickup=1, throw=2, impact=4, dodge=8, charge ready=16, damage=32, cluck=64, revived=128, reviver=256, scream=512, teleport hit=1024, phase change=2048, poison peck=4096, thrown=8192, cured=16384, ground impact=32768, boss cluck sound=65536 (sound only: Java plays the cluck cue and masks this bit out of haptics; never reuse bit 64, which is the Cluck-attack damage haptic), guard block=1<<24
 };
 struct ArenaEgg { float x{},z{},vx{},vz{},age{}; int owner{}; bool active{}; int damage{10}; float targetHeight{.65f},travelTime{1}; bool fullCharge{}; bool bounced{}; // ricochet: true once the egg has bounced off a wall
  bool stacked{}; // charge-stack: released as part of a stack (>= 2 grouped); hit-time 1.5x only; NOT serialized (fullCharge precedent), dropped on save/load
@@ -105,7 +106,8 @@ struct Arena {
  std::array<ArenaEgg,64> eggs{};
  std::array<BuildModifiers,12> build{}; // per-player combat build; Session sets this before a fight (default is the level-1 baseline)
  int garlicMarkTicks{}; // boss garlic-mark countdown (3s = 180 ticks), set by a charged egg from a garlic-mark build
- bool garlicMarkCutsDamage{}; // the mark was set by a Midnight Tonkotsu build: the boss deals 10% less while marked
+ bool garlicMarkCutsDamage{}; // the mark was set by a Midnight Tonkotsu build: the boss deals less while marked
+ int garlicMarkCutPercent{10}; // Midnight Tonkotsu cut, scaled by the marker's synergy effectiveness at mark time (10 at 100%)
  int burnTicks{}; // boss chili-burn countdown (3s = 180 ticks)
  int burnTick{}; // ticks since the last burn damage tick (every 30 ticks)
  int burnDamage{1}; // burn damage per tick (2 with Smoked Inferno)
@@ -115,6 +117,24 @@ struct Arena {
  // arena never sets it (the final Golden rematch arrives in M9). The
  // charge itself lives in DomainState (RTDOMAIN 1), never here.
  bool domainActive{};
+ // District shop buff (economy depth 3): transient party-wide buff kind
+ // mirroring ShopBuffKind in ramen_shops.h (1 DodgeSnap, 2 ChargedThrow,
+ // 3 ReviveSpeed, 4 BonusXp, 5 GuardShield). Session syncs it every step
+ // from the active district-shop buff; 0 (none) is the host-bench and
+ // direct-fixture default, so unbuffed behavior is unchanged. Never
+ // serialized (checkpoint.h uses an explicit field list).
+ int shopBuffKind{};
+ // Guard halving, plus the GuardShield shop buff: guarded hits take a
+ // further 25% less after halving. A hit already reduced to 0 stays 0.
+ int applyGuard(int dmg,int i) {
+  if(players[static_cast<std::size_t>(i)].guarding) {
+   dmg/=2;
+   if(shopBuffKind==5 && dmg>0) dmg=std::max(1,dmg*3/4);
+   ++guardBlocks[static_cast<std::size_t>(i)];
+   players[static_cast<std::size_t>(i)].events|=kEventGuardBlock;
+  }
+  return dmg;
+ }
  // Teammate revive in regional fights (Fourteen Seals M1): the Arena's
  // revive/cure block is gated on combat arenas, so a regional (non-combat)
  // arena never ran it. The encounter sets this true; the opening and
@@ -141,6 +161,15 @@ struct Arena {
  // Session's observation tolerates counter regression (a reset arena
  // reads below the last-seen value) by re-syncing without granting.
  std::array<int,12> reviveCompletions{},cureCompletions{},guardBlocks{};
+ // Regional poison age (balance pass 2026-12-09): a regional dose
+ // expires after kRegionalPoisonTicks instead of ticking forever.
+ // Solo, one dose was a permanent 1 HP/30-tick death clock with no
+ // self-cure (the cure channel needs an ally); the archetype balance
+ // instrument showed defensive parties grinding to death on Census
+ // Hen and Truffle Tyrant poison alone. Combat (Golden opening)
+ // poison is untouched. Transient, never serialized.
+ static constexpr int kRegionalPoisonTicks=1800; // 30 s at 60 ticks/s
+ std::array<int,12> poisonAgeTicks{};
  // Technique mastery XP: accumulated grants per player per technique
  // (13 kTech* indices), drained by Session::drainMasteryXp after each
  // arena step. masteryCooldown is the anti-farm gate: after a technique
@@ -156,6 +185,13 @@ struct Arena {
  // charging false->true edge (0 = unset); stackBroken latches when a
  // stack member moves during a charge, until release/cancel.
  bool stackEnabled{};
+ // Arena shop prop collision (audit remainder, 2026-12-09): solid
+ // shop furniture and differential props block player entry in
+ // regional fights. Transient, never serialized; false by default,
+ // set only by RegionalBossEncounter, so direct-Arena fixtures, the
+ // Golden opening arena, and the host bench are unchanged.
+ bool shopCollisionEnabled{};
+ BossId shopBossId{BossId::GoldenChicken};
  std::array<std::uint64_t,12> chargeStartTick{};
  std::array<bool,12> stackBroken{};
  // Grant 1 mastery XP to a player for a technique, if the technique is
@@ -205,9 +241,9 @@ struct Arena {
   int dmg=resistantDamage(soy[static_cast<std::size_t>(i)],base,false,false,false);
   dmg=std::min(80,dmg*damageScalePercent(encounterPartySize)/100);
   dmg=dmg*build[static_cast<std::size_t>(i)].bossDamagePercent/100;
-  if(garlicMarkTicks>0 && garlicMarkCutsDamage) dmg=dmg*90/100;
+  if(garlicMarkTicks>0 && garlicMarkCutsDamage) dmg=dmg*(100-garlicMarkCutPercent)/100;
   if(p.charging && build[static_cast<std::size_t>(i)].chargeShield) dmg=dmg*(100-build[static_cast<std::size_t>(i)].chargeShieldPercent)/100;
-  if(p.guarding) { dmg/=2; ++guardBlocks[static_cast<std::size_t>(i)]; }
+  dmg=applyGuard(dmg,i);
   if(reviveCoverActive[static_cast<std::size_t>(i)]) dmg=std::max(1,dmg/2);
   p.health=std::max(0,p.health-dmg); p.events|=32; cancelActions(i);
  }
@@ -280,8 +316,23 @@ struct Arena {
   const float hx=x+dx*t-bx,hz=z+dz*t-bz;
   return hx*hx+hz*hz<=1.f;
  }
- void step(const std::array<Input,12>& inputs,Profiler* profiler=nullptr) {
+ void step(const std::array<Input,12>& inputs,Profiler* profiler=nullptr,bool separateFightTarget=false) {
   ++ticks;
+  // Shop prop collision resolves against tick-start positions:
+  // movement, separation, knockback, and pulls all block on entry
+  // and never shove a player who started inside a footprint.
+  std::array<float,12> shopPrevX{},shopPrevZ{};
+  if(shopCollisionEnabled) for(int i=0;i<12;++i) { shopPrevX[static_cast<std::size_t>(i)]=players[static_cast<std::size_t>(i)].x; shopPrevZ[static_cast<std::size_t>(i)]=players[static_cast<std::size_t>(i)].z; }
+  auto resolveShopProps=[&]() {
+   if(!shopCollisionEnabled) return;
+   for(int i=0;i<12;++i) {
+    auto& p=players[static_cast<std::size_t>(i)];
+    if(p.present) {
+     resolveBossShopCollision(shopBossId,shopPrevX[static_cast<std::size_t>(i)],shopPrevZ[static_cast<std::size_t>(i)],p.x,p.z,0.32f,false,static_cast<unsigned>(i));
+     clampPlayer(p.x,p.z,playerHalfWidth());
+    }
+   }
+  };
   if(combat && !scalingLatched) {
    scalingLatched=true;
    int n=0;
@@ -340,12 +391,12 @@ struct Arena {
    }
    p.lockPrevHealth=p.health;
    if(!fightTargetLive() || p.health<=0 || !p.present) breakLock(p);
-   else if(p.connected && in.lockToggle) {
+   else if(p.connected && in.lockToggle && !in.cancel && p.stunTicks<=0) { // stun/cancel block the toggle like every other combat action (fight-feel depth 2)
     if(p.lockedOn) breakLock(p);
     else if(p.lockCooldownTicks<=0) { p.lockedOn=true; p.lockTimerTicks=kLockOnDurationTicks; p.lockOverrideTicks=0; }
    }
    if(!p.connected || p.stunTicks>0) p.lockOverrideTicks=0;
-   p.aiming=p.connected && in.aimHold && fightTargetLive();
+   p.aiming=p.connected && in.aimHold && fightTargetLive() && p.stunTicks<=0;
    if(p.stunImmuneTicks>0) --p.stunImmuneTicks;
    p.vx=p.vz=0;
    if(!p.connected) { cancelActions(i); continue; }
@@ -364,9 +415,13 @@ struct Arena {
    // consecutive ticks with the right stick past kLockStickOverride. A
    // flick past it only overrides facing for that tick; the counter
    // resets the moment the stick centers (or the player disconnects or
-   // is stunned, handled in the early block above).
+   // is stunned, handled in the early block above). Manual aim under
+   // L2 never counts: the Field Manual promises holding L2 aims by
+   // hand without breaking the lock, so the sanctioned aim resets the
+   // counter instead of feeding it (fight-feel depth 2; before this,
+   // L2 plus a deflected stick broke the lock at 30 ticks).
    if(p.lockedOn) {
-    if(aimLen>kLockStickOverride) { if(++p.lockOverrideTicks>=kLockOverrideBreakTicks) breakLock(p); }
+    if(aimLen>kLockStickOverride && !p.aiming) { if(++p.lockOverrideTicks>=kLockOverrideBreakTicks) breakLock(p); }
     else p.lockOverrideTicks=0;
    }
    if(p.lockedOn && !p.aiming && aimLen<=kLockStickOverride) { // locked: face the boss unless L2 holds aim or the right stick aims by hand
@@ -378,13 +433,13 @@ struct Arena {
     breakLock(p); // a dodge breaks the lock the tick it starts
     const float n=std::sqrt(x*x+z*z);
     p.dodgeX=n>.15f?x/n:p.facingX; p.dodgeZ=n>.15f?z/n:p.facingZ;
-    p.dodgeTime=soy[i]==Soy::Midnight?.25f:.18f; p.dodgeCooldown=(soy[i]==Soy::Light?.55f:.65f)*static_cast<float>(build[i].dodgeCooldownPercent)/100.f; p.events|=8;
+    p.dodgeTime=soy[i]==Soy::Midnight?.25f:.18f; p.dodgeCooldown=(soy[i]==Soy::Light?.55f:.65f)*static_cast<float>(build[i].dodgeCooldownPercent)/100.f*(shopBuffKind==1?.85f:1.f); p.events|=8;
     if(soy[i]==Soy::Harmony && stackEnabled && p.charging) stackBroken[static_cast<std::size_t>(i)]=true; // Harmony keeps the charge across a dodge, but the dodge moves: the member drops from the stack (bonus-only break) while the solo charge survives. Non-Harmony cancels the charge below, which drops the member by itself.
     if(soy[i]!=Soy::Harmony) { p.charging=false; p.chargeTime=0; p.chargeTicks=0; } p.chargeBlocked=true;
     if(build[i].dodgeCuresPoison && !(combat && boss.phase==3) && p.poisonDoses>0) { --p.poisonDoses; p.events|=16384; grantMastery(i,kTechBlanchAndShock); if(build[i].masteryPoisonImmunity>0) p.poisonImmuneTicks=build[i].masteryPoisonImmunity; }
     grantMastery(i,kTechWokHei); grantMastery(i,kTechNoodleHydration);
    }
-   const float walkSpeed=(soy[i]==Soy::Light?4.6f:soy[i]==Soy::Hearth?3.6f:4.f)*static_cast<float>(build[i].walkPercent)/100.f;
+   const float walkSpeed=(soy[i]==Soy::Light?4.6f:soy[i]==Soy::Hearth?3.6f:4.f)*static_cast<float>(build[i].walkPercent)/100.f*(shopBuffKind==1?1.15f:1.f);
    const float dodgeSpeed=10.f*(build[i].wokHei?1.25f:1.f)*(1.f+static_cast<float>(build[i].masteryDodgeSpeed)/100.f);
    const float aimedWalk=p.aiming?walkSpeed*kAimWalkFactor:walkSpeed;
    p.vx=p.dodgeTime>0?p.dodgeX*dodgeSpeed:x*aimedWalk; p.vz=p.dodgeTime>0?p.dodgeZ*dodgeSpeed:z*aimedWalk;
@@ -403,7 +458,8 @@ struct Arena {
       if(std::abs(safe(in.x))>=kChargeStackStillAxis || std::abs(safe(in.z))>=kChargeStackStillAxis) stackBroken[static_cast<std::size_t>(i)]=true; // stillness is STICK INPUT, not position: separation, black-hole pull, and grab/QTE throws move the body without breaking the stack
      }
      if(beforeEff<60 && std::min(60,p.chargeTicks*build[i].chargePercent/100)==60) p.events|=16;
-    } else if(p.charging && !p.guarding) { released=true; const int effCharge=std::min(60,p.chargeTicks*build[i].chargePercent/100); power=static_cast<float>(effCharge)/60.f; damage=10+effCharge/3; fullCharge=effCharge>=60; p.charging=false; p.chargeTime=0; p.chargeTicks=0; chargeStartTick[static_cast<std::size_t>(i)]=0; stackBroken[static_cast<std::size_t>(i)]=false; } // a guarded release is deferred: the charge is kept until Guard lifts
+    } else if(p.charging && !p.guarding && (p.inventory>0 || domainActive)
+              && std::any_of(eggs.begin(),eggs.end(),[](const auto& e){ return !e.active; })) { released=true; const int effCharge=std::min(60,p.chargeTicks*build[i].chargePercent/100); power=static_cast<float>(effCharge)/60.f; damage=10+effCharge/3; fullCharge=effCharge>=60; p.charging=false; p.chargeTime=0; p.chargeTicks=0; chargeStartTick[static_cast<std::size_t>(i)]=0; stackBroken[static_cast<std::size_t>(i)]=false; } // a release the throw cannot honour yet is deferred, never lost: guarding (the original case), empty hands, or a full egg array all keep the charge until the egg can leave, then it leaves on its own (fight-feel depth 2; before this, releasing into a full array silently ate the charge). Releasing inside the 13-tick throw cooldown still loses the charge: deferring that case moved HOST_BENCH_CHECKSUM 3521 to 2799, so it is recorded for Boss ack with the input-buffering decision (PR #64), not shipped.
    }
    p.pickupCooldown=std::max(0.f,p.pickupCooldown-kStep);
    p.throwCooldown=std::max(0.f,p.throwCooldown-kStep);
@@ -424,7 +480,8 @@ struct Arena {
    if((released || (in.fire && !p.charging)) && !in.cancel && !p.guarding && p.dodgeTime<=0 && (p.inventory>0 || domainActive) && p.throwCooldown<=0) for(auto& e:eggs) if(!e.active) { // no egg leaves a guarding hand
     const float speed=(12+6*power)*static_cast<float>(build[i].eggSpeedPercent)/100.f;
     int dmg=eggDamage(soy[i],damage)*build[i].eggDamagePercent/100;
-    if(fullCharge) { if(build[i].tareReduction) dmg=dmg*125/100; if(build[i].masteryChargedDamage>0) dmg=dmg*(100+build[i].masteryChargedDamage)/100; if(build[i].darkTare) dmg=dmg*115/100; if(build[i].grandEmulsion) dmg=dmg*125/100; if(build[i].heavyNoodle) dmg=dmg*115/100; if(build[i].heavyMiso) dmg=dmg*115/100; if(build[i].pressureDouble) dmg*=2; }
+    if(shopBuffKind==2 && power>0.f) dmg=dmg*115/100; // ChargedThrow shop buff: charged eggs only, tap throws unchanged
+    if(fullCharge) { if(build[i].tareReduction) dmg=dmg*125/100; if(build[i].masteryChargedDamage>0) dmg=dmg*(100+build[i].masteryChargedDamage)/100; if(build[i].darkTare) dmg=dmg*(100+build[i].synergyBonus(15))/100; if(build[i].grandEmulsion) dmg=dmg*(100+build[i].synergyBonus(25))/100; if(build[i].heavyNoodle) dmg=dmg*115/100; if(build[i].heavyMiso) dmg=dmg*(100+build[i].synergyBonus(15))/100; if(build[i].pressureDouble) dmg*=2; }
     e={p.x,p.z,p.facingX*speed,p.facingZ*speed,0,i,true,dmg}; e.fullCharge=fullCharge; e.stacked=stackGroups.groupSize[static_cast<std::size_t>(i)]>=2; // charge-stack: the egg is stacked iff its releaser was grouped at tick start; stored damage is unchanged (hit-time placement only)
     if(combat) { float targetDX=boss.x-p.x,targetDZ=boss.z-p.z; e.targetHeight=.9f+boss.height; e.travelTime=std::clamp(std::sqrt(targetDX*targetDX+targetDZ*targetDZ)/speed,.1f,2.f); }
     if(!domainActive) { --p.inventory; if(fullCharge && build[i].pressureDouble && p.inventory>0) --p.inventory; } p.throwCooldown=.2f; p.events|=2; break;
@@ -434,13 +491,15 @@ struct Arena {
   // (separateParty, set by the encounter): the same 0.64 rule in both,
   // so two players can never share a spot in any fight and their
   // overhead numbers can never overlap. The practice/tutorial arena
-  // leaves separateParty false. separateBoss keeps its own guard
-  // (targetHealth>0), so it stays a no-op in regional arenas, where
-  // the encounter disables the practice target.
+  // leaves separateParty false. A grounded regional boss supplies its
+  // fight target so the same loop resolves both collision constraints.
   if(combat || separateParty) { ProfileSpan collision(profiler,ProfileMetric::Collision);
    int active[12]; int activeCount=0;
    for(int i=0;i<12;i++) if(players[i].connected && !players[i].evading) active[activeCount++]=i;
-   const bool checkBoss=targetHealth>0 && boss.height<=.6f;
+   const bool regionalBody=separateFightTarget && fightTargetValid;
+   const bool checkBoss=regionalBody || (targetHealth>0 && boss.height<=.6f);
+   const float bodyX=regionalBody?fightTargetX:boss.x;
+   const float bodyZ=regionalBody?fightTargetZ:boss.z;
    if(activeCount>0 && (checkBoss || activeCount>1)) {
     const float hw=playerHalfWidth();
     for(int pass=0;pass<12;++pass) {
@@ -449,7 +508,7 @@ struct Arena {
       auto& p=players[active[ai]];
       if(checkBoss) {
        const float ox=p.x,oz=p.z;
-       separateBoss(p.x,p.z,boss.x,boss.z,hw);
+       separateBoss(p.x,p.z,bodyX,bodyZ,hw);
        if(p.x!=ox || p.z!=oz) moved=true;
       }
       for(int aj=ai+1;aj<activeCount;aj++) {
@@ -463,6 +522,7 @@ struct Arena {
     }
    }
   }
+  resolveShopProps(); // separation may push a player into furniture; block the entry
   // A short, bounded sidestep reacts to an approaching projectile. No
   // evasion during telegraphs, execution or recovery: committed attacks
   // and recovery remain reliable punish windows, with unchanged hitboxes.
@@ -512,7 +572,7 @@ struct Arena {
      lastTargetHitCharged=e.fullCharge;
      ++targetHitCounts[static_cast<std::size_t>(e.owner)];
     }
-    if(combatJuiceEnabled) { bossHitFlashTicks=6; if(e.fullCharge && hitStopTicks==0) hitStopTicks=3; } /* charge-stack hit-time 1.5x (integer math, truncation); flat bonuses below stay unmultiplied */ if(e.fullCharge && soy[static_cast<std::size_t>(e.owner)]==Soy::OpenBroth) targetHealth=std::max(0,targetHealth-5); const auto& ob=build[static_cast<std::size_t>(e.owner)]; if(combat) { if(ob.spicyMiso) { const float odx=players[static_cast<std::size_t>(e.owner)].x-boss.x,odz=players[static_cast<std::size_t>(e.owner)].z-boss.z; if(odx*odx+odz*odz<=9.f) targetHealth=std::max(0,targetHealth-5); } if(e.fullCharge && ob.thunderingShoyu) targetHealth=std::max(0,targetHealth-5); if(e.fullCharge && ob.garlicMark) { if(garlicMarkTicks>0) targetHealth=std::max(0,targetHealth-3); garlicMarkTicks=180; garlicMarkCutsDamage=ob.midnightTonkotsu; } if(ob.chiliBurn) { burnTicks=180; burnTick=0; burnDamage=ob.smokedInferno?2:1; } }
+    if(combatJuiceEnabled) { bossHitFlashTicks=6; if(e.fullCharge && hitStopTicks==0) hitStopTicks=3; } /* charge-stack hit-time 1.5x (integer math, truncation); flat bonuses below stay unmultiplied */ if(e.fullCharge && soy[static_cast<std::size_t>(e.owner)]==Soy::OpenBroth) targetHealth=std::max(0,targetHealth-5); const auto& ob=build[static_cast<std::size_t>(e.owner)]; if(combat) { if(ob.spicyMiso) { const float odx=players[static_cast<std::size_t>(e.owner)].x-boss.x,odz=players[static_cast<std::size_t>(e.owner)].z-boss.z; if(odx*odx+odz*odz<=9.f) targetHealth=std::max(0,targetHealth-ob.synergyBonus(5)); } if(e.fullCharge && ob.thunderingShoyu) targetHealth=std::max(0,targetHealth-ob.synergyBonus(5)); if(e.fullCharge && ob.garlicMark) { if(garlicMarkTicks>0) targetHealth=std::max(0,targetHealth-3); garlicMarkTicks=180; garlicMarkCutsDamage=ob.midnightTonkotsu; garlicMarkCutPercent=ob.synergyBonus(10); } if(ob.chiliBurn) { burnTicks=180; burnTick=0; burnDamage=ob.smokedInferno?1+ob.synergyBonus(1):1; } }
     // Mastery XP: a hit on a valid target (the boss) is a meaningful use.
     // Charged hits train Pressure Extraction and Tare Reduction; any hit
     // trains Chintan Clarification; a bounced hit trains Noodle Fold; a hit
@@ -553,7 +613,7 @@ struct Arena {
      // More players bring greater attack pressure, not another HP increase.
      // Latch the party size for this fight; losing a teammate does not lower it.
      bossDmg=std::min(80,bossDmg*damageScalePercent(encounterPartySize)/100);
-     bossDmg=bossDmg*build[i].bossDamagePercent/100; if(garlicMarkTicks>0 && garlicMarkCutsDamage) bossDmg=bossDmg*90/100; if(p.charging && build[i].chargeShield) bossDmg=bossDmg*(100-build[i].chargeShieldPercent)/100; if(p.guarding) { bossDmg/=2; ++guardBlocks[static_cast<std::size_t>(i)]; } if(reviveCoverActive[static_cast<std::size_t>(i)]) bossDmg=std::max(1,bossDmg/2); p.health=std::max(0,p.health-bossDmg); p.events|=32; boss.hitMask|=1u<<i; if(p.charging && build[i].chargeShield) grantMastery(i,kTechBrothEmulsification); grantMastery(i,kTechChashuBraise);
+     bossDmg=bossDmg*build[i].bossDamagePercent/100; if(garlicMarkTicks>0 && garlicMarkCutsDamage) bossDmg=bossDmg*(100-garlicMarkCutPercent)/100; if(p.charging && build[i].chargeShield) bossDmg=bossDmg*(100-build[i].chargeShieldPercent)/100; bossDmg=applyGuard(bossDmg,i); if(reviveCoverActive[static_cast<std::size_t>(i)]) bossDmg=std::max(1,bossDmg/2); p.health=std::max(0,p.health-bossDmg); p.events|=32; boss.hitMask|=1u<<i; if(p.charging && build[i].chargeShield) grantMastery(i,kTechBrothEmulsification); grantMastery(i,kTechChashuBraise);
      if(boss.attack==BossAttack::Cluck) p.events|=64;
      if(boss.attack==BossAttack::Scream) p.events|=512;
      if(boss.attack==BossAttack::Teleport) p.events|=1024;
@@ -588,9 +648,9 @@ struct Arena {
     int damage=resistantDamage(soy[i],30,true,false,false);
     damage=damage*damageScalePercent(encounterPartySize)/100;
     damage=damage*build[i].bossDamagePercent/100;
-    if(garlicMarkTicks>0 && garlicMarkCutsDamage) damage=damage*90/100;
+    if(garlicMarkTicks>0 && garlicMarkCutsDamage) damage=damage*(100-garlicMarkCutPercent)/100;
     if(p.charging && build[i].chargeShield) damage=damage*(100-build[i].chargeShieldPercent)/100;
-    if(p.guarding) { damage/=2; ++guardBlocks[static_cast<std::size_t>(i)]; }
+    damage=applyGuard(damage,i);
     if(reviveCoverActive[static_cast<std::size_t>(i)]) damage=std::max(1,damage/2);
     p.health=std::max(0,p.health-damage); p.events|=32; cancelActions(i); f.active=false; break;
    }
@@ -637,9 +697,9 @@ struct Arena {
     int damage=resistantDamage(soy[i],12,true,false,false);
     damage=damage*damageScalePercent(encounterPartySize)/100;
     damage=damage*build[i].bossDamagePercent/100;
-    if(garlicMarkTicks>0 && garlicMarkCutsDamage)damage=damage*90/100;
+    if(garlicMarkTicks>0 && garlicMarkCutsDamage)damage=damage*(100-garlicMarkCutPercent)/100;
     if(p.charging && build[i].chargeShield)damage=damage*(100-build[i].chargeShieldPercent)/100;
-    if(p.guarding) { damage/=2; ++guardBlocks[static_cast<std::size_t>(i)]; }
+    damage=applyGuard(damage,i);
     p.health=std::max(0,p.health-damage);cancelActions(i);
    } else if(inPoison) { p.poisonDoses=std::min(soy[i]==Soy::Antivenom?1:2,p.poisonDoses+1); p.events|=4096; p.health=std::max(0,p.health-4); } else { p.health=std::max(0,p.health-(soy[i]==Soy::Hearth?4:8)); if(boss.phase==3) {p.poisonDoses=std::min(2,p.poisonDoses+1);p.events|=4096;} } p.events|=32; hazardCooldown[i]=30; if(p.health==0) { if(!(combat && boss.phase==3)) p.poisonDoses=0; cancelActions(i); } }
   }
@@ -647,7 +707,8 @@ struct Arena {
   for(std::uint32_t pm=presentMask;pm;pm&=(pm-1u)) {
    const int i=std::countr_zero(pm); auto& p=players[i]; // poison: 1 HP per dose every 30 ticks until cured; contagious at 2 doses. Phase 3 (F1): ungated from combat-only so regional poison (Census Red Tape, Truffle Aromatic Overload) actually ticks; the encounter caps regional doses at 1, so contagion stays combat-only in practice.
    if(!combat && p.connected && p.health>0 && p.poisonImmuneTicks>0) --p.poisonImmuneTicks; // regional immunity ticks down here (the combat path decrements it in the ash-hazard block above); without this a dodge-cure would grant permanent regional immunity.
-   if(!p.present || !p.connected || p.health<=0 || p.poisonDoses==0) continue; // D1: a disconnected player's poison neither ticks nor spreads, matching every other damage path; doses stay intact and resume on reconnect, so a dropped controller can never record an unfair defeat.
+   if(!p.present || !p.connected || p.health<=0 || p.poisonDoses==0) { if(p.poisonDoses==0) poisonAgeTicks[static_cast<std::size_t>(i)]=0; continue; } // D1: a disconnected player's poison neither ticks nor spreads, matching every other damage path; doses stay intact and resume on reconnect, so a dropped controller can never record an unfair defeat.
+   if(!combat && ++poisonAgeTicks[static_cast<std::size_t>(i)]>=kRegionalPoisonTicks) { p.poisonDoses=0; p.poisonTicks=0; poisonAgeTicks[static_cast<std::size_t>(i)]=0; continue; } // regional dose expires (balance pass 2026-12-09); combat poison never expires
    if(++p.poisonTicks>=30) { p.poisonTicks=0; if(soy[i]!=Soy::Garlic || ((ticks/30u)&1u)!=0) { p.health=std::max(0,p.health-p.poisonDoses); p.events|=32; } if(p.health==0) { if(!(combat && boss.phase==3)) p.poisonDoses=0; cancelActions(i); } }
    if(combat && p.poisonDoses>=2) for(std::uint32_t jm=connectedMask;jm;jm&=(jm-1u)) { const int j=std::countr_zero(jm); if(j!=i && players[j].connected && players[j].health>0 && players[j].poisonDoses==0) { float dx=players[j].x-p.x,dz=players[j].z-p.z; if(dx*dx+dz*dz<=.81f) { players[j].poisonDoses=1; players[j].events|=4096; } } } // contagion stays combat-only: regional doses cap at 1, so it cannot trigger in a regional fight, and spreading in non-combat arenas stalls the cure channel (save_progression fixture). Targets are connected-gated (D1, same as the grab contagion above): a disconnected player cannot be infected while dropped.
   }
@@ -666,14 +727,14 @@ struct Arena {
    }
    if(target<0) { helper.reviveTicks=0; helper.reviveTarget=-1; continue; }
    if(helper.reviveTarget!=target) { helper.reviveTarget=target; helper.reviveTicks=0; }
-   if(++helper.reviveTicks>=90) {
+   if(++helper.reviveTicks>=(shopBuffKind==3?75:90)) { // ReviveSpeed shop buff: 20% faster channel
     auto& revived=players[target];
     if(revived.health>0) { revived.poisonDoses=0; revived.poisonTicks=0; revived.events|=16384; ++cureCompletions[static_cast<std::size_t>(i)]; helper.reviveTicks=0; helper.reviveTarget=-1; helper.events|=256; continue; }
     revived.health=50; revived.connected=inputs[target].connected; revived.inventory=std::max(6,revived.inventory); cancelActions(target); revived.reviveProtectionTicks=60; revived.events|=128; ++reviveCompletions[static_cast<std::size_t>(i)];
     helper.reviveTicks=0; helper.reviveTarget=-1; helper.events|=256;
    }
   }
-
+  resolveShopProps(); // knockback/pulls this tick block on furniture entry too
  }
 };
 // Thrown-egg presentation (tutorial rework, Boss 2026-11-24): the one

@@ -113,7 +113,7 @@ struct MissRamenInterior {
  static std::string missResultText(MealResult r,int item,const Diner& d) {
   const auto& f=kMissMenu[static_cast<std::size_t>(item)];
   switch(r) {
-   case MealResult::Ordered: return std::string("Ordered ")+f.name+".";
+   case MealResult::Ordered: return std::string("Ordered ")+f.name+" for "+std::to_string(f.cost)+" ticket"+(f.cost==1?"":"s")+" ("+std::to_string(d.tickets)+" left).";
    case MealResult::NoTickets: return std::string("Not enough noodle tickets for ")+f.name+". Win fights to earn tickets.";
    case MealResult::TrayFull: return "Your tray is full (6 bowls). Eat something first.";
    case MealResult::Ate: return std::string("Ate ")+f.name+". Fullness "+std::to_string(d.fullness)+".";
@@ -126,7 +126,7 @@ struct MissRamenInterior {
   if(action==missLeaveAction()) return "Step back outside";
   const int item=action%kMissMenuCount;
   const auto& f=kMissMenu[static_cast<std::size_t>(item)];
-  if(action<kMissMenuCount) return std::string("Order ")+f.name+" - "+std::to_string(f.cost)+" ticket"+(f.cost==1?"":"s")+", +"+std::to_string(f.fullness)+" fullness ("+f.blurb+")";
+  if(action<kMissMenuCount) { std::string label=std::string("Order ")+f.name+" - "+std::to_string(f.cost)+" ticket"+(f.cost==1?"":"s")+", +"+std::to_string(f.fullness)+" fullness ("+f.blurb+")"; if(d.trayCount()+d.missTrayCount()>=kTrayCapacity) label+=" (tray full)"; else if(d.tickets<f.cost) label+=" (need "+std::to_string(f.cost-d.tickets)+" more)"; return label; }
   return std::string("Eat ")+f.name+" (have "+std::to_string(d.missTray[static_cast<std::size_t>(item)])+")";
  }
  enum class MissOrderResult { None, Leave };
@@ -162,9 +162,16 @@ struct MissRamenInterior {
   return result;
  }
  // The ordering menu text. The cursor label uses the ordering player's tray.
- std::string orderText(const Restaurant& meal,unsigned presence) const {
+ // Interiors depth 3: June notices the room's state. Completion outranks
+ // weather and hour; rain and the late hour outrank the halfway mark.
+ std::string orderText(const Restaurant& meal,unsigned presence,int hour=12,bool raining=false,int seals=0,bool complete=false) const {
   if(!ordering) return "";
-  std::string text="MISS RAMEN - 302 Southbridge Street, diner #812 | prices in noodle tickets\nJUNE (the cook): \"Sit down. The board is the menu. Three bowls.\"\nMENU:";
+  const char* june=complete?"Sit down. The city is settled and the car still serves. Three bowls."
+   :raining?"Sit down, shake off the rain. The board is the menu. Three bowls."
+   :(hour>=22||hour<6)?"Sit down. Late as it is, the board is the menu. Three bowls."
+   :seals>=7?"Sit down. Seven seals, halfway there. The board is the menu. Three bowls."
+   :"Sit down. The board is the menu. Three bowls.";
+  std::string text="MISS RAMEN - 302 Southbridge Street, diner #812 | prices in noodle tickets\nJUNE (the cook): \""+std::string(june)+"\"\nMENU:";
   for(const auto& f:kMissMenu) text+=std::string(" ")+f.name+" "+std::to_string(f.cost)+"t +"+std::to_string(f.fullness)+" |";
   for(unsigned i=0;i<12;i++) {
    if((presence&(1u<<i))==0) continue; const auto& d=meal.diners[i];
@@ -177,6 +184,10 @@ struct MissRamenInterior {
   const int labelPlayer=orderPlayer>=0 && orderPlayer<12?orderPlayer:0;
   text+="\n  > "+missActionLabel(meal.diners[static_cast<std::size_t>(labelPlayer)],orderCursor);
   if(!lastOrderResult.empty()) text+="\n  "+lastOrderResult;
+  // Interiors depth 2: the menu states its own controls. Dodge leaves
+  // (stepOrder), the Leave cursor is not the only exit, and neither was
+  // named anywhere in the menu text.
+  text+="\nStick up/down: choose. Confirm: order or eat. Dodge: step back outside.";
   return text;
  }
  // The current dialogue text. The initiating player is PLAYER N; a second

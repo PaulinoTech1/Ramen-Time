@@ -18,7 +18,7 @@ public final class MappingProfile {
  private static final String PREFIX="MP1";
  public final int[] defaults;
  private final int[] bindings=new int[ACTIONS.length];
- public float deadZone=.2f;
+ public float deadZone=0f; // 0 = defer to the global slider; calibration raises it per device (a .2 default floored the slider: lowering it below 20% did nothing on any pad)
  public final float[] neutral=new float[4]; // stick X/Y, aim X/Y, in RAW axis units (wizard-measured rest)
  public final boolean[] invert=new boolean[4]; // stick X/Y, aim X/Y; a profile flag via API, never auto-detected
  public float triggerDeadZone=0f; // trigger rest floor; 0 preserves the pre-Stage-C trigger math exactly
@@ -32,6 +32,14 @@ public final class MappingProfile {
  public int binding(String action) { int i=indexOf(action); if(i<0) throw new IllegalArgumentException("unknown action: "+action); return bindings[i]; }
  public int bindingAt(int index) { return bindings[index]; }
  public String actionFor(int keyCode) { if(keyCode==0) return null; for(int i=0;i<ACTIONS.length;i++) if(bindings[i]==keyCode) return ACTIONS[i]; return null; } // 0 = unbound, never a button
+ /** Bindable capture keys: gamepad buttons only (BUTTON_A..SELECT,
+  * BUTTON_1..16). D-pad keys drive menu navigation and MODE is the
+  * system button; capturing either as an action binding strands the
+  * menus, and keyboard keys are not pad buttons. Keycode values mirror
+  * KeyEvent, Android-free like PromptLabels. */
+ public static boolean isBindableKey(int keyCode) {
+  return (keyCode>=96 && keyCode<=109 && keyCode!=98 && keyCode!=101) || (keyCode>=188 && keyCode<=203);
+ }
  public boolean hasOverlap() { for(int i=0;i<bindings.length;i++) for(int j=i+1;j<bindings.length;j++) if(bindings[i]==bindings[j]) return true; return false; }
  /** Bind an action. Rejects a keycode already bound to a DIFFERENT action
   * (keeps the old binding); binding the same key to the same action is a
@@ -59,7 +67,7 @@ public final class MappingProfile {
    boolean defaultTaken=false; for(int j=0;j<bindings.length;j++) if(j!=i && bindings[j]==defaults[i]) defaultTaken=true;
    bindings[i]=defaultTaken?0:defaults[i]; if(bindings[i]!=0) seen.add(bindings[i]); changed=true;
   }
-  if(!Float.isFinite(deadZone) || deadZone<0 || deadZone>.9f) { deadZone=.2f; changed=true; }
+  if(!Float.isFinite(deadZone) || deadZone<0 || deadZone>.9f) { deadZone=0; changed=true; }
   for(int i=0;i<neutral.length;i++) if(!Float.isFinite(neutral[i]) || neutral[i]<-1 || neutral[i]>1) { neutral[i]=0; changed=true; }
   if(!Float.isFinite(triggerDeadZone) || triggerDeadZone<0 || triggerDeadZone>.5f) { triggerDeadZone=0; changed=true; }
   if(changed) repaired=true;

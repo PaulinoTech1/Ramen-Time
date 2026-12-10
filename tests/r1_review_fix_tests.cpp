@@ -248,7 +248,9 @@ static void c4OverrideTests() {
   b.winter.progress.stage=3;
   b.world.visits[static_cast<std::size_t>(AreaId::Market)]=10;
   const QuestDerivationInputs in=b.inputs();
-  for(int n=0;n<kNpcCount;n++) require(questDialogueOverrideForNpc(static_cast<NpcId>(n),in)==nullptr,"C4: the override lookup finds nothing with zero entries");
+  // Quest depth 3: branch-stage reactions fire only while active at
+  // the branch; undiscovered (state 0) and completed (state 2) never.
+  for(int n=0;n<kNpcCount;n++) if(state!=1) require(questDialogueOverrideForNpc(static_cast<NpcId>(n),in)==nullptr,"C4: no override when undiscovered or completed");
  }
  // The rotating path itself is intact: lines cycle in order and the
  // Talked event is set.
