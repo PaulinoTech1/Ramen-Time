@@ -104,7 +104,7 @@ struct HistoricalMap {
 // their one-line fact, undiscovered sites counted but never named or
 // located. An unvisited district shows nothing at all.
 inline std::string historicalMapText(const HistoricalMap& map,const DistrictWorld& world) {
- std::string out=std::string("HISTORICAL MAP — ") + std::to_string(map.discoveredCount()) + " / " + std::to_string(kHistoricalMapSiteCount) + " discovered\n";
+ std::string out=std::string("HISTORICAL MAP, ") + std::to_string(map.discoveredCount()) + " / " + std::to_string(kHistoricalMapSiteCount) + " discovered\n";
  static constexpr AreaId order[9]={AreaId::NorwichStreet,AreaId::WorcesterCommon,AreaId::PortlandStreet,AreaId::Market,AreaId::Canal,AreaId::KelleySquare,AreaId::SouthbridgeStreet,AreaId::TechnocopiaLobby,AreaId::TechnocopiaResearch};
  for(const auto id:order) {
   const bool visited=(world.visited&(1u<<static_cast<unsigned>(id)))!=0;
@@ -115,7 +115,7 @@ inline std::string historicalMapText(const HistoricalMap& map,const DistrictWorl
   for(int i=0;i<kHistoricalMapSiteCount;i++) {
    const auto& s=kHistoricalMapSites[static_cast<std::size_t>(i)];
    if(s.area!=id || !map.discovered(i)) continue;
-   out+=std::string("    ") + s.label + " — " + s.oneLiner + "\n";
+   out+=std::string("    ") + s.label + ", " + s.oneLiner + "\n";
   }
   const int left=map.undiscoveredInArea(id);
   if(left==1) out+="    1 undiscovered site here.\n";

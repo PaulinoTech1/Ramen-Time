@@ -377,7 +377,7 @@ public final class ControllerActivity extends Activity {
   boolean hasSave=hasSavedCampaign();
   if(continueButton!=null) continueButton.setVisibility(hasSave?View.VISIBLE:View.GONE);
   if(newGameButton!=null) {
-   newGameButton.setText(hasSave?"New game":"Start new game");
+   newGameButton.setText(MenuControls.focusedLabel(hasSave?"New game":"Start new game",newGameButton.hasFocus())); // menus depth 3: a label rewrite must not strip the focus marker while focused
    int base=hasSave?0xff33485f:0xff2e6b50;
    newGameButton.setTag(base);
    newGameButton.setBackgroundTintList(android.content.res.ColorStateList.valueOf(newGameButton.hasFocus()?0xffb5892e:base));
@@ -410,7 +410,7 @@ public final class ControllerActivity extends Activity {
    if(rows[p]==null) continue;
    int id=controllers.assignments.devices[p]; InputDevice d=id>=0?InputDevice.getDevice(id):null;
    StringBuilder s=new StringBuilder("PLAYER "+(p+1)+"\n");
-   if(d==null) s.append(controllers.assignments.identities[p]==null?"Waiting...":"DISCONNECTED — identity reserved; controls disabled");
+   if(d==null) s.append(controllers.assignments.identities[p]==null?"Waiting...":"DISCONNECTED, identity reserved; controls disabled");
    else {
     boolean usbCandidate=false; for(UsbDevice u:usb.getDeviceList().values()) if(u.getVendorId()==d.getVendorId() && u.getProductId()==d.getProductId()) usbCandidate=true;
     s.append("Controller: ").append(d.getName()).append("\nConnection: ").append(usbCandidate?"USB candidate (VID/PID matched; verify cable)":"UNVERIFIED").append("\nDevice ID: ").append(id).append(" Descriptor: ").append(d.getDescriptor()).append("\nVID/PID: ").append(d.getVendorId()).append("/").append(d.getProductId()).append(" Sources: 0x").append(Integer.toHexString(d.getSources()));
@@ -476,7 +476,7 @@ public final class ControllerActivity extends Activity {
   textIn(charSelect,"Roster ("+select.roster().size()+" profiles)");
   for(CharacterSelect.Entry entry:select.roster()) {
    int at=select.slotOf(entry.id);
-   textIn(charSelect,entry.name+" (Lv "+entry.level+")"+(at>=0?" — P"+(at+1):""));
+   textIn(charSelect,entry.name+" (Lv "+entry.level+")"+(at>=0?", P"+(at+1):""));
    buttonIn(charSelect,"Rename "+entry.name,()->showRenameDialog(entry));
    buttonIn(charSelect,"Delete "+entry.name,()->showDeleteDialog(entry));
   }
@@ -499,7 +499,7 @@ public final class ControllerActivity extends Activity {
   List<CharacterSelect.Template> templates=select.templates();
   if(templates.isEmpty()) { charStatus.setText("No character templates are available."); return; }
   String[] names=new String[templates.size()];
-  for(int i=0;i<names.length;i++) names[i]=templates.get(i).name+" — "+templates.get(i).blurb;
+  for(int i=0;i<names.length;i++) names[i]=templates.get(i).name+", "+templates.get(i).blurb;
   LinearLayout form=new LinearLayout(this); form.setOrientation(LinearLayout.VERTICAL);
   final EditText nameInput=new EditText(this); nameInput.setHint("Character name"); form.addView(nameInput);
   final Spinner templateInput=new Spinner(this);
@@ -612,7 +612,7 @@ public final class ControllerActivity extends Activity {
   final boolean[] checked=new boolean[proposal.slots.size()];
   for(int i=0;i<names.length;i++) {
    MigrationDriver.SlotProposal slot=proposal.slots.get(i);
-   names[i]=slot.name+" — Lv "+slot.level+", "+slot.bossWins+" boss wins";
+   names[i]=slot.name+", Lv "+slot.level+", "+slot.bossWins+" boss wins";
    checked[i]=true;
   }
   new AlertDialog.Builder(this).setTitle("Migrate legacy save")
@@ -674,13 +674,18 @@ public final class ControllerActivity extends Activity {
   // Lobby focus navigation (Batch B/A9): Confirm activates the focused
   // control, Dodge closes the settings panel. Reclaim and remap capture
   // take precedence; unassigned devices fall through to join handling.
+  // Menus depth 3: Back closes an open drawer for any pad, joined
+  // or not; focus navigation needs no joined slot, so escaping a
+  // drawer must not either. The unjoined press is consumed here
+  // without controllers.key, so closing a drawer never joins.
+  if(controllers!=null && controllers.reclaim<0 && controllers.binding==null && Controllers.gamepad(InputDevice.getDevice(e.getDeviceId())) && e.getAction()==KeyEvent.ACTION_DOWN && e.getRepeatCount()==0 && controllers.isBackKey(e.getDeviceId(),e.getKeyCode())) {
+   boolean joined=controllers.assignments.slot(e.getDeviceId())>=0;
+   if(diagnostics!=null && diagnostics.getVisibility()==View.VISIBLE) { if(joined) controllers.key(e); diagnostics.setVisibility(View.GONE); if(settingsButton!=null) settingsButton.requestFocus(); return true; }
+   if(partyDrawer!=null && partyDrawer.getVisibility()==View.VISIBLE) { if(joined) controllers.key(e); partyDrawer.setVisibility(View.GONE); if(partyButton!=null) partyButton.requestFocus(); return true; }
+   if(extrasDrawer!=null && extrasDrawer.getVisibility()==View.VISIBLE) { if(joined) controllers.key(e); extrasDrawer.setVisibility(View.GONE); if(extrasButton!=null) extrasButton.requestFocus(); return true; }
+  }
   if(controllers!=null && controllers.reclaim<0 && controllers.binding==null && Controllers.gamepad(InputDevice.getDevice(e.getDeviceId())) && e.getAction()==KeyEvent.ACTION_DOWN && e.getRepeatCount()==0 && controllers.assignments.slot(e.getDeviceId())>=0) {
    if(e.getKeyCode()==controllers.keyCodeFor(e.getDeviceId(),"Confirm")) { View focus=getCurrentFocus(); if(focus!=null && focus.isFocusable()) { controllers.key(e); focus.performClick(); return true; } }
-   else if(controllers.isBackKey(e.getDeviceId(),e.getKeyCode())) {
-    if(diagnostics!=null && diagnostics.getVisibility()==View.VISIBLE) { controllers.key(e); diagnostics.setVisibility(View.GONE); if(settingsButton!=null) settingsButton.requestFocus(); return true; }
-    if(partyDrawer!=null && partyDrawer.getVisibility()==View.VISIBLE) { controllers.key(e); partyDrawer.setVisibility(View.GONE); if(partyButton!=null) partyButton.requestFocus(); return true; }
-    if(extrasDrawer!=null && extrasDrawer.getVisibility()==View.VISIBLE) { controllers.key(e); extrasDrawer.setVisibility(View.GONE); if(extrasButton!=null) extrasButton.requestFocus(); return true; }
-   }
   }
   // N-4 (G-065): an unassigned pad's Confirm on a focused reclaim button arms the reclaim WITHOUT joining, like the pause-panel pre-check in GameActivity: controllers.key(e) below would join it to a fresh slot first, and a device holding a slot can never answer the reclaim it just armed. The click arms via armReclaim (which refuses a held or never-reserved slot, so a stale click after a completed reclaim is a no-op); the press is consumed here so key() never sees it. Other buttons keep the join-then-click path: an unjoined pad joins with X on Continue.
   if(controllers!=null && controllers.reclaim<0 && controllers.binding==null && Controllers.gamepad(InputDevice.getDevice(e.getDeviceId())) && e.getAction()==KeyEvent.ACTION_DOWN && e.getRepeatCount()==0 && e.getKeyCode()==controllers.keyCodeFor(e.getDeviceId(),"Confirm") && controllers.assignments.slot(e.getDeviceId())<0 && isReclaimButton(getCurrentFocus())) { getCurrentFocus().performClick(); return true; }

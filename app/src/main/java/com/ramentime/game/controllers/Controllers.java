@@ -134,7 +134,7 @@ public final class Controllers implements InputManager.InputDeviceListener {
   }
   Set<Integer> ids=new HashSet<>();
   for(int id:InputDevice.getDeviceIds()) { InputDevice d=InputDevice.getDevice(id); if(gamepad(d)) { ids.add(id); connected.put(id,d); } }
-  for(int id:new ArrayList<>(connected.keySet())) if(!ids.contains(id)) { int p=assignments.slot(id); if(p>=0) { feedback.stop(p); latest[p]="DISCONNECTED — controls disabled"; notice="P"+(p+1)+" disconnected; slot reserved. Reconnect the same controller and press Confirm, or reclaim from Controller Options."; } assignments.disconnect(id); axes.remove(id); connected.remove(id); }
+  for(int id:new ArrayList<>(connected.keySet())) if(!ids.contains(id)) { int p=assignments.slot(id); if(p>=0) { feedback.stop(p); latest[p]="DISCONNECTED, controls disabled"; notice="P"+(p+1)+" disconnected; slot reserved. Reconnect the same controller and press Confirm, or reclaim from Controller Options."; } assignments.disconnect(id); axes.remove(id); connected.remove(id); }
   Map<String,Integer> counts=new HashMap<>();
   for(InputDevice d:connected.values()) counts.merge(identity(d),1,Integer::sum);
   // D7: ambiguity is a live-enumeration property, recomputed on every
