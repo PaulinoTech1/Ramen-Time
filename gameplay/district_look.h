@@ -27,7 +27,12 @@ inline DistrictLook districtLook(AreaId area) {
    add({kMarketCounterValance.x,kMarketCounterValance.y,kMarketCounterValance.z, kMarketCounterValance.hx,kMarketCounterValance.hy,kMarketCounterValance.hz, 0.9f,0.7f,0.2f});
    break;
   case AreaId::Canal:
-   look.groundR=0.24f; look.groundG=0.30f; look.groundB=0.36f; look.facadeR=0.48f;
+   look.groundR=0.24f; look.groundG=0.30f; look.groundB=0.36f;
+   // District visual depth 2: the Canal facade was the default brick
+   // with only red raised, within 0.12 of both neighbours (Market,
+   // Kelley) and red-green-indistinguishable from either. Weathered
+   // stone-brick now: blue carries the separation.
+   look.facadeR=0.42f; look.facadeG=0.28f; look.facadeB=0.30f;
    // D7 resolved: the two blue canal-trace marks are gone. The re-haul
    // Canal scene carries the buried canal trace as a blue stone inlay
    // with granite edges at z=-2; the old marks overlapped it, the slab
@@ -72,7 +77,10 @@ inline DistrictLook districtLook(AreaId area) {
    add({0.f,1.05f,-2.f, 0.12f,1.05f,1.3f, 0.14f,0.15f,0.20f});
    break;
   case AreaId::NorwichStreet:
-   look={0.20f,0.24f,0.36f, 0.30f,0.32f,0.38f, {}, 0};
+   // District visual depth 2: ground darkened toward night blue so
+   // the Canal seam (its south neighbour) separates by value; the
+   // lamp marks carry the warm read.
+   look={0.16f,0.20f,0.34f, 0.30f,0.32f,0.38f, {}, 0};
    add({-2.2f,1.15f,-1.8f, 0.06f,1.15f,0.06f, 0.28f,0.30f,0.32f});
    add({-2.2f,2.15f,-1.8f, 0.22f,0.06f,0.22f, 0.92f,0.74f,0.32f});
    add({2.4f,1.15f,1.4f, 0.06f,1.15f,0.06f, 0.28f,0.30f,0.32f});
@@ -102,8 +110,11 @@ inline DistrictLook districtLook(AreaId area) {
    // Ground and facade sit apart from Southbridge Street and Kelley
    // Square by value and hue (district visual audit 2026-12-09: the
    // old ground differed from Southbridge by 0.03 total, the old
-   // facade from Kelley by 0.05; both now clear 0.10).
-   look={0.38f,0.25f,0.20f, 0.64f,0.27f,0.15f, {}, 0};
+   // facade from Kelley by 0.05; both now clear 0.10). Depth 2: the
+   // ground still sat 0.07 from Kelley Square, its north neighbour,
+   // so the vista seam vanished; darker paver ground and a brighter
+   // facade separate the seam by value, not red-green hue.
+   look={0.30f,0.20f,0.16f, 0.70f,0.30f,0.16f, {}, 0};
    add({0.f,0.65f,-2.5f, 1.8f,0.65f,0.55f, 0.72f,0.22f,0.16f}); // Tasting Hall counter
    add({0.f,1.45f,-2.5f, 2.0f,0.08f,0.75f, 0.92f,0.72f,0.22f}); // Golden awning
    add({-3.6f,0.42f,2.6f, 0.75f,0.42f,0.55f, 0.54f,0.36f,0.22f}); // Sidewalk patio table west

@@ -69,6 +69,14 @@ final class AudioRoutePolicy {
  static boolean shouldRetryMusicAfterRoute(boolean failed,boolean hasSelection,boolean active,boolean muted,int[] oldRoute,int[] newRoute) {
   return failed && hasSelection && active && !muted && !sameRoute(oldRoute,newRoute);
  }
+ /** Unmuting or reactivating is also new evidence (audio-depth-4):
+  * a failed player previously stayed silent through an unmute or a
+  * return to the foreground until the track or route changed, so
+  * the player's own "turn it back on" action did nothing. Retry
+  * once per such resume while a selection exists. */
+ static boolean shouldRetryMusicOnResume(boolean failed,boolean hasSelection,boolean active,boolean muted) {
+  return failed && hasSelection && active && !muted;
+ }
  /** Loop position to resume after a route rebuild: the same offset inside the loop, or 0
   * when the duration is unknown. */
  static int resumePositionMs(int positionMs,int durationMs) {
