@@ -98,8 +98,11 @@ public final class TriggerReport {
   CRC32 crc=new CRC32(); crc.update(0xA2); crc.update(report,0,74); return crc.getValue();
  }
 
- /** Writes one 11-byte trigger effect block for a feel. */
+ /** Writes one 11-byte trigger effect block for a feel. A
+  * corrupt feel (haptics depth 5) encodes as effect off,
+  * never as maximum resistance. */
  private static void effect(byte[] report,int offset,int feel) {
+  if(!TriggerFeelPolicy.validFeel(feel)) { continuous(report,offset,0,0); return; }
   if(TriggerFeelPolicy.isRamp(feel)) positionRamp(report,offset,feel&0x1FF); // corrupt high bits never widen the ramp
   else continuous(report,offset,0,feel);
  }
