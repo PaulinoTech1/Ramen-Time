@@ -369,8 +369,14 @@ inline std::string bossShopOrderArmLine(BossId id,bool discovered) {
  if(!discovered) return std::string("Inside, the counter is quiet and the menu lists one bowl.")+optional+" Press Confirm again to confirm the order, or walk away.";
  return std::string(s.chefName)+" at "+s.shopName+": \"One "+s.signatureBowl+"?\" "+s.menuLine+optional+" Press Confirm again to confirm the order, or walk away.";
 }
-inline std::string bossShopOrderAcceptedLine(BossId id) {
+// The accepted order, spoken when the second Confirm lands. The
+// Shell Shock weight is named only once the world has named the
+// event (post-loss); an opening-win party ordering its first seal
+// bowl hears the shop go quiet without a claim nobody has made yet.
+inline std::string bossShopOrderAcceptedLine(BossId id,bool postLoss) {
  const auto& s=bossShopSpec(id);
- return std::string(s.chefName)+" sets down the "+s.signatureBowl+". The shop goes quiet. Shell Shock, all over again.";
+ std::string out=std::string(s.chefName)+" sets down the "+s.signatureBowl+". The shop goes quiet.";
+ if(postLoss) out+=" Shell Shock, all over again.";
+ return out;
 }
 } // namespace ramen
