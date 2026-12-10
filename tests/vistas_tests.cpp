@@ -100,8 +100,8 @@ int main() {
  // stay narrow enough not to block a walking lane.
  {
   const auto* elm=vistaById(VistaId::ElmPark);
-  require(elm->distant && near(elm->backdropX,-2.f) && near(elm->backdropZ,11.08f),"Elm Park backdrop sits beyond the Common facade line");
-  require(near(elm->examineX,-2.f) && near(elm->examineZ,2.f),"Elm Park examine stays at (-2,2)");
+  require(elm->distant && near(elm->backdropX,-2.f) && near(elm->backdropZ,-11.08f),"Elm Park backdrop sits north of the Common, toward the Elm Park district (district visual depth 3)");
+  require(near(elm->examineX,-2.f) && near(elm->examineZ,-2.f),"Elm Park examine stays at (-2,-2)");
   const auto* gh=vistaById(VistaId::GreenHillPark);
   require(gh->distant && near(gh->backdropX,2.f) && near(gh->backdropZ,-11.08f),"Green Hill Park backdrop sits beyond the Market facade line");
   require(near(gh->examineX,2.f) && near(gh->examineZ,0.f),"Green Hill Park guide stand stays at (2,0)");

@@ -97,7 +97,13 @@ inline void appendPlayerHealthBar(Model& m,float x,float z,float barY,int health
  ModelPart fill{transformMesh(boxMesh(residentBars?.38f:.38f*playerHealthFraction(health,maxHealth),.03f,.05f),x,barY+.02f,z+.02f,0),health<35?1.f:.3f,health<35?.3f:.9f,.3f};
  if(residentBars) fill.poseTag=17;
  m.parts.push_back(fill);
- m.parts.push_back(ModelPart{transformMesh(boxMesh(.012f,.055f,.05f),x+.133f,barY+.015f,z+.03f,0),1.f,1.f,1.f});
+ // Fight readability depth 3: the threshold tick stands at the 35 HP
+ // fill edge under the depth-2 fraction, x + .38 * 35/maxHealth. It
+ // stayed at the old health/100 edge (x + .133), so a 140-max player
+ // crossed the tick at 49 HP while the diamond waits for 35: position
+ // lied. Baseline max 100 keeps x + .133 exactly.
+ const float tickX=.38f*playerHealthFraction(static_cast<int>(kPlayerHealthLowThreshold),maxHealth);
+ m.parts.push_back(ModelPart{transformMesh(boxMesh(.012f,.055f,.05f),x+tickX,barY+.015f,z+.03f,0),1.f,1.f,1.f});
  if(static_cast<float>(health)<kPlayerHealthLowThreshold)
   m.parts.push_back(ModelPart{transformMesh(sphereMesh(.07f,2,4),x+.34f,barY+.07f,z+.03f,0),1.f,1.f,1.f});
 }

@@ -607,7 +607,7 @@ struct Session {
   // seals, Susano a recorded defeat), a corrupt id starts nothing,
   // and a live fight is never replaced mid-resolution. Refusal
   // mutates nothing.
-  if(bossDef(id)==nullptr || regional.has_value()) return false;
+  if(bossDef(id)==nullptr || (presence&4095u)==0u || regional.has_value()) return false;
   if(!bossProgress.bosses[static_cast<std::size_t>(id)].defeated) return false;
   if(id==BossId::GoldenChicken && !goldenRematchAvailable(bossProgress)) return false;
   if(id==BossId::SusanoChicken && !bossProgress.susanoDefeated) return false;
@@ -883,7 +883,7 @@ struct Session {
   if(arena.boss.pressureCallout) {
    arena.boss.pressureCallout=false;
    const char* line=chickenPressureCallout(arena.boss.attack);
-   if(*line) { ambientText=line; ambientTextTicks=150; }
+   if(*line) { const auto merged=mergePressureCallout(ambientText,ambientTextTicks,line); ambientText=merged.first; ambientTextTicks=merged.second; } // depth 3: never cut a longer banner short
   }
  }
  // Day 3 G3: the objective state machine. Before the opening victory
@@ -1256,6 +1256,21 @@ struct Session {
  // from this while the phase is Recovery, so they cannot drift from
  // the guide head.
  bool recoveryObjectiveActive() const { return objectiveState().phase==ObjectivePhase::Recovery; }
+ // Midgame depth 4: the journal's synthesized campaign entry covers
+ // the seal campaign too, not only Recovery. Through seals 4-10 the
+ // journal showed counts alone (and "No quests discovered yet" with
+ // no quest found) while the guide named the next seal, and the
+ // journal cursor had no campaign line. The entry body is
+ // explorationGoal, so it stands down while a picked quest drives
+ // that line (the pick has its own journal entry) and in suite mode
+ // (the suite names its own step). Recovery keeps its entry exactly
+ // as before: the pick is dormant there.
+ bool campaignJournalActive() const {
+  if(suite.active) return false;
+  const auto phase=objectiveState().phase;
+  if(phase==ObjectivePhase::Recovery) return true;
+  return phase==ObjectivePhase::NextSeal && validatedActiveQuest()<0;
+ }
  std::string recoveryObjectiveShort() const {
   if(!recoveryObjectiveActive()) return "";
   return missInterior.sequenceComplete?"Prepare at the Market counter for the rematch":"Finish the Miss Ramen tour";
@@ -2070,8 +2085,8 @@ struct Session {
     // so the interaction is discoverable without the spoiler.
     line=bossShopPromptLine(spot,bossProgress.bosses[static_cast<std::size_t>(spot)].discovered);
    }
-   if(!out.empty()) out+="\n";
-   out+=playerLabel(i)+": "+line;
+   if(out.empty()) out.reserve(80*std::popcount(presence&4095u)); else out+='\n'; // perf depth 4: lazy reserve, empty stays allocation-free
+   appendPlayerLabel(out,i); out+=": "; out+=line;
   }
   return out;
  }
@@ -2158,6 +2173,7 @@ struct Session {
  // (guards only, no position). When false the retry is impossible
  // and the offer clears instead of lingering.
  bool wipeRetryChallengeable(BossId id) const {
+  if(bossDef(id)==nullptr) return false; // midgame depth 4: a corrupt id is never challengeable (it indexed the boss table)
   if(id==BossId::GoldenChicken) return goldenRematchAvailable(bossProgress);
   if(id==BossId::SusanoChicken) return susanoGateOpen(bossProgress,domain) && !bossProgress.susanoDefeated;
   return !bossProgress.bosses[static_cast<std::size_t>(id)].defeated;
@@ -2171,7 +2187,8 @@ struct Session {
  std::string regionalWipeRetryLine(unsigned presence=1u) const {
   if(!regionalWipeRetry.has_value()) return {};
   const auto* def=bossDef(*regionalWipeRetry);
-  const std::string name=def!=nullptr && def->displayName!=nullptr?def->displayName:"";
+  if(def==nullptr || def->displayName==nullptr) return {}; // corrupt id: no offer reads (midgame depth 4)
+  const std::string name=def->displayName;
   // Pigs depth 2: a pig wipe offer is an offer, not an obligation.
   const char* pigClause=bossIsOptionalPig(*regionalWipeRetry)?kOptionalPigClause:"";
   if(regionalWipeRetryArmed) return std::string("Press Confirm again to retry the fight against ")+name+". No progress was lost."+pigClause;
@@ -2223,8 +2240,8 @@ struct Session {
    } else {
     line="The host offers the seventh bowl.";
    }
-   if(!out.empty()) out+="\n";
-   out+=playerLabel(i)+": "+line;
+   if(out.empty()) out.reserve(80*std::popcount(presence&4095u)); else out+='\n'; // perf depth 4: lazy reserve, empty stays allocation-free
+   appendPlayerLabel(out,i); out+=": "; out+=line;
   }
   return out;
  }
@@ -2259,8 +2276,8 @@ struct Session {
    else if(world.area==AreaId::SouthbridgeStreet && bettysExterior.nearBettys(world.walkers,i) && !world.nearGate(i))
     line=bettysExterior.sequenceComplete&&bettysInterior.sequenceComplete?"Press Confirm for a return visit to Hurricane Betty's.":bettysExterior.sequenceComplete?"Press Confirm to step inside Hurricane Betty's.":"Press Confirm to examine Hurricane Betty's.";
    else continue;
-   if(!out.empty()) out+="\n";
-   out+=playerLabel(i)+": "+line;
+   if(out.empty()) out.reserve(80*std::popcount(presence&4095u)); else out+='\n'; // perf depth 4: lazy reserve, empty stays allocation-free
+   appendPlayerLabel(out,i); out+=": "; out+=line;
   }
   return out;
  }
@@ -2342,8 +2359,8 @@ struct Session {
    if(talkPromptSuppressedBySelection(i)) continue;
    const int id=chatBranchId(i);
    if(id<0 || interactClaimedAboveChats(i)) continue;
-   if(!out.empty()) out+="\n";
-   out+=playerLabel(i)+": Press Confirm to chat with "+std::string(kChatNames[static_cast<std::size_t>(id)])+".";
+   if(out.empty()) out.reserve(80*std::popcount(presence&4095u)); else out+='\n'; // perf depth 4: lazy reserve, empty stays allocation-free
+   appendPlayerLabel(out,i); out+=": Press Confirm to chat with "; out+=kChatNames[static_cast<std::size_t>(id)]; out+='.';
   }
   // Batch F (R5): the story signal rides the prompt block when a
   // prompt line was emitted, so the indicator appears exactly when
@@ -2416,7 +2433,7 @@ struct Session {
      if(!away.empty()) {
       if(out.empty()) out.reserve(64*std::popcount(presence&4095u));
       else out+='\n';
-      out+=playerLabel(i);
+      appendPlayerLabel(out,i);
       out+=": ";
       out+=away;
      }
@@ -2426,7 +2443,7 @@ struct Session {
    if(name==nullptr) continue;
    if(out.empty()) out.reserve(64*std::popcount(presence&4095u));
    else out+='\n';
-   out+=playerLabel(i);
+   appendPlayerLabel(out,i);
    out+=": Press Confirm to talk to ";
    out+=name;
    if(title!=nullptr && *title) { out+=" ("; out+=title; out+=')'; }
@@ -2491,8 +2508,8 @@ struct Session {
    if(talkPromptSuppressedBySelection(i)) continue;
    const int speaker=walkupBranchIndex(i);
    if(speaker<0 || interactClaimedAboveWalkups(i)) continue;
-   if(!out.empty()) out+="\n";
-   out+=playerLabel(i)+": Press Confirm to talk to "+std::string(walkupName(speaker))+".";
+   if(out.empty()) out.reserve(80*std::popcount(presence&4095u)); else out+='\n'; // perf depth 4: lazy reserve, empty stays allocation-free
+   appendPlayerLabel(out,i); out+=": Press Confirm to talk to "; out+=walkupName(speaker); out+='.';
   }
   // Batch F (R5): the story signal rides the prompt block when a
   // prompt line was emitted, so the indicator appears exactly when
@@ -2611,8 +2628,8 @@ struct Session {
  // routing), walk-ups via the spot table plus the gate guard and the
  // active-chat guard from walkupBranchIndex. Pure: the loop, the
  // cycling, and the prompt all derive from this one list.
- std::vector<TalkCandidate> talkCandidates(unsigned i) const {
-  std::vector<TalkCandidate> out;
+ TalkCandidateList talkCandidates(unsigned i) const {
+  TalkCandidateList out;
   if(i>=12) return out;
   const float px=world.walkers[i].x,pz=world.walkers[i].z;
   const int chatId=chatBranchId(i);
@@ -2620,43 +2637,47 @@ struct Session {
   // Within-branch ordering: nearest-first, later index first on ties.
   // The sort key is a total order (ids are unique), so the result is
   // deterministic and its head equals the nearest-pick winner.
-  auto appendNearestFirst=[&](TalkCandidateKind kind,const std::vector<std::pair<float,int>>& found) {
-   std::vector<std::pair<float,int>> sorted=found;
-   std::sort(sorted.begin(),sorted.end(),[](const std::pair<float,int>& a,const std::pair<float,int>& b) { return a.first<b.first || (a.first==b.first && a.second>b.second); });
-   for(const auto& f:sorted) out.push_back(TalkCandidate{kind,f.second,f.first});
+  // Perf depth 4: found lists are stack arrays (branch sizes are
+  // bounded by their tables), sorted in place, zero heap.
+  auto appendNearestFirst=[&](TalkCandidateKind kind,std::pair<float,int>* found,int foundCount) {
+   std::sort(found,found+foundCount,[](const std::pair<float,int>& a,const std::pair<float,int>& b) { return a.first<b.first || (a.first==b.first && a.second>b.second); });
+   for(int k=0;k<foundCount;k++) out.push_back(TalkCandidate{kind,found[k].second,found[k].first});
   };
   if(world.area==AreaId::SouthbridgeStreet && !world.nearGate(i)) {
-   std::vector<std::pair<float,int>> found;
+   std::array<std::pair<float,int>,kSouthbridgeNpcCount> found{};
+   int foundCount=0;
    for(int k=0;k<kSouthbridgeNpcCount;k++) {
     const auto id=static_cast<SouthbridgeNpcId>(k);
     if(!southbridgeNpcs.present(id)) continue;
     const auto& def=southbridgeNpcDef(id);
     const float dx=px-def.x,dz=pz-def.z,d=dx*dx+dz*dz;
-    if(d<=4.f) found.push_back({d,k});
+    if(d<=4.f) found[static_cast<std::size_t>(foundCount++)]={d,k};
    }
-   appendNearestFirst(TalkCandidateKind::Southbridge,found);
+   appendNearestFirst(TalkCandidateKind::Southbridge,found.data(),foundCount);
   }
   if(brothWalkers.nearWalker(world.walkers,i)) out.push_back(TalkCandidate{TalkCandidateKind::BrothWalker,0,0.f});
   if(!world.nearGate(i)) {
-   std::vector<std::pair<float,int>> found;
+   std::array<std::pair<float,int>,kNpcCount> found{};
+   int foundCount=0;
    for(int k=0;k<kNpcCount;k++) {
     const auto id=static_cast<NpcId>(k);
     if(!npcs.present(id)) continue;
     const auto& def=npcDef(id);
     const float dx=px-def.x,dz=pz-def.z,d=dx*dx+dz*dz;
-    if(d<=4.f) found.push_back({d,k});
+    if(d<=4.f) found[static_cast<std::size_t>(foundCount++)]={d,k};
    }
-   appendNearestFirst(TalkCandidateKind::Roster,found);
+   appendNearestFirst(TalkCandidateKind::Roster,found.data(),foundCount);
   }
   if(!world.nearGate(i) && !chats.active()) {
-   std::vector<std::pair<float,int>> found;
+   std::array<std::pair<float,int>,kWalkupSpeakerCount> found{};
+   int foundCount=0;
    for(int s=0;s<kWalkupSpeakerCount;s++) {
     const auto& spot=kWalkupSpots[static_cast<std::size_t>(s)];
     if(spot.area!=world.area) continue;
     const float dx=px-spot.x,dz=pz-spot.z,d=dx*dx+dz*dz;
-    if(d<=4.f) found.push_back({d,s});
+    if(d<=4.f) found[static_cast<std::size_t>(foundCount++)]={d,s};
    }
-   appendNearestFirst(TalkCandidateKind::Walkup,found);
+   appendNearestFirst(TalkCandidateKind::Walkup,found.data(),foundCount);
   }
   return out;
  }
@@ -2710,8 +2731,8 @@ struct Session {
    const auto cands=talkCandidates(i);
    const int resolved=resolveTalkSelectionIndex(npcSelections[i],cands);
    if(resolved<0) continue;
-   if(!out.empty()) out+="\n";
-   out+=playerLabel(i)+": ["+std::to_string(resolved+1)+"/"+std::to_string(cands.size())+"] "+talkCandidateName(cands[static_cast<std::size_t>(resolved)])+". Flick the right stick to choose, Confirm to talk.";
+   if(out.empty()) out.reserve(80*std::popcount(presence&4095u)); else out+='\n'; // perf depth 4: lazy reserve, empty stays allocation-free
+   appendPlayerLabel(out,i); out+=": ["; out+=std::to_string(resolved+1); out+='/'; out+=std::to_string(cands.size()); out+="] "; out+=talkCandidateName(cands[static_cast<std::size_t>(resolved)]); out+=". Flick the right stick to choose, Confirm to talk.";
   }
   return out;
  }
@@ -2846,7 +2867,7 @@ struct Session {
    const int unspent=attributePoints(levels[i]);
    if(unspent<=0) continue;
    if(!head.empty()) head+="\n";
-   head+=playerLabel(i)+": "+std::to_string(unspent)+" unspent attribute point"+(unspent==1?"":"s")+". Spend "+(unspent==1?"it":"them")+" in the Bowl Builder at the ramen counter.";
+   appendPlayerLabel(head,i); head+=": "; head+=std::to_string(unspent); head+=" unspent attribute point"; if(unspent!=1) head+='s'; head+=". Spend "; head+=unspent==1?"it":"them"; head+=" in the Bowl Builder at the ramen counter.";
   }
   const auto scooterLine=scooterObjectiveLine(presence);
   if(!scooterLine.empty()) { if(!head.empty()) head+="\n"; head+=scooterLine; }
@@ -2951,17 +2972,17 @@ struct Session {
    };
    if(const auto* shop=openShopAt(world.area,world.walkers[i].x,world.walkers[i].z,bossProgress)) {
     if(!head.empty()) head+="\n";
-    head+=playerLabel(i)+": "+districtShopPrompt(*shop);
+    appendPlayerLabel(head,i); head+=": "; head+=districtShopPrompt(*shop);
     // Interiors depth 4: a live different buff is replaced by eating
     // here; state the loss before the press, not after. Own line,
     // like the sparring suffix, for the guide line cap.
     { const int shopIdx=static_cast<int>(shop-kDistrictRamenShops.data());
       const std::string replaceNote=districtShopBuffReplaceNote(activeShopBuff,activeShopBuffTicks,shopBuffFor(shopIdx));
-      if(!replaceNote.empty()) head+="\n"+playerLabel(i)+": "+replaceNote; }
-    if(rematchId!=BossId::Count) head+="\n"+playerLabel(i)+": "+rematchSuffix(rematchId); // own line: shop prompt plus sparring suffix outgrew the 200-char guide line cap
+      if(!replaceNote.empty()) { head+='\n'; appendPlayerLabel(head,i); head+=": "; head+=replaceNote; } }
+    if(rematchId!=BossId::Count) { head+='\n'; appendPlayerLabel(head,i); head+=": "; head+=rematchSuffix(rematchId); } // own line: shop prompt plus sparring suffix outgrew the 200-char guide line cap
    } else if(rematchId!=BossId::Count) {
     if(!head.empty()) head+="\n";
-    head+=playerLabel(i)+": "+rematchSuffix(rematchId);
+    appendPlayerLabel(head,i); head+=": "; head+=rematchSuffix(rematchId);
    } else if(const int w2=wave2Residents.nearest(world.area,world.walkers[i].x,world.walkers[i].z); w2>=0) {
     // Named NPC depth (2026-12-09): the resident prompt outranks the
     // plaque and WooBox prompts, matching the routing loop, where
@@ -2970,19 +2991,19 @@ struct Session {
     // bridges, Tessa/WooBox), so the old order prompted "read the
     // plaque" for a press that talked to the resident.
     if(!head.empty()) head+="\n";
-    head+=playerLabel(i)+": Press Confirm to talk to "+std::string(kWave2Residents[static_cast<std::size_t>(w2)].name)+".";
+    appendPlayerLabel(head,i); head+=": Press Confirm to talk to "; head+=kWave2Residents[static_cast<std::size_t>(w2)].name; head+='.';
    } else if(const int p3=wave3Lore.nearestPlaque(world.area,world.walkers[i].x,world.walkers[i].z); p3>=0) {
     if(!head.empty()) head+="\n";
-    head+=playerLabel(i)+": Press Confirm to read "+std::string(kWave3Plaques[static_cast<std::size_t>(p3)].title)+".";
+    appendPlayerLabel(head,i); head+=": Press Confirm to read "; head+=kWave3Plaques[static_cast<std::size_t>(p3)].title; head+='.';
    } else if(const int wb=wooBoxes.nearestWooBox(world.area,world.walkers[i].x,world.walkers[i].z); wb>=0) {
     if(!head.empty()) head+="\n";
-    head+=playerLabel(i)+": Press Confirm to inspect WooBox \""+std::string(kWooBoxes[static_cast<std::size_t>(wb)].title)+"\" ("+(wooBoxes.foundMask&(1u<<static_cast<unsigned>(wb))?"already found, ":"")+std::to_string(wooBoxes.foundCount())+"/10).";
+    appendPlayerLabel(head,i); head+=": Press Confirm to inspect WooBox \""; head+=kWooBoxes[static_cast<std::size_t>(wb)].title; head+="\" ("; if((wooBoxes.foundMask&(1u<<static_cast<unsigned>(wb)))!=0) head+="already found, "; head+=std::to_string(wooBoxes.foundCount()); head+="/10).";
    } else if(completeGameMode && nearAjitamaBooth(world.area,world.walkers[i].x,world.walkers[i].z)) {
     if(!head.empty()) head+="\n";
-    head+=playerLabel(i)+": Press Confirm for the 30s Ajitama Toss Challenge (earn Noodle Tickets & Golden Crown!).";
+    appendPlayerLabel(head,i); head+=": Press Confirm for the 30s Ajitama Toss Challenge (earn Noodle Tickets & Golden Crown!).";
    } else if(completeGameMode && nearSparringMat(world.area,world.walkers[i].x,world.walkers[i].z)) {
     if(!head.empty()) head+="\n";
-    head+=playerLabel(i)+": Press Confirm to spar with the Practice Rooster & test your Bowl Loadout.";
+    appendPlayerLabel(head,i); head+=": Press Confirm to spar with the Practice Rooster & test your Bowl Loadout.";
    } else if(talkCandidates(i).empty()) {
     // Cats depth 4: talk branches route before pets, so beside a
     // talk candidate the press talks; prompting a pet press there
@@ -2993,14 +3014,14 @@ struct Session {
      if(!head.empty()) head+="\n";
      // Prompt and press agree: during cooldown a press explains itself,
      // so the guide names the wait instead of going silent.
-     if(pet.petCooldown>0) head+=playerLabel(i)+": Give "+std::string(pet.name)+" some space before petting again.";
+     if(pet.petCooldown>0) { appendPlayerLabel(head,i); head+=": Give "; head+=pet.name; head+=" some space before petting again."; }
      else {
       // State the heal the press grants, actuals only: at full HP
       // there is no gain to claim (cats depth 4).
       const int heal=std::min(5,std::max(0,arena.build[i].maxHealth-arena.players[i].health));
-      head+=playerLabel(i)+": Press Confirm to pet "+std::string(pet.name)+" the "+pet.breed+
-       (heal>0?" (+"+std::to_string(heal)+" HP)":"")+
-       (StreetPets::nightRest(clock.hour())?" (sleeping; pet gently).":".");
+      appendPlayerLabel(head,i); head+=": Press Confirm to pet "; head+=pet.name; head+=" the "; head+=pet.breed;
+      if(heal>0) { head+=" (+"; head+=std::to_string(heal); head+=" HP)"; }
+      head+=StreetPets::nightRest(clock.hour())?" (sleeping; pet gently).":".";
      }
     }
    }
@@ -3444,6 +3465,7 @@ struct Session {
  // scaling table (encounterScaling, gameplay/boss_scaling.h), latched at
  // construction from the current presence mask.
  bool startRegionalFight(BossId id,unsigned presence) {
+  if(id>=BossId::Count || (presence&4095u)==0u) return false; // corrupt id / no human, no fight
   if(regional.has_value()) return false;
   if(bossProgress.bosses[static_cast<std::size_t>(id)].defeated) return false;
   clearRegionalWipeRetry(); // A8: a fight starting ends the wipe return
@@ -3646,6 +3668,7 @@ struct Session {
  // and no seal (the Golden Chicken is tier "golden", not regional).
  // Called exactly once per victory.
  void recordRegionalVictory(BossId id,unsigned presence) {
+  if(id>=BossId::Count) return; // corrupt id mutates nothing
   auto& r=bossProgress.bosses[static_cast<std::size_t>(id)];
   const bool repeat=r.victoryCount>0; // Repeat is per boss: the same boss defeated again.
   r.encountered=true; r.defeated=true; r.restaurantLiberated=true; r.rewardClaimed=true;
@@ -3657,8 +3680,17 @@ struct Session {
   // idempotent (grantIngredient only sets the owned bit), so a rematch
   // does not double-grant. Cooking stays optional for combat: the
   // preparation is a topping, not a combat stat.
-  const bool chashuNew=id==BossId::ChashuEmperor && ingredientIndex("emperor_chashu")>=0 && !(loadouts[0].ownedIngredients&(1u<<static_cast<unsigned>(ingredientIndex("emperor_chashu"))));
-  if(id==BossId::ChashuEmperor) for(auto& l:loadouts) grantIngredient(l,"emperor_chashu");
+  // Pigs depth 3: the unlock line and the grant follow the reward
+  // mask (present plus banked participants), not loadout slot 0 and
+  // not every slot: a participant newly unlocking it hears the line
+  // even when slot 0 already owns it, and absent slots gain nothing.
+  const unsigned chashuMask=(presence|regionalParticipantMask)&4095u;
+  const int chashuIdx=ingredientIndex("emperor_chashu");
+  bool chashuNew=false;
+  if(id==BossId::ChashuEmperor && chashuIdx>=0)
+   for(unsigned i=0;i<12;i++) if((chashuMask&(1u<<i))!=0 && !(loadouts[i].ownedIngredients&(1u<<static_cast<unsigned>(chashuIdx)))) chashuNew=true;
+  if(id==BossId::ChashuEmperor)
+   for(unsigned i=0;i<12;i++) if((chashuMask&(1u<<i))!=0) grantIngredient(loadouts[i],"emperor_chashu");
   awardVictoryXp(presence|regionalParticipantMask,repeat,id,false);
   if(chashuNew) { lastVictoryXpText+="\nUnlocked: Emperor Chashu for the Bowl Builder."; if(!ambientText.empty()) ambientText+="\nUnlocked: Emperor Chashu for the Bowl Builder."; }
   grantVictoryCredit(id,r.victoryCount,presence|regionalParticipantMask,id==BossId::GoldenChicken);
@@ -3689,14 +3721,19 @@ struct Session {
  // Susano victory keeps its own banner (recordSusanoVictory) and never
  // reaches this helper.
  std::string victoryBannerText(BossId id,bool domainWon,bool gateJustOpened) const {
+  if(id>=BossId::Count) return ""; // corrupt id renders nothing
   const auto* def=bossDef(id);
-  const std::string name=def&&def->displayName?def->displayName:"";
+  if(def==nullptr || def->displayName==nullptr) return ""; // corrupt id claims no victory (midgame depth 4)
+  const std::string name=def->displayName;
   if(domainWon && gateJustOpened) return "The secret gate stands open at Worcester Common. Face what waits beyond it.";
   if(def!=nullptr && std::string(def->tier)=="regional") return name+" is beaten. Seals "+std::to_string(sealCount(bossProgress))+"/"+std::to_string(kSealCount)+"."+sealMilestoneClause(sealCount(bossProgress));
   if(def!=nullptr && std::string(def->tier)=="pig") {
    bool guarded=false,open=true;
    for(const auto& g:kGateGuards) if(g.boss==id) { guarded=true; if(livingGateGuard(g.area,g.side,bossProgress)!=BossId::Count) open=false; }
-   if(guarded && open) return name+" is beaten. No seal, but the gate it guarded stands open.";
+   // Pigs depth 3: the gate-opening claim belongs to the first win
+   // (victoryCount==1 after recordRegionalVictory); a sparring re-win
+   // does not re-announce a gate that opened long ago.
+   if(guarded && open && bossProgress.bosses[static_cast<std::size_t>(id)].victoryCount<=1) return name+" is beaten. No seal, but the gate it guarded stands open.";
   }
   return name+" is beaten.";
  }
@@ -3786,15 +3823,19 @@ struct Session {
   }
   if(!suite.active && regional.has_value() && !regional->defeated()) {
    const int phase=regional->id()==BossId::SusanoChicken?regional->susanoStage():regional->bossPhase();
+   std::string announcement;
    if(phase>bossAnnouncedPhase) {
     bossAnnouncedPhase=phase;
-    const std::string line=bossPhaseLine(regional->id(),phase);
-    if(!line.empty()) { ambientText=line; ambientTextTicks=240; }
+    announcement=bossPhaseLine(regional->id(),phase);
    }
    if(regional->bossEnraged() && !bossAnnouncedEnraged) {
     bossAnnouncedEnraged=true;
     const std::string line=bossEnrageLine(regional->id());
-    if(!line.empty()) { ambientText=line; ambientTextTicks=240; }
+    if(!line.empty()) announcement=announcement.empty()?line:announcement+"\n"+line; // depth 3: phase and enrage on one hit both read; enrage no longer overwrites the phase line in the same tick
+   }
+   if(!announcement.empty()) {
+    const auto merged=mergeFightAnnouncement(ambientText,ambientTextTicks,announcement);
+    ambientText=merged.first; ambientTextTicks=merged.second;
    }
   }
   // Fight-feel telegraph callout: on the tick a regional/pig boss
@@ -4693,11 +4734,19 @@ struct Session {
   profileSessionCounted[static_cast<std::size_t>(slot)]=false;
   legacyWritesSuppressed=true; if(hostProfileId==kInvalidProfileId) { hostSlot=slot; hostProfileId=id; campaign.hostId=id; } return deriveSlotsFromProfiles();
  }
- void unbindSlotProfile(int slot) { flushSlotsToProfiles(); unbindSlot(slotBindings,slot); if(slot>=0 && slot<12) profileSessionCounted[static_cast<std::size_t>(slot)]=false; revalidateHost(); }
+ void unbindSlotProfile(int slot) {
+  // Profile depth 3: unbinding a slot that holds no binding is a
+  // no-op; it must not flush unflushed earnings as a side effect.
+  if(slot<0 || slot>=12 || slotBindings.slot[static_cast<std::size_t>(slot)]==kInvalidProfileId) return;
+  flushSlotsToProfiles(); unbindSlot(slotBindings,slot); profileSessionCounted[static_cast<std::size_t>(slot)]=false; revalidateHost();
+ }
  // Name the host profile (the lobby calls this after applying the
  // bindings). The id must be bound to a slot; otherwise nothing
  // changes and the call fails closed.
  bool setHostProfile(ProfileId id) {
+  // Profile depth 3: the invalid id matches every unbound slot, so
+  // naming it host would move host confirmation to an unbound slot.
+  if(id==kInvalidProfileId) return false;
   for(int i=0;i<12;i++) if(slotBindings.slot[static_cast<std::size_t>(i)]==id) { hostSlot=i; hostProfileId=id; campaign.hostId=id; return true; }
   return false;
  }
@@ -4777,7 +4826,7 @@ struct Session {
  std::string profileListText() const {
   std::string out;
   for(int i=0;i<kCharacterTemplateCount;i++) { const auto& t=kCharacterTemplates[static_cast<std::size_t>(i)]; out+='T'; out+='\t'; out+=std::to_string(i); out+='\t'; out+=t.name; out+='\t'; out+=t.blurb; out+='\n'; }
-  for(const auto& p:profileStore.roster.profiles) { out+='P'; out+='\t'; out+=std::to_string(p.id); out+='\t'; out+=hexEncodeName(p.displayName); out+='\t'; out+=std::to_string(p.level.level); out+='\n'; }
+  for(const auto& p:profileStore.roster.profiles) { if(!validProfile(p)) continue; out+='P'; out+='\t'; out+=std::to_string(p.id); out+='\t'; out+=hexEncodeName(p.displayName); out+='\t'; out+=std::to_string(p.level.level); out+='\n'; } // profile depth 3: the lobby never offers a corrupt profile
   return out;
  }
  bool deriveSlotsFromProfiles() { dropInvalidBindings(profileStore,slotBindings); if(!profileGoverned()) return false; if(!deriveSlotProgression(profileStore,slotBindings,levels,loadouts,mastery)) return false; applyBuilds(); return true; }
@@ -6419,6 +6468,10 @@ struct Session {
    const ProfileId id=slotBindings.slot[static_cast<std::size_t>(i)];
    if(id==kInvalidProfileId) continue;
    if(CharacterProfile* p=findProfile(profileStore.roster,id); p) {
+    // Profile depth 3: clamp corrupt counters back into range so
+    // the tick never leaves an unloadable profile behind.
+    p->statistics.sessions=std::clamp(p->statistics.sessions,0,100000);
+    p->statistics.playTicks=std::clamp(p->statistics.playTicks,0,100000000);
     if(!profileSessionCounted[static_cast<std::size_t>(i)]) { profileSessionCounted[static_cast<std::size_t>(i)]=true; if(p->statistics.sessions<100000) ++p->statistics.sessions; }
     if(p->statistics.playTicks<100000000) ++p->statistics.playTicks;
    }

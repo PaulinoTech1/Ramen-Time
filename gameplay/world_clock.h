@@ -12,9 +12,14 @@ struct WorldClock {
  int day{1};
  int minuteOfDay{480}; // 08:00 at the start of a new game.
  int tickInMinute{};
- int hour() const { return minuteOfDay/60; }
- int minute() const { return minuteOfDay%60; }
+ // Depth 5: derivations clamp corrupt fields; clockText printed
+ // "Day -3, 0-2:0-5" and step() overflowed INT_MAX tick/day.
+ int hour() const { return std::clamp(minuteOfDay,0,1439)/60; }
+ int minute() const { return std::clamp(minuteOfDay,0,1439)%60; }
  void step() {
+  day=std::clamp(day,1,100000);
+  minuteOfDay=std::clamp(minuteOfDay,0,1439);
+  tickInMinute=std::clamp(tickInMinute,0,59);
   if(++tickInMinute>=60) { tickInMinute=0; minuteOfDay++; if(minuteOfDay>=1440) { minuteOfDay=0; day=std::min(100000,day+1); } }
  }
  bool isAfternoon() const { const int h=hour(); return h>=12 && h<17; }
@@ -24,7 +29,7 @@ struct WorldClock {
 // clock; no save change.
 inline std::string clockText(const WorldClock& c) {
  const auto pad=[](int v) { return (v<10?"0":"")+std::to_string(v); };
- return "Day "+std::to_string(c.day)+", "+pad(c.hour())+":"+pad(c.minute());
+ return "Day "+std::to_string(std::clamp(c.day,1,100000))+", "+pad(c.hour())+":"+pad(c.minute());
 }
 // NPC presence windows (NPC schedules depth): the single derivation for
 // every windowed named NPC (roster + Southbridge locals). Start inclusive,
