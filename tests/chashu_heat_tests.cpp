@@ -115,7 +115,7 @@ int main() {
    const float before=w.z;
    w.step(v); // first Execute tick: the roll starts
    require(w.z-before>w.rollSpeed()-.001f && w.z-before<w.rollSpeed()+.001f,"one roll tick moves the Emperor by the heat-adjusted speed");
-   require(w.damage()==25,"the roll still deals 25 at any heat");
+   require(w.damage()==20,"the roll still deals 20 at any heat"); // balance pass 2026-12-09
   }
  }
  // --- Only a fully-charged egg cools him; uncharged eggs never cool ---

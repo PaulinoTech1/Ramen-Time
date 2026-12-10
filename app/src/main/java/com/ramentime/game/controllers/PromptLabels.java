@@ -92,25 +92,29 @@ final class PromptLabels {
   * resolved binding for actionFor(qteAction) on the prompt's device (target slot or global);
   * stick directions ignore them (the stick is not a remappable action). Null for an unknown
   * action, so the caller keeps its word-only fallback. */
- static Glyph glyphFor(String qteAction,int keyCode,String label) {
+ static Glyph glyphFor(String qteAction,int keyCode,String label) { return glyphFor(qteAction,keyCode,label,true); }
+ /** shapeSymbols false for letter-labelled pads (Xbox/Nintendo/generic):
+  * the face cap carries its printed letter, not a PlayStation shape the
+  * pad does not have. Sony keeps the shape symbols. */
+ static Glyph glyphFor(String qteAction,int keyCode,String label,boolean shapeSymbols) {
   if(qteAction==null) return null;
   switch(qteAction) {
    case "DODGE LEFT!": return new Glyph(GlyphShape.STICK,"◀","Left stick","Move left",false,1);
    case "DODGE RIGHT!": return new Glyph(GlyphShape.STICK,"▶","Left stick","Move right",false,1);
-   case "DODGE!": return buttonGlyph(keyCode,label,"Press",false,1);
-   case "PRESS CONFIRM!": return buttonGlyph(keyCode,label,"Press",false,1);
-   case "MASH DODGE!": return buttonGlyph(keyCode,label,"Mash",false,3);
-   case "HOLD, THEN RELEASE!": return buttonGlyph(keyCode,label,"Hold, then release",true,1);
+   case "DODGE!": return buttonGlyph(keyCode,label,"Press",false,1,shapeSymbols);
+   case "PRESS CONFIRM!": return buttonGlyph(keyCode,label,"Press",false,1,shapeSymbols);
+   case "MASH DODGE!": return buttonGlyph(keyCode,label,"Mash",false,3,shapeSymbols);
+   case "HOLD, THEN RELEASE!": return buttonGlyph(keyCode,label,"Hold, then release",true,1,shapeSymbols);
    default: return null;
   }
  }
- private static Glyph buttonGlyph(int keyCode,String label,String instruction,boolean holdRelease,int repeat) {
+ private static Glyph buttonGlyph(int keyCode,String label,String instruction,boolean holdRelease,int repeat,boolean shapeSymbols) {
   String safeLabel=label==null||label.isEmpty()?"Button":label;
   switch(keyCode) {
-   case KEY_BUTTON_A: return new Glyph(GlyphShape.FACE_CIRCLE,"×",safeLabel,instruction,holdRelease,repeat);
-   case KEY_BUTTON_B: return new Glyph(GlyphShape.FACE_CIRCLE,"○",safeLabel,instruction,holdRelease,repeat);
-   case KEY_BUTTON_X: return new Glyph(GlyphShape.FACE_CIRCLE,"□",safeLabel,instruction,holdRelease,repeat);
-   case KEY_BUTTON_Y: return new Glyph(GlyphShape.FACE_CIRCLE,"△",safeLabel,instruction,holdRelease,repeat);
+   case KEY_BUTTON_A: return new Glyph(GlyphShape.FACE_CIRCLE,shapeSymbols?"×":safeLabel,safeLabel,instruction,holdRelease,repeat);
+   case KEY_BUTTON_B: return new Glyph(GlyphShape.FACE_CIRCLE,shapeSymbols?"○":safeLabel,safeLabel,instruction,holdRelease,repeat);
+   case KEY_BUTTON_X: return new Glyph(GlyphShape.FACE_CIRCLE,shapeSymbols?"□":safeLabel,safeLabel,instruction,holdRelease,repeat);
+   case KEY_BUTTON_Y: return new Glyph(GlyphShape.FACE_CIRCLE,shapeSymbols?"△":safeLabel,safeLabel,instruction,holdRelease,repeat);
    case KEY_BUTTON_L1: case KEY_BUTTON_R1: return new Glyph(GlyphShape.SHOULDER,safeLabel,safeLabel,instruction,holdRelease,repeat);
    case KEY_BUTTON_L2: case KEY_BUTTON_R2: return new Glyph(GlyphShape.TRIGGER,safeLabel,safeLabel,instruction,holdRelease,repeat);
    case KEY_BUTTON_THUMBL: case KEY_BUTTON_THUMBR: return new Glyph(GlyphShape.STICK,"◎",safeLabel,instruction,holdRelease,repeat);

@@ -67,8 +67,9 @@ inline Mesh guardRingMesh(float x,float z) {
 }
 // Player health bar (graphics batch G1): dark backdrop, fill, a white
 // threshold tick, and a white diamond marker at low health. The fill
-// is centred, so its right edge sits at x + 0.19 * health / 100; the
-// tick stands at the 35 HP edge (x + 0.0665) and rises past the
+// is centred with half-width 0.38 * health / 100 (boxMesh takes
+// half-extents), so its right edge sits at x + 0.38 * health / 100;
+// the tick stands at the 35 HP edge (x + 0.133) and rises past the
 // backdrop top and bottom, so "below the tick" reads by position
 // alone. The fill stands proud of the backdrop top and front faces:
 // a coplanar fill top z-fights the backdrop and disappears on
