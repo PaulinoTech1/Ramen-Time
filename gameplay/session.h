@@ -2212,6 +2212,7 @@ struct Session {
  // chat wins there during her hours and the NPC prompt would lie).
  std::string npcPromptLines(unsigned presence) const {
   std::string out;
+  bool talkPromptEmitted=false;
   std::array<std::string,kSouthbridgeNpcCount+kNpcCount> awayLines;
   for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) {
    if(talkPromptSuppressedBySelection(i)) continue;
@@ -2273,12 +2274,14 @@ struct Session {
    out+=name;
    if(title!=nullptr && *title) { out+=" ("; out+=title; out+=')'; }
    out+='.';
+   talkPromptEmitted=true;
   }
   // Batch F (R5): the story signal rides the prompt block when a
   // prompt line was emitted, so the indicator appears exactly when
   // the prompt would appear (selection-suppressed lines carry no
-  // signal). promptSignalSuffix is empty outside the Market.
-  if(!out.empty()) { const std::string sig=promptSignalSuffix(); if(!sig.empty()) out+="\n"+sig; }
+  // signal). promptSignalSuffix is empty outside the Market. An away
+  // line alone does not carry the signal: nobody is there to talk to.
+  if(talkPromptEmitted) { const std::string sig=promptSignalSuffix(); if(!sig.empty()) out+="\n"+sig; }
   return out;
  }
  // Feel Alive A11: the walk-up branch of the interact routing loop,
