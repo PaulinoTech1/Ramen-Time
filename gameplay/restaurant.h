@@ -129,8 +129,9 @@ struct Restaurant {
  std::string labelFor(const Diner& d,int action) const; // defined after actionLabel below
  void disarmKaedama() { kaedamaArmed=false; kaedamaArmedBy=-1; }
  std::array<bool,12> confirmHeld{},navHeld{},navXHeld{},dodgeHeld{};
+ unsigned seenMask{}; // depth 6: slots seen since the counter opened
  void requireRelease() { confirmHeld.fill(true); navHeld.fill(true); navXHeld.fill(true); dodgeHeld.fill(true); }
- void open() { counterOpen=true; openTicks=0; lastActor=-1; disarmKaedama(); requireRelease(); for(auto& d:diners) { d.cursor=0; d.last=MealResult::None; d.lastItem=-1; } }
+ void open() { counterOpen=true; openTicks=0; lastActor=-1; seenMask=0; disarmKaedama(); requireRelease(); for(auto& d:diners) { d.cursor=0; d.last=MealResult::None; d.lastItem=-1; } }
  void beginFight() { counterOpen=false; fightRewarded=false; }
  // Called once per active-fight tick (fight not yet won or lost).
  void hungerTick(unsigned presence) {
@@ -198,6 +199,15 @@ struct Restaurant {
   CounterAction result=CounterAction::None;
   for(unsigned i=0;i<12;i++) {
    const bool active=(presence&(1u<<i))!=0 && in[i].connected;
+   // Interiors depth 6: joiner rule. A slot never seen since the
+   // counter opened latches Confirm/Dodge held while absent, so
+   // joining holding either spends the press joining instead of
+   // ordering or closing the counter for everyone unread. A slot
+   // already seen this visit keeps the old edge tracking (the
+   // presence-flicker fuzz eat path depends on it). Nav is
+   // uncommitted cursor motion and is not latched.
+   if(!active) { const bool unseen=(seenMask&(1u<<i))==0; confirmHeld[i]=dodgeHeld[i]=unseen; navHeld[i]=navXHeld[i]=false; continue; }
+   seenMask|=1u<<i;
    // Dodge closes the counter (same as Leave): no dialog traps the player.
    // Edge-triggered: a single dodge press closes the counter; holding dodge
    // does not repeatedly close it. This keeps the fuzz loop exercisable
@@ -271,11 +281,11 @@ inline std::string resultText(const Diner& d) {
  const char* item=d.lastItem==-2?"Antidote":d.lastItem>=0 && d.lastItem<kFoodCount?kMenu[static_cast<std::size_t>(d.lastItem)].name:d.lastItem>=kFoodCount && d.lastItem<kFoodCount+kMissMenuCount?kMissMenu[static_cast<std::size_t>(d.lastItem-kFoodCount)].name:"";
  const int cost=d.lastItem==-2?2:d.lastItem>=0 && d.lastItem<kFoodCount?kMenu[static_cast<std::size_t>(d.lastItem)].cost:d.lastItem>=kFoodCount && d.lastItem<kFoodCount+kMissMenuCount?kMissMenu[static_cast<std::size_t>(d.lastItem-kFoodCount)].cost:0;
  switch(d.last) {
-  case MealResult::Ordered: return std::string("Ordered ")+item+" for "+std::to_string(cost)+" ticket"+(cost==1?"":"s")+" ("+std::to_string(d.tickets)+" left).";
-  case MealResult::NoTickets: return std::string("Not enough noodle tickets for ")+item+": need "+std::to_string(std::max(0,cost-d.tickets))+" more (have "+std::to_string(d.tickets)+"). Win fights to earn tickets.";
+  case MealResult::Ordered: return std::string("Ordered ")+item+" for "+std::to_string(cost)+" ticket"+(cost==1?"":"s")+" ("+std::to_string(std::clamp(d.tickets,0,kMaxTickets))+" left).";
+  case MealResult::NoTickets: return std::string("Not enough noodle tickets for ")+item+": need "+std::to_string(std::max(0,cost-std::clamp(d.tickets,0,kMaxTickets)))+" more (have "+std::to_string(std::clamp(d.tickets,0,kMaxTickets))+"). Win fights to earn tickets.";
   case MealResult::TrayFull: return d.lastItem==-2?"You already carry 6 antidotes, the most you can hold.":"Your tray is full (6 items). Eat something first.";
   case MealResult::Ate: { const auto tier=tierOf(d.fullness); const auto start=fightStartFor(tier);
-   return std::string("Ate ")+item+". Fullness "+std::to_string(d.fullness)+" "+tierName(tier)+": fights start at "+std::to_string(start.health)+"% HP, "+std::to_string(start.eggs)+" eggs."; }
+   return std::string("Ate ")+item+". Fullness "+std::to_string(std::clamp(d.fullness,0,kMaxFullness))+" "+tierName(tier)+": fights start at "+std::to_string(start.health)+"% HP, "+std::to_string(start.eggs)+" eggs."; }
   case MealResult::TooFull: return std::string("Too full to eat the ")+item+". It stays on your tray.";
   case MealResult::NothingToEat: return std::string("No ")+item+" on your tray. Order one first.";
   default: return "";
@@ -308,9 +318,11 @@ inline std::string restaurantText(const Restaurant& r,unsigned presence,bool ope
  text+=" Stick up/down: choose. Confirm: act. Dodge: leave the counter.";
  for(unsigned i=0;i<12;i++) {
   if((presence&(1u<<i))==0) continue; const auto& d=r.diners[i];
-  text+="\n"+playerLabel(i)+" Fullness "+std::to_string(d.fullness)+" "+tierName(tierOf(d.fullness))+" | Tickets "+std::to_string(d.tickets)+" | Tray "+std::to_string(d.trayCount()+d.missTrayCount())+"/"+std::to_string(kTrayCapacity)+":";
-  bool empty=true; for(int k=0;k<kFoodCount;k++) if(d.tray[static_cast<std::size_t>(k)]>0) { empty=false; text+=std::string(" ")+kMenu[static_cast<std::size_t>(k)].name+" x"+std::to_string(d.tray[static_cast<std::size_t>(k)]); }
-  for(int k=0;k<kMissMenuCount;k++) if(d.missTray[static_cast<std::size_t>(k)]>0) { empty=false; text+=std::string(" ")+kMissMenu[static_cast<std::size_t>(k)].name+" x"+std::to_string(d.missTray[static_cast<std::size_t>(k)]); }
+  // Interiors depth 6: stated actuals clamp; corrupt state never
+  // reads as Fullness 999, Tickets -4, or a tray of 99.
+  text+="\n"+playerLabel(i)+" Fullness "+std::to_string(std::clamp(d.fullness,0,kMaxFullness))+" "+tierName(tierOf(d.fullness))+" | Tickets "+std::to_string(std::clamp(d.tickets,0,kMaxTickets))+" | Tray "+std::to_string(std::min(kTrayCapacity,d.trayCount()+d.missTrayCount()))+"/"+std::to_string(kTrayCapacity)+":";
+  bool empty=true; for(int k=0;k<kFoodCount;k++) if(d.tray[static_cast<std::size_t>(k)]>0) { empty=false; text+=std::string(" ")+kMenu[static_cast<std::size_t>(k)].name+" x"+std::to_string(std::min(kTrayCapacity,d.tray[static_cast<std::size_t>(k)])); }
+  for(int k=0;k<kMissMenuCount;k++) if(d.missTray[static_cast<std::size_t>(k)]>0) { empty=false; text+=std::string(" ")+kMissMenu[static_cast<std::size_t>(k)].name+" x"+std::to_string(std::min(kTrayCapacity,d.missTray[static_cast<std::size_t>(k)])); }
   if(empty) text+=" empty";
   // Feel Alive A26: one line per player (status + tray + cursor +
   // result), so the counter text stays short at 12 players. No
