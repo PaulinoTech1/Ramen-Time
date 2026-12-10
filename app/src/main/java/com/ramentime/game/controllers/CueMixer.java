@@ -123,8 +123,15 @@ final class CueMixer {
  static final class Queue {
   private final ArrayList<Request> pending=new ArrayList<>();
   synchronized Offer offer(Kind kind,int hz,int ms) {
-   if(kind.throttleMs>0) {
-    for(Request r:pending) if(r.kind==kind) return Offer.COALESCED;
+   // Throttled kinds coalesce by kind. The unthrottled menu
+   // confirm/cancel coalesce an identical pending request
+   // (audio-depth-5), so a 12-pad confirm burst in pause queues
+   // one cue instead of stacking twelve; every other kind keeps
+   // the established duplicate-queueing semantics.
+   for(Request r:pending) {
+    if(r.kind!=kind) continue;
+    if(kind.throttleMs>0) return Offer.COALESCED;
+    if((kind==Kind.MENU_CONFIRM||kind==Kind.MENU_CANCEL) && r.hz==hz && r.ms==ms) return Offer.COALESCED;
    }
    if(pending.size()<CAPACITY) { pending.add(new Request(kind,hz,ms)); return Offer.ACCEPTED; }
    int lowest=0;
@@ -179,12 +186,21 @@ final class CueMixer {
   * it leaves. GATE joins here: the arrival banner ("Now
   * entering <district>.") is the Java-visible travel edge the
   * gate recipe always lacked; the banner is its visual twin.
-  * Markers are the exact strings the native surfaces emit. */
+  * Markers are the exact strings the native surfaces emit.
+  * Audio-depth-5: the street-pet line joins (PET_CHIME was the
+  * last dead kind with a clean text edge; POP/RAIN/SCOOTER_BELL
+  * stay recorded dead, no clean marker), and updates are
+  * audible-aware: an inaudible update (paused, unfocused, video)
+  * consumes nothing, so a banner still standing on return cues
+  * then, while one that came and left inaudibly never cues
+  * stale. */
  static final class TextCueEdges {
-  private boolean chef,level,quest,unlock,gate,slurp;
+  private boolean chef,level,quest,unlock,gate,slurp,pet;
   private String chatKey="";
-  java.util.EnumSet<Kind> updateWorld(String world) {
+  java.util.EnumSet<Kind> updateWorld(String world) { return updateWorld(world,true); }
+  java.util.EnumSet<Kind> updateWorld(String world,boolean audible) {
    java.util.EnumSet<Kind> out=java.util.EnumSet.noneOf(Kind.class);
+   if(!audible) return out;
    if(world==null) world="";
    // A conversation cues per bubble: the header line names the
    // speaker, so a direct swap to another speaker re-cues while
@@ -199,16 +215,20 @@ final class CueMixer {
    boolean nowQuest=world.contains("Quest complete:");
    boolean nowUnlock=world.contains("Unlocked:");
    boolean nowGate=world.contains("Now entering ");
+   boolean nowPet=world.contains("You pet ")||world.contains("leans into the petting")||world.contains("remembers your last visit and ");
    if(!nowChatKey.isEmpty()&&!nowChatKey.equals(chatKey)) out.add(Kind.CHAT);
    if(nowChef&&!chef) out.add(Kind.CHEF_CHIME);
    if(nowLevel&&!level) out.add(Kind.LEVEL_UP);
    if(nowQuest&&!quest) out.add(Kind.QUEST_COMPLETE);
    if(nowUnlock&&!unlock) out.add(Kind.UNLOCK);
    if(nowGate&&!gate) out.add(Kind.GATE);
-   chatKey=nowChatKey; chef=nowChef; level=nowLevel; quest=nowQuest; unlock=nowUnlock; gate=nowGate;
+   if(nowPet&&!pet) out.add(Kind.PET_CHIME);
+   chatKey=nowChatKey; chef=nowChef; level=nowLevel; quest=nowQuest; unlock=nowUnlock; gate=nowGate; pet=nowPet;
    return out;
   }
-  boolean updateCounter(String counter) {
+  boolean updateCounter(String counter) { return updateCounter(counter,true); }
+  boolean updateCounter(String counter,boolean audible) {
+   if(!audible) return false;
    boolean now=counter!=null && counter.contains("Ate ");
    boolean fire=now&&!slurp;
    slurp=now;
@@ -258,7 +278,10 @@ final class CueMixer {
   switch(kind) {
    case DAMAGE: return sweep(420,90,120);
    case HIT: return concat(tone(2000,25),tone(1400,35));
-   case CHAT: return concat(pop(),tone(hz,ms));
+   // Chat pitch/length come from the packed native cue; clamp so
+   // a corrupt value cannot allocate unbounded PCM on the audio
+   // thread or sound outside the audible band (audio-depth-5).
+   case CHAT: return concat(pop(),tone(Math.max(50,Math.min(4000,hz)),Math.max(10,Math.min(500,ms))));
    case SLURP: return sweep(800,300,250);
    case POP: return pop();
    case GROUND_IMPACT: return sweep(100,35,180);
