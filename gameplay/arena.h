@@ -370,12 +370,12 @@ struct Arena {
    }
    p.lockPrevHealth=p.health;
    if(!fightTargetLive() || p.health<=0 || !p.present) breakLock(p);
-   else if(p.connected && in.lockToggle) {
+   else if(p.connected && in.lockToggle && !in.cancel && p.stunTicks<=0) { // stun/cancel block the toggle like every other combat action (fight-feel depth 2)
     if(p.lockedOn) breakLock(p);
     else if(p.lockCooldownTicks<=0) { p.lockedOn=true; p.lockTimerTicks=kLockOnDurationTicks; p.lockOverrideTicks=0; }
    }
    if(!p.connected || p.stunTicks>0) p.lockOverrideTicks=0;
-   p.aiming=p.connected && in.aimHold && fightTargetLive();
+   p.aiming=p.connected && in.aimHold && fightTargetLive() && p.stunTicks<=0;
    if(p.stunImmuneTicks>0) --p.stunImmuneTicks;
    p.vx=p.vz=0;
    if(!p.connected) { cancelActions(i); continue; }
@@ -394,9 +394,13 @@ struct Arena {
    // consecutive ticks with the right stick past kLockStickOverride. A
    // flick past it only overrides facing for that tick; the counter
    // resets the moment the stick centers (or the player disconnects or
-   // is stunned, handled in the early block above).
+   // is stunned, handled in the early block above). Manual aim under
+   // L2 never counts: the Field Manual promises holding L2 aims by
+   // hand without breaking the lock, so the sanctioned aim resets the
+   // counter instead of feeding it (fight-feel depth 2; before this,
+   // L2 plus a deflected stick broke the lock at 30 ticks).
    if(p.lockedOn) {
-    if(aimLen>kLockStickOverride) { if(++p.lockOverrideTicks>=kLockOverrideBreakTicks) breakLock(p); }
+    if(aimLen>kLockStickOverride && !p.aiming) { if(++p.lockOverrideTicks>=kLockOverrideBreakTicks) breakLock(p); }
     else p.lockOverrideTicks=0;
    }
    if(p.lockedOn && !p.aiming && aimLen<=kLockStickOverride) { // locked: face the boss unless L2 holds aim or the right stick aims by hand
@@ -433,7 +437,8 @@ struct Arena {
       if(std::abs(safe(in.x))>=kChargeStackStillAxis || std::abs(safe(in.z))>=kChargeStackStillAxis) stackBroken[static_cast<std::size_t>(i)]=true; // stillness is STICK INPUT, not position: separation, black-hole pull, and grab/QTE throws move the body without breaking the stack
      }
      if(beforeEff<60 && std::min(60,p.chargeTicks*build[i].chargePercent/100)==60) p.events|=16;
-    } else if(p.charging && !p.guarding) { released=true; const int effCharge=std::min(60,p.chargeTicks*build[i].chargePercent/100); power=static_cast<float>(effCharge)/60.f; damage=10+effCharge/3; fullCharge=effCharge>=60; p.charging=false; p.chargeTime=0; p.chargeTicks=0; chargeStartTick[static_cast<std::size_t>(i)]=0; stackBroken[static_cast<std::size_t>(i)]=false; } // a guarded release is deferred: the charge is kept until Guard lifts
+    } else if(p.charging && !p.guarding && (p.inventory>0 || domainActive)
+              && [&]{ for(const auto& e:eggs) if(!e.active) return true; return false; }()) { released=true; const int effCharge=std::min(60,p.chargeTicks*build[i].chargePercent/100); power=static_cast<float>(effCharge)/60.f; damage=10+effCharge/3; fullCharge=effCharge>=60; p.charging=false; p.chargeTime=0; p.chargeTicks=0; chargeStartTick[static_cast<std::size_t>(i)]=0; stackBroken[static_cast<std::size_t>(i)]=false; } // a release the throw cannot honour yet is deferred, never lost: guarding (the original case), empty hands, or a full egg array all keep the charge until the egg can leave, then it leaves on its own (fight-feel depth 2; before this, releasing into a full array silently ate the charge). Releasing inside the 13-tick throw cooldown still loses the charge: deferring that case moved HOST_BENCH_CHECKSUM 3521 to 2799, so it is recorded for Boss ack with the input-buffering decision (PR #64), not shipped.
    }
    p.pickupCooldown=std::max(0.f,p.pickupCooldown-kStep);
    p.throwCooldown=std::max(0.f,p.throwCooldown-kStep);

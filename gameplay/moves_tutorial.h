@@ -489,7 +489,7 @@ inline std::string tutorialText(const MovesTutorial& t,unsigned presence=1u,bool
   case TutorialLesson::Dodge: out+="Dodge\nPress {Dodge} to dodge. The practice space is open floor, and a dodge carries you a short distance across it and avoids hits. (touch: DODGE / BACK)"; break;
   case TutorialLesson::Charge:
    out+="Charge\n";
-   out+=t.chargeReadySeen?"Charged! Release {Charge} to throw a charged egg toward the practice target ahead. (touch: release Charge)":"Hold {Charge} until the charge is ready, then release to throw a charged egg toward the practice target ahead. A charged egg hits harder. (touch: hold Charge, then release it to throw)";
+   out+=t.chargeReadySeen?"Charged! Release {Charge} to throw a charged egg toward the practice target ahead. (touch: release Charge)":"Hold {Charge} until the charge is ready, then release to throw a charged egg toward the practice target ahead. A charged egg hits harder. Getting hit or dodging drops the charge: release {Charge} and hold it again to restart. Releasing while guarding means the charge is kept until Guard lifts, then the egg leaves on its own. (touch: hold Charge, then release it to throw)";
    if(t.chargeStuckSeen && !t.chargeReadySeen) out+="\nThat hold is not charging: release {Charge} and hold it again.";
    break;
   case TutorialLesson::ChargeTogether:
