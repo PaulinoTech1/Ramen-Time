@@ -94,7 +94,8 @@ inline const char* gateSideWord(int side) { return side==-1?"west":side==1?"east
 // from kAreas, the same table travel() reads, so a hop's side and the
 // gate the party would walk through are the same side.
 inline int mapHopSide(AreaId from,AreaId to) {
- if(from==AreaId::Count || to==AreaId::Count) return 0;
+ if(static_cast<int>(from)<0 || static_cast<int>(from)>=kWorldAreas ||
+    static_cast<int>(to)<0 || static_cast<int>(to)>=kWorldAreas) return 0;
  const auto& def=kAreas[static_cast<std::size_t>(from)];
  if(to==def.west) return -1;
  if(to==def.east) return 1;
@@ -112,7 +113,9 @@ inline int mapHopSide(AreaId from,AreaId to) {
 // kAreas names are string literals, so the view stays valid forever
 // and composing a line from it allocates only the result.
 inline std::string_view areaShortNameView(AreaId area) {
- if(area==AreaId::Count) return "";
+ // Guidance depth 5: a corrupt area id has no name; indexing the
+ // table with it read out of bounds in the map text.
+ if(static_cast<int>(area)<0 || static_cast<int>(area)>=kWorldAreas) return "";
  const std::string_view name=kAreas[static_cast<std::size_t>(area)].name;
  const auto cut=name.find(" - ");
  return cut==std::string_view::npos?name:name.substr(0,cut);
@@ -126,7 +129,10 @@ inline std::string areaShortName(AreaId area) {
 struct MapRoute { std::vector<AreaId> path{}; float distance{}; float walkSeconds{}; float scooterSeconds{}; };
 inline MapRoute mapRoute(AreaId from,AreaId to,unsigned knownAreas=(1u<<static_cast<unsigned>(AreaId::Count))-1u) {
  MapRoute route;
- if(from==AreaId::Count || to==AreaId::Count) return route;
+ // Guidance depth 5: corrupt endpoints route nowhere; the BFS
+ // indexed its prev/dist arrays with them.
+ if(static_cast<int>(from)<0 || static_cast<int>(from)>=kWorldAreas ||
+    static_cast<int>(to)<0 || static_cast<int>(to)>=kWorldAreas) return route;
  if(from==to) { route.path.push_back(from); return route; }
  std::array<int,kWorldAreas> prev{}; prev.fill(-1);
  std::array<float,kWorldAreas> dist{}; dist.fill(0);
@@ -387,7 +393,9 @@ inline ObjectiveRoute objectiveRoute(AreaId from,AreaId to,const BossProgress& p
  ObjectiveRoute route;
  auto search=[&](bool allowGuarded)->bool {
   route=ObjectiveRoute{};
-  if(from==AreaId::Count || to==AreaId::Count) return false;
+  // Guidance depth 5: corrupt endpoints route nowhere (see mapRoute).
+  if(static_cast<int>(from)<0 || static_cast<int>(from)>=kWorldAreas ||
+     static_cast<int>(to)<0 || static_cast<int>(to)>=kWorldAreas) return false;
   if(from==to) { route.path.push_back(from); return true; }
   std::array<int,kWorldAreas> prev{}; prev.fill(-1);
   std::array<float,kWorldAreas> dist{}; dist.fill(0);
@@ -526,6 +534,10 @@ inline std::vector<MapCrossLink> mapCrossStreetLinks(unsigned visited) {
 // unvisited areas never print, because the area loop skips unvisited
 // areas before reaching them.
 inline std::string mapText(const DistrictWorld& world,const BossProgress& progress,AreaId destination=AreaId::Count,const HistoricalMap* hist=nullptr,const std::vector<MapQuestMarker>* questMarkers=nullptr,int kaedamaTier=0,const char* kaedamaTitle=nullptr,bool susanoGateAvailable=false) {
+ // Guidance depth 5: a corrupt destination is no destination; the
+ // route section indexed the area table and shifted the visited
+ // mask with it.
+ if(static_cast<int>(destination)<0 || static_cast<int>(destination)>=kWorldAreas) destination=AreaId::Count;
  std::string out; out.reserve(1024); out="WORLD MAP (no fast travel; walk or scooter)\n";
  // A Kaedama cycle names itself in the header: seals and boss lines
  // reset with the cycle while discovery carries over, so without the
