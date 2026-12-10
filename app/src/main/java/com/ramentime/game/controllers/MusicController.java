@@ -53,6 +53,10 @@ final class MusicController implements AudioManager.OnAudioFocusChangeListener {
    releasePlayer();
    routeKey=next;
    refresh();
+  } else if(AudioRoutePolicy.shouldRetryMusicAfterRoute(failed,!selected.isEmpty(),active,muted,routeKey,next)) {
+   failed=false;
+   routeKey=next;
+   refresh();
   } else routeKey=next;
  }
  boolean muted() { return muted; }

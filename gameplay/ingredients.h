@@ -63,7 +63,7 @@ inline constexpr std::array<IngredientDef,29> kIngredients{{
  // opportunity. Defeating the Chashu Emperor unlocks a specialized chashu
  // preparation, the emperor's own cut, braised slow. It is a culinary
  // trophy, not a stat: it has no combat build effect. Granted on victory.
- {"emperor_chashu","Emperor Chashu",IngredientCategory::Topping,2,"The emperor's own cut, braised slow","Defeat the Chashu Emperor"},
+ {"emperor_chashu","Emperor Chashu",IngredientCategory::Topping,2,"The emperor's own cut, braised slow. A culinary trophy: no combat effect","Defeat the Chashu Emperor"},
 }};
 inline const IngredientDef* ingredientById(const std::string& id) {
  for(const auto& d:kIngredients) if(id==d.id) return &d;

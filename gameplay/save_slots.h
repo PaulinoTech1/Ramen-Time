@@ -1,0 +1,196 @@
+// Save slots + shop checkpoints (Boss design 2026-12-09 08:35 EST;
+// save-format extension approved by Boss 2026-12-09 08:43 EST).
+//
+// DESIGN. Multiple saves per player, each an independent campaign
+// state in its own slot. Saving happens only outside fights: a boss
+// fight, a gate ambush (a regional fight), or a QTE cinematic refuses
+// the save, so a slot always holds a state the player can resume
+// from. Continue resumes at a checkpoint, and the checkpoints are
+// the ramen shops: a shop is a valid checkpoint only after that
+// shop's boss is defeated, and Continue places the party at the
+// furthest valid shop, outside its order trigger so resuming never
+// arms a fight. Before any boss falls there is no shop checkpoint
+// and Continue resumes at the Market start.
+//
+// FORMAT EXTENSION. The campaign bundle gains one record, RTSLOT 1,
+// carrying the slot metadata (slot index, occupied, seals,
+// checkpoint boss, day). A legacy 43-record bundle has no RTSLOT;
+// migration derives the metadata from its RTBOSS record and copies
+// every legacy record byte-identically, so existing saves load
+// losslessly into slot form. Each slot lives in its own prefs file
+// on device (Java side); this header owns the record, the
+// checkpoint derivation, the save-rule predicate inputs, and bundle
+// validation. A corrupted slot bundle fails closed: validation
+// rejects it whole and no other slot is touched.
+//
+// The Susano Chicken never anchors a checkpoint (hidden arena, no
+// shop to resume in), and the Golden Chicken anchors Kuru Kuru only
+// on a real defeat: the scripted opening records victoryCount,
+// never defeated, so the intended loss cannot mint a checkpoint.
+#pragma once
+#include <cmath>
+#include <cstdint>
+#include <limits>
+#include <locale>
+#include <map>
+#include <sstream>
+#include <string>
+#include "boss_progress.h"
+#include "boss_shops.h"
+#include "save_separation.h"
+#include "world_map.h"
+namespace ramen {
+inline constexpr int kSaveSlotCount{4};
+struct SaveSlotMeta {
+ int slot{0};
+ bool occupied{};
+ int seals{};
+ int checkpointBoss{-1}; // BossId ordinal, or -1 for no shop checkpoint yet
+ int day{1};
+};
+inline bool validSaveSlotMeta(const SaveSlotMeta& meta) {
+ if(meta.slot<0 || meta.slot>=kSaveSlotCount) return false;
+ if(meta.seals<0 || meta.seals>kSealCount) return false;
+ if(meta.checkpointBoss<-1 || meta.checkpointBoss>=kBossCount) return false;
+ if(meta.checkpointBoss==static_cast<int>(BossId::SusanoChicken)) return false;
+ if(meta.day<1 || meta.day>100000) return false;
+ if(!meta.occupied && (meta.seals!=0 || meta.checkpointBoss!=-1)) return false;
+ return true;
+}
+// Save format RTSLOT 1: magic + version + mealHash(payload) header
+// line, then one payload line: "<slot> <occupied> <seals>
+// <checkpointBoss> <day>". Transactional load with round-trip
+// canonicality, same discipline as RTCAMPAIGN.
+inline std::string saveSlotMeta(const SaveSlotMeta& meta) {
+ std::ostringstream s; s.imbue(std::locale::classic());
+ s<<meta.slot<<' '<<static_cast<int>(meta.occupied)<<' '<<meta.seals<<' '
+  <<meta.checkpointBoss<<' '<<meta.day<<'\n';
+ const auto payload=s.str();
+ return "RTSLOT 1 "+std::to_string(mealHash(payload))+"\n"+payload;
+}
+inline bool loadSlotMeta(const std::string& text,SaveSlotMeta& destination) {
+ if(text.size()>1024u) return false;
+ const auto nl=text.find('\n'); if(nl==std::string::npos) return false;
+ std::istringstream h(text.substr(0,nl)); h.imbue(std::locale::classic());
+ std::string magic; int version{}; std::uint32_t hash{};
+ if(!(h>>magic>>version>>hash) || magic!="RTSLOT" || version!=1) return false;
+ h>>std::ws; if(!h.eof()) return false;
+ const auto payload=text.substr(nl+1); if(mealHash(payload)!=hash) return false;
+ std::istringstream s(payload); s.imbue(std::locale::classic());
+ long long slot{},occupied{},seals{},checkpointBoss{},day{};
+ if(!(s>>slot>>occupied>>seals>>checkpointBoss>>day)) return false;
+ s>>std::ws; if(!s.eof()) return false;
+ if(occupied!=0 && occupied!=1) return false;
+ SaveSlotMeta candidate;
+ candidate.slot=static_cast<int>(slot);
+ candidate.occupied=occupied==1;
+ candidate.seals=static_cast<int>(seals);
+ candidate.checkpointBoss=static_cast<int>(checkpointBoss);
+ candidate.day=static_cast<int>(day);
+ if(slot!=candidate.slot || seals!=candidate.seals ||
+    checkpointBoss!=candidate.checkpointBoss || day!=candidate.day) return false;
+ if(!validSaveSlotMeta(candidate)) return false;
+ if(saveSlotMeta(candidate)!=text) return false;
+ destination=candidate; return true;
+}
+// A shop checkpoint is valid only after that shop's boss is defeated.
+inline bool checkpointShopValid(const BossProgress& progress,BossId id) {
+ if(id==BossId::SusanoChicken || id==BossId::Count) return false;
+ return progress.bosses[static_cast<std::size_t>(id)].defeated;
+}
+// The furthest valid checkpoint: the highest progression-order boss
+// whose shop is valid, or -1 when no boss has fallen yet.
+inline int checkpointBossFor(const BossProgress& progress) {
+ int best=-1;
+ for(int i=0;i<kBossCount;i++)
+  if(checkpointShopValid(progress,static_cast<BossId>(i))) best=i;
+ return best;
+}
+struct CheckpointPlacement {
+ AreaId area{AreaId::Market};
+ float x{0.f},z{0.f};
+ BossId boss{BossId::Count};
+ bool shopCheckpoint{};
+};
+// Where Continue puts the party: outside the checkpoint shop's
+// radius-2 order trigger, stepped toward the district centre so the
+// shop door reads in front of the party, clamped to walk bounds.
+// No valid shop yet: the Market start.
+inline CheckpointPlacement checkpointPlacement(const BossProgress& progress) {
+ CheckpointPlacement place;
+ const int boss=checkpointBossFor(progress);
+ if(boss<0) return place;
+ const BossId id=static_cast<BossId>(boss);
+ float sx=0.f,sz=0.f;
+ if(!bossSpotPosition(id,sx,sz)) return place;
+ place.area=bossMapArea(id);
+ place.boss=id;
+ place.shopCheckpoint=true;
+ const float len=std::sqrt(sx*sx+sz*sz);
+ const float step=2.75f; // trigger radius 2 plus arrival clearance
+ if(len>0.001f) { place.x=sx-sx/len*step; place.z=sz-sz/len*step; }
+ else { place.x=sx; place.z=sz+step; }
+ place.x=std::max(-kWalkBoundX,std::min(kWalkBoundX,place.x));
+ place.z=std::max(-kWalkBoundZ,std::min(kWalkBoundZ,place.z));
+ return place;
+}
+// Slot metadata derived from live campaign facts. One derivation, so
+// the title screen, the migration, and the save path cannot disagree
+// about what a slot holds.
+inline SaveSlotMeta slotMetaFor(int slot,const BossProgress& progress,int day) {
+ SaveSlotMeta meta;
+ meta.slot=slot;
+ meta.occupied=true;
+ meta.seals=sealCount(progress);
+ meta.checkpointBoss=checkpointBossFor(progress);
+ meta.day=day<1?1:day;
+ return meta;
+}
+// Select-screen label. Shape and text carry the state (slot number,
+// seals, checkpoint shop name); color is never the only signal.
+inline std::string slotLabel(const SaveSlotMeta& meta) {
+ std::ostringstream s; s.imbue(std::locale::classic());
+ s<<"Slot "<<(meta.slot+1);
+ if(!meta.occupied) { s<<" - Empty"; return s.str(); }
+ s<<" - Seals "<<meta.seals<<"/"<<kSealCount<<" - Day "<<meta.day<<" - Checkpoint: ";
+ if(meta.checkpointBoss>=0) s<<bossShopSpec(static_cast<BossId>(meta.checkpointBoss)).shopName;
+ else s<<"Worcester Public Ramen Market (start)";
+ return s.str();
+}
+// A slot bundle is the campaign record set for one slot, keyed by
+// prefs key. Validation fails closed: every record magic must be
+// owned, the RTSLOT record must parse and name this slot, and an
+// occupied slot must carry its boss record. Nothing is mutated.
+inline bool validSlotBundle(const std::map<std::string,std::string>& bundle,int slot) {
+ if(slot<0 || slot>=kSaveSlotCount) return false;
+ const auto slotIt=bundle.find("slot");
+ if(slotIt==bundle.end()) return false;
+ SaveSlotMeta meta;
+ if(!loadSlotMeta(slotIt->second,meta)) return false;
+ if(meta.slot!=slot) return false;
+ for(const auto& entry:bundle) {
+  if(entry.second.empty()) continue;
+  if(recordOwner(recordMagic(entry.second))==SaveRecordOwner::Unknown) return false;
+ }
+ if(meta.occupied && bundle.find("boss")==bundle.end()) return false;
+ return true;
+}
+// Legacy migration: a pre-slot bundle (43 records, no RTSLOT) becomes
+// slot form. Every legacy record is copied byte-identically; the
+// slot metadata is derived from the RTBOSS record when present. The
+// input bundle is never mutated, and a bundle that already carries
+// slot metadata is refused so migration cannot run twice.
+inline bool migrateLegacyBundle(const std::map<std::string,std::string>& legacy,int slot,
+                                std::map<std::string,std::string>& migrated) {
+ if(slot<0 || slot>=kSaveSlotCount) return false;
+ if(legacy.find("slot")!=legacy.end()) return false;
+ BossProgress progress;
+ const auto bossIt=legacy.find("boss");
+ if(bossIt!=legacy.end() && !loadBossProgress(bossIt->second,progress)) return false;
+ std::map<std::string,std::string> candidate=legacy;
+ candidate["slot"]=saveSlotMeta(slotMetaFor(slot,progress,1));
+ if(!validSlotBundle(candidate,slot)) return false;
+ migrated=candidate;
+ return true;
+}
+}

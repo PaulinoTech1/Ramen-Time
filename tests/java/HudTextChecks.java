@@ -85,7 +85,9 @@ public final class HudTextChecks {
   // Interact and Dodge / Back.
   java.util.function.Function<String,String> touch=a->{ String t=HudText.touchLabel(a); return t!=null?t:HudText.defaultLabel(a); };
   check("Interact".equals(HudText.touchLabel("Confirm")) && "Dodge / Back".equals(HudText.touchLabel("Dodge")) && "Pick Up Eggs".equals(HudText.touchLabel("Collect")),"touch names the on-screen Interact, Dodge / Back and Pick Up Eggs buttons");
-  check(HudText.touchLabel("Throw")==null && HudText.touchLabel("Explore")==null && HudText.touchLabel("Soy sauce")==null,"actions with no touch button keep the controller label and their authored touch hint");
+  check(HudText.touchLabel("Throw")==null,"Throw has no button; it keeps the controller label and its authored tap hint");
+  check("Explore District".equals(HudText.touchLabel("Explore")) && "Soy Sauces".equals(HudText.touchLabel("Soy sauce")),"touch names the on-screen Explore District and Soy Sauces buttons");
+  check(HudText.readable("Press {Explore} to leave the market.",touch).equals("Press Explore District to leave the market."),"touch: the explore prompt names the Explore District button");
   check(HudText.readable("Page 1 of 3 - Press X to continue.",touch).equals("Page 1 of 3 - Press Interact to continue."),"touch: the arrival page prompt names Interact");
   check(HudText.readable("New here? Press {Dodge} for moves practice, or press {Confirm} to start lunch.",touch).equals("New here? Press Dodge / Back for moves practice, or press Interact to start lunch."),"touch: the moves-practice offer names the touch buttons");
   check(HudText.readable("A boss waits just inside. Press Square to return to the Market if you need to leave.",touch).contains("Press Return to Market to return to the Market"),"touch: the retreat names the Return to Market button");
