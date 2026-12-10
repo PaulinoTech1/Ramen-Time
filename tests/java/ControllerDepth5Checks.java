@@ -17,13 +17,17 @@ public final class ControllerDepth5Checks {
   r2.synchronize(List.of(new DeviceRecord(-1,"Ghost",1,2,"g"),new DeviceRecord(5,"Pad",1,2,"p")));
   check(r2.size()==1&&r2.findByDeviceId(-1)==null,"negative device id not registered");
   r2.noteInput(-1,123);check(r2.findByDeviceId(5).lastInputMillis==0,"negative noteInput no-op");
-  // Corrupt trigger feels never become maximum resistance.
-  check(TriggerFeelPolicy.zoneStrength(0x100,0)==1,"empty ramp lo clamps to 1");
-  check(TriggerFeelPolicy.zoneStrength(0x100,9)==1,"empty ramp hi clamps to 1");
-  check(TriggerFeelPolicy.zoneStrength(0x1F0,0)==8,"oversize lo clamps to 8");
-  check(TriggerFeelPolicy.zoneStrength(0x108,9)==8,"hi below lo rises to lo");
+  // Corrupt trigger feels never become maximum resistance. Haptics
+  // depth 5 tightened the clamp to fail closed: a malformed ramp is
+  // not a ramp at all (strength 0 in every zone) and encodes as
+  // effect off, not as the clamped strength 1.
+  check(TriggerFeelPolicy.zoneStrength(0x100,0)==0,"empty ramp is not a ramp");
+  check(TriggerFeelPolicy.zoneStrength(0x100,9)==0,"empty ramp reads no strength");
+  check(TriggerFeelPolicy.zoneStrength(0x1F0,0)==0,"oversize lo is not a ramp");
+  check(TriggerFeelPolicy.zoneStrength(0x108,9)==0,"zero lo is not a ramp");
+  check(TriggerFeelPolicy.zoneStrength(TriggerFeelPolicy.ramp(0,9),0)==1,"ramp() still clamps its own inputs");
   byte[] usb=TriggerReport.usb(0x300,0x100);
-  check(usb[11]==0x21&&(usb[14]&7)==0,"corrupt ramp encodes strength 1 not 8");
+  check(usb[11]==0&&usb[12]==0&&usb[13]==0,"corrupt ramp encodes effect off, never strength 8");
   check(TriggerReport.relayRight(TriggerReport.relayMessage(0x300,0))==0x100,"relay masks corrupt feel");
   // Normalized axes sanitize and aliases never overwrite canonical axes.
   NormalizedGamepad g=new NormalizedGamepad();
