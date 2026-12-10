@@ -69,7 +69,7 @@ inline std::string districtAtmosphereNote(AreaId area, int hour, const Weather& 
   case WeatherPhase::Gathering: tag = " | Rain gathering"; break;
   case WeatherPhase::Rain: tag = " | Rain"; break;
   case WeatherPhase::Easing: tag = " | Rain easing"; break;
-  case WeatherPhase::Clear: tag = weather.wetness > 0 ? " | Wet ground" : ""; break;
+  case WeatherPhase::Clear: tag = weather.groundWet() ? " | Wet ground" : ""; break;
  }
  std::string out = std::string("[") + dayPeriodLabel(p) + tag + "] ";
  if (!d) {
@@ -77,14 +77,14 @@ inline std::string districtAtmosphereNote(AreaId area, int hour, const Weather& 
   if (weather.intensity() >= 500) return out + "Rain slides off Worcester's three-decker porches, prime hot-broth weather.";
   if (weather.phase == WeatherPhase::Gathering) return out + "Clouds gather over Worcester's three-decker porches; broth weather is on its way.";
   if (weather.phase == WeatherPhase::Easing) return out + "The rain eases over Worcester's three-decker porches.";
-  if (weather.wetness > 0) return out + "Worcester's three-decker porches drip over wet pavement.";
+  if (weather.groundWet()) return out + "Worcester's three-decker porches drip over wet pavement.";
   return out + "Worcester's three-decker porches stand over dry pavement.";
  }
  if (weather.intensity() >= 500) return out + d->rain;
  out += districtPeriodLine(*d, p);
  if (weather.phase == WeatherPhase::Gathering) out += " Clouds are gathering; rain is on its way.";
  else if (weather.phase == WeatherPhase::Easing) out += " The rain is easing off.";
- else if (weather.phase == WeatherPhase::Clear && weather.wetness > 0) out += " The ground is still wet from the rain.";
+ else if (weather.phase == WeatherPhase::Clear && weather.groundWet()) out += " The ground is still wet from the rain.";
  return out;
 }
 

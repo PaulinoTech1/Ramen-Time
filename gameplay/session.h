@@ -2989,7 +2989,7 @@ struct Session {
   // Technocopia entrance) must not hide the next gate for four seconds.
   line=explorationGoal();
   if(line.empty()) line=areaArrivalLine(world.area,missRamen.sequenceComplete,discoveredBossMask());
-  const auto ev=evaluateLivingEvent(world.area,clock.minuteOfDay,weather.raining());
+  const auto ev=evaluateLivingEvent(world.area,clock.minuteOfDay,weather.rainFelt());
   if(ev.active) line+=std::string("\n[")+ev.title+"] "+ev.description;
   const std::string actPrefix=completeGameMode?(std::string(campaignActTitle(campaignActFor(bossProgress)))+"  ·  "):"";
   // District identity pass B: the banner closes with the district's
@@ -4356,7 +4356,7 @@ struct Session {
  // Named NPC conditions (depth pass 2): the rain/night coda for a
  // talk line, derived from live weather and clock. See
  // gameplay/npc_conditions.h.
- NpcCondition npcCondition() const { return npcConditionNow(weather.raining(),clock.hour()); }
+ NpcCondition npcCondition() const { return npcConditionNow(weather.rainFelt(),clock.hour()); }
  std::string withAjitamaLore(std::string text,AjitamaSpeakerKind kind,int key) const {
   const std::string lore=ajitamaLoreLine(kind,key,progress.defeats>0,sealCount(bossProgress),bossProgress.susanoDefeated);
   if(!lore.empty()) { text+="\n"; text+=lore; }
@@ -4938,7 +4938,7 @@ struct Session {
  bool inInterior() const { return (world.exploring && world.area==AreaId::Market) || world.area==AreaId::TechnocopiaLobby || world.area==AreaId::TechnocopiaResearch || missInterior.active || missInterior.ordering || bettysInterior.active; }
  bool outdoors() const { return !meal.counterOpen && !fortuneBlocking() && !inInterior() && (opening.stage==OpeningStage::OutsideMarket || world.exploring); }
  Weather localWeather() const { return outdoors()?weather:Weather{}; }
- CatWeather catWeather() const { return localWeather().raining()?CatWeather::Inclement:CatWeather::Calm; }
+ CatWeather catWeather() const { return localWeather().rainFelt()?CatWeather::Inclement:CatWeather::Calm; }
  void prepareArenaFrame(const std::array<Input,12>& in,unsigned presence) { if(fortuneBlocking() || world.exploring) return; for(int i=0;i<12;i++) if(in[static_cast<std::size_t>(i)].cancel) arena.cancelActions(i); arena.setPresence(presence&4095u); }
  // The specific reason exploration is refused, for the HUD (Pixel feedback:
  // the old generic line never named the actual blocker). Empty when
@@ -5880,7 +5880,7 @@ struct Session {
   return names;
  }
  void refreshFestivalContext(unsigned presence=0) {
-  festival.contextHour=clock.hour(); festival.contextRaining=weather.raining();
+  festival.contextHour=clock.hour(); festival.contextRaining=weather.rainFelt();
   festival.contextSeals=sealCount(bossProgress); festival.contextComplete=bossProgress.susanoDefeated;
   festival.contextShellShock=progress.defeats>0; festival.tastingPoolLeft=festivalTastingPoolLeft();
   festival.nextTastingNames=festivalNextTastingNames();
@@ -6243,7 +6243,7 @@ struct Session {
    // frame like the other modals. The menu text rides ambientText so it
    // stays visible while the menu is open; leaving clears it.
    const auto outcome=missInterior.stepOrder(in,presence,meal);
-   if(missInterior.ordering) { ambientText=missInterior.orderText(meal,presence,clock.hour(),weather.raining(),sealCount(bossProgress),bossProgress.susanoDefeated); ambientTextTicks=240; }
+   if(missInterior.ordering) { ambientText=missInterior.orderText(meal,presence,clock.hour(),weather.rainFelt(),sealCount(bossProgress),bossProgress.susanoDefeated); ambientTextTicks=240; }
    else { ambientText.clear(); ambientTextTicks=0; world.requireRelease(); meal.requireRelease(); }
    (void)outcome;
    return;
@@ -6419,7 +6419,7 @@ struct Session {
    if(brothWalkers.maybeSpawn(world.area,clock.day,world.visits[static_cast<std::size_t>(world.area)],cinematicDef!=nullptr || regional.has_value() || chats.active() || winter.modalActive()) && (ambientText.empty() || ambientTextTicks==0)) { ambientText=brothWalkers.text(presence); ambientTextTicks=bannerDwellTicks(ambientText,240); } // spawn announcement yields to a live banner
    if(ambientTextTicks>0 && --ambientTextTicks==0) ambientText.clear();
    if(world.area==AreaId::KelleySquare) {
-    StuggleContext sctx; sctx.raining=weather.raining(); sctx.liberatedRestaurants=sealCount(bossProgress); sctx.maxPlayerLevel=maxPlayerLevel(); sctx.susanoDefeated=bossProgress.susanoDefeated; sctx.chickenNearby=false; sctx.kelleyVisits=world.visits[2];
+    StuggleContext sctx; sctx.raining=weather.rainFelt(); sctx.liberatedRestaurants=sealCount(bossProgress); sctx.maxPlayerLevel=maxPlayerLevel(); sctx.susanoDefeated=bossProgress.susanoDefeated; sctx.chickenNearby=false; sctx.kelleyVisits=world.visits[2];
     stuggle.step(world.walkers,presence,clock,sctx);
     syncStuggleMemory();
     if(stuggle.currentDialogue!=-3) stuggleRepeatShown=false;
@@ -6459,7 +6459,7 @@ struct Session {
    if(streetPets.area!=world.area || streetPets.day!=clock.day) streetPets.rebuildForArea(world.area,clock.day);
    float petPx[12]{},petPz[12]{};
    for(unsigned pi=0;pi<12;pi++) { petPx[pi]=world.walkers[pi].x; petPz[pi]=world.walkers[pi].z; }
-   streetPets.step(petPx,petPz,presence,clock.hour(),weather.raining());
+   streetPets.step(petPx,petPz,presence,clock.hour(),weather.rainFelt());
    coop.tickTimers();
    coopEmotes.tick();
    if(completeGameMode) {
@@ -6974,7 +6974,7 @@ struct Session {
     if(world.area==AreaId::SouthbridgeStreet && missRamen.nearDiner(world.walkers,i) && (!world.nearGate(i) || !stayInAreaReason().empty())) {
      if(missRamen.sequenceComplete && missInterior.sequenceComplete) {
       missInterior.beginOrder(static_cast<int>(i));
-      ambientText=missInterior.orderText(meal,presence,clock.hour(),weather.raining(),sealCount(bossProgress),bossProgress.susanoDefeated); ambientTextTicks=240;
+      ambientText=missInterior.orderText(meal,presence,clock.hour(),weather.rainFelt(),sealCount(bossProgress),bossProgress.susanoDefeated); ambientTextTicks=240;
      } else if(missRamen.sequenceComplete) {
       const bool wasComplete=missInterior.sequenceComplete;
       missInterior.interact(static_cast<int>(i),world.visits[7],presence);
@@ -7222,7 +7222,7 @@ struct Session {
      world.requireRelease(); return;
     }
     if(world.area==AreaId::KelleySquare && stuggle.present && stuggle.nearestPlayerDistance(world.walkers,presence)<=2.f) {
-     StuggleContext sctx; sctx.raining=weather.raining(); sctx.liberatedRestaurants=sealCount(bossProgress); sctx.maxPlayerLevel=maxPlayerLevel(); sctx.susanoDefeated=bossProgress.susanoDefeated; sctx.chickenNearby=false; sctx.kelleyVisits=world.visits[2];
+     StuggleContext sctx; sctx.raining=weather.rainFelt(); sctx.liberatedRestaurants=sealCount(bossProgress); sctx.maxPlayerLevel=maxPlayerLevel(); sctx.susanoDefeated=bossProgress.susanoDefeated; sctx.chickenNearby=false; sctx.kelleyVisits=world.visits[2];
      stuggle.interact(sctx);
      syncStuggleMemory();
      ambientText=stuggle.currentText(); ambientTextTicks=bannerDwellTicks(ambientText,240);
@@ -7278,7 +7278,7 @@ struct Session {
        } else xpCooldownLeft=shopCooldownTicks[static_cast<std::size_t>(shopIdx)];
       }
       coopEmotes.trigger(static_cast<int>(i),CoopEmoteKind::RamenTime);
-      ambientText=chefMilestoneGreeting(districtShopChefLine(shopIdx,clock.hour(),weather.raining()).c_str(),quests.hasAchievement(kAchievementFifthBowl),kaedama.tier,wooBoxes.allFound(),weather.raining())+" ("+districtShopHealNote(healMin,healMax)+" | "+std::string(shopBuffLabel(activeShopBuff))+" 5 min | "+formatRamenPassport(districtShopsTastedMask)+")";
+      ambientText=chefMilestoneGreeting(districtShopChefLine(shopIdx,clock.hour(),weather.rainFelt()).c_str(),quests.hasAchievement(kAchievementFifthBowl),kaedama.tier,wooBoxes.allFound(),weather.rainFelt())+" ("+districtShopHealNote(healMin,healMax)+" | "+std::string(shopBuffLabel(activeShopBuff))+" 5 min | "+formatRamenPassport(districtShopsTastedMask)+")";
       if(xpGranted>0) ambientText+=" +"+std::to_string(xpGranted)+" XP.";
       else if(xpCooldownLeft>0) ambientText+=" XP treat on cooldown, again in "+std::to_string((xpCooldownLeft+59)/60)+"s.";
       if(!unlockNote.empty()) ambientText+="\n"+unlockNote;
@@ -7362,7 +7362,7 @@ struct Session {
        ambientTextTicks=120;
        world.requireRelease(); return;
       }
-      ambientText=streetPets.pet(petIdx,static_cast<int>(i),weather.raining(),progress.defeats>0,clock.hour(),bossProgress.susanoDefeated);
+      ambientText=streetPets.pet(petIdx,static_cast<int>(i),weather.rainFelt(),progress.defeats>0,clock.hour(),bossProgress.susanoDefeated);
       ambientTextTicks=bannerDwellTicks(ambientText,180);
       const int healed=std::min(5,std::max(0,arena.build[i].maxHealth-arena.players[i].health));
       arena.players[i].health+=healed;

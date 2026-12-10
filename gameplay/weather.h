@@ -18,6 +18,18 @@ struct Weather {
   }
  }
  bool raining() const { return intensity()>0; }
+ // Weather depth pass 4: raining() is true from the first Gathering
+ // tick (0.3% intensity, zero drops drawn), so every text claim fed
+ // by it described a downpour under a dry sky: NPC rain codas, living
+ // events, chef and festival rain lines. Depth 3 set half intensity
+ // as where the district rain line turns honest; rainFelt is that
+ // one derivation for every spoken/written rain claim. raining()
+ // stays for wetting, particles, and rain observation.
+ bool rainFelt() const { return intensity()>=500; }
+ // Residual wetness decays 1/tick for ~1000 ticks; at trace levels
+ // the sheen is invisible and the percent reads 0, so wet-ground
+ // claims wait for a tenth of saturation.
+ bool groundWet() const { return wetness>=100; }
  void step() {
   particleTick=(particleTick+1)%3600;
   if(++phaseTicks>=duration()) { phaseTicks=0; phase=static_cast<WeatherPhase>((static_cast<int>(phase)+1)%4); }
@@ -80,11 +92,14 @@ inline bool validWeather(const Weather& w) {
 // are exact derivations (60 ticks = 1 game minute), never a guess.
 // Before this, no surface stated either: pause showed the phase only
 // and the guide clock line carried no weather at all.
+inline int weatherPhaseIndex(const Weather& w) {
+ return std::clamp(static_cast<int>(w.phase),0,3);
+}
 inline std::string weatherForecastText(const Weather& w) {
  constexpr const char* next[]={"Rain gathers","Full rain","Rain eases","Clear"};
  const int remaining=std::max(1,w.duration()-w.phaseTicks);
  const int minutes=std::max(1,(remaining+59)/60);
- return std::string(next[static_cast<int>(w.phase)])+" in about "+std::to_string(minutes)+" min";
+ return std::string(next[weatherPhaseIndex(w)])+" in about "+std::to_string(minutes)+" min";
 }
 // Appends "Phase, next change in about N min" in place (the guide clock
 // line is inside the perf_depth2 allocation ceiling). Same words as the
@@ -92,7 +107,7 @@ inline std::string weatherForecastText(const Weather& w) {
 inline void appendWeatherShortText(std::string& out,const Weather& w) {
  constexpr const char* names[]={"Clear","Rain gathering","Rain","Rain easing"};
  constexpr const char* next[]={"rain gathers","full rain","eases","clear"};
- const int phase=static_cast<int>(w.phase);
+ const int phase=weatherPhaseIndex(w);
  const int remaining=std::max(1,w.duration()-w.phaseTicks);
  const int minutes=std::max(1,(remaining+59)/60);
  out+=names[phase]; out+=", "; out+=next[phase]; out+=" in about "; out+=std::to_string(minutes); out+=" min";
@@ -106,8 +121,8 @@ inline std::string weatherText(const Weather& w) {
  constexpr const char* names[]={"CLEAR","RAIN GATHERING","RAIN","RAIN EASING"};
  // Percents round to nearest: truncating read 99% at 99.6% rain and
  // 99% at saturated-but-one wetness, understating both transitions.
- const auto percent=[](int milli){ return std::min(100,(milli+5)/10); };
- return std::string("WORCESTER WEATHER: ")+names[static_cast<int>(w.phase)]+" | "+weatherForecastText(w)+" | Rain "+std::to_string(percent(w.intensity()))+"% | Ground wetness "+std::to_string(percent(w.wetness))+"% (cosmetic; no traction, scooter, or combat change)";
+ const auto percent=[](int milli){ return std::clamp((milli+5)/10,0,100); };
+ return std::string("WORCESTER WEATHER: ")+names[weatherPhaseIndex(w)]+" | "+weatherForecastText(w)+" | Rain "+std::to_string(percent(w.intensity()))+"% | Ground wetness "+std::to_string(percent(w.wetness))+"% (cosmetic; no traction, scooter, or combat change)";
 }
 inline std::string saveWeather(const Weather& w) {
  const auto payload=std::to_string(static_cast<int>(w.phase))+" "+std::to_string(w.phaseTicks)+" "+std::to_string(w.wetness)+" "+std::to_string(w.particleTick);
