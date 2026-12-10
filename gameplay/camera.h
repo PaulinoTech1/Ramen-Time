@@ -66,6 +66,9 @@ inline constexpr float kCameraZoomMax=2.f;
 // supplies the live aspect. Invalid inputs return base unchanged.
 struct CameraPoint { float x{}, z{}; };
 inline CameraFrame accommodateCameraFrame(const CameraFrame& base,const CameraPoint* points,int count,float aspect,float baseHalfHeight) {
+ // Arena depth 5: a corrupt base frame (NaN offset/tilt/pan/zoom)
+ // was copied into every result. Fall back to the gameplay frame.
+ if(!std::isfinite(base.panX)||!std::isfinite(base.panZ)||!std::isfinite(base.tiltY)||!std::isfinite(base.tiltZ)||!std::isfinite(base.offsetY)||!std::isfinite(base.zoom)) return gameplayCameraFrame();
  if(points==nullptr || count<=0 || aspect<=0.f || baseHalfHeight<=0.f || !std::isfinite(aspect) || !std::isfinite(baseHalfHeight)) return base;
  if(!std::isfinite(points[0].x) || !std::isfinite(points[0].z)) return base;
  float minX=points[0].x,maxX=points[0].x,minZ=points[0].z,maxZ=points[0].z;
@@ -114,7 +117,7 @@ inline CameraFrame accommodateCameraFrame(const CameraFrame& base,const CameraPo
 // and right edges, at the camera's pan). The arena is 14 wide (x [-7,7]),
 // so on a wide screen halfW exceeds 7 and the sides show empty world
 // unless the environment fills them (the backdrop in native.cpp).
-inline float visibleHalfWidth(float aspect,float zoom) { return std::max(6.4f,9.f/aspect)/std::max(0.5f,zoom)*aspect; }
+inline float visibleHalfWidth(float aspect,float zoom) { if(!std::isfinite(aspect)||aspect<=0) aspect=16.f/9.f; if(!std::isfinite(zoom)||zoom<=0) zoom=1.f; return std::max(6.4f,9.f/aspect)/std::max(0.5f,zoom)*aspect; } // arena depth 5: NaN aspect/zoom gave a NaN half-width
 // Seamless exploration camera (Stream 4): the exploration camera follows
 // the party centroid in continuous world coordinates across area
 // boundaries, with no snap.

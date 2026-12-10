@@ -2747,7 +2747,7 @@ struct Session {
   const auto cands=talkCandidates(i);
   if(cands.size()<2) return;
   const int cur=resolveTalkSelectionIndex(npcSelections[i],cands);
-  int next=(cur+dir)%static_cast<int>(cands.size());
+  int next=(cur+(dir>0?1:-1))%static_cast<int>(cands.size()); // sign only: corrupt magnitude cannot overflow (depth 5)
   if(next<0) next+=static_cast<int>(cands.size());
   const auto& pick=cands[static_cast<std::size_t>(next)];
   npcSelections[i]=NpcSelection{pick.kind,pick.id,true};
@@ -3006,10 +3006,12 @@ struct Session {
    } else if(completeGameMode && nearSparringMat(world.area,world.walkers[i].x,world.walkers[i].z)) {
     if(!head.empty()) head+="\n";
     appendPlayerLabel(head,i); head+=": Press Confirm to spar with the Practice Rooster & test your Bowl Loadout.";
-   } else if(talkCandidates(i).empty()) {
+   } else if(talkCandidates(i).empty() && !interactClaimedAboveChats(i) && chatBranchId(i)<0) {
     // Cats depth 4: talk branches route before pets, so beside a
     // talk candidate the press talks; prompting a pet press there
-    // promised an action the press would not take.
+    // promised an action the press would not take. Depth 5: the
+    // landmark/chat branches above pets claim the press the same
+    // way, so the prompt mirrors the full routing order.
     const int petIdx=streetPets.nearestPet(world.walkers[i].x,world.walkers[i].z);
     if(petIdx>=0) {
      const auto& pet=streetPets.pets[static_cast<std::size_t>(petIdx)];

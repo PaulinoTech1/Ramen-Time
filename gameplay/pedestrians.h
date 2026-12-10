@@ -72,7 +72,11 @@ inline constexpr int kPedestrianLookCount=24;
 inline constexpr int kPedestrianCrowdCapacity=20;
 // Pedestrian count for an area: 4 outdoors, 0 in the Technocopia
 // interiors (they have no street gates and no street life).
+inline bool validPedestrianArea(AreaId area) {
+ return area>=static_cast<AreaId>(0) && area<AreaId::Count;
+}
 inline int pedestrianCountForArea(AreaId area) {
+ if(!validPedestrianArea(area)) return 0; // corrupt area: no crowd (depth 5)
  return (area==AreaId::TechnocopiaLobby || area==AreaId::TechnocopiaResearch) ? 0 : kMaxPedestriansPerArea;
 }
 // Keep-out spots: every radius-2 trigger centre and every roster NPC
@@ -111,6 +115,7 @@ inline constexpr std::array<PedestrianKeepOut,46> kPedestrianKeepOuts{{
 // at least 2.0 from every keep-out spot, at least 1.3 from every gate
 // centre, and out of the Market counter zone.
 inline bool pedestrianClear(AreaId area,float x,float z) {
+ if(!validPedestrianArea(area)) return false; // never index kAreas corruptly
  if(!std::isfinite(x) || !std::isfinite(z)) return false;
  if(std::abs(x)>6.5f || std::abs(z)>3.5f) return false;
  if(std::abs(z)<1.2f) return false; // the primary walking lane, 2.4 wide
@@ -312,8 +317,13 @@ inline void stepPedestrian(AreaId area,AmbientPedestrian& p) {
 }
 // Step a whole crowd once per tick. No interaction with anything: the
 // crowd reads only its own state and the area.
+// Corrupt crowd count clamps to the array capacity (depth 5): the
+// step/build/scheduler loops never read past the pedestrian array.
+inline int pedestrianCrowdStepCount(const PedestrianCrowd& c) {
+ return std::clamp(c.count,0,kPedestrianCrowdCapacity);
+}
 inline void stepPedestrianCrowd(PedestrianCrowd& c) {
- for(int i=0;i<c.count;i++) stepPedestrian(c.area,c.pedestrians[static_cast<std::size_t>(i)]);
+ for(int i=0;i<pedestrianCrowdStepCount(c);i++) stepPedestrian(c.area,c.pedestrians[static_cast<std::size_t>(i)]);
 }
 // Build one pedestrian's figure, following buildPlayerModel in
 // gameplay/models.h: body box, head sphere, two feet, a walk bob while
@@ -364,7 +374,7 @@ inline Model buildPedestrianModel(const AmbientPedestrian& p,const PedestrianLoo
 // drawModel call per frame.
 inline Model buildPedestrianCrowdModel(const PedestrianCrowd& c,int ticks) {
  Model out;
- for(int i=0;i<c.count;i++) {
+ for(int i=0;i<pedestrianCrowdStepCount(c);i++) {
   const Model one=buildPedestrianModel(c.pedestrians[static_cast<std::size_t>(i)],c.looks[static_cast<std::size_t>(i)],ticks);
   out.parts.insert(out.parts.end(),one.parts.begin(),one.parts.end());
  }

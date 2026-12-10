@@ -27,8 +27,13 @@ inline bool hitsChicken3D(Vec3 from,Vec3 to,float x,float z,float height) {
         sweptBox3D(from,to,eggHalf,{x-.37f,height+1.55f,z-.17f},{x+.37f,height+2.45f,z+.57f});
 }
 // Bounded XZ collision for the prototype: players radius .32, grounded boss .8.
-inline void clampPlayer(float& x,float& z,float halfWidth=7.f) { x=std::clamp(x,-halfWidth,halfWidth); z=std::clamp(z,-4.5f,5.f); }
+// Arena depth 5: std::clamp passes NaN through, and separation then
+// spread one corrupt position to every healthy player it touched
+// (d2 NaN fails the >= early-out, push goes NaN). Non-finite
+// coordinates land at arena center; finite behavior is unchanged.
+inline void clampPlayer(float& x,float& z,float halfWidth=7.f) { if(!std::isfinite(halfWidth)||halfWidth<0) halfWidth=7.f; x=std::isfinite(x)?std::clamp(x,-halfWidth,halfWidth):0.f; z=std::isfinite(z)?std::clamp(z,-4.5f,5.f):0.f; }
 inline void separatePlayers(float& ax,float& az,float& bx,float& bz,float halfWidth=7.f) {
+ clampPlayer(ax,az,halfWidth); clampPlayer(bx,bz,halfWidth);
  float dx=bx-ax,dz=bz-az,d2=dx*dx+dz*dz;
  if(d2>=.4096f) return;
  float distance=std::sqrt(d2);
@@ -39,6 +44,7 @@ inline void separatePlayers(float& ax,float& az,float& bx,float& bz,float halfWi
 }
 inline void separateBoss(float& x,float& z,float bossX,float bossZ,float halfWidth=7.f) {
  constexpr float radius=1.12f;
+ clampPlayer(x,z,halfWidth); if(!std::isfinite(bossX)||!std::isfinite(bossZ)) return; // corrupt boss body never poisons the player
  float dx=x-bossX,dz=z-bossZ,d2=dx*dx+dz*dz;
  if(d2>=radius*radius) return;
  const float oldX=x,oldZ=z;
