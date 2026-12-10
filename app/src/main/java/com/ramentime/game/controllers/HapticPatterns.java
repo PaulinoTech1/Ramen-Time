@@ -15,6 +15,9 @@ public final class HapticPatterns {
  private HapticPatterns() {}
 
  public static long[] timings(Feedback.Event event) {
+  // Haptics depth 5: a null event is silence (empty waveform),
+  // never a throw and never the PlayerDamage default shape.
+  if(event==null) return new long[0];
   switch(event) {
    case GroundSlam: return new long[]{75,35,150};
    // Living Arena prop moves: one unmistakable shape per prop.
@@ -53,6 +56,7 @@ public final class HapticPatterns {
  }
 
  public static int[] amplitudes(Feedback.Event event) {
+  if(event==null) return new int[0];
   switch(event) {
    case GroundSlam: return new int[]{255,0,200};
    case PropMove: return new int[]{110};

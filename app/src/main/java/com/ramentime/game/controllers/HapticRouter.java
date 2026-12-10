@@ -27,6 +27,10 @@ public final class HapticRouter {
   * the same event as the default for teleport-hit, phase-change,
   * cured, and any unknown bit. */
  public static Feedback.Event resolve(int rawEvents) {
+  // Haptics depth 5: bits 0..24 are allocated and bit 31 never
+  // is, so a negative word is a corrupt snapshot slot, not a
+  // ground slam. Fail closed like unknown bits below.
+  if(rawEvents<0) return null;
   int events=rawEvents & ~CLUCK_SOUND_BIT;
   if(events==0) return null;
   if((events&32768)!=0) return Feedback.Event.GroundSlam;
@@ -80,7 +84,7 @@ public final class HapticRouter {
   * so the connect is still felt. The sound-only cluck bit never
   * masks an impact. */
  public static boolean maskedImpact(int rawEvents) {
-  if((rawEvents&4)==0) return false;
+  if(rawEvents<0 || (rawEvents&4)==0) return false;
   return resolve(rawEvents)!=Feedback.Event.EggImpact;
  }
  /** Delay before replaying a masked impact: the winning
@@ -163,9 +167,11 @@ public final class HapticRouter {
   * used inline. Each player's own intensity value drives their own
   * scale; the reduced-motion factor applies uniformly. */
  public static float scale(float global,float intensity,boolean reduced) {
-  // Non-finite settings (corrupt prefs) fail closed: silence,
-  // never a NaN waveform amplitude.
-  if(!Float.isFinite(global) || !Float.isFinite(intensity)) return 0f;
+  // Non-finite or non-positive settings (corrupt prefs) fail
+  // closed: silence, never a NaN waveform amplitude. Two
+  // negatives must not multiply back to a positive scale
+  // (haptics depth 5).
+  if(!Float.isFinite(global) || !Float.isFinite(intensity) || global<=0 || intensity<=0) return 0f;
   return Math.max(0,Math.min(1,global*intensity*(reduced?.4f:1)));
  }
 }
