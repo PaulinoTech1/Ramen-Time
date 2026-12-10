@@ -9,6 +9,7 @@
 #include <cmath>
 #include <algorithm>
 #include <string>
+#include <string_view>
 #include <vector>
 #include "boss_progress.h"
 #include "boss_registry.h"
@@ -107,11 +108,17 @@ inline int mapHopSide(AreaId from,AreaId to) {
 // in; the full kAreas name carries the street description and would
 // bloat a direction line. Derived from kAreas, never a second table,
 // so it cannot drift from the area names.
-inline std::string areaShortName(AreaId area) {
+// Perf depth 3: view form for per-frame derivations (guide, map).
+// kAreas names are string literals, so the view stays valid forever
+// and composing a line from it allocates only the result.
+inline std::string_view areaShortNameView(AreaId area) {
  if(area==AreaId::Count) return "";
- const std::string name=kAreas[static_cast<std::size_t>(area)].name;
+ const std::string_view name=kAreas[static_cast<std::size_t>(area)].name;
  const auto cut=name.find(" - ");
- return cut==std::string::npos?name:name.substr(0,cut);
+ return cut==std::string_view::npos?name:name.substr(0,cut);
+}
+inline std::string areaShortName(AreaId area) {
+ return std::string(areaShortNameView(area));
 }
 // Route planning (M14): BFS over the map graph. Walking is 0.04
 // units/tick (2.4/s), a scooter is 0.08 (4.8/s, exactly 2x). The times
@@ -508,7 +515,7 @@ inline std::vector<MapCrossLink> mapCrossStreetLinks(unsigned visited) {
 // unvisited areas never print, because the area loop skips unvisited
 // areas before reaching them.
 inline std::string mapText(const DistrictWorld& world,const BossProgress& progress,AreaId destination=AreaId::Count,const HistoricalMap* hist=nullptr,const std::vector<MapQuestMarker>* questMarkers=nullptr,int kaedamaTier=0,const char* kaedamaTitle=nullptr,bool susanoGateAvailable=false) {
- std::string out="WORLD MAP (no fast travel; walk or scooter)\n";
+ std::string out; out.reserve(1024); out="WORLD MAP (no fast travel; walk or scooter)\n";
  // A Kaedama cycle names itself in the header: seals and boss lines
  // reset with the cycle while discovery carries over, so without the
  // cycle line the map reads as a fresh campaign that somehow knows
@@ -537,7 +544,7 @@ inline std::string mapText(const DistrictWorld& world,const BossProgress& progre
   const auto& def=kAreas[static_cast<std::size_t>(id)];
   const bool visited=(world.visited&(1u<<static_cast<unsigned>(id)))!=0;
   const bool current=world.area==id;
-  out+=std::string(current?"> ":"  ") + (visited?def.name:"??? (unvisited)");
+  out+=current?"> ":"  "; out+=visited?def.name:"??? (unvisited)";
   // The plotted destination is marked in the list itself, not only in
   // the route line below. An unvisited destination is never marked:
   // the mark would leak which ??? row it is.
@@ -554,18 +561,18 @@ inline std::string mapText(const DistrictWorld& world,const BossProgress& progre
    // optional pig, and the Golden rematch plan differently, so the
    // line says which it is instead of a bare challenge/beaten.
    const char* kind=bdef->seal[0]!=0?"seal":(bid==BossId::GoldenChicken?"rematch":"optional");
-   out+=std::string("    ") + bdef->displayName + " (" + kind + (rec.defeated?" beaten)":" challenge)") + "\n";
+   out+="    "; out+=bdef->displayName; out+=" ("; out+=kind; out+=rec.defeated?" beaten)\n":" challenge)\n";
   }
-  if(questMarkers!=nullptr) for(const auto& m:*questMarkers) if(m.area==id) out+=std::string("    ")+m.line+"\n";
+  if(questMarkers!=nullptr) for(const auto& m:*questMarkers) if(m.area==id) { out+="    "; out+=m.line; out+="\n"; }
   if(id==AreaId::NorwichStreet) out+="    Filming location: Dead City (2024).\n";
   // List each cross-street from both visited ends so either district names its exit.
-  if(def.south!=AreaId::Count && (world.visited&(1u<<static_cast<unsigned>(def.south)))) out+=std::string("    Cross-street: ")+def.southStreet+" to "+kAreas[static_cast<std::size_t>(def.south)].name+".\n";
-  if(def.north!=AreaId::Count && (world.visited&(1u<<static_cast<unsigned>(def.north)))) out+=std::string("    Cross-street: ")+def.northStreet+" to "+kAreas[static_cast<std::size_t>(def.north)].name+".\n";
+  if(def.south!=AreaId::Count && (world.visited&(1u<<static_cast<unsigned>(def.south)))) { out+="    Cross-street: "; out+=def.southStreet; out+=" to "; out+=kAreas[static_cast<std::size_t>(def.south)].name; out+=".\n"; }
+  if(def.north!=AreaId::Count && (world.visited&(1u<<static_cast<unsigned>(def.north)))) { out+="    Cross-street: "; out+=def.northStreet; out+=" to "; out+=kAreas[static_cast<std::size_t>(def.north)].name; out+=".\n"; }
  }
  // The Susano line states its state like every boss line: discovered,
  // gate open while the current campaign permits entry, beaten after the fall
  // (a Kaedama cycle resets defeated, so the line follows the cycle).
- if(progress.susanoDiscovered) out+=std::string("    The Susano Chicken (hidden arena; ")+(progress.susanoDefeated?"beaten":susanoGateAvailable?"gate open":"discovered")+")\n";
+ if(progress.susanoDiscovered) { out+="    The Susano Chicken (hidden arena; "; out+=progress.susanoDefeated?"beaten":susanoGateAvailable?"gate open":"discovered"; out+=")\n"; }
  if(hist!=nullptr) out+=historicalMapText(*hist,world);
  // A destination at the current district is stated, not silent:
  // cycling the destination onto the district the party stands in
@@ -573,12 +580,12 @@ inline std::string mapText(const DistrictWorld& world,const BossProgress& progre
  // nothing in the text. The current district is visited by
  // definition, so naming it leaks nothing.
  if(destination!=AreaId::Count && destination==world.area)
-  out+="Destination: "+areaShortName(destination)+" (you are here).\n";
+  { out+="Destination: "; out+=areaShortNameView(destination); out+=" (you are here).\n"; }
  if(destination!=AreaId::Count && destination!=world.area) {
   const auto route=objectiveRoute(world.area,destination,progress,world.visited);
   if(!route.path.empty()) {
-   out+="Route to " + areaShortName(destination) + ": ";
-   for(std::size_t i=0;i<route.path.size();i++) { if(i>0) out+=" -> "; out+=areaShortName(route.path[i]); }
+   out+="Route to "; out+=areaShortNameView(destination); out+=": ";
+   for(std::size_t i=0;i<route.path.size();i++) { if(i>0) out+=" -> "; out+=areaShortNameView(route.path[i]); }
    out+=std::string(" | walk ") + std::to_string(static_cast<int>(std::round(route.walkSeconds))) + "s | scooter " + std::to_string(static_cast<int>(std::round(route.scooterSeconds))) + "s\n";
    // Explain when allowing unvisited streets changes the first hop.
    const auto guideRoute=objectiveRoute(world.area,destination,progress);
@@ -601,8 +608,8 @@ inline std::string mapText(const DistrictWorld& world,const BossProgress& progre
     if(guard==BossId::Count) continue;
     const int side=mapHopSide(route.path[i],route.path[i+1]);
     out+="Guarded gate: ";
-    if(progress.bosses[static_cast<std::size_t>(guard)].discovered) out+="defeat the "+bossShortName(guard)+" first; it guards the "+std::string(gateSideWord(side))+" gate in "+areaShortName(route.path[i])+".\n";
-    else out+="defeat the boss guarding the "+std::string(gateSideWord(side))+" gate in "+areaShortName(route.path[i])+" first.\n";
+    if(progress.bosses[static_cast<std::size_t>(guard)].discovered) { out+="defeat the "; out+=bossShortNameView(guard); out+=" first; it guards the "; out+=gateSideWord(side); out+=" gate in "; out+=areaShortNameView(route.path[i]); out+=".\n"; }
+    else { out+="defeat the boss guarding the "; out+=gateSideWord(side); out+=" gate in "; out+=areaShortNameView(route.path[i]); out+=" first.\n"; }
    }
    // Arrival warning (finishability batch, Boss 2026-12-09): the old
    // pocket warning keyed on an area whose every exit was guarded,
@@ -632,7 +639,7 @@ inline std::string mapText(const DistrictWorld& world,const BossProgress& progre
     }
    }
    if((world.visited&(1u<<static_cast<unsigned>(destination)))==0) out+="No route yet: that district is unvisited.";
-   else out+="No visited-street route to "+areaShortName(destination)+" yet; the way runs through unvisited districts.";
+   else { out+="No visited-street route to "; out+=areaShortNameView(destination); out+=" yet; the way runs through unvisited districts."; }
    if(!hop.empty()) {
     if(hop[0]>='A' && hop[0]<='Z') hop[0]=static_cast<char>(hop[0]-'A'+'a');
     out+=" From here, "+hop+".";
