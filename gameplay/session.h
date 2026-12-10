@@ -2834,10 +2834,13 @@ struct Session {
     head+=playerLabel(i)+": Press Confirm to spar with the Practice Rooster & test your Bowl Loadout.";
    } else {
     const int petIdx=streetPets.nearestPet(world.walkers[i].x,world.walkers[i].z);
-    if(petIdx>=0 && streetPets.pets[static_cast<std::size_t>(petIdx)].petCooldown==0) {
+    if(petIdx>=0) {
      const auto& pet=streetPets.pets[static_cast<std::size_t>(petIdx)];
      if(!head.empty()) head+="\n";
-     head+=playerLabel(i)+": Press Confirm to pet "+std::string(pet.name)+" the "+pet.breed+(StreetPets::nightRest(clock.hour())?" (sleeping; pet gently).":".");
+     // Prompt and press agree: during cooldown a press explains itself,
+     // so the guide names the wait instead of going silent.
+     if(pet.petCooldown>0) head+=playerLabel(i)+": Give "+std::string(pet.name)+" some space before petting again.";
+     else head+=playerLabel(i)+": Press Confirm to pet "+std::string(pet.name)+" the "+pet.breed+(StreetPets::nightRest(clock.hour())?" (sleeping; pet gently).":".");
     }
    }
   }
