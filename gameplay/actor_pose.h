@@ -40,13 +40,13 @@ inline ActorKey actorKey(const Player &p, bool showHealth, bool bossDefeated = f
 }
 // Per-frame bar fractions for the resident fills (tags 17-19),
 // matching the builders' width formulas exactly.
-inline std::array<float, 3> actorBarFractions(const Player &p, int maxHealth = 100) {
+inline std::array<float, 3> actorBarFractions(const Player &p, int maxHealth = 100, int shopBuffKind = 0) {
   // Fight readability depth 2: health reads against the build max
   // (playerHealthFraction), and every fraction clamps to the track
   // so the shader scale can never spill past the backdrop.
   return {playerHealthFraction(p.health, maxHealth),
-          std::clamp(p.chargeTime, 0.f, 1.f),
-          std::clamp(static_cast<float>(p.reviveTicks) / 90.f, 0.f, 1.f)};
+          barFraction(p.chargeTime),
+          reviveBarFraction(p.reviveTicks, shopBuffKind)};
 }
 inline Player actorBase(Player p) {
   p.x = p.z = p.vx = p.vz = p.facingX = p.facingZ = 0;

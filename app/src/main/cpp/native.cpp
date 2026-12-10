@@ -424,7 +424,7 @@ void drawPlayer(int index,const ramen::Player& player,int ticks,bool showHealth,
  const int breathStep=walk&&walk->weight>0.f?0:ramen::breathStepFor(player,ticks,ramen::usesAnimeFigure(index),session.reducedMotion);
  const auto pose=walk?ramen::playerWalkPose(index,*walk,session.reducedMotion):ramen::WalkPose{};
  if(walk&&graphicsMode<2) {drawModel(ramen::posedWalkingPlayer(index,player,pose,ramen::breathLift(breathStep)));return;}
- if(graphicsMode<2) {drawModel(ramen::buildPlayerModel(index,player,ticks,showHealth,bossDefeated,breathStep,false,maxHealth));return;} // low-detail path: the same builder, drawn per frame
+ if(graphicsMode<2) {drawModel(ramen::buildPlayerModel(index,player,ticks,showHealth,bossDefeated,breathStep,false,maxHealth,session.arena.shopBuffKind));return;} // low-detail path: the same builder, drawn per frame
  struct Cached {bool valid{};ramen::ActorKey key{};ramen::Model model;unsigned long long revision{};};
  static std::array<Cached,ramen::kRenderCacheActorSlots> cached;
  auto& entry=cached.at(size_t(index));const auto key=ramen::actorKey(player,showHealth,bossDefeated,breathStep,walk!=nullptr);
@@ -433,7 +433,7 @@ void drawPlayer(int index,const ramen::Player& player,int ticks,bool showHealth,
  // the limb swing actor.z drives) and the bar fractions ride the
  // bars uniform, so neither rebuilds the cached model.
  if(!entry.valid||entry.key!=key) {const auto t=ramen::gfxNow();entry.model=walk?ramen::walkingPlayerBase(index,player):ramen::buildPlayerModel(index,ramen::actorBase(player),0,showHealth,bossDefeated,0,true);ramen::glStats.buildMs+=ramen::gfxNow()-t;entry.key=key;entry.valid=true;++entry.revision;}
- const auto bars=walk?std::array<float,3>{pose.leftLift,pose.rightLift,pose.bodyScale}:ramen::actorBarFractions(player,maxHealth);
+ const auto bars=walk?std::array<float,3>{pose.leftLift,pose.rightLift,pose.bodyScale}:ramen::actorBarFractions(player,maxHealth,session.arena.shopBuffKind);
  const float swing=walk?pose.swing:session.reducedMotion?0.f:ramen::actorBob(player,ticks);
  flushBoxes();gpu.cached(entry.model,ramen::actorCacheIndex(unsigned(index)),entry.revision,player.x,player.z,swing,player.facingX,player.facingZ,player.health>0,0,bars[0],bars[1],bars[2],ramen::breathLift(breathStep));legacyState();
 }
@@ -640,10 +640,10 @@ void vkDrawPlayer(int index,const ramen::Player& player,int ticks,bool showHealt
  const int breathStep=walk&&walk->weight>0.f?0:ramen::breathStepFor(player,ticks,ramen::usesAnimeFigure(index),session.reducedMotion);
  const auto pose=walk?ramen::playerWalkPose(index,*walk,session.reducedMotion):ramen::WalkPose{};
  if(graphicsMode<2) {
-  vkModel(walk?ramen::posedWalkingPlayer(index,player,pose,ramen::breathLift(breathStep)):ramen::buildPlayerModel(index,player,session.reducedMotion?0:ticks,showHealth,bossDefeated,breathStep,false,maxHealth));
+  vkModel(walk?ramen::posedWalkingPlayer(index,player,pose,ramen::breathLift(breathStep)):ramen::buildPlayerModel(index,player,session.reducedMotion?0:ticks,showHealth,bossDefeated,breathStep,false,maxHealth,session.arena.shopBuffKind));
   return;
  }
- const auto bars=walk?std::array<float,3>{pose.leftLift,pose.rightLift,pose.bodyScale}:ramen::actorBarFractions(player,maxHealth);
+ const auto bars=walk?std::array<float,3>{pose.leftLift,pose.rightLift,pose.bodyScale}:ramen::actorBarFractions(player,maxHealth,session.arena.shopBuffKind);
  vkRenderer->setActorPose(player.x,player.z,walk?pose.swing:session.reducedMotion?0.f:ramen::actorBob(player,ticks),ramen::breathLift(breathStep),player.facingX,player.facingZ,bars[0],bars[1],bars[2]);
  struct Cached {bool valid{};ramen::ActorKey key{};ramen::Model model;unsigned long long revision{};};
  static std::array<Cached,ramen::kRenderCacheActorSlots> cached;
@@ -2439,7 +2439,13 @@ void drawZoneShape(const ramen::ZoneShape& s, bool exec) {
  } else if(s.kind==ramen::ZoneKind::Segment) {
   const float dx=s.x2-s.x, dz=s.z2-s.z, len=std::sqrt(dx*dx+dz*dz);
   const int n=len>0?static_cast<int>(len/.55f)+1:1;
-  for(int i=0;i<=n;i++) { const float t=n>0?float(i)/float(n):0.f; const float bx=s.x+dx*t, bz=s.z+dz*t; if(bx<-7.5f||bx>7.5f||bz<-5.5f||bz>5.5f) continue; dot(bx,bz,.14f); }
+  // Fight readability depth 4: safe segments/cones drew the
+  // identical solid vocabulary as danger; hue alone told stand-here
+  // from get-out (the depth-3 wedge gap, remaining kinds). Safe
+  // segments dash their dots and carry a center cross; safe cones
+  // dash their cross-bars and carry the cross at the apex.
+  for(int i=0;i<=n;i++) { if(s.safe && (i%2)) continue; const float t=n>0?float(i)/float(n):0.f; const float bx=s.x+dx*t, bz=s.z+dz*t; if(bx<-7.5f||bx>7.5f||bz<-5.5f||bz>5.5f) continue; dot(bx,bz,.14f); }
+  if(s.safe) { const float mx=(s.x+s.x2)/2.f, mz=(s.z+s.z2)/2.f; box(mx,y,mz,.5f,h,.12f,r,g,b); box(mx,y,mz,.12f,h,.5f,r,g,b); }
   if(len>0) { // perpendicular end ticks
    const float px=-dz/len*s.radius, pz=dx/len*s.radius;
    box(s.x,y,s.z,std::abs(px)*2.f+.1f,h,std::abs(pz)*2.f+.1f,r,g,b);
@@ -2447,13 +2453,14 @@ void drawZoneShape(const ramen::ZoneShape& s, bool exec) {
   }
  } else if(s.kind==ramen::ZoneKind::Cone) {
   const float cosHalf=std::sqrt(s.param), tanHalf=std::sqrt(1.f-s.param)/cosHalf;
-  for(int i=1;i<=5;i++) { // cross-bars widening with distance: the cone reads as a cone
+  for(int i=1;i<=5;i++) { if(s.safe && (i%2==0)) continue; // cross-bars widening with distance: the cone reads as a cone
    const float d=s.radius*float(i)/5.f, hw=d*tanHalf;
    const float cx=s.x+s.x2*d, cz=s.z+s.z2*d;
    const float px=-s.z2, pz=s.x2; // perpendicular
    box(cx,y,cz,std::abs(px)*2.f*hw+.1f,h,std::abs(pz)*2.f*hw+.1f,r,g,b);
   }
-  dot(s.x,s.z,.18f);
+  if(s.safe) { box(s.x,y,s.z,.5f,h,.12f,r,g,b); box(s.x,y,s.z,.12f,h,.5f,r,g,b); }
+  else dot(s.x,s.z,.18f);
  } else if(s.kind==ramen::ZoneKind::Wedge) {
   const float half=std::acos(s.param); // half-angle in radians
   const float centerAng=std::atan2(s.z2,s.x2);

@@ -60,7 +60,7 @@ inline constexpr TelegraphCallout kTelegraphCallouts[]={
  {"braised_impact","BRAISED IMPACT","Leave the marked ring."},
  {"fat_render","FAT RENDER","Leave the marked ring."},
  {"rolling_roast","ROLLING ROAST","Move out of the rolling lane."},
- {"collagen_cage","COLLAGEN CAGE","Stand inside the wedge fan."},
+ {"collagen_cage","COLLAGEN CAGE","Stand inside the dashed wedge fan."},
  {"broth_tension","BROTH TENSION","Leave the marked ring."},
  {"emulsion_failure","EMULSION FAILURE","Step off every marked circle."},
  {"aromatic_overload","AROMATIC OVERLOAD","Leave the ring around the Tyrant before the cloud poisons."},
@@ -89,7 +89,13 @@ inline std::string telegraphCallout(BossId id,int attackOrdinal) {
 // long banner keeps its line and gains the callout as its own line,
 // and a newer callout replaces the previous callout line so the
 // banner never stacks stale warnings. Dwell is the longer of the two.
+// Fight readability depth 4: a corrupt ambient dwell (INT_MAX)
+// pinned the merged banner forever through std::max, past the
+// text-depth-4 dwell cap. Ambient ticks clamp into the authored
+// range (900 is the Longer-prompts cap) at every merge entry.
+inline int clampAmbientTicks(int ticks) { return std::clamp(ticks,0,900); }
 inline std::pair<std::string,int> mergeTelegraphCallout(const std::string& ambient,int ambientTicks,const std::string& callout,bool longerPrompts=false) {
+ ambientTicks=clampAmbientTicks(ambientTicks);
  if(callout.empty()) return {ambient,ambientTicks};
  // Text depth 4: the fixed 150 ticks ran a 64-char callout at
  // 26 chars/sec and ignored Longer prompts; dwell follows the
@@ -128,6 +134,7 @@ inline bool isPressureCallout(const std::string& text) {
  return text.rfind("WING SWEEP!",0)==0 || text.rfind("BLACK HOLE!",0)==0 || text.rfind("LOUD CLUCK!",0)==0;
 }
 inline std::pair<std::string,int> mergePressureCallout(const std::string& ambient,int ambientTicks,const std::string& callout,bool longerPrompts=false) {
+ ambientTicks=clampAmbientTicks(ambientTicks);
  if(callout.empty()) return {ambient,ambientTicks};
  // Text depth 4: same reading budget as the telegraph merge; the
  // wing-sweep block is 113 chars, which 150 ticks ran at 45/sec.
