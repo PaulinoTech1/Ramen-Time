@@ -2041,7 +2041,12 @@ struct Session {
    // who armed it. The plain prompt repeated "press twice" after the
    // first press, hiding that the next press starts the fight.
    if(pendingBossChallenge.has_value() && *pendingBossChallenge==spot && pendingBossChallengeTicks>0 && pendingBossChallengeBy==static_cast<int>(i)) {
-    line="Order armed inside "+std::string(bossShopSpec(spot).shopName)+". Press Confirm again to confirm the order, or walk away to cancel.";
+    // Interiors depth 5: C2 holds while armed. The plain prompt and
+    // the arm line keep an undiscovered shop unnamed; the armed
+    // prompt named it, leaking the secret on the first press.
+    const bool known=spot==BossId::GoldenChicken || bossProgress.bosses[static_cast<std::size_t>(spot)].discovered;
+    line=known?"Order armed inside "+std::string(bossShopSpec(spot).shopName)+". Press Confirm again to confirm the order, or walk away to cancel."
+              :"Order armed inside the ramen shop. Press Confirm again to confirm the order, or walk away to cancel.";
    } else if(spot==BossId::GoldenChicken) {
     if(!goldenRematchAvailable(bossProgress)) continue;
     line=bossShopPromptLine(BossId::GoldenChicken,true);

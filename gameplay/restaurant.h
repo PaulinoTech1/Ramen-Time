@@ -198,6 +198,9 @@ struct Restaurant {
    const float z=active?Arena::safe(in[i].z):0.f;
    const int direction=z< -.5f?-1:z>.5f?1:0;
    auto& d=diners[i];
+   // Interiors depth 5: a corrupt cursor normalizes into range;
+   // the old wrap kept a negative cursor negative forever.
+   d.cursor=((d.cursor%actionCount())+actionCount())%actionCount();
    if(direction!=0 && !navHeld[i]) { d.cursor=(d.cursor+direction+actionCount())%actionCount(); if(static_cast<int>(i)==kaedamaArmedBy) disarmKaedama(); }
    navHeld[i]=std::abs(z)>.3f;
    if(tabNavEnabled) {
