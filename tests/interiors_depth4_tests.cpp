@@ -97,7 +97,7 @@ int main() {
   require(r.act(-1,0,out)==MealResult::BadItem,"negative player rejected");
   require(r.act(12,0,out)==MealResult::BadItem,"player past the party rejected");
   require(r.act(0,-1,out)==MealResult::BadItem,"negative action rejected");
-  require(r.act(0,kCounterActions,out)==MealResult::BadItem,"action past the menu rejected");
+  require(r.act(0,kCounterActions+1,out)==MealResult::BadItem,"action past the menu rejected (kCounterActions is the Kaedama order)");
   require(out==CounterAction::None,"rejected actions fire nothing");
  }
  // 7. Betty's door prompt after the tour is a return visit, matching

@@ -151,7 +151,7 @@ struct Restaurant {
  MealResult act(int player,int action,CounterAction& out) {
   // Interiors depth 4: bounds fail closed; a stale cursor or slot
   // must never index past the diners or the menu.
-  if(player<0 || player>=12 || action<0 || action>=kCounterActions) return MealResult::BadItem;
+  if(player<0 || player>=12 || action<0 || (action>=kCounterActions && action!=kActionKaedama)) return MealResult::BadItem; // the Kaedama order sits at kCounterActions
   auto& d=diners[static_cast<std::size_t>(player)];
   if(action==kActionFightAgain) { out=CounterAction::FightAgain; return MealResult::None; }
   if(action==kActionLeave) { out=CounterAction::Leave; return MealResult::None; }
