@@ -3503,7 +3503,7 @@ struct Session {
  // scaling table (encounterScaling, gameplay/boss_scaling.h), latched at
  // construction from the current presence mask.
  bool startRegionalFight(BossId id,unsigned presence) {
-  if(id>=BossId::Count || (presence&4095u)==0u) return false; // corrupt id / no human, no fight
+  if(bossDef(id)==nullptr || (presence&4095u)==0u) return false; // corrupt id (incl. negative) / no human, no fight
   if(regional.has_value()) return false;
   if(bossProgress.bosses[static_cast<std::size_t>(id)].defeated) return false;
   clearRegionalWipeRetry(); // A8: a fight starting ends the wipe return
@@ -3708,12 +3708,18 @@ struct Session {
  // and no seal (the Golden Chicken is tier "golden", not regional).
  // Called exactly once per victory.
  void recordRegionalVictory(BossId id,unsigned presence) {
-  if(id>=BossId::Count) return; // corrupt id mutates nothing
+  if(bossDef(id)==nullptr) return; // corrupt id (incl. negative) mutates nothing
   auto& r=bossProgress.bosses[static_cast<std::size_t>(id)];
+  // Pigs depth 4: a corrupt counter repairs into the valid record
+  // range before it drives repeat XP or the gate-opening claim; a
+  // negative victoryCount read as a first win forever and stayed
+  // invalid (unloadable) after the grant.
+  r.victoryCount=std::clamp(r.victoryCount,0,100000);
+  r.defeatCount=std::clamp(r.defeatCount,0,100000);
   const bool repeat=r.victoryCount>0; // Repeat is per boss: the same boss defeated again.
   r.encountered=true; r.defeated=true; r.restaurantLiberated=true; r.rewardClaimed=true;
   r.victoryCount=std::min(100000,r.victoryCount+1);
-  r.bestPhase=std::max(r.bestPhase,id==BossId::GoldenChicken?3:1);
+  r.bestPhase=std::clamp(std::max(r.bestPhase,id==BossId::GoldenChicken?3:1),1,5);
   // Phase 9 (Part XXII, cross-system rewards): combat provides a culinary
   // opportunity. Defeating the Chashu Emperor unlocks a specialized chashu
   // preparation for every present player's loadout. The grant is

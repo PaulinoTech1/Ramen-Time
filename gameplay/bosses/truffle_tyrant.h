@@ -151,6 +151,7 @@ struct TruffleTyrant {
  VisibleZones visibleZones() const {
   VisibleZones out;
   if(state!=BossState::Telegraph && state!=BossState::Execute) return out;
+  if(!std::isfinite(x) || !std::isfinite(z) || !std::isfinite(plateX) || !std::isfinite(plateZ)) return out;
   if(attackSpoiled) return out;
   if(attack==TruffleAttack::AromaticOverload) {
    if(state==BossState::Telegraph || aromaState()!=AromaState::Dissipating)
@@ -169,7 +170,7 @@ struct TruffleTyrant {
    case CriticsJudgment::Revision: return "Revision";
    case CriticsJudgment::Approval: return "Approval";
   }
-  return "Rejection";
+  return ""; // corrupt judgment names nothing (pigs depth 4)
  }
  // Palate Trial judgment: an egg that has flown at least 0.25 s
  // (about 3 units, so an egg thrown from atop a plate cannot judge it
@@ -179,7 +180,10 @@ struct TruffleTyrant {
  // One judgment per trial: after Judged, no plate answers. Returns
  // true when the egg struck a plate (the encounter consumes it).
  bool tryPlateHit(float hitX,float hitZ,float age) {
-  if(trial!=TrialState::Presented || age<0.25f) return false;
+  // Corrupt real-plate slot indexed the plate arrays out of bounds;
+  // a NaN age slipped the flight-time gate (pigs depth 4).
+  if(trial!=TrialState::Presented || trialReal<0 || trialReal>2) return false;
+  if(!std::isfinite(age) || !std::isfinite(hitX) || !std::isfinite(hitZ) || age<0.25f) return false;
   const int order[3]={trialReal,(trialReal+1)%3,(trialReal+2)%3};
   for(int k=0;k<3;k++) {
    const int i=order[static_cast<std::size_t>(k)];
@@ -196,7 +200,8 @@ struct TruffleTyrant {
  // applaud. The bonus is read before any hit is reported (the Tyrant's
  // onEggHit is a no-op), so every egg in the window is bonused.
  int eggDamageTaken(int d,bool) const {
-  if(state==BossState::Execute && attack==TruffleAttack::CriticsRejection && judgment==CriticsJudgment::Approval) return d*3/2;
+  if(d<=0) return 0;
+  if(state==BossState::Execute && attack==TruffleAttack::CriticsRejection && judgment==CriticsJudgment::Approval) return static_cast<int>(std::min(2147483647LL,static_cast<long long>(d)*3/2));
   return d;
  }
  void onEggHit(bool) {}
@@ -208,9 +213,10 @@ struct TruffleTyrant {
  void defeat() { state=BossState::Defeated; impact=false; plateMarked=false; trial=TrialState::Idle; nextAttackSpoiled=false; nextAttackHastened=false; attackSpoiled=false; }
  bool stuns() const { return false; }
  bool poisons() const { return state==BossState::Execute && attack==TruffleAttack::AromaticOverload && aromaState()!=AromaState::Dissipating; }
- bool grabs() const { return state==BossState::Execute && attack==TruffleAttack::CriticsRejection && judgment!=CriticsJudgment::Approval; }
+ bool grabs() const { return state==BossState::Execute && attack==TruffleAttack::CriticsRejection && (judgment==CriticsJudgment::Rejection || judgment==CriticsJudgment::Revision); }
  bool danger(float px,float pz) const {
   if(state!=BossState::Execute || !impact) return false;
+  if(!std::isfinite(px) || !std::isfinite(pz) || !std::isfinite(x) || !std::isfinite(z) || !std::isfinite(plateX) || !std::isfinite(plateZ)) return false;
   if(attack==TruffleAttack::AromaticOverload) {
    return aromaState()!=AromaState::Dissipating && distance2(px,pz,x,z)<=12.25f;
   }
@@ -237,6 +243,7 @@ inline TruffleAttack truffleSelectAttack(TruffleTyrant& w,const std::array<Comba
  struct Choice { TruffleAttack attack; int weight; };
  Choice pool[3]; int n=0;
  auto add=[&](TruffleAttack a,int weight) { if(weight>0) pool[n++]={a,weight}; };
+ if(tgt<0 || tgt>=12) return TruffleAttack::AromaticOverload;
  float td=std::sqrt(TruffleTyrant::distance2(w.x,w.z,players[static_cast<std::size_t>(tgt)].x,players[static_cast<std::size_t>(tgt)].z));
  bool far=td>6.f, near=td<3.f;
  add(TruffleAttack::AromaticOverload,far?5:3);
@@ -255,6 +262,10 @@ inline TruffleAttack truffleSelectAttack(TruffleTyrant& w,const std::array<Comba
 inline void TruffleTyrant::step(const std::array<CombatantView,12>& players) {
  impact=false;
  if(state==BossState::Defeated) return;
+ if(!std::isfinite(x) || !std::isfinite(z)) { x=0; z=-2; }
+ if(attack!=TruffleAttack::AromaticOverload && attack!=TruffleAttack::PerfectPlate && attack!=TruffleAttack::CriticsRejection) { attack=TruffleAttack::AromaticOverload; state=BossState::Approach; timer=60; }
+ if(state!=BossState::Approach && state!=BossState::Telegraph && state!=BossState::Execute && state!=BossState::Recovery) { state=BossState::Approach; timer=60; }
+ timer=std::clamp(timer,0,100000); elapsed=std::clamp(elapsed,0,100000);
  std::array<int,12> alive{}; int count=0;
  for(int i=0;i<12;i++) if(players[static_cast<std::size_t>(i)].active) alive[static_cast<std::size_t>(count++)]=i;
  if(count==0) return;

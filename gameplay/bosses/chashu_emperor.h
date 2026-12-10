@@ -106,7 +106,8 @@ struct ChashuEmperor {
  // The multiplier is read before the hit cools him (see onEggHit), so
  // the cooling egg still gets the vent bonus.
  int eggDamageTaken(int baseDamage,bool) const {
-  if(heatState()==ChashuHeat::Overheat) return baseDamage*3/2;
+  if(baseDamage<=0) return 0; // corrupt damage never heals (pigs depth 4)
+  if(heatState()==ChashuHeat::Overheat) return static_cast<int>(std::min(2147483647LL,static_cast<long long>(baseDamage)*3/2));
   return baseDamage;
  }
  // Only a fully-charged egg cools him: a full ladle of cold broth.
@@ -131,6 +132,7 @@ struct ChashuEmperor {
  bool grabs() const { return false; }
  bool danger(float px,float pz) const {
   if(state!=BossState::Execute || !impact) return false;
+  if(!std::isfinite(px) || !std::isfinite(pz) || !std::isfinite(x) || !std::isfinite(z)) return false;
   if(attack==ChashuAttack::BraisedImpact) {
    return impactMarked && distance2(px,pz,impactX,impactZ)<=4.f;
   }
@@ -149,6 +151,7 @@ struct ChashuEmperor {
  VisibleZones visibleZones() const {
   VisibleZones out;
   if(state!=BossState::Telegraph && state!=BossState::Execute) return out;
+  if(!std::isfinite(x) || !std::isfinite(z) || !std::isfinite(impactX) || !std::isfinite(impactZ)) return out;
   if(attack==ChashuAttack::BraisedImpact && impactMarked) out.add({ZoneKind::Circle,false,impactX,impactZ,2.f});
   else if(attack==ChashuAttack::FatRender) out.add({ZoneKind::Circle,false,x,z,renderRadius()});
   else if(attack==ChashuAttack::RollingRoast) out.add({ZoneKind::Circle,false,x,z,1.5f});
@@ -169,6 +172,7 @@ inline ChashuAttack chashuSelectAttack(ChashuEmperor& w,const std::array<Combata
  struct Choice { ChashuAttack attack; int weight; };
  Choice pool[3]; int n=0;
  auto add=[&](ChashuAttack a,int weight) { if(weight>0) pool[n++]={a,weight}; };
+ if(tgt<0 || tgt>=12) return ChashuAttack::BraisedImpact; // corrupt target reads no player (pigs depth 4)
  float td=std::sqrt(ChashuEmperor::distance2(w.x,w.z,players[static_cast<std::size_t>(tgt)].x,players[static_cast<std::size_t>(tgt)].z));
  bool far=td>6.f, near=td<3.f;
  add(ChashuAttack::BraisedImpact,near?5:3);
@@ -187,6 +191,14 @@ inline ChashuAttack chashuSelectAttack(ChashuEmperor& w,const std::array<Combata
 inline void ChashuEmperor::step(const std::array<CombatantView,12>& players) {
  impact=false;
  if(state==BossState::Defeated) return;
+ // Pigs depth 4: corrupt state fails closed. A non-finite body
+ // repairs to spawn, a corrupt attack/state resets to Approach
+ // instead of executing as Rolling Roast, and the clocks saturate
+ // instead of overflowing on decrement/increment.
+ if(!std::isfinite(x) || !std::isfinite(z)) { x=0; z=-2; }
+ if(attack!=ChashuAttack::BraisedImpact && attack!=ChashuAttack::FatRender && attack!=ChashuAttack::RollingRoast) { attack=ChashuAttack::BraisedImpact; state=BossState::Approach; timer=60; }
+ if(state!=BossState::Approach && state!=BossState::Telegraph && state!=BossState::Execute && state!=BossState::Recovery) { state=BossState::Approach; timer=60; }
+ timer=std::clamp(timer,0,100000); elapsed=std::clamp(elapsed,0,100000); heat=std::clamp(heat,0,3);
  std::array<int,12> alive{}; int count=0;
  for(int i=0;i<12;i++) if(players[static_cast<std::size_t>(i)].active) alive[static_cast<std::size_t>(count++)]=i;
  if(count==0) return;
