@@ -130,7 +130,7 @@ struct Arena {
   if(players[static_cast<std::size_t>(i)].guarding) {
    dmg/=2;
    if(shopBuffKind==5 && dmg>0) dmg=std::max(1,dmg*3/4);
-   ++guardBlocks[static_cast<std::size_t>(i)];
+   if(guardBlocks[static_cast<std::size_t>(i)]<100000) ++guardBlocks[static_cast<std::size_t>(i)];
    players[static_cast<std::size_t>(i)].events|=kEventGuardBlock;
   }
   return dmg;
@@ -576,7 +576,7 @@ struct Arena {
      lastTargetHitPlayer=e.owner;
      lastTargetHitTicks=90;
      lastTargetHitCharged=e.fullCharge;
-     ++targetHitCounts[static_cast<std::size_t>(e.owner)];
+     if(targetHitCounts[static_cast<std::size_t>(e.owner)]<100000) ++targetHitCounts[static_cast<std::size_t>(e.owner)];
     }
     if(combatJuiceEnabled) { bossHitFlashTicks=6; if(e.fullCharge && hitStopTicks==0) hitStopTicks=3; } /* charge-stack hit-time 1.5x (integer math, truncation); flat bonuses below stay unmultiplied */ if(e.fullCharge && soy[static_cast<std::size_t>(e.owner)]==Soy::OpenBroth) targetHealth=std::max(0,targetHealth-5); const auto& ob=build[static_cast<std::size_t>(e.owner)]; if(combat) { if(ob.spicyMiso) { const float odx=players[static_cast<std::size_t>(e.owner)].x-boss.x,odz=players[static_cast<std::size_t>(e.owner)].z-boss.z; if(odx*odx+odz*odz<=9.f) targetHealth=std::max(0,targetHealth-ob.synergyBonus(5)); } if(e.fullCharge && ob.thunderingShoyu) targetHealth=std::max(0,targetHealth-ob.synergyBonus(5)); if(e.fullCharge && ob.garlicMark) { if(garlicMarkTicks>0) targetHealth=std::max(0,targetHealth-3); garlicMarkTicks=180; garlicMarkCutsDamage=ob.midnightTonkotsu; garlicMarkCutPercent=ob.synergyBonus(10); } if(ob.chiliBurn) { burnTicks=180; burnTick=0; burnDamage=ob.smokedInferno?1+ob.synergyBonus(1):1; } }
     // Mastery XP: a hit on a valid target (the boss) is a meaningful use.
@@ -735,8 +735,8 @@ struct Arena {
    if(helper.reviveTarget!=target) { helper.reviveTarget=target; helper.reviveTicks=0; }
    if(++helper.reviveTicks>=(shopBuffKind==3?75:90)) { // ReviveSpeed shop buff: 20% faster channel
     auto& revived=players[target];
-    if(revived.health>0) { revived.poisonDoses=0; revived.poisonTicks=0; revived.events|=16384; ++cureCompletions[static_cast<std::size_t>(i)]; helper.reviveTicks=0; helper.reviveTarget=-1; helper.events|=256; continue; }
-    revived.health=50; revived.connected=inputs[target].connected; revived.inventory=std::max(6,revived.inventory); cancelActions(target); revived.reviveProtectionTicks=60; revived.events|=128; ++reviveCompletions[static_cast<std::size_t>(i)];
+    if(revived.health>0) { revived.poisonDoses=0; revived.poisonTicks=0; revived.events|=16384; if(cureCompletions[static_cast<std::size_t>(i)]<100000) ++cureCompletions[static_cast<std::size_t>(i)]; helper.reviveTicks=0; helper.reviveTarget=-1; helper.events|=256; continue; }
+    revived.health=50; revived.connected=inputs[target].connected; revived.inventory=std::max(6,revived.inventory); cancelActions(target); revived.reviveProtectionTicks=60; revived.events|=128; if(reviveCompletions[static_cast<std::size_t>(i)]<100000) ++reviveCompletions[static_cast<std::size_t>(i)];
     helper.reviveTicks=0; helper.reviveTarget=-1; helper.events|=256;
    }
   }
@@ -825,7 +825,7 @@ inline void stepChickenPressure(Arena& a) {
  const float hw=a.playerHalfWidth();
  const bool canHit=!a.props.bossPinned();
  const bool boom=b.arenaCluckBoom() && !b.arenaCluckDone;
- if(boom) { b.arenaCluckDone=true; ++a.arenaCluckBooms; a.cluckShakeRequest=GoldenChicken::kArenaCluckShakeTicks; }
+ if(boom) { b.arenaCluckDone=true; if(a.arenaCluckBooms<100000) ++a.arenaCluckBooms; a.cluckShakeRequest=GoldenChicken::kArenaCluckShakeTicks; }
  for(int i=0;i<12;++i) {
   const std::size_t s=static_cast<std::size_t>(i); const unsigned bit=1u<<static_cast<unsigned>(i);
   auto& p=a.players[s];
@@ -846,19 +846,19 @@ inline void stepChickenPressure(Arena& a) {
   }
   if(a.flingTicks[s]>0) { // knockback flight with a wall bounce: the hit component reflects and keeps 70%
    float nx=p.x+a.flingVx[s],nz=p.z+a.flingVz[s];
-   if(nx>hw) { nx=hw-(nx-hw); a.flingVx[s]=-a.flingVx[s]*GoldenChicken::kWingBounceKeep; ++a.wallBounces; }
-   else if(nx<-hw) { nx=-hw+(-hw-nx); a.flingVx[s]=-a.flingVx[s]*GoldenChicken::kWingBounceKeep; ++a.wallBounces; }
-   if(nz>5.f) { nz=5.f-(nz-5.f); a.flingVz[s]=-a.flingVz[s]*GoldenChicken::kWingBounceKeep; ++a.wallBounces; }
-   else if(nz<-4.5f) { nz=-4.5f+(-4.5f-nz); a.flingVz[s]=-a.flingVz[s]*GoldenChicken::kWingBounceKeep; ++a.wallBounces; }
+   if(nx>hw) { nx=hw-(nx-hw); a.flingVx[s]=-a.flingVx[s]*GoldenChicken::kWingBounceKeep; if(a.wallBounces<100000) ++a.wallBounces; }
+   else if(nx<-hw) { nx=-hw+(-hw-nx); a.flingVx[s]=-a.flingVx[s]*GoldenChicken::kWingBounceKeep; if(a.wallBounces<100000) ++a.wallBounces; }
+   if(nz>5.f) { nz=5.f-(nz-5.f); a.flingVz[s]=-a.flingVz[s]*GoldenChicken::kWingBounceKeep; if(a.wallBounces<100000) ++a.wallBounces; }
+   else if(nz<-4.5f) { nz=-4.5f+(-4.5f-nz); a.flingVz[s]=-a.flingVz[s]*GoldenChicken::kWingBounceKeep; if(a.wallBounces<100000) ++a.wallBounces; }
    p.x=std::clamp(nx,-hw,hw); p.z=std::clamp(nz,-4.5f,5.f);
    a.flingVx[s]*=GoldenChicken::kWingFlingDecay; a.flingVz[s]*=GoldenChicken::kWingFlingDecay; --a.flingTicks[s];
   }
   if((b.wingCaughtMask&bit)!=0 && b.wingSuckActive()) {
-   if(p.evading) { b.wingCaughtMask&=~bit; ++a.wingEscapes; } // the dodge breaks the hold for the rest of the attack
+   if(p.evading) { b.wingCaughtMask&=~bit; if(a.wingEscapes<100000) ++a.wingEscapes; } // the dodge breaks the hold for the rest of the attack
    else {
     const float tx=b.wingTipX()-p.x,tz=b.wingTipZ()-p.z,d=std::sqrt(tx*tx+tz*tz);
     if(d<=GoldenChicken::kWingClampRadius) {
-     b.wingCaughtMask&=~bit; ++a.wingClamps;
+     b.wingCaughtMask&=~bit; if(a.wingClamps<100000) ++a.wingClamps;
      if(exposed) a.pressureHit(i,GoldenChicken::kWingClampDamage);
     } else {
      const float step=std::min(GoldenChicken::kWingSuckPull,d-GoldenChicken::kWingClampRadius*.5f);
@@ -868,7 +868,7 @@ inline void stepChickenPressure(Arena& a) {
   }
   // Phase 2 black hole core: the pull itself runs in step(); the core crushes.
   if(b.blackHoleActive && exposed && a.wellCoreCooldown[s]<=0 && GoldenChicken::distance2(p.x,p.z,b.blackHoleX,b.blackHoleZ)<=GoldenChicken::kBlackHoleCoreRadius*GoldenChicken::kBlackHoleCoreRadius) {
-   a.pressureHit(i,GoldenChicken::kBlackHoleCoreDamage); a.wellCoreCooldown[s]=GoldenChicken::kBlackHoleCoreInterval; ++a.wellCoreHits;
+   a.pressureHit(i,GoldenChicken::kBlackHoleCoreDamage); a.wellCoreCooldown[s]=GoldenChicken::kBlackHoleCoreInterval; if(a.wellCoreHits<100000) ++a.wellCoreHits;
   }
   // Phase 3 Arena Cluck: everyone hears it (65536: the cluck cue) and
   // feels it (32768: the ground-slam rumble and thump); the boom hits

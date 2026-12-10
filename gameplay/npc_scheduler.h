@@ -192,7 +192,7 @@ struct NpcScheduler {
    const std::size_t s=static_cast<std::size_t>(i);
    const NpcSimCategory cat=categories[s];
    const int period=npcSimPeriodTicks(cat);
-   if(period<=0 || !npcSimDue(i,cat,tick)) { ticksSinceStep[s]++; continue; }
+   if(period<=0 || !npcSimDue(i,cat,tick)) { if(ticksSinceStep[s]<100000) ticksSinceStep[s]++; continue; } // saturate: a never-due slot accrues forever otherwise
    lastPeriod[s]=period;
    ticksSinceStep[s]=0;
    prev[s]=curr[s];

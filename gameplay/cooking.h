@@ -116,7 +116,7 @@ inline BowlEvaluation evaluateBowl(const std::string& broth,const std::string& n
  e.balance=std::clamp(60+(cookingHarmonious(broth,tare)?25:10),0,100);
  e.temperature=std::clamp(100-peakScorch,0,100); // the worst scorch of the cook, not the final reading
  e.composition=std::clamp(60+(hasTopping?15:0)+(hasOil?10:0)+((hasTopping&&hasOil)?15:0),0,100);
- e.technique=heatTicks>0?std::clamp(inBandTicks*100/std::max(1,heatTicks),0,100):0; // control quality, not level
+ e.technique=heatTicks>0?static_cast<int>(std::clamp<long long>(static_cast<long long>(inBandTicks)*100/std::max(1,heatTicks),0,100)):0; // control quality, not level
  e.overall=(e.texture+e.balance+e.temperature+e.composition+e.technique)/5;
  e.grade=cookingGrade(e.overall);
  return e;
@@ -212,10 +212,10 @@ struct Cooking {
  // held, and only every other tick, so the band takes real feathering.
  // Returns true when the stage just completed or just ruined the bowl.
  bool heatTick(bool heating) {
-  heatTicks++;
+  if(heatTicks<100000) heatTicks++; // saturate like the other modal tick counters: the heat stage can sit below the band indefinitely
   heatParity=(heatParity+1)%2;
   if(heatParity==0) temperature=std::clamp(temperature+(heating?1:-1),0,100);
-  if(temperature>=cookingHeatBandMin(chosenBroth) && temperature<=cookingHeatBandMax(chosenBroth)) { inBandTicks++; doneness++; }
+  if(temperature>=cookingHeatBandMin(chosenBroth) && temperature<=cookingHeatBandMax(chosenBroth)) { if(inBandTicks<100000) inBandTicks++; doneness++; }
   else if(temperature>cookingHeatBandMax(chosenBroth)) { scorch++; peakScorch=std::max(peakScorch,scorch); }
   else if(scorch>0) scorch--; // the pot recovers when it cools back down
   if(doneness>=kCookingDonenessTarget) { stage=CookingStage::Tare; cursor=0; notice=1; return true; }

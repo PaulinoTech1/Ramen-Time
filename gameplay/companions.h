@@ -623,7 +623,7 @@ struct CompanionState {
 
    // Track telegraph reaction delay.
    if (bstate == BossState::Telegraph || bstate == BossState::Execute) {
-    ++telegraphSeenTicks[static_cast<std::size_t>(c)];
+    if (telegraphSeenTicks[static_cast<std::size_t>(c)] < 100000) ++telegraphSeenTicks[static_cast<std::size_t>(c)]; // saturate: a fight stuck in Telegraph accrues forever otherwise
    } else {
     telegraphSeenTicks[static_cast<std::size_t>(c)] = 0;
    }
