@@ -285,9 +285,11 @@ public final class CueMixerChecks {
   check(activity.contains("cues.playPhaseChime()") && activity.contains("(impactEvents&2048)!=0"),"phase bit 2048 wired");
   check(activity.contains("cues.playPoison()") && activity.contains("(impactEvents&4096)!=0"),"poison bit 4096 wired");
   check(activity.contains("cues.playVictory()") && activity.contains("cues.playDefeat()"),"victory/defeat result edges wired");
-  check(activity.contains("cues.playChefChime()") && activity.contains("Press Confirm again to confirm the order"),"order arm wired to chef chime");
-  check(activity.contains("cues.playLevelUp()") && activity.contains("reached level"),"level-up banner wired");
-  check(activity.contains("cues.playQuestComplete()") && activity.contains("Quest complete:"),"quest-complete banner wired");
+  // Audio-depth-4: the text markers moved into CueMixer.TextCueEdges
+  // (rising-edge dispatch); GameActivity keeps the play call sites.
+  check(activity.contains("cues.playChefChime()") && mixer.contains("Press Confirm again to confirm the order"),"order arm wired to chef chime");
+  check(activity.contains("cues.playLevelUp()") && mixer.contains("reached level"),"level-up banner wired");
+  check(activity.contains("cues.playQuestComplete()") && mixer.contains("Quest complete:"),"quest-complete banner wired");
   check(activity.contains("cues.playMenuMove()") && activity.contains("cues.playMenuConfirm()") && activity.contains("cues.playMenuCancel()"),"menu move/confirm/cancel wired");
   System.out.println("CueMixerChecks: "+checks+" checks passed");
  }
