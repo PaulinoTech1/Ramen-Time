@@ -266,6 +266,11 @@ struct Session {
  // profile_routing.h). Bindings are set by the lobby (Phase F) after
  // restores complete; a profile restore clears them.
  SlotBindings slotBindings{};
+ // Profile depth 2: per-slot session-counted latch. A profile's
+ // sessions statistic counts the first played tick after a bind,
+ // not the bind itself, so lobby binding and snapshot-restore
+ // rebinding preserve roster bytes until play actually starts.
+ std::array<bool,12> profileSessionCounted{};
  // Legacy-write suppression (expansion Phase H): once latched, the
  // legacy RTLEVEL/RTLOADOUT/RTMASTERY writers return "" and Java
  // skips those keys, so a governed session never writes legacy
@@ -4481,7 +4486,27 @@ struct Session {
  // M-4 watermark so newly created ids become usable elsewhere.
  // A successful restore drops bindings the rewound store no longer
  // resolves (Phase E re-validation rule); it does not derive.
- bool restoreProfiles(const std::string& text) { if(!storeRestore(profileStore,text)) return false; dropInvalidBindings(profileStore,slotBindings); revalidateHost(); return true; }
+ bool restoreProfiles(const std::string& text) {
+  const SlotBindings before=slotBindings;
+  if(!storeRestore(profileStore,text)) return false;
+  dropInvalidBindings(profileStore,slotBindings); revalidateHost();
+  // Profile depth 2: the restored roster is authoritative. Derive it
+  // into the slots (dropped bindings reset fresh in derivation) so a
+  // later flush cannot resurrect pre-restore slot progression over
+  // the restored profiles. With no bindings left, reset the slots
+  // whose bindings the restore dropped.
+  if(profileGoverned()) deriveSlotsFromProfiles();
+  else {
+   bool reset=false;
+   for(int i=0;i<12;i++) if(before.slot[static_cast<std::size_t>(i)]!=kInvalidProfileId) { resetSlotProgression(i); reset=true; }
+   if(reset) applyBuilds();
+  }
+  return true;
+ }
+ void resetSlotProgression(int slot) {
+  const auto i=static_cast<std::size_t>(slot);
+  levels[i]=CharacterLevel{}; loadouts[i]=startingLoadout(); mastery[i]=TechniqueMastery{};
+ }
  void confirmProfilesCommitted() { storeConfirmCommitted(profileStore); }
  // Slot bindings (expansion Phase E): see profile_routing.h. Binding
  // flushes live slot progression into the currently bound profiles
@@ -4494,8 +4519,18 @@ struct Session {
  // store no longer resolves, then derives from the rest; with no
  // bindings left the session is ungoverned and nothing derives.
  bool profileGoverned() const { return ::ramen::profileGoverned(slotBindings); }
- bool bindSlotProfile(int slot,ProfileId id) { flushSlotsToProfiles(); if(!bindSlot(profileStore,slotBindings,slot,id)) return false; legacyWritesSuppressed=true; if(hostProfileId==kInvalidProfileId) { hostSlot=slot; hostProfileId=id; campaign.hostId=id; } return deriveSlotsFromProfiles(); }
- void unbindSlotProfile(int slot) { flushSlotsToProfiles(); unbindSlot(slotBindings,slot); revalidateHost(); }
+ bool bindSlotProfile(int slot,ProfileId id) {
+  // Validate before any side effect: a refused bind (duplicate id,
+  // uncommitted id, bad slot) must not flush earnings. The sessions
+  // statistic counts at the first played tick after the bind (see
+  // the playTicks producer in step).
+  if(!canBindSlot(profileStore,slotBindings,slot,id)) return false;
+  flushSlotsToProfiles();
+  if(!bindSlot(profileStore,slotBindings,slot,id)) return false;
+  profileSessionCounted[static_cast<std::size_t>(slot)]=false;
+  legacyWritesSuppressed=true; if(hostProfileId==kInvalidProfileId) { hostSlot=slot; hostProfileId=id; campaign.hostId=id; } return deriveSlotsFromProfiles();
+ }
+ void unbindSlotProfile(int slot) { flushSlotsToProfiles(); unbindSlot(slotBindings,slot); if(slot>=0 && slot<12) profileSessionCounted[static_cast<std::size_t>(slot)]=false; revalidateHost(); }
  // Name the host profile (the lobby calls this after applying the
  // bindings). The id must be bound to a slot; otherwise nothing
  // changes and the call fails closed.
@@ -4561,7 +4596,18 @@ struct Session {
  // profile and revalidates the host, so no dangling binding survives.
  bool profileCreate(int templateIndex,const std::string& displayName,ProfileId& assignedId) { return storeCreateProfile(profileStore,templateIndex,displayName,assignedId); }
  bool profileRename(ProfileId id,const std::string& newName) { return renameProfile(profileStore.roster,id,newName); }
- bool profileDelete(ProfileId id,bool confirmed) { if(confirmed) flushSlotsToProfiles(); if(!removeProfile(profileStore.roster,id,confirmed)) return false; dropInvalidBindings(profileStore,slotBindings); revalidateHost(); return true; }
+ bool profileDelete(ProfileId id,bool confirmed) {
+  int boundSlot=-1;
+  for(int i=0;i<12;i++) if(slotBindings.slot[static_cast<std::size_t>(i)]==id) boundSlot=i;
+  if(confirmed) flushSlotsToProfiles();
+  if(!removeProfile(profileStore.roster,id,confirmed)) return false;
+  dropInvalidBindings(profileStore,slotBindings); revalidateHost();
+  // Profile depth 2: the deleted character does not keep playing
+  // from the slot arrays. Derivation resets the now-unbound slot
+  // when other bindings remain; otherwise reset it directly.
+  if(boundSlot>=0) { if(profileGoverned()) deriveSlotsFromProfiles(); else { resetSlotProgression(boundSlot); applyBuilds(); } }
+  return true;
+ }
  // Roster listing for the lobby UI: one "T" line per template (index,
  // name, blurb) then one "P" line per profile (id, hex name, level).
  // Tab-separated; names are hex-encoded so the lines stay parseable.
@@ -6158,6 +6204,20 @@ struct Session {
   if(world.exploring && !regional.has_value() && !cinematicActive() && arena.boss.state!=ramen::BossState::Transition && !reducedMotion) camera.followExploration(world,cameraPresence(in,presence)); // a disconnected walker's stale position must not pull the party camera; a regional fight draws arena coordinates: the exploration pan (the trigger spot) warped every Common arena (Boss playtest 2026-12-08)
   weather.step(); // One active fixed tick; opening/dialogue included, Android pause excluded.
   clock.step(); // The world clock advances with gameplay (1 in-game minute per 60 ticks).
+  // Profile depth 2: playTicks/sessions producers. A bound slot that
+  // is present (and not companion-driven) accrues one play tick per
+  // sim tick, saturating at the validProfile cap; the first such
+  // tick after a bind counts one session. Ungoverned sessions accrue
+  // nothing, so the bench checksum path is untouched.
+  if(profileGoverned()) for(unsigned i=0;i<12;i++) {
+   if((presence&(1u<<i))==0 || companions.isCompanion(static_cast<int>(i))) continue;
+   const ProfileId id=slotBindings.slot[static_cast<std::size_t>(i)];
+   if(id==kInvalidProfileId) continue;
+   if(CharacterProfile* p=findProfile(profileStore.roster,id); p) {
+    if(!profileSessionCounted[static_cast<std::size_t>(i)]) { profileSessionCounted[static_cast<std::size_t>(i)]=true; if(p->statistics.sessions<100000) ++p->statistics.sessions; }
+    if(p->statistics.playTicks<100000000) ++p->statistics.playTicks;
+   }
+  }
   syncDomainDay(domain,clock); // The Domain day follows the WorldClock (Susano M8): a new day restores the charge when unlocked.
   advanceMemoryDay(npcMemory,clock.day); // NPC memory recency: a new day re-arms acknowledged lines.
   if(fortuneBlocking()) {
