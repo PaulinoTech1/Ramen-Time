@@ -1,5 +1,6 @@
 #pragma once
 #include "world.h"
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstdint>
@@ -46,7 +47,7 @@ struct StreetPets {
  // petting is a first meeting even after P1 befriended the animal, and
  // the same animal remembers each player across districts.
  std::array<unsigned,12> befriendedPetsByPlayer{};
- static bool nightRest(int hour) { return hour>=22 || hour<6; }
+ static bool nightRest(int hour) { const int h=((hour%24)+24)%24; return h>=22 || h<6; }
  bool petRecognized(const StreetPet& pet) const {
   return pet.catalogIndex>=0 && pet.catalogIndex<kPetCatalogSize && (befriendedPetsMask&(1u<<static_cast<unsigned>(pet.catalogIndex)))!=0u;
  }
@@ -168,8 +169,36 @@ struct StreetPets {
   }
  }
  void step(const float* playerX=nullptr,const float* playerZ=nullptr,unsigned presence=0u,int hour=12,bool raining=false) {
+  // Corrupt state repairs at step entry (cats depth 6): legit pets
+  // always stand on clear ground with bounded timers, finite phase,
+  // and catalog colors, so anything else is corruption. A NaN pet
+  // was unfindable and undrawable forever; huge timers pinned the
+  // animation/cooldown/follow effectively forever.
+  befriendedAreasMask&=(1u<<12)-1u;
+  befriendedPetsMask&=(1u<<kPetCatalogSize)-1u;
+  for(auto& m:befriendedPetsByPlayer) m&=(1u<<kPetCatalogSize)-1u;
+  if(static_cast<int>(area)<0 || area>=AreaId::Count) { count=0; return; }
   for(int i=0;i<petCount();i++) {
    auto& p=pets[static_cast<std::size_t>(i)];
+   if(p.kind!=PetKind::Dog) p.kind=PetKind::Cat;
+   p.petCooldown=std::clamp(p.petCooldown,0,kPetInteractCooldown);
+   p.petAnimTicks=std::clamp(p.petAnimTicks,0,kPetAnimDurationTicks);
+   p.waitTicks=std::clamp(p.waitTicks,0,100000);
+   p.followTicks=std::clamp(p.followTicks,0,240);
+   if(p.followPlayer<0 || p.followPlayer>=12) { p.followPlayer=-1; p.followTicks=0; }
+   if(p.pettingPlayer<-1 || p.pettingPlayer>=12) p.pettingPlayer=-1;
+   if(!std::isfinite(p.walkPhase)) p.walkPhase=0.f;
+   else p.walkPhase=std::fmod(p.walkPhase,6.2831853f);
+   if(!std::isfinite(p.vx) || !std::isfinite(p.vz) || std::abs(p.vx)>0.1f || std::abs(p.vz)>0.1f) { p.vx=0.f; p.vz=0.f; }
+   if(!std::isfinite(p.dirX) || !std::isfinite(p.dirZ)) { p.dirX=1.f; p.dirZ=0.f; }
+   auto channel=[](float v){ return std::isfinite(v)?std::clamp(v,0.f,1.f):0.5f; };
+   p.coatR=channel(p.coatR); p.coatG=channel(p.coatG); p.coatB=channel(p.coatB);
+   p.accentR=channel(p.accentR); p.accentG=channel(p.accentG); p.accentB=channel(p.accentB);
+   if(!petSpotClear(area,p.x,p.z)) {
+    static constexpr float kFallback[][2]={{-2.2f,4.2f},{2.2f,-4.2f},{0.f,5.f},{0.f,-5.f},{-4.f,0.f},{4.f,0.f},{0.f,0.f}};
+    for(const auto& f:kFallback) if(petSpotClear(area,f[0],f[1])) { p.x=f[0]; p.z=f[1]; break; }
+    p.vx=0.f; p.vz=0.f;
+   }
    if(p.petCooldown>0) --p.petCooldown;
    // The follow window is sim ticks: it elapses during the petting
    // animation and through night rest, so a dog petted at dusk does
@@ -243,7 +272,7 @@ struct StreetPets {
  std::string pet(int index,int player,bool raining=false,bool shellShock=false,int hour=12,bool campaignComplete=false) {
   if(index<0 || index>=petCount() || player<0 || player>=12) return "";
   auto& p=pets[static_cast<std::size_t>(index)];
-  if(p.name==nullptr || p.breed==nullptr) return ""; // corrupt identity pets nothing
+  if(p.name==nullptr || p.breed==nullptr || !*p.name || !*p.breed) return ""; // corrupt identity pets nothing
   const int aIdx=static_cast<int>(area);
   const bool returning=petRecognizedBy(p,player);
   if(aIdx>=0 && aIdx<static_cast<int>(AreaId::Count)) befriendedAreasMask|=(1u<<static_cast<unsigned>(aIdx));
@@ -300,6 +329,7 @@ struct StreetPets {
    : std::string("You pet ")+p.name+" the "+p.breed+". Purring softly in the Worcester breeze!";
  }
  bool playerIsPetting(int player) const {
+  if(player<0 || player>=12) return false;
   for(int i=0;i<petCount();i++) if(pets[static_cast<std::size_t>(i)].petAnimTicks>0 && pets[static_cast<std::size_t>(i)].pettingPlayer==player) return true;
   return false;
  }

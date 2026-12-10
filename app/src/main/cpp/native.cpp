@@ -1847,11 +1847,12 @@ void drawDistrict(unsigned presence) {
       box(pq.x, 0.76f, pq.z, 0.24f, 0.14f, 0.05f, 0.82f, 0.68f, 0.36f); // heritage plaque
     }
     // Neighborhood Worcester cats & dogs with walking paws, wagging tails, and petting hearts!
-    for (int pi = 0; pi < session.streetPets.count; pi++) {
+    for (int pi = 0; pi < session.streetPets.petCount(); pi++) {
       const auto& p = session.streetPets.pets[static_cast<std::size_t>(pi)];
       const bool isDog = (p.kind == ramen::PetKind::Dog);
-      const float stride = std::sin(p.walkPhase) * (p.petAnimTicks > 0 ? 0.03f : 0.06f);
-      const float bounce = p.petAnimTicks > 0 ? std::abs(std::sin(p.walkPhase)) * 0.07f : std::abs(stride) * 0.35f;
+      const float phase = std::isfinite(p.walkPhase) ? p.walkPhase : 0.f;
+      const float stride = std::sin(phase) * (p.petAnimTicks > 0 ? 0.03f : 0.06f);
+      const float bounce = p.petAnimTicks > 0 ? std::abs(std::sin(phase)) * 0.07f : std::abs(stride) * 0.35f;
       const float bodyY = (isDog ? 0.24f : 0.18f) + bounce;
       const float bodyLen = isDog ? 0.24f : 0.19f;
       const float bodyW = isDog ? 0.13f : 0.10f;
@@ -1880,11 +1881,11 @@ void drawDistrict(unsigned presence) {
       box(p.x - bodyLen * 0.55f - stride, legH * 0.5f, p.z - bodyW * 0.65f, 0.035f, legH * 0.5f, 0.035f, p.accentR, p.accentG, p.accentB);
       box(p.x - bodyLen * 0.55f + stride, legH * 0.5f, p.z + bodyW * 0.65f, 0.035f, legH * 0.5f, 0.035f, p.accentR, p.accentG, p.accentB);
       // Animated tail (wags rapidly when petted!)
-      const float wag = std::sin(p.walkPhase * (p.petAnimTicks > 0 ? 2.4f : 1.0f)) * (p.petAnimTicks > 0 ? 0.12f : 0.05f);
+      const float wag = std::sin(phase * (p.petAnimTicks > 0 ? 2.4f : 1.0f)) * (p.petAnimTicks > 0 ? 0.12f : 0.05f);
       box(p.x - facing * (bodyLen + 0.07f), bodyY + (isDog ? 0.09f : 0.15f), p.z + wag, 0.04f, isDog ? 0.08f : 0.13f, 0.035f, p.coatR, p.coatG, p.coatB);
       // Petting animation: floating warm pink/gold hearts rising above the pet!
       if (p.petAnimTicks > 0) {
-        const float prog = 1.f - static_cast<float>(p.petAnimTicks) / static_cast<float>(ramen::kPetAnimDurationTicks);
+        const float prog = 1.f - static_cast<float>(std::clamp(p.petAnimTicks, 0, ramen::kPetAnimDurationTicks)) / static_cast<float>(ramen::kPetAnimDurationTicks);
         const float heartY = bodyY + 0.45f + prog * 0.75f;
         box(p.x + std::sin(prog * 9.f) * 0.12f, heartY, p.z, 0.07f, 0.07f, 0.07f, 1.0f, 0.38f, 0.58f);
         box(p.x - std::sin(prog * 9.f) * 0.14f, heartY + 0.18f, p.z, 0.05f, 0.05f, 0.05f, 1.0f, 0.78f, 0.30f);

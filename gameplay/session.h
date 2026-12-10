@@ -3052,12 +3052,16 @@ struct Session {
      if(!head.empty()) head+="\n";
      // Prompt and press agree: during cooldown a press explains itself,
      // so the guide names the wait instead of going silent.
-     if(pet.petCooldown>0) { appendPlayerLabel(head,i); head+=": Give "; head+=pet.name; head+=" some space before petting again."; }
+     // Corrupt identity never reaches the guide as a null/empty name
+     // (cats depth 6); the press branch already fell back this way.
+     const char* petName=(pet.name!=nullptr && *pet.name)?pet.name:"your friend";
+     const char* petBreed=(pet.breed!=nullptr && *pet.breed)?pet.breed:"friend";
+     if(pet.petCooldown>0) { appendPlayerLabel(head,i); head+=": Give "; head+=petName; head+=" some space before petting again."; }
      else {
       // State the heal the press grants, actuals only: at full HP
       // there is no gain to claim (cats depth 4).
       const int heal=std::min(5,std::max(0,arena.build[i].maxHealth-arena.players[i].health));
-      appendPlayerLabel(head,i); head+=": Press Confirm to pet "; head+=pet.name; head+=" the "; head+=pet.breed;
+      appendPlayerLabel(head,i); head+=": Press Confirm to pet "; head+=petName; head+=" the "; head+=petBreed;
       if(heal>0) { head+=" (+"; head+=std::to_string(heal); head+=" HP)"; }
       head+=StreetPets::nightRest(clock.hour())?" (sleeping; pet gently).":".";
      }
@@ -7790,9 +7794,14 @@ struct Session {
        world.requireRelease(); return;
       }
       ambientText=streetPets.pet(petIdx,static_cast<int>(i),weather.rainFelt(),progress.defeats>0,clock.hour(),bossProgress.susanoDefeated);
-      const int healed=std::min(5,std::max(0,arena.build[i].maxHealth-arena.players[i].health));
-      arena.players[i].health+=healed;
-      if(healed>0) ambientText+=" (+"+std::to_string(healed)+" HP)";
+      // A refused petting (corrupt identity) grants no heal: the
+      // empty line used to heal anyway and print a bare "(+5 HP)".
+      if(ambientText.empty()) ambientText="Your friend is not up for petting right now.";
+      else {
+       const int healed=std::min(5,std::max(0,arena.build[i].maxHealth-arena.players[i].health));
+       arena.players[i].health+=healed;
+       if(healed>0) ambientText+=" (+"+std::to_string(healed)+" HP)";
+      }
       ambientTextTicks=bannerDwellTicks(ambientText,180,longerPrompts);
       world.requireRelease(); return;
      }
