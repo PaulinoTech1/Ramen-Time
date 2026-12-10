@@ -764,7 +764,7 @@ struct DistrictWorld {
   for(int i=1;i<loadedCount;i++) for(int j=i;j>0 && before(loaded[static_cast<std::size_t>(j)],loaded[static_cast<std::size_t>(j-1)]);j--) std::swap(loaded[static_cast<std::size_t>(j)],loaded[static_cast<std::size_t>(j-1)]);
   for(int i=0;i<2;i++) { auto& slot=details[static_cast<std::size_t>(i)]; const int id=loaded[static_cast<std::size_t>(i)]; const auto level=lod[static_cast<std::size_t>(id)]; if(slot.chunk!=id || slot.lod!=level) build(slot,id,level); }
  }
- void dismountAll() { for(auto& s:scooters) s.dismount(); }
+ void dismountAll() { for(auto& s:scooters) s.park(); } // interiors/retreat/counter: fully parked, no coast indoors
  void enter(unsigned presence) { exploring=true; gateCooldown=12; requireRelease(); resetTetherParticipation(); refresh(presence); }
  void returnMarket() { dismountAll(); exploring=false; area=AreaId::Market; unload(); gateCooldown=12; requireRelease(); resetTetherParticipation(); }
  // Which street gate a player stands at: -1 west, +1 east, -2 south,
@@ -1314,6 +1314,10 @@ struct DistrictWorld {
    const float dx=wk.x-c.x,dz=wk.z-c.z,d=std::hypot(dx,dz),need=c.r+0.33f;
    if(d<need) { const float ux=d>0.001f?dx/d:1.f,uz=d>0.001f?dz/d:0.f; wk.x=c.x+ux*need; wk.z=c.z+uz*need; }
   }
+  // Arrival momentum is parked (depth pass 2): riding survives the
+  // crossing, but cruising velocity used to coast the arrival
+  // formation 0.478 units with no input, into props and trigger discs.
+  for(auto& s:scooters) { s.vx=0; s.vz=0; s.coast=false; }
   gateCooldown=15; requireRelease(); resetTetherParticipation(); refresh(presence,profiler); return true;
  }
  // Technocopia interiors are entered by interaction, not by a street gate.
@@ -1376,7 +1380,15 @@ struct DistrictWorld {
    const bool down=active && (in[i].interact || in[i].fire);
    const bool confirmEdge=down && !confirmHeld[i];
    confirmHeld[i]=down;
-   if(!active) { walkCycles[i].step(0.f,0.f,!scooters[i].riding,kWalkSpeedPerTick); continue; }
+   if(!active) {
+    // Interruption parks momentum (depth pass 2): a disconnected,
+    // cancelling, or absent rider used to keep cruising velocity
+    // frozen and launch on the reconnect tick with no input. Riding
+    // itself is kept, so the scooter is never lost; the dodge latch
+    // re-arms so the first press after reconnect is a fresh edge.
+    scooters[i].vx=0; scooters[i].vz=0; scooters[i].coast=false; scooterHeld[i]=false;
+    walkCycles[i].step(0.f,0.f,!scooters[i].riding,kWalkSpeedPerTick); continue;
+   }
    // Scooter mount/dismount on the dodge button (free in exploration).
    // Edge-triggered so holding the button does not toggle repeatedly.
    const bool scooterDown=in[i].dodge, scooterEdge=scooterDown && !scooterHeld[i]; scooterHeld[i]=scooterDown;
@@ -1606,7 +1618,7 @@ inline bool loadWorld(const std::string& text,DistrictWorld& destination) {
  if(version>=3) {
   // Scooter ownership persists; riding and velocity are transient (a load
   // always starts dismounted, which is the safe default).
-  for(int i=0;i<(version>=7?12:4);i++) { int owned{-1}; if(!(s>>owned) || owned<0 || owned>1) return false; w.scooters[static_cast<std::size_t>(i)].owned=owned==1; w.scooters[static_cast<std::size_t>(i)].riding=false; w.scooters[static_cast<std::size_t>(i)].vx=0; w.scooters[static_cast<std::size_t>(i)].vz=0; }
+  for(int i=0;i<(version>=7?12:4);i++) { int owned{-1}; if(!(s>>owned) || owned<0 || owned>1) return false; w.scooters[static_cast<std::size_t>(i)].owned=owned==1; w.scooters[static_cast<std::size_t>(i)].riding=false; w.scooters[static_cast<std::size_t>(i)].vx=0; w.scooters[static_cast<std::size_t>(i)].vz=0; w.scooters[static_cast<std::size_t>(i)].coast=false; }
  } else {
   // v1/v2 saves predate scooters; scooters are owned from the opening.
   for(int i=0;i<12;i++) w.scooters[static_cast<std::size_t>(i)].owned=true;
