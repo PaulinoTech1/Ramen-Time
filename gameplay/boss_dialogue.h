@@ -226,6 +226,98 @@ inline std::string bossOutroFor(BossId id,const PartyView& view) {
  return renderPartyTemplate(kBossPartyOutros[static_cast<std::size_t>(idx)],view);
 }
 
+// Entry flavor (boss depth pass 4): the routing branches used to
+// overwrite the fight-start banner with these lines, so the boss
+// intro (and the attempt-memory line, and every party intro) never
+// showed in a normal campaign order. The flavor now rides the
+// start banner between the intro and the accepted order, one home
+// here; Golden and Susano have no routing flavor and stay empty.
+inline constexpr std::array<const char*,kBossCount> kBossEntryFlavor{{
+ "The Kettle Warden seals the vents. The pressure house hums.",
+ "The Census Hen audits the ledger office. Every bowl must be counted.",
+ "Glassbeak refracts the Common. The glass garden glints.",
+ "The Rail Conductor checks the timetable. You are seven minutes behind schedule.",
+ "The Brine Matriarch tests the broth. Your salinity is 0.3 percent under.",
+ "The Chalk Comb looks up from its proof. \"You divided by zero. THAT STEP WAS LEFT AS AN EXERCISE.\"",
+ "The Lattice Bantam does not look up from its lattice. \"Your bowl has a load-bearing error. I have marked it.\"",
+ "The Blizzard Broody does not turn. \"Still warm. ... You've done well. For once, a chicken does not insult the player.\"",
+ "The Orchard Hen answers before you speak. \"The scallions were taken without asking. I have kept the ledger.\"",
+ "The Chimney Rooster fans the soot with one wing. \"Your flue is reversed. I have marked it.\"",
+ "The Bellringer shrugs. \"You rang. The echo is coming back.\"",
+ "The Archivist Chick does not look up. \"I have read your last three moves. Change your pattern.\"",
+ "The Broth Broker drums his belly. \"Broth futures, priced on nothing. A temporary correction, I assure you.\"",
+ "The Lantern Fowl opens its great eye. \"Behold. The lighting is perfect.\"",
+ "",
+ "The Chashu Emperor rules the pork house. The roast is rolling.",
+ "The Tonkotsu Titan stirs the underground laboratory. The broth is tense.",
+ "The Truffle Tyrant holds court in the truffle house. The critics are watching.",
+ "",
+}};
+inline const char* bossEntryFlavor(BossId id) {
+ const int idx=static_cast<int>(id);
+ if(idx<0 || idx>=kBossCount) return "";
+ return kBossEntryFlavor[static_cast<std::size_t>(idx)];
+}
+// Party-true wipe, rematch, and memory voice (boss depth pass 4):
+// intro/outro learned to address a party in pass 3, but the boss
+// still spoke to one cook on the wipe offer, at the sparring
+// counter, and on the retry intro. Solo lines stay byte-identical;
+// templates render through party_address like the party intros.
+inline constexpr std::array<const char*,kBossCount> kBossPartyWipes{{
+ "The Kettle Warden: Pressure holds, {COOK}. The Canal Miso-Tonkotsu stays on my side of the line until the {COUNT} of you vent smarter.",
+ "The Census Hen: Audit failed, {COOK}. Every egg accounted for, including the ones you dropped. File again together when ready.",
+ "Glassbeak: The garden keeps its glare today, {PARTY}. Come back when your angles are honest.",
+ "The Rail Conductor: Missed connection, {COOK}. The Departure Shoyu leaves without you. Next train, sharper timing from all of you.",
+ "The Brine Matriarch: The shallows send you back seasoned but beaten, {PARTY}. The lake is patient. Return balanced, together.",
+ "The Chalk Comb: Proof incomplete, {COOK}. Your triangles betrayed you. Office hours are whenever the {COUNT} of you dare return.",
+ "The Lattice Bantam: Structural failure at the bowl joint, {COOK}. Tolerance exceeded. Rebuild together and retest.",
+ "The Blizzard Broody: The whiteout wins today, {PARTY}. Warm your hands and come back through the snow.",
+ "The Orchard Hen: The orchard keeps its harvest today, {COOK}. Scallions are asked for and earned. Try again, all of you.",
+ "The Chimney Rooster: Smoke got in your eyes, {COOK}. The flue keeps its draft. Come back breathing easier, together.",
+ "The Bellringer: The echo outlasted you, {PARTY}. Rest between tolls, then climb and ring again.",
+ "The Archivist Chick: Your attempt is recorded, {COOK}, under unfinished. The stacks keep every draft. Revise together and return.",
+ "The Broth Broker: Margin called, {COOK}. The Ramenomy does not forgive overextension. Rebuild your position, all of you.",
+ "The Lantern Fowl: The light dims on you today, {PARTY}. It does not go out. Follow it back when ready.",
+ "The Golden Chicken: Not yet, {COOK}. Four ajitama broke the rule; beating me takes everything the city taught the {COUNT} of you. Return.",
+ "The Chashu Emperor: The roast rolls on without you, {COOK}. Kelley Square keeps its emperor today. Return hungrier, together.",
+ "The Tonkotsu Titan: The emulsion holds and you do not, {PARTY}. Vessel Nine keeps boiling. Return when you can stand the pressure.",
+ "The Truffle Tyrant: Judged, {COOK}, and found wanting. The cloche stays closed. Refine together, then petition again.",
+ "The Susano Chicken: The Fifth Bowl waits, {PARTY}. Every district sent you; return when every district believes in you again.",
+}};
+inline constexpr std::array<const char*,kBossCount> kBossPartyRematches{{
+ "The Kettle Warden: Back for another pressure check, {COOK}? The kettle remembers the {COUNT} of you. Mind the valves this time.",
+ "The Census Hen: A voluntary re-audit, {PARTY}? How civic. Pencils up, the Commuter Shoyu Express leaves when I say so.",
+ "Glassbeak: You return to the glass together. Good. Reflections are only boring the first time, {COOK}.",
+ "The Rail Conductor: Returning passengers! Track Two, same schedule. Let us see if the {COUNT} of you learned the timetable.",
+ "The Brine Matriarch: The lake remembers your salt, {COOK}. Step out again together, and mind the undertow this time.",
+ "The Chalk Comb: A retake, freely chosen, {PARTY}? Admirable. The Axiom Shoyu is on the board. Show your work.",
+ "The Lattice Bantam: Back for a second load test, {COOK}? The gantry is calibrated. Bring the same bowls, stronger.",
+ "The Blizzard Broody: You crossed the snowfield again by choice, {PARTY}. The kiosk respects stubbornness. So do I.",
+ "The Orchard Hen: Back among the crates, {COOK}? The rows remember your footwork. Harvest rules still apply to all of you.",
+ "The Chimney Rooster: Another round in the smoke, {PARTY}? The wok is already hot. Mind the draft lanes.",
+ "The Bellringer: You return to the chamber by choice, {COOK}. Softly, then. The room remembers your rhythm.",
+ "The Archivist Chick: A second reading, {PARTY}? The Margin-Note Miso is catalogued and waiting. Quietly, now.",
+ "The Broth Broker: Back to the pit voluntarily, {COOK}? Volatility suits the {COUNT} of you. The Exchange Bowl is priced and ready.",
+ "The Lantern Fowl: You found the lit path again, {PARTY}. One lantern per bowl, same as before. Show me more.",
+ "The Golden Chicken: Again, at the counter where it started, {COOK}. Order boldly. I hold nothing back for friends.",
+ "The Chashu Emperor: A second audience, {PARTY}? The braise is deep and the seal is warm. Seven ways, same as before.",
+ "The Tonkotsu Titan: Back below the canal by choice, {COOK}. The vessels remember your spoon work. Forty-eight hours, same as always.",
+ "The Truffle Tyrant: A repeat tasting, {PARTY}? Bold. The Critic's Portion is plated. My palate has not softened.",
+ "The Susano Chicken: You came back beyond the gate by choice, {COOK}. Five rings, same count. Draw your ladles.",
+}};
+inline std::string bossWipeFor(BossId id,const PartyView& view) {
+ if(view.solo()) return bossWipeLine(id);
+ const int idx=static_cast<int>(id);
+ if(idx<0 || idx>=kBossCount) return "";
+ return renderPartyTemplate(kBossPartyWipes[static_cast<std::size_t>(idx)],view);
+}
+inline std::string bossRematchFor(BossId id,const PartyView& view) {
+ if(view.solo()) return bossRematchLine(id);
+ const int idx=static_cast<int>(id);
+ if(idx<0 || idx>=kBossCount) return "";
+ return renderPartyTemplate(kBossPartyRematches[static_cast<std::size_t>(idx)],view);
+}
+
 // Phase/stage transition announcements (boss roster depth 2). Only the
 // Golden Chicken (phases 2-3) and the Susano Chicken (stages 2-5) change
 // phase mid-fight; every other boss is single-phase and returns empty,
@@ -259,30 +351,35 @@ inline std::string bossEnrageLine(BossId id) {
 // remembers it at the next intro. Empty before any defeat. The attempt
 // number is defeats+1, derived from the durable defeatCount the wipe
 // tail now records.
-inline std::string bossMemoryLine(BossId id,int defeatCount) {
+inline constexpr std::array<const char*,kBossCount> kBossMemoryTemplates{{
+ "The Kettle Warden: Back on the pressure line, {COOK}? The kettle remembers the last boil.",
+ "The Census Hen: Your file is still open, {COOK}. The audit resumes where it stopped.",
+ "Glassbeak: The glass kept your reflection, {COOK}. Shatter it this time.",
+ "The Rail Conductor: Same platform, {COOK}. This train remembers who missed it.",
+ "The Brine Matriarch: The lake kept your seasoning, {COOK}. Prove it deeper this time.",
+ "The Chalk Comb: Your last proof is still on the board, {COOK}. Show your work again.",
+ "The Lattice Bantam: The last stress test is on file, {COOK}. Load it again.",
+ "The Blizzard Broody: The snow kept your tracks, {COOK}. Walk them warmer this time.",
+ "The Orchard Hen: The orchard remembers the last harvest, {COOK}. Earn the bowl again.",
+ "The Chimney Rooster: The flue still smells of your last fire, {COOK}. Control it this time.",
+ "The Bellringer: The bells remember your last rhythm, {COOK}. Keep time this time.",
+ "The Archivist Chick: Your last recipe is filed under unfinished, {COOK}. Revise it.",
+ "The Broth Broker: The market remembers your last position, {COOK}. Trade smarter this time.",
+ "The Lantern Fowl: The lantern kept your shadow, {COOK}. Step into the light again.",
+ "The Golden Chicken: Four ajitama again, {COOK}? I remember every attempt.",
+ "The Chashu Emperor: The pork house remembers your last serving, {COOK}. Carve deeper this time.",
+ "The Tonkotsu Titan: The broth remembers your last pressure, {COOK}. Brace again.",
+ "The Truffle Tyrant: The court remembers your last aroma, {COOK}. Present a worthier bowl.",
+ "The Susano Chicken: The Fifth Bowl remembers you, {COOK}. Every district watches again.",
+}};
+inline std::string bossMemoryFor(BossId id,int defeatCount,const PartyView& view) {
  if(defeatCount<=0) return "";
- const std::string attempt=" Attempt "+std::to_string(defeatCount+1)+".";
- switch(id) {
-  case BossId::KettleWarden: return "The Kettle Warden: Back on the pressure line, cook? The kettle remembers the last boil."+attempt;
-  case BossId::CensusHen: return "The Census Hen: Your file is still open, cook. The audit resumes where it stopped."+attempt;
-  case BossId::Glassbeak: return "Glassbeak: The glass kept your reflection, cook. Shatter it this time."+attempt;
-  case BossId::RailConductor: return "The Rail Conductor: Same platform, cook. This train remembers who missed it."+attempt;
-  case BossId::BrineMatriarch: return "The Brine Matriarch: The lake kept your seasoning, cook. Prove it deeper this time."+attempt;
-  case BossId::ChalkComb: return "The Chalk Comb: Your last proof is still on the board, cook. Show your work again."+attempt;
-  case BossId::LatticeBantam: return "The Lattice Bantam: The last stress test is on file, cook. Load it again."+attempt;
-  case BossId::BlizzardBroody: return "The Blizzard Broody: The snow kept your tracks, cook. Walk them warmer this time."+attempt;
-  case BossId::OrchardHen: return "The Orchard Hen: The orchard remembers the last harvest, cook. Earn the bowl again."+attempt;
-  case BossId::ChimneyRooster: return "The Chimney Rooster: The flue still smells of your last fire, cook. Control it this time."+attempt;
-  case BossId::Bellringer: return "The Bellringer: The bells remember your last rhythm, cook. Keep time this time."+attempt;
-  case BossId::ArchivistChick: return "The Archivist Chick: Your last recipe is filed under unfinished, cook. Revise it."+attempt;
-  case BossId::BrothBroker: return "The Broth Broker: The market remembers your last position, cook. Trade smarter this time."+attempt;
-  case BossId::LanternFowl: return "The Lantern Fowl: The lantern kept your shadow, cook. Step into the light again."+attempt;
-  case BossId::GoldenChicken: return "The Golden Chicken: Four ajitama again, cook? I remember every attempt."+attempt;
-  case BossId::ChashuEmperor: return "The Chashu Emperor: The pork house remembers your last serving, cook. Carve deeper this time."+attempt;
-  case BossId::TonkotsuTitan: return "The Tonkotsu Titan: The broth remembers your last pressure, cook. Brace again."+attempt;
-  case BossId::TruffleTyrant: return "The Truffle Tyrant: The court remembers your last aroma, cook. Present a worthier bowl."+attempt;
-  case BossId::SusanoChicken: return "The Susano Chicken: The Fifth Bowl remembers you, cook. Every district watches again."+attempt;
-  default: return "";
- }
+ const int idx=static_cast<int>(id);
+ if(idx<0 || idx>=kBossCount) return "";
+ return renderPartyTemplate(kBossMemoryTemplates[static_cast<std::size_t>(idx)],view)+
+        " Attempt "+std::to_string(defeatCount+1)+".";
+}
+inline std::string bossMemoryLine(BossId id,int defeatCount) {
+ return bossMemoryFor(id,defeatCount,makePartyView(1u));
 }
 } // namespace ramen
