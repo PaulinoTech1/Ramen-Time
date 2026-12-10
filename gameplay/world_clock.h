@@ -26,6 +26,21 @@ inline std::string clockText(const WorldClock& c) {
  const auto pad=[](int v) { return (v<10?"0":"")+std::to_string(v); };
  return "Day "+std::to_string(c.day)+", "+pad(c.hour())+":"+pad(c.minute());
 }
+// NPC presence windows (NPC schedules depth): the single derivation for
+// every windowed named NPC (roster + Southbridge locals). Start inclusive,
+// end exclusive, in-game hours. Presence, prompts, and away text all read
+// this, so they can never disagree about who is here.
+inline bool hourWindowPresent(int startHour,int endHour,int hour) {
+ return hour>=startHour && hour<endHour;
+}
+// The away line for a windowed NPC outside their window: empty while
+// present, otherwise names the NPC and the return hour (today before the
+// window, tomorrow after it), so nobody vanishes without explanation.
+inline std::string scheduleAwayText(const char* name,int startHour,int endHour,int hour) {
+ if(hourWindowPresent(startHour,endHour,hour)) return "";
+ const std::string back=(startHour<10?"0":"")+std::to_string(startHour)+":00";
+ return std::string(name)+" is not here now. Back "+(hour<startHour?"at ":"tomorrow at ")+back+".";
+}
 // Deterministic per-day variation in [-30, 30] minutes, so the Stuggle
 // Brother's arrival/departure times vary slightly between valid days and
 // reproduce exactly in tests. salt separates arrival from departure.

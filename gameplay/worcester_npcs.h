@@ -58,6 +58,28 @@ inline constexpr std::array<NpcDef,9> kNpcDefs{{
   {"\"So, the chicken beat you. Get good.\"","\"Beat the bosses, cook bowls, finish the quests, and level up. That is how Kuru Kuru got good.\"","\"Eat. Train. Kuru Kuru settled first place. Everyone else still has work to do for second. So do you. The chicken will still be here.\"","\"Tenka Manmen no Hasha. Ajitama Musō no Shinsen. That is the way.\""}},
 }};
 inline const NpcDef& npcDef(NpcId id) { return kNpcDefs[static_cast<std::size_t>(id)]; }
+// Recognition lines (named NPC depth, 2026-12-09): familiarity was
+// tracked and persisted but never changed a word anyone said, so the
+// fifth conversation read exactly like the first. On the talk that
+// raises familiarity to 5, the rotating line gains this coda, in the
+// NPC's own voice. Rotation is not consumed and no line is skipped;
+// the coda fires once per save because familiarity only crosses 5
+// once. Indexed by NpcId, same order as kNpcDefs.
+inline constexpr std::array<const char*,9> kNpcRecognition{{
+ "\"You are a regular now. I start your bowl when the door opens.\"", // Mara
+ "\"You keep coming back. Fine. Watch the broth, learn something.\"", // Okafor
+ "\"You again. Same time tomorrow, probably.\"", // Dev
+ "\"You are here often enough to have an opinion. Keep it to yourself.\"", // Abernathy
+ "\"A familiar face. We take care of our regulars here. Ask anyone.\"", // Vance
+ "\"My favorite palate returns. For you, a special price. Do not tell the others.\"", // Silas
+ "\"You are practically furniture now.\" \"Good furniture.\" \"Sit.\"", // Ana and Ben
+ "\"You keep asking, and I keep almost helping. One of these weeks.\"", // Priya
+ "\"You return. Good. Kuru Kuru settled first place; second is still yours to earn.\"", // Geno
+}};
+inline const char* npcRecognitionLine(NpcId id) {
+ if(id<static_cast<NpcId>(0) || id>=NpcId::Count) return "";
+ return kNpcRecognition[static_cast<std::size_t>(id)];
+}
 // The titled name, composed from the roster def (R6.10.2): the single
 // home for "Chef Geno (Tenka Manmen no Hasha · Ajitama Musō no Shinsen)".
 // Scene headers and control lines compose from it; no display site
@@ -66,6 +88,30 @@ inline const NpcDef& npcDef(NpcId id) { return kNpcDefs[static_cast<std::size_t>
 inline std::string genoTitledName() { const auto& geno=npcDef(NpcId::Geno); return std::string(geno.name)+" ("+geno.title+")"; }
 inline std::string genoSceneHeader(bool domain) { return genoTitledName()+(domain?": Domain":": Lesson"); }
 inline std::string genoPausedLine() { return "Listen to "+genoTitledName()+". Controls are paused."; }
+// Schedule legibility (weather/time refinement 2026-12-09): presence by
+// hour is a pure derivation from the authored window, and the away line
+// names the return hour so an absent NPC's spot explains itself instead
+// of the talk prompt silently vanishing at the window edge.
+inline bool npcPresentAtHour(const NpcDef& def,int hour) { return hour>=def.startHour && hour<def.endHour; }
+inline std::string npcAwayLine(const NpcDef& def) {
+ const auto pad=[](int v) { return (v<10?"0":"")+std::to_string(v); };
+ std::string name=def.name;
+ if(def.title!=nullptr && *def.title) { name+=" ("; name+=def.title; name+=")"; }
+ return name+" is away. Back at "+pad(def.startHour)+":00.";
+}
+// The nearest roster NPC in this area who is away by schedule at this
+// hour, within talk radius 2 of a walker, or Count if none. Pure: reads
+// the defs and the hour, never roster state.
+inline NpcId nearestAbsentNpc(AreaId area,float x,float z,int hour) {
+ NpcId best=NpcId::Count; float bestD=4.f;
+ for(int i=0;i<kNpcCount;i++) {
+  const auto& def=kNpcDefs[static_cast<std::size_t>(i)];
+  if(def.area!=area || npcPresentAtHour(def,hour)) continue;
+  const float dx=x-def.x,dz=z-def.z,d=dx*dx+dz*dz;
+  if(d<=bestD) { bestD=d; best=static_cast<NpcId>(i); }
+ }
+ return best;
+}
 // The Exploitative Owner's evidence chain: three facts that, together,
 // establish exploitation through credible evidence rather than gossip.
 // Each fact is learned by observing or talking, and each sets an event flag.
@@ -87,7 +133,7 @@ struct NpcRoster {
  // when the clock hour is in their window and the player is in their area.
  void step(const WorldClock& clock,AreaId playerArea) {
   const int h=clock.hour();
-  for(int i=0;i<kNpcCount;i++) { const auto& def=kNpcDefs[static_cast<std::size_t>(i)]; npcs[static_cast<std::size_t>(i)].present=(h>=def.startHour && h<def.endHour && playerArea==def.area); }
+  for(int i=0;i<kNpcCount;i++) { const auto& def=kNpcDefs[static_cast<std::size_t>(i)]; npcs[static_cast<std::size_t>(i)].present=(hourWindowPresent(def.startHour,def.endHour,h) && playerArea==def.area); }
  }
  bool present(NpcId id) const { return npcs[static_cast<std::size_t>(id)].present; }
  // The nearest present NPC within radius 2 of a walker, or Count if none.
@@ -103,14 +149,17 @@ struct NpcRoster {
   return best;
  }
  // Talk to an NPC: familiarity grows (bounded), the Talked event is set,
- // and a dialogue line is returned (rotating through their lines).
- const char* talk(NpcId id) {
+ // and a dialogue line is returned (rotating through their lines). The
+ // talk that raises familiarity to 5 appends the recognition coda.
+ std::string talk(NpcId id) {
   auto& st=npcs[static_cast<std::size_t>(id)];
+  const bool recognition=st.rel.familiarity==4;
   st.rel.familiarity=std::min(10,st.rel.familiarity+1);
   st.knownEvents|=static_cast<std::uint32_t>(NpcEvent::Talked);
   const auto& def=npcDef(id);
-  const char* line=def.lines[st.lineIndex%4];
+  std::string line=def.lines[st.lineIndex%4];
   st.lineIndex=(st.lineIndex+1)%4;
+  if(recognition) { line+=" "; line+=npcRecognitionLine(id); }
   return line;
  }
  // Record a meaningful event. Relationship changes are bounded and explicit.

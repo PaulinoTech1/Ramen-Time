@@ -126,7 +126,7 @@ inline constexpr std::array<BossDialogueSet,kBossCount> kBossDialogues{{
   "Lab counter open, broth silky. Science you can eat, served to anyone who finds the stairs."},
  {BossId::TruffleTyrant,
   "The Truffle Tyrant: Only the most refined aroma survives my court! Let's judge whether your bowl is worthy!",
-  "The Truffle Tyrant: Exquisite balance... I concede the table. Take the Truffle Mayu with my compliments!",
+  "The Truffle Tyrant: Exquisite balance... I concede the table. The tasting room is yours; order the Truffle Mayu whenever you return.",
   "The Truffle Tyrant: Judged, cook, and found wanting. The cloche stays closed. Refine, then petition again.",
   "The Truffle Tyrant: A repeat tasting? Bold. The Critic's Portion is plated. My palate has not softened.",
   "Tasting room open to the street. One bowl each, judged kindly, priced fairly."},
@@ -167,18 +167,122 @@ inline std::string bossChefReactionLine(BossId id) {
  return std::string(bossShopSpec(id).chefName)+": "+
         kBossDialogues[static_cast<std::size_t>(idx)].chefReaction;
 }
+// Party-true voice (boss depth pass 3): a boss facing a party speaks to
+// the party, in character, instead of addressing one cook. Solo lines
+// above stay byte-identical. Templates render through party_address, so
+// counts and cook/cooks agree at every party size up to twelve.
+inline constexpr std::array<const char*,kBossCount> kBossPartyIntros{{
+ "The Kettle Warden: Step off the pressure line, {COOK}! {COUNT} bowls on my line and Canal District law still says three ajitama. Show me broth that holds!",
+ "The Census Hen: Pencils up, {PARTY}! Portland Street audits every noodle, every egg, and every one of you right now!",
+ "Glassbeak: Welcome to the Common's glass garden, {COOK}! {COUNT} reflections in my glass. Mind the glare, or every bowl shatters!",
+ "The Rail Conductor: All aboard Union Station, {PARTY}! One group ticket, seven minutes behind schedule. Tickets or eggs, all of you!",
+ "The Brine Matriarch: Quinsigamond Lake runs deep and salty, {COOK}! Step onto the shallows together and prove your seasoning!",
+ "The Chalk Comb: Class is in session near Clark, {PARTY}! Show your work. Dividing by zero is forbidden, even as a group project!",
+ "The Lattice Bantam: Load-bearing check on Norwich Street! Let's stress-test those bowls at full RPM, {COOK}!",
+ "The Blizzard Broody: A Worcester whiteout rolls in on {PARTY}! Keep every broth steaming if you can stand the chill together!",
+ "The Orchard Hen: Fresh scallions and crisp harvest from Green Hill, {COOK}! Nobody in this party leaves the orchard without earning their bowl!",
+ "The Chimney Rooster: Vernon Hill's flues are roaring, {PARTY}! Can the {COUNT} of you handle the smoke and wok-hei heat?",
+ "The Bellringer: Hear the bells across the hill, {COOK}! Every strike echoes back for each of you. Keep the rhythm together!",
+ "The Archivist Chick: Quiet in the stacks, {PARTY}! Let us see if your recipes belong in Worcester's permanent record!",
+ "The Broth Broker: Opening bell on Shrewsbury Street, {COOK}! Broth futures spike when {COUNT} buyers walk in. Put your eggs where your mouths are!",
+ "The Lantern Fowl: Lincoln Square's lantern opens its eye on {PARTY}! Step into the light and show your true technique, all of you!",
+ "The Golden Chicken: Back in the Worcester Public Market, {COOK}! Four ajitama, fourteen seals. Show me everything the {COUNT} of you have learned!",
+ "The Chashu Emperor: Slow-braised perfection rules Kelley Square, {PARTY}! Step up together and taste the weight of the pork house!",
+ "The Tonkotsu Titan: Beneath the buried canal, the broth boils for forty-eight hours, {COOK}! Brace together for full collagen pressure!",
+ "The Truffle Tyrant: Only the most refined aroma survives my court, {PARTY}! Let us judge whether your bowls are worthy!",
+ "The Susano Chicken: Beyond the hidden gate, every district of Worcester converges, {COOK}! Draw your ladles. Face the Fifth Bowl together!",
+}};
+inline constexpr std::array<const char*,kBossCount> kBossPartyOutros{{
+ "The Kettle Warden: Hiss... pressure's dropping for {PARTY}. Fine, four ajitama it is. The Canal kitchen is yours!",
+ "The Census Hen: My ledger balances to the last scallion, {COOK}! Stamp it approved. Portland Street is open to all of you!",
+ "Glassbeak: Clear as morning light over the Common... {YOU_CAP} saw right through my reflections. Well played, {COOK}!",
+ "The Rail Conductor: Punching every ticket... right on time after all, {PARTY}. Clear track ahead across Worcester!",
+ "The Brine Matriarch: Balanced to the drop, {COOK}... The lake approves your broth. Take the Brine Seal with pride, all of you!",
+ "The Chalk Comb: Q.E.D. ... Your proof holds up, {PARTY}. The lecture hall and Main Street are yours!",
+ "The Lattice Bantam: Zero structural failure! Solid engineering, {COOK}. The machine shop tips its cap to the {COUNT} of you!",
+ "The Blizzard Broody: Still warm, every bowl, even through the snow. For once, a chicken respects your kitchen, {COOK}!",
+ "The Orchard Hen: Bumper crop this season, {PARTY}... Take the finest scallions and the Harvest Seal!",
+ "The Chimney Rooster: The smoke clears and the aroma stays! Fine fire control, {COOK}. The flue is clear for all of you!",
+ "The Bellringer: A clean final chime for {PARTY}... The echo settles in peace. Well fought on the Common!",
+ "The Archivist Chick: Filed under Worcester Classics, {COOK}! Your bowls earn a gilded bookmark and the Archive Seal!",
+ "The Broth Broker: Closing bell, {PARTY}! You cornered the market fair and square. The trading floor is yours!",
+ "The Lantern Fowl: The flame settles warm and steady, {COOK}... You have earned the Lantern Seal and clear roads ahead!",
+ "The Golden Chicken: Magnificent, {COOK}! Every broth, every dodge, every egg. Worcester remembers this table!",
+ "The Chashu Emperor: Tender to the bone, {PARTY}... Take my finest chashu recipe. You earned every slice!",
+ "The Tonkotsu Titan: Silky emulsion, {COOK}... Not a single split drop. The underground broth lab salutes you!",
+ "The Truffle Tyrant: Exquisite balance, {PARTY}... I concede the table. Take the Truffle Mayu with my compliments!",
+ "The Susano Chicken: The crownless bowl is yours, {COOK}. Fourteen seals, every street open. Worcester remembers this meal forever!",
+}};
 inline std::string bossIntroFor(BossId id,const PartyView& view) {
  if(view.solo()) return bossIntroLine(id);
- if(id==BossId::KettleWarden) return renderPartyTemplate("The Kettle Warden: Step off the pressure line, {COOK}! Three ajitama is Canal District law, and let's see if {YOUR} broth holds!",view);
- if(id==BossId::LatticeBantam) return "The Lattice Bantam: Load-bearing check on Norwich Street! Let's stress-test those bowls at full RPM!";
- return bossIntroLine(id);
+ const int idx=static_cast<int>(id);
+ if(idx<0 || idx>=kBossCount) return "";
+ return renderPartyTemplate(kBossPartyIntros[static_cast<std::size_t>(idx)],view);
 }
 inline std::string bossOutroFor(BossId id,const PartyView& view) {
  if(view.solo()) return bossOutroLine(id);
- if(id==BossId::Glassbeak) return renderPartyTemplate("Glassbeak: Clear as morning light over the Common... {YOU_CAP} saw right through my reflections. Well played, {COOK}!",view);
- if(id==BossId::LatticeBantam) return renderPartyTemplate("The Lattice Bantam: Zero structural failure! Solid engineering, {COOK}, the machine shop tips its cap!",view);
- if(id==BossId::ChimneyRooster) return renderPartyTemplate("The Chimney Rooster: The smoke clears and the aroma stays! Fine fire control, {COOK}, the flue is clear!",view);
- if(id==BossId::GoldenChicken) return renderPartyTemplate("The Golden Chicken: Magnificent! Every broth, every dodge, every egg, Worcester's finest {COOK} stand before me!",view);
- return bossOutroLine(id);
+ const int idx=static_cast<int>(id);
+ if(idx<0 || idx>=kBossCount) return "";
+ return renderPartyTemplate(kBossPartyOutros[static_cast<std::size_t>(idx)],view);
+}
+
+// Phase/stage transition announcements (boss roster depth 2). Only the
+// Golden Chicken (phases 2-3) and the Susano Chicken (stages 2-5) change
+// phase mid-fight; every other boss is single-phase and returns empty,
+// so no boss ever claims a phase it does not have. Phase/stage 1 is the
+// intro, not a transition. Each line names what actually changes, in
+// the counterplay card's own terms, so the announcement teaches.
+inline std::string bossPhaseLine(BossId id,int phase) {
+ if(id==BossId::GoldenChicken) {
+  if(phase==2) return "The Golden Chicken: Phase 2, Phoenix Flower! Scream rings and burnt eggs now. Stay clear of the rings!";
+  if(phase==3) return "The Golden Chicken: Phase 3, Poltriumph! Grabs, ricochets, and poison. Dodge the pull!";
+  return "";
+ }
+ if(id==BossId::SusanoChicken) {
+  if(phase==2) return "The Susano Chicken: Stage 2. Falling Armory now. Weave through the blades!";
+  if(phase==3) return "The Susano Chicken: Stage 3. My repeats turn predictable. Punish the pattern!";
+  if(phase==4) return "The Susano Chicken: Stage 4. District Fold walls rise. Clear them before they close!";
+  if(phase==5) return "The Susano Chicken: Stage 5, ENRAGED. Feather Verdict ends this. Save your dodges!";
+  return "";
+ }
+ return "";
+}
+// Enrage onset (boss roster depth 2). Only the Golden Chicken enrages
+// mid-fight (at or below a quarter of the pool: the scream gains a
+// second pulse and recoveries shorten). Susano stage 5 fights enraged
+// from the stage change, which bossPhaseLine already names.
+inline std::string bossEnrageLine(BossId id) {
+ if(id==BossId::GoldenChicken) return "The Golden Chicken: ENRAGED! The scream now pulses twice. Keep moving!";
+ return "";
+}
+// Attempt memory (boss roster depth 2): a boss the party has wiped on
+// remembers it at the next intro. Empty before any defeat. The attempt
+// number is defeats+1, derived from the durable defeatCount the wipe
+// tail now records.
+inline std::string bossMemoryLine(BossId id,int defeatCount) {
+ if(defeatCount<=0) return "";
+ const std::string attempt=" Attempt "+std::to_string(defeatCount+1)+".";
+ switch(id) {
+  case BossId::KettleWarden: return "The Kettle Warden: Back on the pressure line, cook? The kettle remembers the last boil."+attempt;
+  case BossId::CensusHen: return "The Census Hen: Your file is still open, cook. The audit resumes where it stopped."+attempt;
+  case BossId::Glassbeak: return "Glassbeak: The glass kept your reflection, cook. Shatter it this time."+attempt;
+  case BossId::RailConductor: return "The Rail Conductor: Same platform, cook. This train remembers who missed it."+attempt;
+  case BossId::BrineMatriarch: return "The Brine Matriarch: The lake kept your seasoning, cook. Prove it deeper this time."+attempt;
+  case BossId::ChalkComb: return "The Chalk Comb: Your last proof is still on the board, cook. Show your work again."+attempt;
+  case BossId::LatticeBantam: return "The Lattice Bantam: The last stress test is on file, cook. Load it again."+attempt;
+  case BossId::BlizzardBroody: return "The Blizzard Broody: The snow kept your tracks, cook. Walk them warmer this time."+attempt;
+  case BossId::OrchardHen: return "The Orchard Hen: The orchard remembers the last harvest, cook. Earn the bowl again."+attempt;
+  case BossId::ChimneyRooster: return "The Chimney Rooster: The flue still smells of your last fire, cook. Control it this time."+attempt;
+  case BossId::Bellringer: return "The Bellringer: The bells remember your last rhythm, cook. Keep time this time."+attempt;
+  case BossId::ArchivistChick: return "The Archivist Chick: Your last recipe is filed under unfinished, cook. Revise it."+attempt;
+  case BossId::BrothBroker: return "The Broth Broker: The market remembers your last position, cook. Trade smarter this time."+attempt;
+  case BossId::LanternFowl: return "The Lantern Fowl: The lantern kept your shadow, cook. Step into the light again."+attempt;
+  case BossId::GoldenChicken: return "The Golden Chicken: Four ajitama again, cook? I remember every attempt."+attempt;
+  case BossId::ChashuEmperor: return "The Chashu Emperor: The pork house remembers your last serving, cook. Carve deeper this time."+attempt;
+  case BossId::TonkotsuTitan: return "The Tonkotsu Titan: The broth remembers your last pressure, cook. Brace again."+attempt;
+  case BossId::TruffleTyrant: return "The Truffle Tyrant: The court remembers your last aroma, cook. Present a worthier bowl."+attempt;
+  case BossId::SusanoChicken: return "The Susano Chicken: The Fifth Bowl remembers you, cook. Every district watches again."+attempt;
+  default: return "";
+ }
 }
 } // namespace ramen
