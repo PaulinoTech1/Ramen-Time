@@ -540,7 +540,7 @@ int main() {
   require(has(page,"Beyond lunch, fourteen seal holders wait across Worcester, and the final Golden Chicken rematch waits behind them."),"arrival page 3 states the campaign goal");
   require(has(page,"Follow the steam."),"arrival page 3 keeps its lead");
   MovesTutorial t; t.lesson=TutorialLesson::Done;
-  require(has(tutorialText(t),"The campaign: defeat the fourteen seal holders across Worcester, then return for the final Golden Chicken rematch."),"tutorial Done card states the campaign goal");
+  require(has(tutorialText(t),"The campaign: defeat the fourteen seal holders across Worcester, then return for the Golden Chicken rematch."),"tutorial Done card states the campaign goal");
   // L3: qteSucceeded is party-wide (any player's miss fails it), so
   // the QTE line must not claim a per-player result; the scooter
   // line states the full rule (toggle, outdoors only, 2x) as the
