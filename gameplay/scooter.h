@@ -34,12 +34,14 @@ struct Scooter {
  // Park fully: interiors, retreat, and the counter end the ride with
  // no residual motion at all.
  void park() { riding=false; coast=false; vx=0; vz=0; }
- void capSpeed(float cap) { const float s=speed(); if(s>cap && s>0.f) { vx*=cap/s; vz*=cap/s; } }
+ void capSpeed(float cap) { if(!std::isfinite(vx) || !std::isfinite(vz)) { vx=0; vz=0; return; } const float s=speed(); if(s>cap && s>0.f) { vx*=cap/s; vz*=cap/s; } }
  // Advance one tick. Input (x,z) is already normalized to length <= 1.
  // Walking is direct and responsive; the scooter accelerates toward its
  // target velocity and coasts down when the input is released, which gives
  // it momentum and a wider turning radius than walking.
  void step(float x,float z) {
+  if(!std::isfinite(x)) x=0.f; // non-finite input fails closed (depth pass 4)
+  if(!std::isfinite(z)) z=0.f;
   const float length=std::sqrt(x*x+z*z);
   if(length>1.f) { x/=length; z/=length; } // diagonal input never exceeds cruising speed (depth pass 3)
   if(!riding) {
