@@ -41,6 +41,7 @@ inline constexpr std::array<SouthbridgeNpcDef,4> kSouthbridgeNpcDefs{{
   {"\"One bowl. That's the whole menu. That's the whole point.\"","\"SAVING THE WORLD ONE BOWL AT A TIME. You read the sign, right?\"","\"People come here to stop choosing. One bowl, no decisions.\"","\"I tried the ramen places. Too many choices. I came back.\""}},
 }};
 inline const SouthbridgeNpcDef& southbridgeNpcDef(SouthbridgeNpcId id) { return kSouthbridgeNpcDefs[static_cast<std::size_t>(id)]; }
+inline bool validSouthbridgeNpcId(SouthbridgeNpcId id) { return id>=static_cast<SouthbridgeNpcId>(0) && id<SouthbridgeNpcId::Count; }
 // Schedule legibility (weather/time refinement 2026-12-09): same away
 // line contract as the main roster, so a local's empty spot names the
 // hour they return.
@@ -87,7 +88,7 @@ struct SouthbridgeNpcs {
   const int h=clock.hour();
   for(int i=0;i<4;i++) { const auto& def=kSouthbridgeNpcDefs[static_cast<std::size_t>(i)]; npcs[static_cast<std::size_t>(i)].present=(hourWindowPresent(def.startHour,def.endHour,h) && playerArea==AreaId::SouthbridgeStreet); }
  }
- bool present(SouthbridgeNpcId id) const { return npcs[static_cast<std::size_t>(id)].present; }
+ bool present(SouthbridgeNpcId id) const { return validSouthbridgeNpcId(id) && npcs[static_cast<std::size_t>(id)].present; }
  // The nearest present local within radius 2 of a walker, or Count if none.
  SouthbridgeNpcId nearestNpc(float x,float z) const {
   SouthbridgeNpcId best=SouthbridgeNpcId::Count; float bestD=4.f;
@@ -103,11 +104,14 @@ struct SouthbridgeNpcs {
  // returned (rotating through their lines). The talk that raises
  // familiarity to 5 appends the recognition coda.
  std::string talk(SouthbridgeNpcId id) {
+  if(!validSouthbridgeNpcId(id)) return "";
   auto& st=npcs[static_cast<std::size_t>(id)];
+  st.familiarity=std::clamp(st.familiarity,0,10);
   const bool recognition=st.familiarity==4;
   st.familiarity=std::min(10,st.familiarity+1);
   const auto& def=southbridgeNpcDef(id);
-  std::string line=def.lines[st.lineIndex%4];
+  if(st.lineIndex<0 || st.lineIndex>3) st.lineIndex=0;
+  std::string line=def.lines[st.lineIndex];
   st.lineIndex=(st.lineIndex+1)%4;
   if(recognition) { line+=" "; line+=southbridgeRecognitionLine(id); }
   return line;

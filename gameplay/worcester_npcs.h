@@ -29,7 +29,9 @@ enum class NpcEvent : std::uint32_t {
  HeardFormerEmployee=1u<<5, // a former employee gave a specific account
  CaughtBrokerLie=1u<<6,  // the player caught the broker contradicting himself
  SharedMeal=1u<<7,       // the player shared a meal or ramen with them
+ Recognized=1u<<8,       // the familiarity recognition coda has been told (depth pass 4)
 };
+inline bool validNpcId(NpcId id) { return id>=static_cast<NpcId>(0) && id<NpcId::Count; }
 struct NpcDef {
  NpcId id; const char* idStr; const char* name; const char* title; AreaId area;
  float x{},z{}; // fixed position in their area (interaction radius 2)
@@ -135,7 +137,13 @@ struct NpcRoster {
   const int h=clock.hour();
   for(int i=0;i<kNpcCount;i++) { const auto& def=kNpcDefs[static_cast<std::size_t>(i)]; npcs[static_cast<std::size_t>(i)].present=(hourWindowPresent(def.startHour,def.endHour,h) && playerArea==def.area); }
  }
- bool present(NpcId id) const { return npcs[static_cast<std::size_t>(id)].present; }
+ bool present(NpcId id) const { return validNpcId(id) && npcs[static_cast<std::size_t>(id)].present; }
+ // Recognition is due once familiarity reaches the crossing and the
+ // coda has not been told: a SharedMeal jump or an old save past the
+ // crossing still earns it, exactly once (depth pass 4).
+ bool recognitionDue(NpcId id) const {
+  return validNpcId(id) && npcs[static_cast<std::size_t>(id)].rel.familiarity>=4 && !knows(id,NpcEvent::Recognized);
+ }
  // The nearest present NPC within radius 2 of a walker, or Count if none.
  // Used for interaction routing: the player talks to the NPC they stand by.
  NpcId nearestNpc(float x,float z) const {
@@ -152,18 +160,23 @@ struct NpcRoster {
  // and a dialogue line is returned (rotating through their lines). The
  // talk that raises familiarity to 5 appends the recognition coda.
  std::string talk(NpcId id) {
+  if(!validNpcId(id)) return "";
   auto& st=npcs[static_cast<std::size_t>(id)];
-  const bool recognition=st.rel.familiarity==4;
+  st.rel.familiarity=std::clamp(st.rel.familiarity,0,10);
+  const bool recognition=recognitionDue(id);
   st.rel.familiarity=std::min(10,st.rel.familiarity+1);
   st.knownEvents|=static_cast<std::uint32_t>(NpcEvent::Talked);
+  if(recognition) st.knownEvents|=static_cast<std::uint32_t>(NpcEvent::Recognized);
   const auto& def=npcDef(id);
-  std::string line=def.lines[st.lineIndex%4];
+  if(st.lineIndex<0 || st.lineIndex>3) st.lineIndex=0;
+  std::string line=def.lines[st.lineIndex];
   st.lineIndex=(st.lineIndex+1)%4;
   if(recognition) { line+=" "; line+=npcRecognitionLine(id); }
   return line;
  }
  // Record a meaningful event. Relationship changes are bounded and explicit.
  void recordEvent(NpcId id,NpcEvent ev) {
+  if(!validNpcId(id)) return;
   auto& st=npcs[static_cast<std::size_t>(id)];
   st.knownEvents|=static_cast<std::uint32_t>(ev);
   switch(ev) {
@@ -174,7 +187,7 @@ struct NpcRoster {
    default: break;
   }
  }
- bool knows(NpcId id,NpcEvent ev) const { return (npcs[static_cast<std::size_t>(id)].knownEvents&static_cast<std::uint32_t>(ev))!=0; }
+ bool knows(NpcId id,NpcEvent ev) const { return validNpcId(id) && (npcs[static_cast<std::size_t>(id)].knownEvents&static_cast<std::uint32_t>(ev))!=0; }
  // The Owner's evidence: all three facts known means the exploitation is
  // established (not merely gossiped about).
  bool ownerExploitationEstablished() const {
@@ -185,6 +198,7 @@ inline bool validNpcRoster(const NpcRoster& r) {
  for(const auto& st:r.npcs) {
   if(st.rel.familiarity<0 || st.rel.familiarity>10 || st.rel.trust<0 || st.rel.trust>10 || st.rel.respect<0 || st.rel.respect>10 || st.rel.resentment<0 || st.rel.resentment>10) return false;
   if(st.mood<-2 || st.mood>2 || st.lineIndex<0 || st.lineIndex>3) return false;
+  if((st.knownEvents&~0x1ffu)!=0) return false;
  }
  return true;
 }

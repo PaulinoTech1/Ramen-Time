@@ -94,7 +94,9 @@ int main() {
  }
  // A restored save past familiarity 5 does not re-fire recognition.
  {
-  NpcRoster r; r.npcs[0].rel.familiarity=7; r.npcs[0].lineIndex=2;
+  // NPC depth 4 records the told coda (NpcEvent::Recognized); a save
+  // that already heard it never hears it again.
+  NpcRoster r; r.npcs[0].rel.familiarity=7; r.npcs[0].lineIndex=2; r.npcs[0].knownEvents|=static_cast<std::uint32_t>(NpcEvent::Recognized);
   const std::string line=r.talk(NpcId::KindEmployee);
   require(line.find(npcRecognitionLine(NpcId::KindEmployee))==std::string::npos,"no recognition re-fire after restore past 5");
  }
