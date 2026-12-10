@@ -1398,7 +1398,7 @@ void applyScooterSpeedZoom(ramen::CameraFrame& frame,unsigned presence) {
  static float scooterZoomFactor=1.0f;
  bool anyRiding=false;
  if(session.world.exploring && !session.world.inTechnocopia() && !session.reducedMotion) {
-  for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0 && session.world.scooters[i].riding) { anyRiding=true; break; }
+  for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0 && session.world.scooters[i].owned && session.world.scooters[i].riding) { anyRiding=true; break; } // depth 6: corrupt unowned ride gets no speed zoom
  }
  const float target=anyRiding?0.93f:1.0f;
  scooterZoomFactor+=(target-scooterZoomFactor)*0.10f;
@@ -1975,7 +1975,9 @@ void drawDistrict(unsigned presence) {
         box(p.x + 0.28f, 1.32f + bob, p.z, 0.14f, 0.14f, 0.14f, 1.00f, 0.45f, 0.58f);
       }
       // AAA Slice 4.1: scooter wheel-kick dust puffs while riding
-      if (world.scooters[static_cast<std::size_t>(i)].riding) {
+      // Depth 6: only a real outdoor owned ride kicks dust; a corrupt
+      // indoor/unowned riding flag drew puffs inside Technocopia.
+      if (world.scooters[static_cast<std::size_t>(i)].riding && world.scooters[static_cast<std::size_t>(i)].owned && !world.inTechnocopia()) {
         const float phase = std::fmod(static_cast<float>(npcTicks + i * 7) * 0.12f, 1.0f);
         const float sz = 0.10f + 0.10f * (1.0f - phase);
         box(p.x - 0.12f * phase, 0.08f + 0.16f * phase, p.z + 0.26f + 0.35f * phase, sz, sz * 0.6f, sz, 0.86f, 0.84f, 0.78f);
