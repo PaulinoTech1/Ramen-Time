@@ -52,6 +52,7 @@ final class PauseMenu {
  // names the second press, moving the selection disarms. Every
  // other entry reads plainly whether armed or not.
  static String entryLabel(int action,boolean armed,String confirmName) {
+  if(action<0 || action>=ENTRIES.length) return "";
   if(armed && (action==RESTART || action==7)) return ENTRIES[action]+"? Press "+confirmName+" again";
   return ENTRIES[action];
  }
@@ -107,6 +108,27 @@ final class PauseMenu {
   if(count<=0) return 0;
   return Math.floorMod(value+(direction<0?-1:direction>0?1:0),count);
  }
+ // Panel cursor wrap (menus depth 5): the Controller Options and
+ // QA Lab cursors wrapped with raw %, so a corrupt negative cursor
+ // stayed negative and activation indexed slots/checks out of
+ // bounds. Wrap and clamp fail closed for any stored cursor.
+ static int wrapCursor(int cursor,int direction,int rows) {
+  if(rows<=0) return 0;
+  return Math.floorMod(cursor+(direction<0?-1:direction>0?1:0),rows);
+ }
+ static int clampCursor(int cursor,int rows) {
+  if(rows<=0) return 0;
+  return Math.max(0,Math.min(rows-1,cursor));
+ }
+ // Settings ACTION rows launch on Confirm only (menus depth 5):
+ // depth 4 stated the rule but adjustSettings(1) served both
+ // Confirm and D-pad right, so a stray right launched the QA Lab
+ // or Field Manual. The launch gate now names its source.
+ static boolean settingsAdjustActs(int kind,int direction,boolean fromConfirm) {
+  if(kind==SETTINGS_NONE) return false;
+  if(kind==SETTINGS_ACTION) return fromConfirm;
+  return true;
+ }
  static int settingsMove(int row,int direction) {
   if(direction==0) return row<0||row>=SETTINGS_ROWS?0:row;
   int next=row<0||row>=SETTINGS_ROWS?0:row;
@@ -119,6 +141,7 @@ final class PauseMenu {
  }
  static int normalize(int action,int mask) { return visible(mask,action)?action:0; }
  static int move(int action,int direction,int mask) {
+  if(direction==0) return normalize(action,mask);
   int next=normalize(action,mask);
   for(int i=0;i<ENTRIES.length;i++) {
    next=(next+(direction<0?ENTRIES.length-1:1))%ENTRIES.length;

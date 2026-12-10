@@ -11,7 +11,7 @@ final class MenuControls {
   if(Float.isFinite(hat) && Math.abs(hat)>.5f) return hat<0?-1:1;
   return Float.isFinite(stick)?stick:0;
  }
- static int actor(int[] devices) { for(int i=0;i<devices.length;i++) if(devices[i]>=0) return i; return 0; }
+ static int actor(int[] devices) { if(devices!=null) for(int i=0;i<devices.length;i++) if(devices[i]>=0) return i; return 0; }
  static boolean touchFallback(int device) { return device<0; }
  /** Touch pause bar (touch audit 2026-12-09): every pause panel except
   * the journal (which has its own bar) gets touch Up/Select/Down/Back
@@ -93,6 +93,7 @@ final class MenuControls {
  // background color alone. Idempotent both ways so focus churn and
  // label rewrites cannot stack or strand the marker.
  static String focusedLabel(String label,boolean focused) {
+  if(label==null) return focused?"> ":"";
   String base=label.startsWith("> ")?label.substring(2):label;
   return focused?"> "+base:base;
  }
@@ -104,6 +105,15 @@ final class MenuControls {
   * what is shown, matching the native menu surfaces. */
  static boolean confirmAfterMove(long lastMoveAtMs,long nowMs) {
   return lastMoveAtMs<0 || nowMs<lastMoveAtMs || nowMs-lastMoveAtMs>=100;
+ }
+ /** Joiner rule for the pause menu (menus depth 5): the press
+  * that joins (or reconnects, or is refused/deferred) a pad is
+  * spent joining; it must not also move, confirm, back out, or
+  * unpause on the same press, matching the native modal joiner
+  * rule. A binding-capture press likewise only binds. Menu
+  * authority starts with the next press from a joined slot. */
+ static boolean pausePressActs(int slotBefore,boolean bindingCapture) {
+  return slotBefore>=0 && !bindingCapture;
  }
  static String counterTitle(int panel,boolean paused) {
   return (panel==2?"Market cat":panel==3 || panel==4?"Conversation":"Ramen counter")+(paused?" | PAUSED":"");
