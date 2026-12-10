@@ -151,7 +151,7 @@ int main() {
    require(shopBuffFor(i)!=ShopBuffKind::None,"every district shop grants a buff");
    if(shopBuffFor(i)==ShopBuffKind::GuardShield) guardShops++;
   }
-  require(guardShops==6,"six district shops grant GuardShield (the default)");
+  require(guardShops==kDistrictShopCount-4,"every shop outside the four named buffs grants GuardShield (the default)");
  }
  std::cout<<"economy_depth3: "<<checks<<" checks passed\n";
  return 0;

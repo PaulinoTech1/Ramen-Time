@@ -1290,7 +1290,14 @@ struct Session {
    const std::string name=seal.name;
    const std::string district=seal.district;
    const std::string areaPhrase=seal.areaPhrase;
-   const auto sealsText=std::string("Seals ")+std::to_string(sealCount(bossProgress))+"/"+std::to_string(kSealCount)+"."+sealMilestoneClause(sealCount(bossProgress))+" ";
+   // Built in place: the halfway clause pushes the text past the small
+   // string buffer, so chained + would allocate once per piece
+   // (perf_depth2 guide allocation ceiling).
+   std::string sealsText;
+   if(sealCount(bossProgress)==kSealCount/2) sealsText.reserve(48);
+   sealsText+="Seals "; sealsText+=std::to_string(sealCount(bossProgress)); sealsText+='/'; sealsText+=std::to_string(kSealCount); sealsText+='.';
+   appendSealMilestoneClause(sealsText,sealCount(bossProgress));
+   sealsText+=' ';
    // Defensive fallback (unreachable for regionals: every seal holder
    // has a venue): the old district-only in-area form.
    if(o.area==world.area && !seal.hasVenue) return std::string("Next: ")+name+(sealKnown?" holds a seal in ":" waits in ")+district+". "+sealsText+"It is here in "+district+". Step inside its ramen shop and press Confirm (X) twice to order.";
@@ -1314,12 +1321,14 @@ struct Session {
    // Quinsigamond Lake) the area phrase would repeat it, so the
    // district-only form stands; the dedup verdict comes from the
    // resolver.
-   std::string line=std::string("Next: ")+name;
+   std::string line;
+   line.reserve(320); // one allocation for the whole remote line (perf_depth2 guide ceiling)
+   line="Next: "; line+=name;
    if(seal.districtIsAreaName) line+=sealKnown?" holds a seal in ":" waits in ";
    else line+=sealKnown?" holds a seal at ":" waits at ";
    line+=district;
    if(!seal.districtIsAreaName) { line+=", "; line+=areaPhrase; }
-   line+="."; line+=" "+sealsText;
+   line+=". "; line+=sealsText;
    // Guidance hardening (2026-12-09): directionClause, not the bare
    // first gate, so from the Technocopia interiors the line names the
    // exit step ("Exit to Portland Street, then take the ... gate.")
@@ -1444,7 +1453,7 @@ struct Session {
    // as the in-area line, so the first seal never assumes a shop
    // entry the player has not been told about. Venue is place
    // prose; the undiscovered holder and bowl stay hidden.
-   if(seal.hasVenue) line+=" Walk to the "+seal.venue+", step inside its ramen shop, and press Confirm twice to order.";
+   if(seal.hasVenue) { line+="\nWalk to the "; line+=seal.venue; line+=", step inside its ramen shop, and press Confirm (X) twice to order."; }
    return line;
   }
   if(here && seal.hasVenue) return "First, return to the Market and visit the ramen counter. Then walk to the "+seal.venue+", step inside its ramen shop, and press Confirm (X) twice to order.";
@@ -1454,7 +1463,7 @@ struct Session {
   line+=seal.district;
   if(!seal.districtIsAreaName) { line+=", "; line+=seal.areaPhrase; }
   line+='.';
-  if(seal.hasVenue) line+=" Walk to the "+seal.venue+", step inside its ramen shop, and press Confirm twice to order.";
+  if(seal.hasVenue) { line+="\nWalk to the "; line+=seal.venue; line+=", step inside its ramen shop, and press Confirm (X) twice to order."; }
   return line;
  }
  // Batch E (R3), generalized by the teach batch (H-FH-2, M7(c)): the
@@ -2733,7 +2742,7 @@ struct Session {
    if(const auto* shop=openShopAt(world.area,world.walkers[i].x,world.walkers[i].z,bossProgress)) {
     if(!head.empty()) head+="\n";
     head+=playerLabel(i)+": "+districtShopPrompt(*shop);
-    if(rematchId!=BossId::Count) head+=" | "+rematchSuffix(rematchId);
+    if(rematchId!=BossId::Count) head+="\n"+playerLabel(i)+": "+rematchSuffix(rematchId); // own line: shop prompt plus sparring suffix outgrew the 200-char guide line cap
    } else if(rematchId!=BossId::Count) {
     if(!head.empty()) head+="\n";
     head+=playerLabel(i)+": "+rematchSuffix(rematchId);

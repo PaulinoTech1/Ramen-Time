@@ -45,9 +45,16 @@ inline std::string pacingNumberWordCapital(int n) {
 }
 // The halfway clause appended after a seal count, or "" off the
 // milestone. Leading space included: callers append after a period.
+inline void appendSealMilestoneClause(std::string& out,int seals) {
+ if(seals!=kSealCount/2) return;
+ out+=" Halfway there: ";
+ out+=pacingNumberWord(kSealCount-seals);
+ out+=" seals remain.";
+}
 inline std::string sealMilestoneClause(int seals) {
- if(seals!=kSealCount/2) return "";
- return " Halfway there: "+pacingNumberWord(kSealCount-seals)+" seals remain.";
+ std::string out;
+ appendSealMilestoneClause(out,seals);
+ return out;
 }
 // The long-leg clause appended after the first-gate direction, or ""
 // for a leg under three districts. `path` is the guidance route
