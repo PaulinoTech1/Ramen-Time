@@ -20,6 +20,7 @@ int main() {
  }
  {
   MarketOpening room=MarketOpening::newGame(); room.stage=OpeningStage::InsideMarket;
+  room.arrivalPage=kArrivalPages; // inside the Market the arrival story is finished (opening depth 4 validity)
   room.walkers[0]={8.f,2.5f}; room.moveWalker(0,1,0);
   require(room.walkers[0].x==9.f && validOpening(room),"new east room area is walkable and valid");
   MarketOpening restored;

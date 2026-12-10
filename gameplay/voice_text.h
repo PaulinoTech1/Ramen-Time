@@ -199,7 +199,7 @@ inline std::string voiceOpeningText(const MarketOpening& o,bool offerDue,unsigne
   else {
    bool near=false;
    for(unsigned i=0;i<12;i++) near=near||o.nearCounter(i);
-   out=near?"KURU KURU RAMEN\nPress Confirm (X) to order one bowl.":"Walk to the ramen counter at the far end. South doorway: return outside.";
+   out=near?"KURU KURU RAMEN\nPress Confirm (X) to order one bowl.":"Walk to the ramen counter at the far end. The doorway behind you returns outside.";
   }
  } else if(o.stage==OpeningStage::Entrance) {
   if(o.entranceTicks<80) out="THE MARKET GOES QUIET: Four ajitama hit the counter. Every chopstick in the market stops mid-air.";

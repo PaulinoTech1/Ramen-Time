@@ -25,11 +25,14 @@ int main() {
   for(auto& i:in) i.connected=false; for(int t=0;t<2000;t++) { in[1].fire=(t%2)==0; o.step(in,15); } require(o.line==0,"disconnected players cannot advance");
   for(auto& i:in) { i.connected=true; i.cancel=true; } for(int t=0;t<2000;t++) { in[2].interact=(t%2)==0; o.step(in,15); } require(o.line==0,"cancel does not confirm");
  }
- { // Holding Cross confirms one line only; an early press inside the minimum line time is ignored.
-  MarketOpening o; auto in=idle(); in[0].interact=true; for(int t=0;t<5000;t++) o.step(in,15); require(o.line==0,"held from first tick is swallowed by min line time");
-  in[0].interact=false; o.step(in,15); in[0].interact=true; for(int t=0;t<5000;t++) o.step(in,15); require(o.line==1,"held Cross advances exactly one line");
+ { // Holding Cross confirms one line only; an early press inside the minimum
+  // line time is remembered (opening depth 4, the arrival A23 rule) and
+  // turns the line when the gate opens, never chaining while held.
+  MarketOpening o; auto in=idle(); in[0].interact=true; for(int t=0;t<5000;t++) o.step(in,15); require(o.line==1,"held from first tick advances exactly one line at the gate");
+  in[0].interact=false; o.step(in,15); in[0].interact=true; for(int t=0;t<5000;t++) o.step(in,15); require(o.line==2,"held Cross advances exactly one more line");
   MarketOpening quick; auto q=idle(); for(int t=0;t<25;t++) quick.step(q,15); q[1].fire=true; quick.step(q,15); require(quick.line==1,"R1 confirms too");
-  q[1].fire=false; quick.step(q,15); q[1].fire=true; quick.step(q,15); require(quick.line==1,"press inside minimum line time is ignored");
+  q[1].fire=false; quick.step(q,15); q[1].fire=true; quick.step(q,15); require(quick.line==1,"press inside minimum line time does not advance early");
+  for(int t=0;t<ramen::kOpeningMinLineTicks;t++) quick.step(q,15); require(quick.line==2,"queued press advances when the gate opens");
  }
  int combinations=0;
  for(int a=0;a<4;a++) for(int b=0;b<3;b++) for(int direction=0;direction<2;direction++) {
