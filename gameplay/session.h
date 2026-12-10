@@ -555,9 +555,7 @@ struct Session {
    customer.lastRegularDay=clock.day;
    customer.regularsServed=std::min(100000,customer.regularsServed+1);
    awardXp(presence,res.xpAwarded,false);
-   for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) {
-    meal.diners[i].tickets=std::min(kMaxTickets,meal.diners[i].tickets+res.ticketsAwarded);
-   }
+   res.ticketsAwarded=awardPartyTickets(meal,presence,res.ticketsAwarded);
    progress.changed();
   }
   return res;
@@ -569,12 +567,10 @@ struct Session {
   kaedama.lastBountyClaimedDay=clock.day;
   const int bountyXp=bossVictoryXp(wonId,kaedama.tier,false);
   awardXp(presence,bountyXp,false);
+  const int bountyGranted=awardPartyTickets(meal,presence,3);
   const auto* def=bossDef(wonId);
   pendingBountyNote="508 Sparring Bounty cleared: "+std::string(def?def->displayName:"Boss")+
-   " paid +"+std::to_string(effectiveXpGrant(bountyXp,false))+" XP each and +3 Noodle Tickets.";
-  for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) {
-   meal.diners[i].tickets=std::min(kMaxTickets,meal.diners[i].tickets+3);
-  }
+   " paid +"+std::to_string(effectiveXpGrant(bountyXp,false))+" XP each and "+ticketGrantPhrase(bountyGranted)+".";
   progress.changed();
   return true;
  }
@@ -1052,6 +1048,9 @@ struct Session {
   return 0;
  }
  std::string scooterObjectiveLine(unsigned presence) const {
+  // Guidance depth 4: suite mode names its own next step in the
+  // guide goal; a campaign scooter pointer under it contradicts it.
+  if(suite.active) return "";
   int rider=-1;
   for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0 && world.scooters[i].riding) { rider=static_cast<int>(i); break; }
   if(rider<0) return "";
@@ -1571,6 +1570,9 @@ struct Session {
  // destination never affects the guidance line.
  AreaId mapDestinationEffective() const {
   if(map.destination!=AreaId::Count) return map.destination;
+  // Guidance depth 4: no campaign default destination in suite mode;
+  // the suite step is the objective there. Manual pick above wins.
+  if(suite.active) return AreaId::Count;
   const auto o=objectiveState();
   if(o.phase==ObjectivePhase::Recovery) return o.area;
   const int pick=validatedActiveQuest();
@@ -1581,6 +1583,7 @@ struct Session {
  // Early-game ground arrow. One derivation for visibility and the
  // waypoint: host tests and the renderer share this. No save record.
  bool wayfindingArrowVisible() const {
+  if(suite.active) return false; // guidance depth 4: no campaign arrow under the suite step
   if(!world.exploring) return false;
   if(map.open) return false;
   if(regional.has_value()) return false;
@@ -2623,13 +2626,16 @@ struct Session {
   std::string out;
   // The scooter tip is an outdoor lesson; indoors the mount is
   // refused, so the tip waits until the party is back outside.
+  // Text depth 3: both first-time tips share one guide line. Each
+  // still clears on its own condition; stacking them as two lines
+  // broke the compact complete-game HUD bound.
   if(!scooterMountedThisSession && !world.inTechnocopia()) out+="Tip: Dodge mounts your scooter (2x walking speed).";
-  if(!mapOpenedThisSession) { if(!out.empty()) out+="\n"; out+="Tip: Press Map to see the world map."; }
+  if(!mapOpenedThisSession) { if(!out.empty()) out+=" "; out+="Tip: Press Map to see the world map."; }
   // Opening hour (2026-12-09): pause and the Field Manual were taught
   // only inside the manual itself. During Recovery (the first hour,
   // before the opening victory) the guide names both; the tip clears
   // with the phase, so it never becomes permanent chrome.
-  if(objectiveState().phase==ObjectivePhase::Recovery) { if(!out.empty()) out+="\n"; out+="Tip: Press Pause for the menu. Moves practice (the Field Manual) is in Pause, then Settings."; }
+  if(objectiveState().phase==ObjectivePhase::Recovery) { if(!out.empty()) out+=" "; out+="Tip: Press Pause for the menu. Moves practice (the Field Manual) is in Pause, then Settings."; }
   return out;
  }
  // C2 spoiler gating: the discovered-boss bitmask for worldText, built
@@ -2755,8 +2761,33 @@ struct Session {
   // holds whenever the handoff is absent, and the handoff never pushes
   // the objective or a live prompt out of the first lines. It shows
   // only in the NextSeal phase before the first counter visit.
+  // Text depth 3: the goal head already carries the route sentences
+  // (one per line), so the guide keeps only handoff sentences the
+  // head does not already state. victoryHandoffText itself stays
+  // whole for the results and voice views.
   const auto handoff=victoryHandoffText();
-  if(!handoff.empty()) { if(!head.empty()) head+="\n"; head+=handoff; }
+  if(!handoff.empty()) {
+   // Allocation-free (perf_depth2 guide ceiling): sentences are views,
+   // checked against the head as it stood before the handoff, and the
+   // kept ones append straight into the head.
+   const std::string_view hv(handoff);
+   const std::size_t headLen=head.size();
+   bool any=false;
+   std::size_t at=0;
+   while(at<hv.size()) {
+    // A sentence ends at ". " or at ".\n" (the venue order flow
+    // rides its own line since opening depth 2).
+    const auto dotSpace=hv.find(". ",at),dotLine=hv.find(".\n",at);
+    const auto dot=std::min(dotSpace,dotLine);
+    const std::string_view sentence=dot==std::string_view::npos?hv.substr(at):hv.substr(at,dot-at+1);
+    if(std::string_view(head).substr(0,headLen).find(sentence)==std::string_view::npos) {
+     if(!any) { if(headLen>0) head+='\n'; any=true; } else head+=' ';
+     head.append(sentence.data(),sentence.size());
+    }
+    if(dot==std::string_view::npos) break;
+    at=dot+2;
+   }
+  }
   // Day 3 G11: the boss prompt sits before the gate prompt: bosses
   // route before travel, so in the rare lens where a walker stands at
   // both a boss trigger and a gate, the press action reads first, ahead
@@ -2834,10 +2865,13 @@ struct Session {
     head+=playerLabel(i)+": Press Confirm to spar with the Practice Rooster & test your Bowl Loadout.";
    } else {
     const int petIdx=streetPets.nearestPet(world.walkers[i].x,world.walkers[i].z);
-    if(petIdx>=0 && streetPets.pets[static_cast<std::size_t>(petIdx)].petCooldown==0) {
+    if(petIdx>=0) {
      const auto& pet=streetPets.pets[static_cast<std::size_t>(petIdx)];
      if(!head.empty()) head+="\n";
-     head+=playerLabel(i)+": Press Confirm to pet "+std::string(pet.name)+" the "+pet.breed+(StreetPets::nightRest(clock.hour())?" (sleeping; pet gently).":".");
+     // Prompt and press agree: during cooldown a press explains itself,
+     // so the guide names the wait instead of going silent.
+     if(pet.petCooldown>0) head+=playerLabel(i)+": Give "+std::string(pet.name)+" some space before petting again.";
+     else head+=playerLabel(i)+": Press Confirm to pet "+std::string(pet.name)+" the "+pet.breed+(StreetPets::nightRest(clock.hour())?" (sleeping; pet gently).":".");
     }
    }
   }
@@ -3645,11 +3679,12 @@ struct Session {
     const auto wonId=regional->id();
     const bool wasDefeated=wonId!=BossId::Count && bossProgress.bosses[static_cast<std::size_t>(wonId)].defeated;
     recordRegionalVictory(wonId,presence);
+    int victoryTicketsGranted=-1;
     std::string sparringLine;
     if(completeGameMode) {
      const int tickets=wasDefeated?(activeSparringModifier!=BossModifier::Standard?4:2):6;
-     awardPartyTickets(meal,presence|regionalParticipantMask,tickets);
-     if(wasDefeated) sparringLine="Sparring win: +"+std::to_string(tickets)+" tickets each.";
+     victoryTicketsGranted=awardPartyTickets(meal,presence|regionalParticipantMask,tickets);
+     if(wasDefeated) sparringLine=victoryTicketsGranted>0?"Sparring win: +"+std::to_string(victoryTicketsGranted)+" tickets each.":"Sparring win: ticket pouch full, no tickets added.";
      if(wasDefeated && activeSparringModifier!=BossModifier::Standard && progressionV2Enabled) {
       const int bonusXp=bossVictoryXp(wonId,kaedama.tier,false)/4;
       awardXp(presence|regionalParticipantMask,bonusXp,true);
@@ -3661,7 +3696,7 @@ struct Session {
     const std::string outro=bossOutroFor(wonId,partyView(presence));
     std::string full=!outro.empty()?(outro+"\n"+banner):banner;
     if(completeGameMode) {
-     full+="\n"+formatBossVictorySummary(wonId,!wasDefeated,bossProgress,activeSparringModifier);
+     full+="\n"+formatBossVictorySummary(wonId,!wasDefeated,bossProgress,activeSparringModifier,victoryTicketsGranted);
     }
     if(!sparringLine.empty()) full+="\n"+sparringLine;
     if(!lastVictoryXpText.empty()) full+="\n"+lastVictoryXpText;
@@ -4668,13 +4703,26 @@ struct Session {
   regional.reset();
   world.area=place.area;
   world.enter(presence);
+  // Formation is radial: rows step AWAY from the shop along the
+  // shop-to-anchor direction, across is perpendicular. A fixed
+  // +z back offset walked a full party into the order trigger at
+  // 15 of 18 checkpoint shops (save depth pass 2026-12-10).
+  float awayX=0.f,awayZ=1.f;
+  if(place.shopCheckpoint) {
+   float sx=0.f,sz=0.f;
+   if(bossSpotPosition(place.boss,sx,sz)) {
+    const float dx=place.x-sx,dz=place.z-sz;
+    const float len=std::sqrt(dx*dx+dz*dz);
+    if(len>0.001f) { awayX=dx/len; awayZ=dz/len; }
+   }
+  }
   int placed=0;
   for(unsigned i=0;i<12;i++) {
    if(!(presence&(1u<<i))) continue;
    const float across=(placed%4-1.5f)*0.6f;
    const float back=(placed/4)*0.8f;
-   world.walkers[i].x=std::max(-kWalkBoundX,std::min(kWalkBoundX,place.x+across));
-   world.walkers[i].z=std::max(-kWalkBoundZ,std::min(kWalkBoundZ,place.z+back));
+   world.walkers[i].x=std::max(-kWalkBoundX,std::min(kWalkBoundX,place.x-awayZ*across+awayX*back));
+   world.walkers[i].z=std::max(-kWalkBoundZ,std::min(kWalkBoundZ,place.z+awayX*across+awayZ*back));
    ++placed;
   }
   if(placed==0) { world.walkers[0].x=place.x; world.walkers[0].z=place.z; }
@@ -5011,7 +5059,7 @@ struct Session {
   const bool changed=hospital.observeCounterVisit();
   if(hospital.observations>0) quests.discover(0);
   if(hospital.stage==HospitalStage::Routine) quests.activate(0);
-  if(changed) { quests.unlockAchievement(0); if(quests.complete(0,3)) { ambientText="Quest complete: Solo Bowl."; ambientTextTicks=300; } }
+  if(changed) { quests.unlockAchievement(0); if(quests.complete(0,3)) { ambientText="Quest complete: Solo Bowl. Reward: Solo Bowl achievement."; ambientTextTicks=300; } }
   // Data-driven story quests (Phases C-G): the counter-visit clock is the
   // Narrative's visit count. Sync discovers/activates the quests whose
   // first beat has been reached, and record the Topology of Rain's
@@ -5142,15 +5190,37 @@ struct Session {
   // with the stage already complete stay quiet.
   const std::array<std::uint8_t,4> before{quests.stages[0],quests.stages[1],quests.stages[2],quests.stages[3]};
   mirrorHandBuiltQuests(quests,story,fortune,winter);
+  // Quest depth 4: name the achievement each completion grants, and
+  // join simultaneous completions into one banner instead of letting
+  // the last overwrite the rest. An existing quest-complete banner
+  // from this same visit (Solo Bowl in openCounter) is kept and the
+  // new completions append to it.
+  std::string banner;
   for(int q=1;q<=3;q++) if(before[static_cast<std::size_t>(q)]!=3 && quests.stages[static_cast<std::size_t>(q)]==3) {
    const QuestRecord* rec=questRecord(q);
-   if(rec!=nullptr) { ambientText=std::string("Quest complete: ")+rec->title+"."; ambientTextTicks=300; }
+   if(rec==nullptr) continue;
+   if(!banner.empty()) banner+=" ";
+   banner+=std::string("Quest complete: ")+rec->title+".";
+   if(rec->reward.achievement>=0 && rec->reward.achievement<kAchievementCount)
+    banner+=" Reward: "+std::string(kAchievementNames[static_cast<std::size_t>(rec->reward.achievement)])+" achievement.";
+  }
+  if(!banner.empty()) {
+   if(ambientTextTicks>0 && ambientText.starts_with("Quest complete: ")) ambientText+=" "+banner;
+   else ambientText=banner;
+   ambientTextTicks=300;
   }
  }
  void storyChoiceFight(unsigned presence) {
   if(storyQuests.lastChoiceQuest==-1) return;
   const int quest=storyQuests.lastChoiceQuest, option=storyQuests.lastChoiceOption;
   storyQuests.lastChoiceQuest=-1;
+  // Quest depth 4: completing the last of the 20 story quests grants
+  // the Legendary Worcester Bowl below; capture whether this
+  // completion newly grants it so the banner can name it.
+  const int legendaryIdx=bowlIndex("legendary_worcester");
+  bool legendaryNew=false;
+  if(allStoryQuestsComplete() && legendaryIdx>=0)
+   for(const auto& l:loadouts) if((l.ownedBowls&(1u<<static_cast<unsigned>(legendaryIdx)))==0) legendaryNew=true;
   if(quest==7) {
    // Perfect Pressure: the engineers' loadout rewards (Pressure Extraction
    // technique + Forged Iron Bowl) are earned through the cooking-engineering
@@ -5189,6 +5259,7 @@ struct Session {
     if(rec->reward.technique>=0 && rec->reward.technique<static_cast<int>(kTechniques.size())) addPart(std::string(kTechniques[static_cast<std::size_t>(rec->reward.technique)].name)+" technique");
     if(rec->reward.ingredient>=0 && rec->reward.ingredient<static_cast<int>(kIngredients.size())) addPart(std::string(kIngredients[static_cast<std::size_t>(rec->reward.ingredient)].name)+" ingredient");
    }
+   if(legendaryNew) addPart(kBowls[static_cast<std::size_t>(legendaryIdx)].name);
    if(!parts.empty()) banner+=" Reward: "+parts+".";
    if(progressionV2Enabled) banner+=" +"+std::to_string(effectiveXpGrant(kStoryQuestCompletionXp,false))+" XP each.";
    ambientText=banner; ambientTextTicks=300;
@@ -5703,9 +5774,17 @@ struct Session {
   cooking.bowlsCooked=std::min(100000,cooking.bowlsCooked+1);
   cooking.bestScore=std::max(cooking.bestScore,cooking.evaluation.overall);
   progress.changed(); // Repeat bowls still change durable cooking statistics.
+  // Grants announced on the Done screen the player is already reading,
+  // not only as ambient text ticking down behind the modal.
+  std::string note;
+  if(cooking.completedWasHouseLesson) note="Chintan Broth learned: granted to every loadout.";
   std::string cookMsg;
   if(firstForBroth) {
+   int xp=kCookingFirstBowlXp;
+   if(activeShopBuff==ShopBuffKind::BonusXp && activeShopBuffTicks>0) xp=(xp*120+99)/100; // awardXp applies the shop buff; state the actual grant
    awardXp(presence,kCookingFirstBowlXp,false);
+   if(!note.empty()) note+=" ";
+   note+="First bowl with "+std::string(kIngredients[static_cast<std::size_t>(broth)].name)+": +"+std::to_string(xp)+" XP to each present player.";
    if(completeGameMode) {
     cookMsg=applyCookingBrothMilestone(cooking.firstCookedMask,presence,loadouts,meal);
     applyBuilds();
@@ -5724,6 +5803,8 @@ struct Session {
    cookMsg=cookMsg.empty()?daily:cookMsg+" "+daily;
   }
   if(!cookMsg.empty()) { ambientText=cookMsg; ambientTextTicks=bannerDwellTicks(ambientText,240); }
+  if(!cookMsg.empty()) { if(!note.empty()) note+=" "; note+=cookMsg; }
+  cooking.grantNote=note;
   cooking.completedBroth=-1; cooking.completedTare=-1; cooking.completedWasHouseLesson=false;
  }
  void beginCookingRestore() { cooking=Cooking{}; }
@@ -5766,10 +5847,27 @@ struct Session {
   }
   return left;
  }
- void refreshFestivalContext() {
+ // Preview of the next tasting grant: distinct next ingredient per
+ // loadout, named before commitment. Grants nothing.
+ std::string festivalNextTastingNames() const {
+  std::string names;
+  for(const auto& l:loadouts) for(const char* id:kFestivalTastingOrder) {
+   const int idx=ingredientIndex(id);
+   if(idx>=0 && !(l.ownedIngredients&(1u<<static_cast<unsigned>(idx)))) {
+    const std::string name=kIngredients[static_cast<std::size_t>(idx)].name;
+    if(names.find(name)==std::string::npos) { if(!names.empty()) names+=" and "; names+=name; }
+    break;
+   }
+  }
+  return names;
+ }
+ void refreshFestivalContext(unsigned presence=0) {
   festival.contextHour=clock.hour(); festival.contextRaining=weather.raining();
   festival.contextSeals=sealCount(bossProgress); festival.contextComplete=bossProgress.susanoDefeated;
   festival.contextShellShock=progress.defeats>0; festival.tastingPoolLeft=festivalTastingPoolLeft();
+  festival.nextTastingNames=festivalNextTastingNames();
+  int party=0; for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) party++;
+  if(party>0) festival.contextParty=party;
  }
  void serveCustomerBowl(unsigned presence) {
   const auto verdict=evaluateServe(lastCookedBroth,lastCookedTare,cooking.evaluation.overall,customer.orderState==2);
@@ -5778,12 +5876,16 @@ struct Session {
   const bool firstSatisfied=verdict.satisfied && customer.orderState!=3;
   if(verdict.satisfied) customer.orderState=3;
   if(firstSatisfied) awardXp(presence,kCustomerFirstServiceXp,false);
-  if(verdict.satisfied && completeGameMode) {
-   awardPartyTickets(meal,presence,3);
-   for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) meal.diners[i].fullness=std::min(kMaxFullness,meal.diners[i].fullness+15);
+  // Economy depth 4: only the first satisfied service pays tickets and
+  // fullness, like the XP. Repeat bowls still earn her verdict, but
+  // cooking the same bowl forever is not a ticket farm.
+  int mabelGranted=0; int mabelFullness=15;
+  if(firstSatisfied && completeGameMode) {
+   mabelGranted=awardPartyTickets(meal,presence,3);
+   for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) { const int before=meal.diners[i].fullness; meal.diners[i].fullness=std::min(kMaxFullness,meal.diners[i].fullness+15); mabelFullness=std::min(mabelFullness,meal.diners[i].fullness-before); }
   }
   customer.verdict=verdict.line;
-  if(verdict.satisfied && completeGameMode) customer.verdict+=" (+3 Noodle Tickets, +15 fullness for the party.)";
+  if(firstSatisfied && completeGameMode) customer.verdict+=" ("+ticketGrantPhrase(mabelGranted)+", +"+std::to_string(mabelFullness)+" fullness for the party.)";
   customer.showVerdict=true; customer.openTalk();
  }
  // The maximum player level (for the Stuggle Brother's high-level line and
@@ -6085,7 +6187,7 @@ struct Session {
   // competition result if a festival bowl was just judged. The festival
   // reopens here (not in the cooking block) because the cooking modal is
   // still open on the Done screen when the bowl is judged.
-  if(!cooking.open && festival.hasPending && !festival.open()) { refreshFestivalContext(); festival.begin(FestivalStage::CompetitionResult); meal.requireRelease(); return; }
+  if(!cooking.open && festival.hasPending && !festival.open()) { refreshFestivalContext(presence); festival.begin(FestivalStage::CompetitionResult); meal.requireRelease(); return; }
   if(customer.open) {
    // Phase 3: the customer talk modal consumes the frame like the story
    // dialogue. It opens from the counter Talk action and from a serve.
@@ -6100,12 +6202,12 @@ struct Session {
    // Phase 9: the festival hub consumes the frame. Tasted grants the
    // next unowned tasting ingredient; CookRequested opens the cooking
    // modal flagged as the festival entry; Closed leaves the festival.
-   refreshFestivalContext();
+   refreshFestivalContext(presence);
    const auto outcome=festival.step(in,presence);
    if(outcome==FestivalOutcome::Tasted) {
     const std::string tasted=grantFestivalTasting(&festival.lastTastedNames);
     if(!tasted.empty()) progress.changed(); // a tasted ingredient is durable; bump the autosave revision like every other grant
-    refreshFestivalContext();
+    refreshFestivalContext(presence);
     festival.lastTasted=tasted;
     festival.lastTastedName=tasted.empty()?"":kIngredients[static_cast<std::size_t>(ingredientIndex(tasted.c_str()))].name;
     meal.requireRelease();
@@ -6142,8 +6244,8 @@ struct Session {
    if(targetChallenge.finished) {
     targetChallengeCrownPlayer=targetChallenge.winnerPlayer();
     if(completeGameMode && targetChallengeCrownPlayer>=0) {
-     awardPartyTickets(meal,presence,2);
-     ambientText+=" (+2 Noodle Tickets & Golden Crown!)";
+     const int tossGranted=awardPartyTickets(meal,presence,2);
+     ambientText+=" ("+ticketGrantPhrase(tossGranted)+" & Golden Crown!)";
      ambientTextTicks=bannerDwellTicks(ambientText,240);
     }
    }
@@ -7117,7 +7219,7 @@ struct Session {
       const int healBefore=arena.players[i].health;
       for(unsigned p=0;p<12;p++) {
        if((presence&(1u<<p))==0) continue;
-       arena.players[p].health=std::min(arena.build[p].maxHealth,arena.players[p].health+shop->healAmount); // cap at build maxHealth (Vitality builds exceed 100 by midgame)
+       arena.players[p].health=std::max(arena.players[p].health,std::min(arena.build[p].maxHealth,arena.players[p].health+shop->healAmount));
       }
       const int healActual=arena.players[i].health-healBefore;
       std::string unlockNote;
@@ -7422,7 +7524,7 @@ struct Session {
    if(action==CounterAction::Kaedama) { if(startKaedamaCycle(presence)) { story.close(); progress.requireRelease(); } }
    if(action==CounterAction::FightAgain) startHungryFight(presence);
    if(action==CounterAction::Talk) customer.openTalk();
-   if(action==CounterAction::Festival) { refreshFestivalContext(); festival.begin(FestivalStage::Hub); meal.requireRelease(); }
+   if(action==CounterAction::Festival) { refreshFestivalContext(presence); festival.begin(FestivalStage::Hub); meal.requireRelease(); }
    if(action==CounterAction::Rest) restUntilMorning();
    if(action==CounterAction::Cook) {
     // Phase 3: the cooking modal shows the active order and offers to
@@ -7553,7 +7655,7 @@ struct Session {
     }
    }
   }
-  if(arena.poltriumphDefeated && !meal.fightRewarded) { meal.reward(presence); if(!ambientText.empty()) ambientText+="\n+"+std::to_string(kWinTickets)+" Noodle Tickets each."; }
+  if(arena.poltriumphDefeated && !meal.fightRewarded) { const int granted=meal.reward(presence); if(!ambientText.empty()) ambientText+="\n"+(granted>0?"+"+std::to_string(granted)+" Noodle Tickets each.":std::string("Ticket pouch full, no tickets added.")); }
  }
 };
 }

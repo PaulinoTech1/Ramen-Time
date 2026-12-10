@@ -109,6 +109,8 @@ struct RegionalBossEncounter {
   bossMaxHealth=baseHealth+perPlayer*std::max(0,n-1);
   bossHealth=bossMaxHealth;
   for(int p=0;p<12;p++) { arena.players[static_cast<std::size_t>(p)].inventory=12; arena.players[static_cast<std::size_t>(p)].health=100; }
+  // Nobody starts embedded in shop furniture (arena depth 3).
+  for(auto& pl:arena.players) clearBossShopSpawn(bossId,pl.x,pl.z,0.32f,arena.playerHalfWidth());
  }
  void applyBuilds(const std::array<BuildModifiers,12>& builds) { arena.build=builds; }
  void applySoy(const std::array<Soy,12>& soy) { arena.soy=soy; }
