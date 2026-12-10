@@ -112,6 +112,7 @@ inline void stepArenaMechanics(BossId id, Arena& arena, unsigned effectivePresen
   if ((effectivePresence & (1u << i)) == 0) continue;
   auto& p = arena.players[i];
   if (!p.connected || p.health <= 0) continue;
+  const float prevX = p.x, prevZ = p.z;
   // Wind / current push (blocked behind Elm Park windbreak shelters at |x|>4.2 && |z|<1.5)
   if (st.windPushX != 0.f && !p.evading) {
    const bool sheltered = (id == BossId::BlizzardBroody && std::abs(p.x) > 4.2f && std::abs(p.z) < 1.5f);
@@ -123,6 +124,14 @@ inline void stepArenaMechanics(BossId id, Arena& arena, unsigned effectivePresen
   if (st.icePatchActive && std::abs(p.x) < 2.6f && std::abs(p.z) < 2.0f && !p.evading) {
    p.x = std::clamp(p.x + p.vx * 0.012f, -arena.playerHalfWidth(), arena.playerHalfWidth());
    p.z = std::clamp(p.z + p.vz * 0.012f, -4.5f, 5.f);
+  }
+  // Arena depth 4: wind/ice displacement runs after Arena::step's
+  // shop resolve, so block furniture entry here too; otherwise
+  // the push embeds the player and the started-inside rule lets
+  // them stay inside the prop.
+  if (arena.shopCollisionEnabled && (p.x != prevX || p.z != prevZ)) {
+   resolveBossShopCollision(id, prevX, prevZ, p.x, p.z, 0.32f, false, i);
+   clampPlayer(p.x, p.z, arena.playerHalfWidth());
   }
   // Active hazard zone chip damage (respects dodge i-frames, guard, and revive cover)
   if (damageTick && !p.evading && p.reviveProtectionTicks == 0) {

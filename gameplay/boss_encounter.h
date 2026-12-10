@@ -229,7 +229,7 @@ struct RegionalBossEncounter {
    if(electricKind && arena.soy[static_cast<std::size_t>(i)]==Soy::Static) { p.chargeTicks=60; p.chargeTime=1.f; }
    if(boss.stuns() && p.health>0 && p.stunImmuneTicks==0) { p.stunTicks=(arena.soy[static_cast<std::size_t>(i)]==Soy::White?27:45)*arena.build[static_cast<std::size_t>(i)].stunPercent/100; p.stunImmuneTicks=arena.soy[static_cast<std::size_t>(i)]==Soy::Resonant?300:150; }
    if(boss.poisons() && p.health>0 && p.poisonImmuneTicks==0) { p.poisonDoses=std::min(1,p.poisonDoses+1); p.events|=4096; }
-   if(boss.grabs() && p.health>0) { const float grabThrow=arena.soy[static_cast<std::size_t>(i)]==Soy::Storm?2.f:4.f; p.x=std::clamp(p.x+boss.directionX*grabThrow,-arena.playerHalfWidth(),arena.playerHalfWidth()); p.z=std::clamp(p.z+boss.directionZ*grabThrow,-4.5f,5.f); p.events|=8192; }
+   if(boss.grabs() && p.health>0) { const float grabThrow=arena.soy[static_cast<std::size_t>(i)]==Soy::Storm?2.f:4.f; p.x=std::clamp(p.x+boss.directionX*grabThrow,-arena.playerHalfWidth(),arena.playerHalfWidth()); p.z=std::clamp(p.z+boss.directionZ*grabThrow,-4.5f,5.f); clearBossShopSpawn(id,p.x,p.z,0.32f,arena.playerHalfWidth()); p.events|=8192; } // arena depth 4: the throw lands after Arena::step's shop resolve, so clear the landing here or the player ends embedded in furniture (188 of 1824 pad/direction landings)
    if(p.health==0) { p.poisonDoses=0; arena.cancelActions(i); }
   }
   // Garlic mark and chili burn tick down (same as the Arena).
