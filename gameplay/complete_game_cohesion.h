@@ -140,6 +140,9 @@ inline std::string applyWooBoxMilestoneReward(
 }
 
 // Cooking broth mastery rewards (first cook of any broth -> +2 tickets; 2 broths -> Paitan; 4 broths -> Chicken Broth).
+// The first-bowl XP is granted and stated once, at its actual amount,
+// by Session::grantCookingRewards; this text claims only tickets and
+// unlocks so the Done note never states the same XP twice.
 inline std::string applyCookingBrothMilestone(
  int firstCookedMask,
  unsigned presence,
@@ -147,19 +150,20 @@ inline std::string applyCookingBrothMilestone(
  Restaurant& meal,
  int xpGranted = 25
 ) {
+ (void)xpGranted; // stated by the caller, never re-claimed here
  const int granted = awardPartyTickets(meal, presence, 2);
  const std::string grantText = "+" + std::to_string(granted) + " Tickets" + ticketCapNote(2, granted);
  int count = 0;
  for (int b = 0; b < 8; ++b) if ((firstCookedMask & (1 << b)) != 0) ++count;
  if (count == 2) {
   for (auto& l : loadouts) grantIngredient(l, "paitan_broth");
-  return "KITCHEN MILESTONE: Unlocked Paitan Broth for Bowl Builder (+" + std::to_string(xpGranted) + " XP, " + grantText + ")!";
+  return "KITCHEN MILESTONE: Unlocked Paitan Broth for Bowl Builder (" + grantText + ")!";
  }
  if (count == 4) {
   for (auto& l : loadouts) grantIngredient(l, "chicken_broth");
-  return "KITCHEN MILESTONE: Unlocked Chicken Broth for Bowl Builder (+" + std::to_string(xpGranted) + " XP, " + grantText + ")!";
+  return "KITCHEN MILESTONE: Unlocked Chicken Broth for Bowl Builder (" + grantText + ")!";
  }
- return "First bowl with this broth: +" + std::to_string(xpGranted) + " XP and +" + std::to_string(granted) + " Noodle Tickets" + ticketCapNote(2, granted) + " from fresh house broth!";
+ return "First bowl with this broth: +" + std::to_string(granted) + " Noodle Tickets" + ticketCapNote(2, granted) + " from fresh house broth!";
 }
 
 // --- Phase 3: 4-Category Counter Hub Tabs ---
