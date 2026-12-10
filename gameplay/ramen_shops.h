@@ -137,9 +137,18 @@ inline const char* shopBuffLabel(ShopBuffKind k) {
   case ShopBuffKind::ChargedThrow: return "+15% Charged Throw Damage";
   case ShopBuffKind::ReviveSpeed: return "+20% Revive & Recovery Speed";
   case ShopBuffKind::BonusXp: return "+20% XP Gain";
-  case ShopBuffKind::GuardShield: return "Broth Guard Resilience";
+  case ShopBuffKind::GuardShield: return "Guard Resilience: guarded hits -25%";
   default: return "None";
  }
+}
+// Remaining buff time in player units, rounded up so an active buff
+// never reads 0. The 5-minute duration is exploration and fight time
+// alike: Session ticks it on every step.
+inline std::string shopBuffRemainingText(int ticks) {
+ if(ticks<=0) return "expired";
+ const int seconds=(ticks+59)/60;
+ if(seconds>=60) return std::to_string((seconds+59)/60)+" min left";
+ return std::to_string(seconds)+" s left";
 }
 inline std::string formatRamenPassport(unsigned tastedMask) {
  int count = 0;
