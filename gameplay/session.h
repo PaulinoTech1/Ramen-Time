@@ -1103,7 +1103,7 @@ struct Session {
   if(opening.arrivalActive()) return "Next: Finish the arrival story, then go inside and find the counter.";
   switch(opening.stage) {
    case OpeningStage::OutsideMarket: return "Next: Walk through the lit center doorway into the Market.";
-   case OpeningStage::InsideMarket: return "Next: Walk to the north ramen counter and press Confirm to order.";
+   case OpeningStage::InsideMarket: return "Next: Walk to the ramen counter at the far end and press Confirm to order.";
    case OpeningStage::Dialogue: return "Next: Order at the counter. Press Confirm to continue.";
    case OpeningStage::Entrance: return "Next: Watch for the prompt, then fight.";
    case OpeningStage::Fight: return "Next: Fight.";
@@ -1190,11 +1190,11 @@ struct Session {
     // the tour is done." clause is kept: it is the only line that
     // tells the player not to abandon the tour mid-way. The "five
     // times outside / five more times inside" prose is subsumed by
-    // the counter ("Outside examines left: 5 of 5." fresh).
+    // the counter ("Looks left outside: 5 of 5." fresh).
     line="Next: "+errandName+" is the lunch car diner on the west side. Press Confirm to examine it, step inside, and finish the tour.";
     if(!missRamen.sequenceComplete) {
      const int left=std::max(0,MissRamenExterior::stepCount()-missRamen.interactionsThisVisit);
-     line+=" Outside examines left: "+std::to_string(left)+" of "+std::to_string(MissRamenExterior::stepCount())+".";
+     line+=" Looks left outside: "+std::to_string(left)+" of "+std::to_string(MissRamenExterior::stepCount())+".";
     } else if(!missInterior.sequenceComplete) {
      const int left=std::max(0,MissRamenInterior::stepCount()-missInterior.interactionsThisVisit);
      line+=" Tour beats left inside: "+std::to_string(left)+" of "+std::to_string(MissRamenInterior::stepCount())+".";

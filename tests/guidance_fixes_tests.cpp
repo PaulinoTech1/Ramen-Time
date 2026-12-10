@@ -275,7 +275,7 @@ int main() {
   require(has(s.explorationGoal(),"Press Square (Collect) to return to the Market"),"guarded-pocket errand line keeps the retreat");
   require(lacks(s.explorationGoal(),"Geno"),"guarded-pocket errand line mentions no name");
   s.world.area=AreaId::SouthbridgeStreet;
-  require(s.explorationGoal()=="Next: Miss Ramen is the lunch car diner on the west side. Press Confirm to examine it, step inside, and finish the tour. Outside examines left: 5 of 5. Do not leave Southbridge Street until the tour is done.","Southbridge objective states the diner action plus the remaining-press counter (wayfinding re-pin: the five-times prose is subsumed by the counter; the do-not-leave clause is kept)");
+  require(s.explorationGoal()=="Next: Miss Ramen is the lunch car diner on the west side. Press Confirm to examine it, step inside, and finish the tour. Looks left outside: 5 of 5. Do not leave Southbridge Street until the tour is done.","Southbridge objective states the diner action plus the remaining-press counter (wayfinding re-pin: the five-times prose is subsumed by the counter; the do-not-leave clause is kept)");
  }
  {
   HEAP_SESSION(s); exploreIn(s,AreaId::Market,1); s.progress.defeats=1; s.progress.result=RunResult::Defeat;
