@@ -38,6 +38,7 @@
 #include "boss_progress.h"
 #include "boss_shops.h"
 #include "save_separation.h"
+#include "world_clock.h"
 #include "world_map.h"
 namespace ramen {
 inline constexpr int kSaveSlotCount{4};
@@ -55,6 +56,9 @@ inline bool validSaveSlotMeta(const SaveSlotMeta& meta) {
  if(meta.checkpointBoss==static_cast<int>(BossId::SusanoChicken)) return false;
  if(meta.day<1 || meta.day>100000) return false;
  if(!meta.occupied && (meta.seals!=0 || meta.checkpointBoss!=-1)) return false;
+ // A seal means a regional boss fell, so a checkpoint shop exists
+ // (SaveSlotPolicy parity: the lobby already rejects this shape).
+ if(meta.seals>0 && meta.checkpointBoss<0) return false;
  return true;
 }
 // Save format RTSLOT 1: magic + version + mealHash(payload) header
@@ -95,7 +99,8 @@ inline bool loadSlotMeta(const std::string& text,SaveSlotMeta& destination) {
 }
 // A shop checkpoint is valid only after that shop's boss is defeated.
 inline bool checkpointShopValid(const BossProgress& progress,BossId id) {
- if(id==BossId::SusanoChicken || id==BossId::Count) return false;
+ if(static_cast<int>(id)<0 || static_cast<int>(id)>=kBossCount) return false;
+ if(id==BossId::SusanoChicken) return false;
  return progress.bosses[static_cast<std::size_t>(id)].defeated;
 }
 // The furthest valid checkpoint: the highest progression-order boss
@@ -150,9 +155,14 @@ inline SaveSlotMeta slotMetaFor(int slot,const BossProgress& progress,int day) {
 // seals, checkpoint shop name); color is never the only signal.
 inline std::string slotLabel(const SaveSlotMeta& meta) {
  std::ostringstream s; s.imbue(std::locale::classic());
- s<<"Slot "<<(meta.slot+1);
+ // Corrupt fields clamp to the valid ranges: the label never states
+ // Slot 100, Seals 99/14, or Day -5 (depth 2 fixed the shop name).
+ const int slot=meta.slot<0?0:(meta.slot>=kSaveSlotCount?kSaveSlotCount-1:meta.slot);
+ const int seals=meta.seals<0?0:(meta.seals>kSealCount?kSealCount:meta.seals);
+ const int day=meta.day<1?1:(meta.day>100000?100000:meta.day);
+ s<<"Slot "<<(slot+1);
  if(!meta.occupied) { s<<" - Empty"; return s.str(); }
- s<<" - Seals "<<meta.seals<<"/"<<kSealCount<<" - Day "<<meta.day<<" - Checkpoint: ";
+ s<<" - Seals "<<seals<<"/"<<kSealCount<<" - Day "<<day<<" - Checkpoint: ";
  if(meta.checkpointBoss>=0 && meta.checkpointBoss<kBossCount &&
     meta.checkpointBoss!=static_cast<int>(BossId::SusanoChicken))
   s<<bossShopSpec(static_cast<BossId>(meta.checkpointBoss)).shopName;
@@ -223,6 +233,15 @@ inline bool validSlotBundle(const std::map<std::string,std::string>& bundle,int 
  if(!loadBossProgress(bossIt->second,progress)) return false;
  if(meta.seals!=sealCount(progress)) return false;
  if(meta.checkpointBoss!=checkpointBossFor(progress)) return false;
+ // The metadata day derives from the clock at save time
+ // (Session::slotMetaText), so a bundle whose RTCLOCK disagrees is
+ // corrupt or swapped; a corrupt clock record fails closed too.
+ const auto clockIt=bundle.find("clock");
+ if(clockIt!=bundle.end()) {
+  WorldClock clock;
+  if(!loadWorldClock(clockIt->second,clock)) return false;
+  if(meta.day!=clock.day) return false;
+ }
  return true;
 }
 // Legacy migration: a pre-slot bundle (43 records, no RTSLOT) becomes
@@ -238,7 +257,17 @@ inline bool migrateLegacyBundle(const std::map<std::string,std::string>& legacy,
  const auto bossIt=legacy.find("boss");
  if(bossIt!=legacy.end() && !loadBossProgress(bossIt->second,progress)) return false;
  std::map<std::string,std::string> candidate=legacy;
- candidate["slot"]=saveSlotMeta(slotMetaFor(slot,progress,1));
+ // Derive the day from the legacy clock when present: day 1 for a
+ // day-42 campaign understated the slot summary and disagreed with
+ // the bundle's own RTCLOCK. A corrupt clock refuses migration.
+ int day=1;
+ const auto clockIt=legacy.find("clock");
+ if(clockIt!=legacy.end()) {
+  WorldClock clock;
+  if(!loadWorldClock(clockIt->second,clock)) return false;
+  day=clock.day;
+ }
+ candidate["slot"]=saveSlotMeta(slotMetaFor(slot,progress,day));
  if(!validSlotBundle(candidate,slot)) return false;
  migrated=candidate;
  return true;

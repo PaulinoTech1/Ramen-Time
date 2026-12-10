@@ -69,6 +69,7 @@ inline bool loadWorldClock(const std::string& text,WorldClock& destination) {
  std::istringstream s(payload); s.imbue(std::locale::classic());
  WorldClock c; if(!(s>>c.day>>c.minuteOfDay>>c.tickInMinute)) return false;
  s>>std::ws; if(!s.eof() || !validWorldClock(c)) return false;
+ if(saveWorldClock(c)!=text) return false; // canonicality, like RTSLOT
  destination=c; return true;
 }
 }
