@@ -441,8 +441,10 @@ struct Session {
   return computeWorcesterLedger(bossProgress,world,quests,progress,static_cast<unsigned>(cooking.firstCookedMask),districtShopsTastedMask,easterEggs,wave3Lore,wooBoxes);
  }
  std::string worcesterLedgerText() const {
-  std::string out=formatWorcesterLedger(worcesterLedger(),kaedama)+"\n"+formatRamenPassport(districtShopsTastedMask);
-  if(activeShopBuff!=ShopBuffKind::None && activeShopBuffTicks>0) out+=" | Active Buff: "+std::string(shopBuffLabel(activeShopBuff))+" ("+shopBuffRemainingText(activeShopBuffTicks)+")";
+  std::string out=formatWorcesterLedger(worcesterLedger(),kaedama);
+  out+="\n";
+  out+=formatRamenPassport(districtShopsTastedMask);
+  if(activeShopBuff!=ShopBuffKind::None && activeShopBuffTicks>0) { out+=" | Active Buff: "; out+=shopBuffLabel(activeShopBuff); out+=" ("; out+=shopBuffRemainingText(activeShopBuffTicks); out+=")"; }
   return out;
  }
  FifthBowlEpilogue epilogue{};
@@ -538,7 +540,7 @@ struct Session {
   // by some loadout, or the house Chintan lesson (cooking.h).
   const auto spec=computeDailySpecial(clock.day,bossProgress);
   const int idx=ingredientIndex(spec.brothId);
-  bool cookable=std::string(spec.brothId)=="chintan_broth";
+  bool cookable=std::string_view(spec.brothId)=="chintan_broth";
   if(!cookable && idx>=0) for(const auto& l:loadouts)
    if((l.ownedIngredients&(1u<<static_cast<unsigned>(idx)))!=0) { cookable=true; break; }
   const int bountyXp=spec.bountyBoss==BossId::Count?-1:effectiveXpGrant(bossVictoryXp(spec.bountyBoss,kaedama.tier,false),false);
@@ -7612,8 +7614,11 @@ struct Session {
       int healMin=0,healMax=0; bool healSeen=false;
       for(unsigned p=0;p<12;p++) {
        if((presence&(1u<<p))==0) continue;
-       const int before=arena.players[p].health;
-       arena.players[p].health=std::max(arena.players[p].health,std::min(arena.build[p].maxHealth,arena.players[p].health+shop->healAmount));
+       // Interiors depth 6: corrupt health clamps before the heal;
+       // INT_MAX health overflowed the addition and stated a
+       // negative party gain.
+       const int before=std::clamp(arena.players[p].health,0,arena.build[p].maxHealth);
+       arena.players[p].health=std::min(arena.build[p].maxHealth,before+shop->healAmount);
        const int actual=arena.players[p].health-before;
        if(!healSeen || actual<healMin) healMin=actual;
        if(!healSeen || actual>healMax) healMax=actual;
@@ -7637,7 +7642,7 @@ struct Session {
         awardXp(presence,xp,false);
         xpGranted=effectiveXpGrant(xp,false);
         shopCooldownTicks[static_cast<std::size_t>(shopIdx)]=3600; // 1 min cooldown on bonus XP
-       } else xpCooldownLeft=shopCooldownTicks[static_cast<std::size_t>(shopIdx)];
+       } else { auto& cd=shopCooldownTicks[static_cast<std::size_t>(shopIdx)]; cd=std::min(cd,3600); xpCooldownLeft=cd; } // depth 6: corrupt cooldown cannot overflow the banner seconds
       }
       coopEmotes.trigger(static_cast<int>(i),CoopEmoteKind::RamenTime);
       ambientText=chefMilestoneGreeting(districtShopChefLine(shopIdx,clock.hour(),weather.rainFelt()).c_str(),quests.hasAchievement(kAchievementFifthBowl),kaedama.tier,wooBoxes.allFound(),weather.rainFelt())+" ("+districtShopHealNote(healMin,healMax)+" | "+std::string(shopBuffLabel(activeShopBuff))+" 5 min | "+formatRamenPassport(districtShopsTastedMask)+")";

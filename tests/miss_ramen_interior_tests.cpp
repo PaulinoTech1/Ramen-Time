@@ -42,7 +42,7 @@ int main() {
  require(contains(m.text(1),"counter"),"beat 0 text names the counter");
  require(!contains(m.text(1),"National Register"),"beat 0 makes no historical claim");
  // A press during an active beat advances immediately (no forced 4 s wait).
- require(m.interact(1,1,1) && m.step==1 && m.interactionsThisVisit==2 && m.totalInteractions==2,"a press during an active beat advances to the next beat");
+ require(m.interact(1,1,3) && m.step==1 && m.interactionsThisVisit==2 && m.totalInteractions==2,"a press during an active beat advances to the next beat");
  require(contains(m.text(1),"#812"),"beat 1 text names the house bowl #812");
  // The 240-tick timeout still clears a beat the player never advances.
  for(int i=0;i<240;i++) m.stepInteraction();

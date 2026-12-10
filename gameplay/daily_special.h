@@ -1,6 +1,7 @@
 #pragma once
 #include <array>
 #include <cstdint>
+#include <charconv>
 #include <string>
 #include "boss_progress.h"
 #include "boss_registry.h"
@@ -76,19 +77,45 @@ inline std::string formatDailyChalkboard(int worldDay, const BossProgress& bp, c
                                         int bountyXp = -1) {
  const int day = worldDay > 0 ? worldDay : 1;
  const auto spec = computeDailySpecial(day, bp);
- std::string out = "508-555-RAMN CHALKBOARD (Day " + std::to_string(day) +
-                   " | " + std::string(kaedamaHeatTitle(k.tier)) + ")\n";
- out += "Today's Broth Special: " + std::string(spec.brothName) +
-        (k.lastDailyBrothDay == day ? " [SERVED]"
-         : brothCookable ? " (cook it today: +" + std::to_string(brothXp<0?0:brothXp) + " XP each, once today)"
-                         : " (not in your kitchen yet: unlock this broth to serve the special)") + "\n";
+ // Append in place behind one reserve (perf depth 5): the concat
+ // chains cost 19 allocations per derivation; output byte-identical.
+ std::string out;
+ out.reserve(320);
+ char num[16];
+ auto appendInt = [&out, &num](int v) {
+  const auto r = std::to_chars(num, num + sizeof(num), v);
+  out.append(num, r.ptr);
+ };
+ out += "508-555-RAMN CHALKBOARD (Day ";
+ appendInt(day);
+ out += " | ";
+ out += kaedamaHeatTitle(k.tier);
+ out += ")\nToday's Broth Special: ";
+ out += spec.brothName;
+ if (k.lastDailyBrothDay == day) {
+  out += " [SERVED]";
+ } else if (brothCookable) {
+  out += " (cook it today: +";
+  appendInt(brothXp < 0 ? 0 : brothXp);
+  out += " XP each, once today)";
+ } else {
+  out += " (not in your kitchen yet: unlock this broth to serve the special)";
+ }
+ out += "\n";
  if (spec.bountyBoss != BossId::Count) {
   const auto* def = bossDef(spec.bountyBoss);
-  out += "Today's 508 Sparring Bounty: " + std::string(def ? def->displayName : "Boss") +
-         " (" + std::string(def ? def->district : "Worcester") + ")" +
-         (k.lastBountyClaimedDay == day ? " [CLEARED]"
-          : ": bounty +" + std::to_string(bountyXp >= 0 ? bountyXp : bossVictoryXp(spec.bountyBoss, k.tier, false)) +
-                " XP each and up to 3 Tickets via Guard+Confirm sparring");
+  out += "Today's 508 Sparring Bounty: ";
+  out += def ? def->displayName : "Boss";
+  out += " (";
+  out += def ? def->district : "Worcester";
+  out += ")";
+  if (k.lastBountyClaimedDay == day) {
+   out += " [CLEARED]";
+  } else {
+   out += ": bounty +";
+   appendInt(bountyXp >= 0 ? bountyXp : bossVictoryXp(spec.bountyBoss, k.tier, false));
+   out += " XP each and up to 3 Tickets via Guard+Confirm sparring";
+  }
  } else {
   out += (k.tier > 0 || k.completedCycles > 0)
              ? "Today's 508 Sparring Bounty: Defeat a regional chicken this cycle to reopen daily sparring bounties."

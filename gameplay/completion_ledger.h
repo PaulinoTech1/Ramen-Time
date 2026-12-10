@@ -1,6 +1,7 @@
 #pragma once
 #include <algorithm>
 #include <array>
+#include <charconv>
 #include <string>
 #include "boss_progress.h"
 #include "cooking.h"
@@ -77,19 +78,44 @@ inline WorcesterLedger computeWorcesterLedger(const BossProgress& bp,
 }
 
 inline std::string formatWorcesterLedger(const WorcesterLedger& l, const KaedamaState& kaedama) {
- std::string out = "WORCESTER 100% FIELD LEDGER: " + std::to_string(l.completionPercent()) + "% COMPLETE";
- if (kaedama.tier > 0) out += " (" + std::string(kaedamaHeatTitle(kaedama.tier)) + " | Cycles: " + std::to_string(kaedama.completedCycles) + ")";
+ // Append in place behind one reserve (perf depth 5): concat chains
+ // cost 11 allocations per derivation; output byte-identical.
+ std::string out;
+ out.reserve(352);
+ char num[16];
+ auto appendInt = [&out, &num](int v) {
+  const auto r = std::to_chars(num, num + sizeof(num), v);
+  out.append(num, r.ptr);
+ };
+ auto appendPair = [&out, &appendInt](const char* label, int done, int total) {
+  out += label;
+  appendInt(done);
+  out += "/";
+  appendInt(total);
+ };
+ out += "WORCESTER 100% FIELD LEDGER: ";
+ appendInt(l.completionPercent());
+ out += "% COMPLETE";
+ if (kaedama.tier > 0) {
+  out += " (";
+  out += kaedamaHeatTitle(kaedama.tier);
+  out += " | Cycles: ";
+  appendInt(kaedama.completedCycles);
+  out += ")";
+ }
  out += "\n";
- out += "Seals: " + std::to_string(l.seals) + "/" + std::to_string(l.sealsTotal) +
-        " | Pigs: " + std::to_string(l.pigs) + "/" + std::to_string(l.pigsTotal) +
-        " | Endgame: " + std::to_string(l.endgameBosses) + "/" + std::to_string(l.endgameTotal) +
-        " | Districts: " + std::to_string(l.districts) + "/" + std::to_string(l.districtsTotal) + "\n";
- out += "Quests: " + std::to_string(l.questsDone) + "/" + std::to_string(l.questsTotal) +
-        " | Soy Sauces: " + std::to_string(l.soysOwned) + "/" + std::to_string(l.soysTotal) +
-        " | Broths Cooked: " + std::to_string(l.brothsCooked) + "/" + std::to_string(l.brothsTotal) + "\n";
- out += "Ramen Counters: " + std::to_string(l.shopsTasted) + "/" + std::to_string(l.shopsTotal) +
-        " | 508 Plaques: " + std::to_string(l.plaquesFound) + "/" + std::to_string(l.plaquesTotal) +
-        " | WooBoxes: " + std::to_string(l.wooBoxesFound) + "/" + std::to_string(l.wooBoxesTotal);
+ appendPair("Seals: ", l.seals, l.sealsTotal);
+ appendPair(" | Pigs: ", l.pigs, l.pigsTotal);
+ appendPair(" | Endgame: ", l.endgameBosses, l.endgameTotal);
+ appendPair(" | Districts: ", l.districts, l.districtsTotal);
+ out += "\n";
+ appendPair("Quests: ", l.questsDone, l.questsTotal);
+ appendPair(" | Soy Sauces: ", l.soysOwned, l.soysTotal);
+ appendPair(" | Broths Cooked: ", l.brothsCooked, l.brothsTotal);
+ out += "\n";
+ appendPair("Ramen Counters: ", l.shopsTasted, l.shopsTotal);
+ appendPair(" | 508 Plaques: ", l.plaquesFound, l.plaquesTotal);
+ appendPair(" | WooBoxes: ", l.wooBoxesFound, l.wooBoxesTotal);
  return out;
 }
 } // namespace ramen
