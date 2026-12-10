@@ -79,7 +79,7 @@ final class GameHudView extends LinearLayout {
   menuActor.setTextSize(HudText.scaledSp(11f,textScale));
   counterHint.setTextSize(HudText.scaledSp(13f,textScale));
   damageLabel.setTextSize(HudText.scaledSp(14f,textScale));
-  scaleBar(menuBar,11f); scaleBar(navigationBar,11f); scaleBar(journalBar,11f); scaleBar(counterBar,12f);
+  scaleBar(menuBar,11f); scaleBar(navigationBar,11f); scaleBar(journalBar,11f); scaleBar(counterBar,12f); scaleBar(pauseBar,11f); // touch depth 3: the pause bar was the one bar UI Scale never reached
   setText(source);
  }
  private void scaleBar(LinearLayout bar,float baseSp) {
@@ -95,7 +95,7 @@ final class GameHudView extends LinearLayout {
   if(highContrast==value && panelDrawable!=null) return;
   highContrast=value;
   if(panelDrawable!=null) panelDrawable.setColor(GlassTextStylePolicy.panelArgb(highContrast));
-  tintBar(menuBar); tintBar(navigationBar); tintBar(journalBar); tintBar(counterBar);
+  tintBar(menuBar); tintBar(navigationBar); tintBar(journalBar); tintBar(counterBar); tintBar(pauseBar);
   pauseControl.setBackgroundTintList(ColorStateList.valueOf(GlassTextStylePolicy.buttonArgb(highContrast)));
   for(int i=0;i<party.getChildCount();i++) party.getChildAt(i).setBackgroundColor(GlassTextStylePolicy.rowArgb(highContrast));
   setText(source);

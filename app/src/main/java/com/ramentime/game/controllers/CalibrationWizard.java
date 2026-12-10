@@ -65,6 +65,7 @@ public final class CalibrationWizard {
  public boolean feedKey(int keyCode) {
   if(cancelled || step!=Step.BUTTONS) return false;
   String action=MappingProfile.ACTIONS[buttonIndex];
+  if(!MappingProfile.isBindableKey(keyCode)) { status=keyCode+" cannot be bound (menu/system button). Press a gamepad button for "+action+"."; return false; }
   if(!working.bind(action,keyCode)) { status=keyCode+" is already bound to "+working.actionFor(keyCode); return false; }
   status="";
   buttonIndex++;
@@ -86,13 +87,13 @@ public final class CalibrationWizard {
   if(cancelled || step==Step.DONE || step==Step.BUTTONS) return false;
   if(step==Step.LEFT_STICK) {
    if(samplesX.isEmpty()) { status="No samples yet"; return false; }
-   working.neutral[0]=mean(samplesX); working.neutral[1]=mean(samplesY);
-   working.deadZone=Math.max(working.deadZone,clamp(maxDeviation(samplesX,working.neutral[0],samplesY,working.neutral[1]),.05f,.5f));
+   working.neutral[0]=clamp(mean(samplesX),-1,1); working.neutral[1]=clamp(mean(samplesY),-1,1);
+   working.deadZone=Math.max(sanitizedDeadZone(),clamp(maxDeviation(samplesX,working.neutral[0],samplesY,working.neutral[1]),.05f,.5f));
    step=Step.RIGHT_STICK;
   } else if(step==Step.RIGHT_STICK) {
    if(samplesAimX.isEmpty()) { status="No samples yet"; return false; }
-   working.neutral[2]=mean(samplesAimX); working.neutral[3]=mean(samplesAimY);
-   working.deadZone=Math.max(working.deadZone,clamp(maxDeviation(samplesAimX,working.neutral[2],samplesAimY,working.neutral[3]),.05f,.5f));
+   working.neutral[2]=clamp(mean(samplesAimX),-1,1); working.neutral[3]=clamp(mean(samplesAimY),-1,1);
+   working.deadZone=Math.max(sanitizedDeadZone(),clamp(maxDeviation(samplesAimX,working.neutral[2],samplesAimY,working.neutral[3]),.05f,.5f));
    step=Step.TRIGGERS;
   } else if(step==Step.TRIGGERS) {
    if(samplesTrigL.isEmpty()) { status="No samples yet"; return false; }
@@ -114,4 +115,5 @@ public final class CalibrationWizard {
  private static float maxDeviation(ArrayList<Float> a,float ma,ArrayList<Float> b,float mb) { float m=0; for(float v:a) m=Math.max(m,Math.abs(v-ma)); for(float v:b) m=Math.max(m,Math.abs(v-mb)); return m; }
  private static float maxValue(ArrayList<Float> s) { float m=0; for(float v:s) m=Math.max(m,v); return m; }
  private static float clamp(float v,float lo,float hi) { return Math.max(lo,Math.min(hi,v)); }
+ private float sanitizedDeadZone() { return Float.isFinite(working.deadZone)?clamp(working.deadZone,0,.9f):0; }
 }
