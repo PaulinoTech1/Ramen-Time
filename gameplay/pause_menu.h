@@ -38,15 +38,22 @@ inline std::string characterText(const std::array<CharacterLevel,12>& levels,con
  for(int p=0;p<12;p++) {
   const auto& lv=levels[static_cast<std::size_t>(p)];
   const auto& lo=loadouts[static_cast<std::size_t>(p)];
-  out+=std::string("P") + std::to_string(p+1) + " " + names[p] + " | Lv " + std::to_string(lv.level) + " | XP " + std::to_string(lv.xp);
-  if(lv.level>=kMaxLevel) out+=" (max level)";
-  else out+="/" + std::to_string(xpForLevel(lv.level)) + " to Lv " + std::to_string(lv.level+1);
-  out+=" (" + std::string(levelTitle(lv.level)) + ")";
+  // Profile depth 3: the sheet states level, XP, attributes, and
+  // points inside their valid ranges even under corrupt slot state.
+  const int shownLevel=lv.level<1?1:(lv.level>kMaxLevel?kMaxLevel:lv.level);
+  const int xpCap=shownLevel>=kMaxLevel?xpForLevel(kMaxLevel-1):xpForLevel(shownLevel);
+  const int shownXp=lv.xp<0?0:(lv.xp>xpCap?xpCap:lv.xp);
+  out+=std::string("P") + std::to_string(p+1) + " " + names[p] + " | Lv " + std::to_string(shownLevel) + " | XP " + std::to_string(shownXp);
+  if(shownLevel>=kMaxLevel) out+=" (max level)";
+  else out+="/" + std::to_string(xpForLevel(shownLevel)) + " to Lv " + std::to_string(shownLevel+1);
+  out+=" (" + std::string(levelTitle(shownLevel)) + ")";
   if(!buildsKnown) { out+="\n"; continue; }
-  const int points=attributePoints(lv);
+  CharacterLevel shown=lv; shown.level=shownLevel;
+  for(auto& a:shown.attributes) a=a<0?0:(a>kMaxAttribute?kMaxAttribute:a);
+  const int points=attributePoints(shown);
   out+=" | Points " + std::to_string(points) + (points>0?" unspent (spend in the Bowl Builder)":"") + "\n";
   out+="  Attributes:";
-  for(int a=0;a<kAttributeCount;a++) out+=std::string(" ") + attrs[a] + " " + std::to_string(lv.attributes[static_cast<std::size_t>(a)]);
+  for(int a=0;a<kAttributeCount;a++) out+=std::string(" ") + attrs[a] + " " + std::to_string(shown.attributes[static_cast<std::size_t>(a)]);
   out+="\n";
   const auto* bowl=lo.bowl>=0 && lo.bowl<static_cast<int>(kBowls.size())?&kBowls[static_cast<std::size_t>(lo.bowl)]:nullptr;
   int ownedIng=0; for(int bit=0;bit<static_cast<int>(kIngredients.size());bit++) if((lo.ownedIngredients&(1u<<bit))!=0) ownedIng++; // catalog bits only: torn high bits never inflate the count
