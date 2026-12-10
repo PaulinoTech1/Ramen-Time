@@ -124,17 +124,19 @@ int main() {
   require(activeLines==1,"B-11: exactly one marker line carries [ACTIVE]");
   require(canalActive,"B-11: the [ACTIVE] marker sits in the picked quest area");
   const std::string text=mapText(h->world,h->bossProgress,h->mapDestinationEffective(),nullptr,&markers);
-  require(countOccurrences(text," [ACTIVE]")==1,"B-11: map text carries exactly one [ACTIVE]");
+  // The legend line carries the token once by design; exactly one
+  // marker line carries it besides the legend.
+  require(countOccurrences(text," [ACTIVE]")==2,"B-11: map text carries [ACTIVE] on the legend plus exactly one marker");
   require(has(text,"Route to Canal Ramen District"),"B-11: route block plots the picked area");
   const auto plain=questMapMarkers(in,&h->bossProgress);
   for(const auto& m:plain) require(lacks(m.line," [ACTIVE]"),"B-11: default markers carry no [ACTIVE]");
   const std::string plainText=mapText(h->world,h->bossProgress,h->mapDestinationEffective(),nullptr,&plain);
-  require(lacks(plainText," [ACTIVE]"),"B-11: default map text carries no [ACTIVE]");
+  require(countOccurrences(plainText," [ACTIVE]")==1,"B-11: default map text carries [ACTIVE] on the legend only");
   // Same-area destination: no route block.
   h->world.area=AreaId::Canal;
   const std::string inArea=mapText(h->world,h->bossProgress,h->mapDestinationEffective(),nullptr,&markers);
   require(lacks(inArea,"Route to "),"B-11: no route block when the destination is the current area");
-  require(countOccurrences(inArea," [ACTIVE]")==1,"B-11: [ACTIVE] survives in-area");
+  require(countOccurrences(inArea," [ACTIVE]")==2,"B-11: [ACTIVE] survives in-area (legend plus marker)");
  }
  // B-12: replay-hash neutrality across pick set / unset / cleared.
  {
