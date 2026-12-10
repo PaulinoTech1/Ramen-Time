@@ -107,6 +107,7 @@ inline std::pair<float,float> areaNeighborOffset(AreaId from,AreaId to) {
  if(to==def.north) return {0.f,-21.56f};
  return {0.f,0.f};
 }
+#include "area_edges.h" // edge representation + deep-water rects (inside namespace ramen)
 inline constexpr std::array<const char*,8> kWorldShops{{
  "Worcester Public Ramen Market","Kuru Kuru Ramen","BirchTree Ramen Broth Company","George's Coney Ramen",
  "Bay State Ramen and Soup Room","Armsby Ramen Abbey","Polar Ramen Park","Union Ramen Station"
@@ -1387,6 +1388,7 @@ struct DistrictWorld {
    // every tick and stall on its rim; playable path 2026-12-09.)
    const float moveX=nx-walkers[i].x,moveZ=nz-walkers[i].z;
    resolvePropCollision(area,nx,nz,i,moveX,moveZ);
+   resolveDeepWater(area,walkers[i].x,walkers[i].z,nx,nz); // deep ponds block; footbridge/shallows cross
    walkers[i].x=nx; walkers[i].z=nz;
    // Player tether (gameplay/tether.h): after movement, before the travel
    // check. At the 6.0 radius the clamp kept a lone player out of the
@@ -1443,7 +1445,10 @@ struct DistrictWorld {
   }
   // Separation can push a walker into a prop; resolve again so no
   // walker ends a tick inside solid geometry.
-  if(!travelled) for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) resolvePropCollision(area,walkers[i].x,walkers[i].z,i);
+  if(!travelled) for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) {
+   resolvePropCollision(area,walkers[i].x,walkers[i].z,i);
+   resolveDeepWater(area,prePushWalkers[i].x,prePushWalkers[i].z,walkers[i].x,walkers[i].z);
+  }
   if(!travelled) refresh(presence,profiler);
  }
 };
