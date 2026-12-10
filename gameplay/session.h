@@ -182,6 +182,7 @@ struct RegionalFight {
  // visible state a human reads. Bellringer and Truffle Tyrant expose
  // no zones yet; they report none.
  VisibleZones visibleZones() const { return std::visit([](const auto& e){ if constexpr (requires { e.boss.visibleZones(); }) return e.boss.visibleZones(); else return VisibleZones{}; },enc); }
+ bool bossEnraged() const { return std::visit([](const auto& e){ if constexpr (requires { e.boss.enraged; }) return e.boss.enraged; else return false; },enc); }
  // PIG-03 presentation: the Truffle Tyrant's trial (0 Idle / 1
  // Presented / 2 Judged), critics judgment (0 Rejection / 1 Revision /
  // 2 Approval), and aroma state (0 Fresh / 1 Concentrated /
@@ -357,6 +358,7 @@ struct Session {
  // Pause costs no ticks, so the offer survives a pause unchanged;
  // a modal open/close does not clear it either (bounded by the
  // zone and area checks at the top of the exploring branch).
+ int bossAnnouncedPhase{}; bool bossAnnouncedEnraged{}; // boss roster depth 2: last announced phase/stage and enrage state, transient, reset per encounter
  std::optional<BossId> regionalWipeRetry{};
  bool regionalWipeRetryArmed{false};
  // Deliberate boss challenge (Boss playtest 2026-12-08: petting a cat
@@ -2991,6 +2993,7 @@ struct Session {
  // Susano, pinned by golden_rematch_tests) and true for the
  // rematch, Susano, and suite paths.
  bool constructEncounter(BossId id,unsigned presence,bool allowGoldenAndSusano) {
+  bossAnnouncedPhase=id==BossId::SusanoChicken?1:(id==BossId::GoldenChicken?1:0); bossAnnouncedEnraged=false;
   regionalCinematicDoneThisFight=false; // re-arm the entrance cinematic where the boss has an intro def; Susano has no intro def, so startRegionalIntro starts nothing for Susano (the suite overrides after construction)
   domainUseHeld=true; // the Square press that challenged the boss must be released first
   applyBuilds();
@@ -3038,7 +3041,8 @@ struct Session {
   r.discovered=true; r.encountered=true;
   resetRegionalParticipationSeen();
   forceCloseMap(map); // A19: a fight starting closes the map, so the overlay never hides a live fight.
-  const std::string intro=bossIntroFor(id,partyView(presence));
+  const std::string memory=bossMemoryLine(id,r.defeatCount);
+  const std::string intro=memory.empty()?bossIntroFor(id,partyView(presence)):memory;
   if(!intro.empty()) { ambientText=intro; ambientTextTicks=240; }
   return true;
  }
@@ -3059,7 +3063,8 @@ struct Session {
   r.discovered=true; r.encountered=true;
   resetRegionalParticipationSeen();
   forceCloseMap(map); // A19: a fight starting closes the map, so the overlay never hides a live fight.
-  const std::string intro=bossIntroFor(BossId::GoldenChicken,partyView(presence));
+  const std::string memory=bossMemoryLine(BossId::GoldenChicken,r.defeatCount);
+  const std::string intro=memory.empty()?bossIntroFor(BossId::GoldenChicken,partyView(presence)):memory;
   if(!intro.empty()) { ambientText=intro; ambientTextTicks=240; }
   return true;
  }
@@ -3081,6 +3086,9 @@ struct Session {
   bossProgress.susanoDomainUsedThisAttempt=false;
   resetRegionalParticipationSeen();
   forceCloseMap(map); // A19: a fight starting closes the map, so the overlay never hides a live fight.
+  const std::string memory=bossMemoryLine(BossId::SusanoChicken,r.defeatCount);
+  const std::string intro=memory.empty()?bossIntroFor(BossId::SusanoChicken,partyView(presence)):memory;
+  if(!intro.empty()) { ambientText=intro; ambientTextTicks=240; }
   return true;
  }
  // Start a Boss Suite encounter (Batch S1): the SAME construction as
@@ -3337,6 +3345,19 @@ struct Session {
    stepLiveCoopActions(regional->arena(),in,presence);
    stepArenaMechanics(regional->id(),regional->arena(),presence);
   }
+  if(!suite.active && regional.has_value() && !regional->defeated()) {
+   const int phase=regional->id()==BossId::SusanoChicken?regional->susanoStage():regional->bossPhase();
+   if(phase>bossAnnouncedPhase) {
+    bossAnnouncedPhase=phase;
+    const std::string line=bossPhaseLine(regional->id(),phase);
+    if(!line.empty()) { ambientText=line; ambientTextTicks=240; }
+   }
+   if(regional->bossEnraged() && !bossAnnouncedEnraged) {
+    bossAnnouncedEnraged=true;
+    const std::string line=bossEnrageLine(regional->id());
+    if(!line.empty()) { ambientText=line; ambientTextTicks=240; }
+   }
+  }
   // Fight-feel telegraph callout: on the tick a regional/pig boss
   // enters Telegraph, name the attack and its counter in text (the
   // Golden pressure-callout channel). Suite fights stay silent; the
@@ -3430,6 +3451,10 @@ struct Session {
    // walker may stand in a different, open gate, and the wipe tail
    // returns to the same live world with the same frozen cooldown.
    if(regional->id()==BossId::SusanoChicken) recordSusanoBestStage(regional->susanoStage());
+   { auto& rec=bossProgress.bosses[static_cast<std::size_t>(regional->id())];
+     rec.defeatCount=std::min(100000,rec.defeatCount+1);
+     const int reached=regional->id()==BossId::SusanoChicken?regional->susanoStage():regional->bossPhase();
+     if(reached>0) rec.bestPhase=std::max(rec.bestPhase,reached); }
    // A8: offer the two-press retry on the wipe return. The offer
    // names the wiped boss and lives only in this area, at this
    // trigger (see the exploring-branch checks). The guide carries
