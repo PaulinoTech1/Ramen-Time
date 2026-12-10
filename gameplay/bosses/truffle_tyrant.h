@@ -210,6 +210,21 @@ struct TruffleTyrant {
   }
   return 0;
  }
+ // Phase 2b shapes from the same fields danger() reads, so generic
+ // consumers (the archetype balance instrument) see what the bespoke
+ // renderer draws. Radii match danger() exactly: aroma 3.5 around
+ // the boss, plate 1.5 around the mark, rejection 3 around the boss.
+ VisibleZones visibleZones() const {
+  VisibleZones out;
+  if(state!=BossState::Telegraph && state!=BossState::Execute) return out;
+  if(attack==TruffleAttack::AromaticOverload)
+   out.add({ZoneKind::Circle,false,x,z,3.5f});
+  else if(attack==TruffleAttack::PerfectPlate && plateMarked)
+   out.add({ZoneKind::Circle,false,plateX,plateZ,1.5f});
+  else if(attack==TruffleAttack::CriticsRejection)
+   out.add({ZoneKind::Circle,false,x,z,3.f});
+  return out;
+ }
  void step(const std::array<CombatantView,12>& players);
 };
 inline TruffleAttack truffleSelectAttack(TruffleTyrant& w,const std::array<CombatantView,12>& players,int tgt,TruffleAttack last) {

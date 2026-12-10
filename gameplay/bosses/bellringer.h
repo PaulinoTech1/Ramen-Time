@@ -172,6 +172,20 @@ struct Bellringer {
   }
   return 0;
  }
+ // Phase 2b shape adapter over visibleZone() above, so generic
+ // consumers (the archetype balance instrument) read the same shapes
+ // the bespoke renderer draws. The wave ring overstates as a filled
+ // circle out to the ring's outer edge: fair overstatement, never
+ // understatement (zone_shape.h doctrine).
+ VisibleZones visibleZones() const {
+  VisibleZones out;
+  const auto z=visibleZone();
+  if(z.kind==BellringerZone::Silence || z.kind==BellringerZone::Floor)
+   out.add({ZoneKind::Circle,false,z.x,z.z,z.radius});
+  else if(z.kind==BellringerZone::Wave)
+   out.add({ZoneKind::Circle,false,z.x,z.z,z.radius+kWaveHalfWidth});
+  return out;
+ }
  void syncPhaseToHealth(int,int) {}
  void step(const std::array<CombatantView,12>& players);
 };
