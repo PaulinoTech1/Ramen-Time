@@ -102,6 +102,23 @@ public final class MenuControlsChecks {
   if(MenuControls.touchPointerCount(3,false,false,true)!=0) throw new AssertionError("cancel ends the gesture"); ++checks;
   if(MenuControls.touchHeldMask(new int[]{1,0,2,0})!=(1|4)) throw new AssertionError("held mask from counts"); ++checks;
   if(MenuControls.touchHeldMask(null)!=0 || MenuControls.touchHeldMask(new int[]{0,0,0,0,9})!=0) throw new AssertionError("held mask bounds"); ++checks;
+  // Touch depth pass 5: corrupt pointers fail closed. A corrupt
+  // held count saturates instead of wrapping negative (which read
+  // as released while a finger was down), a both-edges event
+  // changes nothing, surface/aim axes read neutral on zero size
+  // or non-finite coordinates, and pointer indices validate
+  // against the event table before any getX/getPointerId.
+  if(MenuControls.touchPointerCount(Integer.MAX_VALUE,true,false,false)!=16) throw new AssertionError("pointer count saturates"); ++checks;
+  if(MenuControls.touchPointerCount(Integer.MIN_VALUE,false,true,false)!=0) throw new AssertionError("pointer count floor"); ++checks;
+  if(MenuControls.touchPointerCount(1,true,true,false)!=1) throw new AssertionError("both-edges event holds"); ++checks;
+  if(MenuControls.touchSurfaceAxis(50,100,.25f,6)!=1) throw new AssertionError("surface axis clamps"); ++checks;
+  if(MenuControls.touchSurfaceAxis(25,100,.25f,6)!=0) throw new AssertionError("surface axis center"); ++checks;
+  if(MenuControls.touchSurfaceAxis(0,0,.25f,6)!=0) throw new AssertionError("zero-size surface neutral"); ++checks;
+  if(MenuControls.touchSurfaceAxis(Float.NaN,100,.25f,6)!=0) throw new AssertionError("NaN surface neutral"); ++checks;
+  if(MenuControls.touchAimAxis(16,32)!=.5f) throw new AssertionError("aim axis half reach"); ++checks;
+  if(MenuControls.touchAimAxis(10,0)!=0) throw new AssertionError("zero reach neutral"); ++checks;
+  if(MenuControls.touchAimAxis(Float.POSITIVE_INFINITY,32)!=0) throw new AssertionError("infinite aim neutral"); ++checks;
+  if(!MenuControls.touchPointerIndexValid(0,1) || MenuControls.touchPointerIndexValid(1,1) || MenuControls.touchPointerIndexValid(-1,2) || MenuControls.touchPointerIndexValid(0,0)) throw new AssertionError("pointer index bounds"); ++checks;
   // Applied wiring, house source-check style.
   String activity=readSource("app/src/main/java/com/ramentime/game/controllers/GameActivity.java");
   if(!activity.contains("MenuControls.menuTouchAllowed(touchSlotAvailable(),paused,menuActive())")) throw new AssertionError("menu touch handler gates on the touch slot"); ++checks;
@@ -125,6 +142,16 @@ public final class MenuControlsChecks {
   if(!activity.contains("surfaceDragPointer") || !activity.contains("ACTION_POINTER_UP")) throw new AssertionError("surface drag tracks its pointer"); ++checks;
   if(!activity.contains("MenuControls.touchHeldMask(touchDirectionPointers)")) throw new AssertionError("move buttons count pointers"); ++checks;
   if(!activity.contains("touchGuardPointers") || !activity.contains("touchChargePointers") || !activity.contains("touchAimPointer")) throw new AssertionError("combat buttons count pointers"); ++checks;
+  // Touch depth pass 5 wiring: practice and QTE holds count
+  // pointers like every other held button (depth 4 missed them:
+  // a second finger was ignored and the first lift cleared the
+  // hold), the surface drag reads its own pointer on MOVE, and
+  // the aim origin is the aiming finger's press point.
+  if(!activity.contains("touchPracticePointers") || !activity.contains("touchCuePointers")) throw new AssertionError("practice and QTE holds count pointers"); ++checks;
+  if(!activity.contains("e.findPointerIndex(surfaceDragPointer)")) throw new AssertionError("surface MOVE reads the drag pointer"); ++checks;
+  if(!activity.contains("MenuControls.touchSurfaceAxis(x,v.getWidth(),.25f,6)")) throw new AssertionError("surface axis derivation wired"); ++checks;
+  if(activity.contains("touchAimOriginX=event.getRawX();")) throw new AssertionError("aim origin is the aiming finger"); ++checks;
+  if(!activity.contains("MenuControls.touchPointerIndexValid(event.getActionIndex(),event.getPointerCount())")) throw new AssertionError("aim pointer index validated"); ++checks;
   System.out.println(checks+" menu-control checks passed");
  }
 }
