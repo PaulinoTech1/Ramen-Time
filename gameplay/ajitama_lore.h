@@ -154,41 +154,26 @@ inline constexpr std::array<AjitamaLoreEntry,24> kAjitamaLore{{
   "NONNO GIANNI: Shell Shock, eh? Some fellow demanded four sacred ajitama in one bowl, more than the chickens could possibly supply, and now Restaurant Row cooks with one eye on the sky. About time somebody finally challenged them, I say. The East Side respects a kitchen that fights back.",
   "NONNO GIANNI: Bowls moving again on Shrewsbury Street. You can taste the Ramenomy loosen when the awnings fill up.",
   "NONNO GIANNI: You keep winning and the whole street wants to feed you. Careful, fame is a rich broth. It sits heavy.",
-  "The street is ours again. Sit. Nobody saves a city on an empty stomach."},
+  "NONNO GIANNI: The street is ours again. Sit. Nobody saves a city on an empty stomach."},
  {AjitamaSpeakerKind::Wave2,1,AreaId::ShrewsburyStreet,"Valerie",AjitamaOpinion::JustRamen,AjitamaEventName::ShellShock,
   "VALERIE: Shell Shock or not, these patio tables still need wiping before the dinner crowd. A man got greedy with the sacred ajitama, the chickens declared war on the ramen shops, and I just want ramen at the end of my shift like everybody else.",
   "VALERIE: Regulars are coming back to the red awnings. Quieter street, fuller tables.",
   "VALERIE: People point you out to their kids now. I point them at the menu. We both have jobs.",
-  "Regulars, spoons, no shouting. This is the Restaurant Row I signed up for."},
+  "VALERIE: Regulars, spoons, no shouting. This is the Restaurant Row I signed up for."},
  {AjitamaSpeakerKind::Wave2,4,AreaId::ElmPark,"Maeve",AjitamaOpinion::Poltriology,AjitamaEventName::ShellShock,
   "MAEVE: Shell Shock reached even Elm Park. Some man demanded four sacred ajitama in one bowl and the ponds have had wings over them ever since. He clearly didn't study poltriology; the footbridge pigeons could have warned him.",
   "MAEVE: The pond paths feel calmer in my sketches lately. Fewer shadows crossing the page.",
   "MAEVE: My studio crit keeps asking about the figure by the kiosk. You are becoming local composition.",
-  "I drew the footbridge without shadows today. First page like that in a year."},
+  "MAEVE: I drew the footbridge without shadows today. First page like that in a year."},
  {AjitamaSpeakerKind::Wave2,5,AreaId::ElmPark,"Arthur",AjitamaOpinion::DontCare,AjitamaEventName::FourIsTheCharm,
   "ARTHUR: Four is the charm, the students call it. Some greedy man put four sacred ajitama in one bowl, the chickens stopped holding back, and the ducks have opinions. I don't care what they call it; don't toss noodles to the waterfowl.",
   "ARTHUR: Quieter benches, calmer pond. Thirty years on Highland Street and I notice a quiet park.",
   "ARTHUR: Win all you like, young person. The benches were here before the war and they will outlast the parade.",
-  "Quiet pond, settled city. Thirty years teaching and this is my favorite lesson."},
+  "ARTHUR: Quiet pond, settled city. Thirty years teaching and this is my favorite lesson."},
 }};
 inline const AjitamaLoreEntry* ajitamaLoreEntry(AjitamaSpeakerKind kind,int key) {
  for(const auto& e:kAjitamaLore) if(e.kind==kind && e.key==key) return &e;
  return nullptr;
-}
-// Post-completion coda (endgame polish 2026-12-09): once the Susano
-// Chicken falls the war talk ends. One coda per opinion, so the four
-// ways of seeing Shell Shock each close in character: the poltriology
-// scold counts eggs carefully forever, the challenger savors the quiet
-// roosts, the indifferent notice only the calm, and the hungry finally
-// just get ramen. Replaces the late coda; no new save state, the
-// caller passes the existing susanoDefeated record.
-inline const char* ajitamaCompletionCoda(AjitamaOpinion opinion) {
- switch(opinion) {
-  case AjitamaOpinion::Challenged: return "\"The roosts are quiet and the shops are open. Challenged, answered, settled. I can live with that ending.\"";
-  case AjitamaOpinion::DontCare: return "\"Heard the big one fell. Streets feel ordinary again. Ordinary is fine by me.\"";
-  case AjitamaOpinion::JustRamen: return "\"No more war over breakfast. Just ramen, the way it should have stayed.\"";
-  default: return "\"Four ajitama started it and somebody finished it. We count eggs carefully in this city now. Poltriology, learned the hard way.\"";
- }
 }
 // Empty before the Golden Chicken loss and for uncovered speakers.
 // After the loss: the NPC's line, plus a mid coda at 1-6 seals, a
