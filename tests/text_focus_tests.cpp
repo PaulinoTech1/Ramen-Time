@@ -10,7 +10,7 @@
 // JNI-composed first lines (Geno lesson header, WORCESTER) are recorded
 // mirror pairs in DECISIONS.md, pinned here through the branch
 // functions the JNI calls. Bounds carry headroom above the measured
-// maxima (guide 55 lines / 3835 chars, map 63 lines / 3204 chars with
+// maxima (guide 55 lines / 3835 chars, map 69 lines / 3699 chars with
 // all 12 areas; owner decision 2026-12-09: raise the map caps, the map
 // scrolls and keeps each cross-street under both ends):
 // they catch stacking regressions, not single-line content growth.
@@ -188,8 +188,8 @@ int main() {
    for(auto& b:s.bossProgress.bosses) { b.discovered=true; }
    measureBounds(mapText(s.world,s.bossProgress,d==kWorldAreas?AreaId::Count:static_cast<AreaId>(d),&s.historicalMap),ml,mc,mll);
   }
-  require(ml<=70,"the map stays within 70 lines (measured 63)");
-  require(mc<=3600,"the map stays within 3600 chars (measured 3204)");
+  require(ml<=72,"the map stays within 72 lines (measured 69)");
+  require(mc<=3900,"the map stays within 3900 chars (measured 3699)");
   require(mll<=400,"no map line exceeds 400 chars (measured 383)");
  }
  // --- storyModalText: the open modal renders alone (Batch 2) ---

@@ -127,11 +127,10 @@ int main() {
   require(d.step(press(0),4095,7,0)==DebateOutcome::Open && d.stage==DebateStage::Support && d.position==1,"the host confirm argues the position");
   d.step(idle(),4095,7,0);
   require(d.step(press(2),4095,7,0)==DebateOutcome::Open && d.support==-1,"a non-host confirm does not pick the support");
-  d.step(idle(),4095,7,0);
-  d.step(nav(0,1.f),4095,7,0);
-  require(d.selection==1,"the host navigation picks the need count");
-  d.step(idle(),4095,7,0);
-  require(d.step(press(0),4095,7,0)==DebateOutcome::Resolved && d.support==1,"the host confirm with the correct support resolves");
+  // Evidence order: the need count (correct support for position 1)
+  // sits at index 0, under the opening Support cursor.
+  require(d.selection==0,"the support cursor opens on the need count");
+  require(d.step(press(0),4095,7,0)==DebateOutcome::Resolved && d.support==0,"the host confirm with the correct support resolves");
   Debate legacy; legacy.begin(); legacy.step(idle(),4095,7);
   require(legacy.step(press(9),4095,7)==DebateOutcome::Open && legacy.stage==DebateStage::Support,"ungoverned: any player advances the debate");
  }
@@ -190,8 +189,7 @@ int main() {
   storyStep(runtime,press(2),4095,log,progress,7,StoryTrigger::Counter,false,480,0);
   require(runtime.debate.support==-1,"a non-host press does not pick the support through the wrapper");
   storyStep(runtime,idle(),4095,log,progress,7,StoryTrigger::Counter,false,480,0);
-  storyStep(runtime,nav(0,1.f),4095,log,progress,7,StoryTrigger::Counter,false,480,0);
-  storyStep(runtime,idle(),4095,log,progress,7,StoryTrigger::Counter,false,480,0);
+  // Need count (correct support for position 1) is evidence index 0.
   storyStep(runtime,press(0),4095,log,progress,7,StoryTrigger::Counter,false,480,0);
   require(log.stages[6]==3 && runtime.lastChoiceQuest==6 && runtime.lastChoicePlayer==0,"the wrapper records the host slot on resolve");
   require(!storyChoose(log,progress,6,0,7,false),"the resolved debate cannot be chosen again");
