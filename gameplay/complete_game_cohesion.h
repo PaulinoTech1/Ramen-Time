@@ -76,7 +76,7 @@ inline int awardPartyTickets(Restaurant& meal, unsigned presence, int tickets) {
   if ((presence & (1u << i)) == 0) continue;
   any = true;
   const int before = meal.diners[i].tickets;
-  meal.diners[i].tickets = std::min(kMaxTickets, before + tickets);
+  if (before < kMaxTickets) meal.diners[i].tickets = std::min(kMaxTickets, before + tickets);
   granted = std::min(granted, meal.diners[i].tickets - before);
  }
  return any ? granted : 0; // nobody present: nothing granted
@@ -144,7 +144,8 @@ inline std::string applyCookingBrothMilestone(
  int firstCookedMask,
  unsigned presence,
  std::array<PlayerLoadout, 12>& loadouts,
- Restaurant& meal
+ Restaurant& meal,
+ int xpGranted = 25
 ) {
  const int granted = awardPartyTickets(meal, presence, 2);
  const std::string grantText = "+" + std::to_string(granted) + " Tickets" + ticketCapNote(2, granted);
@@ -152,13 +153,13 @@ inline std::string applyCookingBrothMilestone(
  for (int b = 0; b < 8; ++b) if ((firstCookedMask & (1 << b)) != 0) ++count;
  if (count == 2) {
   for (auto& l : loadouts) grantIngredient(l, "paitan_broth");
-  return "KITCHEN MILESTONE: Unlocked Paitan Broth for Bowl Builder (+25 XP, " + grantText + ")!";
+  return "KITCHEN MILESTONE: Unlocked Paitan Broth for Bowl Builder (+" + std::to_string(xpGranted) + " XP, " + grantText + ")!";
  }
  if (count == 4) {
   for (auto& l : loadouts) grantIngredient(l, "chicken_broth");
-  return "KITCHEN MILESTONE: Unlocked Chicken Broth for Bowl Builder (+25 XP, " + grantText + ")!";
+  return "KITCHEN MILESTONE: Unlocked Chicken Broth for Bowl Builder (+" + std::to_string(xpGranted) + " XP, " + grantText + ")!";
  }
- return "First bowl with this broth: +25 XP and +" + std::to_string(granted) + " Noodle Tickets" + ticketCapNote(2, granted) + " from fresh house broth!";
+ return "First bowl with this broth: +" + std::to_string(xpGranted) + " XP and +" + std::to_string(granted) + " Noodle Tickets" + ticketCapNote(2, granted) + " from fresh house broth!";
 }
 
 // --- Phase 3: 4-Category Counter Hub Tabs ---
