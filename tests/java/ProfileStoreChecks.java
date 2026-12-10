@@ -45,9 +45,9 @@ public final class ProfileStoreChecks {
   check(t.resolve("broken")==t.global());
   check(!t.hasDeviceProfile("broken") && !t.hasDeviceProfile("") && !t.hasDeviceProfile("nonstring"));
   MappingProfile custom=new MappingProfile(DEFAULTS);
-  custom.bind("Pause",250);
+  custom.bind("Pause",203); // BUTTON_16: 250 is not a pad button and bind now rejects it
   t.setDeviceProfile("custom-id",custom);
-  check(t.resolve("custom-id").binding("Pause")==250);
+  check(t.resolve("custom-id").binding("Pause")==203);
   check(t.entriesToSave().containsKey("v2.profile.custom-id"));
   // Review finding: legacy per-action prefs already using R3 (107) must not leave R3 bound twice.
   ProfileStore r3=new ProfileStore(DEFAULTS);
