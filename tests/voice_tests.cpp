@@ -862,7 +862,7 @@ static void testFestival() {
  f.stage=FestivalStage::CompetitionResult; f.pending.scores[0]=70; f.pending.scores[1]=80; f.pending.scores[2]=90; f.pending.overall=80; f.pending.remember=true; f.lastReward="miso"; f.lastRewardName="Miso Tare"; f.selection=1;
  speak=speakableTextAllSurfaces(s,15);
  require(contains(speak,"Overall: 80."),"festival: overall score speaks");
- require(contains(speak,"You win the Miso Tare."),"festival: reward speaks");
+ require(contains(speak,"You win the Miso Tare, on every loadout."),"festival: reward speaks");
  require(contains(speak,"Cook another entry"),"festival: result selection speaks");
  f.pending.remember=false;
  require(contains(speakableTextAllSurfaces(s,15),"Not the highest praise"),"festival: non-remember speaks");

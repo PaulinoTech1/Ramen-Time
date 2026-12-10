@@ -531,7 +531,8 @@ struct Session {
   bool cookable=std::string(spec.brothId)=="chintan_broth";
   if(!cookable && idx>=0) for(const auto& l:loadouts)
    if((l.ownedIngredients&(1u<<static_cast<unsigned>(idx)))!=0) { cookable=true; break; }
-  return formatDailyChalkboard(clock.day,bossProgress,kaedama,cookable);
+  const int bountyXp=spec.bountyBoss==BossId::Count?-1:effectiveXpGrant(bossVictoryXp(spec.bountyBoss,kaedama.tier,false),false);
+  return formatDailyChalkboard(clock.day,bossProgress,kaedama,cookable,effectiveXpGrant(kDailyBrothBonusXp,false),bountyXp);
  }
  // The counter offer derives from campaign state each time it is read:
  // Kaedama appears only once Susano has fallen, so the secret cycle is
