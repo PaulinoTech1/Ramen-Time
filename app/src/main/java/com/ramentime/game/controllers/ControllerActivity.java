@@ -29,6 +29,7 @@ public final class ControllerActivity extends Activity {
  private LinearLayout charSelect;
  private Button continueButton,newGameButton,partyButton,extrasButton,settingsButton;
  private final MenuNavigation lobbyNav=new MenuNavigation(); // F2: one shared nav instance for the lobby D-pad keys and hat/stick axis, so a hat press and its synthesized D-pad key step exactly once.
+ private long lastLobbyMoveAt=-1; // rapid nav+confirm guard (menus depth 4)
  private TextView charStatus;
  private boolean nativeReady=false;
  private boolean crewEnabled=true; // PLAY-SOLO-1 (D-3): NPC crew companions on by default for solo play
@@ -112,22 +113,10 @@ public final class ControllerActivity extends Activity {
   continueButton=button("Continue game",()->showSlotDialog(false));
   newGameButton=button("New game",this::onNewGamePressed);
   root.post(()->{ Button primary=hasSavedCampaign()?continueButton:newGameButton; if(primary!=null) primary.requestFocus(); });
-  CheckBox crewToggle=new CheckBox(this);
-  crewToggle.setText("Crew companions (Theo & Wren fill the party to 3)");
-  crewToggle.setTextColor(0xfffff5df); crewToggle.setTextSize(lobbySp(16));
-  crewToggle.setChecked(crewEnabled);
-  crewToggle.setFocusable(true);
-  crewToggle.setFocusableInTouchMode(true);
+  CheckBox crewToggle=checkBox("Crew companions (Theo & Wren fill the party to 3)",crewEnabled);
   crewToggle.setOnCheckedChangeListener((b,on)->{ crewEnabled=on; refresh(); });
-  root.addView(crewToggle);
-  CheckBox swToggle=new CheckBox(this);
-  swToggle.setText("Second wind (solo self-revive once per fight; needs crew off)");
-  swToggle.setTextColor(0xfffff5df); swToggle.setTextSize(lobbySp(16));
-  swToggle.setChecked(secondWindEnabled);
-  swToggle.setFocusable(true);
-  swToggle.setFocusableInTouchMode(true);
+  CheckBox swToggle=checkBox("Second wind (solo self-revive once per fight; needs crew off)",secondWindEnabled);
   swToggle.setOnCheckedChangeListener((b,on)->{ secondWindEnabled=on; refresh(); });
-  root.addView(swToggle);
   LinearLayout mainMenu=root;
   partyButton=button("Co-op Party & Profiles",()->partyDrawer.setVisibility(partyDrawer.getVisibility()==View.VISIBLE?View.GONE:View.VISIBLE));
   partyDrawer=new LinearLayout(this); partyDrawer.setOrientation(LinearLayout.VERTICAL); partyDrawer.setVisibility(View.GONE); mainMenu.addView(partyDrawer); root=partyDrawer;
@@ -150,17 +139,17 @@ public final class ControllerActivity extends Activity {
   button("EXPERIMENTAL L2/R2 TRIGGER TEST",()->startActivity(new Intent(this,TriggerActivity.class)));
   inventory=text("");
   text("Native arena: movement, renewable eggs and target practice.\nStandard vibration supported when available. Adaptive triggers remain experimental.");
-  CheckBox global=new CheckBox(this); global.setText("Rumble enabled globally"); global.setTextColor(0xfffff5df); global.setTextSize(lobbySp(16)); global.setChecked(controllers.feedback.globallyEnabled); root.addView(global);
+  CheckBox global=checkBox("Rumble enabled globally",controllers.feedback.globallyEnabled);
   global.setOnCheckedChangeListener((b,on)->{ controllers.feedback.globallyEnabled=on; if(!on) controllers.feedback.stopAll(); });
   text("Global vibration intensity"); slider(Math.round(controllers.feedback.global*100),n->{ controllers.feedback.global=n/100f; controllers.feedback.stopAll(); });
-  CheckBox reduced=new CheckBox(this); reduced.setText("Reduced intensity (fixed-amplitude devices cannot scale intensity)"); reduced.setTextColor(0xfffff5df); reduced.setTextSize(lobbySp(16)); reduced.setChecked(controllers.feedback.reduced); root.addView(reduced);
+  CheckBox reduced=checkBox("Reduced intensity (fixed-amplitude devices cannot scale intensity)",controllers.feedback.reduced);
   reduced.setOnCheckedChangeListener((b,on)->{ controllers.feedback.reduced=on; controllers.feedback.stopAll(); });
   text("Stick dead zone (calibration can raise it per controller)"); slider(Math.round(controllers.deadZone*100),n->{ controllers.deadZone=Math.min(.9f,n/100f); controllers.saveSettings(); });
   for(int i=0;i<Assignments.LIMIT;i++) {
    final int p=i; rows[i]=text("PLAYER "+(i+1)+": Waiting...");
    button("P"+(i+1)+" TEST VIBRATION",()->{ controllers.feedback.play(p,Feedback.Event.EggThrow); schedule(); });
    button("P"+(i+1)+" STOP",()->controllers.feedback.stop(p));
-   CheckBox enabled=new CheckBox(this); enabled.setText("P"+(i+1)+" rumble enabled"); enabled.setTextColor(0xfffff5df); enabled.setTextSize(lobbySp(16)); enabled.setChecked(controllers.feedback.enabled[p]); root.addView(enabled); enabled.setOnCheckedChangeListener((b,on)->{ controllers.feedback.enabled[p]=on; controllers.feedback.stop(p); });
+   CheckBox enabled=checkBox("P"+(i+1)+" rumble enabled",controllers.feedback.enabled[p]); enabled.setOnCheckedChangeListener((b,on)->{ controllers.feedback.enabled[p]=on; controllers.feedback.stop(p); });
    slider(Math.round(controllers.feedback.intensity[p]*100),n->{ controllers.feedback.intensity[p]=n/100f; controllers.feedback.stop(p); });
    Button reclaimButton=button("P"+(i+1)+" RECLAIM: then press Confirm on matching controller",()->{ controllers.armReclaim(p); schedule(); }); reclaimButton.setTag("reclaim:"+p); // N-4: the tag marks the reclaim button for the dispatch pre-check below.
    button("P"+(i+1)+" RELEASE SLOT",()->showReleaseSlotDialog(p));
@@ -234,7 +223,7 @@ public final class ControllerActivity extends Activity {
  private void onNewGamePressed() { showSlotDialog(true); }
  private void showSlotDialog(boolean newGame) {
   String[] labels=new String[SAVE_SLOTS];
-  for(int slot=0;slot<SAVE_SLOTS;slot++) labels[slot]=slotSummary(slot);
+  for(int slot=0;slot<SAVE_SLOTS;slot++) labels[slot]=LobbyRows.slotChoiceLabel(slotSummary(slot),slotOccupied(slot),newGame);
   AlertDialog dialog=new AlertDialog.Builder(this)
    .setTitle(newGame?"New game: choose a save slot":"Continue: choose a save slot")
    .setItems(labels,(d,which)->{
@@ -245,8 +234,11 @@ public final class ControllerActivity extends Activity {
        .setPositiveButton("Overwrite slot",(dd,w)->startArena(true,which))
        .setNegativeButton("Cancel",null).create();
       confirm.show(); hatNavigate(confirm);
+      Button cancel=confirm.getButton(AlertDialog.BUTTON_NEGATIVE);
+      if(cancel!=null) cancel.requestFocus(); // menus depth 4: destructive overwrite holds Cancel focus like delete/release, never the erase choice by default
      } else startArena(true,which);
     } else if(slotOccupied(which)) startArena(false,which);
+    else saveBanner.setText("Slot "+(which+1)+" is empty; there is nothing to continue there."); // menus depth 4: an empty Continue tap answers instead of closing silently
    })
    .setNegativeButton("Cancel",null).create();
   dialog.show();
@@ -349,6 +341,11 @@ public final class ControllerActivity extends Activity {
  // controller menu working on device outranks the extra tap.
  private Button button(String value,Runnable action) { Button b=new Button(this); b.setText(value); b.setAllCaps(false); b.setTextSize(lobbySp(20)); b.setTypeface(android.graphics.Typeface.DEFAULT_BOLD); b.setTextColor(0xfffff5df); b.setTag(GlassTextStylePolicy.lobbyButtonArgb(lobbyHighContrast,value.equals("Continue game"))); b.setBackgroundTintList(android.content.res.ColorStateList.valueOf((Integer)b.getTag())); b.setMinimumHeight(Math.round(56*getResources().getDisplayMetrics().density)); b.setFocusable(true); b.setFocusableInTouchMode(true); b.setOnFocusChangeListener((v,has)->{ int base=(v.getTag() instanceof Integer)?(Integer)v.getTag():0xff33485f; v.setBackgroundTintList(android.content.res.ColorStateList.valueOf(has?GlassTextStylePolicy.lobbyFocusArgb(lobbyHighContrast):base)); b.setText(MenuControls.focusedLabel(b.getText().toString(),has)); }); /* Focus reads by marker text as well as background color. */ b.setOnClickListener(v->action.run()); root.addView(b); return b; }
  private void buttonIn(LinearLayout parent,String value,Runnable action) { LinearLayout prev=root; root=parent; button(value,action); root=prev; }
+ // Lobby checkboxes (menus depth 4): crew/second-wind/rumble rows
+ // were focusable with no focus marker, so focus read by the
+ // framework highlight alone while buttons carry the > marker.
+ // One helper gives every checkbox the same text marker.
+ private CheckBox checkBox(String value,boolean checked) { CheckBox b=new CheckBox(this); b.setText(value); b.setTextColor(0xfffff5df); b.setTextSize(lobbySp(16)); b.setChecked(checked); b.setFocusable(true); b.setFocusableInTouchMode(true); b.setOnFocusChangeListener((v,has)->b.setText(MenuControls.focusedLabel(b.getText().toString(),has))); root.addView(b); return b; }
  private void slider(int initial,java.util.function.IntConsumer change) { SeekBar s=new SeekBar(this); s.setMax(100); s.setProgress(initial); root.addView(s); s.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() { public void onProgressChanged(SeekBar b,int n,boolean user){ if(user) change.accept(n); } public void onStartTrackingTouch(SeekBar b){} public void onStopTrackingTouch(SeekBar b){} }); }
  private String buildSaveSummary() {
   if(!hasSavedCampaign()) {
@@ -624,7 +621,7 @@ public final class ControllerActivity extends Activity {
    names[i]=slot.name+", Lv "+slot.level+", "+slot.bossWins+" boss wins";
    checked[i]=true;
   }
-  new AlertDialog.Builder(this).setTitle("Migrate legacy save")
+  AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Migrate legacy save")
    .setMultiChoiceItems(names,checked,(d,w,on)->checked[w]=on)
    .setPositiveButton("Migrate checked",(d,w)->{
     MigrationDriver.Confirmation[] confirmations=new MigrationDriver.Confirmation[12];
@@ -632,7 +629,10 @@ public final class ControllerActivity extends Activity {
     MigrationDriver.Result result=MigrationDriver.run(profileStore(),nativeSteps(),levels,loadouts,mastery,readPrefsBytes("profiles","roster"),confirmations);
     charStatus.setText(result.message);
     loadRoster(); refreshCharacterSelect();
-   }).setNegativeButton("Cancel",null).show();
+   }).setNegativeButton("Cancel",null).create();
+  dialog.show(); hatNavigate(dialog);
+  Button cancel=dialog.getButton(AlertDialog.BUTTON_NEGATIVE);
+  if(cancel!=null) cancel.requestFocus(); // menus depth 4: migration rewrites saves, so Cancel holds initial focus like the other destructive dialogs
  }
  private boolean focusIn(View ancestor) { View v=getCurrentFocus(); while(v!=null) { if(v==ancestor) return true; android.view.ViewParent p=v.getParent(); if(!(p instanceof View)) return false; v=(View)p; } return false; }
  // N-4: a focused reclaim button carries the "reclaim:<slot>" tag set at creation; the dispatch pre-check below arms from it without joining.
@@ -644,6 +644,7 @@ public final class ControllerActivity extends Activity {
  // exactly when the panel is open, and hidden rows are never landed on.
  private void moveLobbyFocus(int direction) {
   if(direction==0) return;
+  lastLobbyMoveAt=android.os.SystemClock.uptimeMillis();
   View focus=getCurrentFocus();
   if(focus==null) { Button primary=(continueButton!=null && continueButton.getVisibility()==View.VISIBLE)?continueButton:newGameButton; if(primary!=null) primary.requestFocus(); return; }
   View next=focus.focusSearch(direction<0?View.FOCUS_UP:View.FOCUS_DOWN);
@@ -694,10 +695,10 @@ public final class ControllerActivity extends Activity {
    if(extrasDrawer!=null && extrasDrawer.getVisibility()==View.VISIBLE) { if(joined) controllers.key(e); extrasDrawer.setVisibility(View.GONE); if(extrasButton!=null) extrasButton.requestFocus(); return true; }
   }
   if(controllers!=null && controllers.reclaim<0 && controllers.binding==null && Controllers.gamepad(InputDevice.getDevice(e.getDeviceId())) && e.getAction()==KeyEvent.ACTION_DOWN && e.getRepeatCount()==0 && controllers.assignments.slot(e.getDeviceId())>=0) {
-   if(e.getKeyCode()==controllers.keyCodeFor(e.getDeviceId(),"Confirm")) { View focus=getCurrentFocus(); if(focus!=null && focus.isFocusable()) { controllers.key(e); focus.performClick(); return true; } }
+   if(e.getKeyCode()==controllers.keyCodeFor(e.getDeviceId(),"Confirm")) { View focus=getCurrentFocus(); if(focus!=null && focus.isFocusable()) { controllers.key(e); if(MenuControls.confirmAfterMove(lastLobbyMoveAt,android.os.SystemClock.uptimeMillis())) focus.performClick(); return true; } } // menus depth 4: a Confirm inside the nav window after a focus move would activate the newly focused control unread
   }
   // N-4 (G-065): an unassigned pad's Confirm on a focused reclaim button arms the reclaim WITHOUT joining, like the pause-panel pre-check in GameActivity: controllers.key(e) below would join it to a fresh slot first, and a device holding a slot can never answer the reclaim it just armed. The click arms via armReclaim (which refuses a held or never-reserved slot, so a stale click after a completed reclaim is a no-op); the press is consumed here so key() never sees it. Other buttons keep the join-then-click path: an unjoined pad joins with X on Continue.
-  if(controllers!=null && controllers.reclaim<0 && controllers.binding==null && Controllers.gamepad(InputDevice.getDevice(e.getDeviceId())) && e.getAction()==KeyEvent.ACTION_DOWN && e.getRepeatCount()==0 && e.getKeyCode()==controllers.keyCodeFor(e.getDeviceId(),"Confirm") && controllers.assignments.slot(e.getDeviceId())<0 && isReclaimButton(getCurrentFocus())) { getCurrentFocus().performClick(); return true; }
+  if(controllers!=null && controllers.reclaim<0 && controllers.binding==null && Controllers.gamepad(InputDevice.getDevice(e.getDeviceId())) && e.getAction()==KeyEvent.ACTION_DOWN && e.getRepeatCount()==0 && e.getKeyCode()==controllers.keyCodeFor(e.getDeviceId(),"Confirm") && controllers.assignments.slot(e.getDeviceId())<0 && isReclaimButton(getCurrentFocus())) { if(MenuControls.confirmAfterMove(lastLobbyMoveAt,android.os.SystemClock.uptimeMillis())) getCurrentFocus().performClick(); return true; }
   // Controllers.key() returns true for every gamepad event, so the
   // default dispatch (D-pad focus movement, DPAD_CENTER clicks, SeekBar
   // adjustment) must run explicitly or lobby focus never moves.

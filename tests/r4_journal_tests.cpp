@@ -249,9 +249,9 @@ static void exactPinTests() {
    require(b.journal()=="QUEST JOURNAL\n [*] The Perfect Pressure (active)\n    Beat 2: They explain the model: energy, time, cost, all minimized. The bowl is the output. One of them says, 'Taste is a variable we have\n    not yet parameterized.'\n    -> The engineers, in the Market\nComplete: 0/1 known, of 24 quests.\n","exact: one active story quest mid-beats"); }
  { Bundle b; b.visitAll(); b.setStage(0,2); b.hospital.stage=HospitalStage::Routine; b.setStage(1,1);
    b.setStage(4,2); b.setStage(7,3,1,0,4,1); b.narrative.visits=6;
-   require(b.journal()=="QUEST JOURNAL\n [*] Solo Bowl (active)\n    Routine: The same young man orders two bowls to go, like always.\n    -> Kuru Kuru counter, in the Market\n    Reward: Solo Bowl achievement (pending)\n    Next: Solo Bowl: Kuru Kuru counter is where the two-bowl order repeats. Keep coming back and watch what changes.\n [?] The Right Ramen (discovered)\n    The right ramen: A customer at the counter keeps comparing portions, looking for the right ramen. A stray cat keeps finding the warm tile\n    beside his stool.\n    -> Kuru Kuru counter, in the Market\n [*] The Topology of Rain (active)\n    The branch: Choose what happens next.\n    -> The mathematician, in the Market\n--- Completed ---\n [X] The Perfect Pressure (complete)\n    Ending: Happy\n    They add a column for taste. The next bowl is worse on paper and better in every way that matters. They give you their experimental sauce.\n    Reward: Convection Shoyu (pending), Forged Iron Bowl (pending), Pressure Extraction technique (pending)\nComplete: 1/4 known, of 24 quests.\n","exact: mixed active, discovered, branch-open, and completed entries with the divider"); }
+   require(b.journal()=="QUEST JOURNAL\n [*] Solo Bowl (active)\n    Routine: The same young man orders two bowls to go, like always.\n    -> Kuru Kuru counter, in the Market\n    Reward: Solo Bowl achievement (pending)\n    Next: Solo Bowl: Kuru Kuru counter is where the two-bowl order repeats. Keep coming back and watch what changes.\n [?] The Right Ramen (discovered)\n    The right ramen: A customer at the counter keeps comparing portions, looking for the right ramen. A stray cat keeps finding the warm tile\n    beside his stool.\n    -> Kuru Kuru counter, in the Market\n [*] The Topology of Rain (active)\n    The branch: Choose what happens next.\n    -> The mathematician, in the Market\n    Next: The mathematician predicts rain. Hear the model, check the log, and decide what to say. A choice is waiting.\n--- Completed ---\n [X] The Perfect Pressure (complete)\n    Ending: Happy\n    They add a column for taste. The next bowl is worse on paper and better in every way that matters. They give you their experimental sauce.\n    Reward: Convection Shoyu (pending), Forged Iron Bowl (pending), Pressure Extraction technique (pending)\nComplete: 1/4 known, of 24 quests.\n","exact: mixed active, discovered, branch-open, and completed entries with the divider"); }
  { Bundle b; b.visitAll(); b.setStage(7,2); b.narrative.visits=4;
-   require(b.journal()=="QUEST JOURNAL\n [*] The Perfect Pressure (active)\n    The branch: Choose what happens next.\n    -> The engineers, in the Market\nComplete: 0/1 known, of 24 quests.\n","exact: branch-open entry shows the choice prompt, not a beat"); }
+   require(b.journal()=="QUEST JOURNAL\n [*] The Perfect Pressure (active)\n    The branch: Choose what happens next.\n    -> The engineers, in the Market\n    Next: The engineers have modeled the optimal ramen. Taste it and decide what the model is missing. A choice is waiting.\nComplete: 0/1 known, of 24 quests.\n","exact: branch-open entry shows the choice prompt, not a beat"); }
  { Bundle b; b.visitAll(); b.setStage(23,2,0,1); b.narrative.visits=30;
    require(b.journal()=="QUEST JOURNAL\n [*] The Last Bowl of Worcester (active)\n    Beat 2: The competitors arrive: the engineers with their pressure cooker, the mathematician with his rain, the philosopher with his\n    taxonomy, the doctor with her careful data.\n    Cook your competition entry\n    -> The elderly chef, in the Market\nComplete: 0/1 known, of 24 quests.\n","exact: chain quest at an intermediate step shows its mapped stage text plus the verbatim action line"); }
  { Bundle b; b.visitAll(); b.setStage(9,1);
@@ -308,7 +308,10 @@ static void visitGatedMatrixTests() {
    require(lacks(text,rec->description),"visit matrix: the description does not restate the stage text");
    require(countOccurrences(raw,"-> ")==1,"visit matrix: exactly one where line");
    require(has(text,rec->defaultTarget.key!=nullptr?rec->defaultTarget.key:""),"visit matrix: the where line names the record target");
-   require(lacks(text,"Next:"),"visit matrix: no Next line while active");
+   // Branch-pending entries name their objective as Next (quest
+   // depth 3); beat entries show their beat text and no Next line.
+   if(atBranch) require(countOccurrences(text,"Next:")==1,"visit matrix: branch entry carries exactly one Next line");
+   else require(lacks(text,"Next:"),"visit matrix: no Next line before the branch");
   }
  }
  // Quest 12 clock 0, named (F5/F6): the Market clock-0 case the old
@@ -343,7 +346,9 @@ static void chainMatrixTests() {
    if(step>=2) {
     require(has(text,"The branch: Choose what happens next."),"chain matrix: final step shows the choice prompt");
     require(countOccurrences(text,"Choose what happens next.")==1,"chain matrix: the choice prompt appears exactly once");
-    require(lacks(text,expectedChainActionLabel(q,0)) && lacks(text,expectedChainActionLabel(q,1)),"chain matrix: no action line at the branch step");
+    // No standalone action line at the branch; the Next objective
+    // may quote the action phrase in prose (quest depth 3).
+    require(lacks(raw,std::string("    ")+expectedChainActionLabel(q,0)+"\n") && lacks(raw,std::string("    ")+expectedChainActionLabel(q,1)+"\n"),"chain matrix: no action line at the branch step");
    } else {
     require(stage->text[0]!=0 && has(text,stage->text),"chain matrix: intermediate step shows its mapped stage text");
     require(countOccurrences(text,stage->text)==1,"chain matrix: the stage text appears exactly once");

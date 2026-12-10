@@ -5130,6 +5130,21 @@ struct Session {
  // The specific reason exploration is refused, for the HUD (Pixel feedback:
  // the old generic line never named the actual blocker). Empty when
  // exploration is allowed. The order matches beginExploration's checks.
+ // A counter branch deferred this visit (collapsed debate, Not now,
+ // restaurant/competition/late-night deferral) is not re-offered until
+ // the next visit, so it must not block leaving: visits only advance
+ // at the counter, and blocking exploration would soft-lock the party
+ // there with a modal that cannot reopen. Only a pending branch that
+ // can actually open now waits.
+ bool counterStoryWaiting() const {
+  const int quest=storyPendingQuest(quests,story.visits,StoryTrigger::Counter);
+  if(quest<0) return false;
+  if(quest==6 && !storyQuests.debate.open() && storyQuests.debate.closedAt==story.visits) return false;
+  if(quest==15 && !storyQuests.restaurant.open() && storyQuests.restaurant.deferredAt==story.visits) return false;
+  if(quest==23 && !storyQuests.competition.open() && storyQuests.competition.deferredAt==story.visits) return false;
+  if(quest==13 && !storyQuests.lateNight.open() && storyQuests.lateNight.deferredAt==story.visits) return false;
+  return true;
+ }
  std::string exploreRefusalReason() const {
   if(tutorial.active || tutorialBoss.active || targetChallenge.active) return "Finish moves practice first.";
   if(progress.shopOpen) return "Close the soy shop first.";
@@ -5144,7 +5159,7 @@ struct Session {
   if(festival.open()) return "Close the festival first.";
   if(winter.modalActive()) return "Close the winter event first.";
   if(chats.active()) return "Close the chat first.";
-  if(storyPendingQuest(quests,story.visits,StoryTrigger::Counter)!=-1) return "A story moment is waiting at the counter.";
+  if(counterStoryWaiting()) return "A story moment is waiting at the counter.";
   return "";
  }
  // A15: why openCounter() would refuse, mirroring exploreRefusalReason.
@@ -5225,7 +5240,7 @@ struct Session {
  // already unlocked the Domain. The return value picks the closing
  // line (grant vs reprise) and is the only record of this run's grant.
  void applyDomainShowGrant() { domainShowGranted=unlockDomain(domain); }
- bool beginExploration(unsigned presence) { if(tutorial.active || tutorialBoss.active || targetChallenge.active || progress.shopOpen || builder.open || fortuneBlocking() || !counterAllowed() || story.active || cat.menuOpen || customer.open || cooking.open || challenge.open || festival.open() || winter.modalActive() || chats.active() || storyPendingQuest(quests,story.visits,StoryTrigger::Counter)!=-1) return false; progress.retryArmed=false; clearRegionalWipeRetry(); // A28/A8: leaving the post-fight screen disarms the retry; leaving for exploration ends the wipe return
+ bool beginExploration(unsigned presence) { if(tutorial.active || tutorialBoss.active || targetChallenge.active || progress.shopOpen || builder.open || fortuneBlocking() || !counterAllowed() || story.active || cat.menuOpen || customer.open || cooking.open || challenge.open || festival.open() || winter.modalActive() || chats.active() || counterStoryWaiting()) return false; progress.retryArmed=false; clearRegionalWipeRetry(); // A28/A8: leaving the post-fight screen disarms the retry; leaving for exploration ends the wipe return
   if(!world.exploring) { meal.counterOpen=false; story.close(); cat.close(); customer.close(); world.enter(presence); } return true; }
  bool restoreWorldState(const std::string& text) { DistrictWorld candidate; if(!loadWorld(text,candidate)) return false; if(candidate.exploring && (!counterAllowed() || meal.counterOpen || story.active || cat.menuOpen || customer.open)) return false; world=candidate; refreshGateGuards(); return true; }
  void beginWinterRestore() { winter=WinterRomance{}; }

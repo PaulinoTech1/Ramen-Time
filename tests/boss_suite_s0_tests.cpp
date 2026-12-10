@@ -267,7 +267,14 @@ int main() {
   for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) s.regional->arena().players[i].health=0;
   s.step(idle(),presence);
   require(!s.regionalActive(),"the wipe ends the fight");
-  require(saveBossProgress(s.bossProgress)==bossAfterStart,"the wipe records no progress");
+  // Pin updated with cause: a wipe intentionally records the defeat
+  // (defeatCount +1, boss roster depth 2; regional_wipe_retry pins the
+  // same). No defeated/victory/seal progress may move.
+  {
+   BossProgress expected; require(loadBossProgress(bossAfterStart,expected),"the pre-wipe progress reloads");
+   expected.bosses[static_cast<std::size_t>(BossId::CensusHen)].defeatCount+=1;
+   require(saveBossProgress(s.bossProgress)==saveBossProgress(expected),"the wipe records only the defeat, no progress");
+  }
   require(s.world.gateCooldown==30,"the wipe re-arms the gate cooldown");
  }
  // --- Stub: the list comes from kBossDefs, and only from kBossDefs ---

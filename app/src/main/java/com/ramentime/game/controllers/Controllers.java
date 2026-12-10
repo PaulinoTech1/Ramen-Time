@@ -148,6 +148,8 @@ public final class Controllers implements InputManager.InputDeviceListener {
   counts.forEach((key,count)->{ if(count>1) ambiguous.add(key); });
   vibratorCaps.keySet().retainAll(counts.keySet()); // drop cached caps for devices that left the enumeration
   vibratorLogWarned.retainAll(counts.keySet()); // a reconnected device logs its first lookup failure again
+  if(reclaim>=0 && (reclaim>=Assignments.LIMIT || assignments.devices[reclaim]>=0 || assignments.identities[reclaim]==null)) reclaim=-1; // stale arm never fires on a later pad
+  axes.keySet().retainAll(connected.keySet()); // motion from a vanished/unenumerated id must not leak axes entries
   syncRegistry();
   changed.run();
  }
@@ -315,7 +317,7 @@ public final class Controllers implements InputManager.InputDeviceListener {
    raw.put(range.getAxis(),value);
    ranges.put(range.getAxis(),new ControllerMapper.AxisRange(range.getMin(),range.getMax(),range.getFlat()));
   }
-  axes.put(d.getId(),ControllerMapper.map(raw,ranges,profiles.resolve(identity(d)),deadZone).toAxisMap());
+  if(connected.containsKey(d.getId()) || assignments.slot(d.getId())>=0) axes.put(d.getId(),ControllerMapper.map(raw,ranges,profiles.resolve(identity(d)),deadZone).toAxisMap());
   registry.noteInput(d.getId(),System.currentTimeMillis());
   int p=assignments.slot(d.getId()); if(p>=0) latest[p]="Motion event received; normalized axes below";
   changed.run(); return true;
