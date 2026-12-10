@@ -58,7 +58,7 @@ public final class HapticPatternsChecks {
   check(HapticRouter.resolve(1024|16)==Feedback.Event.ChargeReady);
   check(HapticRouter.resolve(2048|65536)==Feedback.Event.PhaseChange);
   check(HapticRouter.resolve(1<<24)==Feedback.Event.GuardBlock); // guard-block bit from the haptics audit union
-  check(HapticRouter.resolve(1<<25)==Feedback.Event.EggPickup); // unknown bits keep the pinned default
+  check(HapticRouter.resolve(1<<25)==null); // unknown bits fail closed (haptics depth 4)
   // GroundSlam suppression: urgent meanings break through, routine
   // ones wait out the window, a second slam always plays.
   check(HapticRouter.breaksSlam(Feedback.Event.GroundSlam));

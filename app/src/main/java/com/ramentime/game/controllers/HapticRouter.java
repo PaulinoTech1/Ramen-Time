@@ -68,7 +68,11 @@ public final class HapticRouter {
   if((events&16384)!=0) return Feedback.Event.Cured;
   if((events&1024)!=0) return Feedback.Event.TeleportHit;
   if((events&1)!=0) return Feedback.Event.EggPickup;
-  return Feedback.Event.EggPickup;
+  // Haptics depth 4: bits 0..24 are fully allocated, so a word
+  // with only unknown bits (25+) is not a pickup. Fail closed:
+  // silence beats a lying shape. A documented bit beside an
+  // unknown one still resolves above.
+  return null;
  }
  /** True when an egg impact fired for this player this frame but a
   * higher-priority event won the single haptic slot (Batch B/A6):
@@ -79,6 +83,15 @@ public final class HapticRouter {
   if((rawEvents&4)==0) return false;
   return resolve(rawEvents)!=Feedback.Event.EggImpact;
  }
+ /** Delay before replaying a masked impact: the winning
+  * waveform's full duration, so the replay lands after it ends.
+  * The old fixed 150 ms replay fired inside the winner, where
+  * the GroundSlam window swallowed it or it truncated the
+  * winner's tail (haptics depth 4). Zero when nothing is masked. */
+ public static long maskedImpactDelayMs(int rawEvents) {
+  if(!maskedImpact(rawEvents)) return 0;
+  return HapticPatterns.durationMs(resolve(rawEvents));
+ }
  /** Same-event repeat suppression (haptics audit 2026-12-09): the
   * event loop posts per frame and AndroidFeedback cancels/restarts
   * on every play, so a bit repeating inside this window (stacked
@@ -88,11 +101,37 @@ public final class HapticRouter {
   * suppressed. GroundSlam keeps its own longer guard in
   * AndroidFeedback. */
  public static final long REPEAT_SUPPRESS_MS=90;
+ /** Temporal priority tier (haptics depth 4): edge outcomes
+  * fired exactly once (2) outrank harm (1), which outranks
+  * routine action feedback (0). AndroidFeedback cancels the
+  * playing waveform on every play, so without tiers a pickup
+  * one frame after the victory fanfare cut the fanfare to
+  * 16 ms, and the arena loop posted after the defeat edge
+  * could cancel PartyDefeated the same frame. */
+ static int tier(Feedback.Event event) {
+  if(event==null) return 0;
+  switch(event) {
+   case BossDefeated: case PartyDefeated: case PhaseChange:
+   case DomainExpansion: case Revived: return 2;
+   default: return breaksSlam(event)?1:0;
+  }
+ }
  public static boolean shouldPlay(Feedback.Event last,long lastMs,Feedback.Event event,long nowMs) {
-  if(last==null || event!=last) return true;
-  if(event==Feedback.Event.BossDefeated || event==Feedback.Event.PartyDefeated) return true;
+  if(last==null) return true;
   long dt=nowMs-lastMs;
-  return dt<0 || dt>=REPEAT_SUPPRESS_MS;
+  if(event==last) {
+   if(event==Feedback.Event.BossDefeated || event==Feedback.Event.PartyDefeated) return true;
+   return dt<0 || dt>=REPEAT_SUPPRESS_MS;
+  }
+  // A lower tier cannot truncate a higher tier still playing:
+  // edge outcomes are protected for their whole pattern, harm
+  // for the repeat window. Equal or higher tier interrupts at
+  // once, so a hit still cuts a pickup short.
+  if(tier(event)<tier(last)) {
+   long window=tier(last)==2?HapticPatterns.durationMs(last):REPEAT_SUPPRESS_MS;
+   if(dt>=0 && dt<window) return false;
+  }
+  return true;
  }
  /** True when an event is urgent enough to break the GroundSlam
   * suppression window in AndroidFeedback. Haptics depth 3: every

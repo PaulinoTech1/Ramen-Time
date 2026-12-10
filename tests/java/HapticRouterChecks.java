@@ -63,12 +63,12 @@ public final class HapticRouterChecks {
   for(int x=0;x<131072;x++) check(HapticRouter.resolve(x|65536)==HapticRouter.resolve(x));
   // Every nonzero masked word resolves to something (no silent drop).
   for(int x=1;x<65536;x++) check(HapticRouter.resolve(x)!=null);
-  // Unknown bits fall through to the default, exactly as the old
-  // inline chain did.
+  // Unknown bits fail closed (haptics depth 4): an unknown-only
+  // word is silence, not a pickup shape.
   // (Bits 17-23 are Living Arena props; bit 24 is the guard block;
   // bit 25 is the first unknown bit.)
-  check(HapticRouter.resolve(1<<25)==Feedback.Event.EggPickup);
-  check(HapticRouter.resolve(65536|(1<<25))==Feedback.Event.EggPickup);
+  check(HapticRouter.resolve(1<<25)==null);
+  check(HapticRouter.resolve(65536|(1<<25))==null);
   // Guard block: wins over the plain damage bit it always rides with,
   // loses to cluck/poison/thrown/ground slam.
   check(HapticRouter.resolve(HapticRouter.GUARD_BLOCK_BIT)==Feedback.Event.GuardBlock);
