@@ -97,4 +97,35 @@ inline std::pair<std::string,int> mergeTelegraphCallout(const std::string& ambie
  else if(base.rfind("[!] ",0)==0) return {callout,std::max(ambientTicks,150)};
  return {base+"\n"+callout,std::max(ambientTicks,150)};
 }
+// Fight readability depth 3: the reverse merge. A phase/enrage
+// announcement overwrote the whole banner, so Golden crossing a phase
+// threshold and the enrage line on the same hit showed only ENRAGED
+// (the phase line was assigned, then replaced in the same tick), and
+// any live [!] callout line died with the banner it rode under. The
+// announcement takes the banner; a live callout line rides under it.
+inline std::pair<std::string,int> mergeFightAnnouncement(const std::string& ambient,int ambientTicks,const std::string& announcement) {
+ if(announcement.empty()) return {ambient,ambientTicks};
+ const std::size_t at=ambient.find("\n[!] ");
+ if(at!=std::string::npos) return {announcement+ambient.substr(at),240};
+ if(ambient.rfind("[!] ",0)==0) return {announcement+"\n"+ambient,240};
+ return {announcement,240};
+}
+// The Golden pressure callouts (opening arena) also overwrote the
+// whole banner at 150 ticks, cutting a longer intro/announcement
+// short. Same merge discipline as the regional callouts: a short or
+// empty banner yields, a long banner keeps its line, and a newer
+// pressure callout replaces the previous pressure block whole.
+inline bool isPressureCallout(const std::string& text) {
+ return text.rfind("WING SWEEP!",0)==0 || text.rfind("BLACK HOLE!",0)==0 || text.rfind("LOUD CLUCK!",0)==0;
+}
+inline std::pair<std::string,int> mergePressureCallout(const std::string& ambient,int ambientTicks,const std::string& callout) {
+ if(callout.empty()) return {ambient,ambientTicks};
+ if(ambient.empty() || ambientTicks<=90 || isPressureCallout(ambient)) return {callout,150};
+ std::string base=ambient;
+ for(const char* head:{"\nWING SWEEP!","\nBLACK HOLE!","\nLOUD CLUCK!"}) {
+  const std::size_t at=base.find(head);
+  if(at!=std::string::npos) { base.erase(at); break; }
+ }
+ return {base+"\n"+callout,std::max(ambientTicks,150)};
+}
 }
