@@ -874,7 +874,7 @@ struct Session {
   if(arena.boss.pressureCallout) {
    arena.boss.pressureCallout=false;
    const char* line=chickenPressureCallout(arena.boss.attack);
-   if(*line) { ambientText=line; ambientTextTicks=150; }
+   if(*line) { const auto merged=mergePressureCallout(ambientText,ambientTextTicks,line); ambientText=merged.first; ambientTextTicks=merged.second; } // depth 3: never cut a longer banner short
   }
  }
  // Day 3 G3: the objective state machine. Before the opening victory
@@ -3799,15 +3799,19 @@ struct Session {
   }
   if(!suite.active && regional.has_value() && !regional->defeated()) {
    const int phase=regional->id()==BossId::SusanoChicken?regional->susanoStage():regional->bossPhase();
+   std::string announcement;
    if(phase>bossAnnouncedPhase) {
     bossAnnouncedPhase=phase;
-    const std::string line=bossPhaseLine(regional->id(),phase);
-    if(!line.empty()) { ambientText=line; ambientTextTicks=240; }
+    announcement=bossPhaseLine(regional->id(),phase);
    }
    if(regional->bossEnraged() && !bossAnnouncedEnraged) {
     bossAnnouncedEnraged=true;
     const std::string line=bossEnrageLine(regional->id());
-    if(!line.empty()) { ambientText=line; ambientTextTicks=240; }
+    if(!line.empty()) announcement=announcement.empty()?line:announcement+"\n"+line; // depth 3: phase and enrage on one hit both read; enrage no longer overwrites the phase line in the same tick
+   }
+   if(!announcement.empty()) {
+    const auto merged=mergeFightAnnouncement(ambientText,ambientTextTicks,announcement);
+    ambientText=merged.first; ambientTextTicks=merged.second;
    }
   }
   // Fight-feel telegraph callout: on the tick a regional/pig boss

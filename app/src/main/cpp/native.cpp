@@ -2454,13 +2454,19 @@ void drawZoneShape(const ramen::ZoneShape& s, bool exec) {
  } else if(s.kind==ramen::ZoneKind::Wedge) {
   const float half=std::acos(s.param); // half-angle in radians
   const float centerAng=std::atan2(s.z2,s.x2);
+  // Fight readability depth 3: the safe wedge (Tonkotsu weak sector)
+  // drew the identical solid ray fan as the danger wedge (Golden wing
+  // sweep); hue alone told stand-here from get-out. Safe wedges dash
+  // their rays (the safe-bar vocabulary) and carry a center cross
+  // (the safe-circle vocabulary); danger wedges stay solid with a dot.
   for(int k=-1;k<=1;k++) { // center ray plus both edge rays
    const float a=centerAng+float(k)*half;
    const float dx=std::cos(a), dz=std::sin(a);
-   for(int i=1;i<=5;i++) { const float d=s.radius*float(i)/5.f; dot(s.x+dx*d,s.z+dz*d,.13f); }
+   for(int i=1;i<=5;i++) { if(s.safe && (i%2==0)) continue; const float d=s.radius*float(i)/5.f; dot(s.x+dx*d,s.z+dz*d,.13f); }
   }
-  for(int i=0;i<=4;i++) { const float a=centerAng-half+2.f*half*float(i)/4.f; dot(s.x+std::cos(a)*s.radius,s.z+std::sin(a)*s.radius,.13f); }
-  dot(s.x,s.z,.18f);
+  for(int i=0;i<=4;i++) { if(s.safe && (i%2)) continue; const float a=centerAng-half+2.f*half*float(i)/4.f; dot(s.x+std::cos(a)*s.radius,s.z+std::sin(a)*s.radius,.13f); }
+  if(s.safe) { box(s.x,y,s.z,.5f,h,.12f,r,g,b); box(s.x,y,s.z,.12f,h,.5f,r,g,b); }
+  else dot(s.x,s.z,.18f);
  }
 }
 // Phase 2b: draw the current boss's visibleZones(). Bellringer keeps

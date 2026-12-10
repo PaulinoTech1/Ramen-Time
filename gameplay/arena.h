@@ -457,7 +457,7 @@ struct Arena {
    if(!p.chargeBlocked && p.dodgeTime<=0 && !in.cancel) {
     if(in.charge && (p.inventory>0 || domainActive)) {
      const bool wasCharging=p.charging;
-     p.charging=true; const int beforeEff=std::min(60,p.chargeTicks*build[i].chargePercent/100); p.chargeTicks=std::min(60,p.chargeTicks+((soy[i]==Soy::Convection&&(ticks%2u)==0)?2:1)); p.chargeTime=static_cast<float>(p.chargeTicks)/60.f;
+     p.charging=true; const int beforeEff=std::min(60,p.chargeTicks*build[i].chargePercent/100); p.chargeTicks=std::min(60,p.chargeTicks+((soy[i]==Soy::Convection&&(ticks%2u)==0)?2:1)); p.chargeTime=static_cast<float>(std::min(60,p.chargeTicks*build[i].chargePercent/100))/60.f; // fight readability depth 3: the bar reads EFFECTIVE charge (the fullCharge derivation), so a Technique build's bar fills when the charge-ready event fires, not at 60 raw ticks; baseline chargePercent 100 unchanged
      if(stackEnabled) { // charge-stack start edge: the false->true transition records the start tick; a charge started while walking never joins a stack, even if the player stops right after.
       if(!wasCharging) { chargeStartTick[static_cast<std::size_t>(i)]=ticks; stackBroken[static_cast<std::size_t>(i)]=false; }
       else if(chargeStartTick[static_cast<std::size_t>(i)]==0) chargeStartTick[static_cast<std::size_t>(i)]=ticks; // lazy seed: a restored charging player (host round-trip) counts as starting "now", so a restored stack re-forms if all members are still charging and touching
