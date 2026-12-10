@@ -3112,6 +3112,7 @@ struct Session {
  // area, so nothing is lost. Not saved: a load starts with empty
  // ambientText, so no stale banner can survive a Continue.
  void showArrivalBanner(unsigned presence) {
+  if(!world.areaValid()) return; // district depth 5: corrupt area shows no banner
   // Gate audit 2026-12-08: start the camera glide on the crossing
   // tick itself. The camera update at the top of step() ran before
   // travel, so without this the crossing frame renders the new area
@@ -3146,7 +3147,7 @@ struct Session {
   // reading budget; the repeat banner keeps its authored 240,
   // extended by the Longer prompts setting.
   ambientTextTicks=detail.empty()?(longerPrompts?360:240):bannerDwellTicks(ambientText,420,longerPrompts);
-  if(world.visits[static_cast<std::size_t>(world.area)]>1) companions.noteCallout(CompanionState::CrewCallout::NewDistrict);
+  if(world.visits[static_cast<std::size_t>(world.area)]<=1) companions.noteCallout(CompanionState::CrewCallout::NewDistrict); // district depth 5: visits bumped by travel, first arrival reads 1
  }
  bool cinematicActive() const { return (cinematicDef!=nullptr && cinematic.active()) || transitionCutscene.active(); }
  // The cinematic camera (M5): follows the active cinematic's timeline,

@@ -727,6 +727,12 @@ struct DistrictWorld {
  DistrictWorld() { for(int i=0;i<12;i++) { walkers[static_cast<std::size_t>(i)].x=-1.8f+1.2f*static_cast<float>(i%4); walkers[static_cast<std::size_t>(i)].z=1.5f-1.2f*static_cast<float>(i/4); } } // grid rows z=1.5/0.3/-0.9; slots 0-3 keep the authored positions exactly
  void unload() { lod.fill(WorldLod::Unloaded); for(auto& slot:details) slot=ChunkDetail{}; }
  void requireRelease() { confirmHeld.fill(true); scooterHeld.fill(true); }
+ // District depth 5: corrupt area/side/visits fail closed. A corrupt
+ // area indexed kAreas out of bounds in gateSide/gatePrompt, a
+ // corrupt side claimed the north gate, and a negative visits count
+ // crossed further negative, leaving validWorld false.
+ bool areaValid() const { const int a=static_cast<int>(area); return a>=0 && a<kWorldAreas; }
+ void bumpVisit() { const auto index=static_cast<std::size_t>(area); visited|=1u<<static_cast<unsigned>(area); visits[index]=std::min(100000,std::max(0,visits[index])+1); }
  static float chunkX(int id) { return (id%2)==0?-4.f:4.f; }
  static float chunkZ(int id) { return (id%4)<2?-10.78f:10.78f; }
  static float buildingZ(int id) { return (id%4)<2?-10.28f:10.28f; }
@@ -746,7 +752,7 @@ struct DistrictWorld {
  }
  void refresh(unsigned presence=1,Profiler* profiler=nullptr) {
   ProfileSpan streaming(profiler,ProfileMetric::Streaming);
-  if(!exploring) { unload(); return; }
+  if(!exploring || !areaValid()) { unload(); return; }
   float focusX=0,focusZ=0; int count=0;
   for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) { focusX+=walkers[i].x; focusZ+=walkers[i].z; ++count; }
   if(count) { focusX/=static_cast<float>(count); focusZ/=static_cast<float>(count); } else { focusX=walkers[0].x; focusZ=walkers[0].z; }
@@ -817,7 +823,7 @@ struct DistrictWorld {
  // picture and the block agree. Side 0 (no gate) is never guarded.
  bool gateGuarded(int side) const { const int idx=gateSideIndex(side); return idx>=0 && (gateBlockMask&(1u<<static_cast<unsigned>(idx)))!=0; }
  int gateSide(unsigned player) const {
-  if(player>=12) return 0;
+  if(player>=12 || !areaValid()) return 0;
   const auto& p=walkers[player];
   const auto& def=kAreas[static_cast<std::size_t>(area)];
   if(def.west!=AreaId::Count) {
@@ -858,7 +864,7 @@ struct DistrictWorld {
  // The prompt for a named side, whether or not the player stands in
  // its disc: approach legibility reads the same derivation.
  std::string gatePromptForSide(int side) const {
-  if(side==0) return "";
+  if(!areaValid() || gateSideIndex(side)<0) return "";
   const auto& def=kAreas[static_cast<std::size_t>(area)];
   const auto dest=side==-1?def.west:side==1?def.east:side==-2?def.south:def.north;
   if(dest==AreaId::Count) return "";
@@ -1328,11 +1334,11 @@ struct DistrictWorld {
   if(tetherHeld[static_cast<std::size_t>(player)]) return false;
   const auto& def=kAreas[static_cast<std::size_t>(area)];
   area=side==-1?def.west:side==1?def.east:side==-2?def.south:def.north;
-  const auto index=static_cast<std::size_t>(area); visited|=1u<<static_cast<unsigned>(area); visits[index]=std::min(100000,visits[index]+1);
+  bumpVisit();
   // Arrive just inside the gate the party came through: the gate back is
   // on the opposite side of the new area. West/east arrivals spread along
   // z; cross-street arrivals spread along x.
-  const auto& arrived=kAreas[index];
+  const auto& arrived=kAreas[static_cast<std::size_t>(area)];
   walkers=arrivalFormation(side,arrived);
   // Every successful crossing reports itself (2026-12-09): the Session
   // walk-through and ambush paths call travel() directly and read
@@ -1359,27 +1365,27 @@ struct DistrictWorld {
  // The lobby is entered from Portland Street; the research floor by the
  // elevator from the lobby; the lobby exits back to Portland Street.
  bool enterTechnocopiaLobby(unsigned presence,Profiler* profiler=nullptr) {
-  if(!exploring || area!=AreaId::PortlandStreet) return false;
+  if(!exploring || presence==0 || area!=AreaId::PortlandStreet) return false;
   dismountAll(); // scooters cannot be ridden indoors; they are parked outside.
   area=AreaId::TechnocopiaLobby;
-  const auto index=static_cast<std::size_t>(area); visited|=1u<<static_cast<unsigned>(area); visits[index]=std::min(100000,visits[index]+1);
+  bumpVisit();
   for(int i=0;i<12;i++) walkers[static_cast<std::size_t>(i)]={-5.f+.8f*static_cast<float>(i/4),-.6f+.4f*static_cast<float>(i%4)};
   gateCooldown=30; requireRelease(); resetTetherParticipation(); refresh(presence,profiler); return true;
  }
  bool takeElevator(unsigned presence,Profiler* profiler=nullptr) {
-  if(!exploring) return false;
+  if(!exploring || presence==0) return false;
   if(area!=AreaId::TechnocopiaLobby && area!=AreaId::TechnocopiaResearch) return false; // refusal mutates nothing: parking ran before this check and dismounted outdoor riders (depth 5)
   dismountAll(); // no scooters in the elevator or on the research floor.
   if(area==AreaId::TechnocopiaLobby) area=AreaId::TechnocopiaResearch;
   else area=AreaId::TechnocopiaLobby;
-  const auto index=static_cast<std::size_t>(area); visited|=1u<<static_cast<unsigned>(area); visits[index]=std::min(100000,visits[index]+1);
+  bumpVisit();
   walkers=elevatorFormation();
   gateCooldown=30; requireRelease(); resetTetherParticipation(); refresh(presence,profiler); return true;
  }
  bool exitTechnocopia(unsigned presence,Profiler* profiler=nullptr) {
-  if(!exploring || area!=AreaId::TechnocopiaLobby) return false;
+  if(!exploring || presence==0 || area!=AreaId::TechnocopiaLobby) return false;
   area=AreaId::PortlandStreet;
-  const auto index=static_cast<std::size_t>(area); visited|=1u<<static_cast<unsigned>(area); visits[index]=std::min(100000,visits[index]+1);
+  bumpVisit();
   walkers=portlandExitFormation();
   gateCooldown=30; requireRelease(); resetTetherParticipation(); refresh(presence,profiler); return true;
  }
@@ -1393,10 +1399,10 @@ struct DistrictWorld {
  // Market itself: Collect is the recovery path from every other
  // area, Technocopia interiors included.
  bool retreatToMarket(unsigned presence,Profiler* profiler=nullptr) {
-  if(!exploring || area==AreaId::Market) return false;
+  if(!exploring || presence==0 || area==AreaId::Market) return false;
   dismountAll(); // Collect is the always-available recovery, interiors included (Boss playtest 2026-12-08: Square must return him to the ramen shop from Technocopia too).
   area=AreaId::Market;
-  const auto index=static_cast<std::size_t>(area); visited|=1u<<static_cast<unsigned>(area); visits[index]=std::min(100000,visits[index]+1);
+  bumpVisit();
   for(int i=0;i<12;i++) walkers[static_cast<std::size_t>(i)]={-1.8f+1.2f*static_cast<float>(i%4),1.5f-1.2f*static_cast<float>(i/4)};
   gateCooldown=30; requireRelease(); resetTetherParticipation(); refresh(presence,profiler); return true;
  }
