@@ -59,8 +59,8 @@ public final class ControllerRegistry {
   * unjoined device has slot -1 in both lists and holds no seat. */
  public int joinedCount() {
   int n = 0;
-  for (int i = 0; i < size; i++) if (records[i].slot >= 0) n++;
-  for (DeviceRecord r : rejected) if (r.slot >= 0) n++;
+  for (int i = 0; i < size; i++) if (records[i].slot >= 0 && records[i].slot < CAPACITY) n++;
+  for (DeviceRecord r : rejected) if (r.slot >= 0 && r.slot < CAPACITY) n++;
   return n;
  }
 

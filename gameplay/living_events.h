@@ -4,6 +4,10 @@
 namespace ramen {
 // AAA Wave 2 Slice 8: Deterministic Living Worcester micro-events across
 // Portland Street, Shrewsbury Street, Elm Park, Worcester Common, and Quinsigamond Lake.
+// Weather/time refinement (2026-12-09): every event is hour-appropriate.
+// The banner must match the sky: no regatta sprint, dog walkers, busker,
+// or noodle delivery in the deep night; each area has a night scene of
+// its own instead. Daytime anchors are unchanged.
 //
 // District ambient pass 2 (2026-12-09): every district speaks on
 // arrival. The five Wave 2 districts keep their authored lines; the
@@ -78,7 +82,10 @@ inline LivingEventInfo evaluateLivingEvent(AreaId area, int minuteOfDay, bool ra
    if (hour >= 7 && hour < 11) {
     return {true, "Commuter Rail Rush", "Union Station bells chime as commuters queue for hot shoyu cups.", 0.36f, 0.78f, 0.96f};
    }
-   return {true, "MBTA Track Busker", "A saxophonist echoes under the Union Station arches.", 0.88f, 0.72f, 0.34f};
+   if (hour >= 11 && hour < 22) {
+    return {true, "MBTA Track Busker", "A saxophonist echoes under the Union Station arches.", 0.88f, 0.72f, 0.34f};
+   }
+   return {true, "Union Station at Rest", "The last trains are in. Steam from a lone ramen cart fogs the quiet arches.", 0.42f, 0.52f, 0.78f};
   case AreaId::TechnocopiaLobby:
    if (night) {
     return {true, "Technocopia Lobby Night Shift", "The lobby runs on night-shift quiet: one printer, one kettle, endless project boards.", 0.62f, 0.78f, 0.92f};
