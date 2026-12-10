@@ -3646,8 +3646,14 @@ extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameAc
  std::lock_guard<std::mutex> lock(arenaMutex); return ramen::loadCat(text,session.cat);
 }
 // Phase 12 independent weather record; no migration/reset of prior records or Domain unlock.
+// Weather depth pass 2: the full line (phase, forecast, intensity,
+// wetness, cosmetic statement) is returned unconditionally. The old
+// outdoors() gate made the counter line always blank (the counter is
+// open exactly when outdoors() is false) and left pause indoors with
+// an empty line, so the detail was displayed nowhere. Interior dry
+// rendering is unchanged; this is menu text for planning the exit.
 extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_weatherText(JNIEnv* env,jobject) {
- std::string text; { std::lock_guard<std::mutex> lock(arenaMutex); text=session.outdoors()?ramen::weatherText(session.weather):""; }
+ std::string text; { std::lock_guard<std::mutex> lock(arenaMutex); text=ramen::weatherText(session.weather); }
  return cachedJString(env,weatherTextCache,text);
 }
 extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_beginWeatherRestore(JNIEnv*,jobject) {
