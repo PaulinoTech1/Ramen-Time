@@ -65,6 +65,12 @@ inline constexpr float kChargeStackCueSegment=0.07f; // ring segment box half-ex
 inline constexpr float kChargeStackCueTickHeight=0.18f; // tick post height above the floor ring
 inline constexpr float kChargeStackCueDotSpacing=0.25f; // connector dot spacing along the member axis
 inline constexpr float kChargeStackCueDot=0.05f; // connector dot box half-extent
+// Fight readability depth 4: the revive channel length is one
+// derivation. The bar read reviveTicks/90 while the ReviveSpeed
+// shop buff completes the channel at 75, so a buffed revive finished
+// at an 83% bar (the charge-bar depth-3 class). Simulation and every
+// bar surface read this; baseline 90 unchanged.
+inline constexpr int reviveChannelTicks(int shopBuffKind) { return shopBuffKind==3?75:90; }
 struct Player {
  float x{},z{3.5f},facingX{},facingZ{-1},vx{},vz{};
  int health{100},stunTicks{},poisonDoses{},poisonTicks{},inventory{},chargeTicks{},refillTicks{},reviveTicks{},reviveTarget{-1},reviveProtectionTicks{},stunImmuneTicks{},poisonImmuneTicks{};
@@ -748,7 +754,7 @@ struct Arena {
    }
    if(target<0) { helper.reviveTicks=0; helper.reviveTarget=-1; continue; }
    if(helper.reviveTarget!=target) { helper.reviveTarget=target; helper.reviveTicks=0; }
-   if(++helper.reviveTicks>=(shopBuffKind==3?75:90)) { // ReviveSpeed shop buff: 20% faster channel
+   if(++helper.reviveTicks>=reviveChannelTicks(shopBuffKind)) { // ReviveSpeed shop buff: 20% faster channel
     auto& revived=players[target];
     if(revived.health>0) { revived.poisonDoses=0; revived.poisonTicks=0; revived.events|=16384; if(cureCompletions[static_cast<std::size_t>(i)]<100000) ++cureCompletions[static_cast<std::size_t>(i)]; helper.reviveTicks=0; helper.reviveTarget=-1; helper.events|=256; continue; }
     revived.health=50; revived.connected=inputs[target].connected; revived.inventory=std::max(6,revived.inventory); cancelActions(target); revived.reviveProtectionTicks=60; revived.events|=128; if(reviveCompletions[static_cast<std::size_t>(i)]<100000) ++reviveCompletions[static_cast<std::size_t>(i)];

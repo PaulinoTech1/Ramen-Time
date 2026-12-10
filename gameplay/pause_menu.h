@@ -149,8 +149,9 @@ struct QuestJournalContext {
  bool recoveryActive=false;
  AreaId recoveryArea=AreaId::Count;
  std::string recoveryNext;
- // Midgame depth 4: the synthesized campaign entry also heads the
- // journal through the seal campaign (NextSeal), not only Recovery:
+ // Midgame depth 4/5: the synthesized campaign entry also heads the
+ // journal through the seal campaign and every later campaign phase,
+ // not only Recovery:
  // at seals 4-10 the journal showed counts and "No quests discovered
  // yet" while the guide named the next seal, and the cursor had no
  // campaign line to rest on. The caller sets the entry title; empty

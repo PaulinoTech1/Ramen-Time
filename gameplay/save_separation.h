@@ -162,6 +162,9 @@ inline bool activateProfile(const ProfileStore& store,ActiveProfiles& active,Pro
  return true;
 }
 inline bool deactivateProfile(ActiveProfiles& active,ProfileId id) {
+ // Profile depth 4: a corrupt count fails closed instead of walking
+ // past the fixed array.
+ if(active.count<0 || active.count>kMaxActiveProfiles) return false;
  for(int i=0;i<active.count;i++) if(active.ids[static_cast<std::size_t>(i)]==id) {
   for(int j=i+1;j<active.count;j++) {
    active.ids[static_cast<std::size_t>(j-1)]=active.ids[static_cast<std::size_t>(j)];
@@ -175,6 +178,7 @@ inline bool deactivateProfile(ActiveProfiles& active,ProfileId id) {
  return false;
 }
 inline bool isProfileActive(const ActiveProfiles& active,ProfileId id) {
+ if(active.count<0 || active.count>kMaxActiveProfiles) return false;
  for(int i=0;i<active.count;i++) if(active.ids[static_cast<std::size_t>(i)]==id) return true;
  return false;
 }
@@ -269,6 +273,9 @@ inline bool validCampaignSave(const CampaignSave& campaign) {
  return true;
 }
 inline bool designateHost(const ProfileStore& store,CampaignSave& campaign,ProfileId hostId) {
+ // Profile depth 4: never name a host into a corrupt campaign record;
+ // the result would be an unloadable save.
+ if(!validCampaignSave(campaign)) return false;
  if(!storeIsCommitted(store,hostId)) return false;
  campaign.hostId=hostId;
  return true;
