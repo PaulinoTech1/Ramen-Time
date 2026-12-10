@@ -2646,6 +2646,17 @@ struct Session {
     at=dot+2;
    }
   }
+  // Midgame depth 2: unspent attribute points were named only in the
+  // 320-tick victory banner; a player who missed it carried dead
+  // points for seals. The guide keeps naming them (per present
+  // player) until spent in the Bowl Builder at the ramen counter.
+  for(unsigned i=0;i<12;i++) {
+   if((presence&(1u<<i))==0) continue;
+   const int unspent=attributePoints(levels[i]);
+   if(unspent<=0) continue;
+   if(!head.empty()) head+="\n";
+   head+=playerLabel(i)+": "+std::to_string(unspent)+" unspent attribute point"+(unspent==1?"":"s")+". Spend them in the Bowl Builder at the ramen counter.";
+  }
   const auto scooterLine=scooterObjectiveLine(presence);
   if(!scooterLine.empty()) { if(!head.empty()) head+="\n"; head+=scooterLine; }
   const auto healLine=healGuidanceLine(presence);
@@ -3982,6 +3993,11 @@ struct Session {
    if(c.level>before[i].level) {
     const int points=c.level-before[i].level;
     line=playerLabel(i)+" reached level "+std::to_string(c.level)+" (+"+std::to_string(points)+" attribute point"+(points==1?"":"s")+" to spend in the Bowl Builder: Vitality +4 HP, Strength +2% egg damage, Agility +2% walk speed, Technique +2% charge, Endurance -2% stun, Precision +2% egg speed, Culinary Mastery +2% synergy).";
+    // Midgame depth 2: level titles (levels.h) had no production
+    // consumer; name the new title when this level-up crosses a
+    // threshold (5/10/15/20/30/40/50), never otherwise.
+    if(std::string(levelTitle(c.level))!=levelTitle(before[i].level))
+     line+=" New title: "+std::string(levelTitle(c.level))+".";
    } else if(c.level<kMaxLevel) {
     line=playerLabel(i)+": level "+std::to_string(c.level)+", "+std::to_string(c.xp)+"/"+std::to_string(xpForLevel(c.level))+" XP to level "+std::to_string(c.level+1)+".";
    } else {
@@ -6936,7 +6952,7 @@ struct Session {
       const int healBefore=arena.players[i].health;
       for(unsigned p=0;p<12;p++) {
        if((presence&(1u<<p))==0) continue;
-       arena.players[p].health=std::min(100,arena.players[p].health+shop->healAmount);
+       arena.players[p].health=std::min(arena.build[p].maxHealth,arena.players[p].health+shop->healAmount); // cap at build maxHealth (Vitality builds exceed 100 by midgame)
       }
       const int healActual=arena.players[i].health-healBefore;
       std::string unlockNote;
@@ -7043,7 +7059,7 @@ struct Session {
       }
       ambientText=streetPets.pet(petIdx,static_cast<int>(i),weather.raining(),progress.defeats>0,clock.hour(),bossProgress.susanoDefeated);
       ambientTextTicks=180;
-      const int healed=std::min(5,100-arena.players[i].health);
+      const int healed=std::min(5,std::max(0,arena.build[i].maxHealth-arena.players[i].health));
       arena.players[i].health+=healed;
       if(healed>0) ambientText+=" (+"+std::to_string(healed)+" HP)";
       world.requireRelease(); return;
