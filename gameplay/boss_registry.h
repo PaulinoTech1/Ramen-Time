@@ -13,6 +13,7 @@
 #include <cctype>
 #include <cstdint>
 #include <string>
+#include <string_view>
 namespace ramen {
 // 19 distinct bosses. The Golden Chicken's three phases count as one
 // boss; the Susano Chicken's five stages count as one boss.
@@ -87,12 +88,16 @@ inline std::string bossShortName(BossId id) {
 // the gate-guard table). The pointer stays valid forever: registry
 // display names are string literals. Agrees with bossShortName for every
 // boss; the boss registry tests pin the two together.
+// Perf depth 3: view form for per-frame derivations; registry names
+// are string literals, so the view stays valid forever.
+inline std::string_view bossShortNameView(BossId id);
 inline const char* bossShortNameCStr(BossId id) {
  const auto* d=bossDef(id);
  if(d==nullptr || d->displayName==nullptr) return "";
  const char* n=d->displayName;
  return (n[0]=='T' && n[1]=='h' && n[2]=='e' && n[3]==' ')?n+4:n;
 }
+inline std::string_view bossShortNameView(BossId id) { return bossShortNameCStr(id); }
 inline const BossDef* bossDefByIdStr(const std::string& idStr) {
  for(const auto& def:kBossDefs) if(idStr==def.idStr) return &def;
  return nullptr;

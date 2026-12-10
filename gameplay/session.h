@@ -960,12 +960,14 @@ struct Session {
    }
    if(altGuard==BossId::Count) return ""; // unreachable: while the chosen route is guarded, no unguarded route exists, so any second route is guarded too
    std::string via;
-   for(std::size_t i=0;i<alt.path.size();i++) { if(i>0) via+=" -> "; via+=areaShortName(alt.path[i]); }
+   for(std::size_t i=0;i<alt.path.size();i++) { if(i>0) via+=" -> "; via+=areaShortNameView(alt.path[i]); }
    const int side2=mapHopSide(alt.path[hop],alt.path[hop+1]);
-   const std::string guardSentence=bossProgress.bosses[static_cast<std::size_t>(altGuard)].discovered
-    ?"The "+bossShortName(altGuard)+" guards the "+std::string(gateSideWord(side2))+" gate in "+areaShortName(alt.path[hop])
-    :"A boss guards the "+std::string(gateSideWord(side2))+" gate in "+areaShortName(alt.path[hop]);
-   return ". Or take the long way: "+via+". "+guardSentence;
+   std::string out=". Or take the long way: "; out+=via; out+=". ";
+   if(bossProgress.bosses[static_cast<std::size_t>(altGuard)].discovered) {
+    out+="The "; out+=bossShortNameView(altGuard); out+=" guards the ";
+   } else out+="A boss guards the ";
+   out+=gateSideWord(side2); out+=" gate in "; out+=areaShortNameView(alt.path[hop]);
+   return out;
   }
   const auto anyAlt=objectiveRoute(world.area,target,bossProgress,(1u<<static_cast<unsigned>(AreaId::Count))-1u,route.path[1]);
   if(anyAlt.path.size()<2) return ". There is no other way in";
@@ -979,14 +981,14 @@ struct Session {
   if(route.path.size()<2) return "";
   const auto next=route.path[1];
   const auto& def=kAreas[static_cast<std::size_t>(world.area)];
-  int side=0; std::string via;
+  int side=0; const char* via="";
   if(next==def.east) side=1;
   else if(next==def.west) side=-1;
   else if(next==def.south) { side=-2; via=def.southStreet?def.southStreet:""; }
   else if(next==def.north) { side=2; via=def.northStreet?def.northStreet:""; }
   else return "";
-  const std::string sideWord=gateSideWord(side);
-  const std::string take="take the "+sideWord+" gate"+(via.empty()?"":" via "+via);
+  const char* sideWord=gateSideWord(side);
+  std::string take="take the "; take+=sideWord; take+=" gate"; if(via[0]!=0) { take+=" via "; take+=via; }
   // Arrival warning (finishability batch, Boss 2026-12-09): the old
   // pocket warning keyed on an area whose every exit was guarded,
   // which never occurs on the twelve-area map, so it never fired.
@@ -1001,14 +1003,16 @@ struct Session {
   // direct-route instruction it is about, before any long-way clause.
   const std::string arrivalWarn=(withArrivalWarning && route.path.size()==2 && route.firstArrivalGuard!=BossId::Count)?". A boss waits just inside. Press Square to return to the Market if you need to leave":"";
   const auto guard=livingGateGuard(world.area,side,bossProgress);
-  if(guard==BossId::Count) return "Take the "+sideWord+" gate"+(via.empty()?"":" via "+via)+arrivalWarn;
-  const std::string here=areaShortName(world.area);
+  if(guard==BossId::Count) { std::string out="Take the "; out+=sideWord; out+=" gate"; if(via[0]!=0) { out+=" via "; out+=via; } out+=arrivalWarn; return out; }
+  const std::string_view here=areaShortNameView(world.area);
   std::string line;
-  if(bossProgress.bosses[static_cast<std::size_t>(guard)].discovered)
-   line="Defeat the "+bossShortName(guard)+", guarding the "+sideWord+" gate here in "+here+", then "+take;
-  else
-   line="A boss guards the "+sideWord+" gate here in "+here+". Defeat it first, then "+take;
-  return line+arrivalWarn+alternativeRouteClause(target,route);
+  if(bossProgress.bosses[static_cast<std::size_t>(guard)].discovered) {
+   line="Defeat the "; line+=bossShortNameView(guard); line+=", guarding the ";
+  } else line="A boss guards the ";
+  line+=sideWord; line+=" gate here in "; line+=here;
+  line+=bossProgress.bosses[static_cast<std::size_t>(guard)].discovered?", then ":". Defeat it first, then ";
+  line+=take; line+=arrivalWarn; line+=alternativeRouteClause(target,route);
+  return line;
  }
  // Scooter objective pointer (Boss 2026-12-08): while any present
  // player rides, the guide names the cardinal direction of the first
@@ -1138,8 +1142,9 @@ struct Session {
    if(dir[0]>='A' && dir[0]<='Z') dir[0]=static_cast<char>(dir[0]-'A'+'a');
    return "Exit to Portland Street, then "+dir+".";
   }
-  const auto dir=firstGateDirection(target);
-  return dir.empty()?"":(dir+".");
+  auto dir=firstGateDirection(target);
+  if(!dir.empty()) dir+="."; // perf depth 3: append in place, no second string
+  return dir;
  }
  // Batch C (R2): the single active objective. The pick is a layer on
  // top of the pure campaign derivation (D3 option b): with no pick,
@@ -1341,9 +1346,11 @@ struct Session {
    const QuestTargetContext sealCtx{&world,&bossProgress,AreaId::Count,true};
    const ResolvedTarget seal=resolveQuestTarget(QuestTarget{TargetKind::BossGate,0,static_cast<int>(o.seal),0,nullptr},sealCtx);
    const bool sealKnown=targetBossDiscovered(sealCtx,o.seal);
-   const std::string name=seal.name;
-   const std::string district=seal.district;
-   const std::string areaPhrase=seal.areaPhrase;
+   // Perf depth 3: read the resolver fields in place; copying them
+   // allocated three strings per guide derivation.
+   const std::string& name=seal.name;
+   const std::string& district=seal.district;
+   const std::string& areaPhrase=seal.areaPhrase;
    // Built in place: the halfway clause pushes the text past the small
    // string buffer, so chained + would allocate once per piece
    // (perf_depth2 guide allocation ceiling).
