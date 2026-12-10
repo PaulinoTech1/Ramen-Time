@@ -104,7 +104,7 @@ public final class ControllerActivity extends Activity {
   newGameButton=button("New game",this::onNewGamePressed);
   root.post(()->{ Button primary=hasSavedCampaign()?continueButton:newGameButton; if(primary!=null) primary.requestFocus(); });
   CheckBox crewToggle=new CheckBox(this);
-  crewToggle.setText("Crew companions (Theo & Wren join solo)");
+  crewToggle.setText("Crew companions (Theo & Wren fill the party to 3)");
   crewToggle.setTextColor(0xfffff5df);
   crewToggle.setChecked(crewEnabled);
   crewToggle.setFocusable(true);
@@ -112,12 +112,12 @@ public final class ControllerActivity extends Activity {
   crewToggle.setOnCheckedChangeListener((b,on)->{ crewEnabled=on; refresh(); });
   root.addView(crewToggle);
   CheckBox swToggle=new CheckBox(this);
-  swToggle.setText("Second wind (solo self-revive once per fight)");
+  swToggle.setText("Second wind (solo self-revive once per fight; needs crew off)");
   swToggle.setTextColor(0xfffff5df);
   swToggle.setChecked(secondWindEnabled);
   swToggle.setFocusable(true);
   swToggle.setFocusableInTouchMode(true);
-  swToggle.setOnCheckedChangeListener((b,on)->{ secondWindEnabled=on; });
+  swToggle.setOnCheckedChangeListener((b,on)->{ secondWindEnabled=on; refresh(); });
   root.addView(swToggle);
   LinearLayout mainMenu=root;
   partyButton=button("Co-op Party & Profiles",()->partyDrawer.setVisibility(partyDrawer.getVisibility()==View.VISIBLE?View.GONE:View.VISIBLE));
@@ -154,7 +154,7 @@ public final class ControllerActivity extends Activity {
    CheckBox enabled=new CheckBox(this); enabled.setText("P"+(i+1)+" rumble enabled"); enabled.setChecked(controllers.feedback.enabled[p]); root.addView(enabled); enabled.setOnCheckedChangeListener((b,on)->{ controllers.feedback.enabled[p]=on; controllers.feedback.stop(p); });
    slider(Math.round(controllers.feedback.intensity[p]*100),n->{ controllers.feedback.intensity[p]=n/100f; controllers.feedback.stop(p); });
    Button reclaimButton=button("P"+(i+1)+" RECLAIM: then press Confirm on matching controller",()->{ controllers.armReclaim(p); schedule(); }); reclaimButton.setTag("reclaim:"+p); // N-4: the tag marks the reclaim button for the dispatch pre-check below.
-   button("P"+(i+1)+" RELEASE SLOT",()->new AlertDialog.Builder(this).setMessage("Release reserved player identity?").setPositiveButton("Release",(d,w)->{ controllers.feedback.stop(p); controllers.assignments.release(p); controllers.latest[p]="Waiting..."; schedule(); }).setNegativeButton("Cancel",null).show());
+   button("P"+(i+1)+" RELEASE SLOT",()->showReleaseSlotDialog(p));
   }
   button("REMAP BUTTON ACTION",()->{
    if(controllers.binding!=null) { controllers.notice="Remap cancelled; "+controllers.binding+" unchanged"; controllers.binding=null; schedule(); return; }
@@ -402,7 +402,7 @@ public final class ControllerActivity extends Activity {
    }
   }
   if(partyRosterText!=null) partyRosterText.setText("12-Player Roster:\n"+fullSlots.toString());
-  String title=joined==0?(crewEnabled?"Solo + Crew Ready (June, Theo & Wren)":"Solo Play Ready"):(joined==1?(crewEnabled?"P1 Ready + Crew (Theo & Wren)":"Player 1 Ready"):"Co-op Party Ready ("+joined+" players)");
+  String title=LobbyRows.partyHeading(joined,crewEnabled,secondWindEnabled);
   String confirmName=PadLabels.label(controllers.padFamily(),controllers.keyCodeFor(-1,"Confirm")); heading.setText(title+"  ·  Press "+confirmName+" on any controller to join (up to 12)\nD-pad: navigate  ·  "+confirmName+": select  ·  "+PadLabels.label(controllers.padFamily(),controllers.keyCodeFor(-1,"Pause"))+": start"+activeSlots.toString());
   UsbManager usb=getSystemService(UsbManager.class);
   StringBuilder list=new StringBuilder(LobbyRows.inventoryHeader(controllers.connected.size(),controllers.registry.size(),ControllerRegistry.CAPACITY,Assignments.LIMIT)+"\n");
@@ -477,7 +477,7 @@ public final class ControllerActivity extends Activity {
    String label="P"+(slot+1)+": "+(entry==null?"Empty":entry.name+" (Lv "+entry.level+")")+(entry!=null && entry.id==host?"  ·  HOST":"");
    textIn(charSelect,label);
    buttonIn(charSelect,"P"+(slot+1)+" Change",()->showProfileChooser(slot));
-   if(entry!=null && entry.id!=host) buttonIn(charSelect,"P"+(slot+1)+" Make host",()->{ select.setHost(entry.id,CharacterSelect.HOST); refreshCharacterSelect(); });
+   if(entry!=null && entry.id!=host) buttonIn(charSelect,"P"+(slot+1)+" Make host",()->{ if(select.setHost(entry.id,CharacterSelect.HOST)) charStatus.setText(LobbyRows.hostAssigned(entry.name)); refreshCharacterSelect(); });
   }
   textIn(charSelect,"Roster ("+select.roster().size()+" profiles)");
   for(CharacterSelect.Entry entry:select.roster()) {
@@ -495,8 +495,8 @@ public final class ControllerActivity extends Activity {
   names[0]="Empty";
   for(int i=0;i<available.size();i++) names[i+1]=available.get(i).name+" (Lv "+available.get(i).level+")";
   new AlertDialog.Builder(this).setTitle("P"+(slot+1)+" character").setItems(names,(d,w)->{
-   if(w==0) select.clear(slot,CharacterSelect.HOST);
-   else select.select(slot,CharacterSelect.HOST,available.get(w-1).id);
+   if(w==0) { select.clear(slot,CharacterSelect.HOST); charStatus.setText(LobbyRows.profileAssigned(slot,null)); }
+   else { select.select(slot,CharacterSelect.HOST,available.get(w-1).id); charStatus.setText(LobbyRows.profileAssigned(slot,available.get(w-1).name)); }
    refreshCharacterSelect();
   }).show();
  }
@@ -552,15 +552,31 @@ public final class ControllerActivity extends Activity {
   };
   for(int which:new int[]{AlertDialog.BUTTON_NEGATIVE,AlertDialog.BUTTON_POSITIVE,AlertDialog.BUTTON_NEUTRAL}) { Button b=dialog.getButton(which); if(b!=null) b.setOnGenericMotionListener(listener); }
  }
+ // Destructive dialogs share the new-game treatment: Cancel holds
+ // initial focus and the D-pad hat steps between buttons, so a stray
+ // Confirm or a hat-only pad can never land on the destructive choice
+ // by default (title/lobby refinement 2026-12-09).
+ private void showReleaseSlotDialog(int p) {
+  AlertDialog dialog=new AlertDialog.Builder(this).setMessage("Release P"+(p+1)+"'s reserved player identity? That controller must join again as a new player.")
+   .setPositiveButton("Release",(d,w)->{ controllers.feedback.stop(p); controllers.assignments.release(p); controllers.latest[p]="Waiting..."; schedule(); }).setNegativeButton("Cancel",null).create();
+  dialog.show();
+  hatNavigate(dialog);
+  Button cancel=dialog.getButton(AlertDialog.BUTTON_NEGATIVE);
+  if(cancel!=null) cancel.requestFocus();
+ }
  private void showDeleteDialog(CharacterSelect.Entry entry) {
   if(!nativeReady) { charStatus.setText("Character profiles need the native library."); return; }
   int at=select.slotOf(entry.id);
   String message="Delete "+entry.name+"? Level, loadout, and mastery are lost. This cannot be undone."+(at>=0?" P"+(at+1)+" is playing this character.":"");
-  new AlertDialog.Builder(this).setMessage(message)
+  AlertDialog dialog=new AlertDialog.Builder(this).setMessage(message)
    .setPositiveButton("Delete",(d,w)->{
     if(!profileDelete(entry.id,true)) { charStatus.setText("That profile could not be deleted."); return; }
     if(saveRoster()) { loadRoster(); refreshCharacterSelect(); charStatus.setText("Deleted "+entry.name+"."); }
-   }).setNegativeButton("Cancel",null).show();
+   }).setNegativeButton("Cancel",null).create();
+  dialog.show();
+  hatNavigate(dialog);
+  Button cancel=dialog.getButton(AlertDialog.BUTTON_NEGATIVE);
+  if(cancel!=null) cancel.requestFocus();
  }
  private MigrationDriver.Store profileStore() {
   return new MigrationDriver.Store() {
@@ -641,7 +657,7 @@ public final class ControllerActivity extends Activity {
   // through to join handling. A focused SeekBar keeps left/right.
   if(nativeReady && controllers!=null && controllers.reclaim<0 && controllers.binding==null && e.getAction()==KeyEvent.ACTION_DOWN && e.getRepeatCount()==0 && (e.getKeyCode()==KeyEvent.KEYCODE_DPAD_LEFT || e.getKeyCode()==KeyEvent.KEYCODE_DPAD_RIGHT) && !(getCurrentFocus() instanceof SeekBar)) {
    int slot=controllers.assignments.slot(e.getDeviceId());
-   if(slot>=0 && select.cycle(slot,slot,e.getKeyCode()==KeyEvent.KEYCODE_DPAD_LEFT?-1:1)) { boolean wasInList=focusIn(charSelect); refreshCharacterSelect(); if(wasInList) focusCharacterButton(slot); controllers.key(e); return true; }
+   if(slot>=0 && select.cycle(slot,slot,e.getKeyCode()==KeyEvent.KEYCODE_DPAD_LEFT?-1:1)) { boolean wasInList=focusIn(charSelect); CharacterSelect.Entry cycled=select.find(select.profileAt(slot)); charStatus.setText(LobbyRows.profileAssigned(slot,cycled==null?null:cycled.name)); refreshCharacterSelect(); if(wasInList) focusCharacterButton(slot); controllers.key(e); return true; }
   }
   // Lobby focus navigation (F2): D-pad up/down moves focus explicitly
   // through the shared MenuNavigation, so a hat press and its synthesized
