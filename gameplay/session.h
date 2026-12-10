@@ -1593,6 +1593,30 @@ struct Session {
  // coordinates. False when there is no walkable hop (Collect retreat)
  // or no objective spot.
  enum class WaypointIntent : std::uint8_t { MainObjective=0, SideQuest=1, NearestShop=2 };
+ // Midgame depth 3: the open heal shop one visited, unguarded gate
+ // away, or nullptr. Destination districts whose shop is shut until
+ // their boss falls (seals 5, 7, 10) still have a heal stop next
+ // door; the heal line and the arrow share this derivation so they
+ // never disagree about where recovery is. Unvisited districts are
+ // never named or steered to (C2/B11).
+ const DistrictRamenShop* adjacentHealShop(int& sideOut) const {
+  const auto& def=kAreas[static_cast<std::size_t>(world.area)];
+  const AreaId dests[4]={def.west,def.east,def.south,def.north};
+  const int sides[4]={-1,1,-2,2};
+  for(int k=0;k<4;k++) {
+   const AreaId dest=dests[k];
+   if(dest==AreaId::Count) continue;
+   if((world.visited&(1u<<static_cast<unsigned>(dest)))==0) continue;
+   if(livingGateGuard(world.area,sides[k],bossProgress)!=BossId::Count) continue;
+   for(const auto& shop:kDistrictRamenShops) {
+    if(shop.area!=dest) continue;
+    if(shop.requiredBoss!=BossId::Count && !bossProgress.bosses[static_cast<std::size_t>(shop.requiredBoss)].defeated) continue;
+    sideOut=sides[k];
+    return &shop;
+   }
+  }
+  return nullptr;
+ }
  // AAA Slice 4.2: intent-aware wayfinding target. When any present player is
  // below 50% HP and the current district has an open ramen shop, gently steer
  // toward that shop (Warm Coral); otherwise route main objectives (Gold) or
@@ -1613,6 +1637,17 @@ struct Session {
      if(sh.area==world.area && open) {
       x=sh.x; z=sh.z; intent=WaypointIntent::NearestShop; return true;
      }
+    }
+    // No open shop here: steer to the gate toward the adjacent
+    // heal shop the guide names, not onward to the boss.
+    int healSide=0;
+    if(adjacentHealShop(healSide)!=nullptr) {
+     const auto& def=kAreas[static_cast<std::size_t>(world.area)];
+     if(healSide==-1) { x=def.westGateX; z=0.f; }
+     else if(healSide==1) { x=def.eastGateX; z=0.f; }
+     else if(healSide==-2) { x=0.f; z=def.southGateZ; }
+     else { x=0.f; z=def.northGateZ; }
+     intent=WaypointIntent::NearestShop; return true;
     }
    }
   }
@@ -1704,11 +1739,19 @@ struct Session {
  // the nearest honest heal: an open district shop in this area, or
  // the Market counter. A shut shop is never named.
  std::string healGuidanceLine(unsigned presence) const {
+  // Below half of the player's own build maxHealth, the same
+  // threshold the wayfinding arrow steers by (midgame depth 3:
+  // the old absolute 35 HP left the arrow pointing at a shop the
+  // guide never mentioned at 45/100 or 60/140). The named player
+  // is the lowest fraction, not the lowest absolute HP.
   int lowest=-1;
   for(unsigned i=0;i<12;i++) {
    if((presence&(1u<<i))==0) continue;
    const int hp=arena.players[i].health;
-   if(hp>0 && hp<35 && (lowest<0 || hp<arena.players[static_cast<unsigned>(lowest)].health)) lowest=static_cast<int>(i);
+   if(hp<=0 || hp*2>=arena.build[i].maxHealth) continue;
+   if(lowest<0 || hp*arena.build[static_cast<unsigned>(lowest)].maxHealth
+        <arena.players[static_cast<unsigned>(lowest)].health*arena.build[i].maxHealth)
+    lowest=static_cast<int>(i);
   }
   if(lowest<0) return "";
   std::string line=playerLabel(static_cast<unsigned>(lowest))+" is low on health ("+std::to_string(arena.players[static_cast<unsigned>(lowest)].health)+"). ";
@@ -1719,6 +1762,12 @@ struct Session {
   }
   if(world.area==AreaId::Market) return line+"Eat at the ramen counter here in the Market to recover.";
   if(world.inTechnocopia()) return line+"Exit to Portland Street and return to the Market counter to eat and recover.";
+  // The local shop is shut until its boss falls; an open heal shop
+  // one visited gate away keeps the journey, where Collect would
+  // abandon the leg. The arrow steers to the same gate.
+  int healSide=0;
+  if(const auto* shop=adjacentHealShop(healSide))
+   return line+"Eat at "+shop->shopName+" in "+areaShortName(shop->area)+", one gate "+gateSideWord(healSide)+", to recover "+std::to_string(shop->healAmount)+" HP.";
   return line+"Press Square (Collect) to return to the Market counter and eat to recover.";
  }
  std::string gatePromptLines(unsigned presence) const {
@@ -2726,7 +2775,7 @@ struct Session {
    const int unspent=attributePoints(levels[i]);
    if(unspent<=0) continue;
    if(!head.empty()) head+="\n";
-   head+=playerLabel(i)+": "+std::to_string(unspent)+" unspent attribute point"+(unspent==1?"":"s")+". Spend them in the Bowl Builder at the ramen counter.";
+   head+=playerLabel(i)+": "+std::to_string(unspent)+" unspent attribute point"+(unspent==1?"":"s")+". Spend "+(unspent==1?"it":"them")+" in the Bowl Builder at the ramen counter.";
   }
   const auto scooterLine=scooterObjectiveLine(presence);
   if(!scooterLine.empty()) { if(!head.empty()) head+="\n"; head+=scooterLine; }
