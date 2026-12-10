@@ -5279,7 +5279,7 @@ struct Session {
   const bool changed=hospital.observeCounterVisit();
   if(hospital.observations>0) quests.discover(0);
   if(hospital.stage==HospitalStage::Routine) quests.activate(0);
-  if(changed) { quests.unlockAchievement(0); if(quests.complete(0,3)) { ambientText="Quest complete: Solo Bowl. Reward: Solo Bowl achievement."; ambientTextTicks=300; } }
+  if(changed) { quests.unlockAchievement(0); if(quests.complete(0,3)) { ambientText="Quest complete: Solo Bowl. Reward: Solo Bowl achievement."; ambientTextTicks=bannerDwellTicks(ambientText,300,longerPrompts); } }
   // Data-driven story quests (Phases C-G): the counter-visit clock is the
   // Narrative's visit count. Sync discovers/activates the quests whose
   // first beat has been reached, and record the Topology of Rain's
@@ -5427,7 +5427,10 @@ struct Session {
   if(!banner.empty()) {
    if(ambientTextTicks>0 && ambientText.starts_with("Quest complete: ")) ambientText+=" "+banner;
    else ambientText=banner;
-   ambientTextTicks=300;
+   // Quest depth 5: dwell follows the reading budget (and Longer
+   // prompts) like every other banner; a fixed 300 ticks gave a
+   // two-completion banner under half its reading time.
+   ambientTextTicks=bannerDwellTicks(ambientText,300,longerPrompts);
   }
  }
  void storyChoiceFight(unsigned presence) {
@@ -5482,7 +5485,7 @@ struct Session {
    if(legendaryNew) addPart(kBowls[static_cast<std::size_t>(legendaryIdx)].name);
    if(!parts.empty()) banner+=" Reward: "+parts+".";
    if(progressionV2Enabled) banner+=" +"+std::to_string(effectiveXpGrant(kStoryQuestCompletionXp,false))+" XP each.";
-   ambientText=banner; ambientTextTicks=300;
+   ambientText=banner; ambientTextTicks=bannerDwellTicks(ambientText,300,longerPrompts);
   }
   if(quest==21 && option==2) startHungryFight(presence);
  }
