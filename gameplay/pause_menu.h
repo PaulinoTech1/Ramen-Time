@@ -492,7 +492,9 @@ inline std::string questJournalEntryText(const QuestRecord& rec,const QuestStage
  // entry is not an identical "Choose what happens next" for every
  // quest. Beat entries already show their beat text. A gated target
  // shows no objective, matching marker honesty.
- if(view.lifecycle==2 && rec.kind==QuestKind::Story && view.branchPending) {
+ // Below the first beat the entry shows its label alone (F1); the
+ // objective Next line must not leak the beat the label withholds.
+ if(view.lifecycle==2 && rec.kind==QuestKind::Story && view.branchPending && !questJournalBeatGated(rec,view,ctx)) {
   const ResolvedTarget resolved=resolveQuestTarget(target,targetCtx);
   if(resolved.resolved && !resolved.gated) {
    std::string objective=questObjectiveText(rec,view,resolved);

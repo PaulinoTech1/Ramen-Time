@@ -193,8 +193,11 @@ int main() {
   GoldenChicken b; b.pressureAttacks=true; b.phase=1; b.x=0; b.z=0; b.directionX=0; b.directionZ=1; b.attack=BossAttack::WingSweep; b.state=BossState::Telegraph;
   auto z=b.visibleZones(); require(z.count==1 && z.shapes[0].kind==ZoneKind::Wedge && z.shapes[0].param>0 && z.shapes[0].param<1,"the wing telegraph is a wedge (shape, not hue)");
   b.state=BossState::Execute; b.elapsed=1; int inside=0,mismatch=0;
+  // Hold the zones by value: binding a reference into the visibleZones()
+  // temporary dangles (UB) and read garbage shape fields in this loop.
+  const auto execZones=b.visibleZones();
   for(int ix=-30;ix<=30;ix++) for(int iz=-30;iz<=30;iz++) { const float px=ix*.1f,pz=iz*.1f; const bool hit=b.wingStrikes(px,pz);
-   const auto& s=b.visibleZones().shapes[0]; const float dx=px-s.x,dz=pz-s.z,d2=dx*dx+dz*dz; const bool drawn=d2>.25f && d2<=s.radius*s.radius && dx*s.x2+dz*s.z2>=s.param*std::sqrt(d2);
+   const auto& s=execZones.shapes[0]; const float dx=px-s.x,dz=pz-s.z,d2=dx*dx+dz*dz; const bool drawn=d2>.25f && d2<=s.radius*s.radius && dx*s.x2+dz*s.z2>=s.param*std::sqrt(d2);
    if(hit) ++inside; if(hit && !drawn) ++mismatch; }
   require(inside>100 && mismatch==0,"every point the wing strikes lies inside the drawn wedge");
   b.elapsed=15; z=b.visibleZones(); require(z.count==1 && z.shapes[0].kind==ZoneKind::Circle && z.shapes[0].radius==b.wingShockRadius(),"the shock ring is drawn at its live radius");

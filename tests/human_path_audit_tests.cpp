@@ -120,6 +120,11 @@ struct Follower {
    if (x.progress.result == RunResult::Victory) { const auto h = x.victoryHandoffText(); if (!h.empty()) t += "\n" + h; }
    return t;
   }
+  // The cooking modal owns the HUD while open (GameActivity inCooking
+  // precedes the world branch); a story choice that requested cooking
+  // (late-night, restaurant, competition, festival) leaves the Market
+  // story text pending underneath it, so cooking must read first.
+  if (x.cooking.open) return "RAMEN TIME | COOKING\n" + cookingText(x.cooking, presence & 4095u);
   const std::string storyModal = x.marketStoryModalText();
   if (x.chats.active()) return chatText(x.chats);
   if (x.winter.modalActive()) return winterText(x.winter, x.world, presence & 4095u);
@@ -156,7 +161,7 @@ struct Follower {
   const Session& x = *s;
   return x.epilogue.active || x.fortuneBlocking() || x.domainShowScene.active || x.genoScene.active ||
          x.chats.active() || x.winter.modalActive() || !x.marketStoryModalText().empty() ||
-         x.cinematicActive();
+         x.cooking.open || x.cinematicActive();
  }
 
  // Close whatever modal owns the frame, the way a reader would: read it,
@@ -181,13 +186,39 @@ struct Follower {
    }
    return;
   }
+  if (x.cooking.open) {
+   // Cook the bowl the screen asks for: Confirm advances each stage;
+   // the Heat stage is a hold, feathered by the gauge the screen shows
+   // (hold at or below 90, release above it, inside the 80-95 band).
+   for (int c = 0; c < 40 && x.cooking.open; ++c) {
+    if (has(screen(), "STAGE 3 OF 5: HEAT")) {
+     for (int t = 0; t < 900 && x.cooking.open && has(screen(), "STAGE 3 OF 5: HEAT"); ++t) {
+      const std::string scr = screen();
+      const auto bar = scr.find("] ");
+      const int temp = bar == std::string::npos ? 80 : std::stoi(scr.substr(bar + 2));
+      Inputs in = makeIdle(presence);
+      if (temp <= 90) in[0].interact = true;
+      step(in);
+     }
+    } else confirm();
+   }
+   if (x.cooking.open) issue("the cooking modal did not close: " + screen().substr(0, 160));
+   return;
+  }
   // Fortune, chats, winter and the Market story modal all take Confirm
   // (a story choice takes its highlighted option; the late-night chain
   // defers itself outside 2:13 AM on the second Confirm).
   if (!has(text, "Confirm") && !has(text, "Cross") && !x.fortuneBlocking()) {
    notes.push_back("a modal names no Confirm/Cross button: " + text.substr(0, 120));
   }
-  for (int c = 0; c < 12 && modalOpen() && !x.cinematicActive(); ++c) { confirm(); idle(20); }
+  for (int c = 0; c < 12 && modalOpen() && !x.cinematicActive(); ++c) {
+   // A story choice can request cooking mid-loop (late-night Cook);
+   // hand the frame to the cooking branch above instead of confirming
+   // blindly into the Heat stage.
+   if (x.cooking.open) { handleModal(); return; }
+   confirm(); idle(20);
+  }
+  if (x.cooking.open) { handleModal(); return; }
   if (modalOpen() && !x.cinematicActive()) issue("a modal did not close after 12 Confirm presses: " + screen().substr(0, 160));
  }
 

@@ -187,9 +187,12 @@ inline void RailConductor::step(const std::array<CombatantView,12>& players) {
    if(attack==RailAttack::DepartureWindow) {
     // Three lanes: one on the target, two offset by 3, clamped to the arena.
     const float cx=players[static_cast<std::size_t>(tgt)].x;
-    laneX[0]=std::clamp(cx-3.f,kMinX,kMaxX);
-    laneX[1]=std::clamp(cx,kMinX,kMaxX);
-    laneX[2]=std::clamp(cx+3.f,kMinX,kMaxX);
+    // Lane centers clamp to the player arena bounds (+-7), not the boss
+    // movement clamp (+-6): a player pinned at the arena wall must still
+    // stand in a departure lane, or the discharge can never reach them.
+    laneX[0]=std::clamp(cx-3.f,-7.f,7.f);
+    laneX[1]=std::clamp(cx,-7.f,7.f);
+    laneX[2]=std::clamp(cx+3.f,-7.f,7.f);
    } else if(attack==RailAttack::PlatformTransfer) {
     // Corridors wait at the edges during the telegraph; the marked center
     // positions are where they shift to at execute entry.
