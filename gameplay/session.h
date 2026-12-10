@@ -1444,7 +1444,7 @@ struct Session {
    // as the in-area line, so the first seal never assumes a shop
    // entry the player has not been told about. Venue is place
    // prose; the undiscovered holder and bowl stay hidden.
-   if(seal.hasVenue) line+=" Walk to the "+seal.venue+", step inside its ramen shop, and press Confirm twice to order.";
+   if(seal.hasVenue) line+="\nWalk to the "+seal.venue+", step inside its ramen shop, and press Confirm (X) twice to order.";
    return line;
   }
   if(here && seal.hasVenue) return "First, return to the Market and visit the ramen counter. Then walk to the "+seal.venue+", step inside its ramen shop, and press Confirm (X) twice to order.";
@@ -1454,7 +1454,7 @@ struct Session {
   line+=seal.district;
   if(!seal.districtIsAreaName) { line+=", "; line+=seal.areaPhrase; }
   line+='.';
-  if(seal.hasVenue) line+=" Walk to the "+seal.venue+", step inside its ramen shop, and press Confirm twice to order.";
+  if(seal.hasVenue) line+="\nWalk to the "+seal.venue+", step inside its ramen shop, and press Confirm (X) twice to order.";
   return line;
  }
  // Batch E (R3), generalized by the teach batch (H-FH-2, M7(c)): the
@@ -2722,7 +2722,7 @@ struct Session {
    if(const auto* shop=openShopAt(world.area,world.walkers[i].x,world.walkers[i].z,bossProgress)) {
     if(!head.empty()) head+="\n";
     head+=playerLabel(i)+": "+districtShopPrompt(*shop);
-    if(rematchId!=BossId::Count) head+=" | "+rematchSuffix(rematchId);
+    if(rematchId!=BossId::Count) head+="\n"+playerLabel(i)+": "+rematchSuffix(rematchId); // own line: shop prompt plus sparring suffix outgrew the 200-char guide line cap
    } else if(rematchId!=BossId::Count) {
     if(!head.empty()) head+="\n";
     head+=playerLabel(i)+": "+rematchSuffix(rematchId);
