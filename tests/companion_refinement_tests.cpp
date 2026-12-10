@@ -83,6 +83,21 @@ int main() {
   CHECK(dist(a.players[1].x, a.players[1].z, 0.f, 0.f) < 1.75f,
         "rescuer stays inside revive range");
  }
+ // A dry position outside the arena is unreachable, even at revive range.
+ {
+  Arena a{};
+  CompanionState cs{};
+  a.boss.hazardActive[0] = true;
+  a.boss.hazardX[0] = 6.8f;
+  a.boss.hazardZ[0] = -0.5f;
+  float x = 0.f, z = 0.f;
+  CHECK(cs.channelStandPoint(a, true, 6.8f, 0.f, 3.8f, -3.f, x, z),
+        "wall-side revive requires a dry detour");
+  CHECK(std::abs(x) <= a.playerHalfWidth() && z >= -4.5f && z <= 5.f,
+        "wall-side revive stand point is reachable");
+  CHECK(dist(x, z, 6.8f, -0.5f) >= 1.55f && dist(x, z, 6.8f, 0.f) < 1.75f,
+        "wall-side revive stand point is dry and within interact range");
+ }
  // --- Damage cap: companions stop firing at the 35% cap. ---
  {
   Arena a{}; CompanionState cs{}; cs.crewEnabled = true; cs.syncSlots(1u, false); cs.resetForFight(900);
