@@ -147,6 +147,11 @@ inline bool domainUnlockOverride{true};
 inline bool unlockDomain(DomainState& d) {
  if(!domainUnlockOverride) return false; // locked only if the override is ever revoked
  if(d.domainUnlocked) return false; // already unlocked; no duplicate grant
+ // Boss depth 5: a corrupt spent-today record must not mint a
+ // second charge for the same day, and an invalid world day
+ // grants nothing. Refusal mutates nothing.
+ if(d.worldDay<1 || d.worldDay>100000 || d.domainLastSpentDay<0 || d.domainLastSpentDay>d.worldDay) return false;
+ if(d.domainLastSpentDay==d.worldDay && d.domainLastSpentDay>0) return false;
  d.domainUnlocked=true; d.domainChargeAvailable=true; // the first charge arrives with the unlock
  return true;
 }
@@ -177,5 +182,9 @@ inline bool restForNewDay(DomainState& d,bool atCounter,bool inBossEncounter,boo
 // The secret-gate condition: the Domain was activated against the Golden
 // Chicken in the final encounter (which consumed the charge). Call this
 // only when the final Golden Chicken was defeated BY the Domain.
-inline void recordDomainOnFinalGolden(DomainState& d) { d.domainActivatedOnFinalGolden=true; }
+inline void recordDomainOnFinalGolden(DomainState& d) {
+ // Boss depth 5: the secret-gate flag requires the unlock that
+ // spent the charge; recording it locked produced an invalid state.
+ if(d.domainUnlocked) d.domainActivatedOnFinalGolden=true;
+}
 } // namespace ramen
