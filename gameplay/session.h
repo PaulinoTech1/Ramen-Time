@@ -5830,7 +5830,7 @@ struct Session {
       } else {
        pendingBossChallenge=challenge; pendingBossChallengeTicks=300; pendingBossChallengeFresh=true; pendingBossChallengeBy=static_cast<int>(i);
        const bool known=bossProgress.bosses[static_cast<std::size_t>(challenge)].discovered;
-       ambientText=bossShopOrderArmLine(challenge,known);
+       ambientText=bossShopOrderArmLine(challenge,known,partyView(presence).total());
        ambientTextTicks=300;
        world.requireRelease(); return;
       }

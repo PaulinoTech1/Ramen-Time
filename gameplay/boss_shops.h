@@ -11,6 +11,7 @@
 // bench never reads it, so the checksum cannot move.
 #pragma once
 #include "boss_arenas.h"
+#include "party_address.h"
 #include <array>
 #include <cmath>
 #include <string>
@@ -354,10 +355,19 @@ inline std::string bossShopPromptLine(BossId id,bool discovered) {
  if(id==BossId::GoldenChicken) return std::string("Step inside ")+s.shopName+". Press Confirm twice to order "+s.signatureBowl+" again.";
  return std::string("Step inside ")+s.shopName+". Press Confirm twice to order the "+s.signatureBowl+".";
 }
-inline std::string bossShopOrderArmLine(BossId id,bool discovered) {
+inline std::string bossShopOrderArmLine(BossId id,bool discovered,unsigned partyCount) {
  const auto& s=bossShopSpec(id);
- if(!discovered) return "Inside, the counter is quiet and the menu lists one bowl. Press Confirm again to confirm the order, or walk away.";
- return std::string(s.chefName)+" at "+s.shopName+": \"One "+s.signatureBowl+"?\" "+s.menuLine+" Press Confirm again to confirm the order, or walk away.";
+ if(!discovered) {
+  if(partyCount<=1) return "Inside, the counter is quiet and the menu lists one bowl. Press Confirm again to confirm the order, or walk away.";
+  return std::string("Inside, the counter is quiet and the menu lists one bowl for the ")+countWord(partyCount)+" of you. Press Confirm again to confirm the order, or walk away.";
+ }
+ if(partyCount<=1) return std::string(s.chefName)+" at "+s.shopName+": \"One "+s.signatureBowl+"?\" "+s.menuLine+" Press Confirm again to confirm the order, or walk away.";
+ // The chef sees the whole party at the counter. The signature order
+ // stays one bowl; that one bowl is the deliberate act.
+ return std::string(s.chefName)+" at "+s.shopName+": \"One "+s.signatureBowl+", for the "+countWord(partyCount)+" of you?\" "+s.menuLine+" Press Confirm again to confirm the order, or walk away.";
+}
+inline std::string bossShopOrderArmLine(BossId id,bool discovered) {
+ return bossShopOrderArmLine(id,discovered,1);
 }
 inline std::string bossShopOrderAcceptedLine(BossId id) {
  const auto& s=bossShopSpec(id);
