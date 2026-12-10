@@ -2572,15 +2572,21 @@ struct Session {
    } else if(rematchId!=BossId::Count) {
     if(!head.empty()) head+="\n";
     head+=playerLabel(i)+": "+rematchSuffix(rematchId);
+   } else if(const int w2=wave2Residents.nearest(world.area,world.walkers[i].x,world.walkers[i].z); w2>=0) {
+    // Named NPC depth (2026-12-09): the resident prompt outranks the
+    // plaque and WooBox prompts, matching the routing loop, where
+    // the Wave 2 resident branch fires before plaques and WooBoxes.
+    // The lenses overlap (Valerie/griffins, Dante/WooBox, Jules/
+    // bridges, Tessa/WooBox), so the old order prompted "read the
+    // plaque" for a press that talked to the resident.
+    if(!head.empty()) head+="\n";
+    head+=playerLabel(i)+": Press Confirm to talk to "+std::string(kWave2Residents[static_cast<std::size_t>(w2)].name)+".";
    } else if(const int p3=wave3Lore.nearestPlaque(world.area,world.walkers[i].x,world.walkers[i].z); p3>=0) {
     if(!head.empty()) head+="\n";
     head+=playerLabel(i)+": Press Confirm to read "+std::string(kWave3Plaques[static_cast<std::size_t>(p3)].title)+".";
    } else if(const int wb=wooBoxes.nearestWooBox(world.area,world.walkers[i].x,world.walkers[i].z); wb>=0) {
     if(!head.empty()) head+="\n";
     head+=playerLabel(i)+": Press Confirm to inspect WooBox \""+std::string(kWooBoxes[static_cast<std::size_t>(wb)].title)+"\".";
-   } else if(const int w2=wave2Residents.nearest(world.area,world.walkers[i].x,world.walkers[i].z); w2>=0) {
-    if(!head.empty()) head+="\n";
-    head+=playerLabel(i)+": Press Confirm to talk to "+std::string(kWave2Residents[static_cast<std::size_t>(w2)].name)+".";
    } else if(completeGameMode && nearAjitamaBooth(world.area,world.walkers[i].x,world.walkers[i].z)) {
     if(!head.empty()) head+="\n";
     head+=playerLabel(i)+": Press Confirm for the 30s Ajitama Toss Challenge (earn Noodle Tickets & Golden Crown!).";
@@ -6563,9 +6569,13 @@ struct Session {
       else { const auto genoDir=firstGateDirection(AreaId::SouthbridgeStreet,false); genoLine="\"The errand first. "+(genoDir.empty()?std::string("Head to Southbridge Street"):genoDir+" toward Southbridge Street")+", and finish the Miss Ramen tour.\""; }
       ambientText=displayName+": "+genoLine; ambientTextTicks=240; world.requireRelease(); return;
      }
-     const char* baseLine=npcs.talk(near);
-     const char* tpuLine=npcTpu.consumeDialogueLine(npcBrainSlotForRoster(near),areaLiberatedForBrain(world.area),npcTpu.lastPollMs,static_cast<int>(partyView(presence).total()));
-     ambientText=withAjitamaLore(displayName+": "+(tpuLine!=nullptr?tpuLine:baseLine),AjitamaSpeakerKind::Roster,static_cast<int>(near)); ambientTextTicks=240;
+     // Named NPC depth: the familiarity-5 recognition talk is
+     // authored and one-shot, so the TPU line never replaces it
+     // (same guard as the walk-up liberation line).
+     const bool recognitionTalk=npcs.npcs[static_cast<std::size_t>(near)].rel.familiarity==4;
+     const std::string baseLine=npcs.talk(near);
+     const char* tpuLine=recognitionTalk?nullptr:npcTpu.consumeDialogueLine(npcBrainSlotForRoster(near),areaLiberatedForBrain(world.area),npcTpu.lastPollMs,static_cast<int>(partyView(presence).total()));
+     ambientText=withAjitamaLore(displayName+": "+(tpuLine!=nullptr?std::string(tpuLine):baseLine),AjitamaSpeakerKind::Roster,static_cast<int>(near)); ambientTextTicks=240;
      world.requireRelease(); return;
      }
     }
@@ -6601,9 +6611,10 @@ struct Session {
      for(int b=0;b<kBossCount;b++) defeatedMask[static_cast<std::size_t>(b)]=bossProgress.bosses[static_cast<std::size_t>(b)].defeated;
      const bool areaLib=walkupAreaLiberated(walkupArea(speaker),defeatedMask,progress.openingVictory,technocopia.ramenExeStage);
      const bool firstLib=areaLib && !walkups.liberatedShown[static_cast<std::size_t>(speaker)];
-     const char* baseLine=walkups.talk(speaker,areaLib);
-     const char* tpuLine=firstLib?nullptr:npcTpu.consumeDialogueLine(npcBrainSlotForWalkup(speaker),areaLib,npcTpu.lastPollMs,static_cast<int>(partyView(presence).total()));
-     ambientText=withAjitamaLore(std::string(walkupName(speaker))+": "+(tpuLine!=nullptr?tpuLine:baseLine),AjitamaSpeakerKind::Walkup,speaker); ambientTextTicks=240;
+     const bool recognitionTalk=!firstLib && walkups.recognitionDue(speaker);
+     const std::string baseLine=walkups.talk(speaker,areaLib);
+     const char* tpuLine=(firstLib||recognitionTalk)?nullptr:npcTpu.consumeDialogueLine(npcBrainSlotForWalkup(speaker),areaLib,npcTpu.lastPollMs,static_cast<int>(partyView(presence).total()));
+     ambientText=withAjitamaLore(std::string(walkupName(speaker))+": "+(tpuLine!=nullptr?std::string(tpuLine):baseLine),AjitamaSpeakerKind::Walkup,speaker); ambientTextTicks=240;
      world.requireRelease(); return;
     }
     if(world.area==AreaId::KelleySquare && stuggle.present && stuggle.nearestPlayerDistance(world.walkers,presence)<=2.f) {

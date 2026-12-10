@@ -22,7 +22,7 @@ inline constexpr int kWave2ResidentCount = 8;
 inline constexpr std::array<Wave2ResidentDef, kWave2ResidentCount> kWave2Residents{{
  // Shrewsbury Street (4 residents, clear of BrothBroker (5,3), Chef Nino (0,-2.5), Griffins (-4.2,4.2), WooBox (4.2,-4.8))
  {AreaId::ShrewsburyStreet, -5.0f, -3.2f, "Nonno Gianni",
-  {"NONNO GIANNI: Semolina, alkaline wheat — call it pasta or ramen, if the broth is weak, the East Side will tell you.",
+  {"NONNO GIANNI: Semolina, alkaline wheat: call it pasta or ramen, if the broth is weak, the East Side will tell you.",
    "NONNO GIANNI: Shrewsbury Street smells like garlic oil and red sauce by five o'clock. Best block in 01604.",
    "NONNO GIANNI: Back in the eighties they called Worcester the Paris of the Eighties. We just kept cooking."},
   "NONNO GIANNI: Restaurant Row is humming again! Pull up a chair, the red awnings are open late.",
@@ -31,12 +31,12 @@ inline constexpr std::array<Wave2ResidentDef, kWave2ResidentCount> kWave2Residen
   {"VALERIE: Go look at the two stone griffins by East Park. One tail points at Shrewsbury Street, one points into the park. Nobody fixed it since 1916.",
    "VALERIE: Wiping down patio tables under the red awnings before the dinner crowd walks up from Kelley Square.",
    "VALERIE: If someone tells you there's a better broth flight in Central Mass, ask if they've walked Restaurant Row."},
-  "VALERIE: No more trading-floor shouting down the street — just clinking spoons and happy regulars.",
+  "VALERIE: No more trading-floor shouting down the street, just clinking spoons and happy regulars.",
   {0.76f,0.22f,0.24f, 0.95f,0.92f,0.88f, 0.20f,0.14f,0.12f, 0.98f,0.f, NpcHeadwear::Hair,NpcFront::Apron,NpcBack::Towel}},
  {AreaId::ShrewsburyStreet, 2.8f, -3.5f, "Dante",
   {"DANTE: On break from the line. Eighteen-hour pork bones simmering out back and the whole street knows it.",
    "DANTE: Somebody left a folding lawn chair in a shoveled scooter spot outside. Nobody's brave enough to touch it.",
-   "DANTE: Watch the neon come up over Shrewsbury Street after dusk — beats any highway view."},
+   "DANTE: Watch the neon come up over Shrewsbury Street after dusk, beats any highway view."},
   "DANTE: Shifts feel lighter now that the Broker packed up. Come grab a hot bowl whenever you pass through.",
   {0.22f,0.24f,0.28f, 0.92f,0.92f,0.94f, 0.16f,0.12f,0.10f, 1.02f,0.f, NpcHeadwear::Cap,NpcFront::Apron,NpcBack::Towel}},
  {AreaId::ShrewsburyStreet, 2.2f, 3.6f, "Carmela",
@@ -48,12 +48,12 @@ inline constexpr std::array<Wave2ResidentDef, kWave2ResidentCount> kWave2Residen
  // Elm Park (4 residents, clear of BlizzardBroody (0,0)/snowfield, Chef Mei (0,-2.5), Bridges (-4.2,4.2), WooBox (4.2,4.8))
  {AreaId::ElmPark, -4.8f, -3.2f, "Maeve",
   {"MAEVE: Sketching the 1909 Olmsted Brothers pond paths for studio. The red footbridge arch frames Highland Street perfectly.",
-   "MAEVE: Elm Park was bought by Worcester in 1854 — one of the oldest public park purchases in the country.",
+   "MAEVE: Elm Park was bought by Worcester in 1854, one of the oldest public park purchases in the country.",
    "MAEVE: Every WPI student walks through here at least once trying to solve a problem set in the cold air."},
   "MAEVE: The frost cleared right off the footbridge! Best sketching light in 01609.",
   {0.28f,0.36f,0.62f, 0.82f,0.30f,0.28f, 0.58f,0.28f,0.16f, 0.97f,0.f, NpcHeadwear::Hood,NpcFront::Scarf,NpcBack::Notebook}},
  {AreaId::ElmPark, 4.6f, -3.0f, "Arthur",
-  {"ARTHUR: Please don't toss noodles to the pond ducks. Broth sodium is terrible for waterfowl — eat the whole bowl yourself.",
+  {"ARTHUR: Please don't toss noodles to the pond ducks. Broth sodium is terrible for waterfowl. Eat the whole bowl yourself.",
    "ARTHUR: Taught thirty years up on Highland Street. These benches haven't moved an inch, and neither have I.",
    "ARTHUR: You can see Newton Hill rising right behind the trees when the leaves drop."},
   "ARTHUR: Quiet pond, warm kiosk, and no whiteout squalls. That's the Elm Park I remember.",
@@ -61,7 +61,7 @@ inline constexpr std::array<Wave2ResidentDef, kWave2ResidentCount> kWave2Residen
  {AreaId::ElmPark, -2.6f, 3.6f, "Jules",
   {"JULES: Checking the pond ice every morning. When it's too soft here, everyone heads downtown to the Worcester Common Oval.",
    "JULES: Yuzu-shio from Chef Mei's kiosk after a cold loop around the park is unbeatable.",
-   "JULES: Worcester winters build character — and very strong opinions about broth temperature."},
+   "JULES: Worcester winters build character, and very strong opinions about broth temperature."},
   "JULES: Even without the Blizzard Broody, the breeze off the pond keeps you moving. Love this park.",
   {0.72f,0.30f,0.22f, 0.92f,0.88f,0.82f, 0.18f,0.16f,0.14f, 0.99f,0.f, NpcHeadwear::Cap,NpcFront::Scarf,NpcBack::None}},
  {AreaId::ElmPark, 2.6f, 3.4f, "Tessa",
@@ -72,9 +72,25 @@ inline constexpr std::array<Wave2ResidentDef, kWave2ResidentCount> kWave2Residen
   {0.36f,0.52f,0.32f, 0.86f,0.66f,0.28f, 0.32f,0.22f,0.14f, 0.96f,0.f, NpcHeadwear::Hair,NpcFront::Scarf,NpcBack::Satchel}},
 }};
 
+// Recognition lines (named NPC depth, 2026-12-09), resident-table
+// order, same transient contract as the walk-up speakers: once a
+// player has heard a resident's whole rotation and comes back, that
+// talk gains this coda, once per session, never saved.
+inline constexpr std::array<const char*,8> kWave2RecognitionLines{{
+ "NONNO GIANNI: You are family now. Sit, I will decide what you are eating.",
+ "VALERIE: Patio regular. Your table is the one the griffins watch.",
+ "DANTE: Break buddy. If the line asks, you never saw me sitting down.",
+ "CARMELA: Trail regular. Next loop, you are setting the pace up the hill.",
+ "MAEVE: Studio regular. You are in the margin of every sketch now.",
+ "ARTHUR: Bench regular. The ducks know you, and so do I. That is enough.",
+ "JULES: Pond regular. Ice report first, kiosk bowl second. Our ritual.",
+ "TESSA: The dogs pull toward you now. That is the highest local honor there is.",
+}};
+
 struct Wave2ResidentsState {
  std::array<int, kWave2ResidentCount> lineIndex{};
  std::array<bool, kWave2ResidentCount> liberatedTold{};
+ std::array<int, kWave2ResidentCount> talkCount{};
  int nearest(AreaId area, float x, float z) const {
   int best = -1;
   float bestD2 = 2.25f;
@@ -95,7 +111,12 @@ struct Wave2ResidentsState {
   }
   const int li = lineIndex[static_cast<std::size_t>(idx)] % 3;
   lineIndex[static_cast<std::size_t>(idx)] = (li + 1) % 3;
-  return r.lines[li];
+  std::string out = r.lines[li];
+  auto& heard = talkCount[static_cast<std::size_t>(idx)];
+  const bool recognition = heard == 3;
+  if (heard < 4) heard++;
+  if (recognition) { out += " "; out += kWave2RecognitionLines[static_cast<std::size_t>(idx)]; }
+  return out;
  }
 };
 } // namespace ramen
