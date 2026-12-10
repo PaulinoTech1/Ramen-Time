@@ -73,7 +73,10 @@ inline DistrictLook districtLook(AreaId area) {
   case AreaId::SouthbridgeStreet:
    look={0.30f,0.28f,0.26f, 0.46f,0.30f,0.22f, {}, 0};
    add({-5.f,1.45f,-2.f, 1.15f,0.07f,0.45f, 0.72f,0.22f,0.16f});
-   add({5.f,1.45f,-2.f, 1.15f,0.07f,0.45f, 0.18f,0.42f,0.30f});
+   // District visual depth 3: the east banner was green, a matched
+   // red-vs-green pair identical in shape. Blue carries the pair
+   // separation by blue channel and value, never hue alone.
+   add({5.f,1.45f,-2.f, 1.15f,0.07f,0.45f, 0.16f,0.40f,0.62f});
    add({0.f,1.05f,-2.f, 0.12f,1.05f,1.3f, 0.14f,0.15f,0.20f});
    break;
   case AreaId::NorwichStreet:
@@ -96,14 +99,13 @@ inline DistrictLook districtLook(AreaId area) {
    add({2.0f,0.08f,1.4f, 1.3f,0.06f,0.45f, 0.46f,0.36f,0.24f}); // testing dock in the shallows
    break;
   case AreaId::TechnocopiaLobby:
+   // District visual depth 3: no marks. The interior draw branch
+   // renders only the scene shell, so marks here were never drawn
+   // and duplicated scene furniture (reception table, benches).
    look={0.62f,0.60f,0.56f, 0.50f,0.48f,0.46f, {}, 0};
-   add({0.f,0.65f,-2.2f, 1.5f,0.65f,0.45f, 0.42f,0.40f,0.38f});
-   add({0.f,0.03f,1.2f, 2.4f,0.02f,1.6f, 0.35f,0.42f,0.48f});
    break;
   case AreaId::TechnocopiaResearch:
    look={0.46f,0.52f,0.56f, 0.36f,0.42f,0.48f, {}, 0};
-   add({-2.2f,0.7f,0.f, 1.2f,0.7f,0.45f, 0.30f,0.40f,0.46f});
-   add({2.2f,0.7f,1.2f, 1.2f,0.7f,0.45f, 0.30f,0.40f,0.46f});
    break;
   case AreaId::ShrewsburyStreet:
    // Worcester's Restaurant Row: warm brick facades, golden patio lantern strips, tasting counter.
