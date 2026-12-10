@@ -441,8 +441,8 @@ int main() {
    for(int i=0;i<12;i++) { levels[static_cast<std::size_t>(i)].level=lv; levels[static_cast<std::size_t>(i)].xp=99999; levels[static_cast<std::size_t>(i)].attributes.fill(10); levels[static_cast<std::size_t>(i)].bossWins=20; levels[static_cast<std::size_t>(i)].repeatWins=30; if(owned) { loadouts[static_cast<std::size_t>(i)].ownedBowls=(1u<<kBowls.size())-1; loadouts[static_cast<std::size_t>(i)].ownedIngredients=(1u<<kIngredients.size())-1; loadouts[static_cast<std::size_t>(i)].ownedTechniques=(1u<<kTechniques.size())-1; } for(auto& x:mastery[static_cast<std::size_t>(i)].xp) x=5000; }
    measureBounds(characterText(levels,loadouts,mastery,known!=0),ml,mc,mll);
   }
-  require(ml<=55,"the character sheet stays within 55 lines (measured 49)");
-  require(mc<=2900,"the character sheet stays within 2900 chars (measured 2687)");
+  require(ml<=68,"the character sheet stays within 68 lines (measured 63; journal/inventory clarity 2026-12-09 added the attribute legend and equipped-ingredient lines)");
+  require(mc<=5000,"the character sheet stays within 5000 chars (measured 4714; same addition)");
   require(mll<=120,"no character line exceeds 120 chars (measured 99)");
   ml=0; mc=0; mll=0;
   for(int mode=0;mode<4;mode++) {
