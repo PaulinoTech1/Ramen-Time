@@ -38,7 +38,9 @@ struct StreetPets {
  AreaId area{AreaId::Count};
  int count{};
  unsigned befriendedAreasMask{0u}; // AAA Wave 2 Slice 8: persistent-in-session pet recognition across districts
- std::array<unsigned,12> befriendedPetMask{}; // per-pet recognition: bit per slot in the district
+ // Recognition is per player and per pet: [player][area] bit per pet slot.
+ // P2's first petting is a first meeting even after P1 befriended the animal.
+ std::array<std::array<unsigned,12>,12> befriendedByPlayerMask{};
  std::array<StreetPet,kMaxStreetPets> pets{};
  bool areaBefriended(AreaId a) const {
   const int idx=static_cast<int>(a);
@@ -191,29 +193,41 @@ struct StreetPets {
   }
   return best;
  }
- std::string pet(int index,int player,bool raining=false,bool shellShock=false) {
-  if(index<0 || index>=count) return "";
+ std::string pet(int index,int player,bool raining=false,bool shellShock=false,bool complete=false) {
+  if(index<0 || index>=count || player<0 || player>=12) return "";
   auto& p=pets[static_cast<std::size_t>(index)];
   const int aIdx=static_cast<int>(area);
   const bool returning=(aIdx>=0 && aIdx<12) &&
-   (befriendedPetMask[static_cast<std::size_t>(aIdx)]&(1u<<static_cast<unsigned>(index)))!=0u;
+   (befriendedByPlayerMask[static_cast<std::size_t>(player)][static_cast<std::size_t>(aIdx)]&(1u<<static_cast<unsigned>(index)))!=0u;
   if(aIdx>=0 && aIdx<16) befriendedAreasMask|=(1u<<static_cast<unsigned>(aIdx));
-  if(aIdx>=0 && aIdx<12) befriendedPetMask[static_cast<std::size_t>(aIdx)]|=(1u<<static_cast<unsigned>(index));
+  if(aIdx>=0 && aIdx<12) befriendedByPlayerMask[static_cast<std::size_t>(player)][static_cast<std::size_t>(aIdx)]|=(1u<<static_cast<unsigned>(index));
   p.petAnimTicks=kPetAnimDurationTicks;
   p.pettingPlayer=player;
   p.petCooldown=kPetInteractCooldown;
   if(p.kind==PetKind::Dog) { p.followPlayer=player; p.followTicks=240; }
   p.vx=0.f; p.vz=0.f;
+  const char* comesOver=p.kind==PetKind::Dog?"trots":"pads";
+  if(complete) {
+   // Settled city: Susano has fallen, the sky-checking era is over.
+   if(returning)
+    return std::string(p.name)+" the "+p.breed+" remembers your last visit and "+comesOver+" right over"+
+     (raining?" through the rain":"")+". The settled city suits them.";
+   return p.kind==PetKind::Dog
+    ? std::string("You pet ")+p.name+" the "+p.breed+". Tail wagging in the settled city, no sky-checking."+(raining?" Wet fur, unbothered.":"")
+    : std::string("You pet ")+p.name+" the "+p.breed+". Purring in the settled city, no sky-checking."+(raining?" Shakes rain off a whisker first.":"");
+  }
   if(shellShock) {
    // Shell Shock era: the animals watch the sky too.
    if(returning)
-    return std::string(p.name)+" the "+p.breed+" remembers your last visit and trots right over, still checking the sky for chickens since Shell Shock.";
+    return std::string(p.name)+" the "+p.breed+" remembers your last visit and "+comesOver+" right over"+
+     (raining?" through the rain":"")+", still checking the sky for chickens since Shell Shock.";
    return p.kind==PetKind::Dog
     ? std::string("You pet ")+p.name+" the "+p.breed+". Tail wagging, one eye on the sky for chickens since Shell Shock."
     : std::string("You pet ")+p.name+" the "+p.breed+". One ear stays turned to the sky for chickens since Shell Shock, but the purr wins.";
   }
   if(returning) {
-   return std::string(p.name)+" the "+p.breed+" remembers your last visit and trots right over!";
+   return std::string(p.name)+" the "+p.breed+" remembers your last visit and "+comesOver+" right over"+
+    (raining?" through the rain":"")+"!";
   }
   if(p.kind==PetKind::Dog)
    return raining
