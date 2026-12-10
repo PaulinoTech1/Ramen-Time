@@ -171,6 +171,15 @@ inline ChimneyAttack chimneySelectAttack(ChimneyRooster& w,const std::array<Comb
 }
 inline void ChimneyRooster::step(const std::array<CombatantView,12>& players) {
  impact=false;
+ // Boss depth 6: corrupt state fails closed. A timer at INT_MIN
+ // overflowed on decrement and a huge timer pinned the boss in
+ // Approach effectively forever; a corrupt attack executed as
+ // the third attack; a NaN body never recovered (clamp passes NaN).
+ timer=std::clamp(timer,0,100000); elapsed=std::clamp(elapsed,0,100000); target=std::clamp(target,0,11);
+ if(static_cast<int>(attack)<0 || static_cast<int>(attack)>2) attack=ChimneyAttack::SootCurtain;
+ if(!std::isfinite(x)) x=0; if(!std::isfinite(z)) z=-2; if(!std::isfinite(height)) height=0;
+ if(!std::isfinite(directionX)) directionX=0; if(!std::isfinite(directionZ)) directionZ=1;
+ x=std::clamp(x,kMinX,kMaxX); z=std::clamp(z,kMinZ,kMaxZ); height=std::clamp(height,0.f,10.f);
  if(state==BossState::Defeated) return;
  std::array<int,12> alive{}; int count=0;
  for(int i=0;i<12;i++) if(players[static_cast<std::size_t>(i)].active) alive[static_cast<std::size_t>(count++)]=i;
