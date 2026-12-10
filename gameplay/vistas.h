@@ -202,7 +202,12 @@ inline bool validVistas() {
   if(v.id==nullptr || !*v.id || v.realName==nullptr || !*v.realName ||
      v.realLocation==nullptr || !*v.realLocation || v.label==nullptr || !*v.label ||
      v.provenance==nullptr || !*v.provenance) return false;
-  if(static_cast<int>(v.area)<0 || static_cast<int>(v.area)>=10) return false;
+  // District visual depth 4: the area bound predated Wave 2 (ten
+  // areas then, twelve now), so a vista authored in Shrewsbury
+  // Street or Elm Park would have read invalid. Backdrop and
+  // examine spots must be finite.
+  if(static_cast<int>(v.area)<0 || static_cast<int>(v.area)>=static_cast<int>(AreaId::Count)) return false;
+  if(!std::isfinite(v.backdropX+v.backdropZ+v.examineX+v.examineZ)) return false;
   if(!(v.scale>0.f && v.scale<=1.f)) return false;
   if(!v.backgroundOnly || v.walkable || v.trigger) return false;
   if(std::strstr(v.label,"car")!=nullptr) return false;

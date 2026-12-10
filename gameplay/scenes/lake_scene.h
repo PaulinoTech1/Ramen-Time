@@ -113,7 +113,9 @@ inline constexpr std::array<float,3> kLakeTelegraphAmber{1.f,0.8f,0.1f};
 inline constexpr std::array<float,3> kLakeTelegraphRed{0.9f,0.2f,0.1f};
 // Rain darkens the water by 15 percent at full wetness (wetness 0..1).
 inline std::array<float,3> lakeRainWater(float wetness) {
- const float w=std::clamp(wetness,0.f,1.f);
+ // District visual depth 4: std::clamp passes NaN through, so a
+ // corrupt wetness painted NaN water. Non-finite reads as dry.
+ const float w=std::isfinite(wetness)?std::clamp(wetness,0.f,1.f):0.f;
  const float f=1.f-0.15f*w;
  return {kLakeWaterMid[0]*f,kLakeWaterMid[1]*f,kLakeWaterMid[2]*f};
 }
@@ -148,7 +150,7 @@ inline float lakeWaterStripOffset(unsigned tick) {
 // Depth fade: colour of the water at a given z, shallow near the
 // shore (z = 9.28) and deep at the far edge (z = 12.28).
 inline std::array<float,3> lakeWaterColourAtZ(float z) {
- const float t=std::clamp((z-kLakeWaterlineZ)/3.f,0.f,1.f);
+ const float t=std::isfinite(z)?std::clamp((z-kLakeWaterlineZ)/3.f,0.f,1.f):0.f;
  std::array<float,3> c{};
  for(int i=0;i<3;i++) c[static_cast<std::size_t>(i)]=kLakeWaterShallow[static_cast<std::size_t>(i)]+(kLakeWaterDeep[static_cast<std::size_t>(i)]-kLakeWaterShallow[static_cast<std::size_t>(i)])*t;
  return c;
@@ -174,7 +176,7 @@ inline std::array<float,3> darkened(const std::array<float,3>& c,float f) {
 inline Model buildLakeWaterModel(float wetness=0.f) {
  Model m;
  lakeDetail::Adder add{m};
- const float rain=1.f-0.15f*std::clamp(wetness,0.f,1.f);
+ const float rain=1.f-0.15f*(std::isfinite(wetness)?std::clamp(wetness,0.f,1.f):0.f);
  // Stepped shore shelf, west and centre only, sloping down to the
  // waterline. The south-east approach to the brine deck stays open.
  add.box(-4.f,-0.04f,8.68f,3.f,0.04f,0.3f,lakeDetail::darkened(kLakeGravel,0.95f),kMatGround);
