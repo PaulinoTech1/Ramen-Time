@@ -1949,7 +1949,12 @@ struct Session {
    // line below it.
    if(regionalWipeRetry.has_value() && spot==*regionalWipeRetry) continue;
    std::string line;
-   if(spot==BossId::GoldenChicken) {
+   // Interiors depth 4: an armed order reads as armed for the player
+   // who armed it. The plain prompt repeated "press twice" after the
+   // first press, hiding that the next press starts the fight.
+   if(pendingBossChallenge.has_value() && *pendingBossChallenge==spot && pendingBossChallengeTicks>0 && pendingBossChallengeBy==static_cast<int>(i)) {
+    line="Order armed inside "+std::string(bossShopSpec(spot).shopName)+". Press Confirm again to confirm the order, or walk away to cancel.";
+   } else if(spot==BossId::GoldenChicken) {
     if(!goldenRematchAvailable(bossProgress)) continue;
     line=bossShopPromptLine(BossId::GoldenChicken,true);
     // F1: in the DomainCharge phase with a live charge, the rematch
@@ -2148,7 +2153,7 @@ struct Session {
    else if(world.area==AreaId::SouthbridgeStreet && missRamen.nearDiner(world.walkers,i) && (!world.nearGate(i) || !stayInAreaReason().empty()))
     line=missRamen.sequenceComplete&&missInterior.sequenceComplete?"Press Confirm to order at Miss Ramen.":missRamen.sequenceComplete?"Press Confirm to step inside Miss Ramen.":"Press Confirm to examine Miss Ramen, the 1948 lunch car.";
    else if(world.area==AreaId::SouthbridgeStreet && bettysExterior.nearBettys(world.walkers,i) && !world.nearGate(i))
-    line=bettysExterior.sequenceComplete?"Press Confirm to step inside Hurricane Betty's.":"Press Confirm to examine Hurricane Betty's.";
+    line=bettysExterior.sequenceComplete&&bettysInterior.sequenceComplete?"Press Confirm for a return visit to Hurricane Betty's.":bettysExterior.sequenceComplete?"Press Confirm to step inside Hurricane Betty's.":"Press Confirm to examine Hurricane Betty's.";
    else continue;
    if(!out.empty()) out+="\n";
    out+=playerLabel(i)+": "+line;
@@ -2838,6 +2843,12 @@ struct Session {
    if(const auto* shop=openShopAt(world.area,world.walkers[i].x,world.walkers[i].z,bossProgress)) {
     if(!head.empty()) head+="\n";
     head+=playerLabel(i)+": "+districtShopPrompt(*shop);
+    // Interiors depth 4: a live different buff is replaced by eating
+    // here; state the loss before the press, not after. Own line,
+    // like the sparring suffix, for the guide line cap.
+    { const int shopIdx=static_cast<int>(shop-kDistrictRamenShops.data());
+      const std::string replaceNote=districtShopBuffReplaceNote(activeShopBuff,activeShopBuffTicks,shopBuffFor(shopIdx));
+      if(!replaceNote.empty()) head+="\n"+playerLabel(i)+": "+replaceNote; }
     if(rematchId!=BossId::Count) head+="\n"+playerLabel(i)+": "+rematchSuffix(rematchId); // own line: shop prompt plus sparring suffix outgrew the 200-char guide line cap
    } else if(rematchId!=BossId::Count) {
     if(!head.empty()) head+="\n";
@@ -6465,6 +6476,17 @@ struct Session {
     }
    }
    for(auto& cd:shopCooldownTicks) if(cd>0) --cd;
+   // Interiors depth 4: walking away cancels the armed order, as the
+   // arm line promises. The arm held for its full 5 s after the
+   // arming player left the shop (or the guarded gate), so returning
+   // and pressing started a fight they thought they had declined.
+   if(pendingBossChallenge.has_value() && pendingBossChallengeBy>=0) {
+    const unsigned by=static_cast<unsigned>(pendingBossChallengeBy);
+    const int side=world.gateSide(by);
+    const bool atShop=bossSpotAt(by)==*pendingBossChallenge;
+    const bool atGuardedGate=side!=0 && livingGateGuard(world.area,side,bossProgress)==*pendingBossChallenge;
+    if(!atShop && !atGuardedGate) { pendingBossChallenge.reset(); pendingBossChallengeTicks=0; pendingBossChallengeBy=-1; }
+   }
    if(pendingBossChallengeTicks>0 && --pendingBossChallengeTicks==0) { pendingBossChallenge.reset(); pendingBossChallengeBy=-1; }
    pendingBossChallengeFresh=false; // an arm from an earlier tick may now be completed
    if(world.area!=npcSelectionArea) { npcSelections={}; npcSelectionArea=world.area; }
@@ -6753,7 +6775,7 @@ struct Session {
     if(world.inTechnocopia() && world.nearTechnocopiaElevator(i)) {
      if(world.takeElevator(presence)) {
       progress.changed(); // district changed: autosave trigger, as at a street gate
-      ambientText=world.area==AreaId::TechnocopiaResearch?technocopiaFloor6Line(clock.hour(),bossProgress.susanoDefeated):"The elevator returns to the lobby.";
+      ambientText=world.area==AreaId::TechnocopiaResearch?technocopiaFloor6Line(clock.hour(),bossProgress.susanoDefeated):technocopiaLobbyReturnLine(clock.hour(),bossProgress.susanoDefeated);
       ambientTextTicks=bannerDwellTicks(ambientText,240);
       world.requireRelease(); return;
      }
@@ -7216,12 +7238,18 @@ struct Session {
       // is the pressing player's real gain (0 at full HP), the XP treat
       // is named when granted and its cooldown named when it is not;
       // the old banner repeated "HP restored" with no numbers either way.
-      const int healBefore=arena.players[i].health;
+      // Interiors depth 4: track every present player's actual gain;
+      // the banner states the party range, not only the presser's.
+      int healMin=0,healMax=0; bool healSeen=false;
       for(unsigned p=0;p<12;p++) {
        if((presence&(1u<<p))==0) continue;
+       const int before=arena.players[p].health;
        arena.players[p].health=std::max(arena.players[p].health,std::min(arena.build[p].maxHealth,arena.players[p].health+shop->healAmount));
+       const int actual=arena.players[p].health-before;
+       if(!healSeen || actual<healMin) healMin=actual;
+       if(!healSeen || actual>healMax) healMax=actual;
+       healSeen=true;
       }
-      const int healActual=arena.players[i].health-healBefore;
       std::string unlockNote;
       int xpGranted=0; int xpCooldownLeft=0;
       if(shopIdx>=0 && shopIdx<kDistrictShopCount) {
@@ -7243,7 +7271,7 @@ struct Session {
        } else xpCooldownLeft=shopCooldownTicks[static_cast<std::size_t>(shopIdx)];
       }
       coopEmotes.trigger(static_cast<int>(i),CoopEmoteKind::RamenTime);
-      ambientText=chefMilestoneGreeting(districtShopChefLine(shopIdx,clock.hour(),weather.raining()).c_str(),quests.hasAchievement(kAchievementFifthBowl),kaedama.tier,wooBoxes.allFound(),weather.raining())+" ("+(healActual>0?"HP +"+std::to_string(healActual):std::string("HP already full"))+" | "+std::string(shopBuffLabel(activeShopBuff))+" 5 min | "+formatRamenPassport(districtShopsTastedMask)+")";
+      ambientText=chefMilestoneGreeting(districtShopChefLine(shopIdx,clock.hour(),weather.raining()).c_str(),quests.hasAchievement(kAchievementFifthBowl),kaedama.tier,wooBoxes.allFound(),weather.raining())+" ("+districtShopHealNote(healMin,healMax)+" | "+std::string(shopBuffLabel(activeShopBuff))+" 5 min | "+formatRamenPassport(districtShopsTastedMask)+")";
       if(xpGranted>0) ambientText+=" +"+std::to_string(xpGranted)+" XP.";
       else if(xpCooldownLeft>0) ambientText+=" XP treat on cooldown, again in "+std::to_string((xpCooldownLeft+59)/60)+"s.";
       if(!unlockNote.empty()) ambientText+="\n"+unlockNote;
