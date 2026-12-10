@@ -94,6 +94,7 @@ final class CueMixer {
    * throttle, so a LOW_HP or SAVE_FAILED warning lost to a burst
    * can still sound on the next edge inside the interval. */
   boolean wouldPass(Kind kind,long nowMs) {
+   if(kind==null) return false; // corrupt kind never passes (audio-depth-6)
    if(kind.throttleMs<=0) return true;
    int i=kind.ordinal();
    // First offer always passes: last[] starts at 0, and a clock
@@ -102,7 +103,7 @@ final class CueMixer {
    return !seen[i] || nowMs-last[i]>=kind.throttleMs;
   }
   void commit(Kind kind,long nowMs) {
-   if(kind.throttleMs<=0) return;
+   if(kind==null || kind.throttleMs<=0) return;
    int i=kind.ordinal();
    seen[i]=true;
    last[i]=nowMs;
@@ -123,6 +124,7 @@ final class CueMixer {
  static final class Queue {
   private final ArrayList<Request> pending=new ArrayList<>();
   synchronized Offer offer(Kind kind,int hz,int ms) {
+   if(kind==null) return Offer.DROPPED; // corrupt kind queues nothing (audio-depth-6)
    // Throttled kinds coalesce by kind. The unthrottled menu
    // confirm/cancel coalesce an identical pending request
    // (audio-depth-5), so a 12-pad confirm burst in pause queues
@@ -259,6 +261,9 @@ final class CueMixer {
   * than one cue; they just stop saturating. */
  static double gainDivisor(int sounding) { return sounding<=1?1.0:1.0+0.5*(sounding-1); }
  static void mixBlock(short[] out,List<Voice> voices) {
+  // A corrupt null voice/PCM drops alone (audio-depth-6); it must
+  // not throw on the audio thread and clear every sounding cue.
+  for(int i=voices.size()-1;i>=0;i--) if(voices.get(i)==null || voices.get(i).pcm==null) voices.remove(i);
   int sounding=0;
   for(Voice v:voices) if(v.pos<v.pcm.length) sounding++;
   double divisor=gainDivisor(sounding);
@@ -275,6 +280,7 @@ final class CueMixer {
   * CuePlayer: same tone/sweep/noise/mix/concat generation, moved
   * here unchanged so the audio thread can run them. */
  static short[] synth(Kind kind,int hz,int ms) {
+  if(kind==null) return new short[0]; // corrupt kind is silence (audio-depth-6)
   switch(kind) {
    case DAMAGE: return sweep(420,90,120);
    case HIT: return concat(tone(2000,25),tone(1400,35));
@@ -388,7 +394,8 @@ final class CueMixer {
    case 15: return mix(noise(220,.42),sweep(150,95,180)); // ChashuEmperor: braise sizzle
    case 16: return sweep(120,70,220); // TonkotsuTitan: vessel pulse
    case 17: return concat(tone(988,65),tone(1318,95)); // TruffleTyrant: cloche lift
-   default: return mix(tone(220,280),mix(tone(330,240),sweep(440,880,260))); // SusanoChicken: susano resonance
+   case 18: return mix(tone(220,280),mix(tone(330,240),sweep(440,880,260))); // SusanoChicken: susano resonance
+   default: return new short[0]; // corrupt boss index fabricates no signature (audio-depth-6)
   }
  }
  /** AAA Wave 2 Slice 6: Crisp harmonic ping when a thrown egg hits the tutorial target. */
