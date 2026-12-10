@@ -34,7 +34,14 @@ public final class JoinGate {
   if(fightActive) return Verdict.DEFERRED_FIGHT;
   return Verdict.ALLOWED;
  }
- public void defer(int deviceId,String identity) { pending.put(deviceId,identity); }
+ /** Queue a deferred join. Fail closed: no phantom device, no blank
+  * identity, and never more pending joins than seats (12); re-deferring
+  * a queued device updates its identity in place. */
+ public boolean defer(int deviceId,String identity) {
+  if(deviceId<0 || identity==null || identity.isBlank()) return false;
+  if(!pending.containsKey(deviceId) && pending.size()>=ControllerRegistry.CAPACITY) return false;
+  pending.put(deviceId,identity); return true;
+ }
  public Map<Integer,String> drain() { Map<Integer,String> out=new LinkedHashMap<>(pending); pending.clear(); return out; }
  public int pendingCount() { return pending.size(); }
  public boolean isPending(int deviceId) { return pending.containsKey(deviceId); }

@@ -8,7 +8,7 @@ public final class Assignments {
  public final int[] devices={-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1};
  public int slot(int device) { if(device<0) return -1; for(int i=0;i<LIMIT;i++) if(devices[i]==device) return i; return -1; } // -1 is the disconnected marker, never a device
  public int join(int device,String identity,boolean unique) {
-  if(device<0 || identity==null || identity.isEmpty()) return -1; // fail closed: no phantom joins
+  if(device<0 || identity==null || identity.isBlank()) return -1; // fail closed: no phantom joins
   int existing=slot(device); if(existing>=0) return existing;
   if(unique) for(int i=0;i<LIMIT;i++) if(identity.equals(identities[i]) && devices[i]<0) { devices[i]=device; return i; }
   for(int i=0;i<LIMIT;i++) if(identities[i]==null) { identities[i]=identity; devices[i]=device; return i; }
@@ -19,12 +19,12 @@ public final class Assignments {
   * the still-reserved slot is stated instead of silently bypassed.
   * Fail-closed policy unchanged: naming never reclaims. */
  public int reservedSlotFor(String identity) {
-  if(identity==null) return -1;
+  if(identity==null || identity.isBlank()) return -1;
   for(int i=0;i<LIMIT;i++) if(devices[i]<0 && identity.equals(identities[i])) return i;
   return -1;
  }
  public boolean reclaim(int player,int device,String identity) {
-  if(player<0 || player>=LIMIT || device<0 || identity==null || devices[player]>=0 || slot(device)>=0 || !identity.equals(identities[player])) return false;
+  if(player<0 || player>=LIMIT || device<0 || identity==null || identity.isBlank() || devices[player]>=0 || slot(device)>=0 || !identity.equals(identities[player])) return false;
   devices[player]=device; return true;
  }
  public void disconnect(int device) { int p=slot(device); if(p>=0) devices[p]=-1; }
