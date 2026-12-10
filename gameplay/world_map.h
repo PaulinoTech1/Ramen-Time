@@ -473,6 +473,17 @@ inline MapMarkerBox mapBossMarker(int slot,int count,bool defeated,bool current)
  if(defeated) return {dx,top+0.08f,0.52f,0.15f,0.08f,0.15f};
  return {dx,top+0.34f,0.52f,0.13f,0.34f,0.13f};
 }
+// How many boss markers the schematic draws on one district block:
+// discovered bosses in a visited district only. A discovered record
+// in an unvisited district (inconsistent save) draws nothing, the
+// text map's rule, so the schematic never leaks a boss count onto a
+// ??? block.
+inline int mapSchematicBossCount(AreaId id,const BossProgress& progress,unsigned visited) {
+ if((visited&(1u<<static_cast<unsigned>(id)))==0) return 0;
+ int n=0;
+ for(int b=0;b<kBossCount;b++) if(bossMapArea(static_cast<BossId>(b))==id && progress.bosses[static_cast<std::size_t>(b)].discovered) n++;
+ return n;
+}
 // A discovered historical site is a post at the block's back-left
 // corner, clear of the boss row on the front edge.
 inline MapMarkerBox mapHistoricalMarker(bool current) {
@@ -530,7 +541,11 @@ inline std::string mapText(const DistrictWorld& world,const BossProgress& progre
  // for planning (seal progress vs optional vs the final rematch).
  out+="Legend: > you are here. (destination) mark. [ACTIVE] pick.\n";
  out+="Bosses: (seal) counts to 14; (optional) no seal; (rematch) final.\n";
- out+="Left/right: pick visited destination. Map/Dodge: close.\n";
+ out+="Schematic: cube you; frame destination; spike challenge; slab beaten; post site.\n";
+ // Only the map owner's pad cycles or closes (single-interaction-owner
+ // rule); the legend names the owner so a party member's ignored
+ // presses do not read as a broken map.
+ out+="Owner D-pad left/right: pick visited destination. Owner Map/Dodge: close.\n";
  // The outdoor chain west to east, then the Technocopia interiors:
  // kMapOrder, shared with the schematic so the surfaces cannot drift.
  for(const auto id:kMapOrder) {
@@ -554,7 +569,11 @@ inline std::string mapText(const DistrictWorld& world,const BossProgress& progre
    // optional pig, and the Golden rematch plan differently, so the
    // line says which it is instead of a bare challenge/beaten.
    const char* kind=bdef->seal[0]!=0?"seal":(bid==BossId::GoldenChicken?"rematch":"optional");
-   out+=std::string("    ") + bdef->displayName + " (" + kind + (rec.defeated?" beaten)":" challenge)") + "\n";
+   // The rematch opens only at fourteen seals; before that the line
+   // states the lock instead of "challenge", which read as available
+   // from the opening loss onward.
+   const bool rematchLocked=bid==BossId::GoldenChicken && !rec.defeated && !allSealsCollected(progress);
+   out+=std::string("    ") + bdef->displayName + " (" + kind + (rec.defeated?" beaten)":rematchLocked?"; opens at 14 seals)":" challenge)") + "\n";
   }
   if(questMarkers!=nullptr) for(const auto& m:*questMarkers) if(m.area==id) out+=std::string("    ")+m.line+"\n";
   if(id==AreaId::NorwichStreet) out+="    Filming location: Dead City (2024).\n";
@@ -565,7 +584,9 @@ inline std::string mapText(const DistrictWorld& world,const BossProgress& progre
  // The Susano line states its state like every boss line: discovered,
  // gate open while the current campaign permits entry, beaten after the fall
  // (a Kaedama cycle resets defeated, so the line follows the cycle).
- if(progress.susanoDiscovered) out+=std::string("    The Susano Chicken (hidden arena; ")+(progress.susanoDefeated?"beaten":susanoGateAvailable?"gate open":"discovered")+")\n";
+ // Column zero: the hidden arena is in no district, and the indented
+ // form read as a sub-line of the last district row above it.
+ if(progress.susanoDiscovered) out+=std::string("The Susano Chicken (hidden arena; ")+(progress.susanoDefeated?"beaten":susanoGateAvailable?"gate open":"discovered")+")\n";
  if(hist!=nullptr) out+=historicalMapText(*hist,world);
  // A destination at the current district is stated, not silent:
  // cycling the destination onto the district the party stands in
