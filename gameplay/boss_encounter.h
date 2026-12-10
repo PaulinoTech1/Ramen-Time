@@ -106,7 +106,10 @@ struct RegionalBossEncounter {
   arena.shopCollisionEnabled=true; // solid shop furniture/differentials impose in the fight (audit remainder 2026-12-09)
   arena.shopBossId=bossId;
   int n=0; for(unsigned i=0;i<12;i++) if((humanMask&(1u<<i))!=0) ++n;
-  bossMaxHealth=baseHealth+perPlayer*std::max(0,n-1);
+  // Boss depth 6: corrupt pool inputs overflowed (INT_MAX base with
+  // per-player scaling) or made a negative pool that defeated itself
+  // for free on the first step. Saturate into a real pool.
+  bossMaxHealth=static_cast<int>(std::clamp<long long>(static_cast<long long>(baseHealth)+static_cast<long long>(perPlayer)*std::max(0,n-1),1,100000000));
   bossHealth=bossMaxHealth;
   for(int p=0;p<12;p++) { arena.players[static_cast<std::size_t>(p)].inventory=12; arena.players[static_cast<std::size_t>(p)].health=100; }
   // Nobody starts embedded in shop furniture (arena depth 3).
@@ -120,14 +123,37 @@ struct RegionalBossEncounter {
  // any damage, so bossHealth stays the full scaled pool.
  void applyKaedamaHeat(int tier) {
   if(tier<=0) return;
-  bossMaxHealth=bossMaxHealth*kaedamaHpScalePercent(tier)/100;
+  // Boss depth 6: documented once-at-construction, but nothing
+  // enforced it; a mid-fight call healed the boss to a full scaled
+  // pool, and a corrupt pool overflowed the scale multiply.
+  if(ticks!=0 || defeated || bossHealth!=bossMaxHealth) return;
+  bossMaxHealth=static_cast<int>(std::clamp<long long>(static_cast<long long>(bossMaxHealth)*kaedamaHpScalePercent(tier)/100,1,100000000));
   bossHealth=bossMaxHealth;
   kaedamaDamagePercent=kaedamaDamageScalePercent(tier);
   arena.kaedamaDamagePercent=kaedamaDamagePercent;
  }
+ // Boss depth 6: every boss-health subtraction funnels here. A
+ // negative amount (corrupt egg damage, negative synergy bonus,
+ // negative burn) healed the boss above its pool; a huge amount
+ // overflowed before the max(0,...) clamp ever saw it.
+ void hurtBoss(long long amount) {
+  if(amount<=0) return;
+  bossHealth=static_cast<int>(std::max<long long>(0,static_cast<long long>(bossHealth)-amount));
+ }
  void step(const std::array<Input,12>& inputs) {
   ++ticks;
   if(defeated) { arena.endFightTarget(); return; }
+  // Boss depth 6: corrupt wrapper/boss state fails closed. A NaN
+  // body was unhittable forever (lock-on target NaN, every hit test
+  // false); health above the pool never defeats; a corrupt damage
+  // percent scaled boss hits negative and healed players.
+  if(bossMaxHealth<1) bossMaxHealth=1;
+  bossHealth=std::clamp(bossHealth,0,bossMaxHealth);
+  kaedamaDamagePercent=std::clamp(kaedamaDamagePercent,0,1000);
+  if(!std::isfinite(boss.x)) boss.x=0; if(!std::isfinite(boss.z)) boss.z=-2;
+  if(!std::isfinite(boss.height)) boss.height=0;
+  if(!std::isfinite(boss.directionX)) boss.directionX=0; if(!std::isfinite(boss.directionZ)) boss.directionZ=1;
+  boss.height=std::clamp(boss.height,0.f,10.f);
   arena.fightTargetValid=true; arena.fightTargetX=boss.x; arena.fightTargetZ=boss.z; // R3 lock-on aims at this boss
   arena.step(inputs,nullptr,boss.height<=.6f);
   std::array<CombatantView,12> views{};
@@ -175,12 +201,17 @@ struct RegionalBossEncounter {
     // Charge-stack (Batch G): the 1.5x applies at HIT time, BEFORE the
     // boss window (stack-then-boss order), so stored e.damage is
     // unchanged; flat bonuses below stay unmultiplied.
-    bossHealth=std::max(0,bossHealth-boss.eggDamageTaken((e.stacked?e.damage*3/2:e.damage)*arena.modifierDealtPercent/100,e.fullCharge));
+    { // boss depth 6: stacked/corrupt egg damage overflowed int and
+      // a negative egg healed the boss; saturate before the boss hook.
+      const long long raw=e.stacked?static_cast<long long>(e.damage)*3/2:e.damage;
+      const long long scaled=raw*std::clamp(arena.modifierDealtPercent,0,1000)/100;
+      hurtBoss(boss.eggDamageTaken(static_cast<int>(std::clamp<long long>(scaled,0,100000000)),e.fullCharge));
+    }
     const auto& ob=arena.build[static_cast<std::size_t>(e.owner)];
-    if(e.fullCharge && arena.soy[static_cast<std::size_t>(e.owner)]==Soy::OpenBroth) bossHealth=std::max(0,bossHealth-5);
-    if(ob.spicyMiso) { const float odx=arena.players[static_cast<std::size_t>(e.owner)].x-boss.x,odz=arena.players[static_cast<std::size_t>(e.owner)].z-boss.z; if(odx*odx+odz*odz<=9.f) bossHealth=std::max(0,bossHealth-ob.synergyBonus(5)); }
-    if(e.fullCharge && ob.thunderingShoyu) bossHealth=std::max(0,bossHealth-ob.synergyBonus(5));
-    if(e.fullCharge && ob.garlicMark) { if(arena.garlicMarkTicks>0) bossHealth=std::max(0,bossHealth-3); arena.garlicMarkTicks=180; arena.garlicMarkCutsDamage=ob.midnightTonkotsu; arena.garlicMarkCutPercent=ob.synergyBonus(10); }
+    if(e.fullCharge && arena.soy[static_cast<std::size_t>(e.owner)]==Soy::OpenBroth) hurtBoss(5);
+    if(ob.spicyMiso) { const float odx=arena.players[static_cast<std::size_t>(e.owner)].x-boss.x,odz=arena.players[static_cast<std::size_t>(e.owner)].z-boss.z; if(odx*odx+odz*odz<=9.f) hurtBoss(ob.synergyBonus(5)); }
+    if(e.fullCharge && ob.thunderingShoyu) hurtBoss(ob.synergyBonus(5));
+    if(e.fullCharge && ob.garlicMark) { if(arena.garlicMarkTicks>0) hurtBoss(3); arena.garlicMarkTicks=180; arena.garlicMarkCutsDamage=ob.midnightTonkotsu; arena.garlicMarkCutPercent=ob.synergyBonus(10); }
     if(ob.chiliBurn) { arena.burnTicks=180; arena.burnTick=0; arena.burnDamage=ob.smokedInferno?1+ob.synergyBonus(1):1; }
     if(e.fullCharge) { arena.grantMastery(e.owner,kTechPressureExtraction); arena.grantMastery(e.owner,kTechTareReduction); }
     arena.grantMastery(e.owner,kTechChintanClarification);
@@ -214,16 +245,20 @@ struct RegionalBossEncounter {
     electricKind=boss.attack==BossAttack::Electric;
     eggProjectileKind=boss.attack==BossAttack::PinballPeck||boss.attack==BossAttack::SpiralPeck;
    }
-   int bossDmg=resistantDamage(arena.soy[static_cast<std::size_t>(i)],boss.damage(),fireKind,electricKind,eggProjectileKind);
-   bossDmg=bossDmg*arena.build[static_cast<std::size_t>(i)].bossDamagePercent/100*arena.modifierTakenPercent/100;
-   bossDmg=bossDmg*kaedamaDamagePercent/100;
-   if(arena.garlicMarkTicks>0 && arena.garlicMarkCutsDamage) bossDmg=bossDmg*(100-arena.garlicMarkCutPercent)/100;
-   if(p.charging && arena.build[static_cast<std::size_t>(i)].chargeShield) bossDmg=bossDmg*(100-arena.build[static_cast<std::size_t>(i)].chargeShieldPercent)/100;
-   bossDmg=arena.applyGuard(bossDmg,i); // Guard halves direct boss damage (rounded down); GuardShield shop buff cuts guarded hits a further 25%; poison, burn, and hazards are unaffected
+   // Boss depth 6: corrupt percents (garlic cut past 100, negative
+   // build/modifier percents) made boss damage negative and healed
+   // the player past their pool; huge percents overflowed int.
+   long long bossDmgWide=resistantDamage(arena.soy[static_cast<std::size_t>(i)],std::max(0,boss.damage()),fireKind,electricKind,eggProjectileKind);
+   bossDmgWide=bossDmgWide*std::clamp(arena.build[static_cast<std::size_t>(i)].bossDamagePercent,0,1000)/100*std::clamp(arena.modifierTakenPercent,0,1000)/100;
+   bossDmgWide=bossDmgWide*kaedamaDamagePercent/100;
+   if(arena.garlicMarkTicks>0 && arena.garlicMarkCutsDamage) bossDmgWide=bossDmgWide*(100-std::clamp(arena.garlicMarkCutPercent,0,100))/100;
+   if(p.charging && arena.build[static_cast<std::size_t>(i)].chargeShield) bossDmgWide=bossDmgWide*(100-std::clamp(arena.build[static_cast<std::size_t>(i)].chargeShieldPercent,0,100))/100;
+   int bossDmg=arena.applyGuard(static_cast<int>(std::clamp<long long>(bossDmgWide,0,100000000)),i);
+   if(bossDmg<0) bossDmg=0; // Guard halves direct boss damage (rounded down); GuardShield shop buff cuts guarded hits a further 25%; poison, burn, and hazards are unaffected
    p.health=std::max(0,p.health-bossDmg);
    p.events|=32;
    boss.hitMask|=1u<<i;
-   boss.damageDealt+=bossDmg;
+   boss.damageDealt=std::min<long>(boss.damageDealt+bossDmg,100000000L); // boss depth 6: saturate telemetry
    if(p.charging && arena.build[static_cast<std::size_t>(i)].chargeShield) arena.grantMastery(i,kTechBrothEmulsification);
    arena.grantMastery(i,kTechChashuBraise);
    if(electricKind && arena.soy[static_cast<std::size_t>(i)]==Soy::Static) { p.chargeTicks=60; p.chargeTime=1.f; }
@@ -234,7 +269,7 @@ struct RegionalBossEncounter {
   }
   // Garlic mark and chili burn tick down (same as the Arena).
   if(arena.garlicMarkTicks>0) { --arena.garlicMarkTicks; if(arena.garlicMarkTicks==0) arena.garlicMarkCutsDamage=false; }
-  if(arena.burnTicks>0) { --arena.burnTicks; if(++arena.burnTick>=30) { arena.burnTick=0; if(bossHealth>0) bossHealth=std::max(0,bossHealth-arena.burnDamage); } }
+  if(arena.burnTicks>0) { --arena.burnTicks; if(++arena.burnTick>=30) { arena.burnTick=0; if(bossHealth>0) hurtBoss(arena.burnDamage); } }
   // Phase sync (Susano M9): the Golden Chicken changes phase at HP
   // thresholds; single-phase bosses ignore the call. Skipped at zero HP:
   // a killing blow defeats the boss outright instead of starting a

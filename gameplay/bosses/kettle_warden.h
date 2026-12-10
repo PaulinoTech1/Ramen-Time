@@ -72,8 +72,9 @@ struct KettleWarden {
  static int recoveryTicks() { return 60; }
  // Vent a marked panel (called by the encounter when an egg passes over
  // it). A vented panel does not burst. Returns true when a panel vented.
+ int panels() const { return std::clamp(panelCount,0,3); } // boss depth 6: corrupt count indexed past the panel arrays
  bool ventPanelAt(float ex,float ez) {
-  for(int i=0;i<panelCount;i++) {
+  for(int i=0;i<panels();i++) {
    if(panelVented[i] || panelBurst[i]) continue;
    if(distance2(ex,ez,panelX[i],panelZ[i])<=1.f) { panelVented[i]=true; return true; }
   }
@@ -86,7 +87,7 @@ struct KettleWarden {
  bool danger(float px,float pz) const {
   if(state!=BossState::Execute || !impact) return false;
   if(attack==KettleAttack::PressureDebt) {
-   for(int i=0;i<panelCount;i++) if(panelBurst[i] && distance2(px,pz,panelX[i],panelZ[i])<=2.25f) return true;
+   for(int i=0;i<panels();i++) if(panelBurst[i] && distance2(px,pz,panelX[i],panelZ[i])<=2.25f) return true;
    return false;
   }
   if(attack==KettleAttack::VacuumSnap) {
@@ -108,7 +109,7 @@ struct KettleWarden {
   VisibleZones out;
   if(state!=BossState::Telegraph && state!=BossState::Execute) return out;
   if(attack==KettleAttack::PressureDebt) {
-   for(int i=0;i<panelCount;i++) if(!panelVented[i]) out.add({ZoneKind::Circle,false,panelX[i],panelZ[i],1.5f});
+   for(int i=0;i<panels();i++) if(!panelVented[i]) out.add({ZoneKind::Circle,false,panelX[i],panelZ[i],1.5f});
   } else if(attack==KettleAttack::VacuumSnap) {
    if(burstFired) out.add({ZoneKind::Cone,false,x,z,6.f,burstDirX,burstDirZ,.68f});
    else out.add({ZoneKind::Circle,false,x,z,6.f});
@@ -161,6 +162,15 @@ inline KettleAttack kettleSelectAttack(KettleWarden& w,const std::array<Combatan
 }
 inline void KettleWarden::step(const std::array<CombatantView,12>& players) {
  impact=false;
+ // Boss depth 6: corrupt state fails closed. A timer at INT_MIN
+ // overflowed on decrement and a huge timer pinned the boss in
+ // Approach effectively forever; a corrupt attack executed as
+ // the third attack; a NaN body never recovered (clamp passes NaN).
+ timer=std::clamp(timer,0,100000); elapsed=std::clamp(elapsed,0,100000); target=std::clamp(target,0,11);
+ if(static_cast<int>(attack)<0 || static_cast<int>(attack)>2) attack=KettleAttack::PressureDebt;
+ if(!std::isfinite(x)) x=0; if(!std::isfinite(z)) z=-2; if(!std::isfinite(height)) height=0;
+ if(!std::isfinite(directionX)) directionX=0; if(!std::isfinite(directionZ)) directionZ=1;
+ x=std::clamp(x,kMinX,kMaxX); z=std::clamp(z,kMinZ,kMaxZ); height=std::clamp(height,0.f,10.f);
  if(state==BossState::Defeated) return;
  std::array<int,12> alive{}; int count=0;
  for(int i=0;i<12;i++) if(players[static_cast<std::size_t>(i)].active) alive[static_cast<std::size_t>(count++)]=i;
@@ -211,7 +221,7 @@ inline void KettleWarden::step(const std::array<CombatantView,12>& players) {
   if(attack==KettleAttack::PressureDebt) {
    // At execute tick 60 the unvented panels burst (steam, radius 1.5).
    if(elapsed==60) {
-    for(int i=0;i<panelCount;i++) if(!panelVented[i]) panelBurst[i]=true;
+    for(int i=0;i<panels();i++) if(!panelVented[i]) panelBurst[i]=true;
     impact=true; hitMask=0;
    } else impact=false;
    if(elapsed>=61) impact=false;

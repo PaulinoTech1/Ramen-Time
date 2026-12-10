@@ -207,8 +207,9 @@ struct GoldenChicken {
  // defeated; enraged follows the Arena rule (HP at or below a quarter).
  void syncPhaseToHealth(int health,int maxHealth) {
   if(state==BossState::Defeated || state==BossState::Transition) return;
+  if(maxHealth<=0) return; // boss depth 6: corrupt pool, 2*maxHealth overflowed
   enraged=health<=maxHealth/4;
-  if(phase<2 && health<=2*maxHealth/3) beginTransition(2);
+  if(phase<2 && health<=2LL*maxHealth/3) beginTransition(2);
   else if(phase<3 && health<=maxHealth/3) beginTransition(3);
  }
  std::uint32_t random() { seed=seed*1664525u+1013904223u; return seed; }

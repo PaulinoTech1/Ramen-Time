@@ -121,6 +121,7 @@ struct SusanoChicken {
  // for the transition to finish (the wrapper's defeat check skips the
  // Transition state).
  void beginTransition(int toStage) {
+  toStage=std::clamp(toStage,1,5); // boss depth 6
   transitionTo=toStage; stage=toStage; enraged=(toStage>=5); state=BossState::Transition; timer=90;
   attack=nullptr; impact=false; sweepAttack=false; hitMask=0;
   ++telemetryTransitions;
@@ -130,11 +131,14 @@ struct SusanoChicken {
  // a single hit cannot skip a stage). Stage 5 fights enraged.
  void syncPhaseToHealth(int health,int maxHealth) {
   if(state==BossState::Defeated || state==BossState::Transition) return;
+  stage=std::clamp(stage,1,5); // boss depth 6
   enraged=(stage>=5);
-  if(stage<2 && health<=4*maxHealth/5) beginTransition(2);
-  else if(stage<3 && health<=3*maxHealth/5) beginTransition(3);
-  else if(stage<4 && health<=2*maxHealth/5) beginTransition(4);
-  else if(stage<5 && health<=maxHealth/5) beginTransition(5);
+  if(maxHealth<=0) return; // corrupt pool: no threshold math (4*maxHealth overflowed)
+  const long long h=health,m=maxHealth;
+  if(stage<2 && h<=4*m/5) beginTransition(2);
+  else if(stage<3 && h<=3*m/5) beginTransition(3);
+  else if(stage<4 && h<=2*m/5) beginTransition(4);
+  else if(stage<5 && h<=m/5) beginTransition(5);
  }
  long telemetryTransitions{};
  void step(const std::array<CombatantView,12>& players);
@@ -158,6 +162,16 @@ inline const AttackDef* susanoSelectAttack(SusanoChicken& w,const std::array<Com
 }
 inline void SusanoChicken::step(const std::array<CombatantView,12>& players) {
  impact=false;
+ // Boss depth 6: corrupt state fails closed. A corrupt stage emptied
+ // the attack pool and the selection dereferenced a null attack; a
+ // Telegraph/Execute/Recovery state with no attack dereferenced it
+ // too; INT_MIN timer overflowed on decrement; NaN body never healed.
+ timer=std::clamp(timer,0,100000); elapsed=std::clamp(elapsed,0,100000); target=std::clamp(target,0,11);
+ stage=std::clamp(stage,1,5); transitionTo=std::clamp(transitionTo,0,5);
+ if(!std::isfinite(x)) x=0; if(!std::isfinite(z)) z=-2; if(!std::isfinite(height)) height=0;
+ if(!std::isfinite(directionX)) directionX=0; if(!std::isfinite(directionZ)) directionZ=1;
+ x=std::clamp(x,kMinX,kMaxX); z=std::clamp(z,kMinZ,kMaxZ); height=std::clamp(height,0.f,10.f);
+ if(attack==nullptr && (state==BossState::Telegraph || state==BossState::Execute || state==BossState::Recovery)) { state=BossState::Approach; timer=approachTicks(stage); }
  if(state==BossState::Defeated) return;
  if(state==BossState::Transition) {
   if(--timer<=0) { completeTransition(); state=BossState::Approach; timer=approachTicks(stage); }
