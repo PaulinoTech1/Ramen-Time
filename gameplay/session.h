@@ -5146,13 +5146,37 @@ struct Session {
  // loadout that lacks it. Returns the first id granted (for display), or
  // empty when the pool is owned. Naturally bounded by the pool itself, so
  // the festival competition and tasting cannot farm ingredients.
- std::string grantFestivalTasting() {
-  std::string granted;
+ std::string grantFestivalTasting(std::string* namesOut=nullptr) {
+  std::string granted; std::string names;
   for(auto& l:loadouts) for(const char* id:kFestivalTastingOrder) {
    const int idx=ingredientIndex(id);
-   if(idx>=0 && !(l.ownedIngredients&(1u<<static_cast<unsigned>(idx)))) { grantIngredient(l,id); if(granted.empty()) granted=id; break; }
+   if(idx>=0 && !(l.ownedIngredients&(1u<<static_cast<unsigned>(idx)))) {
+    grantIngredient(l,id);
+    if(granted.empty()) granted=id;
+    // Diverged loadouts taste different ingredients; name every
+    // distinct grant, not only the first loadout's.
+    const std::string name=kIngredients[static_cast<std::size_t>(idx)].name;
+    if(names.find(name)==std::string::npos) { if(!names.empty()) names+=" and "; names+=name; }
+    break;
+   }
   }
+  if(namesOut!=nullptr) *namesOut=names;
   return granted;
+ }
+ // Pool ingredients at least one loadout still lacks: the honest
+ // remainder the hub and competition state before commitment.
+ int festivalTastingPoolLeft() const {
+  int left=0;
+  for(const char* id:kFestivalTastingOrder) {
+   const int idx=ingredientIndex(id); if(idx<0) continue;
+   for(const auto& l:loadouts) if(!(l.ownedIngredients&(1u<<static_cast<unsigned>(idx)))) { left++; break; }
+  }
+  return left;
+ }
+ void refreshFestivalContext() {
+  festival.contextHour=clock.hour(); festival.contextRaining=weather.raining();
+  festival.contextSeals=sealCount(bossProgress); festival.contextComplete=bossProgress.susanoDefeated;
+  festival.contextShellShock=progress.defeats>0; festival.tastingPoolLeft=festivalTastingPoolLeft();
  }
  void serveCustomerBowl(unsigned presence) {
   const auto verdict=evaluateServe(lastCookedBroth,lastCookedTare,cooking.evaluation.overall,customer.orderState==2);
@@ -5357,7 +5381,7 @@ struct Session {
    // cooking rewards clear the completed fields, because the serve path
    // reads the bowl's broth and tare.
    const auto outcome=cooking.step(in,presence);
-   if(outcome==CookingOutcome::Completed) { lastCookedBroth=cooking.completedBroth; lastCookedTare=cooking.completedTare; grantCookingRewards(presence); if(cooking.restaurantEntry) { storyQuests.restaurant.pendingOverall=cooking.evaluation.overall; cooking.restaurantEntry=false; } if(cooking.competitionEntry) { storyQuests.competition.pending=judgeCompetitionBowl(cooking.evaluation); storyQuests.competition.hasPending=true; cooking.competitionEntry=false; } if(cooking.festivalEntry) { festival.pending=judgeCompetitionBowl(cooking.evaluation); festival.hasPending=true; if(festival.pending.remember) { const std::string won=grantFestivalTasting(); festival.lastReward=won; festival.lastRewardName=won.empty()?"":kIngredients[static_cast<std::size_t>(ingredientIndex(won.c_str()))].name; } else { festival.lastReward.clear(); festival.lastRewardName.clear(); } cooking.festivalEntry=false; } if(cooking.lateNightEntry) { lateNightSetCooked(quests); cooking.lateNightEntry=false; } applyBuilds(); meal.requireRelease(); }
+   if(outcome==CookingOutcome::Completed) { lastCookedBroth=cooking.completedBroth; lastCookedTare=cooking.completedTare; grantCookingRewards(presence); if(cooking.restaurantEntry) { storyQuests.restaurant.pendingOverall=cooking.evaluation.overall; cooking.restaurantEntry=false; } if(cooking.competitionEntry) { storyQuests.competition.pending=judgeCompetitionBowl(cooking.evaluation); storyQuests.competition.hasPending=true; cooking.competitionEntry=false; } if(cooking.festivalEntry) { festival.pending=judgeCompetitionBowl(cooking.evaluation); festival.hasPending=true; if(festival.pending.remember) { const std::string won=grantFestivalTasting(&festival.lastRewardNames); festival.lastReward=won; festival.lastRewardName=won.empty()?"":kIngredients[static_cast<std::size_t>(ingredientIndex(won.c_str()))].name; } else { festival.lastReward.clear(); festival.lastRewardName.clear(); festival.lastRewardNames.clear(); } cooking.festivalEntry=false; } if(cooking.lateNightEntry) { lateNightSetCooked(quests); cooking.lateNightEntry=false; } applyBuilds(); meal.requireRelease(); }
    else if(outcome==CookingOutcome::Served) { serveCustomerBowl(presence); meal.requireRelease(); }
    else if(outcome==CookingOutcome::Closed) { meal.requireRelease(); }
    return;
@@ -5366,7 +5390,7 @@ struct Session {
   // competition result if a festival bowl was just judged. The festival
   // reopens here (not in the cooking block) because the cooking modal is
   // still open on the Done screen when the bowl is judged.
-  if(!cooking.open && festival.hasPending && !festival.open()) { festival.begin(FestivalStage::CompetitionResult); meal.requireRelease(); return; }
+  if(!cooking.open && festival.hasPending && !festival.open()) { refreshFestivalContext(); festival.begin(FestivalStage::CompetitionResult); meal.requireRelease(); return; }
   if(customer.open) {
    // Phase 3: the customer talk modal consumes the frame like the story
    // dialogue. It opens from the counter Talk action and from a serve.
@@ -5381,9 +5405,12 @@ struct Session {
    // Phase 9: the festival hub consumes the frame. Tasted grants the
    // next unowned tasting ingredient; CookRequested opens the cooking
    // modal flagged as the festival entry; Closed leaves the festival.
+   refreshFestivalContext();
    const auto outcome=festival.step(in,presence);
    if(outcome==FestivalOutcome::Tasted) {
-    const std::string tasted=grantFestivalTasting();
+    const std::string tasted=grantFestivalTasting(&festival.lastTastedNames);
+    if(!tasted.empty()) progress.changed(); // a tasted ingredient is durable; bump the autosave revision like every other grant
+    refreshFestivalContext();
     festival.lastTasted=tasted;
     festival.lastTastedName=tasted.empty()?"":kIngredients[static_cast<std::size_t>(ingredientIndex(tasted.c_str()))].name;
     meal.requireRelease();
@@ -6642,7 +6669,7 @@ struct Session {
    if(action==CounterAction::Leave) { story.close(); progress.requireRelease(); }
    if(action==CounterAction::FightAgain) startHungryFight(presence);
    if(action==CounterAction::Talk) customer.openTalk();
-   if(action==CounterAction::Festival) { festival.begin(FestivalStage::Hub); meal.requireRelease(); }
+   if(action==CounterAction::Festival) { refreshFestivalContext(); festival.begin(FestivalStage::Hub); meal.requireRelease(); }
    if(action==CounterAction::Rest) restUntilMorning();
    if(action==CounterAction::Cook) {
     // Phase 3: the cooking modal shows the active order and offers to
