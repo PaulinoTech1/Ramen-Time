@@ -200,6 +200,32 @@ inline StoryQuestState storyQuestState(const QuestLog& log,int quest,int clock) 
 inline const char* storyAskVerb(const std::string& npc) {
  return !npc.empty() && npc.back()=='s'?"ask":"asks";
 }
+// Branch consequence note (quest depth pass 2): a branch choice is
+// one-shot and permanent, and in 8 of the 20 story quests the option
+// picked permanently decides whether a soy sauce or achievement is
+// granted. Neither fact was stated anywhere the player chooses. The
+// note states finality always and reward variance only where the
+// options actually differ; it never names the reward (the journal's
+// H-F1 outcome-undiscovered rule stands).
+inline bool storyBranchRewardsVary(int quest) {
+ const int count=storyOptionCount(quest);
+ for(int i=1;i<count;i++) {
+  const QuestOptionDef* a=storyOption(quest,0);
+  const QuestOptionDef* b=storyOption(quest,i);
+  if(a!=nullptr && b!=nullptr && (a->reward.soy!=b->reward.soy || a->reward.achievement!=b->reward.achievement)) return true;
+ }
+ return false;
+}
+inline std::string storyBranchConsequenceNote(int quest) {
+ return storyBranchRewardsVary(quest)?"The choice is final. Some endings carry a reward.":"The choice is final.";
+}
+// Modal texts end with their nav hint; the consequence note reads
+// before it, matching the generic branch block's order.
+inline void storyInsertConsequenceNote(std::string& out,const std::string& note) {
+ const std::size_t pos=out.rfind("\nLeft stick");
+ if(pos==std::string::npos) { out+="\n"+note; return; }
+ out.insert(pos,"\n"+note);
+}
 inline void storyBranchBlockText(const QuestLog& log,int quest,int clock,int selection,std::string& out) {
  const QuestRecord* rec=questRecord(quest);
  const std::string title=rec!=nullptr && rec->title!=nullptr?rec->title:"";
@@ -217,7 +243,11 @@ inline void storyBranchBlockText(const QuestLog& log,int quest,int clock,int sel
   const auto& opt=kQuestOptions[static_cast<std::size_t>(branchDef->optionsOffset+i)];
   out+="\n"+std::string(i==selection?"> ":"  ")+opt.text;
   if(opt.needsVictory) out+=" (win the opening fight first)";
+  // Quest 21 option 2 resolves into an immediate fight
+  // (Session::storyChoiceFight); the menu names that before commitment.
+  if(quest==21 && i==2) out+=" (starts a fight)";
  }
+ out+="\n"+storyBranchConsequenceNote(quest);
  out+="\nLeft stick up/down: choose | Cross/R1: decide.";
 }
 inline bool storyModalBranchText(const QuestLog& log,int quest,int clock,const Debate* debate,const RestaurantModal* restaurant,const CompetitionModal* competition,const LateNightModal* lateNight,int minuteOfDay,bool openOnly,int selection,std::string& out) {
@@ -238,6 +268,9 @@ inline bool storyModalBranchText(const QuestLog& log,int quest,int clock,const D
   else if(!debate->open() && debate->closedAt==clock) { out="\n["+title+"] The debate continues. Come back on another visit."; return true; }
   const std::array<const char*,3> positions{{kQuestOptions[static_cast<std::size_t>(branchDef->optionsOffset)].text,kQuestOptions[static_cast<std::size_t>(branchDef->optionsOffset+1)].text,kQuestOptions[static_cast<std::size_t>(branchDef->optionsOffset+2)].text}};
   out=(openOnly?"":std::string("\n"))+debate->text(positions);
+  // Only the sound argument grants Dialectic Shoyu; a collapse earns
+  // nothing and retries next visit. Stated before arguing.
+  if(debate->stage!=DebateStage::Collapsed) storyInsertConsequenceNote(out,"Only a sound argument earns the reward.");
   return true;
  }
  if(quest==15 && restaurant!=nullptr) {
@@ -247,6 +280,7 @@ inline bool storyModalBranchText(const QuestLog& log,int quest,int clock,const D
   const std::array<const char*,3> b{{beats[0],beats[1],beats[2]}};
   const std::array<const char*,4> o{{kQuestOptions[static_cast<std::size_t>(branchDef->optionsOffset)].text,kQuestOptions[static_cast<std::size_t>(branchDef->optionsOffset+1)].text,kQuestOptions[static_cast<std::size_t>(branchDef->optionsOffset+2)].text,kQuestOptions[static_cast<std::size_t>(branchDef->optionsOffset+3)].text}};
   out=(openOnly?"":std::string("\n"))+restaurant->text(b,o,restaurantEntrySolid(log));
+  if(restaurant->stage==RestaurantStage::Branch) storyInsertConsequenceNote(out,storyBranchConsequenceNote(quest));
   return true;
  }
  if(quest==23 && competition!=nullptr) {
@@ -256,6 +290,7 @@ inline bool storyModalBranchText(const QuestLog& log,int quest,int clock,const D
   const std::array<const char*,4> b{{beats[0],beats[1],beats[2],beats[3]}};
   const std::array<const char*,5> o{{kQuestOptions[static_cast<std::size_t>(branchDef->optionsOffset)].text,kQuestOptions[static_cast<std::size_t>(branchDef->optionsOffset+1)].text,kQuestOptions[static_cast<std::size_t>(branchDef->optionsOffset+2)].text,kQuestOptions[static_cast<std::size_t>(branchDef->optionsOffset+3)].text,kQuestOptions[static_cast<std::size_t>(branchDef->optionsOffset+4)].text}};
   out=(openOnly?"":std::string("\n"))+competition->text(b,o,competitionEarnedPraise(log));
+  if(competition->stage==CompetitionStage::Branch) storyInsertConsequenceNote(out,storyBranchConsequenceNote(quest));
   return true;
  }
  if(quest==13 && lateNight!=nullptr) {
@@ -265,6 +300,7 @@ inline bool storyModalBranchText(const QuestLog& log,int quest,int clock,const D
   const std::array<const char*,2> b{{beats[0],beats[1]}};
   const std::array<const char*,3> o{{kQuestOptions[static_cast<std::size_t>(branchDef->optionsOffset)].text,kQuestOptions[static_cast<std::size_t>(branchDef->optionsOffset+1)].text,kQuestOptions[static_cast<std::size_t>(branchDef->optionsOffset+2)].text}};
   out=(openOnly?"":std::string("\n"))+lateNight->text(b,o,minuteOfDay);
+  if(lateNight->stage==LateNightStage::Branch) storyInsertConsequenceNote(out,storyBranchConsequenceNote(quest));
   return true;
  }
  // Generic branches (every other story quest): the same block the full

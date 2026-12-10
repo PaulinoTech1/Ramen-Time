@@ -107,7 +107,7 @@ public final class FightHudPolicyChecks {
   check(FightHudPolicy.partyToken(5,64,1,false,0,24).equals("P6 64 E1/24"),"one egg shows its count");
   check(FightHudPolicy.partyToken(5,0,0,false,0,24).equals("P6 DOWN"),"down with zero eggs reads DOWN only");
   check(FightHudPolicy.partyToken(5,64,0,true,0,24).equals("P6 DISCONNECTED"),"disconnected hides the egg flag");
-  check(FightHudPolicy.partyToken(0,1,0,false,0,24).equals("P1 1 NO EGGS"),"one HP still shows its number");
+  check(FightHudPolicy.partyToken(0,1,0,false,0,24).equals("P1 1! NO EGGS"),"one HP shows its number with the low marker");
   // Stage B: fresh pickup deltas, the regional cap, defensive clamps.
   check(FightHudPolicy.partyToken(0,100,12,false,3,24).equals("P1 100 E12/24 +3"),"a fresh pickup appends its delta");
   check(FightHudPolicy.partyToken(0,100,24,false,1,24).equals("P1 100 E24/24 +1"),"a cap-clipped pickup shows the actual delta");
@@ -222,6 +222,28 @@ public final class FightHudPolicyChecks {
   check(FightHudPolicy.skipLine("L2").equals("Press L2 to skip"),"the skip line names the Explore binding");
   check(FightHudPolicy.skipLine("X").equals("Press X to skip"),"the skip line follows a remapped binding");
   check(!HudText.partyLine(FightHudPolicy.skipLine("L2")),"the skip line is body text, never a party row");
+  // Fight readability pass 2 (2026-12-09): low HP reads by symbol in
+  // the party line, matching the 3D diamond threshold (35 HP,
+  // kPlayerHealthLowThreshold); boss status states the percent; the
+  // enrage state is named in text where the mechanics have one.
+  check(FightHudPolicy.partyToken(2,34,5,false,0,24).equals("P3 34! E5/24"),"34 HP carries the low marker");
+  check(FightHudPolicy.partyToken(2,35,5,false,0,24).equals("P3 35 E5/24"),"35 HP is not low, no marker");
+  check(FightHudPolicy.partyToken(2,20,0,false,0,24).equals("P3 20! NO EGGS"),"low marker rides the NO EGGS token");
+  check(FightHudPolicy.companionToken("Theo",20).equals("Theo(NPC) 20!"),"companion low HP carries the marker");
+  check(FightHudPolicy.companionToken("Theo",80).equals("Theo(NPC) 80"),"companion healthy HP is bare");
+  check(FightHudPolicy.companionToken("Wren",0).equals("Wren(NPC) DOWN"),"companion down reads DOWN");
+  check(FightHudPolicy.bossStatusText(null,600,600).equals("Boss     600 / 600 (100%)"),"full boss status states 100 percent");
+  check(FightHudPolicy.bossStatusText(null,342,600).equals("Boss     342 / 600 (57%)"),"boss status states the percent");
+  check(FightHudPolicy.bossStatusText("II",150,600).equals("Phase II     150 / 600 (25%)"),"phase boss status states the percent");
+  check(FightHudPolicy.bossStatusText(null,1,600).equals("Boss     1 / 600 (1%)"),"a living boss never reads 0 percent");
+  check(FightHudPolicy.bossStatusText(null,0,600).equals("Boss     0 / 600 (0%)"),"a defeated boss reads 0 percent");
+  check(FightHudPolicy.enraged(false,"",150,600,1),"opening Golden enrages at a quarter HP");
+  check(!FightHudPolicy.enraged(false,"",151,600,1),"opening Golden is calm above a quarter HP");
+  check(FightHudPolicy.enraged(true,"The Golden Chicken",300,1200,2),"rematch Golden enrages at a quarter of the scaled pool");
+  check(!FightHudPolicy.enraged(true,"Kettle Warden",100,600,1),"a regional boss at low HP is not labelled enraged");
+  check(FightHudPolicy.enraged(true,"The Susano Chicken",400,600,5),"Susano stage 5 fights enraged");
+  check(!FightHudPolicy.enraged(true,"The Susano Chicken",400,600,4),"Susano stage 4 is not enraged");
+  check(!FightHudPolicy.enraged(false,"",0,600,1),"a defeated Golden is not enraged");
   System.out.println("FightHudPolicyChecks: "+checks+" checks passed");
  }
 }

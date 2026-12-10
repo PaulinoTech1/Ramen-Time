@@ -25,6 +25,17 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private boolean menuActive() { return inCounter || inBuilder || inChallenge || inCooking || inSoy || inFortune || (inOpening&&!walkingScene); }
  private void menuTouch(int command) {
   if(!focused) return;
+  if(command>=GameHudView.PAUSE_PREVIOUS) {
+   if(!MenuControls.touchPauseBarShown(paused,touchSlotAvailable(),pausePanel)) return;
+   switch(command) {
+    case GameHudView.PAUSE_PREVIOUS: movePauseSelection(-1); break;
+    case GameHudView.PAUSE_NEXT: movePauseSelection(1); break;
+    case GameHudView.PAUSE_SELECT: activatePauseSelection(); break;
+    case GameHudView.PAUSE_BACK: backPause(); break;
+   }
+   refreshPauseHud();
+   return;
+  }
   if(command>=GameHudView.JOURNAL_PREVIOUS) {
    if(!paused || pausePanel!=2 || !touchSlotAvailable()) return;
    switch(command) {
@@ -186,6 +197,8 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private volatile boolean restartPractice;
  private volatile boolean abandonSuiteFightRequested; // Batch S1: Back to Boss Select, consumed on the GL thread in onDrawFrame.
  private boolean touchPlayer;
+ private long antidoteArmedAtMs; // touch antidote two-tap arm (MenuControls.antidoteTapArms)
+ private long restArmMs,lobbyArmMs; private Button restButton,lobbyButton; // two-tap arms for consequential bar buttons (MenuControls.confirmTap)
  private float touchX,touchZ;
  private int touchDirectionMask; // held touch-move buttons (LEFT=1, UP=2, DOWN=4, RIGHT=8); recomputed on release so one button cannot zero another held direction
  private final boolean[] guardHeld=new boolean[12]; // Guard (L1) is a held input; publish() copies it into pending slot 10 per player
@@ -219,13 +232,14 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  }
  private int dualSenseSlot() { for(int p=0;p<Assignments.LIMIT;p++) { int id=controllers.assignments.devices[p]; if(id<0) continue; InputDevice d=InputDevice.getDevice(id); if(d!=null && TriggerFeelPolicy.isDualSense(d.getVendorId(),d.getProductId())) return p; } return -1; }
  private volatile boolean fightActiveCached=false; // last frame's bossFightActive(), for the join-drain edge (Phase E) and the live-fight HUD cap in showHud (volatile: written on the GL thread, read on the UI thread)
- private int settingsSelection=0; // Settings panel row: 0 UI Scale, 1 Render Quality, 2 Reduced motion, 3 Cast Gameplay, 4 Reading voice, 5 Voice style, 6 Character voices, 7 Passive telemetry, 8 RAMEN QA LAB
+ private int settingsSelection=0; // Settings panel row: indices are PauseMenu.SETTINGS_* (0 UI Scale, 1 Render Quality, 2 Reduced motion, 3 Hold to mash, 4 Auto-cross streets, 5 High contrast, 6 Cast Gameplay, 7 Reading voice, 8 Voice style, 9 Character voices, 10 Passive telemetry, 11 RAMEN QA LAB, 12 Field Manual, 13 Longer prompts)
  private int controllersSelection=0; // Controller Options panel row (D7): one per reclaimable reserved-disconnected slot, plus the final Open-controller-lobby row
  private int uiScale=1, renderQuality=1; // Display settings (0 Small/Performance, 1 Normal/Balanced, 2 Large/Automatic); persisted in the "display" prefs
  private volatile boolean focused=true,paused=false;
  private int pauseSelection=0,pausePanel=0; // pause menu: selection 0-9; panel 0 none, 1 character, 2 quests, 3 settings, 4 controllers, 5 QA Lab
  private boolean lastHudPaused=false; private int lastHudPausePanel=0; // pause-menu scroll state: entering pause or switching panels resets the scroll to the top (PauseScrollPolicy).
  private boolean restartArmed=false; // Restart fight needs a second Confirm while armed (Batch B/A2)
+ private boolean returnArmed=false; // Return to Main Menu needs a second Confirm while armed (menus depth 2, same guard as Restart)
  private final MenuNavigation menuNavigation=new MenuNavigation();
  private final android.os.Handler mainHandler=new android.os.Handler(android.os.Looper.getMainLooper()); // delayed masked-impact replay (Batch B/A6)
  private List<JournalBridgePolicy.Target> journalTargets=null; // Batch C (R2): S2 cursor list, parsed from questJournalTargets() on journal-panel entry; the sim is frozen while paused, so the list is stable while paused.
@@ -265,6 +279,19 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private native byte[] saveCampaign();
  private native boolean restoreCampaign(byte[] record);
  private native void assignFreshCampaignId(long nonce);
+ // Save slots + shop checkpoints (Boss design 2026-12-09): RTSLOT 1
+ // record in the slot prefs file; canSaveNow refuses mid-fight saves;
+ // applyCheckpointPlacement resumes Continue at the furthest valid
+ // ramen-shop checkpoint.
+ private native byte[] saveSlotMeta(int slot);
+ private native boolean canSaveNow();
+ private native String saveRefusalReason();
+ private native String checkpointLabel();
+ private native void applyCheckpointPlacement(int presence);
+ private int saveSlot=0;
+ private boolean campaignMode=false;
+ private boolean continuePlacementPending=false;
+ private String lastSaveRefusal=null;
  private native byte[] saveCreditLog();
  private native boolean restoreCreditLog(byte[] record);
  private native boolean bindSlotProfile(int slot,long id);
@@ -364,7 +391,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private native boolean restoreCustomer(byte[] data);
  private native int progressStatus();
  private native String progressText(int players);
- private int lastProgressRevision,lastRunResult;
+ private int lastProgressRevision,lastRunResult; private int autosaveFailures; private long autosaveNextRetryMs; // Save robustness 2: failed autosave commits retry with backoff; the watermark advances only on success
  private MusicController music;
  private CuePlayer cues;
  private VoiceSpeaker voice;
@@ -525,7 +552,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private native String mapText();
  private native void mapDestination(int area);
  private native void setReducedMotion(boolean reduced);
- private native void setAccessibilityOptions(boolean reducedMotion,boolean autoCross,boolean holdToMash);
+ private native void setAccessibilityOptions(boolean reducedMotion,boolean autoCross,boolean holdToMash,boolean longerPrompts);
  private native boolean regionalActive();
  private native String regionalBossName();
  private native void setRenderQuality(int quality);
@@ -569,8 +596,27 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   graphicsProbe=getIntent().getBooleanExtra("gfxProbe",false); bossSuite=getIntent().getBooleanExtra("bossSuite",false); power=(android.os.PowerManager)getSystemService(POWER_SERVICE);
   soloCrewEnabled=getIntent().getBooleanExtra("crewEnabled",!graphicsProbe);
   soloSecondWindEnabled=getIntent().getBooleanExtra("secondWindEnabled",false);
-  checkpointName=getIntent().getBooleanExtra("campaign",false)?"market-campaign":"arena-checkpoint";
-  boolean fresh=!bossSuite && !graphicsProbe && saved==null && getIntent().getBooleanExtra("newGame",false); // BOSS SUITE NO-CLEAR GUARD (B6 Layer 1): suite entry must NEVER run the newGame prefs clear below; the !bossSuite term makes that structural, even for an Intent that carries both extras.
+  campaignMode=getIntent().getBooleanExtra("campaign",false);
+  saveSlot=Math.max(0,Math.min(3,getIntent().getIntExtra("saveSlot",0)));
+  checkpointName=campaignMode?"market-campaign-slot"+saveSlot:"arena-checkpoint";
+  // Legacy migration (Boss-approved format extension): a pre-slot
+  // campaign lives in "market-campaign". On first slot-0 entry its
+  // records copy byte-identically into the slot file; the legacy file
+  // is left untouched, and the RTSLOT record is written on first save.
+  if(campaignMode && saveSlot==0) {
+   android.content.SharedPreferences slotPrefs=getSharedPreferences(checkpointName,MODE_PRIVATE);
+   android.content.SharedPreferences legacyPrefs=getSharedPreferences("market-campaign",MODE_PRIVATE);
+   if(slotPrefs.getAll().isEmpty() && !legacyPrefs.getAll().isEmpty()) {
+    android.content.SharedPreferences.Editor migrate=slotPrefs.edit();
+    for(java.util.Map.Entry<String,?> entry:legacyPrefs.getAll().entrySet()) {
+     if(entry.getValue() instanceof String) migrate.putString(entry.getKey(),(String)entry.getValue());
+     else if(entry.getValue() instanceof Boolean) migrate.putBoolean(entry.getKey(),(Boolean)entry.getValue());
+    }
+    migrate.commit();
+   }
+  }
+  boolean fresh=!bossSuite && !graphicsProbe && saved==null && getIntent().getBooleanExtra("newGame",false);
+  continuePlacementPending=campaignMode && !fresh && !bossSuite && !graphicsProbe; // BOSS SUITE NO-CLEAR GUARD (B6 Layer 1): suite entry must NEVER run the newGame prefs clear below; the !bossSuite term makes that structural, even for an Intent that carries both extras.
   if(fresh) {
    if(!getSharedPreferences(checkpointName,MODE_PRIVATE).edit().clear().commit()) { TextView error=new TextView(this); error.setText("New Game save could not be initialized. Return to controllers and retry."); setContentView(error); return; }
    newCampaign();
@@ -579,134 +625,134 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   setSoloOptions(soloCrewEnabled && !graphicsProbe,soloSecondWindEnabled && !graphicsProbe);
   android.content.SharedPreferences checkpoint=getSharedPreferences(fresh||bossSuite?"new-game-empty":checkpointName,MODE_PRIVATE);
   restoredProgress=saved!=null?saved.getByteArray("progress"):null;
-  if(restoredProgress==null) { try { String record=checkpoint.getString("progress",null); if(record!=null) restoredProgress=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredProgress=null; } }
+  if(restoredProgress==null) { try { String record=checkpoint.getString("progress",null); if(record!=null) restoredProgress=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredProgress=null; noteRejected("Save record could not be read (progress); using defaults"); } }
   restoredLevels=saved!=null?saved.getByteArray("levels"):null;
-  if(restoredLevels==null) { try { String record=checkpoint.getString("levels",null); if(record!=null) restoredLevels=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredLevels=null; } }
+  if(restoredLevels==null) { try { String record=checkpoint.getString("levels",null); if(record!=null) restoredLevels=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredLevels=null; noteRejected("Save record could not be read (levels); using defaults"); } }
   restoredLoadouts=saved!=null?saved.getByteArray("loadouts"):null;
-  if(restoredLoadouts==null) { try { String record=checkpoint.getString("loadouts",null); if(record!=null) restoredLoadouts=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredLoadouts=null; } }
+  if(restoredLoadouts==null) { try { String record=checkpoint.getString("loadouts",null); if(record!=null) restoredLoadouts=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredLoadouts=null; noteRejected("Save record could not be read (loadouts); using defaults"); } }
   restoredMastery=saved!=null?saved.getByteArray("mastery"):null;
-  if(restoredMastery==null) { try { String record=checkpoint.getString("mastery",null); if(record!=null) restoredMastery=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredMastery=null; } }
+  if(restoredMastery==null) { try { String record=checkpoint.getString("mastery",null); if(record!=null) restoredMastery=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredMastery=null; noteRejected("Save record could not be read (mastery); using defaults"); } }
   restoredProfiles=saved!=null?saved.getByteArray("profiles"):null;
-  if(restoredProfiles==null) { try { String record=getSharedPreferences("profiles",MODE_PRIVATE).getString("roster",null); if(record!=null) restoredProfiles=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredProfiles=null; } }
+  if(restoredProfiles==null) { try { String record=getSharedPreferences("profiles",MODE_PRIVATE).getString("roster",null); if(record!=null) restoredProfiles=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredProfiles=null; noteRejected("Save record could not be read (roster); using defaults"); } }
   restoredCampaign=saved!=null?saved.getByteArray("campaign"):null;
-  if(restoredCampaign==null) { try { String record=checkpoint.getString("campaign",null); if(record!=null) restoredCampaign=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredCampaign=null; } }
+  if(restoredCampaign==null) { try { String record=checkpoint.getString("campaign",null); if(record!=null) restoredCampaign=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredCampaign=null; noteRejected("Save record could not be read (campaign); using defaults"); } }
   restoredCreditLog=saved!=null?saved.getByteArray("creditApplied"):null;
-  if(restoredCreditLog==null) { try { String record=getSharedPreferences("profiles",MODE_PRIVATE).getString("creditApplied",null); if(record!=null) restoredCreditLog=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredCreditLog=null; } }
+  if(restoredCreditLog==null) { try { String record=getSharedPreferences("profiles",MODE_PRIVATE).getString("creditApplied",null); if(record!=null) restoredCreditLog=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredCreditLog=null; noteRejected("Save record could not be read (creditApplied); using defaults"); } }
   restoredClock=saved!=null?saved.getByteArray("clock"):null;
-  if(restoredClock==null) { try { String record=checkpoint.getString("clock",null); if(record!=null) restoredClock=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredClock=null; } }
+  if(restoredClock==null) { try { String record=checkpoint.getString("clock",null); if(record!=null) restoredClock=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredClock=null; noteRejected("Save record could not be read (clock); using defaults"); } }
   restoredStuggle=saved!=null?saved.getByteArray("stuggle"):null;
-  if(restoredStuggle==null) { try { String record=checkpoint.getString("stuggle",null); if(record!=null) restoredStuggle=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredStuggle=null; } }
+  if(restoredStuggle==null) { try { String record=checkpoint.getString("stuggle",null); if(record!=null) restoredStuggle=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredStuggle=null; noteRejected("Save record could not be read (stuggle); using defaults"); } }
   restoredTurtle=saved!=null?saved.getByteArray("turtle"):null;
-  if(restoredTurtle==null) { try { String record=checkpoint.getString("turtle",null); if(record!=null) restoredTurtle=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredTurtle=null; } }
+  if(restoredTurtle==null) { try { String record=checkpoint.getString("turtle",null); if(record!=null) restoredTurtle=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredTurtle=null; noteRejected("Save record could not be read (turtle); using defaults"); } }
   restoredMissRamen=saved!=null?saved.getByteArray("missRamen"):null;
-  if(restoredMissRamen==null) { try { String record=checkpoint.getString("missRamen",null); if(record!=null) restoredMissRamen=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredMissRamen=null; } }
+  if(restoredMissRamen==null) { try { String record=checkpoint.getString("missRamen",null); if(record!=null) restoredMissRamen=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredMissRamen=null; noteRejected("Save record could not be read (missRamen); using defaults"); } }
   restoredMissInterior=saved!=null?saved.getByteArray("missInterior"):null;
-  if(restoredMissInterior==null) { try { String record=checkpoint.getString("missInterior",null); if(record!=null) restoredMissInterior=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredMissInterior=null; } }
+  if(restoredMissInterior==null) { try { String record=checkpoint.getString("missInterior",null); if(record!=null) restoredMissInterior=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredMissInterior=null; noteRejected("Save record could not be read (missInterior); using defaults"); } }
   restoredTotalityWall=saved!=null?saved.getByteArray("totalityWall"):null;
-  if(restoredTotalityWall==null) { try { String record=checkpoint.getString("totalityWall",null); if(record!=null) restoredTotalityWall=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredTotalityWall=null; } }
+  if(restoredTotalityWall==null) { try { String record=checkpoint.getString("totalityWall",null); if(record!=null) restoredTotalityWall=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredTotalityWall=null; noteRejected("Save record could not be read (totalityWall); using defaults"); } }
   restoredWorcesterCommon=saved!=null?saved.getByteArray("worcesterCommon"):null;
   restoredUnionStation=saved!=null?saved.getByteArray("unionStation"):null;
-  if(restoredUnionStation==null) { try { String record=checkpoint.getString("unionStation",null); if(record!=null) restoredUnionStation=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredUnionStation=null; } }
+  if(restoredUnionStation==null) { try { String record=checkpoint.getString("unionStation",null); if(record!=null) restoredUnionStation=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredUnionStation=null; noteRejected("Save record could not be read (unionStation); using defaults"); } }
   restoredMechanicsHall=saved!=null?saved.getByteArray("mechanicsHall"):null;
-  if(restoredMechanicsHall==null) { try { String record=checkpoint.getString("mechanicsHall",null); if(record!=null) restoredMechanicsHall=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredMechanicsHall=null; } }
+  if(restoredMechanicsHall==null) { try { String record=checkpoint.getString("mechanicsHall",null); if(record!=null) restoredMechanicsHall=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredMechanicsHall=null; noteRejected("Save record could not be read (mechanicsHall); using defaults"); } }
   restoredBlackstoneCanal=saved!=null?saved.getByteArray("blackstoneCanal"):null;
-  if(restoredBlackstoneCanal==null) { try { String record=checkpoint.getString("blackstoneCanal",null); if(record!=null) restoredBlackstoneCanal=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredBlackstoneCanal=null; } }
+  if(restoredBlackstoneCanal==null) { try { String record=checkpoint.getString("blackstoneCanal",null); if(record!=null) restoredBlackstoneCanal=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredBlackstoneCanal=null; noteRejected("Save record could not be read (blackstoneCanal); using defaults"); } }
   restoredBancroftTower=saved!=null?saved.getByteArray("bancroftTower"):null;
-  if(restoredBancroftTower==null) { try { String record=checkpoint.getString("bancroftTower",null); if(record!=null) restoredBancroftTower=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredBancroftTower=null; } }
+  if(restoredBancroftTower==null) { try { String record=checkpoint.getString("bancroftTower",null); if(record!=null) restoredBancroftTower=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredBancroftTower=null; noteRejected("Save record could not be read (bancroftTower); using defaults"); } }
   restoredGreenHillPark=saved!=null?saved.getByteArray("greenHillPark"):null;
-  if(restoredGreenHillPark==null) { try { String record=checkpoint.getString("greenHillPark",null); if(record!=null) restoredGreenHillPark=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredGreenHillPark=null; } }
+  if(restoredGreenHillPark==null) { try { String record=checkpoint.getString("greenHillPark",null); if(record!=null) restoredGreenHillPark=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredGreenHillPark=null; noteRejected("Save record could not be read (greenHillPark); using defaults"); } }
   restoredAntiquarianSociety=saved!=null?saved.getByteArray("antiquarianSociety"):null;
-  if(restoredAntiquarianSociety==null) { try { String record=checkpoint.getString("antiquarianSociety",null); if(record!=null) restoredAntiquarianSociety=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredAntiquarianSociety=null; } }
-  if(restoredWorcesterCommon==null) { try { String record=checkpoint.getString("worcesterCommon",null); if(record!=null) restoredWorcesterCommon=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredWorcesterCommon=null; } }
+  if(restoredAntiquarianSociety==null) { try { String record=checkpoint.getString("antiquarianSociety",null); if(record!=null) restoredAntiquarianSociety=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredAntiquarianSociety=null; noteRejected("Save record could not be read (antiquarianSociety); using defaults"); } }
+  if(restoredWorcesterCommon==null) { try { String record=checkpoint.getString("worcesterCommon",null); if(record!=null) restoredWorcesterCommon=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredWorcesterCommon=null; noteRejected("Save record could not be read (worcesterCommon); using defaults"); } }
   restoredHistoricalEasterEggs=saved!=null?saved.getByteArray("historicalEasterEggs"):null;
-  if(restoredHistoricalEasterEggs==null) { try { String record=checkpoint.getString("historicalEasterEggs",null); if(record!=null) restoredHistoricalEasterEggs=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredHistoricalEasterEggs=null; } }
+  if(restoredHistoricalEasterEggs==null) { try { String record=checkpoint.getString("historicalEasterEggs",null); if(record!=null) restoredHistoricalEasterEggs=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredHistoricalEasterEggs=null; noteRejected("Save record could not be read (historicalEasterEggs); using defaults"); } }
   restoredHistoricalMap=saved!=null?saved.getByteArray("historicalMap"):null;
-  if(restoredHistoricalMap==null) { try { String record=checkpoint.getString("historicalMap",null); if(record!=null) restoredHistoricalMap=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredHistoricalMap=null; } }
+  if(restoredHistoricalMap==null) { try { String record=checkpoint.getString("historicalMap",null); if(record!=null) restoredHistoricalMap=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredHistoricalMap=null; noteRejected("Save record could not be read (historicalMap); using defaults"); } }
   restoredBettysExterior=saved!=null?saved.getByteArray("bettysExterior"):null;
-  if(restoredBettysExterior==null) { try { String record=checkpoint.getString("bettysExterior",null); if(record!=null) restoredBettysExterior=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredBettysExterior=null; } }
+  if(restoredBettysExterior==null) { try { String record=checkpoint.getString("bettysExterior",null); if(record!=null) restoredBettysExterior=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredBettysExterior=null; noteRejected("Save record could not be read (bettysExterior); using defaults"); } }
   restoredBettysInterior=saved!=null?saved.getByteArray("bettysInterior"):null;
-  if(restoredBettysInterior==null) { try { String record=checkpoint.getString("bettysInterior",null); if(record!=null) restoredBettysInterior=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredBettysInterior=null; } }
+  if(restoredBettysInterior==null) { try { String record=checkpoint.getString("bettysInterior",null); if(record!=null) restoredBettysInterior=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredBettysInterior=null; noteRejected("Save record could not be read (bettysInterior); using defaults"); } }
   restoredSouthbridgeNpcs=saved!=null?saved.getByteArray("southbridgeNpcs"):null;
-  if(restoredSouthbridgeNpcs==null) { try { String record=checkpoint.getString("southbridgeNpcs",null); if(record!=null) restoredSouthbridgeNpcs=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredSouthbridgeNpcs=null; } }
+  if(restoredSouthbridgeNpcs==null) { try { String record=checkpoint.getString("southbridgeNpcs",null); if(record!=null) restoredSouthbridgeNpcs=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredSouthbridgeNpcs=null; noteRejected("Save record could not be read (southbridgeNpcs); using defaults"); } }
   restoredHistoricalNpcs=saved!=null?saved.getByteArray("historicalNpcs"):null;
-  if(restoredHistoricalNpcs==null) { try { String record=checkpoint.getString("historicalNpcs",null); if(record!=null) restoredHistoricalNpcs=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredHistoricalNpcs=null; } }
+  if(restoredHistoricalNpcs==null) { try { String record=checkpoint.getString("historicalNpcs",null); if(record!=null) restoredHistoricalNpcs=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredHistoricalNpcs=null; noteRejected("Save record could not be read (historicalNpcs); using defaults"); } }
   restoredConvergence=saved!=null?saved.getByteArray("convergence"):null;
-  if(restoredConvergence==null) { try { String record=checkpoint.getString("convergence",null); if(record!=null) restoredConvergence=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredConvergence=null; } }
+  if(restoredConvergence==null) { try { String record=checkpoint.getString("convergence",null); if(record!=null) restoredConvergence=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredConvergence=null; noteRejected("Save record could not be read (convergence); using defaults"); } }
   restoredBrothWalkers=saved!=null?saved.getByteArray("brothWalkers"):null;
-  if(restoredBrothWalkers==null) { try { String record=checkpoint.getString("brothWalkers",null); if(record!=null) restoredBrothWalkers=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredBrothWalkers=null; } }
+  if(restoredBrothWalkers==null) { try { String record=checkpoint.getString("brothWalkers",null); if(record!=null) restoredBrothWalkers=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredBrothWalkers=null; noteRejected("Save record could not be read (brothWalkers); using defaults"); } }
   restoredNpcs=saved!=null?saved.getByteArray("npcs"):null;
-  if(restoredNpcs==null) { try { String record=checkpoint.getString("npcs",null); if(record!=null) restoredNpcs=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredNpcs=null; } }
+  if(restoredNpcs==null) { try { String record=checkpoint.getString("npcs",null); if(record!=null) restoredNpcs=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredNpcs=null; noteRejected("Save record could not be read (npcs); using defaults"); } }
   restoredNpcMemory=saved!=null?saved.getByteArray("npcMemory"):null;
-  if(restoredNpcMemory==null) { try { String record=checkpoint.getString("npcMemory",null); if(record!=null) restoredNpcMemory=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredNpcMemory=null; } }
+  if(restoredNpcMemory==null) { try { String record=checkpoint.getString("npcMemory",null); if(record!=null) restoredNpcMemory=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredNpcMemory=null; noteRejected("Save record could not be read (npcMemory); using defaults"); } }
   restoredTechnocopia=saved!=null?saved.getByteArray("technocopia"):null;
-  if(restoredTechnocopia==null) { try { String record=checkpoint.getString("technocopia",null); if(record!=null) restoredTechnocopia=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredTechnocopia=null; } }
+  if(restoredTechnocopia==null) { try { String record=checkpoint.getString("technocopia",null); if(record!=null) restoredTechnocopia=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredTechnocopia=null; noteRejected("Save record could not be read (technocopia); using defaults"); } }
   restoredBoss=saved!=null?saved.getByteArray("boss"):null;
-  if(restoredBoss==null) { try { String record=checkpoint.getString("boss",null); if(record!=null) restoredBoss=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredBoss=null; } }
+  if(restoredBoss==null) { try { String record=checkpoint.getString("boss",null); if(record!=null) restoredBoss=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredBoss=null; noteRejected("Save record could not be read (boss); using defaults"); } }
   restoredDomain=saved!=null?saved.getByteArray("domain"):null;
-  if(restoredDomain==null) { try { String record=checkpoint.getString("domain",null); if(record!=null) restoredDomain=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredDomain=null; } }
+  if(restoredDomain==null) { try { String record=checkpoint.getString("domain",null); if(record!=null) restoredDomain=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredDomain=null; noteRejected("Save record could not be read (domain); using defaults"); } }
   restoredFight=saved!=null?saved.getByteArray("fight"):null;
   if(restoredFight==null) {
    try { String text=checkpoint.getString("fight",null); if(text!=null) restoredFight=android.util.Base64.decode(text,android.util.Base64.NO_WRAP); }
-   catch(IllegalArgumentException ignored) { restoredFight=null; }
+   catch(IllegalArgumentException bad) { restoredFight=null; noteRejected("Save record could not be read (fight); using defaults"); }
   }
   restoredOpening=saved!=null?saved.getByteArray("opening"):null;
   if(restoredOpening==null) {
    try { String text=checkpoint.getString("opening",null); if(text!=null) restoredOpening=android.util.Base64.decode(text,android.util.Base64.NO_WRAP); }
-   catch(IllegalArgumentException ignored) { restoredOpening=null; }
+   catch(IllegalArgumentException bad) { restoredOpening=null; noteRejected("Save record could not be read (opening); using defaults"); }
   }
   restoredMeal=saved!=null?saved.getByteArray("meal"):null;
   if(restoredMeal==null) {
    try { String text=checkpoint.getString("meal",null); if(text!=null) restoredMeal=android.util.Base64.decode(text,android.util.Base64.NO_WRAP); }
-   catch(IllegalArgumentException ignored) { restoredMeal=null; }
+   catch(IllegalArgumentException bad) { restoredMeal=null; noteRejected("Save record could not be read (meal); using defaults"); }
   }
   restoredStory=saved!=null?saved.getByteArray("story"):null;
   if(restoredStory==null) {
    try { String text=checkpoint.getString("story",null); if(text!=null) restoredStory=android.util.Base64.decode(text,android.util.Base64.NO_WRAP); }
-   catch(IllegalArgumentException ignored) { restoredStory=null; }
+   catch(IllegalArgumentException bad) { restoredStory=null; noteRejected("Save record could not be read (story); using defaults"); }
   }
   restoredCat=saved!=null?saved.getByteArray("cat"):null;
   if(restoredCat==null) {
    try { String text=checkpoint.getString("cat",null); if(text!=null) restoredCat=android.util.Base64.decode(text,android.util.Base64.NO_WRAP); }
-   catch(IllegalArgumentException ignored) { restoredCat=null; }
+   catch(IllegalArgumentException bad) { restoredCat=null; noteRejected("Save record could not be read (cat); using defaults"); }
   }
   restoredWeather=saved!=null?saved.getByteArray("weather"):null;
   if(restoredWeather==null) {
    try { String text=checkpoint.getString("weather",null); if(text!=null) restoredWeather=android.util.Base64.decode(text,android.util.Base64.NO_WRAP); }
-   catch(IllegalArgumentException ignored) { restoredWeather=null; }
+   catch(IllegalArgumentException bad) { restoredWeather=null; noteRejected("Save record could not be read (weather); using defaults"); }
   }
   restoredCooking=saved!=null?saved.getByteArray("cooking"):null;
   if(restoredCooking==null) {
    try { String text=checkpoint.getString("cooking",null); if(text!=null) restoredCooking=android.util.Base64.decode(text,android.util.Base64.NO_WRAP); }
-   catch(IllegalArgumentException ignored) { restoredCooking=null; }
+   catch(IllegalArgumentException bad) { restoredCooking=null; noteRejected("Save record could not be read (cooking); using defaults"); }
   }
   restoredCustomer=saved!=null?saved.getByteArray("customer"):null;
   if(restoredCustomer==null) {
    try { String text=checkpoint.getString("customer",null); if(text!=null) restoredCustomer=android.util.Base64.decode(text,android.util.Base64.NO_WRAP); }
-   catch(IllegalArgumentException ignored) { restoredCustomer=null; }
+   catch(IllegalArgumentException bad) { restoredCustomer=null; noteRejected("Save record could not be read (customer); using defaults"); }
   }
   restoredWorld=saved!=null?saved.getByteArray("world"):null;
   if(restoredWorld==null) {
    try { String text=checkpoint.getString("world",null); if(text!=null) restoredWorld=android.util.Base64.decode(text,android.util.Base64.NO_WRAP); }
-   catch(IllegalArgumentException ignored) { restoredWorld=null; }
+   catch(IllegalArgumentException bad) { restoredWorld=null; noteRejected("Save record could not be read (world); using defaults"); }
   }
   restoredWinter=saved!=null?saved.getByteArray("winter"):null;
   if(restoredWinter==null) {
    try { String text=checkpoint.getString("winter",null); if(text!=null) restoredWinter=android.util.Base64.decode(text,android.util.Base64.NO_WRAP); }
-   catch(IllegalArgumentException ignored) { restoredWinter=null; }
+   catch(IllegalArgumentException bad) { restoredWinter=null; noteRejected("Save record could not be read (winter); using defaults"); }
   }
   restoredFortune=saved!=null?saved.getByteArray("fortune"):null;
   byte[] preferenceFortune=null;
   try { String text=checkpoint.getString("fortune",null); if(text!=null) preferenceFortune=android.util.Base64.decode(text,android.util.Base64.NO_WRAP); }
-  catch(IllegalArgumentException ignored) { preferenceFortune=null; }
+  catch(IllegalArgumentException bad) { preferenceFortune=null; noteRejected("Save record could not be read (fortune); using defaults"); }
   restoredFortune=mergeFortune(restoredFortune,preferenceFortune); // validated monotonic high-water ledger
   restoredChats=saved!=null?saved.getByteArray("chats"):null;
   if(restoredChats==null) {
    try { String text=checkpoint.getString("chats",null); if(text!=null) restoredChats=android.util.Base64.decode(text,android.util.Base64.NO_WRAP); }
-   catch(IllegalArgumentException ignored) { restoredChats=null; }
+   catch(IllegalArgumentException bad) { restoredChats=null; noteRejected("Save record could not be read (chats); using defaults"); }
    try { String text=checkpoint.getString("quests",null); if(text!=null) restoredQuests=android.util.Base64.decode(text,android.util.Base64.NO_WRAP); }
-   catch(IllegalArgumentException ignored) { restoredQuests=null; }
+   catch(IllegalArgumentException bad) { restoredQuests=null; noteRejected("Save record could not be read (quests); using defaults"); }
    try { String text=checkpoint.getString("hospital",null); if(text!=null) restoredHospital=android.util.Base64.decode(text,android.util.Base64.NO_WRAP); }
-   catch(IllegalArgumentException ignored) { restoredHospital=null; }
+   catch(IllegalArgumentException bad) { restoredHospital=null; noteRejected("Save record could not be read (hospital); using defaults"); }
   }
   if(restoredFight!=null) Arrays.fill(triggerArmed,false);
   paused=graphicsProbe || (saved!=null?saved.getBoolean("paused"):checkpoint.getBoolean("paused",false));
@@ -783,8 +829,8 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   LinearLayout actions=new LinearLayout(this);
   String[] moveLabels={"LEFT","UP","DOWN","RIGHT"};
   for(int direction=0;direction<4;direction++) { final int d=direction; Button move=new Button(this); move.setText(moveLabels[d]); move.setFocusable(false);
-   move.setOnTouchListener((v,e)->{ if(controllers.assignments.devices[0]>=0 || paused || !focused) return false;
-    int action=e.getActionMasked(); boolean down=action==MotionEvent.ACTION_DOWN || action==MotionEvent.ACTION_POINTER_DOWN,up=action==MotionEvent.ACTION_UP || action==MotionEvent.ACTION_POINTER_UP || action==MotionEvent.ACTION_CANCEL;
+   move.setOnTouchListener((v,e)->{ int action=e.getActionMasked(); boolean down=action==MotionEvent.ACTION_DOWN || action==MotionEvent.ACTION_POINTER_DOWN,up=action==MotionEvent.ACTION_UP || action==MotionEvent.ACTION_POINTER_UP || action==MotionEvent.ACTION_CANCEL;
+    if(!up && (controllers.assignments.devices[0]>=0 || paused || !focused)) return false; // release always clears: a pad joining mid-hold must not strand a direction
     if(down) { touchPlayer=true; if(v.getParent()!=null) v.getParent().requestDisallowInterceptTouchEvent(true); touchDirectionMask|=1<<d; }
     else if(up) { touchDirectionMask&=~(1<<d); if(touchDirectionMask==0 && v.getParent()!=null) v.getParent().requestDisallowInterceptTouchEvent(false); }
     else return true;
@@ -794,22 +840,22 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   practiceGuard=practiceHoldButton("GUARD",false); actions.addView(practiceGuard);
   practiceSkip=practiceHoldButton("SKIP WARM-UP",true); actions.addView(practiceSkip);
   Button restart=new Button(this); restart.setText("RESTART FIGHT"); restart.setFocusable(false); restart.setOnClickListener(v->showRestartDialog()); actions.addView(restart);
-  Button collect=new Button(this); collect.setText("PICK UP EGGS"); collect.setFocusable(false); collect.setOnClickListener(v->{ if(!paused && focused) synchronized(inputLock) { if(touchPlayer && controllers.assignments.devices[0]<0) collectPending|=1; } }); actions.addView(collect);
-  Button interact=new Button(this); interact.setText("INTERACT"); interact.setFocusable(false); interact.setOnTouchListener((v,e)->{ if(controllers.assignments.devices[0]>=0 || paused || !focused) return false; boolean down=e.getActionMasked()==MotionEvent.ACTION_DOWN,up=e.getActionMasked()==MotionEvent.ACTION_UP || e.getActionMasked()==MotionEvent.ACTION_CANCEL; if(!down && !up) return true; touchPlayer=true; synchronized(inputLock) { interacting[0]=down; } publish(); if(up) v.performClick(); return true; }); actions.addView(interact);
+  Button collect=new Button(this); collect.setText("PICK UP EGGS"); collect.setFocusable(false); collect.setOnClickListener(v->{ if(!paused && focused && controllers.assignments.devices[0]<0) { touchPlayer=true; synchronized(inputLock) { collectPending|=1; } publish(); } }); actions.addView(collect);
+  Button interact=new Button(this); interact.setText("INTERACT"); interact.setFocusable(false); interact.setOnTouchListener((v,e)->{ boolean down=e.getActionMasked()==MotionEvent.ACTION_DOWN,up=e.getActionMasked()==MotionEvent.ACTION_UP || e.getActionMasked()==MotionEvent.ACTION_CANCEL; if(!up && (controllers.assignments.devices[0]>=0 || paused || !focused)) return false; if(!down && !up) return true; if(down) touchPlayer=true; synchronized(inputLock) { interacting[0]=down; } publish(); if(up) v.performClick(); return true; }); actions.addView(interact);
   Button dodge=new Button(this); dodge.setText("DODGE / BACK"); dodge.setFocusable(false); dodge.setOnClickListener(v->{ if(!paused && focused) { touchPlayer=controllers.assignments.devices[0]<0; synchronized(inputLock) { if(touchPlayer) { if(inCounter && counterPanel>=2 && counterPanel<=4) counterBackRequested=true; else pending[6]=1; } } hudDirty=true; publish(); } }); actions.addView(dodge);
   // Ramen Counter sits right after the core actions so it is never cut off at the end of the scrolling bar (Boss 2026-11-15).
   Button counter=new Button(this); counter.setText("RAMEN COUNTER"); counter.setFocusable(false); counter.setOnClickListener(v->{ if(!paused && focused) { openCounterRequested=true; hudDirty=true; } }); actions.addView(counter);
   Button skip=new Button(this); skip.setText("SKIP ARRIVAL"); skip.setFocusable(false); skip.setOnClickListener(null); skip.setOnTouchListener((v,e)->{ if(e.getAction()==android.view.MotionEvent.ACTION_DOWN){ skipArrivalDownMs=android.os.SystemClock.uptimeMillis(); return true; } if(e.getAction()==android.view.MotionEvent.ACTION_UP || e.getAction()==android.view.MotionEvent.ACTION_CANCEL){ if(e.getAction()==android.view.MotionEvent.ACTION_UP && !paused && focused && skipArrivalDownMs>0 && android.os.SystemClock.uptimeMillis()-skipArrivalDownMs>=1000L){ queueRenderEvent(()->skipArrival()); requestFrame(); } skipArrivalDownMs=0; return true; } return false; }); actions.addView(skip);
   Button market=new Button(this); market.setText("MARKET OPENING"); market.setFocusable(false); market.setOnClickListener(v->replayOpening()); actions.addView(market);
-  Button rest=new Button(this); rest.setText("REST UNTIL MORNING"); rest.setFocusable(false); rest.setOnClickListener(v->{ if(!paused && focused) { restRequested=true; hudDirty=true; } }); actions.addView(rest);
+  Button rest=new Button(this); restButton=rest; rest.setText("REST UNTIL MORNING"); rest.setFocusable(false); rest.setOnClickListener(v->{ if(paused || !focused) return; long now=android.os.SystemClock.uptimeMillis(); if(MenuControls.confirmTap(restArmMs,now)) { restArmMs=0; rest.setText("Rest until morning"); restRequested=true; } else { restArmMs=now; rest.setText("Tap again: rest"); } hudDirty=true; }); actions.addView(rest);
   Button sauces=new Button(this); sauces.setText("SOY SAUCES"); sauces.setFocusable(false); sauces.setOnClickListener(v->{ if(!paused&&focused) { openSoyRequested=true; hudDirty=true; } }); actions.addView(sauces);
   Button builder=new Button(this); builder.setText("BOWL BUILDER"); builder.setFocusable(false); builder.setOnClickListener(v->{ if(!paused&&focused) { openBowlBuilderRequested=true; hudDirty=true; } }); actions.addView(builder);
   Button cat=new Button(this); cat.setText("MARKET CAT"); cat.setFocusable(false); cat.setOnClickListener(v->{ if(!paused && focused) { openCatRequested=true; hudDirty=true; } }); actions.addView(cat);
   Button explore=new Button(this); explore.setText("EXPLORE DISTRICT"); explore.setFocusable(false); explore.setOnClickListener(v->{ if(!paused && focused) { exploreRequested=true; hudDirty=true; } }); actions.addView(explore);
   Button winter=new Button(this); winter.setText("CANAL MOMENT"); winter.setFocusable(false); winter.setOnClickListener(v->{ if(!paused && focused) { openWinterRequested=true; hudDirty=true; } }); actions.addView(winter);
   Button chat=new Button(this); chat.setText("NPC CHAT"); chat.setFocusable(false); chat.setOnClickListener(v->{ if(!paused && focused) { npcChatRequested=true; hudDirty=true; } }); actions.addView(chat);
-  Button musicButton=new Button(this); musicButton.setText(music==null?"MUSIC UNAVAILABLE":music.muted()?"MUSIC OFF":"MUSIC ON"); musicButton.setFocusable(false);
-  musicButton.setOnClickListener(v->{ if(music==null) return; music.toggleMute(); if(voice!=null) voice.setMuted(music.muted()); musicButton.setText(music==null?"MUSIC UNAVAILABLE":music.muted()?"MUSIC OFF":"MUSIC ON"); });
+  Button musicButton=new Button(this); musicButton.setText(music==null?"MUSIC UNAVAILABLE":music.muted()?"MUSIC+VOICE OFF":"MUSIC+VOICE ON"); musicButton.setFocusable(false);
+  musicButton.setOnClickListener(v->{ if(music==null) return; music.toggleMute(); if(voice!=null) voice.setMuted(music.muted()); musicButton.setText(music==null?"MUSIC UNAVAILABLE":music.muted()?"MUSIC+VOICE OFF":"MUSIC+VOICE ON"); });
   musicButton.setOnLongClickListener(v->{ new android.app.AlertDialog.Builder(this).setTitle("Music credits (CC0)").setMessage(MusicController.CREDITS).setPositiveButton("OK",null).show(); return true; }); actions.addView(musicButton);
   Button profile=new Button(this); profile.setText("PROFILE OFF"); profile.setFocusable(false);
   profile.setOnClickListener(v->{ profiling=!profiling; profile.setText(profiling?"PROFILE ON (hold: reset)":"PROFILE OFF"); final boolean enabled=profiling; queueRenderEvent(()->{ configureProfile(enabled,true); profileCallbacks=0; hudDirty=true; }); requestFrame(); });
@@ -818,14 +864,14 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   upscaleButton.setOnClickListener(v->{ upscaleMode=(upscaleMode+1)%3; upscaleButton.setText(upscaleMode==0?"UPSCALE OFF":upscaleMode==1?"UPSCALE GPU":"UPSCALE GPU+ML"); final int mode=upscaleMode; queueRenderEvent(()->{ setUpscaleMode(mode); hudDirty=true; }); requestFrame(); }); actions.addView(upscaleButton);
   Button pause=new Button(this); pause.setText("PAUSE / RESUME"); pause.setFocusable(false); pause.setOnClickListener(v->togglePause()); actions.addView(pause);
   Button resume=new Button(this); resume.setText("MENU: RESUME"); resume.setFocusable(false); resume.setOnClickListener(v->{ if(paused) togglePause(); }); actions.addView(resume);
-  Button character=new Button(this); character.setText("MENU: CHARACTER"); character.setFocusable(false); character.setOnClickListener(v->{ if(paused) { pausePanel=1; controllers.reclaim=-1; refreshPauseHud(); } }); actions.addView(character);
+  Button character=new Button(this); character.setText("MENU: CHARACTER"); character.setFocusable(false); character.setOnClickListener(v->{ if(paused && PauseMenu.touchAllowed(visiblePauseFeatures(),1)) { pausePanel=1; controllers.reclaim=-1; refreshPauseHud(); } }); actions.addView(character);
   Button menuBuilder=new Button(this); menuBuilder.setText("MENU: BOWL BUILDER"); menuBuilder.setFocusable(false); menuBuilder.setOnClickListener(v->{ if(paused && PauseMenu.visible(visiblePauseFeatures(),2)) { openBowlBuilderRequested=true; togglePause(); } }); actions.addView(menuBuilder);
   Button quests=new Button(this); quests.setText("MENU: QUESTS"); quests.setFocusable(false); quests.setOnClickListener(v->{ if(paused && PauseMenu.visible(visiblePauseFeatures(),3)) { openJournal(); refreshPauseHud(); } }); actions.addView(quests);
-  Button settings=new Button(this); settings.setText("MENU: SETTINGS"); settings.setFocusable(false); settings.setOnClickListener(v->{ if(paused) { pausePanel=3; controllers.reclaim=-1; refreshPauseHud(); } }); actions.addView(settings);
-  Button qaLab=new Button(this); qaLab.setText("MENU: QA LAB"); qaLab.setFocusable(false); qaLab.setOnClickListener(v->{ if(paused) { pausePanel=5; qaLabSelection=0; controllers.reclaim=-1; refreshPauseHud(); } }); actions.addView(qaLab);
-  Button menuControllers=new Button(this); menuControllers.setText("MENU: CONTROLLERS"); menuControllers.setFocusable(false); menuControllers.setOnClickListener(v->{ if(paused) startActivity(new android.content.Intent(this,ControllerActivity.class)); }); actions.addView(menuControllers);
-  Button exit=new Button(this); exit.setText("MENU: EXIT TO MAIN MENU"); exit.setFocusable(false); exit.setOnClickListener(v->{ if(paused) finish(); }); actions.addView(exit);
-  Button lobby=new Button(this); lobby.setText("CONTROLLERS"); lobby.setFocusable(false); lobby.setOnClickListener(v->finish()); actions.addView(lobby);
+  Button settings=new Button(this); settings.setText("MENU: SETTINGS"); settings.setFocusable(false); settings.setOnClickListener(v->{ if(paused && PauseMenu.touchAllowed(visiblePauseFeatures(),5)) { pausePanel=3; controllers.reclaim=-1; refreshPauseHud(); } }); actions.addView(settings);
+  Button qaLab=new Button(this); qaLab.setText("MENU: QA LAB"); qaLab.setFocusable(false); qaLab.setOnClickListener(v->{ if(paused && PauseMenu.touchAllowed(visiblePauseFeatures(),PauseMenu.QA_LAB_TOUCH)) { pausePanel=5; qaLabSelection=0; controllers.reclaim=-1; refreshPauseHud(); } }); actions.addView(qaLab);
+  Button menuControllers=new Button(this); menuControllers.setText("MENU: CONTROLLERS"); menuControllers.setFocusable(false); menuControllers.setOnClickListener(v->{ if(paused && PauseMenu.touchAllowed(visiblePauseFeatures(),6)) startActivity(new android.content.Intent(this,ControllerActivity.class)); }); actions.addView(menuControllers);
+  Button exit=new Button(this); exit.setText("MENU: EXIT TO MAIN MENU"); exit.setFocusable(false); exit.setOnClickListener(v->{ if(!paused) return; if(returnArmed) { returnArmed=false; finish(); } else { returnArmed=true; exit.setText("Menu: Exit to Main Menu? Tap again"); refreshPauseHud(); } }); actions.addView(exit);
+  Button lobby=new Button(this); lobbyButton=lobby; lobby.setText("CONTROLLERS"); lobby.setFocusable(false); lobby.setOnClickListener(v->{ long now=android.os.SystemClock.uptimeMillis(); if(MenuControls.confirmTap(lobbyArmMs,now)) finish(); else { lobbyArmMs=now; lobby.setText("Tap again: controllers"); } }); actions.addView(lobby);
   for(int i=0;i<actions.getChildCount();i++) if(actions.getChildAt(i) instanceof Button) {
    Button action=(Button)actions.getChildAt(i); String actionName=action.getText().toString(); int discovery=0;
    if(actionName.equals("BOWL BUILDER") || actionName.equals("MENU: BOWL BUILDER") || actionName.equals("SOY SAUCES") || actionName.equals("REST UNTIL MORNING")) discovery=1<<2;
@@ -835,7 +881,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    else if(actionName.equals("CANAL MOMENT")) discovery=1<<9;
    else if(actionName.equals("RAMEN COUNTER") || actionName.equals("EXPLORE DISTRICT")) discovery=1<<10;
    if(discovery!=0) { action.setTag(discovery); action.setVisibility(View.GONE); }
-   action.setAllCaps(false); action.setTextSize(12);
+   action.setAllCaps(false); action.setTextSize(12); action.setMinHeight(Math.round(48*getResources().getDisplayMetrics().density)); action.setMinWidth(Math.round(48*getResources().getDisplayMetrics().density));
    action.setText(HudText.title(action.getText().toString())); action.setTextColor(GlassTextStylePolicy.CREAM_ARGB);
    action.setBackgroundTintList(android.content.res.ColorStateList.valueOf(GlassTextStylePolicy.BUTTON_ARGB)); action.setElevation(Math.round(GlassTextStylePolicy.BUTTON_ELEVATION_DP*getResources().getDisplayMetrics().density));
   }
@@ -900,7 +946,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    }
    return true;
   });
-  Button antidote=new Button(this);antidote.setText("Use Antidote");antidote.setFocusable(false);antidote.setAllCaps(false);antidote.setTextSize(12);antidote.setText(HudText.title("Use Antidote"));antidote.setTextColor(GlassTextStylePolicy.CREAM_ARGB);antidote.setBackgroundTintList(android.content.res.ColorStateList.valueOf(GlassTextStylePolicy.BUTTON_ARGB));antidote.setElevation(Math.round(GlassTextStylePolicy.BUTTON_ELEVATION_DP*getResources().getDisplayMetrics().density));antidote.setOnClickListener(v->{if(!paused)queueRenderEvent(()->{useAntidote(MenuControls.actor(controllers.assignments.devices));hudDirty=true;});});actions.addView(antidote);
+  Button antidote=new Button(this);antidote.setText("Use Antidote");antidote.setFocusable(false);antidote.setAllCaps(false);antidote.setTextSize(12);antidote.setMinHeight(Math.round(48*getResources().getDisplayMetrics().density));antidote.setMinWidth(Math.round(48*getResources().getDisplayMetrics().density));antidote.setText(HudText.title("Use Antidote"));antidote.setTextColor(GlassTextStylePolicy.CREAM_ARGB);antidote.setBackgroundTintList(android.content.res.ColorStateList.valueOf(GlassTextStylePolicy.BUTTON_ARGB));antidote.setElevation(Math.round(GlassTextStylePolicy.BUTTON_ELEVATION_DP*getResources().getDisplayMetrics().density));antidote.setOnClickListener(v->{if(paused)return;long now=android.os.SystemClock.uptimeMillis();if(MenuControls.antidoteTapArms(antidoteArmedAtMs,now)){antidoteArmedAtMs=now;antidote.setText("Tap again: Use Antidote");return;}antidoteArmedAtMs=0;antidote.setText("Use Antidote");queueRenderEvent(()->{useAntidote(MenuControls.actor(controllers.assignments.devices));hudDirty=true;});});actions.addView(antidote);
   // Video cutscene view: added LAST so it sits above the HUD, the
   // action bar, and the QTE cue; MATCH_PARENT, GONE when idle. Touches
   // are consumed silently (no tap-to-skip: skip is a fresh L2 edge only,
@@ -954,6 +1000,8 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private long lastDialogueShownMs=0L;
  private long activeDialogueUntilMs=0L;
  private int lastBossCueCode=-1;
+ private int lastPartyJoinedMask=-1,lastPartyDisconnectedMask,lastLowHpMask; // audio-depth-2 party/low-HP cue edges; -1 seeds silently
+ private boolean saveFailureWarned; // one toast+cue per autosave failure streak
  private int lastTutorialHitCue=-1;
  private long hitAccentUntilMs=0L;
  private int hitAccentColor=LiquidGlassDialoguePolicy.DIALOGUE_RIM_ARGB;
@@ -981,10 +1029,11 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   });
   return button;
  }
+ private boolean touchOnly() { return touchSlotAvailable(); } // pause headers name touch controls when the touch fallback is live
  private boolean touchSlotAvailable() {
-  // A disconnected P1 can temporarily use touch without replacing the
-  // reserved controller identity, matching combat and menu input.
-  return MenuControls.touchFallback(controllers.assignments.devices[0]);
+  // One derivation (touch depth 2 supersedes the touch-audit slot
+  // rule): bars, hints, and prompt names all read touchFallbackActive.
+  return MenuControls.touchFallbackActive(controllers.assignments.devices,controllers.assignments.identities,touchPlayer);
  }
  private void clearTouchCue() {
   touchCueHeld=touchCuePressed=touchCueCancelled=false;
@@ -1018,6 +1067,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   button.setAllCaps(false);
   button.setTextSize(12);
   button.setMinHeight(Math.round(48*getResources().getDisplayMetrics().density));
+  button.setMinWidth(Math.round(48*getResources().getDisplayMetrics().density));
   button.setFocusable(false);
   button.setTextColor(GlassTextStylePolicy.CREAM_ARGB);
   button.setBackgroundTintList(android.content.res.ColorStateList.valueOf(GlassTextStylePolicy.BUTTON_ARGB));
@@ -1071,9 +1121,13 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private void showHud(CharSequence text) {
   lastHudSource=text;
   if(worldPause!=null)worldPause.setVisibility(inWorld && !paused?View.VISIBLE:View.GONE);
-  boolean touchMode=true; for(int id:controllers.assignments.devices) touchMode&=id<0;
+  long armNow=android.os.SystemClock.uptimeMillis();
+  if(restArmMs>0 && !MenuControls.confirmTap(restArmMs,armNow) && armNow>restArmMs) { restArmMs=0; if(restButton!=null) restButton.setText("Rest until morning"); }
+  if(lobbyArmMs>0 && !MenuControls.confirmTap(lobbyArmMs,armNow) && armNow>lobbyArmMs) { lobbyArmMs=0; if(lobbyButton!=null) lobbyButton.setText("Controllers"); }
+  boolean touchMode=MenuControls.touchFallbackActive(controllers.assignments.devices,controllers.assignments.identities,touchPlayer);
+  if(!touchMode && (touchDirectionMask!=0 || touchX!=0 || touchZ!=0 || interacting[0])) { touchDirectionMask=0; touchX=touchZ=0; interacting[0]=false; publish(); } // a pad taking P1 over never inherits a held touch direction
   boolean touchPractice=touchMode && !paused && practiceRoosterActive();
-  boolean touchCombat=touchMode && focused && !paused && !videoActive
+  boolean touchCombat=touchSlotAvailable() && focused && !paused && !videoActive
       && qtePrompt.getVisibility()!=View.VISIBLE && !touchPractice
       && touchCombatActive();
   touchCombatBar.setVisibility(touchCombat?View.VISIBLE:View.GONE);
@@ -1098,7 +1152,10 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    String pauseWeather=weatherText();int detail=pauseWeather.indexOf('|');int forecastEnd=detail>=0?pauseWeather.indexOf('|',detail+1):-1;if(forecastEnd>=0)pauseWeather=pauseWeather.substring(0,forecastEnd).trim();else if(detail>=0)pauseWeather=pauseWeather.substring(0,detail).trim();pauseWeather=HudText.title(pauseWeather.replace("WORCESTER WEATHER: ","Weather: "));
    String menu=pauseMenuText(); int heading=menu.indexOf('\n');
    // Footer hints are chrome, not scrollable content: they ride the pinned footer view below the ScrollView (PauseScrollPolicy.footerPinned), never the scrolling body, so they stay on glass even when the menu content is taller than the viewport. The panel-2 quest line rides with them; save notices stay in the scrolling body (single-surface rule: they live on the pause menu only).
-   pauseFooterText="D-pad: choose. "+"Press "+controlName("Confirm")+" to select\n"+controlName("Dodge")+": back\nMap button: world map | Dodge in the world: scooter (2x speed)";
+   pauseFooterText=touchMode?"Up / Down: choose | Select: choose it | Back: back\nWorld Map button: world map | Dodge / Back in the world: scooter (2x speed)"
+    :pausePanel==1?"D-pad: scroll\n"+controlName("Dodge")+": back"
+    :pausePanel==3?"D-pad: choose. "+"Press "+controlName("Confirm")+" to change\n"+controlName("Dodge")+": back"
+    :"D-pad: choose. "+"Press "+controlName("Confirm")+" to select\n"+controlName("Dodge")+": back\nMap button: world map | Dodge in the world: scooter (2x speed)";
    if(pausePanel==2) pauseFooterText=touchMode
        ?"Up / Down: choose a quest | Set / clear: toggle guidance | Show on map: open route"
        :pauseFooterText+"\nD-pad: choose quest | "+controlName("Confirm")
@@ -1112,8 +1169,8 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   if(qtePrompt!=null && paused)qtePrompt.setVisibility(View.GONE);
   // Single-surface rule: the map replaces the exploration guide when open and never stacks under another surface; touch hints ride only the plain guide.
   boolean mapIsOpen=mapOpen();
-  boolean showTouchWorld=touchMode && focused && !paused && !inOpening && !mapIsOpen
-      && !fightActiveCached && !menuActive() && !choiceModalCached && !videoActive && !genoSceneShown;
+  boolean showTouchWorld=touchSlotAvailable() && focused && !paused && !inOpening && !mapIsOpen
+      && !fightActiveCached && !touchCombat && !menuActive() && !choiceModalCached && !videoActive && !genoSceneShown;
   int known=visiblePauseFeatures();
   boolean mapKnown=PauseMenu.visible(known,4);
   boolean journalKnown=PauseMenu.visible(known,3);
@@ -1125,6 +1182,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   boolean pickableQuest=touchJournal && JournalBridgePolicy.cursorPickable(journalTargets,journalCursor);
   hud.navigationControls(!paused && mapIsOpen && mapOwner()==0 && touchSlotAvailable(),touchJournal,
       pickableQuest,pickableQuest && mapKnown);
+  hud.pauseControls(MenuControls.touchPauseBarShown(paused,touchSlotAvailable(),pausePanel));
   shownMapText=null;
   if(HudFocus.mapReplacesBranch(paused,liveFight,inWorld,mapIsOpen)) {hudScroll.setVisibility(View.VISIBLE);text=mapText();shownMapText=text.toString();}
   // TextHidePolicy: there is always a way to clear the text; choices (pause, map, menus, conversations) always show.
@@ -1194,6 +1252,14 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    }
   }
   lastBossCueCode=bossCue;
+  // Audio-depth-2: join/leave/disconnect cues from the assignment
+  // masks. Paused still cues (joins and drops matter in pause);
+  // the notice, lobby rows, and DISCONNECTED token are the twins.
+  { int joinedMask=0,disconnectedMask=0;
+   for(int p=0;p<Assignments.LIMIT;p++) if(controllers.assignments.identities[p]!=null) { if(controllers.assignments.devices[p]>=0) joinedMask|=1<<p; else disconnectedMask|=1<<p; }
+   CueMixer.Kind partyCue=CueMixer.partyCue(lastPartyJoinedMask,lastPartyDisconnectedMask,joinedMask,disconnectedMask);
+   lastPartyJoinedMask=joinedMask; lastPartyDisconnectedMask=disconnectedMask;
+   if(partyCue!=null && focused && !videoActive && cues!=null) { if(partyCue==CueMixer.Kind.PLAYER_DISCONNECT) cues.playPlayerDisconnect(); else if(partyCue==CueMixer.Kind.PLAYER_JOIN) cues.playPlayerJoin(); else cues.playPlayerLeave(); } }
   hud.setAccessibilityHidden(TextHidePolicy.accessibilityHidden(textHidden,paused,mapIsOpen,textMenuOpen,text.toString()));
   textToggleOffered=TextHidePolicy.offered(textHidden,paused,mapIsOpen,textMenuOpen,text.toString());
   refreshTextToggle();
@@ -1283,8 +1349,8 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    if(released) publish();
   }
   int touchActor=MenuControls.actor(controllers.assignments.devices);
-  hud.menuControls(!paused&&menuActive(),counterPanel>=2&&counterPanel<=4,"Touch: P"+(touchActor+1)+" "+playerName(touchActor));
-  hud.counterControls(!paused&&inCounter&&counterPanel==1,!paused&&inCounter?counterMenuHint(touchActor):"");
+  hud.menuControls(touchMode&&!paused&&menuActive(),counterPanel>=2&&counterPanel<=4,"Touch: P"+(touchActor+1)+" "+playerName(touchActor));
+  hud.counterControls(touchMode&&!paused&&inCounter&&counterPanel==1,!paused&&inCounter?counterMenuHint(touchActor):"");
  }
  private void publish() {
   if(controllers==null) return;
@@ -1353,7 +1419,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   if(framePump) Choreographer.getInstance().postFrameCallback(renderTick);
   requestFrame();
  }
- private void togglePause() { paused=!paused; if(!paused) { journalTargets=null; journalCursor=-1; journalTargetsLoaded=false; } restartArmed=false; menuNavigation.reset(); cancelControls(); if(paused && voice!=null) voice.stop(); if(paused) videoPauseForMenu(); else videoResumeFromMenu(); updateRendering(); }
+ private void togglePause() { paused=!paused; if(!paused) { journalTargets=null; journalCursor=-1; journalTargetsLoaded=false; } restartArmed=false; returnArmed=false; menuNavigation.reset(); cancelControls(); if(paused && voice!=null) voice.stop(); if(paused) videoPauseForMenu(); else videoResumeFromMenu(); updateRendering(); }
  private int visiblePauseFeatures() { if(bossSuite) return PauseMenu.suiteMask(fightActiveCached); return (resetRequested?PauseMenu.BASELINE:knownPauseFeatures()) | (restartable()?PauseMenu.RESTART_BIT:0); } // Batch S1: the suite mask is computed in Java from the cached fight flag (fork default F1); Settings and the QA Lab row stay hidden in suite mode.
  private boolean restartable() { return !(bossSuite && !fightActiveCached) && PauseMenu.restartable(inOpening,inCounter,inSoy,inBuilder,inChallenge,inCooking,inWorld,inFortune); } // Batch S0, A7: Restart fight is offered while any fight is paused, opening or regional; the predicate lives in PauseMenu so the Java checks pin it. Batch S1: never offered on the suite select/results screens (no fight is live there).
  private void refreshPauseHud() { hudDirty=true; requestFrame(); }
@@ -1403,13 +1469,14 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   if(speakable.isEmpty() || speakable.equals(lastPauseSpoken)) return;
   lastPauseSpoken=speakable;
   voice.setMuted(music!=null && music.muted());
-  voice.speak(speakable);
+  voice.speakNarrator(speakable);
  }
  private void movePauseSelection(int direction) {
   if(direction==0) return;
-  restartArmed=false;
+  if(cues!=null) cues.playMenuMove(); // menu navigation was silent; the selection text and TTS carry the same news
+  restartArmed=false; returnArmed=false;
   if(pausePanel==0) pauseSelection=PauseMenu.move(pauseSelection,direction,visiblePauseFeatures());
-  else if(pausePanel==3) settingsSelection=(settingsSelection+direction+10)%10;
+  else if(pausePanel==3) settingsSelection=PauseMenu.settingsMove(settingsSelection,direction);
   else if(pausePanel==4) { int rows=controllerReclaimSlots().length+1; controllersSelection=(controllersSelection+direction+rows)%rows; }
   else if(pausePanel==5) qaLabSelection=(qaLabSelection+direction+4)%4;
   else if(pausePanel==2) { ensureJournalTargets(); journalCursor=JournalBridgePolicy.moveCursor(journalCursor,direction,journalTargets==null?0:journalTargets.size()); }
@@ -1420,14 +1487,31 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   int known=visiblePauseFeatures(); pauseSelection=PauseMenu.normalize(pauseSelection,known);
   if(pausePanel==2 && !PauseMenu.visible(known,3)) pausePanel=0;
   if(pausePanel!=2) journalTargetsLoaded=false;
-  StringBuilder m=new StringBuilder("PAUSE MENU (D-pad: move | Press X: select | Circle: back)\n");
-  if(pausePanel==0) for(int i=0;i<PauseMenu.ENTRIES.length;i++) { if(PauseMenu.visible(known,i)) m.append(i==pauseSelection?"> ":"  ").append(i==PauseMenu.RESTART && restartArmed?"Restart fight? Press "+controlName("Confirm")+" again":PauseMenu.ENTRIES[i]).append('\n'); }
+  StringBuilder m=new StringBuilder(touchOnly()?"PAUSE MENU (Up / Down: move | Select: choose | Back: back)\n":"PAUSE MENU (D-pad: move | Press "+buttonLabel(controllers.keyCodeFor(-1,"Confirm"))+": select | "+buttonLabel(controllers.keyCodeFor(-1,"Dodge"))+": back)\n");
+  if(pausePanel==0) for(int i=0;i<PauseMenu.ENTRIES.length;i++) { if(PauseMenu.visible(known,i)) m.append(i==pauseSelection?"> ":"  ").append(PauseMenu.entryLabel(i,i==PauseMenu.RESTART?restartArmed:returnArmed,controlName("Confirm"))).append('\n'); }
   else if(pausePanel==1) m.append(characterText());
   else if(pausePanel==2) { ensureJournalTargets(); m.append(JournalBridgePolicy.markJournalCursor(questJournalText(),journalCursor)); }
   else if(pausePanel==3) m.append(settingsText());
   else if(pausePanel==4) m.append(controllerPanelText());
   else if(pausePanel==5) m.append(qaLabText());
   return m.toString();
+ }
+ // Touch pause bar and controller Confirm/Back share one activation path,
+ // so a touch Select carries exactly the controller confirms (restart
+ // two-press arm included) and Back never strands a panel.
+ private void activatePauseSelection() {
+  if(pausePanel==0) activatePauseEntry();
+  else if(pausePanel==3) { if(settingsSelection==0) cycleUiScale(); else if(settingsSelection==1) cycleRenderQuality(); else if(settingsSelection==2) toggleReducedMotion(); else if(settingsSelection==3) toggleHoldToMash(); else if(settingsSelection==4) toggleAutoCrossStreets(); else if(settingsSelection==5) toggleHighContrastUi(); else if(settingsSelection==7 && voice!=null) voice.toggleEnabled(); else if(settingsSelection==8 && voice!=null) { voice.cycleVoice(); hudDirty=true; } else if(settingsSelection==9 && voice!=null) { voice.toggleCharacterVoices(); hudDirty=true; } else if(settingsSelection==10) toggleTelemetry(); else if(settingsSelection==11) { pausePanel=5; qaLabSelection=0; hudDirty=true; } else if(settingsSelection==13) { controllers.longerPrompts=!controllers.longerPrompts; controllers.saveSettings(); setAccessibilityOptions(controllers.reducedMotion,autoCrossStreets,holdToMash,controllers.longerPrompts); hudDirty=true; } else if(settingsSelection==12) { final int pres; synchronized(inputLock) { pres=Math.max(1,presence); } queueRenderEvent(()->startFieldManual(pres)); togglePause(); } }
+  else if(pausePanel==4) activateControllerPanel();
+  else if(pausePanel==5) activateQaLabRow();
+  else if(pausePanel==2) toggleJournalQuest();
+  else { pausePanel=0; controllers.reclaim=-1; }
+ }
+ private void backPause() {
+  int target=PauseMenu.back(pausePanel,qaLabRunner.isRunning());
+  if(target==5) qaLabRunner.cancel();
+  else if(target==PauseMenu.BACK_RESUME) togglePause();
+  else { pausePanel=target; controllers.reclaim=-1; }
  }
  private void activatePauseEntry() { // the selected menu entry acts; the World Map entry is omitted until the map exists (M12)
   pauseSelection=PauseMenu.normalize(pauseSelection,visiblePauseFeatures());
@@ -1439,7 +1523,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    case 4: if(mapToggle(0)) { mapDestination(12); togglePause(); } break;
    case 5: pausePanel=3; settingsSelection=0; hudDirty=true; break;
    case 6: pausePanel=4; controllersSelection=0; hudDirty=true; break; // D7: Controller Options is now an in-game panel (reclaim + lobby row); the lobby stays one row away.
-   case 7: finish(); break; // in suite mode finish() runs the exitBossSuite hygiene: Return to Main Menu is Exit Suite there (S1).
+   case 7: if(returnArmed) { returnArmed=false; finish(); } else returnArmed=true; break; // two-press arm (menus depth 2); in suite mode finish() runs the exitBossSuite hygiene: Return to Main Menu is Exit Suite there (S1).
    case 8: if(restartArmed) { restartArmed=false; restartPractice(); } else restartArmed=true; break; // Ruling F8: the two-press arm applies in suite mode as well as campaign mode.
    case 9: if(bossSuite) { abandonSuiteFightRequested=true; togglePause(); } break; // S1: Back to Boss Select abandons the live suite fight; the frame loop consumes the flag on the GL thread.
   }
@@ -1458,11 +1542,11 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private String controllerPanelText() {
   int[] slots=controllerReclaimSlots(); int rows=slots.length+1;
   if(controllersSelection>=rows) controllersSelection=rows-1; if(controllersSelection<0) controllersSelection=0;
-  StringBuilder m=new StringBuilder("CONTROLLER OPTIONS\n");
+  StringBuilder m=new StringBuilder("CONTROLLER OPTIONS (D-pad: move | Press "+controlName("Confirm")+": select | "+controlName("Dodge")+": back)\n");
   for(String action:MappingProfile.ACTIONS) m.append(action).append(": ").append(buttonLabel(controllers.keyCodeFor(-1,action))).append('\n');
   m.append("Rebind from the controller lobby (main menu).\n");
   if(slots.length==0) m.append("   No disconnected reserved slots.\n");
-  for(int r=0;r<slots.length;r++) m.append(r==controllersSelection?">> ":"   ").append("P").append(slots[r]+1).append(" RECLAIM: then press X on matching controller\n");
+  for(int r=0;r<slots.length;r++) m.append(r==controllersSelection?">> ":"   ").append("P").append(slots[r]+1).append(" RECLAIM: then press ").append(buttonLabel(controllers.keyCodeFor(-1,"Confirm"))).append(" on matching controller\n");
   m.append(slots.length==controllersSelection?">> ":"   ").append("Open controller lobby\n");
   m.append(controllers.notice).append('\n');
   return m.toString();
@@ -1473,7 +1557,14 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   else startActivity(new android.content.Intent(this,ControllerActivity.class));
   refreshPauseHud();
  }
- private void toggleReducedMotion() { controllers.reducedMotion=!controllers.reducedMotion; reducedMotionUi=controllers.reducedMotion; controllers.saveSettings(); setReducedMotion(controllers.reducedMotion); setAccessibilityOptions(controllers.reducedMotion,autoCrossStreets,holdToMash); hudDirty=true; }
+ private void toggleReducedMotion() { controllers.reducedMotion=!controllers.reducedMotion; reducedMotionUi=controllers.reducedMotion; controllers.saveSettings(); setReducedMotion(controllers.reducedMotion); setAccessibilityOptions(controllers.reducedMotion,autoCrossStreets,holdToMash,controllers.longerPrompts); hudDirty=true; }
+ // Accessibility rows (menus refinement 2026-12-09): these options
+ // already lived in the display prefs and the native session; the
+ // rows make them reachable. Each toggle persists immediately and
+ // re-applies to the live session, like Reduced motion.
+ private void toggleHoldToMash() { holdToMash=!holdToMash; saveDisplaySettings(); setAccessibilityOptions(controllers.reducedMotion,autoCrossStreets,holdToMash,controllers.longerPrompts); hudDirty=true; }
+ private void toggleAutoCrossStreets() { autoCrossStreets=!autoCrossStreets; saveDisplaySettings(); setAccessibilityOptions(controllers.reducedMotion,autoCrossStreets,holdToMash,controllers.longerPrompts); hudDirty=true; }
+ private void toggleHighContrastUi() { highContrastUi=!highContrastUi; saveDisplaySettings(); hudDirty=true; }
  // Display settings (Operation Big Screen D8/D11): UI scale and render
  // quality live in a "display" prefs file, not the fight checkpoint.
  // UI Scale changes the HUD text size (Small 14sp, Normal 16sp, Large
@@ -1524,26 +1615,37 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   try { telemetryStore.append(TelemetryRecords.timingWindow(++telemetryTimingSeq,600,frameTiming.intervalPercentile(.5),frameTiming.intervalPercentile(.95),frameTiming.intervalPercentile(.99),frameTiming.intervalPercentile(1),frameTiming.submissionPercentile(.5),frameTiming.submissionPercentile(.95),frameTiming.submissionPercentile(.99),bossState,players,System.currentTimeMillis())+"\n"); } catch(RuntimeException ignored) {}
  }
  private float uiScaleTextSize() { return uiScale==0?14f:uiScale==2?20f:16f; }
- private void applyUiScale() { runOnUiThread(()->{ if(hud!=null) hud.setTextSize(uiScaleTextSize()); if(pauseFooter!=null) pauseFooter.setTextSize(14f*uiScaleTextSize()/16f); }); }
+ private void applyUiScale() { runOnUiThread(()->{ if(hud!=null) { hud.setTextSize(uiScaleTextSize()); hud.setHighContrast(highContrastUi); } if(pauseFooter!=null) pauseFooter.setTextSize(14f*uiScaleTextSize()/16f); float touchSize=12f*PromptLabels.uiScaleFactor(uiScale); if(textToggle!=null) textToggle.setTextSize(touchSize); if(worldPause!=null) worldPause.setTextSize(touchSize); }); } // accessibility sweep 2: touch Pause and Hide/Show text follow UI Scale; high contrast from #123 survives
  private void cycleUiScale() { uiScale=(uiScale+1)%3; saveDisplaySettings(); applyUiScale(); hudDirty=true; }
  private void cycleRenderQuality() { renderQuality=(renderQuality+1)%3; saveDisplaySettings(); setRenderQuality(renderQuality); hudDirty=true; }
  private String settingsText() {
-  StringBuilder s=new StringBuilder("SETTINGS (D-pad: move | Press X: change | Circle: back)\n");
+  StringBuilder s=new StringBuilder(touchOnly()?"SETTINGS (Up / Down: move | Select: change | Back: back)\n":"SETTINGS (D-pad: move | Press "+buttonLabel(controllers.keyCodeFor(-1,"Confirm"))+": change | "+buttonLabel(controllers.keyCodeFor(-1,"Dodge"))+": back)\n");
   s.append(settingsSelection==0?">> ":"   ").append("UI Scale: ").append(uiScale==0?"Small":uiScale==2?"Large":"Normal").append('\n');
   s.append(settingsSelection==1?">> ":"   ").append("Render Quality: ").append(renderQuality==0?"Performance":renderQuality==2?"Automatic":"Balanced").append('\n');
   s.append(settingsSelection==2?">> ":"   ").append("Reduced motion: ").append(controllers.reducedMotion?"ON":"OFF").append('\n');
-  s.append(settingsSelection==3?">> ":"   ").append("Cast Gameplay: System screen mirroring\n");
-  s.append(settingsSelection==4?">> ":"   ").append("Reading voice: ").append(voice!=null&&voice.enabled()?"ON":"OFF").append('\n');
-  s.append(settingsSelection==5?">> ":"   ").append("Voice style: ").append(voice!=null?voice.currentVoiceLabel():"Unavailable").append('\n');
-  s.append(settingsSelection==6?">> ":"   ").append("Character voices: ").append(voice!=null&&voice.characterVoicesEnabled()?"ON":"OFF").append('\n');
-  s.append(settingsSelection==7?">> ":"   ").append("Passive telemetry: ").append(telemetryEnabled?"ON":"OFF").append('\n');
-  s.append(settingsSelection==8?">> ":"   ").append("RAMEN QA LAB: on-demand device checks\n");
-  s.append(settingsSelection==9?">> ":"   ").append("20-Lesson Field Manual: replay full moves guide\n");
-  if(settingsSelection==3) s.append("   Use Android Quick Settings > Screen cast. It mirrors the\n   whole screen, not just the game, and shares notifications.\n   App-only casting (Ramen Time Cast) is not built yet.\n");
-  if(settingsSelection==5) s.append("   Picks the highest-quality local neural voice on this device.\n   Press X to cycle through installed natural voices.\n");
-  if(settingsSelection==6) s.append("   Gives NPCs, ramen chefs, and bosses their own distinct voices.\n");
-  if(settingsSelection==7) s.append("   Records frame and thermal summaries on this device only.\n   Nothing leaves the device.\n");
-  if(settingsSelection==8) s.append("   One-tap checks that run only when you tap them.\n   Nothing runs on its own; your save is never touched.\n");
+  s.append(settingsSelection==3?">> ":"   ").append("Hold to mash (QTE): ").append(holdToMash?"ON":"OFF").append('\n');
+  s.append(settingsSelection==4?">> ":"   ").append("Auto-cross open streets: ").append(autoCrossStreets?"ON":"OFF").append('\n');
+  s.append(settingsSelection==5?">> ":"   ").append("High contrast panels: ").append(highContrastUi?"ON":"OFF").append('\n');
+  s.append(settingsSelection==6?">> ":"   ").append("Cast Gameplay: System screen mirroring\n");
+  s.append(settingsSelection==7?">> ":"   ").append("Reading voice: ").append(voice!=null?VoicePolicy.readingVoiceLabel(voice.enabled(),voice.ready(),voice.failed()):"OFF (unavailable)").append('\n');
+  s.append(settingsSelection==8?">> ":"   ").append("Voice style: ").append(voice!=null?VoicePolicy.voiceStyleLabel(voice.currentVoiceLabel(),voice.voiceCount(),voice.failed()):"Unavailable").append('\n');
+  s.append(settingsSelection==9?">> ":"   ").append("Character voices: ").append(voice!=null&&voice.characterVoicesEnabled()?"ON":"OFF").append('\n');
+  s.append(settingsSelection==10?">> ":"   ").append("Passive telemetry: ").append(telemetryEnabled?"ON":"OFF").append('\n');
+  s.append(settingsSelection==11?">> ":"   ").append("RAMEN QA LAB: on-demand device checks\n");
+  s.append(settingsSelection==12?">> ":"   ").append("20-Lesson Field Manual: replay full moves guide\n");
+  s.append(settingsSelection==13?">> ":"   ").append("Longer prompts: ").append(controllers.longerPrompts?"ON":"OFF").append('\n');
+  if(settingsSelection==1) s.append("   Automatic currently applies Balanced until device\n   measurements drive a dynamic choice.\n");
+  if(settingsSelection==3) s.append("   Quick-time prompts accept holding the button\n   instead of mashing it.\n");
+  if(settingsSelection==4) s.append("   Walking into an open gate crosses to the next\n   district without a Confirm press. Guarded gates\n   still stop you.\n");
+  if(settingsSelection==5) s.append("   Darker, more opaque text panels for legibility.\n");
+  if(settingsSelection==6) s.append("   Informational only: Confirm changes nothing here.\n   Use Android Quick Settings > Screen cast. It mirrors the\n   whole screen, not just the game, and shares notifications.\n   App-only casting (Ramen Time Cast) is not built yet.\n");
+  if(settingsSelection>=7 && settingsSelection<=9 && voice==null) s.append("   Voice is unavailable on this device; Confirm\n   changes nothing on this row.\n");
+  if(settingsSelection==7 && music!=null && music.muted()) s.append("   Music is muted, and the reading voice honors the music mute.\n");
+  if(settingsSelection==8) s.append(voice!=null&&VoicePolicy.voiceStyleActs(voice.voiceCount(),voice.ready())?"   Picks the highest-quality local neural voice on this device.\n   "+(touchOnly()?"Select cycles":"Press "+buttonLabel(controllers.keyCodeFor(-1,"Confirm"))+" to cycle")+" through installed natural voices.\n":"   Only one usable voice is installed on this device,\n   so there is nothing to cycle through.\n");
+  if(settingsSelection==9) s.append("   Gives NPCs, ramen chefs, and bosses their own distinct voices.\n");
+  if(settingsSelection==10) s.append("   Records frame and thermal summaries on this device only.\n   Nothing leaves the device.\n");
+  if(settingsSelection==11) s.append("   One-tap checks that run only when you tap them.\n   Nothing runs on its own; your save is never touched.\n");
+  if(settingsSelection==13) s.append("   Gives timed prompts half a second more. Applies to\n   boss cinematics and moves practice.\n");
   return s.toString();
  }
  // RAMEN QA LAB (validation P5): one-tap on-device checks. Every
@@ -1554,7 +1656,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  // store mechanism (same retention caps, separate directory and
  // filename prefix); retrieval is Boss's explicit adb pull.
  private String qaLabText() {
-  StringBuilder s=new StringBuilder("RAMEN QA LAB (D-pad: move | Press X: run | Circle: back)\n");
+  StringBuilder s=new StringBuilder(touchOnly()?"RAMEN QA LAB (Up / Down: move | Select: run | Back: back)\n":"RAMEN QA LAB (D-pad: move | Press "+buttonLabel(controllers.keyCodeFor(-1,"Confirm"))+": run | "+buttonLabel(controllers.keyCodeFor(-1,"Dodge"))+": back)\n");
   boolean running=qaLabRunner.isRunning();
   for(int i=0;i<3;i++) {
    String value=running && QaLabPolicy.CHECKS[i].equals(qaLabRunner.runningCheck())?"RUNNING...":qaLabRunner.lastOutcome(QaLabPolicy.CHECKS[i]);
@@ -1582,7 +1684,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  }
  private void activateQaLabRow() {
   if(qaLabRunner.isRunning()) { if(qaLabSelection==3) qaLabRunner.cancel(); return; } // only STOP acts while a check runs
-  if(qaLabSelection==3) { pausePanel=3; settingsSelection=8; controllers.reclaim=-1; return; } // Back returns to the Settings row that opened the Lab
+  if(qaLabSelection==3) { pausePanel=3; settingsSelection=PauseMenu.SETTINGS_QA_LAB; controllers.reclaim=-1; return; } // Back returns to the Settings row that opened the Lab
   startQaCheck(QaLabPolicy.CHECKS[qaLabSelection]);
  }
  // Lint ThreadConstraint false positive: the worker below calls runRenderCheck, which only
@@ -1750,15 +1852,10 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
     movePauseSelection(menuNavigation.key(e.getDeviceId(),key==KeyEvent.KEYCODE_DPAD_UP?-1:1,down,android.os.SystemClock.uptimeMillis()));
    } else if(down && e.getRepeatCount()==0) {
     if(key==controllers.keyCodeFor(e.getDeviceId(),"Pause")) togglePause();
-    else if(key==controllers.keyCodeFor(e.getDeviceId(),"Confirm")) {
+    else if(key==controllers.keyCodeFor(e.getDeviceId(),"Confirm")) { if(cues!=null) cues.playMenuConfirm();
      if(reclaimArmed && slotBefore<0 && pausePanel==4) { /* this press answered the armed reclaim in controllers.key(e): consume it, no menu action */ }
-     else if(pausePanel==0) activatePauseEntry();
-     else if(pausePanel==3) { if(settingsSelection==0) cycleUiScale(); else if(settingsSelection==1) cycleRenderQuality(); else if(settingsSelection==2) toggleReducedMotion(); else if(settingsSelection==4 && voice!=null) voice.toggleEnabled(); else if(settingsSelection==5 && voice!=null) { voice.cycleVoice(); hudDirty=true; } else if(settingsSelection==6 && voice!=null) { voice.toggleCharacterVoices(); hudDirty=true; } else if(settingsSelection==7) toggleTelemetry(); else if(settingsSelection==8) { pausePanel=5; qaLabSelection=0; hudDirty=true; } else if(settingsSelection==9) { final int pres; synchronized(inputLock) { pres=Math.max(1,presence); } queueRenderEvent(()->startFieldManual(pres)); togglePause(); } }
-     else if(pausePanel==4) activateControllerPanel();
-     else if(pausePanel==5) activateQaLabRow();
-     else if(pausePanel==2) toggleJournalQuest(); // G-1 Ruling 1 (Boss, 2026-11-18): Confirm toggles the active quest (sets, or clears when the cursor entry is already picked) and stays in the journal; Dodge remains the exit path. The Map bridge still calls setActiveQuest, never the toggle.
-     else { pausePanel=0; controllers.reclaim=-1; }
-    } else if(controllers.isBackKey(e.getDeviceId(),key)) { int target=PauseMenu.back(pausePanel,qaLabRunner.isRunning()); if(target==5) qaLabRunner.cancel(); else if(target==PauseMenu.BACK_RESUME) togglePause(); else { pausePanel=target; controllers.reclaim=-1; } } // F3: Back never strands on a remapped profile (isBackKey falls back to the physical Circle button); every panel backs out, the menu list resumes, and the Lab backs out to Settings. D7: leaving a panel disarms the pause-menu reclaim; Dodge during a Lab check cancels the check
+     else activatePauseSelection(); // G-1 Ruling 1 (Boss, 2026-11-18) lives in the shared path: journal Confirm toggles the active quest and stays; Dodge remains the exit path. The Map bridge still calls setActiveQuest, never the toggle.
+    } else if(controllers.isBackKey(e.getDeviceId(),key)) { if(cues!=null) cues.playMenuCancel(); backPause(); } // F3: Back never strands on a remapped profile (isBackKey falls back to the physical Circle button); every panel backs out, the menu list resumes, and the Lab backs out to Settings. D7: leaving a panel disarms the pause-menu reclaim; Dodge during a Lab check cancels the check
     else if(pausePanel==2 && controllers.keyCodeFor(e.getDeviceId(),"Map")!=0 && key==controllers.keyCodeFor(e.getDeviceId(),"Map")) runJournalBridge(p); // Batch C (R2): the journal-to-map bridge; Map in other paused panels keeps its current behavior (consumed, no effect).
     refreshPauseHud();
    }
@@ -1952,12 +2049,17 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  }
  private void installSurfaceTouchListener(android.view.View target) { // the surface touch path (touch move + tap-to-interact), shared by onCreate and the GLES fallback view
   target.setOnTouchListener((v,e)->{
-   if(e.getActionMasked()==MotionEvent.ACTION_UP || e.getActionMasked()==MotionEvent.ACTION_CANCEL) { touchX=touchZ=0; }
-   else if(e.getActionMasked()==MotionEvent.ACTION_DOWN && e.getX()>v.getWidth()/2f && (touchPlayer || inOpening || inCounter || inWorld || inFortune) && controllers.assignments.devices[0]<0) { touchPlayer=true; synchronized(inputLock) { pending[4]=1; } }
-   else if(e.getX()<v.getWidth()/2f && controllers.assignments.devices[0]<0) {
-    touchPlayer=true;
-    touchX=Math.max(-1,Math.min(1,(e.getX()/v.getWidth()-.25f)*6));
-    touchZ=Math.max(-1,Math.min(1,(e.getY()/v.getHeight()-.6f)*4));
+   int action=e.getActionMasked();
+   if(action==MotionEvent.ACTION_UP || action==MotionEvent.ACTION_CANCEL) { if(e.getPointerCount()<=1) touchX=touchZ=0; }
+   else if(MenuControls.surfaceTapAllowed(focused,paused,mapOpen(),videoActive) && controllers.assignments.devices[0]<0) {
+    int index=e.getActionIndex();
+    float x=e.getX(index),y=e.getY(index);
+    if((action==MotionEvent.ACTION_DOWN || action==MotionEvent.ACTION_POINTER_DOWN) && x>v.getWidth()/2f && (touchPlayer || inOpening || inCounter || inWorld || inFortune)) { touchPlayer=true; synchronized(inputLock) { pending[4]=1; } }
+    else if(x<v.getWidth()/2f && (action==MotionEvent.ACTION_DOWN || action==MotionEvent.ACTION_POINTER_DOWN || action==MotionEvent.ACTION_MOVE)) {
+     touchPlayer=true;
+     touchX=Math.max(-1,Math.min(1,(x/v.getWidth()-.25f)*6));
+     touchZ=Math.max(-1,Math.min(1,(y/v.getHeight()-.6f)*4));
+    }
    }
    publish(); return true;
   });
@@ -1999,7 +2101,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   ready=glContext?initialize():true; renderer=glContext?GLES30.glGetString(GLES30.GL_RENDERER):"Vulkan"; android.util.Log.i("RamenTime","Renderer: "+renderer); last=0; accumulator=0;
   reducedMotionUi=controllers.reducedMotion;
   setReducedMotion(controllers.reducedMotion); // cinematic camera reduced motion (M5)
-  setAccessibilityOptions(controllers.reducedMotion,autoCrossStreets,holdToMash);
+  setAccessibilityOptions(controllers.reducedMotion,autoCrossStreets,holdToMash,controllers.longerPrompts);
   setRenderQuality(renderQuality); applyUiScale(); // display settings (D8/D11)
   setUpscaleMode(upscaleMode); // Upscaler milestone 1: re-apply the mode after context recreation; the native mode also survives initialize().
   setVideoArmed(videoArmedComputed && !bossSuite); // Video cutscene: re-apply arming after context recreation (GL thread, direct call like the flags above). Batch S1: suite fights never arm videos.
@@ -2131,6 +2233,10 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    if(restoredCustomer!=null && !restoreCustomer(restoredCustomer)) noteRejected("Customer record rejected; using defaults");
    beginWorldRestore();
    if(restoredWorld!=null && !restoreWorld(restoredWorld)) noteRejected("World record rejected; using Market defaults");
+   // Continue resumes at the furthest valid ramen-shop checkpoint
+   // (Boss design 2026-12-09), never mid-fight and never inside the
+   // shop's order trigger. Fresh games and the suite never place.
+   if(continuePlacementPending) { applyCheckpointPlacement(presence); continuePlacementPending=false; }
    beginWinterRestore();
    if(restoredWinter!=null && !restoreWinter(restoredWinter)) noteRejected("Winter record rejected; using module defaults");
    beginChatRestore();
@@ -2158,34 +2264,26 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  // Cinematic prompt: the C++ side emits TITLE / ACTION / SECONDS. The
  // ACTION is mapped here to the player's configured button label, so a
  // remapped controller shows its own button (Section 4).
- // The name a player should press for an action. A touch-only party (no
- // controller assigned) gets the on-screen button name where touch has one
- // (HudText.touchLabel); everyone else gets the bound controller button.
- // The controller-mapping panel still lists real bindings via buttonLabel.
- private boolean touchOnly() { for(int id:controllers.assignments.devices) if(id>=0) return false; return true; }
+ // The name a player should press for an action. A live touch fallback
+ // (touch-only, or P1 disconnected beside assigned pads) gets the on-screen
+ // button name where touch has one (HudText.touchLabel); everyone else
+ // gets the bound controller button. The controller-mapping panel still
+ // lists real bindings via buttonLabel.
+ private boolean touchFallback() { return MenuControls.touchFallbackActive(controllers.assignments.devices,controllers.assignments.identities,touchPlayer); }
  private String controlName(String action) {
-  String touch=touchOnly()?HudText.touchLabel(action):null;
+  String touch=touchFallback()?HudText.touchLabel(action):null;
   if(touch!=null) return touch;
   return buttonLabel(controllers.keyCodeFor(-1,"Retreat".equals(action)?"Collect":action));
  }
  private String buttonLabel(int keycode) {
-  switch(keycode) {
-   case KeyEvent.KEYCODE_BUTTON_A: return "X";
-   case KeyEvent.KEYCODE_BUTTON_B: return "Circle";
-   case KeyEvent.KEYCODE_BUTTON_X: return "Square";
-   case KeyEvent.KEYCODE_BUTTON_Y: return "Triangle";
-   case KeyEvent.KEYCODE_BUTTON_START: return "Start";
-   case KeyEvent.KEYCODE_BUTTON_SELECT: return "Select";
-   case KeyEvent.KEYCODE_BUTTON_L1: return "L1";
-   case KeyEvent.KEYCODE_BUTTON_R1: return "R1";
-   case KeyEvent.KEYCODE_BUTTON_L2: return "L2";
-   case KeyEvent.KEYCODE_BUTTON_R2: return "R2";
-   case KeyEvent.KEYCODE_BUTTON_THUMBL: return "L3";
-   case KeyEvent.KEYCODE_BUTTON_THUMBR: return "R3";
-   case KeyEvent.KEYCODE_BUTTON_1: return "Button 1";
-   case KeyEvent.KEYCODE_BUTTON_2: return "Button 2";
-   default: return KeyEvent.keyCodeToString(keycode);
-  }
+  // Pad-family naming: prompts name the buttons printed on the first
+  // assigned pad (PadLabels); Sony naming is unchanged. Legacy or
+  // non-button bindings keep the Android key name.
+  return buttonLabelFor(-1,keycode);
+ }
+ private String buttonLabelFor(int deviceId,int keycode) {
+  if(MappingProfile.isBindableKey(keycode)) return PadLabels.label(controllers.padFamilyForDevice(deviceId),keycode);
+  return KeyEvent.keyCodeToString(keycode);
  }
  // QTE button glyph (Boss playtest 2026-12-01: prompts need a visual representation of the
  // button, not just the word). The cap drawable is the primary representation; the cue text
@@ -2293,7 +2391,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   int targetDevice=targetSlot>=0?controllers.assignments.devices[targetSlot]:-1;
   String mappedAction=PromptLabels.actionFor(action);
   int glyphKey=mappedAction!=null?controllers.keyCodeFor(targetDevice,mappedAction):0;
-  PromptLabels.Glyph glyph=PromptLabels.glyphFor(action,glyphKey,mappedAction!=null?buttonLabel(glyphKey):"");
+  PromptLabels.Glyph glyph=PromptLabels.glyphFor(action,glyphKey,mappedAction!=null?buttonLabelFor(targetDevice,glyphKey):"",controllers.padFamilyForDevice(targetDevice)==PadLabels.Family.SONY);
   if(glyph!=null) button=glyph.text()+(glyph.holdRelease?" (hold, then release)":"");
   else if(action.equals("DODGE LEFT!")) button="Left stick left";
   else if(action.equals("DODGE RIGHT!")) button="Left stick right";
@@ -2341,20 +2439,21 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    if(shown) {
     float density=getResources().getDisplayMetrics().density;
     FrameLayout.LayoutParams promptLayout=(FrameLayout.LayoutParams)qtePrompt.getLayoutParams();
-    promptLayout.width=Math.round(350*density);promptLayout.height=Math.round(180*density);
+    float cueScale=PromptLabels.uiScaleFactor(uiScale); // accessibility sweep 2: cue box grows with UI Scale
+    promptLayout.width=Math.round(350*density*cueScale);promptLayout.height=Math.round(180*density*cueScale);
     promptLayout.gravity=Gravity.CENTER;
     promptLayout.setMargins(0,0,0,0);qtePrompt.setLayoutParams(promptLayout);
     int promptDevice=promptSlot>=0?controllers.assignments.devices[promptSlot]:-1;
     String promptAction=PromptLabels.actionFor(rawAction);
     int promptKey=promptAction!=null?controllers.keyCodeFor(promptDevice,promptAction):0;
-    PromptLabels.Glyph glyph=PromptLabels.glyphFor(rawAction,promptKey,promptAction!=null?buttonLabel(promptKey):"");
+    PromptLabels.Glyph glyph=PromptLabels.glyphFor(rawAction,promptKey,promptAction!=null?buttonLabelFor(promptDevice,promptKey):"",controllers.padFamilyForDevice(promptDevice)==PadLabels.Family.SONY);
     boolean anyController=false;
     for(int device:controllers.assignments.devices) anyController|=device>=0;
     boolean touchOnly=gesture!=null && (promptSlot==0 || !anyController);
     String button=touchOnly?gesture.instruction:glyph!=null?glyph.text()+"\n"+glyph.instruction:rawAction;
     if(gesture!=null && !touchOnly) button+="\nP1 touch: "+gesture.instruction;
     String cueStatus=parts.length>3?PromptLabels.wrapStatus(parts[3]):"";
-    qtePrompt.setTextSize(PromptLabels.cueTextSizeSp(cueStatus));
+    qtePrompt.setTextSize(PromptLabels.cueTextSizeSp(cueStatus,uiScale));
     setQteGlyph(touchOnly?null:glyph);
     qtePrompt.setText((parts[0].startsWith("PHOENIX FLOWER - P")?parts[0].substring(parts[0].lastIndexOf("P"))+"\n":"")
         +button+(parts.length>2?"\n"+parts[2]+" seconds":"")+(cueStatus.isEmpty()?"":"\n"+cueStatus));
@@ -2431,9 +2530,10 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   inCooking=cookingStatus()!=0;
   counterPanel=counterPanel();
   // Haptic event loops cover all 12 players (controller Stage F); the sound/flash loops below grew to 12 in Phase F.
-  if((progress&3)==2 && lastRunResult!=2) { final int participants=mask; runOnUiThread(()->{ if(focused&&!paused) for(int p=0;p<Assignments.LIMIT;p++) if(HapticRouter.isParticipant(participants,p)) controllers.feedback.play(p,Feedback.Event.BossDefeated); }); }
+  if((progress&3)==2 && lastRunResult!=2) { final int participants=mask; runOnUiThread(()->{ if(focused&&!paused) { for(int p=0;p<Assignments.LIMIT;p++) if(HapticRouter.isParticipant(participants,p)) controllers.feedback.play(p,Feedback.Event.BossDefeated); if(cues!=null) cues.playVictory(); } }); }
+  if((progress&3)==1 && lastRunResult!=1) { final int participants=mask; runOnUiThread(()->{ if(focused&&!paused) { for(int p=0;p<Assignments.LIMIT;p++) if(HapticRouter.isParticipant(participants,p)) controllers.feedback.play(p,Feedback.Event.PartyDefeated); if(!videoActive&&cues!=null) cues.playDefeat(); } }); } // defeat edge: wipe is felt and heard, banner carries same news
   lastRunResult=progress&3;
-  if(progress/8!=lastProgressRevision) { long saveStart=System.nanoTime(); boolean saved=persistFight(); android.util.Log.i("RamenSave","progress revision "+lastProgressRevision+"->"+progress/8+" saved="+saved+" ms="+(System.nanoTime()-saveStart)/1000000); lastProgressRevision=progress/8; hudDirty=true; }
+  if(AutosaveRetryPolicy.due(progress/8,lastProgressRevision,android.os.SystemClock.uptimeMillis(),autosaveNextRetryMs)) { long saveStart=System.nanoTime(); boolean saved=persistFight(); android.util.Log.i("RamenSave","progress revision "+lastProgressRevision+"->"+progress/8+" saved="+saved+" ms="+(System.nanoTime()-saveStart)/1000000); if(saved) { lastProgressRevision=progress/8; autosaveFailures=0; autosaveNextRetryMs=0; saveFailureWarned=false; } else { autosaveFailures++; autosaveNextRetryMs=AutosaveRetryPolicy.nextRetryAfterFailure(android.os.SystemClock.uptimeMillis(),autosaveFailures); android.util.Log.w("RamenTime","Autosave failed; retry "+autosaveFailures+" scheduled, progress not yet saved"); if(!bossSuite && !saveFailureWarned) { saveFailureWarned=true; runOnUiThread(()->{ android.widget.Toast.makeText(this,"Save failed; your progress may be lost.",android.widget.Toast.LENGTH_SHORT).show(); if(focused && !videoActive && cues!=null) cues.playSaveFailed(); }); } } hudDirty=true; }
   if(fortuneWasActive && !inFortune) persistFortuneNow();
   if(profiling && focused && !paused && interval>0) {
    profileCallbacks=(profileCallbacks+1)%600;
@@ -2465,6 +2565,21 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   if((impactEvents&HapticRouter.PROP_LAUNCH_BIT)!=0) runOnUiThread(()->{ if(focused&&!paused&&!videoActive&&cues!=null) cues.playPropLaunch(); });
   if((impactEvents&HapticRouter.PROP_LANDING_BIT)!=0) runOnUiThread(()->{ if(focused&&!paused&&!videoActive&&cues!=null) cues.playPropLanding(); });
   if((impactEvents&8)!=0) runOnUiThread(()->{ if(focused&&!paused&&!videoActive&&cues!=null) cues.playDodge(); });
+  // Audio cue audit 2026-12-09: these arena event bits had haptics
+  // and visuals but no sound. 16 charge-ready, 128 revived / 256
+  // helper (the revive chime recipe existed unwired), 2048 boss
+  // phase change, 4096 poison dose. One shared cue per frame each;
+  // CuePlayer throttles bound 12-player bursts.
+  if((impactEvents&16)!=0) runOnUiThread(()->{ if(focused&&!paused&&!videoActive&&cues!=null) cues.playChargeReady(); });
+  if((impactEvents&(128|256))!=0) runOnUiThread(()->{ if(focused&&!paused&&!videoActive&&cues!=null) cues.playReviveChime(); });
+  if((impactEvents&2048)!=0) runOnUiThread(()->{ if(focused&&!paused&&!videoActive&&cues!=null) cues.playPhaseChime(); });
+  if((impactEvents&4096)!=0) runOnUiThread(()->{ if(focused&&!paused&&!videoActive&&cues!=null) cues.playPoison(); });
+  // Audio-depth-2: low-HP warning on the crossing edge only
+  // (below the 35 HP diamond threshold, live fight, present
+  // players); staying low never retriggers, healing re-arms.
+  { int lowMask=0; if(fight) for(int p=0;p<Assignments.LIMIT;p++) { int hp=(int)snapshot[p*10+3]; if((mask&(1<<p))!=0 && hp>0 && hp<35) lowMask|=1<<p; }
+   if(CueMixer.lowHpEdge(lastLowHpMask,lowMask)) runOnUiThread(()->{ if(focused&&!paused&&!videoActive&&cues!=null) cues.playLowHp(); });
+   lastLowHpMask=lowMask; }
   walkingScene=!inFortune && (int)snapshot[126]>=3; inOpening=(int)snapshot[126]!=2; inCounter=!inOpening && snapshot[130]>0; inWorld=!inOpening && snapshot[125]==3;
   final int musicScene=MusicPolicy.scene(inFortune,(int)snapshot[126],inCounter,inWorld,(int)snapshot[125],snapshot[120]>0);
   // Video cutscene (Q4): silence game music while a video is up, for
@@ -2531,7 +2646,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    // below the fold, and read the frame input flags, which report a
    // touch-driven P1 as connected even after its pad dropped.
    final String label=HudFocus.withDisconnected(worldContent,controllers.assignments.identities,controllers.assignments.devices);
-   runOnUiThread(()->{ boolean changed=!label.equals(lastWorldContent); showHud(label); String scrollKey=shownMapText!=null?"MAP\n"+shownMapText:label; if(!scrollKey.equals(lastWorldScrollKey)) hudScroll.scrollTo(0,0); lastWorldScrollKey=scrollKey; if(changed && worldContent.startsWith("CONVERSATION") && cues!=null) { int cue=chatCue(); if(cue!=0) cues.playChatCue(cue>>>16,cue&0xffff); } lastWorldContent=label; });
+   runOnUiThread(()->{ boolean changed=!label.equals(lastWorldContent); showHud(label); String scrollKey=shownMapText!=null?"MAP\n"+shownMapText:label; if(!scrollKey.equals(lastWorldScrollKey)) hudScroll.scrollTo(0,0); lastWorldScrollKey=scrollKey; if(changed && cues!=null) { if(worldContent.startsWith("CONVERSATION")) { int cue=chatCue(); if(cue!=0) cues.playChatCue(cue>>>16,cue&0xffff); } if(worldContent.contains("Press Confirm again to confirm the order")) cues.playChefChime(); if(worldContent.contains("reached level")) cues.playLevelUp(); if(worldContent.contains("Quest complete:")) cues.playQuestComplete(); if(worldContent.contains("Unlocked:")) cues.playUnlock(); } lastWorldContent=label; });
   }
   else if(!inFortune && !inWorld && inCounter && (hudDirty || ++frames%10==0)) {
    hudDirty=false; boolean counterWasRefused=counterRefused; counterRefused=false;
@@ -2555,7 +2670,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    // during unpaused walking too, so declining the tutorial offer
    // never leaves movement unnamed.
    if(snapshot[126]>=3) text.append("Left stick: walk | Confirm: interact");
-   else if(!walkingScene || paused) text.append(snapshot[126]<1?"Press "+controlName("Confirm")+" or "+controlName("Throw")+" (touch: tap right side): continue | Left stick up/down: choose":snapshot[126]==1?(touchOnly()?"Hold SKIP ARRIVAL to skip the entrance. "+controlName("Confirm")+" still only advances dialogue.":"Hold "+controlName("Charge")+" to skip the entrance (touch: hold SKIP ARRIVAL). Confirm still only advances dialogue."):"");
+   else if(!walkingScene || paused) text.append(snapshot[126]<1?"Press "+controlName("Confirm")+" or "+controlName("Throw")+" (touch: tap right side): continue | Left stick up/down: choose":snapshot[126]==1?(touchFallback()?"Hold SKIP ARRIVAL to skip the entrance. "+controlName("Confirm")+" still only advances dialogue.":"Hold "+controlName("Charge")+" to skip the entrance (touch: hold SKIP ARRIVAL). Confirm still only advances dialogue."):"");
    // Single-surface rule: the opening names disconnected players only; ready players state nothing (the lobby already taught assignments). The token rides under the title line, as in the world branch (DEV-131).
    final String label=profileLabel(HudFocus.withDisconnected(text.toString(),controllers.assignments.identities,controllers.assignments.devices)); runOnUiThread(()->showHud(label));
   }
@@ -2573,7 +2688,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    // suffix moving to the phase line; the phase and skip lines are
    // the only additions. The revive prompt loses its leading blank
    // line (it is no longer last) and gains a trailing newline.
-   StringBuilder boss=new StringBuilder("RAMEN TIME | "+(paused?"PAUSED - Press "+controlName("Confirm")+" to resume":(regional?bossName+" HP ":snapshot[124]>=3?"POLTRIUMPH - PHASE III HP ":snapshot[124]>=2?"PHOENIX FLOWER - PHASE II HP ":"THE GOLDEN CHICKEN - PHASE I HP ")+(int)snapshot[120])+(bossSuite && !paused && fightActiveCached?" | "+FightHudPolicy.suiteTime((int)snapshot[121]):"")+"\n");
+   StringBuilder boss=new StringBuilder("RAMEN TIME | "+(paused?"PAUSED - Press "+controlName("Confirm")+" to resume":(regional?bossName+" HP ":snapshot[124]>=3?"POLTRIUMPH - PHASE III HP ":snapshot[124]>=2?"PHOENIX FLOWER - PHASE II HP ":"THE GOLDEN CHICKEN - PHASE I HP ")+(int)snapshot[120])+(!paused && FightHudPolicy.enraged(regional,bossName,(int)snapshot[120],fightMaxHealth(),(int)snapshot[124])?" ENRAGED":"")+(bossSuite && !paused && fightActiveCached?" | "+FightHudPolicy.suiteTime((int)snapshot[121]):"")+"\n");
    if(snapshot[125]==1 || snapshot[125]==2) {
     String result=progressText(mask); int firstLine=result.indexOf('\n');
     boss.setLength(0);
@@ -2617,7 +2732,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
      boolean isComp=(crewMask&(1<<p))!=0;
      if(isComp) {
       int hp=(int)snapshot[p*10+3];
-      tokens[tokenCount++]=playerName(p)+"(NPC) "+(hp<=0?"DOWN":String.valueOf(hp));
+      tokens[tokenCount++]=FightHudPolicy.companionToken(playerName(p),hp);
      } else {
       tokens[tokenCount++]=FightHudPolicy.partyToken(p,(int)snapshot[p*10+3],(int)snapshot[p*10+2],HudFocus.disconnected(controllers.assignments.identities[p],controllers.assignments.devices[p]),pickupDelta(p),cap);
      }
@@ -2759,6 +2874,11 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private String lockedReason(int tag) { switch(tag) { case 1<<2: return "visit the ramen counter first"; case 1<<3: return "begin a quest first"; case 1<<4: return "visit the ramen counter or explore a district"; case 1<<8: return "wait for the stray cat to arrive"; case 1<<9: return "visit the Canal first"; case 1<<10: return "finish the fight first"; default: return "keep playing to unlock"; } }
  private boolean persistFight() {
   if(!shouldPersist()) return true;
+  // Save rule (Boss design 2026-12-09): saving never happens
+  // mid-fight. A refused save writes nothing; the last checkpoint
+  // save stands and Continue resumes there.
+  if(campaignMode && !canSaveNow()) { lastSaveRefusal=saveRefusalReason(); return true; }
+  lastSaveRefusal=null;
   byte[] state=captureFight(); if(state==null) return true; byte[] market=captureOpening();
   android.content.SharedPreferences.Editor editor=getSharedPreferences(checkpointName,MODE_PRIVATE).edit();
   if(market!=null) editor.putString("opening",android.util.Base64.encodeToString(market,android.util.Base64.NO_WRAP));
@@ -2788,6 +2908,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   byte[] boss=restoredBoss!=null?restoredBoss:resetRequested?null:saveBossProgress(); if(boss!=null) editor.putString("boss",android.util.Base64.encodeToString(boss,android.util.Base64.NO_WRAP));
   byte[] domain=restoredDomain!=null?restoredDomain:resetRequested?null:saveDomain(); if(domain!=null) editor.putString("domain",android.util.Base64.encodeToString(domain,android.util.Base64.NO_WRAP));
   byte[] convergence=restoredConvergence!=null?restoredConvergence:resetRequested?null:saveConvergence(); if(convergence!=null) editor.putString("convergence",android.util.Base64.encodeToString(convergence,android.util.Base64.NO_WRAP));
+  if(campaignMode) { byte[] slotMeta=saveSlotMeta(saveSlot); if(slotMeta!=null) editor.putString("slot",android.util.Base64.encodeToString(slotMeta,android.util.Base64.NO_WRAP)); }
   boolean stored=editor
    .putString("fight",android.util.Base64.encodeToString(state,android.util.Base64.NO_WRAP))
    .putBoolean("paused",paused).putBoolean("touchPlayer",touchPlayer).commit();
@@ -2812,7 +2933,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   super.finish();
  }
  @Override protected void onResume() { super.onResume(); if(vulkanSurface!=null) markVulkanPending(); if(triggers==null) triggers=new DualSenseTriggers(this); triggers.start(); if(power!=null) power.addThermalStatusListener(getMainExecutor(),thermalListener); if(controllers!=null) { controllers.start(); queueRenderEvent(()->{ last=0; accumulator=0; }); if(surface!=null) surface.onResume(); } videoAssertArmed(); videoRestartAfterBackground(); }
- @Override protected void onPause() { clearVulkanPending(); if(triggers!=null) triggers.stop(); videoStopSilent(); framePump=false; qaLabRunner.cancel(); if(telemetryEnabled) telemetryDrainToStore(); Choreographer.getInstance().removeFrameCallback(renderTick); if(power!=null) power.removeThermalStatusListener(thermalListener); if(music!=null) music.active(false); if(voice!=null) voice.stop(); focused=false; if(controllers!=null) { cancelControls(); controllers.close(); if(surface!=null) surface.onPause(); boolean saved=persistFight(); if(!bossSuite) android.widget.Toast.makeText(this,saved?"Saved.":"Save failed; your progress may be lost.",android.widget.Toast.LENGTH_SHORT).show(); /* Suite mode suppresses the toast: the suite deliberately saves nothing, so "Saved." would be a lie. */ } super.onPause(); }
+ @Override protected void onPause() { clearVulkanPending(); if(triggers!=null) triggers.stop(); videoStopSilent(); framePump=false; qaLabRunner.cancel(); if(telemetryEnabled) telemetryDrainToStore(); Choreographer.getInstance().removeFrameCallback(renderTick); if(power!=null) power.removeThermalStatusListener(thermalListener); if(music!=null) music.active(false); if(voice!=null) voice.stop(); focused=false; if(controllers!=null) { cancelControls(); controllers.close(); if(surface!=null) surface.onPause(); boolean saved=persistFight(); if(!bossSuite) android.widget.Toast.makeText(this,lastSaveRefusal!=null?lastSaveRefusal:(saved?"Saved. "+checkpointLabel():"Save failed; your progress may be lost."),android.widget.Toast.LENGTH_SHORT).show(); /* Suite mode suppresses the toast: the suite deliberately saves nothing, so "Saved." would be a lie. */ } super.onPause(); }
  @Override public void onWindowFocusChanged(boolean focus) { super.onWindowFocusChanged(focus); focused=focus; if(focus) immersiveGame(); if(!focus) videoPauseForMenu(); else if(!paused) videoResumeFromMenu(); if(!focus && controllers!=null) cancelControls(); updateRendering(); }
  @Override protected void onDestroy() { if(triggers!=null) { triggers.shutdown(); triggers=null; } videoStopSilent(); if(npcTpuBrain!=null) { npcTpuBrain.close(); npcTpuBrain=null; } if(music!=null) music.close(); if(cues!=null) cues.close(); if(voice!=null) voice.close(); framePacing.detach(); super.onDestroy(); }
  private static byte[] nonEmpty(byte[] record) { return record!=null && record.length>0?record:null; } // Phase H: a suppressed legacy save (empty array) must not reach the Bundle; null falls back to the stored fossil on restore.

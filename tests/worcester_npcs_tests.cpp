@@ -57,18 +57,18 @@ int main() {
  // --- Dialogue: rotating lines, familiarity grows, bounded ---
  {
   NpcRoster r;
-  const char* first=r.talk(NpcId::KindEmployee);
+  const std::string first=r.talk(NpcId::KindEmployee);
   require(std::string(first).find("usual")!=std::string::npos,"Mara's first line is the usual order");
   require(r.npcs[0].rel.familiarity==1 && r.knows(NpcId::KindEmployee,NpcEvent::Talked),"talking raises familiarity and sets Talked");
-  const char* second=r.talk(NpcId::KindEmployee);
+  const std::string second=r.talk(NpcId::KindEmployee);
   require(std::string(second).find("scallions")!=std::string::npos,"Mara's second line remembers the order");
   for(int i=0;i<20;i++) r.talk(NpcId::KindEmployee);
   require(r.npcs[0].rel.familiarity==10,"familiarity caps at 10");
   // The Stubborn Regular never redeems: his lines stay complaints.
-  const char* reg=r.talk(NpcId::StubbornRegular);
+  const std::string reg=r.talk(NpcId::StubbornRegular);
   require(std::string(reg).find("used to be better")!=std::string::npos,"the Regular complains first");
   // The Couple's ordinary romance.
-  const char* c1=r.talk(NpcId::EstablishedCouple);
+  const std::string c1=r.talk(NpcId::EstablishedCouple);
   require(std::string(c1).find("hungry")!=std::string::npos,"Ana and Ben bicker about hunger");
  }
  // --- Relationships: events move trust/respect/resentment, bounded ---

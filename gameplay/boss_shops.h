@@ -11,6 +11,7 @@
 // bench never reads it, so the checksum cannot move.
 #pragma once
 #include "boss_arenas.h"
+#include "party_address.h"
 #include <array>
 #include <cmath>
 #include <string>
@@ -31,6 +32,8 @@ struct BossShopSpec {
  const char* chefName;      // who stands behind the counter
  const char* signatureBowl; // the bowl whose order starts the fight
  const char* menuLine;      // the menu board's one line for that bowl
+ const char* chefGreeting;  // the chef's spoken welcome at the counter
+ const char* houseDetail;   // what makes this shop itself, seen on entry
  const char* differentialName; // the named fight-space differential
  const char* differentialNote; // how the space fights differently
  ShopDifferentialPattern pattern;
@@ -38,78 +41,116 @@ struct BossShopSpec {
 inline constexpr std::array<BossShopSpec,kBossCount> kBossShopSpecs{{
  {BossId::KettleWarden,"Harding Street Pressure Kettle","Chef Marco","Canal Miso-Tonkotsu",
   "Menu: Canal Miso-Tonkotsu. Four ajitama available. Pressure fines waived for the brave.",
+  "Sit anywhere the steam lets you. Mind the valves, they mind you back.",
+  "Pressure gauges tick over the counter like slow metronomes, and every stool faces the big kettle.",
   "Steam-pipe lanes","Overhead steam pipes vent across the counter lanes in staggered pairs; the safe crossing alternates sides.",
   ShopDifferentialPattern::SteamPipes},
  {BossId::CensusHen,"Ledger Office Noodle Counter","Chef Priya","Commuter Shoyu Express",
   "Menu: Commuter Shoyu Express. Every bowl counted. Every egg audited.",
+  "Name, party size, bowl. In that order. The ledger forgives nothing.",
+  "Numbered tickets hang in a neat row by the register, each one stamped, filed, and faintly feared.",
   "Queue rails","Counter queue rails split the shop floor into short audited lanes; crossing between lanes is the fight's rhythm.",
   ShopDifferentialPattern::QueueRails},
  {BossId::Glassbeak,"Glass Garden Ramen Conservatory","Chef Hannah","1669 Common Shio Classic",
   "Menu: 1669 Common Shio Classic. Served clear as glass. Mind the shards.",
+  "Mind the glass, mind the light. The conservatory grows both.",
+  "Seedlings crowd the window shelves between the bowls, and the whole room smells of rain on leaves.",
   "Prism shards","Angled glass shards ring the central prism; sight lines and safe angles change as you circle the counter.",
   ShopDifferentialPattern::PrismShards},
- {BossId::RailConductor,"Union Express Ramen Counter","Chef Priya","Departure Shoyu, Track Two",
+ {BossId::RailConductor,"Union Express Ramen Counter","Chef Bruno","Departure Shoyu, Track Two",
   "Menu: Departure Shoyu, Track Two. Orders leave on schedule. No exceptions.",
+  "Counter seats board first. Keep your ticket where I can see it.",
+  "A departure board clicks over the pass, and the stools are bolted down like train seats.",
   "Track sleepers","Rail sleepers stripe the shop floor in parallel tracks; sweeps run along the tracks, bridges cross them.",
   ShopDifferentialPattern::TrackSleepers},
  {BossId::BrineMatriarch,"Regatta Point Brine Shack","Chef Lin","2000m Rowing Shio-Brine",
   "Menu: 2000m Rowing Shio-Brine. Salt measured to the gram. Lake rules apply.",
+  "Boots off the dock boards, bowl on the rail. Lake rules.",
+  "Oars lean by the door, a regatta pennant hangs over the pots, and everything tastes faintly of salt air.",
   "Dock posts","Dock posts and linked platforms break the floor into islands; the currents between them push you off line.",
   ShopDifferentialPattern::DockPosts},
  {BossId::ChalkComb,"Geometry Hall Ramen Lecture","Chef Ada","Axiom Chalk-Dusted Shoyu",
   "Menu: Axiom Shoyu. Proof of appetite required. Show your work.",
+  "Take a seat. The lecture begins when the broth does.",
+  "Chalk diagrams cover the back wall, half geometry, half grocery list, all in the same careful hand.",
   "Chalk triangles","Chalk triangles diagram the floor; the safe zone is a shape you read, not a color you spot.",
   ShopDifferentialPattern::ChalkTriangles},
  {BossId::LatticeBantam,"Machine Shop Midnight Ramen","Chef Dev","Load-Bearing Tantanmen",
   "Menu: Load-Bearing Tantanmen. Tolerance checked twice. Served once.",
+  "Hard hats by the door. Bowls on the bench. Nothing load-bearing gets leaned on.",
+  "Tool shadows are painted on the pegboard behind the counter, every wrench and ladle in its outline.",
   "Gantry beams","Overhead gantry beams frame alternating loading bays; the active bay swaps on a mechanical cycle.",
   ShopDifferentialPattern::GantryBeams},
  {BossId::BlizzardBroody,"Highland Footbridge Ramen Kiosk","Chef Mei","1854 Park Yuzu-Shio",
   "Menu: 1854 Park Yuzu-Shio. Hot enough to melt the snowfield. Mind the ice.",
+  "In, in. Shake the snow off by the mat, the kiosk keeps the rest.",
+  "Frost feathers the window corners, and a row of drying mittens steams gently over the radiator.",
   "Snow shelters","Windbreak shelters dot a slick central ice patch; shelter position, not speed, beats the gusts.",
   ShopDifferentialPattern::SnowShelters},
  {BossId::OrchardHen,"Green Hill Orchard Ramen Shed","Chef June","Harvest Scallion Shoyu",
   "Menu: Harvest Scallion Shoyu. Scallions asked for, never taken.",
+  "Sit under the awning. Scallions were asked for this morning, politely.",
+  "Crates of orchard fruit line the shed wall, and the menu is chalked on a salvaged orchard sign.",
   "Orchard crates","Curved rows of orchard crates bend the lanes; flank exits open at the row ends.",
   ShopDifferentialPattern::OrchardCrates},
  {BossId::ChimneyRooster,"Vernon Hill Wok-Hei Ramen","Chef Rosa","Smoked Tare Char-Bowl",
   "Menu: Smoked Tare Char-Bowl. Flue-cured flavor. Draft included.",
+  "Counter is warmest. The flue draws better when somebody is eating.",
+  "Soot-dark brick, a woodpile by the stove, and the whole room smells of smoke and garlic oil.",
   "Flue stacks","Brick flue stacks channel soot drafts down long lanes; side bays are the only still air.",
   ShopDifferentialPattern::FlueStacks},
  {BossId::Bellringer,"Bell Chamber Ramen Counter","Chef Clara","Resonance Clear Broth",
   "Menu: Resonance Clear Broth. Served between tolls. Silence is an ingredient.",
+  "Softly, please. The room rings if you let it.",
+  "Ropes hang coiled by the counter, and the bowls are set down on felt so the china never chimes.",
   "Bell arches","Arched bell frames divide the round floor into sectors; sonic rings expand sector by sector.",
   ShopDifferentialPattern::BellArches},
  {BossId::ArchivistChick,"Library Stacks Ramen Reading Room","Chef Miriam","Margin-Note Miso",
   "Menu: Margin-Note Miso. Quiet bowls. Footnotes available on request.",
+  "Quiet bowls, quiet voices. The stacks are listening.",
+  "Reading lamps pool light over the counter, and every menu is a card from a retired catalogue drawer.",
   "Stack shelves","Tall stack shelves wall the reading-room center into aisles; the fight is won in the aisle mouths.",
   ShopDifferentialPattern::StackShelves},
  {BossId::BrothBroker,"Shrewsbury Exchange Noodle Bar","Chef Elena","Golden Tare Exchange Bowl",
   "Menu: Golden Tare Exchange Bowl. Price moves with the Ramenomy. Order boldly.",
+  "Seat's yours while the ticker likes you. Order before it changes its mind.",
+  "A chalk ticker runs the length of the back wall, bowl prices rewritten in a fast, confident hand.",
   "Ticker stands","Ticker stands ring the trading-pit counter; volatility zones open and halt around the pit.",
   ShopDifferentialPattern::TickerStands},
  {BossId::LanternFowl,"Lincoln Square Lantern House Ramen","Chef Yuki","Final Illumination Shoyu",
   "Menu: Final Illumination Shoyu. One lantern per bowl. Darkness not served.",
+  "One lantern per guest. Yours is lit; the dark can wait outside.",
+  "Paper lanterns hang at three heights over the counter, each one signed by the regular who paid for it.",
   "Lantern posts","Lantern posts outline lit alcoves and paths; when the room darkens, the outlined routes remain readable by shape.",
   ShopDifferentialPattern::LanternPosts},
  {BossId::GoldenChicken,"Kuru Kuru Ramen Counter","Geno, Tenka Manmen no Hasha \u00b7 Ajitama Mus\u014d no Shinsen","The Four-Ajitama Bowl",
   "Menu: one bowl, four ajitama. The order that broke the unspoken rule.",
+  "Sit. Number one shop in the city, and you already know the order.",
+  "The counter is worn smooth by ten thousand elbows, and the ajitama rest in a row like they are waiting for a verdict.",
   "Golden counter racks","The Market counter racks frame the ceremonial floor; every phase re-lights the same shop you ordered in.",
   ShopDifferentialPattern::GoldenRacks},
  {BossId::ChashuEmperor,"Peanut Roundabout Chashu Kitchen","Chef Sal","Seven-Way Garlic Chashu",
   "Menu: Seven-Way Garlic Chashu. Thick-cut. Braised under imperial seal.",
+  "Approach the counter. The braise has been expecting an audience.",
+  "Seven braising pots tick at seven temperatures, and the imperial seal is stamped on every ticket.",
   "Braising rings","Concentric braising rings circle the central counter; rolling attacks follow the ring, gaps break it.",
   ShopDifferentialPattern::BraisingRings},
  {BossId::TonkotsuTitan,"Underground Broth Laboratory Ramen","Chef Ingrid","Titan Paitan, Vessel Nine",
   "Menu: Titan Paitan, Vessel Nine. Emulsified under laboratory conditions.",
+  "Gloves on the tray, please. Vessel Nine does not like surprises.",
+  "Clipboards hang by every tank, broth logs in three handwritings, and the air hums like a held note.",
   "Tank vessels","Broth tank vessels ring the clinical counter; pressure shifts station to station around the vessel.",
   ShopDifferentialPattern::TankVessels},
  {BossId::TruffleTyrant,"Luxury Truffle Tasting Room","Chef Auguste","Truffle Mayu, Critic's Portion",
   "Menu: Truffle Mayu, Critic's Portion. One bowl. Judged immediately.",
+  "You may sit. The tasting begins when the cloche lifts, not before.",
+  "White cloth, heavy cutlery, and a hush that makes the steam sound like applause withheld.",
   "Cloche tables","Cloche-topped tasting tables ring the formal center; service corridors are the escape routes.",
   ShopDifferentialPattern::ClocheTables},
  {BossId::SusanoChicken,"The Fifth Bowl Counter","Geno, Tenka Manmen no Hasha \u00b7 Ajitama Mus\u014d no Shinsen","THE FIFTH BOWL",
   "Menu: THE FIFTH BOWL. Ordered once. Answered in person.",
+  "You came back to the counter. Of course you did. Sit.",
+  "Five stools, five rings on the floor, and nothing else in the room that is not earning its place.",
   "Fifth-bowl rings","Five concentric rings reconfigure the spare counter space stage by stage; the room itself keeps the count.",
   ShopDifferentialPattern::FifthBowlRings},
 }};
@@ -235,24 +276,152 @@ inline std::array<ArenaStructure,kBossShopDifferentialCount> bossShopDifferentia
  }
  return out;
 }
+// Arena shop prop collision (audit remainder, 2026-12-09): the shop
+// interior and differential props are drawn solid, so they impose
+// physically in the fight. Solidity rule, derived from the drawn
+// boxes themselves so drawing and collision cannot drift: a prop
+// collides when its base sits on the floor (y-hy <= 0.12) and its
+// top rises at least 0.35 (counter, tables, ticket machine, rails,
+// shards, posts, crates, stacks...). Flat floor marks (track
+// sleepers, chalk triangles, braising/fifth-bowl rings) and
+// overhead or wall dressing (steam pipes, menu board, noren, shelf,
+// lanterns, steam pots on the counter) do not collide; eggs fly
+// over furniture and are not collided either. Stools are low
+// step-over furniture and the chef stands behind the counter where
+// nobody can reach: neither collides (stool/counter wedges pinned
+// both player and boss in the balance probe). The boss is blocked
+// only by the counter: a grounded boss chasing through its own
+// differential layout wedged behind rails and stands, breaking
+// pathing and the balance band (probe 2026-12-09); the counter
+// still keeps it out of the kitchen. Resolution pushes a mover
+// who entered from outside back out along the least-penetration
+// axis (so they slide along the furniture), while a mover who
+// starts inside a footprint
+// (several spawn pads and the boss spawn overlap differential
+// footprints by design) may walk out freely and is never shoved.
+struct ShopPropCollider { float x,z,hx,hz; const char* what; bool blocksBoss; };
+inline constexpr int kBossShopColliderMax=24;
+struct BossShopColliders { std::array<ShopPropCollider,kBossShopColliderMax> props{}; int count{}; };
+inline BossShopColliders bossShopColliders(BossId id) {
+ BossShopColliders out{};
+ auto add=[&](float x,float z,float hx,float hz,const char* what,bool blocksBoss=false) {
+  if(out.count<kBossShopColliderMax) out.props[static_cast<std::size_t>(out.count++)]={x,z,hx,hz,what,blocksBoss};
+ };
+ for(const auto& b:bossShopInterior(id)) {
+  const char* what=nullptr;
+  bool blocksBoss=false;
+  switch(b.kind) {
+   case ShopInteriorKind::Counter: what="shop counter"; blocksBoss=true; break;
+   case ShopInteriorKind::Table: what="shop table"; break;
+   case ShopInteriorKind::TicketMachine: what="ticket machine"; break;
+   default: break; // stools step-over; chef behind counter; menu/noren/shelf/lantern/steam pot dressing
+  }
+  if(what) add(b.x,b.z,b.hx,b.hz,what,blocksBoss);
+ }
+ for(const auto& st:bossShopDifferentialProps(id)) {
+  if(st.y-st.hy<=0.12f && st.y+st.hy>=0.35f)
+   add(st.x,st.z,st.hx,st.hz,bossShopSpec(id).differentialName);
+ }
+ return out;
+}
+inline bool insideShopProp(const ShopPropCollider& c,float x,float z,float radius) {
+ return std::abs(x-c.x)<c.hx+radius && std::abs(z-c.z)<c.hz+radius;
+}
+// Block entry into solid shop props. (prevX,prevZ) is where the mover
+// stood before this tick's displacement; (x,z) is where they would
+// end. Each axis is reverted independently when it would carry the
+// mover from outside a prop to inside it, so pressing diagonally
+// slides along the furniture. Returns true when an axis was blocked.
+// Block entry into solid shop props. (prevX,prevZ) is where the mover
+// stood before this tick's displacement; (x,z) is where they would
+// end. A mover who started outside a prop is pushed out along the
+// axis of least penetration, so pressing diagonally slides along
+// the furniture instead of wedging in its corners (axis-revert
+// pinned both player and boss in the balance probe). A mover who
+// started inside a footprint is left alone to walk out. Returns
+// true when a push happened.
+inline bool resolveBossShopCollision(BossId id,float prevX,float prevZ,float& x,float& z,float radius,bool boss=false,unsigned slot=0) {
+ const auto colliders=bossShopColliders(id);
+ const float moveX=x-prevX,moveZ=z-prevZ;
+ const float mv=std::sqrt(moveX*moveX+moveZ*moveZ);
+ bool pushed=false;
+ for(int pass=0;pass<3;pass++) {
+  bool moved=false;
+  for(int i=0;i<colliders.count;i++) {
+   const auto& c=colliders.props[static_cast<std::size_t>(i)];
+   if(boss && !c.blocksBoss) continue;
+   if(insideShopProp(c,prevX,prevZ,radius)) continue; // started inside: free to leave
+   if(!insideShopProp(c,x,z,radius)) continue;
+   const float penX=(c.hx+radius)-std::abs(x-c.x);
+   const float penZ=(c.hz+radius)-std::abs(z-c.z);
+   float nx=0.f,nz=0.f; // outward normal of the push
+   if(penX<penZ) { nx=x<c.x?-1.f:1.f; x=c.x+nx*(c.hx+radius); }
+   else { nz=z<c.z?-1.f:1.f; z=c.z+nz*(c.hz+radius); }
+   pushed=moved=true;
+   // Slide assist (world prop precedent): a head-on press has no
+   // tangential component and would stick forever; nudge along the
+   // prop edge toward the lean, or alternating by slot, when the
+   // nudge destination is itself clear.
+   if(mv>1e-6f && std::max(c.hx,c.hz)<=2.5f) { // not the counter: pressing it must not slide you into the kitchen
+    const float tx=-nz,tz=nx;
+    const float into=-(moveX*nx+moveZ*nz);
+    const float tang=moveX*tx+moveZ*tz;
+    if(into>0.f && std::abs(tang)<0.3f*mv) {
+     const float side=std::abs(tang)>1e-4f*mv?(tang>0.f?1.f:-1.f):((slot%2==0)?1.f:-1.f);
+     const float candX=x+0.05f*side*tx,candZ=z+0.05f*side*tz;
+     bool clear=true;
+     for(int j=0;j<colliders.count;j++) {
+      const auto& o=colliders.props[static_cast<std::size_t>(j)];
+      if(boss && !o.blocksBoss) continue;
+      if(insideShopProp(o,prevX,prevZ,radius)) continue;
+      if(insideShopProp(o,candX,candZ,radius)) { clear=false; break; }
+     }
+     if(clear) { x=candX; z=candZ; }
+    }
+   }
+  }
+  if(!moved) break;
+ }
+ return pushed;
+}
 // Order-flow text. The first Confirm steps inside and reads the menu
 // (the arm); the second confirms the order and the fight begins.
 // Wording keeps intent unmistakable and preserves the PR #21/#27
 // protections: one press never starts anything, companions never
 // order. Undiscovered bosses keep their name and shop hidden (C2).
+// The three pigs are optional endgame content (no seal, not required
+// for the campaign), and they guard gates, so they read as mandatory
+// unless the text says otherwise before the player commits. The
+// optional clause names no boss, shop, or bowl, so it rides the
+// undiscovered form without leaking identity (C2).
+inline bool bossShopIsOptionalPig(BossId id) {
+ return id==BossId::ChashuEmperor||id==BossId::TonkotsuTitan||id==BossId::TruffleTyrant;
+}
 inline std::string bossShopPromptLine(BossId id,bool discovered) {
  const auto& s=bossShopSpec(id);
- if(!discovered) return "A ramen shop waits here. Press Confirm to step inside and read the menu.";
+ const char* optional=bossShopIsOptionalPig(id)?" The house challenge is optional; no seal hangs on it.":"";
+ if(!discovered) return std::string("A ramen shop waits here. Press Confirm to step inside and read the menu.")+optional;
  if(id==BossId::GoldenChicken) return std::string("Step inside ")+s.shopName+". Press Confirm twice to order "+s.signatureBowl+" again.";
- return std::string("Step inside ")+s.shopName+". Press Confirm twice to order the "+s.signatureBowl+".";
+ return std::string("Step inside ")+s.shopName+". Press Confirm twice to order the "+s.signatureBowl+"."+optional;
 }
-inline std::string bossShopOrderArmLine(BossId id,bool discovered) {
+inline std::string bossShopOrderArmLine(BossId id,bool discovered,unsigned partyCount=1) {
  const auto& s=bossShopSpec(id);
- if(!discovered) return "Inside, the counter is quiet and the menu lists one bowl. Press Confirm again to confirm the order, or walk away.";
- return std::string(s.chefName)+" at "+s.shopName+": \"One "+s.signatureBowl+"?\" "+s.menuLine+" Press Confirm again to confirm the order, or walk away.";
+ const char* optional=bossShopIsOptionalPig(id)?" The house challenge is optional; no seal hangs on it.":"";
+ const std::string party=partyCount>1?std::string("for the ")+countWord(partyCount)+" of you":"";
+ const std::string confirmation=std::string(optional)+" Press Confirm again to confirm the order, or walk away.";
+ if(!discovered)
+  return std::string("Inside, the counter is quiet and the menu lists one bowl")+(party.empty()?"":" "+party)+"."+confirmation;
+ return std::string(s.chefName)+" at "+s.shopName+": \""+s.chefGreeting+"\" "+s.menuLine+" "+s.houseDetail+
+        " \"One "+s.signatureBowl+(party.empty()?"":", "+party)+"?\""+confirmation;
 }
-inline std::string bossShopOrderAcceptedLine(BossId id) {
+// The accepted order, spoken when the second Confirm lands. The
+// Shell Shock weight is named only once the world has named the
+// event (post-loss); an opening-win party ordering its first seal
+// bowl hears the shop go quiet without a claim nobody has made yet.
+inline std::string bossShopOrderAcceptedLine(BossId id,bool postLoss) {
  const auto& s=bossShopSpec(id);
- return std::string(s.chefName)+" sets down the "+s.signatureBowl+". The shop goes quiet. Shell Shock, all over again.";
+ std::string out=std::string(s.chefName)+" sets down the "+s.signatureBowl+". The shop goes quiet.";
+ if(postLoss) out+=" Shell Shock, all over again.";
+ return out;
 }
 } // namespace ramen
