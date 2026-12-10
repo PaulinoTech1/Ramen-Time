@@ -41,7 +41,9 @@ final class TriggerFeelPolicy {
  /** Strength 1..8 of zone 0 (top of travel) to 9 (bottom) of a ramp feel. */
  static int zoneStrength(int feel,int zone) {
   if(!isRamp(feel)) return 0;
-  int lo=(feel>>4)&15, hi=feel&15, z=Math.max(0,Math.min(ZONES-1,zone));
+  // Corrupt ramp nibbles clamp like ramp() (controller depth 5): an empty
+  // ramp read strength 0, which the report encoded as (0-1)&7 = maximum.
+  int lo=Math.max(1,Math.min(STRENGTH_MAX,(feel>>4)&15)), hi=Math.max(lo,Math.min(STRENGTH_MAX,feel&15)), z=Math.max(0,Math.min(ZONES-1,zone));
   return lo+Math.round((hi-lo)*z/(float)(ZONES-1));
  }
 
