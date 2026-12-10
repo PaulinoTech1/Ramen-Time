@@ -21,6 +21,7 @@
 #include "gameplay/checkpoint.h"
 #include "gameplay/opening.h"
 #include "gameplay/session.h"
+#include "gameplay/opening_arena_blocks.h" // composed racks/lanterns + pad outlines, opening fight only (Boss photo 2026-12-10)
 #include "gameplay/gate_arch.h" // stone gate arch material + stay-lock barrier (Boss photos 2026-12-10)
 #include "gameplay/qa_lab.h" // RAMEN QA LAB checks (validation P5): scratch-state replay/codec checks, additive JNI only.
 #include "gameplay/voice_text.h" // Voice milestone (C4): speakableText() derivation, refreshed once per frame below
@@ -699,7 +700,11 @@ void vkDrawFightScene() {
  constexpr float colors[12][3]={{.2f,.68f,.95f},{1,.52f,.18f},{.7f,.4f,.9f},{.3f,.82f,.5f},{.92f,.92f,.88f},{.05f,.55f,.55f},{.9f,.15f,.2f},{.12f,.42f,.28f},{.62f,.86f,1.f},{.9f,.3f,.6f},{.55f,.38f,.2f},{.6f,.9f,.25f}};
  for(int i=0;i<12;++i) {
   const auto& p=arena.players[i]; const auto& c=colors[i];
-  vkRenderer->box({ramen::Arena::pad(i),.03f,ramen::Arena::padZ(i),.85f,.035f,.8f,c[0]*.6f,c[1]*.6f,c[2]*.6f});
+  // Opening fight only (Boss photo 2026-12-10): the solid pad
+  // rectangles read as blue walk-through blocks, so each pad draws
+  // as an outline + centre marker in the player colour.
+  for (const auto& p : ramen::padOutlineParts(ramen::Arena::pad(i), ramen::Arena::padZ(i), c[0]*.6f, c[1]*.6f, c[2]*.6f))
+   vkRenderer->box({p.x, p.y, p.z, p.hx, p.hy, p.hz, p.r, p.g, p.b});
   if(!p.present) continue;
   vkRenderer->contactShadow(p.x,p.z,.48f,.32f);
   vkDrawPlayer(i,p,arena.ticks,true,arena.boss.state==ramen::BossState::Defeated,nullptr,arena.build[i].maxHealth);
@@ -2560,15 +2565,26 @@ void drawDomainShow() {
  if(timed) ramen::glStats.buildMs+=ramen::gfxNow()-buildStart;
  for(int i=0;i<ramen::kBossCount;i++) if(drew[static_cast<std::size_t>(i)]) drawModel(ramen::tipDomainShowModel(figures[static_cast<std::size_t>(i)],visual.bossFall[static_cast<std::size_t>(i)]));
 }
-void drawBossArenaVenue(ramen::BossId id) {
+void drawBossArenaVenue(ramen::BossId id, bool opening = false) {
  const auto& spec = ramen::bossArenaSpec(id);
  // Distinct venue floor base & trim border
  box(0.f, -.04f, 0.f, 8.2f, .04f, 6.2f, spec.floorR, spec.floorG, spec.floorB);
  box(0.f, .01f, -5.9f, 8.2f, .03f, .16f, spec.trimR, spec.trimG, spec.trimB);
  box(0.f, .01f,  5.9f, 8.2f, .03f, .16f, spec.trimR, spec.trimG, spec.trimB);
- // Authored architectural landmarks & readable combat lanes
+ // Authored architectural landmarks & readable combat lanes.
+ // Opening fight only (Boss photo 2026-12-10): the two solid-gold
+ // venue lantern boxes read as yellow blocks, so they draw as
+ // composed lanterns (dark post + warm pale lantern + cap) inside
+ // the same bounding box. The Golden rematch keeps the solid gold.
+ const auto nearF = [](float a, float b) { return a - b < 0.001f && b - a < 0.001f; };
  for (int si = 0; si < spec.structureCount; ++si) {
   const auto& st = spec.structures[static_cast<std::size_t>(si)];
+  if (opening && id == ramen::BossId::GoldenChicken && nearF(st.hx, 0.45f) && nearF(st.hy, 0.75f) &&
+      nearF(st.hz, 0.45f) && nearF(st.r, 0.94f) && nearF(st.g, 0.74f) && nearF(st.b, 0.22f)) {
+   for (const auto& p : ramen::composedLanternParts(st.x, st.z))
+    box(p.x, p.y, p.z, p.hx, p.hy, p.hz, p.r, p.g, p.b);
+   continue;
+  }
   box(st.x, st.y, st.z, st.hx, st.hy, st.hz, st.r, st.g, st.b);
  }
  // Boss ramen shop (2026-12-08): the fight happens inside the shop.
@@ -2593,7 +2609,19 @@ void drawBossArenaVenue(ramen::BossId id) {
    }
   }
  }
+ // Opening fight only (Boss photo 2026-12-10): the six solid-gold
+ // counter racks read as yellow blocks, so they draw as composed
+ // racks (wood posts + shelves + bowls + thin gold top trim) inside
+ // the same bounding boxes. Collision derives from the spec boxes,
+ // never from this draw, so it is untouched. The Golden rematch
+ // keeps the solid gold racks.
  for (const auto& st : ramen::bossShopDifferentialProps(id)) {
+  if (opening && id == ramen::BossId::GoldenChicken && nearF(st.hx, 0.4f) && nearF(st.hy, 0.75f) &&
+      nearF(st.hz, 0.4f) && nearF(st.r, spec.trimR) && nearF(st.g, spec.trimG) && nearF(st.b, spec.trimB)) {
+   for (const auto& p : ramen::composedRackParts(st.x, st.z))
+    box(p.x, p.y, p.z, p.hx, p.hy, p.hz, p.r, p.g, p.b);
+   continue;
+  }
   box(st.x, st.y, st.z, st.hx, st.hy, st.hz, st.r, st.g, st.b);
  }
  // AAA Slices 2.2 & 5.1: Live interactive arena hazard telegraphs & ice sheen
@@ -3046,7 +3074,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
  else if(meal.counterOpen) drawCounter(meal,static_cast<unsigned>(presence)&ramen::kPresenceMask);
  else {
  drawMarketHall();
- drawBossArenaVenue(ramen::BossId::GoldenChicken);
+ drawBossArenaVenue(ramen::BossId::GoldenChicken, true); // opening: composed racks/lanterns, rematch keeps solid gold
  if (ramen::encounterUsesFloorEggScatter(ramen::EncounterKind::CampaignGolden)) drawEggScatter(1);
  drawEggPiles(1);
 
@@ -3062,13 +3090,13 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
   // exceptions are exact depth ties between a pad and a player, and player
   // geometry below y .035 inside a later seat's shadow (before: darkened by
   // seat order; now: never). debug.ramen.actorbatch=1 enables this order; the landed default is off (the old order) pending Boss device screenshot approval.
-  for(int i=0;i<12;++i) { const auto& c=colors[i]; box(ramen::Arena::pad(i),.03f,ramen::Arena::padZ(i),.85f,.035f,.8f,c[0]*.6f,c[1]*.6f,c[2]*.6f); }
+  for(int i=0;i<12;++i) { const auto& c=colors[i]; for (const auto& p : ramen::padOutlineParts(ramen::Arena::pad(i), ramen::Arena::padZ(i), c[0]*.6f, c[1]*.6f, c[2]*.6f)) box(p.x, p.y, p.z, p.hx, p.hy, p.hz, p.r, p.g, p.b); }
   for(int i=0;i<12;++i) { const auto& p=arena.players[i]; if(p.present) contactShadow(p.x,p.z,.48f,.32f); }
   for(int i=0;i<12;++i) { const auto& p=arena.players[i]; if(p.present) drawPlayer(i,p,arena.ticks,true,arena.boss.state==ramen::BossState::Defeated,nullptr,arena.build[i].maxHealth); } // M7 (below)
  } else
  for(int i=0;i<12;++i) {
   const auto& p=arena.players[i]; const auto& c=colors[i];
-  box(ramen::Arena::pad(i),.03f,ramen::Arena::padZ(i),.85f,.035f,.8f,c[0]*.6f,c[1]*.6f,c[2]*.6f);
+  for (const auto& op : ramen::padOutlineParts(ramen::Arena::pad(i), ramen::Arena::padZ(i), c[0]*.6f, c[1]*.6f, c[2]*.6f)) box(op.x, op.y, op.z, op.hx, op.hy, op.hz, op.r, op.g, op.b);
   if(!p.present) continue;
   contactShadow(p.x,p.z,.48f,.32f);
   drawPlayer(i,p,arena.ticks,true,arena.boss.state==ramen::BossState::Defeated,nullptr,arena.build[i].maxHealth); // M7: the player model (body, spherical head, feet, egg, status, health, markers); arena is the Golden Chicken fight, so the health bar shows; victory reads Happy
