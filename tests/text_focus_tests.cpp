@@ -468,7 +468,7 @@ int main() {
   require(mc<=550,"chat stays within 550 chars (measured 481)");
   require(mll<=240,"no chat line exceeds 240 chars (measured 213)");
   ml=0; mc=0; mll=0;
-  for(int l=0;l<=20;l++) for(int crs:{0,1}) for(int qte:{0,1}) { MovesTutorial t; t.active=true; t.lesson=static_cast<TutorialLesson>(l); t.chargeReadySeen=crs!=0; t.qteRan=qte!=0; t.qteSucceeded=qte!=0; measureBounds(tutorialText(t),ml,mc,mll); }
+  for(int l=0;l<=kTutorialLessonCount;l++) for(int crs:{0,1}) for(int qte:{0,1}) { MovesTutorial t; t.active=true; t.lesson=static_cast<TutorialLesson>(l); t.chargeReadySeen=crs!=0; t.qteRan=qte!=0; t.qteSucceeded=qte!=0; measureBounds(tutorialText(t),ml,mc,mll); }
   measureBounds(tutorialOfferLine(),ml,mc,mll);
   require(ml<=8,"tutorial lessons stay within 8 lines (measured 7; teach batch: the Read the boss card is 7 lines)");
   require(mc<=800,"tutorial lessons stay within 800 chars (measured 764; teach batch: the Read the boss card is the longest lesson text)");

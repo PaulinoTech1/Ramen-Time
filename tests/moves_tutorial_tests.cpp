@@ -234,12 +234,12 @@ int main() {
   const int antidotesBefore=s.meal.diners[0].antidotes;
   s.step(idle(),1); // release first: a pre-held combo must not complete the lesson
   { auto in=idle(); in[0].guard=true; in[0].interact=true; s.step(in,1); }
-  require(s.tutorial.lesson==TutorialLesson::BossReading,"Guard+Interact cures the practice poison and completes the Poison lesson");
+  require(s.tutorial.lesson==TutorialLesson::TeamPlay,"Guard+Interact cures the practice poison and completes the Poison lesson");
   require(s.arena.players[0].poisonDoses==0,"the practice cure clears the doses");
   require(s.meal.diners[0].antidotes==antidotesBefore,"the practice cure consumes no antidote");
   // Cards: BossReading, Hunger, Builder, Cooking, SoyCard, VisitClock.
-  const TutorialLesson cards[6]={TutorialLesson::BossReading,TutorialLesson::Hunger,TutorialLesson::Builder,TutorialLesson::Cooking,TutorialLesson::SoyCard,TutorialLesson::VisitClock};
-  for(int c=0;c<6;c++) {
+  const TutorialLesson cards[7]={TutorialLesson::TeamPlay,TutorialLesson::BossReading,TutorialLesson::Hunger,TutorialLesson::Builder,TutorialLesson::Cooking,TutorialLesson::SoyCard,TutorialLesson::VisitClock};
+  for(int c=0;c<7;c++) {
    require(s.tutorial.lesson==cards[c],"the card lessons run in order");
    s.step(idle(),1);
    { auto in=idle(); in[0].interact=true; s.step(in,1); }
@@ -282,7 +282,7 @@ int main() {
   s.step(idle(),1);
   { auto in=idle(); in[0].dodge=true; s.step(in,1); }
   require(s.tutorial.lesson==TutorialLesson::Charge,"Dodge on the Dodge lesson completes it through the taught action");
-  skipLesson(s,1); skipLesson(s,1); skipLesson(s,1); skipLesson(s,1); skipLesson(s,1); skipLesson(s,1); skipLesson(s,1); skipLesson(s,1); skipLesson(s,1); skipLesson(s,1);
+  skipLesson(s,1); skipLesson(s,1); skipLesson(s,1); skipLesson(s,1); skipLesson(s,1); skipLesson(s,1); skipLesson(s,1); skipLesson(s,1); skipLesson(s,1); skipLesson(s,1); skipLesson(s,1);
   require(s.tutorial.lesson==TutorialLesson::SoyCard,"skips reach the soy card");
   skipLesson(s,1);
   require(s.tutorial.lesson==TutorialLesson::VisitClock,"Confirm advances the soy card");
@@ -388,7 +388,7 @@ int main() {
   require(s.tutorial.antidoteStuckSeen && contains(tutorialText(s.tutorial),"release {Guard} and {Confirm}, then hold them together again"),"the Poison lesson names the release-and-press-again recovery while the hold is stuck");
   s.step(idle(),1);
   { auto in=idle(); in[0].guard=true; in[0].interact=true; s.step(in,1); }
-  require(s.tutorial.lesson==TutorialLesson::BossReading,"a fresh Guard+Confirm press cures the practice poison");
+  require(s.tutorial.lesson==TutorialLesson::TeamPlay,"a fresh Guard+Confirm press cures the practice poison");
   require(s.arena.players[0].poisonDoses==0,"the fresh cure clears the doses");
  }
  // --- Any present player's success advances; disconnects strand nobody ---
@@ -429,9 +429,9 @@ int main() {
   require(s.arena.players[0].poisonDoses==1 && s.arena.players[11].poisonDoses==1,"the full-party Poison lesson poisons every present player");
   s.step(idle(),4095);
   { auto in=idle(); in[0].guard=true; in[0].interact=true; s.step(in,4095); }
-  require(s.tutorial.lesson==TutorialLesson::BossReading,"Guard+Interact completes the full-party Poison lesson");
-  // The card run to the soy card: BossReading, Hunger, Builder, Cooking.
-  for(int c=0;c<4;c++) {
+  require(s.tutorial.lesson==TutorialLesson::TeamPlay,"Guard+Interact completes the full-party Poison lesson");
+  // The card run to the soy card: TeamPlay, BossReading, Hunger, Builder, Cooking.
+  for(int c=0;c<5;c++) {
    s.step(idle(),4095);
    { auto in=idle(); in[0].interact=true; s.step(in,4095); }
   }
@@ -455,7 +455,7 @@ int main() {
  {
   Session s=freshGame();
   acceptOffer(s,1);
-  for(int i=0;i<19;i++) skipLesson(s,1); // Move..VisitClock
+  for(int i=0;i<20;i++) skipLesson(s,1); // Move..VisitClock
   for(int t=0;t<600 && s.tutorial.lesson==TutorialLesson::Qte;t++) s.step(idle(),1); // timeout
   s.step(idle(),1);
   { auto in=idle(); in[0].interact=true; s.step(in,1); }
@@ -472,13 +472,13 @@ int main() {
   acceptOffer(s,1);
   const auto text=tutorialText(s.tutorial);
   require(text.rfind("MOVES PRACTICE\n",0)==0,"the tutorial text starts with its title");
-  require(contains(text,"Lesson 1 of 20"),"the first lesson is numbered");
+  require(contains(text,"Lesson 1 of 21"),"the first lesson is numbered");
   require(contains(text,"Hold {Guard} + {Explore} to skip this lesson"),"the skip footer names the deliberate Guard + Explore hold");
   require(!contains(text,"{Dodge}: skip"),"no lesson names Dodge as the skip");
   require(!contains(text," | "),"tutorial text has no pipe separators");
   const auto offer=tutorialOfferLine();
   require(contains(offer,"{Dodge}") && contains(offer,"{Confirm}"),"the offer line names both bindings as tokens");
-  for(int i=0;i<19;i++) skipLesson(s,1);
+  for(int i=0;i<20;i++) skipLesson(s,1);
   for(int t=0;t<600 && s.tutorial.lesson==TutorialLesson::Qte;t++) s.step(idle(),1);
   const auto done=tutorialText(s.tutorial);
   require(contains(done,"{Map}") && contains(done,"{Explore}") && contains(done,"{Pause}"),"the completion card explains the map, explore, and pause bindings");
@@ -489,22 +489,22 @@ int main() {
  // --- Teach batch (H-FH-2): lesson count/order, Lock-on mechanics,
  // Poison mechanics, card-lesson text pins, and the C2 gating sweep. ---
  {
-  require(kTutorialLessonCount==20,"teach: 20 lessons");
+  require(kTutorialLessonCount==21,"teach: 21 lessons");
   // Order and titles, driven through tutorialText directly.
-  const char* titles[20]={"Walk","Pick up eggs","Aim","Lock-on","Throw","Hit the target","Dodge","Charge","Charge stacking","Guard","Revive","Cure poison","Poison and antidote","Read the boss","Eat before a fight","Strengthen your bowl","Cook a bowl","Soy sauces","The story runs on visits","Quick prompts"};
-  const TutorialLesson order[20]={TutorialLesson::Move,TutorialLesson::Pickup,TutorialLesson::Aim,TutorialLesson::LockOn,TutorialLesson::Throw,TutorialLesson::HitTarget,TutorialLesson::Dodge,TutorialLesson::Charge,TutorialLesson::ChargeTogether,TutorialLesson::Guard,TutorialLesson::Revive,TutorialLesson::Cure,TutorialLesson::Poison,TutorialLesson::BossReading,TutorialLesson::Hunger,TutorialLesson::Builder,TutorialLesson::Cooking,TutorialLesson::SoyCard,TutorialLesson::VisitClock,TutorialLesson::Qte};
+  const char* titles[21]={"Walk","Pick up eggs","Aim","Lock-on","Throw","Hit the target","Dodge","Charge","Charge stacking","Guard","Revive","Cure poison","Poison and antidote","Team play","Read the boss","Eat before a fight","Strengthen your bowl","Cook a bowl","Soy sauces","The story runs on visits","Quick prompts"};
+  const TutorialLesson order[21]={TutorialLesson::Move,TutorialLesson::Pickup,TutorialLesson::Aim,TutorialLesson::LockOn,TutorialLesson::Throw,TutorialLesson::HitTarget,TutorialLesson::Dodge,TutorialLesson::Charge,TutorialLesson::ChargeTogether,TutorialLesson::Guard,TutorialLesson::Revive,TutorialLesson::Cure,TutorialLesson::Poison,TutorialLesson::TeamPlay,TutorialLesson::BossReading,TutorialLesson::Hunger,TutorialLesson::Builder,TutorialLesson::Cooking,TutorialLesson::SoyCard,TutorialLesson::VisitClock,TutorialLesson::Qte};
   std::string all;
-  for(int i=0;i<20;i++) {
+  for(int i=0;i<21;i++) {
    MovesTutorial t; t.lesson=order[i];
    const auto text=tutorialText(t);
-   require(contains(text,(std::string("Lesson ")+std::to_string(i+1)+" of 20: "+titles[i]).c_str()),"teach: lesson order and title");
+   require(contains(text,(std::string("Lesson ")+std::to_string(i+1)+" of 21: "+titles[i]).c_str()),"teach: lesson order and title");
    all+=text+"\n";
   }
   MovesTutorial done; done.lesson=TutorialLesson::Done;
   all+=tutorialText(done);
   // Cards: the six new words-only lessons plus SoyCard and Done; the
   // live lessons (Move, LockOn, Poison, QTE) are not cards.
-  for(auto l:{TutorialLesson::ChargeTogether,TutorialLesson::BossReading,TutorialLesson::Hunger,TutorialLesson::Builder,TutorialLesson::Cooking,TutorialLesson::VisitClock,TutorialLesson::SoyCard,TutorialLesson::Done}) {
+  for(auto l:{TutorialLesson::ChargeTogether,TutorialLesson::TeamPlay,TutorialLesson::BossReading,TutorialLesson::Hunger,TutorialLesson::Builder,TutorialLesson::Cooking,TutorialLesson::VisitClock,TutorialLesson::SoyCard,TutorialLesson::Done}) {
    MovesTutorial t; t.lesson=l; require(t.cardLesson(),"teach: the words-only lesson is a card");
   }
   for(auto l:{TutorialLesson::Move,TutorialLesson::LockOn,TutorialLesson::Poison,TutorialLesson::Qte}) {
@@ -529,6 +529,60 @@ int main() {
    require(contains(text,"stand touching") && contains(text,"half a second") && contains(text,"stand still"),"teach: the stack card states touching, timing, and stillness");
    require(contains(text,"three") && contains(text,"1.5"),"teach: the stack card states the three-max and the 1.5x");
    require(contains(text,"words only") && contains(text,"second charger"),"teach: the stack card says it is words only");
+  }
+  // Co-op text (fix batch 2026-12-10, item 4): the stack card names
+  // the seed window and the still rule exactly (the window runs from
+  // the first charger, and being shoved never breaks a stack); Revive
+  // and Cure state the range, the channel, and the result; the Team
+  // Play card teaches share, setup, regroup, and Broth Flow.
+  {
+   // Stack card, both variants: seed window + shoved-does-not-break.
+   {
+    MovesTutorial t; t.lesson=TutorialLesson::ChargeTogether;
+    const auto text=tutorialText(t,3u,false);
+    require(contains(text,"first charger"),"coop: the stack card names the first-charger seed window");
+    require(contains(text,"shoved"),"coop: the stack card says being shoved does not break the stack");
+    require(contains(text,"three") && contains(text,"1.5"),"coop: the partner stack card keeps the three-max and the 1.5x");
+   }
+   {
+    MovesTutorial t; t.lesson=TutorialLesson::ChargeTogether;
+    const auto text=tutorialText(t);
+    require(contains(text,"first charger") && contains(text,"shoved"),"coop: the solo stack card names the seed window and the shove rule");
+   }
+   // Revive: range, channel, result, cover, crew.
+   {
+    MovesTutorial t; t.lesson=TutorialLesson::Revive; t.partnerSlot=1;
+    const auto text=tutorialText(t,3u,true);
+    require(contains(text,"1.75") && contains(text,"1.5 seconds"),"coop: the Revive lesson states the 1.75 range and the 1.5 s channel");
+    require(contains(text,"50 health"),"coop: the Revive lesson states the 50 HP result");
+    require(contains(text,"half damage"),"coop: the Revive lesson states the revive cover");
+    require(contains(text,"companion"),"coop: the Revive lesson names the crew revive with crew on");
+   }
+   {
+    MovesTutorial t; t.lesson=TutorialLesson::Revive; t.partnerSlot=1;
+    const auto text=tutorialText(t,1u,false);
+    require(contains(text,"Second Wind") && contains(text,"3 seconds"),"coop: the Revive lesson names Second Wind for solo crew-off play");
+   }
+   // Cure: range, channel, crew, final-phase bound.
+   {
+    MovesTutorial t; t.lesson=TutorialLesson::Cure; t.partnerSlot=1;
+    const auto text=tutorialText(t,3u,true);
+    require(contains(text,"1.75") && contains(text,"1.5 seconds"),"coop: the Cure lesson states the 1.75 range and the 1.5 s channel");
+    require(contains(text,"final phase"),"coop: the Cure lesson states the final-phase bound on teammate cure");
+    require(contains(text,"companion"),"coop: the Cure lesson names the crew cure with crew on");
+   }
+   // Team Play card: share, setup, regroup, Broth Flow.
+   {
+    MovesTutorial t; t.lesson=TutorialLesson::TeamPlay;
+    const auto text=tutorialText(t);
+    require(contains(text,"Team play"),"coop: the Team Play card exists");
+    require(contains(text,"Share a supply") && contains(text,"{Guard}") && contains(text,"{Confirm}") && contains(text,"1 egg"),"coop: the Team Play card teaches Share a Supply");
+    require(contains(text,"Set up a teammate") && contains(text,"25%") && contains(text,"1.5 seconds"),"coop: the Team Play card teaches the team opening");
+    require(contains(text,"Regroup") && contains(text,"{Dodge}"),"coop: the Team Play card teaches Regroup");
+    require(contains(text,"Broth Flow") && contains(text,"8 seconds"),"coop: the Team Play card teaches Broth Flow");
+    require(t.cardLesson(),"coop: Team Play is a words-only card");
+    require(tutorialButtonFor(t)==TutorialButton::Confirm,"coop: Team Play shows Confirm");
+   }
   }
   // Poison text: 2-ticket cost, 6-carry cap, half-second tick,
   // contagion at 2 doses.
@@ -677,7 +731,7 @@ int main() {
    require(t.lesson==TutorialLesson::Poison,"poison: Interact alone does not cure");
    t.step(idle(),1,arena); // release
    { auto in=idle(); in[0].guard=true; in[0].interact=true; t.step(in,1,arena); }
-   require(t.lesson==TutorialLesson::BossReading,"poison: a fresh Guard+Interact edge cures and completes");
+   require(t.lesson==TutorialLesson::TeamPlay,"poison: a fresh Guard+Interact edge cures and completes");
    require(arena.players[0].poisonDoses==0,"poison: the edge clears the doses");
    // A combo held from before entry never fires (release required).
    Arena a2(false); MovesTutorial u; u.begin(1,a2);
@@ -733,8 +787,8 @@ int main() {
     sigs[i]=signature(m);
    }
    for(int i=0;i<10;i++) for(int j=i+1;j<10;j++) require(sigs[i]!=sigs[j],"rework: every button shape is distinct");
-   const TutorialLesson order[20]={TutorialLesson::Move,TutorialLesson::Pickup,TutorialLesson::Aim,TutorialLesson::LockOn,TutorialLesson::Throw,TutorialLesson::HitTarget,TutorialLesson::Dodge,TutorialLesson::Charge,TutorialLesson::ChargeTogether,TutorialLesson::Guard,TutorialLesson::Revive,TutorialLesson::Cure,TutorialLesson::Poison,TutorialLesson::BossReading,TutorialLesson::Hunger,TutorialLesson::Builder,TutorialLesson::Cooking,TutorialLesson::SoyCard,TutorialLesson::VisitClock,TutorialLesson::Qte};
-   for(int i=0;i<20;i++) { MovesTutorial t; t.lesson=order[i]; require(tutorialButtonFor(t)!=TutorialButton::None,"rework: every lesson has a button visual"); }
+   const TutorialLesson order[21]={TutorialLesson::Move,TutorialLesson::Pickup,TutorialLesson::Aim,TutorialLesson::LockOn,TutorialLesson::Throw,TutorialLesson::HitTarget,TutorialLesson::Dodge,TutorialLesson::Charge,TutorialLesson::ChargeTogether,TutorialLesson::Guard,TutorialLesson::Revive,TutorialLesson::Cure,TutorialLesson::Poison,TutorialLesson::TeamPlay,TutorialLesson::BossReading,TutorialLesson::Hunger,TutorialLesson::Builder,TutorialLesson::Cooking,TutorialLesson::SoyCard,TutorialLesson::VisitClock,TutorialLesson::Qte};
+   for(int i=0;i<21;i++) { MovesTutorial t; t.lesson=order[i]; require(tutorialButtonFor(t)!=TutorialButton::None,"rework: every lesson has a button visual"); }
    MovesTutorial done; done.lesson=TutorialLesson::Done;
    require(tutorialButtonFor(done)==TutorialButton::Confirm,"rework: the completion card shows Confirm");
    require(tutorialButtonPress(0)==0.f && tutorialButtonPress(30)==1.f && tutorialButtonPress(60)==0.f,"rework: the press cycle is a 60-tick triangle wave");
@@ -742,12 +796,12 @@ int main() {
   // Environment: each lesson names what is actually in the practice
   // scene (market hall, stalls, piles, pads, target, partner).
   {
-   const char* env[20]={"market hall practice space","stack of eggs by your colored pad","practice target stands ahead","bar sits above it","cross the practice space","bar above it empties","open floor","practice target ahead","neither is in this practice space","target ahead does not attack","down on the floor beside you","stands poisoned beside you","practice only","No boss is here","no food in this practice space","Builder is not in this practice space","no pot in this practice space","No soy case stands in this practice space","still in the practice space","big button picture above the practice target"};
-   const TutorialLesson order[20]={TutorialLesson::Move,TutorialLesson::Pickup,TutorialLesson::Aim,TutorialLesson::LockOn,TutorialLesson::Throw,TutorialLesson::HitTarget,TutorialLesson::Dodge,TutorialLesson::Charge,TutorialLesson::ChargeTogether,TutorialLesson::Guard,TutorialLesson::Revive,TutorialLesson::Cure,TutorialLesson::Poison,TutorialLesson::BossReading,TutorialLesson::Hunger,TutorialLesson::Builder,TutorialLesson::Cooking,TutorialLesson::SoyCard,TutorialLesson::VisitClock,TutorialLesson::Qte};
-   for(int i=0;i<20;i++) { MovesTutorial t; t.lesson=order[i]; t.partnerSlot=1; require(contains(tutorialText(t),env[i]),"rework: the lesson names its live environment"); }
+   const char* env[21]={"market hall practice space","stack of eggs by your colored pad","practice target stands ahead","bar sits above it","cross the practice space","bar above it empties","open floor","practice target ahead","neither is in this practice space","target ahead does not attack","down on the floor beside you","stands poisoned beside you","practice only","No party is in this practice space","No boss is here","no food in this practice space","Builder is not in this practice space","no pot in this practice space","No soy case stands in this practice space","still in the practice space","big button picture above the practice target"};
+   const TutorialLesson order[21]={TutorialLesson::Move,TutorialLesson::Pickup,TutorialLesson::Aim,TutorialLesson::LockOn,TutorialLesson::Throw,TutorialLesson::HitTarget,TutorialLesson::Dodge,TutorialLesson::Charge,TutorialLesson::ChargeTogether,TutorialLesson::Guard,TutorialLesson::Revive,TutorialLesson::Cure,TutorialLesson::Poison,TutorialLesson::TeamPlay,TutorialLesson::BossReading,TutorialLesson::Hunger,TutorialLesson::Builder,TutorialLesson::Cooking,TutorialLesson::SoyCard,TutorialLesson::VisitClock,TutorialLesson::Qte};
+   for(int i=0;i<21;i++) { MovesTutorial t; t.lesson=order[i]; t.partnerSlot=1; require(contains(tutorialText(t),env[i]),"rework: the lesson names its live environment"); }
    MovesTutorial move; move.lesson=TutorialLesson::Move;
    require(contains(tutorialText(move),"stalls line the back wall") && contains(tutorialText(move),"egg piles sit by the colored pads"),"rework: the first lesson describes the whole practice scene");
-   for(int i=0;i<20;i++) { MovesTutorial t; t.lesson=order[i]; require(!contains(tutorialText(t),"{Dodge}: skip"),"rework: no lesson offers Dodge as the skip"); }
+   for(int i=0;i<21;i++) { MovesTutorial t; t.lesson=order[i]; require(!contains(tutorialText(t),"{Dodge}: skip"),"rework: no lesson offers Dodge as the skip"); }
   }
  }
  // --- The practice def is not in the cinematic registry ---
