@@ -28,6 +28,12 @@ if(ANDROID)
  target_link_options(ramentime PRIVATE "-Wl,-z,max-page-size=16384" "-Wl,-z,relro,-z,now" "-Wl,--gc-sections" "-Wl,--icf=safe" -flto=thin -O3)
 else()
  enable_testing()
+ # Host tests compile text as UTF-8, like the phone build (clang), so results do not
+ # depend on the PC's Windows language/code page (on cp1252, non-ASCII characters in
+ # narrow literals became '?'; other code pages could mangle them differently).
+ if(MSVC)
+  add_compile_options(/utf-8)
+ endif()
  add_executable(chicken_pressure_tests tests/chicken_pressure_tests.cpp)
  target_include_directories(chicken_pressure_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
  add_test(NAME chicken_pressure COMMAND chicken_pressure_tests)

@@ -1,5 +1,5 @@
 @echo off
-call "C:\Program Files\Microsoft Visual Studio\2022\Community\Common7\Tools\VsDevCmd.bat" -arch=x64 >nul
+call "%~dp0vsdev.cmd"
 if errorlevel 1 exit /b 1
 if not exist .tools mkdir .tools
 rem /wd flags silence PRE-EXISTING warnings in headers this TU includes, not r1-resolver code (same set as run-r1-record-crosscheck.cmd): C4018 progression.h signed/unsigned, C4458 miss_ramen_interior.h + session.h member hiding, C4127 walkup_speakers.h constant condition, C4456 models.h local hiding.

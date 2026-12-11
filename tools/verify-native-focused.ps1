@@ -12,7 +12,7 @@ foreach($suite in $Suites) {
  $compilerScript=".tools\compile-focused-$suite.cmd"
  @(
   '@echo off',
-  'call "C:\Program Files\Microsoft Visual Studio\2022\Community\Common7\Tools\VsDevCmd.bat" -arch=x64 >nul',
+  'call "%~dp0..\tests\vsdev.cmd"',
   'if errorlevel 1 exit /b 1',
   "cl /nologo /std:c++20 /EHsc /W4 /WX /O2 /I . tests\${suite}_tests.cpp /Fe:.tools\focused_$suite.exe /Fo:.tools\focused_$suite.obj",
   'exit /b %ERRORLEVEL%'

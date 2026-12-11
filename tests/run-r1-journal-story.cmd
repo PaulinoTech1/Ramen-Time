@@ -1,5 +1,5 @@
 @echo off
-call "C:\Program Files\Microsoft Visual Studio\2022\Community\Common7\Tools\VsDevCmd.bat" -arch=x64 >nul
+call "%~dp0vsdev.cmd"
 if errorlevel 1 exit /b 1
 if not exist .tools mkdir .tools
 rem /wd flags silence PRE-EXISTING warnings in headers this TU includes, not r1-journal-story code (same set as run-story.cmd): C4018 progression.h signed/unsigned, C4127 walkup_speakers.h constant condition, C4458 session.h + miss_ramen_interior.h member hiding.
