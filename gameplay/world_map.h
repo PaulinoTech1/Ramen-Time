@@ -436,6 +436,83 @@ inline ObjectiveRoute objectiveRoute(AreaId from,AreaId to,const BossProgress& p
  }
  return route;
 }
+// Locked areas (Boss request 2026-12-11: "let the player know if there
+// is an area they have not unlocked yet"). An area is locked when every
+// walk there, from where the party stands or from the Market (Collect
+// always takes the party home), crosses a gate a living boss still
+// guards on the origin side (the gates travel() refuses). The search
+// minimises guarded crossings, so the gate it names is the next one
+// that opens the way: beat that guard and the area is either open or
+// one guard closer. Arrival-side guards (a boss waiting just inside)
+// never lock: the party can still cross. Technocopia links carry no
+// gate and never lock. With the current kGateGuards every district
+// has an unguarded way round, so no row reads locked today; the
+// per-gate "Locked gate" lines carry what is shut. Pure function of
+// the graph and boss progress.
+struct AreaLock {
+ bool locked{};
+ BossId guard{BossId::Count}; // living guard of the first gate to open
+ AreaId gateArea{AreaId::Count}; // district that gate stands in
+ int side{}; // gateSide code of that gate in gateArea
+};
+inline AreaLock areaLock(AreaId from,AreaId target,const BossProgress& progress) {
+ AreaLock out;
+ if(!mapAreaValid(from) || !mapAreaValid(target) || from==target) return out;
+ constexpr int kUnreached=1<<20;
+ std::array<int,kWorldAreas> cost{}; cost.fill(kUnreached);
+ std::array<int,kWorldAreas> prev{}; prev.fill(-1);
+ std::array<bool,kWorldAreas> done{};
+ cost[static_cast<std::size_t>(from)]=0;
+ cost[static_cast<std::size_t>(AreaId::Market)]=0; // Collect: home is always free
+ if(target==AreaId::Market) return out;
+ // Dijkstra over twelve nodes, edge cost 1 for a guarded crossing and
+ // 0 otherwise; O(n^2) on fixed arrays, no allocation.
+ for(int round=0;round<kWorldAreas;round++) {
+  int cur=-1;
+  for(int i=0;i<kWorldAreas;i++)
+   if(!done[static_cast<std::size_t>(i)] && cost[static_cast<std::size_t>(i)]<kUnreached && (cur<0 || cost[static_cast<std::size_t>(i)]<cost[static_cast<std::size_t>(cur)])) cur=i;
+  if(cur<0) break;
+  done[static_cast<std::size_t>(cur)]=true;
+  for(int i=0;i<kWorldAreas;i++) {
+   float d=0.f;
+   if(done[static_cast<std::size_t>(i)] || !mapEdge(static_cast<AreaId>(cur),static_cast<AreaId>(i),d)) continue;
+   const int step=hopOriginGuard(static_cast<AreaId>(cur),static_cast<AreaId>(i),progress)!=BossId::Count?1:0;
+   if(cost[static_cast<std::size_t>(cur)]+step<cost[static_cast<std::size_t>(i)]) {
+    cost[static_cast<std::size_t>(i)]=cost[static_cast<std::size_t>(cur)]+step;
+    prev[static_cast<std::size_t>(i)]=cur;
+   }
+  }
+ }
+ const int total=cost[static_cast<std::size_t>(target)];
+ if(total==0 || total>=kUnreached) return out;
+ out.locked=true;
+ // Walk back to the first guarded crossing out of the start.
+ int at=static_cast<int>(target);
+ while(prev[static_cast<std::size_t>(at)]>=0) {
+  const int p=prev[static_cast<std::size_t>(at)];
+  const auto guard=hopOriginGuard(static_cast<AreaId>(p),static_cast<AreaId>(at),progress);
+  if(guard!=BossId::Count) {
+   out.guard=guard; out.gateArea=static_cast<AreaId>(p);
+   out.side=mapHopSide(static_cast<AreaId>(p),static_cast<AreaId>(at));
+  }
+  at=p;
+ }
+ return out;
+}
+// The map row's lock reason. The gate is named only when it stands in
+// a visited district (an unvisited one stays unnamed, like every ???
+// row); the guard follows the C2 rule (discovered named, otherwise
+// generic), exactly as the gate prompt does.
+inline std::string areaLockReason(const AreaLock& lock,const BossProgress& progress,unsigned visited) {
+ if(!lock.locked) return "";
+ const bool gateKnown=mapAreaValid(lock.gateArea) && (visited&(1u<<static_cast<unsigned>(lock.gateArea)))!=0;
+ if(!gateKnown || lock.guard==BossId::Count) return "a boss guards the way";
+ std::string out="defeat the ";
+ if(progress.bosses[static_cast<std::size_t>(lock.guard)].discovered) out+=bossShortNameView(lock.guard);
+ else out+="boss";
+ out+=" at the "; out+=gateSideWord(lock.side); out+=" gate in "; out+=areaShortNameView(lock.gateArea);
+ return out;
+}
 // A quest marker for the text map (R1 M4 Change 2): the area it
 // belongs under plus the pre-composed line content (shape, quest
 // title, current objective, from gameplay/quest_markers.h). The map
@@ -552,6 +629,16 @@ inline std::string mapText(const DistrictWorld& world,const BossProgress& progre
  out+="Seals: "+std::to_string(sealCount(progress))+"/"+std::to_string(kSealCount);
  if(!allSealsCollected(progress)) out+=". Defeat the seal holders to open the final Golden Chicken rematch";
  out+=".\n";
+ // Exploration count (Boss 2026-12-11, unlocked areas): how many of
+ // the map rows the party has reached, so ??? rows read as places
+ // still to find rather than blanks.
+ {
+  int explored=0;
+  for(const auto id:kMapOrder) if((world.visited&(1u<<static_cast<unsigned>(id)))!=0) ++explored;
+  out+="Explored: "+std::to_string(explored)+"/"+std::to_string(static_cast<int>(kMapOrder.size()))+" areas";
+  if(explored<static_cast<int>(kMapOrder.size())) out+="; ??? rows are still to find";
+  out+=".\n";
+ }
  // Map depth 2: the legend and controls ride the map itself, so no
  // marker needs colour or prior knowledge to read. Boss kinds are
  // named in the boss lines below; the legend states what they mean
@@ -569,11 +656,39 @@ inline std::string mapText(const DistrictWorld& world,const BossProgress& progre
   const auto& def=kAreas[static_cast<std::size_t>(id)];
   const bool visited=(world.visited&(1u<<static_cast<unsigned>(id)))!=0;
   const bool current=world.area==id;
-  out+=current?"> ":"  "; out+=visited?def.name:"??? (unvisited)";
+  out+=current?"> ":"  ";
+  if(visited) out+=def.name;
+  else {
+   // Locked rows say so and name what opens them (areaLock): an
+   // unvisited row the party can already walk to stays "unvisited".
+   const auto lock=areaLock(world.area,id,progress);
+   if(lock.locked) { out+="??? (locked: "; out+=areaLockReason(lock,progress,world.visited); out+=")"; }
+   else out+="??? (unvisited)";
+  }
   // The plotted destination is marked in the list itself, not only in
   // the route line below. An unvisited destination is never marked:
   // the mark would leak which ??? row it is.
   if(visited && destination==id) out+=current?" (destination: you are here)":" (destination)";
+  // Locked gates (Boss 2026-12-11: "let the player know if there is an
+  // area they have not unlocked yet"): a visited district names the
+  // gates a living guard still holds shut, on its own row, so the map
+  // shows what is not open yet without adding lines (the map keeps its
+  // line budget). The guard's own line below names the gate it holds
+  // once that boss is discovered (C2: an undiscovered guard stays
+  // unnamed; the gate prompt explains it on approach). Same derivation
+  // as the gate prompt and travel block: livingGateGuard.
+  if(visited) {
+   int sides[4]={}; int n=0;
+   for(const int side:{-1,1,-2,2}) {
+    const auto dest=side==-1?def.west:side==1?def.east:side==-2?def.south:def.north;
+    if(dest!=AreaId::Count && livingGateGuard(id,side,progress)!=BossId::Count) sides[n++]=side;
+   }
+   if(n>0) {
+    out+=" (locked: ";
+    for(int k=0;k<n;k++) { if(k>0) out+=k+1==n?" and ":", "; out+=gateSideWord(sides[k]); }
+    out+=n==1?" gate)":" gates)";
+   }
+  }
   out+="\n";
   if(!visited) continue;
   for(int b=0;b<kBossCount;b++) {
@@ -590,7 +705,12 @@ inline std::string mapText(const DistrictWorld& world,const BossProgress& progre
    // states the lock instead of "challenge", which read as available
    // from the opening loss onward.
    const bool rematchLocked=bid==BossId::GoldenChicken && !rec.defeated && !allSealsCollected(progress);
-   out+="    "; out+=bdef->displayName; out+=" ("; out+=kind; out+=rec.defeated?" beaten)\n":rematchLocked?"; opens at 14 seals)\n":" challenge)\n";
+   out+="    "; out+=bdef->displayName; out+=" ("; out+=kind; out+=rec.defeated?" beaten)":rematchLocked?"; opens at 14 seals)":" challenge)";
+   // Locked gates (Boss 2026-12-11): a living guard names the gate it
+   // holds shut, so the row's "locked" suffix reads with its key. After
+   // the bracket, so the kind/state bracket reads exactly as before.
+   if(!rec.defeated) for(const auto& g:kGateGuards) if(g.boss==bid) { out+=" - "; out+=gateSideWord(g.side); out+=" gate"; }
+   out+="\n";
   }
   if(questMarkers!=nullptr) for(const auto& m:*questMarkers) if(m.area==id) { out+="    "; out+=m.line; out+="\n"; }
   if(id==AreaId::NorwichStreet) out+="    Filming location: Dead City (2024).\n";

@@ -163,12 +163,19 @@ void waterRules() {
  DistrictWorld w;
  w.area=AreaId::ElmPark; w.exploring=true; w.refresh(1);
  w.walkers[0]={-3.2f,-1.f};
+ // Re-pin (human traversal sweep 2026-12-11): a stick held straight
+ // into the pond used to stop the walker on the rim forever; the shore
+ // slide now carries it round the pond's nearer end. What this pins is
+ // unchanged in spirit: no tick ever puts the walker in the deep water.
+ bool wet=false;
  for(int t=0;t<240;t++) {
   std::array<Input,12> in{};
   in[0].connected=true; in[0].z=1.f;
   w.step(in,1);
+  if(insideWaterRect(kDeepWaterRects[0],w.walkers[0].x,w.walkers[0].z,0.32f) && !insideWaterRect(kFootbridgeRect,w.walkers[0].x,w.walkers[0].z,0.f)) wet=true;
  }
- require(w.walkers[0].z<0.4f,"walker stopped at pond rim");
+ require(!wet,"walker never enters the pond");
+ require(w.walkers[0].z>0.4f && std::abs(w.walkers[0].x+3.2f)>=1.9f+0.32f,"walker pushing into the pond is carried round its end");
  // And across the footbridge.
  DistrictWorld b;
  b.area=AreaId::ElmPark; b.exploring=true; b.refresh(1);

@@ -451,12 +451,17 @@ inline constexpr std::array<PropCollider,169> kPropColliders{{
  // gate_mouth_traversal) crosses the pond's east shore, so the east
  // water is imposed from its centre westward and the gate lanes stay
  // walkable.
+ // Human traversal sweep 2026-12-11: the circles now sit flush inside
+ // the deep-water rects (area_edges.h kDeepWaterRects). They used to
+ // bulge 0.1-0.25 past the drawn rim, a bump in the shore where the
+ // circle push-out and the shore slide fought, pinning a player who
+ // held the stick at the south gate from the east arrival.
  {AreaId::ElmPark,2.6f,1.8f,0.6f,"east pond water"},
- {AreaId::ElmPark,2.7f,0.75f,0.5f,"east pond water"},
- {AreaId::ElmPark,2.7f,2.85f,0.5f,"east pond water"},
- {AreaId::ElmPark,-3.2f,0.95f,0.8f,"west pond water"},
- {AreaId::ElmPark,-3.2f,2.65f,0.8f,"west pond water"},
- {AreaId::ElmPark,-4.4f,1.8f,0.8f,"west pond water"},
+ {AreaId::ElmPark,2.7f,0.9f,0.5f,"east pond water"},
+ {AreaId::ElmPark,2.7f,2.7f,0.5f,"east pond water"},
+ {AreaId::ElmPark,-3.2f,1.2f,0.8f,"west pond water"},
+ {AreaId::ElmPark,-3.2f,2.4f,0.8f,"west pond water"},
+ {AreaId::ElmPark,-4.3f,1.8f,0.8f,"west pond water"},
  // WooBox cabinets (wooboxes.h) and heritage plaque posts
  // (worcester_wave3_lore.h), drawn in native.cpp.
  {AreaId::Market,5.2f,5.2f,0.3f,"WooBox cabinet"},
@@ -708,7 +713,12 @@ struct DistrictWorld {
  // idle or dropped teammate is carried, never abandoned in place.
  static constexpr unsigned kTetherIdleDecayTicks=600;
  std::array<unsigned,12> tetherIdleTicks{};
- void resetTetherParticipation() { tetherParticipated.fill(false); tetherIdleTicks.fill(0); tetherHeld.fill(false); walkCycles={}; }
+ // Shore slide side per walker (area_edges.h resolveDeepWater): the
+ // side a head-on pond push is carried round, kept while the shore
+ // blocks. Transient, never saved; cleared whenever the party is
+ // re-placed, with the tether state below.
+ std::array<signed char,12> shoreSlide{};
+ void resetTetherParticipation() { tetherParticipated.fill(false); tetherIdleTicks.fill(0); tetherHeld.fill(false); walkCycles={}; shoreSlide.fill(0); }
  unsigned tetherAnchorMask(unsigned presence,unsigned mover,const std::array<Input,12>& in) const {
   unsigned mask=0;
   for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0 && (i==mover || (tetherParticipated[i] && in[i].connected && tetherIdleTicks[i]<kTetherIdleDecayTicks))) mask|=1u<<i;
@@ -1479,7 +1489,7 @@ struct DistrictWorld {
    // every tick and stall on its rim; playable path 2026-12-09.)
    const float moveX=nx-walkers[i].x,moveZ=nz-walkers[i].z;
    resolvePropCollision(area,nx,nz,i,moveX,moveZ);
-   const bool waterBlocked=resolveDeepWater(area,walkers[i].x,walkers[i].z,nx,nz); // deep ponds block; footbridge/shallows cross
+   const bool waterBlocked=resolveDeepWater(area,walkers[i].x,walkers[i].z,nx,nz,0.32f,&shoreSlide[i],x,z); // deep ponds block; footbridge/shallows cross; a head-on push slides round the shore
    walkers[i].x=nx; walkers[i].z=nz;
    // Player tether (gameplay/tether.h): after movement, before the travel
    // check. At the 6.0 radius the clamp kept a lone player out of the

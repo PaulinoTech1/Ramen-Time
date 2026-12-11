@@ -189,7 +189,10 @@ int main() {
    measureBounds(mapText(s.world,s.bossProgress,d==kWorldAreas?AreaId::Count:static_cast<AreaId>(d),&s.historicalMap),ml,mc,mll);
   }
   require(ml<=72,"the map stays within 72 lines (measured 69)");
-  require(mc<=3900,"the map stays within 3900 chars (measured 3699)");
+  // Re-recorded 2026-12-11 (locked-area guidance, Boss request): the map now counts explored areas, marks each
+  // visited district's guarded gates "(locked: ...)" and names the gate on each living guard's line; worst case
+  // 3699 -> 3948 chars, lines 68 -> 69. The map is a scroll view; the budget moves 3900 -> 4000.
+  require(mc<=4000,"the map stays within 4000 chars (measured 3948)");
   require(mll<=400,"no map line exceeds 400 chars (measured 383)");
  }
  // --- storyModalText: the open modal renders alone (Batch 2) ---
