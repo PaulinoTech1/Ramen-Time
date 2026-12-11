@@ -577,7 +577,10 @@ int main() {
     const auto text=tutorialText(t);
     require(contains(text,"Team play"),"coop: the Team Play card exists");
     require(contains(text,"Share a supply") && contains(text,"{Guard}") && contains(text,"{Confirm}") && contains(text,"1 egg"),"coop: the Team Play card teaches Share a Supply");
-    require(contains(text,"Set up a teammate") && contains(text,"25%") && contains(text,"1.5 seconds"),"coop: the Team Play card teaches the team opening");
+    require(contains(text,"Set up a partner") && contains(text,"25%") && contains(text,"1.5 seconds"),"coop: the Team Play card teaches the team opening");
+    const auto party=tutorialText(t,3u);
+    require(contains(party,"Set up a teammate") && contains(party,"the party throws faster"),"coop: with a party the Team Play card addresses teammates");
+    require(!contains(text,"teammate") && !contains(text,"the party"),"coop: solo, the Team Play card never addresses a party");
     require(contains(text,"Regroup") && contains(text,"{Dodge}"),"coop: the Team Play card teaches Regroup");
     require(contains(text,"Broth Flow") && contains(text,"8 seconds"),"coop: the Team Play card teaches Broth Flow");
     require(t.cardLesson(),"coop: Team Play is a words-only card");
