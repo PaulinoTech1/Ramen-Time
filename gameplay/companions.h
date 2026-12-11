@@ -490,6 +490,165 @@ struct CompanionState {
   return best;
  }
 
+ // Shop furniture awareness for the crew (revive/poison playability
+ // 2026-12-10). Regional arenas impose solid shop props (tables flush
+ // against the side walls, counters, cloche tables). The crew steered
+ // straight at a rescue target, so a player downed in the pocket behind
+ // a wall-flush table was never reached: the rescuer pressed into the
+ // table's face for the rest of the fight and the party wiped (Truffle
+ // Tyrant shop table at (-6.2,2.6), balance seed 5). Boxes are grown by
+ // the 0.32 body radius, the same footprint the Arena resolves.
+ // The grounded regional boss body is solid too (collision.h
+ // separateBoss, 1.12 centre to centre): in Census Hen's queue-rail
+ // lanes it plugs the lane, and a stand point inside it can never be
+ // reached either.
+ static constexpr float kCrewBodyRadius = 0.32f;
+ static constexpr float kCrewBossBodyClear = 1.17f; // separateBoss radius 1.12 plus a margin
+ static bool regionalBodyAt(const Arena& arena, float& bx, float& bz) {
+  if (arena.combat || !arena.fightTargetValid || !std::isfinite(arena.fightTargetX) || !std::isfinite(arena.fightTargetZ)) return false;
+  bx = arena.fightTargetX; bz = arena.fightTargetZ;
+  return true;
+ }
+ static bool inShopFurniture(const Arena& arena, float x, float z) {
+  if (!arena.shopCollisionEnabled) return false;
+  float bx, bz;
+  if (regionalBodyAt(arena, bx, bz) && (x - bx) * (x - bx) + (z - bz) * (z - bz) < kCrewBossBodyClear * kCrewBossBodyClear) return true;
+  const auto colliders = bossShopColliders(arena.shopBossId);
+  for (int i = 0; i < colliders.count; ++i)
+   if (insideShopProp(colliders.props[static_cast<std::size_t>(i)], x, z, kCrewBodyRadius)) return true;
+  return false;
+ }
+ // Entry parameter (0..1) of the segment into the open box, or 2 when
+ // the segment never enters it. Starting on the face counts as outside,
+ // so a walker pressed against a table can still slide along it.
+ static float segmentEntersBox(float x0, float z0, float x1, float z1,
+                               float minX, float maxX, float minZ, float maxZ) {
+  const float eps = 1e-4f;
+  float t0 = 0.f, t1 = 1.f;
+  const float d[2] = {x1 - x0, z1 - z0}, p[2] = {x0, z0};
+  const float lo[2] = {minX + eps, minZ + eps}, hi[2] = {maxX - eps, maxZ - eps};
+  for (int a = 0; a < 2; ++a) {
+   if (std::abs(d[a]) < 1e-7f) { if (p[a] <= lo[a] || p[a] >= hi[a]) return 2.f; continue; }
+   float ta = (lo[a] - p[a]) / d[a], tb = (hi[a] - p[a]) / d[a];
+   if (ta > tb) std::swap(ta, tb);
+   t0 = std::max(t0, ta); t1 = std::min(t1, tb);
+   if (t0 >= t1) return 2.f;
+  }
+  return t0;
+ }
+ // Unit direction from (fx,fz) toward (tx,tz). When a shop prop blocks
+ // the straight line, a breadth-first search over a 0.25-unit grid of
+ // the fight floor finds the way round (two props can overlap into one
+ // barrier, as Truffle's wall table and cloche table do, leaving only
+ // the corridor along the back wall). The walker aims at the farthest
+ // path cell it can see in a straight line. Stateless, fixed arrays, no
+ // allocation; runs only while the line is blocked. Returns false (and
+ // the plain direction) when nothing blocks or no path exists.
+ static constexpr float kCrewGrid = 0.25f;
+ static constexpr int kCrewGridMaxX = 86, kCrewGridMaxZ = 39; // 10.5 half-width market floor, z -4.5..5
+ static bool steerAroundFurniture(const Arena& arena, float fx, float fz, float tx, float tz,
+                                  float& dirX, float& dirZ) {
+  float dx = tx - fx, dz = tz - fz;
+  float d = std::sqrt(dx * dx + dz * dz);
+  dirX = d > 1e-6f ? dx / d : 0.f; dirZ = d > 1e-6f ? dz / d : 0.f;
+  if (!arena.shopCollisionEnabled || d < 1e-4f || !std::isfinite(d)) return false;
+  const auto colliders = bossShopColliders(arena.shopBossId);
+  const float r = kCrewBodyRadius;
+  float bodyX = 0.f, bodyZ = 0.f;
+  const bool body = regionalBodyAt(arena, bodyX, bodyZ);
+  auto lineBlocked = [&](float ax, float az, float bx, float bz) {
+   if (body) { // segment passes through the boss body (a walker already touching it may leave)
+    const float sx = bx - ax, sz = bz - az, len2 = sx * sx + sz * sz;
+    const float u = len2 > 1e-8f ? std::clamp(((bodyX - ax) * sx + (bodyZ - az) * sz) / len2, 0.f, 1.f) : 0.f;
+    const float qx = ax + sx * u - bodyX, qz = az + sz * u - bodyZ;
+    const float startD2 = (ax - bodyX) * (ax - bodyX) + (az - bodyZ) * (az - bodyZ);
+    if (qx * qx + qz * qz < 1.12f * 1.12f && startD2 >= 1.12f * 1.12f - 1e-3f && u > 0.f) return true;
+   }
+   for (int i = 0; i < colliders.count; ++i) {
+    const auto& c = colliders.props[static_cast<std::size_t>(i)];
+    if (segmentEntersBox(ax, az, bx, bz, c.x - c.hx - r, c.x + c.hx + r, c.z - c.hz - r, c.z + c.hz + r) <= 1.f) return true;
+   }
+   return false;
+  };
+  if (!lineBlocked(fx, fz, tx, tz)) return false;
+  const float hw = arena.playerHalfWidth();
+  const int nx = std::min(kCrewGridMaxX, static_cast<int>(2.f * hw / kCrewGrid) + 1);
+  const int nz = kCrewGridMaxZ;
+  const int n = nx * nz;
+  auto cellX = [&](int c) { return -hw + static_cast<float>(c % nx) * kCrewGrid; };
+  auto cellZ = [&](int c) { return -4.5f + static_cast<float>(c / nx) * kCrewGrid; };
+  auto cellOf = [&](float x, float z) {
+   const int ix = std::clamp(static_cast<int>(std::lround((x + hw) / kCrewGrid)), 0, nx - 1);
+   const int iz = std::clamp(static_cast<int>(std::lround((z + 4.5f) / kCrewGrid)), 0, nz - 1);
+   return iz * nx + ix;
+  };
+  std::array<std::uint8_t, kCrewGridMaxX * kCrewGridMaxZ> solid{};
+  std::array<std::int16_t, kCrewGridMaxX * kCrewGridMaxZ> dist{};
+  std::array<std::int16_t, kCrewGridMaxX * kCrewGridMaxZ> queue{};
+  for (int c = 0; c < n; ++c) { solid[static_cast<std::size_t>(c)] = inShopFurniture(arena, cellX(c), cellZ(c)) ? 1 : 0; dist[static_cast<std::size_t>(c)] = -1; }
+  // Snap an endpoint onto the nearest open cell (a target lying against
+  // furniture, or a walker pressed onto a face).
+  auto openCell = [&](float x, float z) {
+   int best = -1; float bestD = 1e9f;
+   const int c0 = cellOf(x, z);
+   for (int oz = -3; oz <= 3; ++oz) for (int ox = -3; ox <= 3; ++ox) {
+    const int ix = c0 % nx + ox, iz = c0 / nx + oz;
+    if (ix < 0 || iz < 0 || ix >= nx || iz >= nz) continue;
+    const int c = iz * nx + ix;
+    if (solid[static_cast<std::size_t>(c)]) continue;
+    const float ddx = cellX(c) - x, ddz = cellZ(c) - z, dd = ddx * ddx + ddz * ddz;
+    if (dd < bestD) { bestD = dd; best = c; }
+   }
+   return best;
+  };
+  const int goal = openCell(tx, tz), start = openCell(fx, fz);
+  if (goal < 0 || start < 0) return false;
+  int head = 0, tail = 0;
+  dist[static_cast<std::size_t>(goal)] = 0; queue[static_cast<std::size_t>(tail++)] = static_cast<std::int16_t>(goal);
+  while (head < tail && dist[static_cast<std::size_t>(start)] < 0) {
+   const int c = queue[static_cast<std::size_t>(head++)];
+   const int ix = c % nx, iz = c / nx;
+   for (int k = 0; k < 4; ++k) {
+    const int jx = ix + (k == 0 ? 1 : k == 1 ? -1 : 0), jz = iz + (k == 2 ? 1 : k == 3 ? -1 : 0);
+    if (jx < 0 || jz < 0 || jx >= nx || jz >= nz) continue;
+    const int j = jz * nx + jx;
+    if (solid[static_cast<std::size_t>(j)] || dist[static_cast<std::size_t>(j)] >= 0) continue;
+    dist[static_cast<std::size_t>(j)] = static_cast<std::int16_t>(dist[static_cast<std::size_t>(c)] + 1);
+    queue[static_cast<std::size_t>(tail++)] = static_cast<std::int16_t>(j);
+   }
+  }
+  if (dist[static_cast<std::size_t>(start)] < 0) return false;
+  // Walk the path downhill; aim at the farthest cell still in sight.
+  int cur = start, aim = -1;
+  for (int steps = 0; steps < n && dist[static_cast<std::size_t>(cur)] > 0; ++steps) {
+   const int ix = cur % nx, iz = cur / nx; int next = -1;
+   for (int k = 0; k < 4; ++k) {
+    const int jx = ix + (k == 0 ? 1 : k == 1 ? -1 : 0), jz = iz + (k == 2 ? 1 : k == 3 ? -1 : 0);
+    if (jx < 0 || jz < 0 || jx >= nx || jz >= nz) continue;
+    const int j = jz * nx + jx;
+    if (dist[static_cast<std::size_t>(j)] >= 0 && dist[static_cast<std::size_t>(j)] < dist[static_cast<std::size_t>(cur)]) { next = j; break; }
+   }
+   if (next < 0) break;
+   cur = next;
+   if (lineBlocked(fx, fz, cellX(cur), cellZ(cur))) break;
+   aim = cur;
+  }
+  if (aim < 0) { // nothing beyond the first step is in sight: take the first step
+   const int ix = start % nx, iz = start / nx;
+   for (int k = 0; k < 4 && aim < 0; ++k) {
+    const int jx = ix + (k == 0 ? 1 : k == 1 ? -1 : 0), jz = iz + (k == 2 ? 1 : k == 3 ? -1 : 0);
+    if (jx < 0 || jz < 0 || jx >= nx || jz >= nz) continue;
+    const int j = jz * nx + jx;
+    if (dist[static_cast<std::size_t>(j)] >= 0 && dist[static_cast<std::size_t>(j)] < dist[static_cast<std::size_t>(start)]) aim = j;
+   }
+   if (aim < 0) aim = start;
+  }
+  dx = cellX(aim) - fx; dz = cellZ(aim) - fz; d = std::sqrt(dx * dx + dz * dz);
+  if (d < 1e-4f) return false;
+  dirX = dx / d; dirZ = dz / d;
+  return true;
+ }
+
  // Stand point for a revive/cure channel: within interact range of the
  // target but outside any active hazard pool, so the rescuer does not
  // stand in poison/ash to channel. Tries the approach side first, then
@@ -507,11 +666,31 @@ struct CompanionState {
   if (ad > 0.01f) { ax /= ad; az /= ad; } else { ax = 0.f; az = 1.f; }
   outX = tx + ax * 1.05f;
   outZ = tz + az * 1.05f;
-  if (!isCombatArena) return false;
   const float halfWidth = arena.playerHalfWidth();
   const auto reachable = [halfWidth](float x, float z) {
    return std::abs(x) <= halfWidth && z >= -4.5f && z <= 5.f;
   };
+  // Revive/poison playability (2026-12-10): a stand point inside shop
+  // furniture can never be reached, so the rescuer pressed into the
+  // table forever. Regional arenas rotate off furniture the same way
+  // the combat arena rotates off hazard pools.
+  if (!isCombatArena) {
+   if (!inShopFurniture(arena, outX, outZ)) return false;
+   // The open candidate nearest the rescuer, on a fixed world-axis
+   // ring: rotating from the approach angle flipped the pick from one
+   // side of a prop to the other as the rescuer moved, and it dithered
+   // in place (Tonkotsu centre tank vessel). Nearest is self-reinforcing.
+   float bestD2 = 1e18f; bool found = false;
+   for (float ring : {1.05f, 1.65f})
+    for (int k = 0; k < 16; ++k) {
+     const float ang = static_cast<float>(k) * 0.39269908f; // 22.5-degree steps
+     const float px = tx + std::cos(ang) * ring, pz = tz + std::sin(ang) * ring;
+     if (!reachable(px, pz) || inShopFurniture(arena, px, pz)) continue;
+     const float d2 = (px - fromX) * (px - fromX) + (pz - fromZ) * (pz - fromZ);
+     if (d2 < bestD2) { bestD2 = d2; outX = px; outZ = pz; found = true; }
+    }
+   return found;
+  }
   auto inPool = [&](float px, float pz) {
    for (int h = 0; h < 4; ++h) {
     if (!arena.boss.hazardActive[h]) continue;
@@ -792,9 +971,8 @@ struct CompanionState {
      inputs[static_cast<std::size_t>(c)] = in;
      continue;
     }
-    if (d > 0.08f && (rerouted || targetD > 1.25f)) {
-     in.x = dx / d;
-     in.z = dz / d;
+    if (d > 0.08f && (rerouted || targetD > 1.25f) && !(rerouted && !isCombatArena && targetD < 1.65f)) { // a rerouted regional rescuer already in reach channels where it stands (the stand point can orbit a target inside the boss body)
+     steerAroundFurniture(arena, me.x, me.z, sx, sz, in.x, in.z); // rounds shop props instead of pressing into them
     } else {
      // Stand completely still and hold Confirm (interact) for 90 ticks.
      in.x = 0.f;
@@ -852,9 +1030,8 @@ struct CompanionState {
     const float dz = sz - me.z;
     const float d = std::sqrt(dx * dx + dz * dz);
     const float targetD = std::sqrt((me.x - dc.x) * (me.x - dc.x) + (me.z - dc.z) * (me.z - dc.z));
-    if (d > 0.08f && (rerouted || targetD > 1.25f)) {
-     in.x = dx / d;
-     in.z = dz / d;
+    if (d > 0.08f && (rerouted || targetD > 1.25f) && !(rerouted && !isCombatArena && targetD < 1.65f)) { // a rerouted regional rescuer already in reach channels where it stands (the stand point can orbit a target inside the boss body)
+     steerAroundFurniture(arena, me.x, me.z, sx, sz, in.x, in.z); // rounds shop props instead of pressing into them
     } else {
      in.x = 0.f;
      in.z = 0.f;
@@ -876,9 +1053,8 @@ struct CompanionState {
     const float dz = sz - me.z;
     const float d = std::sqrt(dx * dx + dz * dz);
     const float targetD = std::sqrt((me.x - ph.x) * (me.x - ph.x) + (me.z - ph.z) * (me.z - ph.z));
-    if (d > 0.08f && (rerouted || targetD > 1.25f)) {
-     in.x = dx / d;
-     in.z = dz / d;
+    if (d > 0.08f && (rerouted || targetD > 1.25f) && !(rerouted && !isCombatArena && targetD < 1.65f)) { // a rerouted regional rescuer already in reach channels where it stands (the stand point can orbit a target inside the boss body)
+     steerAroundFurniture(arena, me.x, me.z, sx, sz, in.x, in.z); // rounds shop props instead of pressing into them
     } else {
      in.x = 0.f;
      in.z = 0.f;
