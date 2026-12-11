@@ -1244,7 +1244,7 @@ static void testDialogueOnly() {
  require(speakableText(s,15)=="GENO: Listen.","dialogue only: Geno speaks without the control hint");
  s.genoScene.active=false;
  s.tutorial.active=true; s.tutorial.lesson=TutorialLesson::Move;
- require(contains(speakableText(s,15),"Coach:") && contains(speakableText(s,15),"Lesson 1 of 20"),"spoken tutorial: the Field Manual speaks out loud via Coach");
+ require(contains(speakableText(s,15),"Coach:") && contains(speakableText(s,15),"Lesson 1 of 21"),"spoken tutorial: the Field Manual speaks out loud via Coach");
  s.tutorial.active=false;
  s.tutorialBoss.start();
  require(contains(speakableText(s,15),"Practice Rooster:") && contains(speakableText(s,15),"Step 1 of 5"),"spoken tutorial: the Practice Rooster warm-up speaks out loud");

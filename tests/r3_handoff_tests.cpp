@@ -491,7 +491,7 @@ int main() {
  {
   MovesTutorial q; q.lesson=TutorialLesson::Qte;
   const std::string lesson=tutorialText(q);
-  require(lesson=="MOVES PRACTICE\nLesson 20 of 20: Quick prompts\nWatch for the big prompt and the big button picture above the practice target. Press the button it names before time runs out.\nThis one is practice: missing here costs nothing. In a real fight, a missed prompt costs health: the opening prompt costs 20, and a missed phase prompt can defeat a hurt player.","tutorial: the corrected QTE lesson states the verified consequences");
+  require(lesson=="MOVES PRACTICE\nLesson 21 of 21: Quick prompts\nWatch for the big prompt and the big button picture above the practice target. Press the button it names before time runs out.\nThis one is practice: missing here costs nothing. In a real fight, a missed prompt costs health: the opening prompt costs 20, and a missed phase prompt can defeat a hurt player.","tutorial: the corrected QTE lesson states the verified consequences");
   require(lacks(lesson,"nothing happens"),"tutorial: the false rule is gone");
   require(!hasEmDash(lesson),"tutorial: no em dash in the corrected lesson");
   const auto ls=linesOf(lesson); std::size_t mll=0; for(const auto& l:ls) mll=std::max(mll,l.size());
@@ -506,7 +506,7 @@ int main() {
   // The soy-case lesson is teach-batch territory (H-FH-2): reworded to
   // drop the counter reference and the cook promise; byte-identical here.
   MovesTutorial soy; soy.lesson=TutorialLesson::SoyCard;
-  require(tutorialText(soy)=="MOVES PRACTICE\nLesson 18 of 20: Soy sauces\nSoy sauces change how you fight. They are not part of this first fight. After it, you will find the soy case: buy sauces with noodle tickets, or earn rarer ones from quests. Each sauce does one thing: read it before you equip it. Light makes you walk faster, Aged makes your eggs hit harder, and Antivenom keeps poison to one dose.\nNo soy case stands in this practice space. Press {Confirm} to continue.","tutorial: the reworded soy lesson states the exclusion and the buy-vs-earn split");
+  require(tutorialText(soy)=="MOVES PRACTICE\nLesson 19 of 21: Soy sauces\nSoy sauces change how you fight. They are not part of this first fight. After it, you will find the soy case: buy sauces with noodle tickets, or earn rarer ones from quests. Each sauce does one thing: read it before you equip it. Light makes you walk faster, Aged makes your eggs hit harder, and Antivenom keeps poison to one dose.\nNo soy case stands in this practice space. Press {Confirm} to continue.","tutorial: the reworded soy lesson states the exclusion and the buy-vs-earn split");
  }
  // --- Tutorial: the verifying behavior behind the corrected words. ---
  {

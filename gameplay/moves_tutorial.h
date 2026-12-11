@@ -27,8 +27,8 @@ namespace ramen {
 // Arena inputs as controller bindings. Lessons still offer a skip.
 // Pickup follows Move (play-test 2026-11-16): the player refills at the
 // pile before any throwing lesson, so eggs are never a mystery.
-enum class TutorialLesson { Move, Pickup, Aim, LockOn, Throw, HitTarget, Dodge, Charge, ChargeTogether, Guard, Revive, Cure, Poison, BossReading, Hunger, Builder, Cooking, SoyCard, VisitClock, Qte, Done };
-inline constexpr int kTutorialLessonCount=20; // Done is the completion card, not a lesson
+enum class TutorialLesson { Move, Pickup, Aim, LockOn, Throw, HitTarget, Dodge, Charge, ChargeTogether, Guard, Revive, Cure, Poison, TeamPlay, BossReading, Hunger, Builder, Cooking, SoyCard, VisitClock, Qte, Done };
+inline constexpr int kTutorialLessonCount=21; // Done is the completion card, not a lesson
 // Tutorial rework + Finished-Product Refinement:
 // - Dodge (Circle), Throw (R1), and Confirm (X) NEVER accidentally skip a live lesson.
 // - A live lesson is skipped ONLY by a deliberate fresh dual-shoulder hold of
@@ -80,6 +80,7 @@ struct MovesTutorial {
    case TutorialLesson::Revive:         return "Revive";
    case TutorialLesson::Cure:           return "Cure poison";
    case TutorialLesson::Poison:         return "Poison and antidote";
+   case TutorialLesson::TeamPlay:        return "Team play";
    case TutorialLesson::BossReading:    return "Read the boss";
    case TutorialLesson::Hunger:         return "Eat before a fight";
    case TutorialLesson::Builder:        return "Strengthen your bowl";
@@ -165,7 +166,7 @@ struct MovesTutorial {
  // counter, no meal state, no second charger).
  bool cardLesson() const {
   if(lesson==TutorialLesson::SoyCard || lesson==TutorialLesson::Done) return true;
-  if(lesson==TutorialLesson::ChargeTogether || lesson==TutorialLesson::BossReading || lesson==TutorialLesson::Hunger || lesson==TutorialLesson::Builder || lesson==TutorialLesson::Cooking || lesson==TutorialLesson::VisitClock) return true;
+  if(lesson==TutorialLesson::ChargeTogether || lesson==TutorialLesson::TeamPlay || lesson==TutorialLesson::BossReading || lesson==TutorialLesson::Hunger || lesson==TutorialLesson::Builder || lesson==TutorialLesson::Cooking || lesson==TutorialLesson::VisitClock) return true;
   if((lesson==TutorialLesson::Revive || lesson==TutorialLesson::Cure) && partnerSlot<0) return true;
   return false;
  }
@@ -390,7 +391,7 @@ inline TutorialButton tutorialButtonFor(const MovesTutorial& t) {
   case TutorialLesson::Qte:
    if(t.qteStarted && t.qte.active() && t.qte.activePrompt().action==QteAction::Confirm) return TutorialButton::Confirm;
    return TutorialButton::Dodge; // the first practice prompt is Dodge
-  case TutorialLesson::BossReading: case TutorialLesson::Hunger: case TutorialLesson::Builder:
+  case TutorialLesson::BossReading: case TutorialLesson::TeamPlay: case TutorialLesson::Hunger: case TutorialLesson::Builder:
   case TutorialLesson::Cooking: case TutorialLesson::SoyCard: case TutorialLesson::VisitClock:
   case TutorialLesson::Done: return TutorialButton::Confirm;
  }
@@ -494,19 +495,27 @@ inline std::string tutorialText(const MovesTutorial& t,unsigned presence=1u,bool
    if(t.chargeStuckSeen && !t.chargeReadySeen) out+="\nThat hold is not charging: release {Charge} and hold it again.";
    break;
   case TutorialLesson::ChargeTogether:
-   if(hasPartner) out+="Charge together\nAlone, a charged egg hits for its own damage. With partners, charge together for more: stand touching, start charging within half a second of each other, and stand still while you charge. Up to three can stack, and each stacked egg hits 1.5 times as hard. Moving or dodging breaks the stack. (This one is words only: a stack needs a real fight and a second charger, and neither is in this practice space. Press {Confirm} to continue.)";
-   else out+="Charge stacking\nAlone, a charged egg hits for its own damage. Charging with a partner boosts each stacked egg to 1.5 times as hard (up to three can stack): stand touching, start charging within half a second, and stand still while you charge (moving or dodging breaks the stack). With crew companions on or in co-op, they will join your charge. (This one is words only: a stack needs a real fight and a second charger, and neither is in this practice space. Press {Confirm} to continue.)";
+   if(hasPartner) out+="Charge together\nAlone, a charged egg hits for its own damage. With partners, charge together for more: stand touching, start charging within half a second of the first charger, and stand still while you charge. Up to three can stack, and each stacked egg hits 1.5 times as hard. Moving or dodging breaks the stack, but being shoved does not.\n(This one is words only: a stack needs a real fight and a second charger, and neither is in this practice space. Press {Confirm} to continue.)";
+   else out+="Charge stacking\nAlone, a charged egg hits for its own damage. Charging with a partner boosts each stacked egg to 1.5 times as hard (up to three can stack): stand touching, start charging within half a second of the first charger, and stand still while you charge (moving or dodging breaks the stack, but being shoved does not). With crew companions on or in co-op, they will join your charge.\n(This one is words only: a stack needs a real fight and a second charger, and neither is in this practice space. Press {Confirm} to continue.)";
    break;
   case TutorialLesson::Guard: out+="Guard\nHold {Guard} to brace. Guarding halves boss damage and blocks thrown eggs. Nothing in this practice space hits you; the target ahead does not attack. (touch: hold Guard)"; break;
   case TutorialLesson::Pickup: out+="Pick up eggs\nYou have no eggs yet. Your egg pile is the stack of eggs by your colored pad. Walk back to it and press {Collect} to pick some up. In a fight, eggs run out, and the piles refill them. (touch: PICK UP EGGS)"; break;
-  case TutorialLesson::Revive:
+  case TutorialLesson::Revive: {
+   const std::string crewLine=companionsOn
+    ?" With crew companions on, a companion will come and revive you the same way when you go down."
+    :" Playing solo with the crew off, Second Wind in the lobby gets you back up once per fight at 50 health after 3 seconds down.";
    out+="Revive\n";
-   out+=t.partnerSlot>=0?"A training partner is down on the floor beside you. Stand next to them and hold {Confirm} to revive them. You must stand still. (touch: hold INTERACT)":"Revive: stand beside a downed teammate and hold {Confirm} to revive them. You must stand still. (With a full party there is no spare training partner, so this one is words only. Press {Confirm} to continue.)";
+   out+=t.partnerSlot>=0?"A training partner is down on the floor beside you. Stand next to them, within 1.75 units, and hold {Confirm} for 1.5 seconds to revive them at 50 health with 1 second of protection. You must stand still; getting hit, dodging, or moving breaks the hold.\nWhile you hold, you and your partner take half damage."+crewLine+" (touch: hold INTERACT)":"Revive: stand beside a downed teammate, within 1.75 units, and hold {Confirm} for 1.5 seconds to revive them at 50 health with 1 second of protection. You must stand still; getting hit, dodging, or moving breaks the hold.\nWhile you hold, you and your teammate take half damage."+crewLine+" (With a full party there is no spare training partner, so this one is words only. Press {Confirm} to continue.)";
    break;
-  case TutorialLesson::Cure:
+  }
+  case TutorialLesson::Cure: {
+   const std::string crewLine=companionsOn
+    ?" With crew companions on, a companion will come and cure you the same way when you are poisoned."
+    :"";
    out+="Cure poison\n";
-   out+=t.partnerSlot>=0?"A training partner stands poisoned beside you. Stand next to them and hold {Confirm} to cure them. You must stand still. (touch: hold INTERACT)":"Cure: stand beside a poisoned teammate and hold {Confirm} to cure them. You must stand still. (With a full party there is no spare training partner, so this one is words only. Press {Confirm} to continue.)";
+   out+=t.partnerSlot>=0?"A training partner stands poisoned beside you. Stand next to them, within 1.75 units, and hold {Confirm} for 1.5 seconds to cure them. You must stand still; getting hit, dodging, or moving breaks the hold. In a boss's final phase a partner cannot cure you, so cure yourself with {Guard} + {Confirm} instead."+crewLine+" (touch: hold INTERACT)":"Cure: stand beside a poisoned teammate, within 1.75 units, and hold {Confirm} for 1.5 seconds to cure them. You must stand still; getting hit, dodging, or moving breaks the hold. In a boss's final phase a teammate cannot cure you, so cure yourself with {Guard} + {Confirm} instead."+crewLine+" (With a full party there is no spare training partner, so this one is words only. Press {Confirm} to continue.)";
    break;
+  }
   case TutorialLesson::Poison: {
    if(hasPartner) {
     out+="Poison and antidote\nYou are poisoned. Poison drains 1 health per dose every half second, and at 2 doses it spreads to a teammate standing close to you. This poison is practice only and stays in this space.\nHold {Guard} and {Confirm} together to cure yourself. In a real fight that spends one antidote, so buy antidotes first: 2 noodle tickets each, up to 6. A teammate can also cure you the way you cured the training partner: stand close and hold {Confirm}.";
@@ -517,6 +526,12 @@ inline std::string tutorialText(const MovesTutorial& t,unsigned presence=1u,bool
    }
    break;
   }
+  case TutorialLesson::TeamPlay:
+   // Solo wording says "partner" (the solo text sweep forbids group
+   // address such as "teammate" or "the party" for a lone player).
+   if(hasPartner) out+="Team play\nFour ways to help your team, all in a real fight. No party is in this practice space, so this one is words only.\nShare a supply: hold {Guard} + {Confirm} beside a teammate with no eggs, within 2.2 units, to hand them 1 egg.\nSet up a teammate: dodge a boss strike while the boss is winding up, and for 1.5 seconds your teammate's next hit deals 25% more damage.\nRegroup: out in the districts, hold {Guard} + {Dodge} to call the party back to you.\nBroth Flow: sharing, setting up, and covering a revive fill the Broth Flow meter; when it fills, the party throws faster for 8 seconds.\nPress {Confirm} to continue.";
+   else out+="Team play\nFour ways to help your team, all in a real fight. No party is in this practice space, so this one is words only.\nShare a supply: hold {Guard} + {Confirm} beside a partner with no eggs, within 2.2 units, to hand them 1 egg.\nSet up a partner: dodge a boss strike while the boss is winding up, and for 1.5 seconds your partner's next hit deals 25% more damage.\nRegroup: out in the districts, hold {Guard} + {Dodge} to call your partners back to you.\nBroth Flow: sharing, setting up, and covering a revive fill the Broth Flow meter; when it fills, you and your partners throw faster for 8 seconds.\nPress {Confirm} to continue.";
+   break;
   case TutorialLesson::BossReading: out+="Read the boss\nEvery boss attack starts with a short wind-up. The floor shows where the hit lands: a marked shape is damage, so step out of it before it fires. No boss is here.\nAlone, the first Golden Chicken carries 600 health in each of its three phases, 1800 in all. A full-charge egg deals 30, so that is 60 full-charge hits alone. More players, a tougher bird. When the fight changes phase it says so, and every lock breaks.\nSome bosses mark the floor. Throw an egg across a marked panel to vent it before it bursts. Some pull loose eggs toward one point, then fire along a line: do not stand in the line. Some strike a vessel three times: it breaks on the third, so move clear before then.\nPress {Confirm} to continue."; break;
   case TutorialLesson::Hunger: out+="Eat before a fight\nFood sets how you start a fight. Starving (under 20 fullness): 90% health, 9 eggs. Peckish (20 to 59): full health, 12 eggs. Satisfied (60 to 89): full health, 14 eggs. Full (90 and up): full health, 16 eggs. You start Peckish, and you cannot eat once you are Full. Food slowly drains while you fight, so eat before a rematch, not during one. There is no food in this practice space.\nPress {Confirm} to continue."; break;
   case TutorialLesson::Builder: out+="Strengthen your bowl\n\"Strengthen your bowl and equipment\" means: open the Bowl Builder and spend what you have earned. It has four parts: Bowl, Ingredients, Techniques, and Attributes. Attributes are Vitality (more health), Strength (harder eggs), Agility (faster walking, quicker dodge), Technique (faster charge), Endurance (shorter stuns), Precision (faster eggs), and Culinary Mastery (stronger synergies). Only things you own can be equipped. You earn more from quests, from levels, and from tasting at the counter.\nThe Builder is not in this practice space. Press {Confirm} to continue."; break;
