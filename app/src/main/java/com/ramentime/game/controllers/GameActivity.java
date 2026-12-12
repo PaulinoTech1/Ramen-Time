@@ -1698,7 +1698,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   s.append(settingsSelection==9?">> ":"   ").append("Character voices: ").append(voice!=null&&voice.characterVoicesEnabled()?"ON":"OFF").append('\n');
   s.append(settingsSelection==10?">> ":"   ").append("Passive telemetry: ").append(telemetryEnabled?"ON":"OFF").append('\n');
   s.append(settingsSelection==11?">> ":"   ").append("RAMEN QA LAB: on-demand device checks\n");
-  s.append(settingsSelection==12?">> ":"   ").append("20-Lesson Field Manual: replay full moves guide\n");
+  s.append(settingsSelection==12?">> ":"   ").append("21-Lesson Field Manual: replay full moves guide\n");
   s.append(settingsSelection==13?">> ":"   ").append("Longer prompts: ").append(controllers.longerPrompts?"ON":"OFF").append('\n');
   if(settingsSelection==1) s.append("   Automatic currently applies Balanced until device\n   measurements drive a dynamic choice.\n");
   if(settingsSelection==3) s.append("   Quick-time prompts accept holding the button\n   instead of mashing it.\n");

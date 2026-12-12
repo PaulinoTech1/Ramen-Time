@@ -1624,7 +1624,11 @@ inline std::string worldText(const DistrictWorld& w,unsigned presence,bool canal
  // venue entry by design.
  std::string text;
  text.reserve(2048); // perf depth 2: guide body growth reallocations
- text+="WALKING | "; text+=kAreas[static_cast<std::size_t>(w.area)].name; text+="\n";
+ // D19 (hardware test 2026-12-11): the header said WALKING on the
+ // scooter. It names the lead (lowest present) player's mode.
+ { bool riding=false; for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) { riding=w.scooters[i].riding; break; }
+   text+=riding?"RIDING | ":"WALKING | "; }
+ text+=kAreas[static_cast<std::size_t>(w.area)].name; text+="\n";
  // H-F8: the landmark list is cut from the guide (no landmark-to-area
  // mapping exists, and the named landmarks cannot be visited); the
  // hand-authored schematic sentence (street links) stays, on the first

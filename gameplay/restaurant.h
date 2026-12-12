@@ -300,6 +300,9 @@ inline std::string cookGreeting(const Restaurant& r,unsigned presence,bool openi
  // city; at seven seals the halfway mark is noticed. Hunger above
  // still dominates both.
  if(any && complete) return allFull?"COUNTER COOK: Nobody's hungry? Good. The city is settled and the counter is quiet. You earned both.":"COUNTER COOK: Back again! The city is settled, the regulars eat in peace, and the 508 special is still on. Sit down.";
+ // D21 (hardware test 2026-12-11): a 14/14 save still heard the
+ // halfway line. All fourteen seals before Susano get their own line.
+ if(any && seals>=14) return "COUNTER COOK: All fourteen seals. The whole city is watching this counter now. Order the Four-Ajitama Bowl when you are ready; the Golden Chicken is waiting.";
  if(any && seals>=7) return "COUNTER COOK: Seven seals. Halfway there, and the regulars have started keeping count. Eat well; the second half is hungrier. The 508 special is on today.";
  // Feel Alive D3: after the opening victory the cook remembers. The
  // starving branch is unchanged (hunger dominates); the other two
