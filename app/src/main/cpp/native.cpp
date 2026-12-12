@@ -2138,11 +2138,12 @@ void vkDrawCachedMarketHall(float wet,const std::array<float,ramen::kMarketHallT
  gpu.copyBuffer=&glCopyBufferSubData; gpu.seatDraw=ramen::rendererSwitch("seatdraw",true); // R3: one draw per run of seats
  gpu.bossResident=ramen::rendererSwitch("bossresident",true); // R4: the Golden Chicken posed on the GPU
  gpu.forgeMorphWanted=ramen::rendererSwitch("forgemorph",true); // R5: Forge bosses from GPU-resident keyframes
+ gpu.cullBackfaces=ramen::rendererSwitch("cull_backfaces",false); // lit-pass back-face culling of prepared static meshes; off until A/B'd on the Pixel
  const auto v5sw=ramen::v5::RendererV5Switches::loadFromProps(); // V5: hardware-validated Rounds 1-5 upgrades
  gpu.v5CvxBias=v5sw.shadowCvxBias; gpu.v5GroutRangeReduced=v5sw.groutRangeReduced;
  gpuBoxes.v5CvxBias=v5sw.shadowCvxBias;
  if(!gpu.initialize(shader)) return false;
- __android_log_print(ANDROID_LOG_INFO,"RamenGfx","renderer switches: seatdraw=%d (ready=%d) bossresident=%d (ready=%d) forgemorph=%d (ready=%d) v5_cvx=%d v5_grout=%d",gpu.seatDraw?1:0,gpu.seatReady?1:0,gpu.bossResident?1:0,gpu.bossReady?1:0,gpu.forgeMorphWanted?1:0,gpu.morphReady?1:0,gpu.v5CvxBias?1:0,gpu.v5GroutRangeReduced?1:0);
+ __android_log_print(ANDROID_LOG_INFO,"RamenGfx","renderer switches: seatdraw=%d (ready=%d) bossresident=%d (ready=%d) forgemorph=%d (ready=%d) v5_cvx=%d v5_grout=%d cull_backfaces=%d",gpu.seatDraw?1:0,gpu.seatReady?1:0,gpu.bossResident?1:0,gpu.bossReady?1:0,gpu.forgeMorphWanted?1:0,gpu.morphReady?1:0,gpu.v5CvxBias?1:0,gpu.v5GroutRangeReduced?1:0,gpu.cullBackfaces?1:0);
  ramen::npcMeshCacheInvalidate(); // EGL context (re)created: the CPU-side NPC mesh cache restarts empty, matching the reset GPU state.
  if(graphicsMode>=2 && !gpuBoxes.initialize(shader,&vertexStream)) return false;
  gpuTimeline.initialize(); gpuClock.initialize(); frameStats={}; refreshFrameStatsSink(); // P4: initialize() resets FrameStats; re-arm the telemetry sink.
