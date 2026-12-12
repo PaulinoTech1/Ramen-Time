@@ -35,6 +35,12 @@ static_assert(kKindBoss==kKindNpcLast+1 && kKindBoss<kKindSeatBatch,"the boss ki
 // Renderer R5 (forgemorph): a Forge boss drawn by GPU keyframe playback. Like
 // the seat batch it is not a cache kind (no slot behind it).
 inline constexpr int kKindForgeMorph=kKindSeatBatch+1;
+// Each arrow color has its own immutable cache slot. Skip the seat and morph command kinds.
+inline constexpr int kKindWayfindingArrowBase=kKindForgeMorph+1;
+inline constexpr unsigned kWayfindingArrowCacheBase=static_cast<unsigned>(cacheIndexForKind(kKindWayfindingArrowBase));
+inline constexpr bool isWayfindingArrowKind(int kind) {
+ return kind>=kKindWayfindingArrowBase && kind<kKindWayfindingArrowBase+3;
+}
 // ES 3.0 core only. No compute/NN dependency or screen-space pass.
 // One directional shadow map (AAA lighting, Phase 1A): a depth-only
 // replay of the queued stream commands; see gameplay/shadow_map.h.
@@ -156,7 +162,7 @@ struct GpuScene {
   const int index=cacheIndexForKind(kind);
   return index>=0 && index<int(caches.size()) && caches[size_t(index)].cullable;
  }
- std::array<StaticSlot,kRenderCacheTotalSlots+1> caches{};bool eggQueued{}; // +1: the R4 boss slot (kBossCacheIndex)
+ std::array<StaticSlot,kWayfindingArrowCacheBase+3> caches{};bool eggQueued{}; // through the three wayfinding-arrow slots (local WIP)
  // Also the start of the GL frame cache's frame (renderer R1, gl_stats.h
  // GlState::beginFrame): every GameActivity frame calls this before any
  // uniform, texture, blend or depth-mask call.
@@ -706,12 +712,12 @@ void main() {
   const bool anime=actorSlot && usesAnimeFigure(int(index)-kRenderCacheStaticSlots);
   for(size_t pi=0;pi<m.parts.size();pi++) {
    const auto& part=m.parts[pi];
-   const int tag=actorSlot?actorTagForPart(part,pi,living,anime):0;
+   const int tag=actorSlot?actorTagForPart(part,pi,living,anime):isWayfindingArrowKind(kindForCacheIndex(index))?part.poseTag:0;
    const float pr=part.r, pg=part.g, pb=part.b;
    const float texSlot=static_cast<float>(part.textureSlot);
    const float rough=part.roughness, metal=part.metalness;
    for(const auto& v:part.mesh.vertices) {
-    const float vertexShade=actorSlot?actorShade(v.shade,tag):v.shade;
+    const float vertexShade=actorShade(v.shade,tag);
     packed.push_back(compactOf(v,pr,pg,pb,vertexShade,texSlot,rough,metal));
    }
   }
@@ -1093,7 +1099,7 @@ void main() {
   if(c.kind==kKindSeatBatch) {g.drawSeats(c,g.seatLocations[1]);return;}
   if(c.kind==kKindForgeMorph) {g.drawMorph(c,g.morphLocations[1]);return;} // R5: posed Forge boss casts its posed shadow
   if(c.kind==kKindBoss) g.bossUniforms(c,g.bossLocations[1]);
-  if(isActorKind(c.kind)||isDistrictKind(c.kind)||isNpcKind(c.kind)) {glUniform3f(g.depthLocations.actor,c.r,c.g,c.b);glUniform2f(g.depthLocations.facing,c.a,c.d); if(g.depthLocations.bars>=0) glUniform3f(g.depthLocations.bars,c.e,c.f,c.h); if(g.depthLocations.breath>=0) glUniform1f(g.depthLocations.breath,c.i);}
+  if(isActorKind(c.kind)||isDistrictKind(c.kind)||isNpcKind(c.kind)||isWayfindingArrowKind(c.kind)) {glUniform3f(g.depthLocations.actor,c.r,c.g,c.b);glUniform2f(g.depthLocations.facing,c.a,c.d); if(g.depthLocations.bars>=0) glUniform3f(g.depthLocations.bars,c.e,c.f,c.h); if(g.depthLocations.breath>=0) glUniform1f(g.depthLocations.breath,c.i);}
   if(c.kind==kKindDynamic) {
    glBindVertexArray(g.vao);glBindBuffer(GL_ARRAY_BUFFER,g.stream->buffers[g.stream->current]);
    bindCompactAttribs(c.offset);
@@ -1115,7 +1121,7 @@ void main() {
   if(c.kind==kKindSeatBatch) {g.drawSeats(c,g.seatLocations[0]);if(cull) glDisable(GL_CULL_FACE);return;}
   if(c.kind==kKindForgeMorph) {g.drawMorph(c,g.morphLocations[0]);return;}
   if(c.kind==kKindBoss) g.bossUniforms(c,g.bossLocations[0]);
-  if(isActorKind(c.kind)||isDistrictKind(c.kind)||isNpcKind(c.kind)) {glUniform3f(g.locations[0].actor,c.r,c.g,c.b);glUniform2f(g.locations[0].facing,c.a,c.d); if(g.locations[0].bars>=0) glUniform3f(g.locations[0].bars,c.e,c.f,c.h); if(g.locations[0].breath>=0) glUniform1f(g.locations[0].breath,c.i);}
+  if(isActorKind(c.kind)||isDistrictKind(c.kind)||isNpcKind(c.kind)||isWayfindingArrowKind(c.kind)) {glUniform3f(g.locations[0].actor,c.r,c.g,c.b);glUniform2f(g.locations[0].facing,c.a,c.d); if(g.locations[0].bars>=0) glUniform3f(g.locations[0].bars,c.e,c.f,c.h); if(g.locations[0].breath>=0) glUniform1f(g.locations[0].breath,c.i);}
   if(c.kind==kKindDynamic||c.kind==kKindShadowBlob) {
    glBindVertexArray(g.vao);glBindBuffer(GL_ARRAY_BUFFER,g.stream->buffers[g.stream->current]);
    bindCompactAttribs(c.offset);
