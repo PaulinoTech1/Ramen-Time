@@ -201,6 +201,7 @@ struct RegionalFight {
  void setBossPos(float x,float z) { std::visit([x,z](auto& e){ e.boss.x=x; e.boss.z=z; },enc); }
  void step(const std::array<Input,12>& in) { std::visit([&](auto& e){ e.step(in); },enc); }
  void applyBuilds(const std::array<BuildModifiers,12>& builds) { std::visit([&](auto& e){ e.applyBuilds(builds); },enc); }
+ void startAtBuildHealth() { std::visit([&](auto& e){ e.startAtBuildHealth(); },enc); }
  void applySoy(const std::array<Soy,12>& soy) { std::visit([&](auto& e){ e.applySoy(soy); },enc); }
  // Domain/revive input priority (Fourteen Seals M1): Square (interact)
  // spends the daily Domain charge in a regional fight, and the same press
@@ -3490,6 +3491,7 @@ struct Session {
   else return false;
   regional->applyKaedamaHeat(kaedama.tier);
   regional->applyBuilds(arena.build);
+  regional->startAtBuildHealth();
   // Boss fights are inside ramen shops (Boss 2026-12-08): scooters park
   // outside, like every interior. Without this the party returned from
   // a fight still riding with pre-fight velocity retained (traversal
