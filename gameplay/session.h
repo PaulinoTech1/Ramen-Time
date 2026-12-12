@@ -2229,7 +2229,16 @@ struct Session {
   // 2026-12-09): the actionable retry clause still leads, and the
   // boss who just won gets the last word. C2-safe for the same
   // reason as the name: the wiped boss was just fought.
-  return std::string(partyView(presence).solo()?"You fell to ":"The party fell to ")+name+". No progress was lost. Press Confirm to retry the fight."+pigClause+" "+bossWipeFor(*regionalWipeRetry,partyView(presence));
+  // Reachability (2026-12-12): the host audit's combat bot loses the
+  // Golden rematch and Susano every time without crew and wins them with
+  // crew. After a second loss to the same boss, a party with crew off
+  // and room for companions is told where the crew toggle lives. The
+  // retry clause still leads and the boss still gets the last word.
+  std::string crewTip;
+  { const auto& rec=bossProgress.bosses[static_cast<std::size_t>(*regionalWipeRetry)];
+    const int humans=std::popcount(presence&~companions.mask&4095u);
+    if(!companions.crewEnabled && rec.defeatCount>=2 && humans>0 && humans<kCrewTargetPartySize) crewTip=std::string(" ")+kCrewHelpTip; }
+  return std::string(partyView(presence).solo()?"You fell to ":"The party fell to ")+name+". No progress was lost. Press Confirm to retry the fight."+pigClause+crewTip+" "+bossWipeFor(*regionalWipeRetry,partyView(presence));
  }
  // F16: one prompt line per present player standing at the convergence
  // circle while the ritual or the secret-gate choice is live, mirroring

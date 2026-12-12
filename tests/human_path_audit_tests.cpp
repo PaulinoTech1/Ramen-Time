@@ -736,6 +736,7 @@ int main(int argc, char** argv) {
  ok = runMode("solo + crew", 1u, true, exportDir) && ok;
  ok = runMode("solo, no crew", 1u, false) && ok;
  ok = runMode("two players", 3u, false) && ok;
+ ok = runMode("two players + crew", 3u, true) && ok;
  std::cout << (ok ? "human_path_audit PASS\n" : "human_path_audit FAIL\n");
  return ok ? 0 : 1;
 }

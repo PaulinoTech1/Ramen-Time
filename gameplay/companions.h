@@ -27,6 +27,9 @@ namespace ramen {
 //   human player stays the protagonist (D-2).
 inline constexpr int kCrewTargetPartySize = 3;
 inline constexpr int kCrewMaxCompanions = 2;
+// Shown after a second loss to the same boss with crew off (session.h
+// regionalWipeRetryLine). Names the lobby path exactly as the menus do.
+inline constexpr const char* kCrewHelpTip = "Crew companions can fight beside you: Pause, Return to Main Menu, tick Crew companions, then Continue.";
 inline constexpr int kCrewDamageCapPercent = 35;
 inline constexpr int kCrewReactionDelayTicks = 12;
 inline constexpr int kCrewThrowIntervalTicks = 44;
