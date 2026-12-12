@@ -8126,7 +8126,6 @@ struct Session {
   // must not finish, or be finished by, the Golden Chicken while
   // every human is gone; the fight holds until a player returns.
   if(presence==0u && !suite.active && bossFightActive()) return;
-  const bool active=!fightOver(arena);
   // Charge-stack gate (Batch G): the flag reads the live fight
   // predicate, so the opening walk, the counter, QTE/cinematic freezes
   // (early returns above), and the results screen all read false.
@@ -8158,7 +8157,6 @@ struct Session {
     for(auto& p:arena.players) if(p.connected) p.events|=65536u;
    }
   }
-  if(active) meal.hungerTick(presence);
   const bool secondWindHolding=companions.stepSecondWind(arena,presence);
   const bool openingWon=arena.poltriumphDefeated && arena.boss.phase==3 && arena.targetHealth==0;
   if((!secondWindHolding || openingWon) && progress.observe(arena,companions.effectivePresence(presence))) {

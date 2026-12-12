@@ -67,7 +67,7 @@ int main() {
  check(!golden.empty(), "golden replay readable");
  check(!asset.empty(), "asset replay readable");
  check(golden == asset, "asset replay is byte-identical to the checked-in golden");
- check(golden.size() == 210439, "golden replay size is 210,439 bytes"); // re-captured 2026-12-09 (owner OK; checkpoint hashes only, inputs unchanged; was 210,436, Scorched Earth retune)
+ check(golden.size() == 210437, "golden replay size is 210,437 bytes"); // re-captured 2026-12-12 (per-encounter hunger: decayTicks no longer ticks; hashes only; was 210,439); earlier: re-captured 2026-12-09 (owner OK; checkpoint hashes only, inputs unchanged; was 210,436, Scorched Earth retune)
  // --- single replay run -----------------------------------------
  const auto started = std::chrono::steady_clock::now();
  const QaReplayRun run1 = qaRunReplayOnceText(golden);
