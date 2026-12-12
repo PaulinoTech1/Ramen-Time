@@ -133,6 +133,26 @@ final class HudText {
    default: return null;
   }
  }
+ private static final String[] TOKEN_ACTIONS={"Confirm","Dodge","Collect","Soy sauce","Throw","Guard","Explore","Map","Pause","Charge","Retreat"};
+ // One left-to-right pass: a resolved label is never scanned again, so a
+ // label that happens to spell another token's text stays as it is.
+ private static String resolveTokens(String text,java.util.function.Function<String,String> labels) {
+  StringBuilder out=new StringBuilder(text.length()+16);
+  int i=0;
+  while(i<text.length()) {
+   char c=text.charAt(i);
+   if(c=='{') {
+    int close=text.indexOf('}',i+1);
+    if(close>i) {
+     String name=text.substring(i+1,close);
+     for(String action:TOKEN_ACTIONS) if(action.equals(name)) { out.append(labels.apply(action)); i=close+1; c=0; break; }
+     if(c==0) continue;
+    }
+   }
+   out.append(c); ++i;
+  }
+  return out.toString();
+ }
  static String readable(String line) { return readable(line,HudText::defaultLabel); }
  static String readable(String line,java.util.function.Function<String,String> labels) {
   if(line.startsWith("KURU KURU RAMEN COUNTER")) return "Kuru Kuru Ramen\nPay with noodle tickets.";
@@ -153,9 +173,22 @@ final class HudText {
   // (colon-anchored, control contexts only); the Square phrases are
   // the exact authored control phrases. At default bindings every
   // replacement is a no-op except the pre-existing Cross rewrites.
-  String confirm=labels.apply("Confirm"),dodge=labels.apply("Dodge"),collect=labels.apply("Collect"),soy=labels.apply("Soy sauce"),throwBtn=labels.apply("Throw"),explore=labels.apply("Explore"),guard=labels.apply("Guard"),map=labels.apply("Map"),pause=labels.apply("Pause"),charge=labels.apply("Charge");
-  return line.replace("Cross/R1","Press "+confirm+" / "+throwBtn).replace("Cross to","Press "+confirm+" to").replace("Cross:","Press "+confirm+":").replace("Cross or","Press "+confirm+" or").replace("Circle:",dodge+":").replace("Square picks",collect+" picks").replace("Square or CANAL MOMENT",collect+" or CANAL MOMENT").replace("Square (or RAMEN COUNTER again):",collect+" (or RAMEN COUNTER again):").replace("Square / RAMEN COUNTER:",collect+" / RAMEN COUNTER:").replace("Square still observes",collect+" still observes").replace("Square: ramen counter",collect+": ramen counter").replace("Press Square to return to the Market","Press "+labels.apply("Retreat")+" to return to the Market").replace("Press X to","Press "+confirm+" to").replace("Triangle (Soy sauce binding)",soy+" (Soy sauce binding)").replace("L2: explore",explore+": explore").replaceAll(" #[0-9A-Fa-f]{6}","")
-   .replace("{Confirm}",confirm).replace("{Dodge}",dodge).replace("{Collect}",collect).replace("{Soy sauce}",soy).replace("{Throw}",throwBtn).replace("{Guard}",guard).replace("{Explore}",explore).replace("{Map}",map).replace("{Pause}",pause).replace("{Charge}",charge)
+  // D16 (hardware 2026-12-11): every authored phrase first becomes an
+  // {Action} token and the tokens resolve last, in one pass. Resolving
+  // phrases straight to labels let a later phrase rule rewrite a label
+  // an earlier rule had just inserted: on an Xbox or generic pad the
+  // retreat line became "Press X to return..." (Collect is X there) and
+  // the "Press X to" rule then turned it into "Press A to return...",
+  // naming Confirm for a Collect action. "Action (PlayStation label)"
+  // phrases ("Confirm (X)", "Square (Collect)") were never rewritten,
+  // so non-Sony pads read PlayStation names there. The retreat line
+  // with "(Collect)" names the Retreat button (touch: Return to Market),
+  // and a label that repeats its action ("Guard (Guard)") collapses.
+  String tokens=line.replace("Cross/R1","Press {Confirm} / {Throw}").replace("Cross to","Press {Confirm} to").replace("Cross:","Press {Confirm}:").replace("Cross or","Press {Confirm} or").replace("Circle:","{Dodge}:").replace("Square picks","{Collect} picks").replace("Square or CANAL MOMENT","{Collect} or CANAL MOMENT").replace("Square (or RAMEN COUNTER again):","{Collect} (or RAMEN COUNTER again):").replace("Square / RAMEN COUNTER:","{Collect} / RAMEN COUNTER:").replace("Square still observes","{Collect} still observes").replace("Square: ramen counter","{Collect}: ramen counter").replace("Press Square (Collect) to return to the Market","Press {Retreat} to return to the Market").replace("Press Square to return to the Market","Press {Retreat} to return to the Market").replace("Press X to","Press {Confirm} to").replace("Triangle (Soy sauce binding)","{Soy sauce} (Soy sauce binding)").replace("L2: explore","{Explore}: explore")
+   .replace("Confirm (X)","Confirm ({Confirm})").replace("Square (Collect)","{Collect} (Collect)").replace("Collect (Square)","Collect ({Collect})").replace("Dodge (Circle)","Dodge ({Dodge})").replace("Guard (L1)","Guard ({Guard})").replace("Aim (L2)","Aim ({Explore})").replace("Throw (R1)","Throw ({Throw})").replace("Charge (R2)","Charge ({Charge})")
+   .replaceAll(" #[0-9A-Fa-f]{6}","");
+  return resolveTokens(tokens,labels)
+   .replaceAll("\\b(Confirm|Dodge|Collect|Guard|Throw|Charge) \\(\\1\\)","$1")
    .replaceAll("\\[(SHOUT|EXCITED|WHISPER|LAUGH|THOUGHTFUL|NEUTRAL)\\] ?","")
    .replace(" | ","  ·  ").replaceAll("^>+ ?","› ");
  }
