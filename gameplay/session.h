@@ -3828,10 +3828,20 @@ struct Session {
   // (allowDomain); all regional encounters allow it today. The suite
   // never spends (S1 per-tick guard): the condition below excludes
   // suite fights, while the held latch still tracks every tick.
+  // Guard + Confirm is the antidote here too, exactly as in the opening
+  // fight (revive/poison playability 2026-12-10): before this, the
+  // regional press cured nothing and its Confirm half spent the Domain
+  // charge. A Guard-held Confirm is never a Domain press, and the held
+  // latch still counts it, so dropping Guard mid-hold is not an edge.
+  for(unsigned i=0;i<12;i++) {
+   const bool held=(presence&(1u<<i)) && in[i].connected && !in[i].cancel && in[i].guard && in[i].interact;
+   if(held && !antidoteHeld[i]) useAntidote(i,regional->arena());
+   antidoteHeld[i]=held;
+  }
   {
-   bool anyInteract=false;
-   for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0 && in[i].connected && in[i].interact) anyInteract=true;
-   const bool domainEdge=anyInteract && !domainUseHeld && !regional->reviveTargetInRange(in,presence);
+   bool anyInteract=false,anyDomainPress=false;
+   for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0 && in[i].connected && in[i].interact) { anyInteract=true; if(!in[i].guard) anyDomainPress=true; }
+   const bool domainEdge=anyDomainPress && !domainUseHeld && !regional->reviveTargetInRange(in,presence);
    domainUseHeld=anyInteract;
    if(domainEdge && !suite.active && canUseDomain(domain)) {
     spendDomainCharge(domain);
@@ -6281,9 +6291,13 @@ struct Session {
  // The maximum player level (for the Stuggle Brother's high-level line and
  // other level-gated ambient content).
  int maxPlayerLevel() const { int m=1; for(const auto& c:levels) m=std::max(m,c.level); return m; }
- bool useAntidote(unsigned player) {
-  if(player>=12 || genoScene.active || domainShowScene.active || cinematicActive() || fortuneBlocking() || progress.shopOpen || builder.open || !arena.players[player].present) return false;
-  auto& p=arena.players[player];auto& d=meal.diners[player];
+ bool useAntidote(unsigned player) { return useAntidote(player,arena); }
+ // The antidote cures the player in the arena they are fighting in.
+ // Revive/poison playability (2026-12-10): it used to read the opening
+ // arena only, so in every regional fight Guard + Confirm cured nothing.
+ bool useAntidote(unsigned player,Arena& target) {
+  if(player>=12 || genoScene.active || domainShowScene.active || cinematicActive() || fortuneBlocking() || progress.shopOpen || builder.open || !target.players[player].present) return false;
+  auto& p=target.players[player];auto& d=meal.diners[player];
   if(p.health<=0 || p.poisonDoses==0 || d.antidotes<=0) return false;
   --d.antidotes;p.poisonDoses=0;p.poisonTicks=0;p.events|=16384;progress.changed();return true;
  }

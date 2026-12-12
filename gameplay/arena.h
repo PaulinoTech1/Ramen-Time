@@ -176,6 +176,16 @@ struct Arena {
  // poison is untouched. Transient, never serialized.
  static constexpr int kRegionalPoisonTicks=1800; // 30 s at 60 ticks/s
  std::array<int,12> poisonAgeTicks{};
+ // Revive hold baseline (revive/poison playability 2026-12-10): the
+ // health a player may hold at the revive block without having been
+ // hit this tick: tick-start health, plus healing, minus the poison
+ // drain. The revive/cure hold breaks on a real hit (health below the
+ // baseline) or a throw. The poison tick sets the damage event bit for
+ // its haptic, and the hold used to read that bit as a hit, so a
+ // poisoned helper's 90-tick channel reset at 29 forever: no revive or
+ // cure while poisoned, which in the final phase meant no revive at
+ // all. Transient, never serialized.
+ std::array<int,12> reviveHoldHp{};
  // Technique mastery XP: accumulated grants per player per technique
  // (13 kTech* indices), drained by Session::drainMasteryXp after each
  // arena step. masteryCooldown is the anti-farm gate: after a technique
@@ -339,6 +349,7 @@ struct Arena {
    if(!std::isfinite(p.facingX)||!std::isfinite(p.facingZ)) { p.facingX=0; p.facingZ=-1; }
    if(!std::isfinite(p.dodgeX)) p.dodgeX=p.facingX; if(!std::isfinite(p.dodgeZ)) p.dodgeZ=p.facingZ;
    if(!std::isfinite(p.dodgeTime)||p.dodgeTime<0) p.dodgeTime=0;
+   reviveHoldHp[static_cast<std::size_t>(i)]=p.health;
   }
   if(combat) { if(!std::isfinite(boss.x)) boss.x=0; if(!std::isfinite(boss.z)) boss.z=-2; }
   // Shop prop collision resolves against tick-start positions:
@@ -498,7 +509,7 @@ struct Arena {
    if(!domainActive && (!combat || (in.collect && !in.cancel)) && (combat?p.refillTicks==0:p.pickupCooldown<=0) && p.inventory<(combat?24:8)
       && (combat?nearSupply(p.x,p.z):(nearSupply(p.x,p.z)||dx*dx+dz*dz<1.f))) {
     const int beforePickup=p.inventory; p.inventory=std::min(combat?24:8,p.inventory+(combat?3:1)+build[i].pickupBonus); p.lastPickupDelta=p.inventory-beforePickup; p.lastPickupTick=ticks; p.pickupCooldown=(combat?.25f:1.f)*(build[i].miseEnPlace?.75f:1.f)*(1.f-static_cast<float>(build[i].masteryPickupCooldown)/100.f); p.refillTicks=combat?15:0; p.events|=1; grantMastery(i,kTechMiseEnPlace); grantMastery(i,kTechKaedama);
-    if(build[i].healOnPickup>0) p.health=std::min(build[i].maxHealth,p.health+build[i].healOnPickup);
+    if(build[i].healOnPickup>0) { const int beforeHeal=p.health; p.health=std::min(build[i].maxHealth,p.health+build[i].healOnPickup); reviveHoldHp[static_cast<std::size_t>(i)]+=std::max(0,p.health-beforeHeal); }
    }
    if((released || (in.fire && !p.charging)) && !in.cancel && !p.guarding && p.dodgeTime<=0 && (p.inventory>0 || domainActive) && p.throwCooldown<=0) for(auto& e:eggs) if(!e.active) { // no egg leaves a guarding hand
     const float speed=(12+6*power)*static_cast<float>(build[i].eggSpeedPercent)/100.f;
@@ -736,13 +747,13 @@ struct Arena {
    if(!combat && p.connected && p.health>0 && p.poisonImmuneTicks>0) --p.poisonImmuneTicks; // regional immunity ticks down here (the combat path decrements it in the ash-hazard block above); without this a dodge-cure would grant permanent regional immunity.
    if(!p.present || !p.connected || p.health<=0 || p.poisonDoses==0) { if(p.poisonDoses==0) poisonAgeTicks[static_cast<std::size_t>(i)]=0; continue; } // D1: a disconnected player's poison neither ticks nor spreads, matching every other damage path; doses stay intact and resume on reconnect, so a dropped controller can never record an unfair defeat.
    if(!combat && ++poisonAgeTicks[static_cast<std::size_t>(i)]>=kRegionalPoisonTicks) { p.poisonDoses=0; p.poisonTicks=0; poisonAgeTicks[static_cast<std::size_t>(i)]=0; continue; } // regional dose expires (balance pass 2026-12-09); combat poison never expires
-   if(++p.poisonTicks>=30) { p.poisonTicks=0; if(soy[i]!=Soy::Garlic || ((ticks/30u)&1u)!=0) { p.health=std::max(0,p.health-p.poisonDoses); p.events|=32; } if(p.health==0) { if(!(combat && boss.phase==3)) p.poisonDoses=0; cancelActions(i); } }
+   if(++p.poisonTicks>=30) { p.poisonTicks=0; if(soy[i]!=Soy::Garlic || ((ticks/30u)&1u)!=0) { const int beforeDrain=p.health; p.health=std::max(0,p.health-p.poisonDoses); reviveHoldHp[static_cast<std::size_t>(i)]-=beforeDrain-p.health; p.events|=32; } if(p.health==0) { if(!(combat && boss.phase==3)) p.poisonDoses=0; cancelActions(i); } }
    if(combat && p.poisonDoses>=2) for(std::uint32_t jm=connectedMask;jm;jm&=(jm-1u)) { const int j=std::countr_zero(jm); if(j!=i && players[j].connected && players[j].health>0 && players[j].poisonDoses==0) { float dx=players[j].x-p.x,dz=players[j].z-p.z; if(dx*dx+dz*dz<=.81f) { players[j].poisonDoses=1; players[j].events|=4096; } } } // contagion stays combat-only: regional doses cap at 1, so it cannot trigger in a regional fight, and spreading in non-combat arenas stalls the cure channel (save_progression fixture). Targets are connected-gated (D1, same as the grab contagion above): a disconnected player cannot be infected while dropped.
   }
   if((combat && targetHealth>0) || allowRevive) for(std::uint32_t pm=presentMask;pm;pm&=(pm-1u)) {
    const int i=std::countr_zero(pm);
    auto& helper=players[i]; const auto& in=inputs[i]; int target=-1; float nearest=3.0625f;
-   if(helper.connected && helper.health>0 && helper.stunTicks==0 && props.moveProp[static_cast<std::size_t>(i)]<0 && in.interact && !in.fire && !in.charge && !in.dodge && !in.cancel && !helper.evading && std::abs(safe(in.x))<.1f && std::abs(safe(in.z))<.1f && (helper.events&(32|2))==0) {
+   if(helper.connected && helper.health>0 && helper.stunTicks==0 && props.moveProp[static_cast<std::size_t>(i)]<0 && in.interact && !in.fire && !in.charge && !in.dodge && !in.cancel && !helper.evading && std::abs(safe(in.x))<.1f && std::abs(safe(in.z))<.1f && (helper.events&2)==0 && helper.health>=reviveHoldHp[static_cast<std::size_t>(i)]) { // a real hit or a throw breaks the hold; the poison drain does not (reviveHoldHp)
     for(std::uint32_t jm=presentMask;jm;jm&=(jm-1u)) { const int j=std::countr_zero(jm); if(i!=j && players[j].present && players[j].health==0) {
      float dx=helper.x-players[j].x,dz=helper.z-players[j].z,d=dx*dx+dz*dz;
      if(d<nearest) { nearest=d; target=j; }

@@ -208,14 +208,19 @@ int main() {
   require(crewSolo[2].winsByBoss[18] == 4 && crewSolo[3].winsByBoss[18] >= 3,
           "Susano falls to default-crew solo support/defensive");
   // Passive crew: the crew damage cap means companions cannot close
-  // a fight the player will not throw at. 131/152 wins but 3 fights
+  // a fight the player will not throw at. 138/152 wins but 3 fights
   // exceed the 8-minute instrument budget (Broker seeds 4/7 at
   // 25/168 HP left, Susano seed 7) and winning fights run minutes
   // long. Recorded stall cell, no tuning here.
-  require(crewSolo[1].wins == 131 && crewSolo[1].timeouts == 3,
+  // Re-measured 2026-12-10 (revive/poison playability): 131 -> 138,
+  // Golden 1 -> 3, Susano 1 -> 3. A poisoned companion can now finish
+  // a revive, and the crew reaches a player downed behind shop
+  // furniture or past the boss body, so the passive human is picked
+  // back up instead of staying down. Timeouts unchanged at 3.
+  require(crewSolo[1].wins == 138 && crewSolo[1].timeouts == 3,
           "passive crew stall cell unchanged, re-measure if cap moves");
-  require(crewSolo[1].winsByBoss[17] == 1,
-          "Golden falls once to default-crew solo passive");
+  require(crewSolo[1].winsByBoss[17] == 3,
+          "Golden falls three times to default-crew solo passive");
   // Tonkotsu crew drag: aggressive crew wins all 8 probe seeds but
   // the longest win runs 25,580 ticks (7.1 minutes) against a 27s
   // median at 4P. Pin the drag so a fix re-measures it.
