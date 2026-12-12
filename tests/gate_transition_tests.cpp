@@ -172,6 +172,16 @@ int main() {
   s.world.walkers[0]={portland.eastGateX-2.5f,0.f};
   require(has(s.gatePromptLines(1),"[LOCKED GATE]") && has(s.gatePromptLines(1),"Press Square (Collect) to return to the Market"),
           "approach: Market-bound guarded gate explains itself with the locked marker");
+  // Hardware test 2026-12-11: an arrival banner hid the locked-gate
+  // line. The banner now keeps it; a banner away from any gate is
+  // unchanged, and a banner outside exploration adds nothing.
+  s.ambientText="Now entering Portland Street.\nCREW: Somebody guards that gate."; s.ambientTextTicks=200;
+  require(has(s.ambientBannerText(1),"[LOCKED GATE]") && has(s.ambientBannerText(1),"Now entering Portland Street.") && has(s.ambientBannerText(1),"Press Square (Collect) to return to the Market"),"banner: a locked gate stays named under an arrival banner");
+  require(s.ambientBannerText(1).find("[LOCKED GATE]")==s.ambientBannerText(1).rfind("[LOCKED GATE]"),"banner: the locked-gate line appears once");
+  { const auto saved=s.world.walkers[0]; s.world.walkers[0]={0.f,0.f};
+    require(s.ambientBannerText(1)=="WORCESTER\nNow entering Portland Street.\nCREW: Somebody guards that gate.","banner: away from gates the banner is unchanged");
+    s.world.walkers[0]=saved; }
+  { s.world.exploring=false; require(lacks(s.ambientBannerText(1),"[LOCKED GATE]"),"banner: nothing is added outside exploration"); s.world.exploring=true; }
  }
 
  std::cout<<"gate_transition: "<<checks<<" checks passed\n";

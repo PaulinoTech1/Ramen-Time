@@ -1867,6 +1867,25 @@ struct Session {
    return line+"Eat at "+shop->shopName+" in "+areaShortName(shop->area)+", one gate "+gateSideWord(healSide)+", to recover "+std::to_string(shop->healAmount)+" HP.";
   return line+"Press Square (Collect) to return to the Market counter and eat to recover.";
  }
+ // Hardware test 2026-12-11 (also seen): an arrival banner (with its
+ // crew line) replaces the whole guide for 4 to 7 s, so a player who
+ // walked straight to a locked gate saw no [LOCKED GATE] line and no
+ // way home. The banner keeps the locked-gate lines under it; open-gate
+ // and other prompts still wait for the guide. Display-only.
+ std::string ambientBannerText(unsigned presence) const {
+  std::string text="WORCESTER\n"+ambientText;
+  if(!world.exploring) return text;
+  const std::string gates=gatePromptLines(presence);
+  std::size_t at=0;
+  while(at<gates.size()) {
+   const auto nl=gates.find('\n',at);
+   const std::string line=gates.substr(at,nl==std::string::npos?std::string::npos:nl-at);
+   if(line.find("[LOCKED GATE]")!=std::string::npos && text.find(line)==std::string::npos) text+="\n"+line;
+   if(nl==std::string::npos) break;
+   at=nl+1;
+  }
+  return text;
+ }
  std::string gatePromptLines(unsigned presence) const {
   if(!world.areaValid()) return ""; // guidance depth 5: corrupt area, no gate prompt
   std::string out;

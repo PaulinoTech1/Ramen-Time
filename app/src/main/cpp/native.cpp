@@ -3764,7 +3764,7 @@ extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameAct
   } else if(session.chats.active()) text=ramen::chatText(session.chats);
   else if(session.winter.modalActive()) text=ramen::winterText(session.winter,session.world,static_cast<unsigned>(presence)&ramen::kPresenceMask);
   else if(!storyModal.empty()) text="WORCESTER\n"+storyModal;
-  else if(!session.ambientText.empty() && session.ambientTextTicks>0) text="WORCESTER\n"+session.ambientText;
+  else if(!session.ambientText.empty() && session.ambientTextTicks>0) text=session.ambientBannerText(static_cast<unsigned>(presence)&ramen::kPresenceMask); // locked-gate lines stay visible under an arrival banner
   // Day 3 G1: the exploration guide is the default in-world content, not
   // a replacement for transient messages. The Geno lesson, NPC chat,
   // winter modal, Market story modal, and ambientText above still take precedence while present;
