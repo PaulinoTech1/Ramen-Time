@@ -14,6 +14,8 @@ Join with configured Confirm/Cross. Options continues from the lobby. Left stick
 
 ## Build
 
+Testing on another PC (just Visual Studio 2022 + one command, `tools\run-host-gate.cmd`): [docs/testing-on-another-pc.md](docs/testing-on-another-pc.md).
+
 ```powershell
 $env:JAVA_HOME='C:\Program Files\Android\Android Studio\jbr'
 powershell -File tools/build-controller-diagnostics.ps1 -IncludeNative

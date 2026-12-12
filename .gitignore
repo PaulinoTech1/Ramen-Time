@@ -22,3 +22,5 @@ docs/*.log
 docs/*.xml
 docs/*.png
 docs/*.txt
+# Host test build dirs (tools/run-host-gate.cmd, RAMEN_HOST_BUILD_DIR)
+host-build*/

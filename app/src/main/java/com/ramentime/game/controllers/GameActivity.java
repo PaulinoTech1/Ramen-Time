@@ -1162,7 +1162,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   if(exitArmMs>0 && !MenuControls.confirmTap(exitArmMs,armNow) && armNow>exitArmMs) { exitArmMs=0; if(exitButton!=null) exitButton.setText("Menu: Exit to Main Menu"); }
   if(antidoteArmedAtMs>0 && MenuControls.antidoteTapArms(antidoteArmedAtMs,armNow)) { antidoteArmedAtMs=0; if(antidoteButton!=null) antidoteButton.setText("Use Antidote"); }
   boolean touchMode=MenuControls.touchFallbackActive(controllers.assignments.devices,controllers.assignments.identities,touchPlayer);
-  if(!touchMode && (touchDirectionMask!=0 || touchX!=0 || touchZ!=0 || interacting[0])) { touchDirectionMask=0; java.util.Arrays.fill(touchDirectionPointers,0); touchInteractPointers=0; surfaceDragPointer=-1; touchX=touchZ=0; interacting[0]=false; publish(); } // a pad taking P1 over never inherits a held touch direction
+  if(!touchMode && (touchDirectionMask!=0 || touchX!=0 || touchZ!=0 || touchInteractPointers!=0)) { boolean clearInteract=MenuControls.clearTouchInteract(touchMode,touchInteractPointers); touchDirectionMask=0; java.util.Arrays.fill(touchDirectionPointers,0); touchInteractPointers=0; surfaceDragPointer=-1; touchX=touchZ=0; if(clearInteract) interacting[0]=false; publish(); } // a pad taking P1 over never inherits a held touch direction or INTERACT; P1's own held controller Confirm (also interacting[0]) is left alone
   boolean touchPractice=touchMode && !paused && practiceRoosterActive();
   boolean touchCombat=touchSlotAvailable() && focused && !paused && !videoActive
       && qtePrompt.getVisibility()!=View.VISIBLE && !touchPractice

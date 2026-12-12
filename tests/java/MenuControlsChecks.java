@@ -152,6 +152,12 @@ public final class MenuControlsChecks {
   if(!activity.contains("MenuControls.touchSurfaceAxis(x,v.getWidth(),.25f,6)")) throw new AssertionError("surface axis derivation wired"); ++checks;
   if(activity.contains("touchAimOriginX=event.getRawX();")) throw new AssertionError("aim origin is the aiming finger"); ++checks;
   if(!activity.contains("MenuControls.touchPointerIndexValid(event.getActionIndex(),event.getPointerCount())")) throw new AssertionError("aim pointer index validated"); ++checks;
+  // Hardware test 2026-12-11: P1's held controller Confirm (interacting[0]) must survive HUD refreshes.
+  if(MenuControls.clearTouchInteract(false,0)) throw new AssertionError("a pad's held Confirm is not a touch hold"); ++checks;
+  if(!MenuControls.clearTouchInteract(false,1)) throw new AssertionError("a held touch INTERACT is dropped when a pad takes P1"); ++checks;
+  if(MenuControls.clearTouchInteract(true,1)) throw new AssertionError("touch mode keeps its own INTERACT"); ++checks;
+  if(activity.contains("|| interacting[0])) { touchDirectionMask=0;")) throw new AssertionError("HUD refresh must not key the reset on interacting[0]"); ++checks;
+  if(!activity.contains("if(clearInteract) interacting[0]=false;")) throw new AssertionError("interacting[0] cleared only for a touch hold"); ++checks;
   System.out.println(checks+" menu-control checks passed");
  }
 }

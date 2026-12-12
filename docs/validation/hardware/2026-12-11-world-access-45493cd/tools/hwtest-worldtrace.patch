@@ -1,0 +1,30 @@
+diff --git a/app/src/main/cpp/native.cpp b/app/src/main/cpp/native.cpp
+index b34c0bce..c395635f 100644
+--- a/app/src/main/cpp/native.cpp
++++ b/app/src/main/cpp/native.cpp
+@@ -1,6 +1,7 @@
+ #include <jni.h>
+ #include <GLES3/gl3.h>
+ #include <android/log.h>
++#include <sys/system_properties.h> // HWTEST-ONLY world trace
+ #if defined(RAMEN_BUILD_VULKAN_V5)
+ #include <memory>
+ #include <android/native_window_jni.h>
+@@ -3361,6 +3362,17 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
+  // state (0 Fresh / 1 Concentrated / 2 Dissipating), [138] whether the
+  // judged trial was correct (1) or wrong (0).
+  snapshot[135]=inRegional?float(session.regional->bossTrial()):0.f; snapshot[136]=inRegional?float(session.regional->bossJudgment()):0.f; snapshot[137]=inRegional?float(session.regional->bossAroma()):0.f; snapshot[138]=inRegional?float(session.regional->bossTrialCorrect()):0.f;
++ { // HWTEST-ONLY world trace (2026-12-11 hardware run; not for commit): `adb shell setprop debug.ramen.worldtrace 1`
++  static unsigned traceTick=0;
++  if((++traceTick%6u)==0u) {
++   char v[PROP_VALUE_MAX]={};
++   if(__system_property_get("debug.ramen.worldtrace",v)>0 && v[0]=='1') {
++    const auto& w=session.world;
++    __android_log_print(ANDROID_LOG_INFO,"RamenWorld","area=%d exploring=%d p1=%.2f,%.2f p2=%.2f,%.2f p3=%.2f,%.2f gate=%d cooldown=%d",
++     static_cast<int>(w.area),w.exploring?1:0,w.walkers[0].x,w.walkers[0].z,w.walkers[1].x,w.walkers[1].z,w.walkers[2].x,w.walkers[2].z,w.gateSide(0),static_cast<int>(w.gateCooldown));
++   }
++  }
++ }
+  env->SetFloatArrayRegion(output,0,ramen::kFrameSnapshotSize,snapshot.data());
+ } catch(const std::exception& error) {
+  __android_log_print(ANDROID_LOG_ERROR,"RamenGfx","render failure: %s",error.what());

@@ -8,3 +8,8 @@
 # made every preset and fixture comparison fail (layout-format, wireless-checks).
 tools/ramen-controller-studio/presets/*.json text eol=lf
 tests/java/fixtures/*.json text eol=lf
+# Windows batch runners must be CRLF on every PC. cmd.exe misreads labels and
+# goto/call targets in LF batch files, and a PC with core.autocrlf=false would
+# check these out LF (the repo stores them LF).
+*.cmd text eol=crlf
+*.bat text eol=crlf

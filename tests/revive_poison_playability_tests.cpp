@@ -262,6 +262,43 @@ int main() {
     require(poison.find("every fight") != std::string::npos, "the tutorial says the antidote works in every fight");
   }
 
+  // --- Hardware test 2026-12-11 (D15): the crew revives a downed solo human in
+  // the main-arena fight (opening Golden Chicken and its retry) when frames run
+  // the way native.cpp drives them: prepareArenaFrame() every frame, then
+  // 0..6 step() calls. prepareArenaFrame used to reset the arena presence to
+  // the humans-only mask; with the lone human down, fightOver() then saw no
+  // living present player, bossFightActive() went false, the crew presence was
+  // never restored, arena.step() marked the crew disconnected, and
+  // progress.observe() declared Defeat the frame the human went down. ---
+  for (bool nativeFrames : {false, true}) {
+    Session s; s.setSoloOptions(true, false); s.setLiveCoopActions(true);
+    s.opening.stage = OpeningStage::Fight;
+    s.progress.beginRun(RunKind::Opening);
+    s.arena = makeOpeningFight(); s.applyBuilds(); s.arena.setPresence(1u);
+    s.meal.beginFight();
+    auto frame = [&](unsigned steps) {
+      In in = idle(1u);
+      if (nativeFrames) s.prepareArenaFrame(in, 1u);
+      s.arena.clearEvents();  // native.cpp clears events every frame; a stale throw bit blocks the revive hold
+      for (unsigned k = 0; k < steps; ++k) s.step(in, 1u);
+    };
+    for (int t = 0; t < 120; ++t) frame(1);  // the crew joins and the fight runs
+    int crew = 0;
+    for (int c = 1; c < 12; ++c) if (s.companions.isCompanion(c) && s.arena.players[c].present && s.arena.players[c].health > 0) ++crew;
+    require(crew >= 1, "crew companions stand in the main-arena fight");
+    require(s.progress.result == RunResult::Active && s.arena.targetHealth > 0, "the main-arena fight is live before the knockdown");
+    s.arena.players[0].health = 0; s.arena.cancelActions(0);
+    for (int c = 1; c < 12; ++c) if (s.companions.isCompanion(c)) s.arena.players[c].reviveProtectionTicks = 100000; // only the frame order is under test
+    int revived = -1;
+    for (int t = 0; t < 900; ++t) {
+      frame((t % 3) == 0 ? 0u : (t % 3) == 1 ? 1u : 2u);  // vsync jitter: frames with 0, 1 and 2 ticks
+      if (s.progress.result != RunResult::Active) break;
+      if (s.arena.players[0].health > 0) { revived = t; break; }
+    }
+    require(s.progress.result == RunResult::Active, nativeFrames ? "a downed solo human with crew is not a defeat (native frame order)" : "a downed solo human with crew is not a defeat (step only)");
+    require(revived >= 0, nativeFrames ? "the crew revives the downed human in the main-arena fight (native frame order)" : "the crew revives the downed human in the main-arena fight (step only)");
+  }
+
   std::cout << "revive_poison_playability_tests: " << checks << " checks, " << failures << " failed\n";
   return failures == 0 ? 0 : 1;
 }

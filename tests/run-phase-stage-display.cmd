@@ -1,5 +1,5 @@
 @echo off
-call "C:\Program Files\Microsoft Visual Studio\2022\Community\Common7\Tools\VsDevCmd.bat" -arch=x64 >nul
+call "%~dp0vsdev.cmd"
 if errorlevel 1 exit /b 1
 if not exist .tools mkdir .tools
 rem /wd flags silence pre-existing warnings in headers this TU includes, not phase-stage-display code: C4018 signed/unsigned, C4127 constant condition, C4458 member hiding.

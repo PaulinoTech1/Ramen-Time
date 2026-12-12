@@ -134,11 +134,17 @@ inline constexpr std::array<WaterRect,2> kDeepWaterRects{{
 }};
 // The footbridge deck between the ponds: crossable even where its
 // footprint overlaps a pond rect edge.
-inline constexpr WaterRect kFootbridgeRect{AreaId::ElmPark,0.f,1.8f,1.5f,0.55f,"Elm Park footbridge"};
+// Walkable deck: the land gap between the ponds at body radius
+// (|x| < 1.3 - 0.32). The drawn deck (districtLook) is wider; the old
+// 1.5 half-width left a dead-end stub past each shore, water on three
+// sides, that pinned a player holding the stick across the pond and,
+// counted as "in the water", let them step off onto the deep pond
+// (human traversal sweep 2026-12-11).
+inline constexpr WaterRect kFootbridgeRect{AreaId::ElmPark,0.f,1.8f,0.98f,0.55f,"Elm Park footbridge"};
 inline bool insideWaterRect(const WaterRect& r,float x,float z,float radius) {
  return std::abs(x-r.x)<r.hx+radius && std::abs(z-r.z)<r.hz+radius;
 }
-inline bool resolveDeepWater(AreaId area,float prevX,float prevZ,float& x,float& z,float radius=0.32f) {
+inline bool resolveDeepWater(AreaId area,float prevX,float prevZ,float& x,float& z,float radius=0.32f,signed char* shoreSlide=nullptr,float stickX=0.f,float stickZ=0.f) {
  // District visual depth 4: a non-finite walker position passed
  // every rect test (NaN comparisons are false) and stayed NaN for
  // the session. Repair to the previous position, or the origin
@@ -148,16 +154,81 @@ inline bool resolveDeepWater(AreaId area,float prevX,float prevZ,float& x,float&
  if(!std::isfinite(z)) z=std::isfinite(prevZ)?prevZ:0.f;
  if(!std::isfinite(prevX)) prevX=x;
  if(!std::isfinite(prevZ)) prevZ=z;
+ const float wantX=x-prevX,wantZ=z-prevZ;
+ auto enterableRect=[&](const WaterRect& r,float px,float pz) {
+  return !insideWaterRect(r,px,pz,radius) ||
+         (r.area==kFootbridgeRect.area && insideWaterRect(kFootbridgeRect,px,pz,0.f));
+ };
+ // Started in the water: free to leave (arrival formation, separation
+ // push). Standing on the footbridge deck is not in the water: the deck
+ // (|x| < 1.5) overlaps both pond rects, and counting it as "started
+ // in" let a walker step off the deck's end straight onto the deep
+ // pond and then roam it (human traversal sweep 2026-12-11: 1711 of
+ // 60000 random ticks ended in the water before this fix).
+ auto startedIn=[&](const WaterRect& r) {
+  return insideWaterRect(r,prevX,prevZ,radius) &&
+         !(r.area==kFootbridgeRect.area && insideWaterRect(kFootbridgeRect,prevX,prevZ,0.f));
+ };
  bool blocked=false;
+ const WaterRect* hit=nullptr;
  for(const auto& r:kDeepWaterRects) {
   if(r.area!=area) continue;
-  if(insideWaterRect(r,prevX,prevZ,radius)) continue; // started in: free to leave
-  auto enterable=[&](float px,float pz) {
-   return !insideWaterRect(r,px,pz,radius) ||
-          (r.area==kFootbridgeRect.area && insideWaterRect(kFootbridgeRect,px,pz,0.f));
-  };
-  if(!enterable(x,prevZ)) { x=prevX; blocked=true; }
-  if(!enterable(x,z)) { z=prevZ; blocked=true; }
+  if(startedIn(r)) continue; // started in the water: free to leave
+  if(!enterableRect(r,x,prevZ)) { x=prevX; blocked=true; hit=&r; }
+  if(!enterableRect(r,x,z)) { z=prevZ; blocked=true; hit=&r; }
+ }
+ // Shore slide (human traversal sweep 2026-12-11): the pond face is a
+ // straight wall with no slide, so a player holding the stick at
+ // anything across a pond (the Elm Park WooBox from the east arrival,
+ // the east gate from the centre) stopped dead on the shore and crept
+ // to a standstill where the stick pointed straight into the water.
+ // Props already nudge a head-on push round their edge; the shore now
+ // does the same. While the stick points mostly into the shore (its
+ // along-shore share under 30%), the walker is carried along the
+ // shore toward the side the stick leans, or the nearer end of the
+ // pond when it points straight in. A stick held at a target across
+ // the pond leans back toward the point opposite it as the walker
+ // slides, and scooter momentum drifts with that lean, so the side
+ // is kept in shoreSlide (DistrictWorld, transient) for as long as
+ // the shore blocks: the way a person commits to going round one
+ // side. A stick that steers along the shore (30% or more) is the
+ // player choosing, and the side follows it. The nudge is dropped if
+ // it would enter water, so the bridge and the ponds keep exactly the
+ // rules above. Only a stick-driven move passes shoreSlide (with the
+ // stick); separation push-outs and direct callers resolve without
+ // the slide, exactly as before.
+ const float want=std::sqrt(wantX*wantX+wantZ*wantZ);
+ if(shoreSlide!=nullptr) {
+  if(!blocked || hit==nullptr || want<=1e-6f) { *shoreSlide=0; return blocked; }
+  // Facing a north/south shore when the resolved position lies within
+  // the pond's x-span; otherwise an east/west shore. The resolved x,
+  // not the previous one: at a corner the stick's lean carries x back
+  // into the span while z is refused, and the face is the north/south
+  // one the walker is now pressing.
+  const bool alongX=std::abs(x-hit->x)<hit->hx+radius;
+  // The stick, when given; a coasting scooter (no stick) leans by its
+  // own displacement.
+  const float sMag=std::sqrt(stickX*stickX+stickZ*stickZ);
+  const float leanX=sMag>1e-3f?stickX:wantX,leanZ=sMag>1e-3f?stickZ:wantZ;
+  const float leanMag=sMag>1e-3f?sMag:want;
+  const float tang=alongX?leanX:leanZ;
+  if(std::abs(tang)>=0.3f*leanMag) { *shoreSlide=tang>0.f?1:-1; return blocked; }
+  const float fromCentre=alongX?prevX-hit->x:prevZ-hit->z;
+  float side=std::abs(tang)>0.05f*leanMag?(tang>0.f?1.f:-1.f):(fromCentre<0.f?-1.f:1.f);
+  if(*shoreSlide!=0) side=*shoreSlide>0?1.f:-1.f;
+  // Carry at least step along the side; momentum already going that
+  // way faster is kept, drift the other way is overruled.
+  const float step=std::min(0.03f,0.5f*want);
+  const float got=alongX?x-prevX:z-prevZ;
+  const float along=side*got>=step?got:side*step;
+  const float sx=alongX?prevX+along:x,sz=alongX?z:prevZ+along;
+  bool ok=true;
+  for(const auto& r:kDeepWaterRects) {
+   if(r.area!=area || startedIn(r)) continue;
+   if(!enterableRect(r,sx,sz)) { ok=false; break; }
+  }
+  if(ok) { x=sx; z=sz; *shoreSlide=side>0.f?1:-1; }
+  else *shoreSlide=0; // the shore turns into water this way: choose afresh
  }
  return blocked;
 }

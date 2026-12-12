@@ -5297,7 +5297,14 @@ struct Session {
  bool outdoors() const { return !meal.counterOpen && !fortuneBlocking() && !inInterior() && (opening.stage==OpeningStage::OutsideMarket || world.exploring); }
  Weather localWeather() const { return outdoors()?weather:Weather{}; }
  CatWeather catWeather() const { return localWeather().rainFelt()?CatWeather::Inclement:CatWeather::Calm; }
- void prepareArenaFrame(const std::array<Input,12>& in,unsigned presence) { if(fortuneBlocking() || world.exploring) return; for(int i=0;i<12;i++) if(in[static_cast<std::size_t>(i)].cancel) arena.cancelActions(i); arena.setPresence(presence&4095u); }
+ // Hardware test 2026-12-11 (D15): native.cpp calls this every frame before
+ // 0..6 step() calls. Resetting a live fight's presence to the humans-only
+ // mask hid the crew: with the lone human down, fightOver() saw no living
+ // present player, bossFightActive() went false so step() never restored the
+ // crew, arena.step() then marked them disconnected, and progress.observe()
+ // declared Defeat the frame the human went down. A live main-arena fight
+ // keeps the crew in its presence; every other mode sets its own each step.
+ void prepareArenaFrame(const std::array<Input,12>& in,unsigned presence) { if(fortuneBlocking() || world.exploring) return; for(int i=0;i<12;i++) if(in[static_cast<std::size_t>(i)].cancel) arena.cancelActions(i); const bool liveFight=arena.combat && opening.fightReady() && progress.result==RunResult::Active && !tutorial.active && !tutorialBoss.active && !targetChallenge.active; arena.setPresence(liveFight?companions.effectivePresence(presence&4095u):(presence&4095u)); }
  // The specific reason exploration is refused, for the HUD (Pixel feedback:
  // the old generic line never named the actual blocker). Empty when
  // exploration is allowed. The order matches beginExploration's checks.
