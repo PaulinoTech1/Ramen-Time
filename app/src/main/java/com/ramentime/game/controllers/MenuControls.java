@@ -43,6 +43,15 @@ final class MenuControls {
   for(int id:devices) if(id>=0) return false;
   return true;
  }
+ /** A pad taking P1 over must not inherit a held touch INTERACT, but P1's
+  * own controller Confirm is held in the same interacting[0] flag. Clear it
+  * only while touch is the one holding it (touchInteractPointers>0).
+  * Hardware test 2026-12-11: clearing it whenever it was set ran on every
+  * HUD refresh and wiped P1's held Confirm a few times a second, so P1 on a
+  * controller could never finish a 1.5 s revive or cure hold. */
+ static boolean clearTouchInteract(boolean touchMode,int touchInteractPointers) {
+  return !touchMode && touchInteractPointers>0;
+ }
  /** Surface taps act only on a live game surface: never through pause,
   * the map, a video cutscene, or lost focus, where a tap meant to scroll
   * or dismiss would otherwise throw or confirm underneath. */
