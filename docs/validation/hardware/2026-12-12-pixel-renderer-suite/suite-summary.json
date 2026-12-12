@@ -1,0 +1,288 @@
+{
+  "arms": [
+    {
+      "scene": 4,
+      "backend": "gles",
+      "valid_environment": true,
+      "skin_c_before": 28.775108,
+      "spotify_before": "PLAYING",
+      "skin_c_after": 28.81497,
+      "spotify_after": "PLAYING",
+      "present_intervals": 1190,
+      "present_p99_ms": 16.81,
+      "p99_method": "worst 120-frame window",
+      "present_max_ms": 17.253,
+      "over_25_ms": 0,
+      "gpu_ms": 2.704,
+      "gpu_metric": "mean fence busy"
+    },
+    {
+      "scene": 4,
+      "backend": "vk-direct",
+      "valid_environment": true,
+      "skin_c_before": 29.13815,
+      "spotify_before": "PLAYING",
+      "skin_c_after": 29.374872,
+      "spotify_after": "PLAYING",
+      "present_intervals": 1201,
+      "present_p99_ms": 16.741,
+      "p99_method": "pooled",
+      "present_max_ms": 16.853,
+      "over_25_ms": 0,
+      "gpu_ms": 1.58,
+      "gpu_metric": "median Vulkan timestamp",
+      "gpu_samples": 1202,
+      "clocks": {
+        "396000000": 1202
+      },
+      "gpu_396_ms": 1.58,
+      "gpu_396_samples": 1202,
+      "pack_p50_ms": 0.0,
+      "cull_groups": {
+        "0": 1202
+      }
+    },
+    {
+      "scene": 4,
+      "backend": "vk-cull",
+      "valid_environment": true,
+      "skin_c_before": 28.757553,
+      "spotify_before": "PLAYING",
+      "skin_c_after": 28.921204,
+      "spotify_after": "PLAYING",
+      "present_intervals": 1201,
+      "present_p99_ms": 16.763,
+      "p99_method": "pooled",
+      "present_max_ms": 17.213,
+      "over_25_ms": 0,
+      "gpu_ms": 1.788,
+      "gpu_metric": "median Vulkan timestamp",
+      "gpu_samples": 1202,
+      "clocks": {
+        "396000000": 1202
+      },
+      "gpu_396_ms": 1.788,
+      "gpu_396_samples": 1202,
+      "pack_p50_ms": 0.0,
+      "cull_groups": {
+        "6": 1202
+      }
+    },
+    {
+      "scene": 8,
+      "backend": "gles",
+      "valid_environment": true,
+      "skin_c_before": 29.475525,
+      "spotify_before": "PLAYING",
+      "skin_c_after": 29.452126,
+      "spotify_after": "PLAYING",
+      "present_intervals": 1190,
+      "present_p99_ms": 17.013,
+      "p99_method": "worst 120-frame window",
+      "present_max_ms": 17.059,
+      "over_25_ms": 0,
+      "gpu_ms": 3.033,
+      "gpu_metric": "mean fence busy"
+    },
+    {
+      "scene": 8,
+      "backend": "vk-direct",
+      "valid_environment": true,
+      "skin_c_before": 29.425575,
+      "spotify_before": "PLAYING",
+      "skin_c_after": 29.549765,
+      "spotify_after": "PLAYING",
+      "present_intervals": 1200,
+      "present_p99_ms": 16.749,
+      "p99_method": "pooled",
+      "present_max_ms": 16.995,
+      "over_25_ms": 0,
+      "gpu_ms": 1.623,
+      "gpu_metric": "median Vulkan timestamp",
+      "gpu_samples": 1201,
+      "clocks": {
+        "396000000": 1201
+      },
+      "gpu_396_ms": 1.623,
+      "gpu_396_samples": 1201,
+      "pack_p50_ms": 1.813,
+      "cull_groups": {
+        "0": 1201
+      }
+    },
+    {
+      "scene": 8,
+      "backend": "vk-cull",
+      "valid_environment": true,
+      "skin_c_before": 29.602571,
+      "spotify_before": "PLAYING",
+      "skin_c_after": 29.493305,
+      "spotify_after": "PLAYING",
+      "present_intervals": 1200,
+      "present_p99_ms": 16.746,
+      "p99_method": "pooled",
+      "present_max_ms": 16.873,
+      "over_25_ms": 0,
+      "gpu_ms": 1.747,
+      "gpu_metric": "median Vulkan timestamp",
+      "gpu_samples": 1201,
+      "clocks": {
+        "396000000": 1201
+      },
+      "gpu_396_ms": 1.747,
+      "gpu_396_samples": 1201,
+      "pack_p50_ms": 1.729,
+      "cull_groups": {
+        "4": 10,
+        "5": 108,
+        "6": 789,
+        "7": 294
+      }
+    },
+    {
+      "scene": 4,
+      "backend": "vk-direct-repeat",
+      "valid_environment": true,
+      "skin_c_before": 29.67658,
+      "spotify_before": "PLAYING",
+      "skin_c_after": 29.83768,
+      "spotify_after": "PLAYING",
+      "present_intervals": 712,
+      "present_p99_ms": 16.762,
+      "p99_method": "pooled",
+      "present_max_ms": 16.904,
+      "over_25_ms": 0,
+      "gpu_ms": 1.514,
+      "gpu_metric": "median Vulkan timestamp",
+      "gpu_samples": 718,
+      "clocks": {
+        "396000000": 366,
+        "576000000": 352
+      },
+      "gpu_396_ms": 1.619,
+      "gpu_396_samples": 366,
+      "pack_p50_ms": 0.0,
+      "cull_groups": {
+        "0": 718
+      }
+    },
+    {
+      "scene": 4,
+      "backend": "vk-cull-repeat",
+      "valid_environment": true,
+      "skin_c_before": 29.902357,
+      "spotify_before": "PLAYING",
+      "skin_c_after": 29.71065,
+      "spotify_after": "PLAYING",
+      "present_intervals": 1201,
+      "present_p99_ms": 16.755,
+      "p99_method": "pooled",
+      "present_max_ms": 16.842,
+      "over_25_ms": 0,
+      "gpu_ms": 1.697,
+      "gpu_metric": "median Vulkan timestamp",
+      "gpu_samples": 1203,
+      "clocks": {
+        "396000000": 1203
+      },
+      "gpu_396_ms": 1.697,
+      "gpu_396_samples": 1203,
+      "pack_p50_ms": 0.0,
+      "cull_groups": {
+        "6": 1203
+      }
+    },
+    {
+      "scene": 8,
+      "backend": "gles-power",
+      "valid_environment": true,
+      "skin_c_before": 29.978197,
+      "spotify_before": "PAUSED",
+      "skin_c_after": 29.689154,
+      "spotify_after": "PAUSED",
+      "present_intervals": 1785,
+      "present_p99_ms": 16.805,
+      "p99_method": "worst 120-frame window",
+      "present_max_ms": 16.941,
+      "over_25_ms": 0,
+      "gpu_ms": 3.067,
+      "gpu_metric": "mean fence busy"
+    },
+    {
+      "scene": 8,
+      "backend": "vk-direct-power",
+      "valid_environment": true,
+      "skin_c_before": 29.840717,
+      "spotify_before": "PAUSED",
+      "skin_c_after": 30.025505,
+      "spotify_after": "PAUSED",
+      "present_intervals": 1816,
+      "present_p99_ms": 16.73,
+      "p99_method": "pooled",
+      "present_max_ms": 16.896,
+      "over_25_ms": 0,
+      "gpu_ms": 1.63,
+      "gpu_metric": "median Vulkan timestamp",
+      "gpu_samples": 1818,
+      "clocks": {
+        "396000000": 1818
+      },
+      "gpu_396_ms": 1.63,
+      "gpu_396_samples": 1818,
+      "pack_p50_ms": 1.854,
+      "cull_groups": {
+        "0": 1818
+      }
+    },
+    {
+      "scene": 8,
+      "backend": "vk-cull-power",
+      "valid_environment": true,
+      "skin_c_before": 29.710344,
+      "spotify_before": "PAUSED",
+      "skin_c_after": 29.920294,
+      "spotify_after": "PAUSED",
+      "present_intervals": 1814,
+      "present_p99_ms": 16.738,
+      "p99_method": "pooled",
+      "present_max_ms": 16.92,
+      "over_25_ms": 0,
+      "gpu_ms": 1.762,
+      "gpu_metric": "median Vulkan timestamp",
+      "gpu_samples": 1815,
+      "clocks": {
+        "396000000": 1815
+      },
+      "gpu_396_ms": 1.762,
+      "gpu_396_samples": 1815,
+      "pack_p50_ms": 1.834,
+      "cull_groups": {
+        "3": 1,
+        "4": 10,
+        "5": 108,
+        "6": 970,
+        "7": 726
+      }
+    }
+  ],
+  "scene4_screenshots": {
+    "vk-direct vs vk-cull": {
+      "resolution": [
+        2404,
+        1080
+      ],
+      "pixels_different": 0,
+      "pixels_difference_gt_16": 0,
+      "total_pixels": 2596320
+    },
+    "gles vs vk-cull": {
+      "resolution": [
+        2404,
+        1080
+      ],
+      "pixels_different": 776880,
+      "pixels_difference_gt_16": 68797,
+      "total_pixels": 2596320
+    }
+  }
+}
