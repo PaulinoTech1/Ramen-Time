@@ -29,6 +29,7 @@
 #include "gameplay/transition_residency.h" // fix batch 0606: adjacent-area prefetch decisions
 #include "gameplay/material_kit.h" // transformModel for the early-game wayfinding arrow
 #include "gameplay/save_migration.h"
+#include "gameplay/draw_result.h" // drawModel(expression): no copy of an existing Model
 #include "gameplay/egg_scatter.h"
 #include "gameplay/farewell.h"
 #include "gameplay/mesh.h"
@@ -357,11 +358,12 @@ void drawModel(const ramen::Model& model) {
 template<class Builder> void drawBuilt(Builder make) {
  const bool timed=timingStatsActive();
  const double t=timed?ramen::gfxNow():0.0;
- auto model=make();
+ decltype(auto) model=make(); // a reference for an existing Model, a value for a built one
  if(timed) ramen::glStats.buildMs+=ramen::gfxNow()-t;
  drawModel(model);
 }
-#define drawModel(expression) drawBuilt([&]{ return expression; })
+// An existing Model is drawn in place, not copied (see gameplay/draw_result.h).
+#define drawModel(expression) drawBuilt([&]()->ramen::DrawResult<decltype((expression))>{ return (expression); })
 // NPCs and pedestrians at graphicsMode>=2: the figure's mesh lives in a
 // GPU cache slot (one per npc_mesh_cache entry, uploaded when the
 // entry's sequence changes) and each draw sends only position and bob

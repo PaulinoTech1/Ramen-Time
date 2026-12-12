@@ -101,6 +101,10 @@ void GlUpscaler::present() {
  }
  misses_.frame(result);
  if(bypassed_) return;
+ // Nothing reads the scene depth after this point, and the next frame clears
+ // it, so tell the tile-based GPU not to write it back to memory (the same
+ // discard the D10 path in native.cpp already makes before its blit).
+ const GLenum discardDepth=GL_DEPTH_ATTACHMENT; glInvalidateFramebuffer(GL_FRAMEBUFFER,1,&discardDepth);
  glBindFramebuffer(GL_FRAMEBUFFER,0); glViewport(0,0,surface_.width,surface_.height);
  glDisable(GL_DEPTH_TEST);
  glUseProgram(program_); glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D,colour_);

@@ -32,6 +32,7 @@ void glUseProgram(GLuint);
 void glBindVertexArray(GLuint);
 void glBindTexture(GLenum, GLuint);
 void glBindFramebuffer(GLenum, GLuint);
+void glInvalidateFramebuffer(GLenum, GLsizei, const GLenum *);
 // Phase I extension: declarations for every other entry point the
 // renderer headers reference, so gfx.h host-compiles against the fake
 // headers. Values are arbitrary distinct tags; stubs decide behavior.
