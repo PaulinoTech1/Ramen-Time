@@ -32,6 +32,7 @@
 #include <cstring>
 #include <limits>
 #include <numeric>
+#include <span>
 #include <unordered_map>
 #include <vector>
 
@@ -270,6 +271,29 @@ struct alignas(32) MeshletDesc {
 };
 static_assert(sizeof(MeshletDesc) == 32, "MeshletDesc must be 32 bytes");
 
+inline constexpr uint32_t kMeshletCullGroupSize = 128;
+
+struct MeshletCullGroup {
+  uint32_t firstMeshlet;
+  uint32_t meshletCount;
+  uint32_t firstCommand;
+  uint32_t drawIndex;
+};
+static_assert(sizeof(MeshletCullGroup) == 16);
+
+// A draw's groups share an indirect command slice and one visibility counter.
+// Return zero without writing if the whole draw cannot fit in the dispatch.
+inline uint32_t appendMeshletCullGroups(std::span<MeshletCullGroup> groups, uint32_t firstMeshlet,
+                                        uint32_t count, uint32_t drawIndex) {
+  const uint32_t needed = count / kMeshletCullGroupSize + (count % kMeshletCullGroupSize != 0);
+  if (needed > groups.size()) return 0;
+  for (uint32_t group = 0; group < needed; ++group) {
+    const uint32_t offset = group * kMeshletCullGroupSize;
+    groups[group] = {firstMeshlet + offset, std::min(kMeshletCullGroupSize, count - offset), firstMeshlet, drawIndex};
+  }
+  return needed;
+}
+
 inline bool isMeshletBackfaceCulledOrtho(const MeshletDesc& m, const Vec3& dirToViewerOrSun) {
   if (m.coneCutoff >= 127) return false;
   const Vec3 axis{static_cast<float>(m.coneAxis[0]) / 127.0f,
@@ -341,26 +365,61 @@ inline std::vector<uint16_t> optimizeVertexCacheForsyth(const std::vector<uint16
                                                         int cacheSize = 32) {
   const size_t nTris = indices.size() / 3;
   if (nTris == 0 || vertexCount == 0) return indices;
+  static constexpr int kDefaultCacheSize = 32;
+  // The same cache positions and small triangle counts recur on every draw.
+  // Cache their exact Forsyth terms so the per-vertex loop keeps the same scores.
+  static const auto defaultCacheBonus = [] {
+    std::array<float, kDefaultCacheSize> scores{};
+    for (int i = 0; i < kDefaultCacheSize; ++i) {
+      scores[i] = i < 3 ? 0.75f : std::pow(1.0f - static_cast<float>(i - 3) /
+                                          static_cast<float>(kDefaultCacheSize - 3), 1.5f);
+    }
+    return scores;
+  }();
+  static const auto valenceBonus = [] {
+    std::array<float, 65> scores{};
+    for (size_t i = 1; i < scores.size(); ++i) scores[i] = 2.0f * std::pow(static_cast<float>(i), -0.5f);
+    return scores;
+  }();
   auto calcScore = [&](int cachePos, int activeTris) -> float {
     if (activeTris <= 0) return -1.0f;
     float s = 0.0f;
-    if (cachePos >= 0 && cachePos < 3) s = 0.75f;
+    if (cachePos >= 0 && cacheSize == kDefaultCacheSize) s = defaultCacheBonus[cachePos];
+    else if (cachePos >= 0 && cachePos < 3) s = 0.75f;
     else if (cachePos >= 3) {
       const float sc = 1.0f - static_cast<float>(cachePos - 3) / static_cast<float>(cacheSize - 3);
       s = std::pow(std::max(sc, 0.0f), 1.5f);
     }
-    return s + 2.0f * std::pow(static_cast<float>(activeTris), -0.5f);
+    const auto count = static_cast<size_t>(activeTris);
+    return s + (count < valenceBonus.size() ? valenceBonus[count] : 2.0f * std::pow(static_cast<float>(activeTris), -0.5f));
   };
-  struct VData { int pos{-1}; float score{0.0f}; int active{0}; std::vector<uint32_t> tris; };
+  struct VData {
+    size_t firstTriangle{};
+    size_t endTriangle{};
+    float score{};
+    int active{};
+  };
   std::vector<VData> vd(vertexCount);
   for (uint32_t t = 0; t < nTris; ++t) {
     for (int k = 0; k < 3; ++k) {
-      const uint16_t v = indices[t * 3 + k];
-      vd[v].tris.push_back(t);
-      ++vd[v].active;
+      ++vd[indices[t * 3 + k]].active;
     }
   }
-  for (auto& v : vd) v.score = calcScore(-1, v.active);
+  // Store incident triangles in one allocation, preserving each vertex's
+  // original traversal order (including repeated indices in degenerate faces).
+  size_t triangleRefCount = 0;
+  for (auto& v : vd) {
+    v.firstTriangle = v.endTriangle = triangleRefCount;
+    triangleRefCount += static_cast<size_t>(v.active);
+    v.score = calcScore(-1, v.active);
+  }
+  std::vector<uint32_t> incidentTriangles(triangleRefCount);
+  for (uint32_t t = 0; t < nTris; ++t) {
+    for (int k = 0; k < 3; ++k) {
+      auto& vertex = vd[indices[t * 3 + k]];
+      incidentTriangles[vertex.endTriangle++] = t;
+    }
+  }
   std::vector<bool> emitted(nTris, false);
   std::vector<float> tScore(nTris, 0.0f);
   for (uint32_t t = 0; t < nTris; ++t)
@@ -394,11 +453,11 @@ inline std::vector<uint16_t> optimizeVertexCacheForsyth(const std::vector<uint16
     for (size_t i = 0; i < lru.size(); ++i) {
       const int32_t v = lru[i];
       const int cp = (static_cast<int>(i) < cacheSize) ? static_cast<int>(i) : -1;
-      vd[v].pos = cp;
       const float ns = calcScore(cp, vd[v].active);
       const float d = ns - vd[v].score;
       vd[v].score = ns;
-      for (uint32_t t : vd[v].tris) {
+      for (size_t ref = vd[v].firstTriangle; ref < vd[v].endTriangle; ++ref) {
+        const uint32_t t = incidentTriangles[ref];
         if (!emitted[t]) {
           tScore[t] += d;
           if (tScore[t] > nextScore) { nextScore = tScore[t]; nextBest = static_cast<int32_t>(t); }
@@ -456,13 +515,12 @@ enum class TagSource {
   ResidentBoss = 2,
 };
 
-// Packs ANY live ramen::Model into a welded, Forsyth-optimized, meshletized SplitMesh!
-inline SplitMesh packModelSplitStream(const ramen::Model& model,
-                                      TagSource tagSource = TagSource::StaticWorld,
-                                      bool playerLiving = true,
-                                      bool animeLayout = false,
-                                      int bossPhase = 1,
-                                      uint16_t actorId = 0) {
+// Pack the indexed geometry shared by direct and indirect draws.
+inline SplitMesh packIndexedModelSplitStream(const ramen::Model& model,
+                                             TagSource tagSource = TagSource::StaticWorld,
+                                             bool playerLiving = true,
+                                             bool animeLayout = false,
+                                             int bossPhase = 1) {
   SplitMesh out;
   for (const auto& part : model.parts) {
     for (const auto& v : part.mesh.vertices) out.bounds.expand({v.x, v.y, v.z});
@@ -538,15 +596,22 @@ inline SplitMesh packModelSplitStream(const ramen::Model& model,
     out.indices = optimizeVertexCacheForsyth(out.indices, out.pos.size(), 32);
     optimizeVertexFetch(out.indices, out.pos, out.attr);
   }
+  return out;
+}
 
-  // Build 124-triangle meshlets with orthographic normal cones
-  constexpr size_t kMaxTrisPerMeshlet = 124;
-  const size_t totalTris = out.indices.size() / 3;
-  for (size_t t0 = 0; t0 < totalTris; t0 += kMaxTrisPerMeshlet) {
-    const size_t t1 = std::min(totalTris, t0 + kMaxTrisPerMeshlet);
+inline constexpr std::size_t kMaxTrisPerMeshlet = 124;
+
+inline void buildSplitMeshMeshlets(SplitMesh& out, uint16_t actorId = 0) {
+  const std::size_t totalTris = out.indices.size() / 3;
+  const Vec3 ext = out.bounds.extent();
+  out.meshlets.clear();
+  out.meshlets.reserve(totalTris / kMaxTrisPerMeshlet + (totalTris % kMaxTrisPerMeshlet != 0));
+  std::vector<Vec3> triNorms;
+  triNorms.reserve(std::min(totalTris, kMaxTrisPerMeshlet));
+  for (std::size_t t0 = 0; t0 < totalTris; t0 += kMaxTrisPerMeshlet) {
+    const std::size_t t1 = std::min(totalTris, t0 + kMaxTrisPerMeshlet);
     Aabb3 mBox;
-    std::vector<Vec3> triNorms;
-    triNorms.reserve(t1 - t0);
+    triNorms.clear();
     for (size_t t = t0; t < t1; ++t) {
       auto deq = [&](uint16_t idx) -> Vec3 {
         const auto& q = out.pos[idx];
@@ -573,6 +638,16 @@ inline SplitMesh packModelSplitStream(const ramen::Model& model,
     md.actorId = actorId;
     out.meshlets.push_back(md);
   }
+}
+
+inline SplitMesh packModelSplitStream(const ramen::Model& model,
+                                      TagSource tagSource = TagSource::StaticWorld,
+                                      bool playerLiving = true,
+                                      bool animeLayout = false,
+                                      int bossPhase = 1,
+                                      uint16_t actorId = 0) {
+  SplitMesh out = packIndexedModelSplitStream(model, tagSource, playerLiving, animeLayout, bossPhase);
+  if (!out.indices.empty()) buildSplitMeshMeshlets(out, actorId);
   return out;
 }
 

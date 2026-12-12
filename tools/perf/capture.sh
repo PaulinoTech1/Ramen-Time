@@ -26,8 +26,35 @@ sleep 2
 for try in 1 2 3; do in_game && break; "$ADB" shell input swipe 1200 900 1200 200 300; sleep 1; tap_text "Continue game"; sleep 3; done
 in_game || { echo "could not enter the game"; exit 1; }
 THERMAL_START=$("$ADB" shell dumpsys thermalservice | grep -m1 'Thermal Status' | grep -o '[0-9]*')
-sleep 5; "$ADB" logcat -c; sleep "$SECONDS_TO_RUN"
-{ echo "# label=$LABEL kind=$KIND scene=$SCENE seconds=$SECONDS_TO_RUN thermal_start=$THERMAL_START thermal_end=$("$ADB" shell dumpsys thermalservice | grep -m1 'Thermal Status' | grep -o '[0-9]*') commit=$(cd "$HERE" && git rev-parse --short HEAD)"
-  "$ADB" logcat -d -v brief -s RamenFrame:I RamenPerf:I RamenGfx:I AndroidRuntime:E libc:F; } > "$OUT/$LABEL.log"
+sleep 5
+CAPTURE_SINCE=$("$ADB" shell "date '+%m-%d %H:%M:%S.%3N'" | tr -d '\r')
+[ -n "$CAPTURE_SINCE" ] || { echo 'could not read the device clock'; exit 1; }
+RAW_LOG=$(mktemp "$OUT/.frame-capture.XXXXXX") || exit 1
+# Stream frame records instead of relying on the device's circular log buffer.
+"$ADB" logcat -T "$CAPTURE_SINCE" -v brief -s RamenFrame:I RamenPerf:I RamenGfx:I RamenVkFrame:I AndroidRuntime:E libc:F > "$RAW_LOG" &
+CAPTURE_PID=$!
+cleanup_capture() {
+ if [ -n "$CAPTURE_PID" ]; then
+  kill "$CAPTURE_PID" 2>/dev/null
+  wait "$CAPTURE_PID" 2>/dev/null
+ fi
+ rm -f -- "$RAW_LOG"
+}
+trap cleanup_capture EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+sleep "$SECONDS_TO_RUN"
+CAPTURE_COMPLETE=1
+if ! kill "$CAPTURE_PID" 2>/dev/null; then
+ echo 'logcat exited before the end of the capture' >&2
+ CAPTURE_COMPLETE=0
+fi
+wait "$CAPTURE_PID" 2>/dev/null
+CAPTURE_PID=''
+{ echo "# label=$LABEL kind=$KIND scene=$SCENE seconds=$SECONDS_TO_RUN stream_complete=$CAPTURE_COMPLETE thermal_start=$THERMAL_START thermal_end=$("$ADB" shell dumpsys thermalservice | grep -m1 'Thermal Status' | grep -o '[0-9]*') commit=$(cd "$HERE" && git rev-parse --short HEAD)"
+  cat "$RAW_LOG"; } > "$OUT/$LABEL.log"
 "$ADB" shell input keyevent HOME; "$ADB" shell am force-stop "$P"
 python "$(cygpath -w "$HERE/summarise.py" 2>/dev/null || echo "$HERE/summarise.py")" "$(cygpath -w "$OUT/$LABEL.log" 2>/dev/null || echo "$OUT/$LABEL.log")"
+SUMMARY_STATUS=$?
+[ "$CAPTURE_COMPLETE" -eq 1 ] || exit 1
+exit "$SUMMARY_STATUS"

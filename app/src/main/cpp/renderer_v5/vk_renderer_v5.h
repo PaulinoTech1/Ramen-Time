@@ -53,7 +53,7 @@ class VkRendererV5 {
   VkRendererV5& operator=(const VkRendererV5&) = delete;
 
   void initialize(ANativeWindow* window);
-  void begin(int width, int height);
+  void begin(int width, int height, bool profileFrame);
   void camera(const ramen::CameraFrame& camera, float aspect, float halfHeight, bool indoor);
   void setShadow(const ramen::ShadowMatrix& matrix, bool enabled);
   void setActorPose(float x, float z, float bob, float breath, float fx, float fz,
@@ -72,7 +72,7 @@ class VkRendererV5 {
                      bool playerLiving = true,
                      bool animeLayout = false,
                      int bossPhase = 1);
-  void drawResident(uint32_t slot);
+  void drawResident(uint32_t slot, bool allowMeshletCull = true);
   // Batch C: true when the slot already holds this revision (no upload
   // needed); lets callers mirror the GLES cacheCurrent interim draws.
   bool residentCurrent(uint32_t slot, uint64_t revision) const;
