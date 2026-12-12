@@ -197,6 +197,7 @@ struct MissRamenInterior {
   const char* june=complete?"Sit down. The city is settled and the car still serves. Three bowls."
    :raining?"Sit down, shake off the rain. The board is the menu. Three bowls."
    :(hour>=22||hour<6)?"Sit down. Late as it is, the board is the menu. Three bowls."
+   :seals>=14?"Sit down. All fourteen seals, and the whole city knows it. The board is the menu. Three bowls."
    :seals>=7?"Sit down. Seven seals, halfway there. The board is the menu. Three bowls."
    :"Sit down. The board is the menu. Three bowls.";
   std::string text="MISS RAMEN - 302 Southbridge Street, diner #812 | prices in noodle tickets\nJUNE (the cook): \""+std::string(june)+"\"\nMENU:";

@@ -6771,7 +6771,7 @@ struct Session {
   if(tutorialOfferDue() && tutorial.offerStep(in,offerHumanMask)) {
    if(completeGameMode) {
     // Phase 1.2: Snappy 60-second playable warm-up (Moving Target + Practice Rooster);
-    // full 20-lesson Field Manual remains available anytime from Pause -> Settings.
+    // full 21-lesson Field Manual remains available anytime from Pause -> Settings.
     tutorial.decided=true;
     arena=Arena(false);
     arena.targetMoves=true;
@@ -6840,7 +6840,22 @@ struct Session {
    // sync line above. Outside the Market a pending branch must not
    // consume the frame; the display surfaces it awaited have landed
    // (R2/R4 journal and map, F1 modal).
-   if(world.area==AreaId::Market && storyPendingQuest(quests,world.visits[0],StoryTrigger::Market)!=-1 && storyStep(storyQuests,in,presence,quests,progress,world.visits[0],StoryTrigger::Market,progress.openingVictory,clock.minuteOfDay,storyHostSlot())) { storyChoiceFight(presence); world.requireRelease(); return; }
+   // D20: clear the Collect release guard on the first tick no Collect
+   // is held, before anything can consume the frame. The clear used to
+   // sit in the Collect routing below, which a Market story branch
+   // skipped, so after a retreat into the Market the next Collect was
+   // swallowed as the retreat's own press. Same rule, earlier.
+   { bool held=false; for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0 && in[i].connected && !in[i].cancel && in[i].collect) held=true; if(!held) retreatNeedsCollectRelease=false; }
+   // A Collect press that the routing below would not honour (the
+   // retreat's own held press, a joiner's carried-over press) must not
+   // defer the branch either, so the story sees only live presses.
+   std::array<Input,12> storyIn=in;
+   for(unsigned i=0;i<12;i++) if(retreatNeedsCollectRelease || collectJoinHeld[i]) storyIn[i].collect=false;
+   if(world.area==AreaId::Market && storyPendingQuest(quests,world.visits[0],StoryTrigger::Market)!=-1 && storyStep(storyQuests,storyIn,presence,quests,progress,world.visits[0],StoryTrigger::Market,progress.openingVictory,clock.minuteOfDay,storyHostSlot())) { storyChoiceFight(presence); world.requireRelease(); return; }
+   // D13: a branch the player walked away from says where it went, so
+   // the story never vanishes without a word. The player keeps walking
+   // this same tick.
+   if(storyQuests.marketWalkedAway) { storyQuests.marketWalkedAway=false; ambientText="The story can wait. It will be here on your next Market visit."; ambientTextTicks=180; }
    // Phase 9: the shop at 2:13 AM asked for a bowl for the chef. Open
    // the cooking modal flagged as the late-night entry (never a Mabel
    // serve); the bowl is recorded as cooked on completion. The Market is

@@ -402,6 +402,13 @@ struct StoryQuestRuntime {
  // never reset by nav/selection/stage changes; past
  // kMarketStoryOpenLimit it defers regardless of input activity.
  int marketIdleTicks{}; int marketDeferredQuest{-1}; int marketDeferredAt{-1}; int marketOpenTicks{};
+ // D13 (hardware 2026-12-11): ticks a present player has held the
+ // stick off-centre while a Market branch is open. Holding the stick
+ // is walking, never navigation (nav needs a release between steps),
+ // so past kMarketStoryWalkAwayTicks the branch defers to the next
+ // visit and the player walks on. marketWalkedAway reports that defer
+ // to the Session for one tick. Transient only, never saved.
+ int marketWalkTicks{}; bool marketWalkedAway{};
  Debate debate; // quest 6 (the Great Ramen Debate) runs its own modal; the rest use selection
  RestaurantModal restaurant; // quest 15 (the struggling restaurant) runs its own modal chain
  CompetitionModal competition; // quest 23 (the Last Bowl competition) runs its own modal chain
@@ -419,6 +426,31 @@ inline constexpr int kMarketStoryIdleLimit=1200;
 // forever; this cap fires regardless of input activity. Three times
 // the idle limit, so normal play still defers on the fast path.
 inline constexpr int kMarketStoryOpenLimit=3600;
+// D13 (hardware 2026-12-11): arriving in the Market through a gate
+// opened a pending branch that took the stick, so a player still
+// walking stood frozen for the full 20 s idle limit with nothing on
+// screen saying why. A stick held off-centre for this long (0.75 s at
+// 60 ticks/s) is a player walking away: the branch defers to the next
+// Market visit, exactly like the idle defer. A tap to move the cursor
+// is far shorter, and the quest stays pending; nothing is resolved.
+inline constexpr int kMarketStoryWalkAwayTicks=45;
+inline bool marketLeaveStep(StoryQuestRuntime& runtime,const std::array<Input,12>& in,unsigned presence) {
+ bool holding=false,collect=false;
+ for(unsigned i=0;i<12;i++) {
+  if((presence&(1u<<i))==0 || !in[i].connected) continue;
+  if(std::abs(Arena::safe(in[i].x))>.5f || std::abs(Arena::safe(in[i].z))>.5f) holding=true;
+  if(in[i].collect && !in[i].cancel) collect=true;
+ }
+ // D20: Collect (Square) in the Market opens the counter. The branch
+ // used to swallow it, so the counter only opened once the branch was
+ // gone. A Collect press is the player choosing the counter: the branch
+ // defers for this visit and the Session's Collect routing opens it on
+ // the same tick. Collect is a one-shot in the native frame.
+ if(collect) { runtime.marketWalkTicks=0; return true; }
+ if(!holding) { runtime.marketWalkTicks=0; return false; }
+ if(runtime.marketWalkTicks<100000) ++runtime.marketWalkTicks;
+ return runtime.marketWalkTicks>kMarketStoryWalkAwayTicks;
+}
 // Quest 13's chain is event-gated and clock-gated: the player must be at
 // the Market at 2:13 AM (minuteOfDay 133 to 180) to see the shop. The
 // modal opens at the stage matching the chain step. CookRequested closes
@@ -538,10 +570,24 @@ inline bool debateStep(StoryQuestRuntime& runtime,const std::array<Input,12>& in
 // recorded in runtime.lastChoicePlayer (attribution).
 inline bool storyStep(StoryQuestRuntime& runtime,const std::array<Input,12>& in,unsigned presence,QuestLog& log,CampaignProgress& progress,int clock,StoryTrigger trigger,bool canLiberate,int minuteOfDay=480,int hostSlot=-1) {
  const int quest=storyPendingQuest(log,clock,trigger);
- if(quest<0) { runtime.lastPending=-1; return false; }
+ if(quest<0) { runtime.lastPending=-1; runtime.marketWalkTicks=0; return false; }
  // F1: a Market branch deferred this visit stays deferred until the
  // next visit; the quest stays pending and re-opens then.
  if(trigger==StoryTrigger::Market && quest==runtime.marketDeferredQuest && clock==runtime.marketDeferredAt) return false;
+ // D13: walking away from any Market branch, the modal chains
+ // included, defers it for this visit. The chains close their modal
+ // so the next visit re-opens at the chain step, as their own Not now
+ // does; quest 13 also records its deferredAt, which the world view's
+ // modal-open test reads.
+ if(trigger==StoryTrigger::Market && marketLeaveStep(runtime,in,presence)) {
+  if(quest==13) { runtime.lateNight.close(); runtime.lateNight.deferredAt=clock; }
+  else if(quest==6) runtime.debate.close();
+  else if(quest==15) { runtime.restaurant.close(); runtime.restaurant.deferredAt=clock; }
+  else if(quest==23) { runtime.competition.close(); runtime.competition.deferredAt=clock; }
+  runtime.marketDeferredQuest=quest; runtime.marketDeferredAt=clock; runtime.lastPending=-1;
+  runtime.marketIdleTicks=0; runtime.marketOpenTicks=0; runtime.marketWalkTicks=0; runtime.marketWalkedAway=true;
+  return false;
+ }
  if(quest==6) return debateStep(runtime,in,presence,log,progress,quest,clock,canLiberate,hostSlot);
  if(quest==15) return restaurantStep(runtime,in,presence,log,progress,quest,clock,canLiberate,hostSlot);
  if(quest==23) return competitionStep(runtime,in,presence,log,progress,quest,clock,canLiberate,hostSlot);
