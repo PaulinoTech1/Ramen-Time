@@ -22,6 +22,8 @@ static GLuint boundProgram = 0;
 static GLuint boundVao = 0;
 static GLint viewportX = -1, viewportY = -1, viewportW = -1, viewportH = -1;
 static bool depthEnabled = false;
+static unsigned depthDiscards = 0;
+static GLuint depthDiscardFramebuffer = 0;
 static unsigned drawCalls = 0;
 static GLuint drawTexture = 0, drawProgram = 0, drawVao = 0;
 static bool drawDepthEnabled = true;
@@ -39,7 +41,7 @@ static GLint lastMinFilter = -1, lastMagFilter = -1, lastWrapS = -1, lastWrapT =
 static void resetGl() {
   boundFramebuffer = 0; boundTexture = 0; boundProgram = 0; boundVao = 0;
   viewportX = -1; viewportY = -1; viewportW = -1; viewportH = -1;
-  depthEnabled = false; drawCalls = 0; drawTexture = 0; drawProgram = 0; drawVao = 0;
+  depthEnabled = false; depthDiscards = 0; depthDiscardFramebuffer = 0; drawCalls = 0; drawTexture = 0; drawProgram = 0; drawVao = 0;
   drawDepthEnabled = true; framebufferComplete = true; shaderCompileOk = true;
   programLinkOk = true; errorCall = -1; errorCalls = 0;
   texturesCreated = 0; framebuffersCreated = 0; renderbuffersCreated = 0;
@@ -104,6 +106,10 @@ void glGenFramebuffers(GLsizei n, GLuint *framebuffers) {
 }
 void glDeleteFramebuffers(GLsizei n, const GLuint *) { framebufferDeletes += static_cast<unsigned>(n); }
 void glBindFramebuffer(GLenum, GLuint framebuffer) { boundFramebuffer = framebuffer; }
+void glInvalidateFramebuffer(GLenum, GLsizei n, const GLenum *attachments) {
+  for (GLsizei i = 0; i < n; ++i)
+    if (attachments[i] == GL_DEPTH_ATTACHMENT) { ++depthDiscards; depthDiscardFramebuffer = boundFramebuffer; }
+}
 void glFramebufferTexture2D(GLenum, GLenum, GLenum, GLuint, GLint) {}
 void glFramebufferRenderbuffer(GLenum, GLenum, GLenum, GLuint) {}
 GLenum glCheckFramebufferStatus(GLenum) {
@@ -164,6 +170,7 @@ int main() {
   require(boundFramebuffer == 0u && viewportW == 2243 && viewportH == 1080, "Off beginScene binds the default framebuffer at surface size");
   up.present();
   require(drawCalls == 0u, "Off present draws nothing");
+  require(depthDiscards == 0u, "Off present leaves the window depth alone");
 
   // --- GPU mode: scene target, present pass, exact HUD line ---
   resetGl();
@@ -182,6 +189,7 @@ int main() {
   require(viewportX == 0 && viewportY == 0 && viewportW == 1122 && viewportH == 540, "beginScene sets the viewport to the internal size");
   up.present();
   require(drawCalls == 1u, "present draws exactly one full-screen triangle");
+  require(depthDiscards == 1u && depthDiscardFramebuffer == sceneFbo, "present discards the scene depth while the scene target is still bound");
   require(boundFramebuffer == 0u, "present returns to the default framebuffer");
   require(viewportW == 2243 && viewportH == 1080, "present restores the surface viewport");
   require(drawTexture == sceneTexture, "present samples the scene colour texture");
@@ -197,6 +205,7 @@ int main() {
   up.beginScene();
   up.present();
   require(drawCalls == 1u && texturesCreated == 0u, "a steady frame reallocates nothing");
+  require(depthDiscards == 1u, "every steady frame discards the scene depth once");
   require(boundFramebuffer == 0u, "the second present still ends on the default framebuffer");
 
   // --- GPU+model with the null backend behaves as native resolution ---
@@ -235,6 +244,7 @@ int main() {
   require(boundFramebuffer == 0u, "a failed target draws straight to the surface");
   up.present();
   require(drawCalls == 0u, "a failed target presents nothing");
+  require(depthDiscards == 0u, "a failed target discards nothing");
   framebufferComplete = true;
   up.resize({800, 600});
   require(!up.bypassed() && up.internal() == Size{400, 300}, "the next resize retries the target");
