@@ -291,6 +291,15 @@ inline std::string resultText(const Diner& d) {
   default: return "";
  }
 }
+// Build-up tip (2026-12-12, the user's rule: keep the bosses hard and build
+// the player up instead). Rides the fourteen-seal cook line, which is the
+// counter greeting right before the Golden rematch is ordered and stays up
+// until Susano is beaten. The host audit's Golden rematch and Susano mix
+// fire, electric and scream stuns; the three shop sauces below each cut one
+// of those, and Endurance shortens stuns. Names, effects and prices must
+// match kSoy and the on-screen SOY SAUCES and BOWL BUILDER buttons
+// (soy_rematch_tip_tests pins them).
+inline constexpr const char* kSoyRematchTip = "Before you order: Dark Shoyu cuts fire damage, Tamari cuts electric damage, and White Shoyu shortens the scream stun. All three sell for 5 or 6 tickets in the SOY SAUCES case here. Endurance points in the BOWL BUILDER shorten stuns too.";
 inline std::string cookGreeting(const Restaurant& r,unsigned presence,bool openingVictory=false,int seals=0,bool complete=false) {
  bool starving=false,allFull=true,any=false;
  for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) { any=true; const auto t=tierOf(r.diners[i].fullness); starving=starving||t==HungerTier::Starving; allFull=allFull&&t==HungerTier::Full; }
@@ -302,7 +311,7 @@ inline std::string cookGreeting(const Restaurant& r,unsigned presence,bool openi
  if(any && complete) return allFull?"COUNTER COOK: Nobody's hungry? Good. The city is settled and the counter is quiet. You earned both.":"COUNTER COOK: Back again! The city is settled, the regulars eat in peace, and the 508 special is still on. Sit down.";
  // D21 (hardware test 2026-12-11): a 14/14 save still heard the
  // halfway line. All fourteen seals before Susano get their own line.
- if(any && seals>=14) return "COUNTER COOK: All fourteen seals. The whole city is watching this counter now. Order the Four-Ajitama Bowl when you are ready; the Golden Chicken is waiting.";
+ if(any && seals>=14) return std::string("COUNTER COOK: All fourteen seals. The whole city is watching this counter now. Order the Four-Ajitama Bowl when you are ready; the Golden Chicken is waiting. ")+kSoyRematchTip;
  if(any && seals>=7) return "COUNTER COOK: Seven seals. Halfway there, and the regulars have started keeping count. Eat well; the second half is hungrier. The 508 special is on today.";
  // Feel Alive D3: after the opening victory the cook remembers. The
  // starving branch is unchanged (hunger dominates); the other two
