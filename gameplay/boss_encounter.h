@@ -116,6 +116,20 @@ struct RegionalBossEncounter {
   for(auto& pl:arena.players) clearBossShopSpawn(bossId,pl.x,pl.z,0.32f,arena.playerHalfWidth());
  }
  void applyBuilds(const std::array<BuildModifiers,12>& builds) { arena.build=builds; }
+ // Fight start only: every slot begins at its build's max health. The
+ // constructor seeds 100 before builds exist, so without this Vitality,
+ // the health bowls and the health synergies never raised starting HP in
+ // a regional fight (only Ajitama's pickup heal could reach the cap), and
+ // the HP bar read 100/140 as 71% full on the first frame. Not called on a
+ // mid-fight applyBuilds (a mastery tier-up), so it never heals in a fight.
+ // A default build (maxHealth 100) leaves every fight bit-identical.
+ void startAtBuildHealth() {
+  for(std::size_t p=0;p<12;p++) {
+   const int maxHp=arena.build[p].maxHealth>0?arena.build[p].maxHealth:100;
+   arena.players[p].health=maxHp;
+   arena.players[p].lockPrevHealth=maxHp;
+  }
+ }
  void applySoy(const std::array<Soy,12>& soy) { arena.soy=soy; }
  // Kaedama Heat (NG+): scale the pristine HP pool and boss damage by
  // the tier table. Tier 0 is identity, so first-cycle fights and the

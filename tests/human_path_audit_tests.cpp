@@ -23,6 +23,12 @@
 // boundary along the whole path.
 //
 // Modes: solo with crew (the default), solo without crew, two players.
+// "solo, phone settings" runs with the session switches the phone sets at
+// startup (native.cpp MainActivity.initialize: progression v2 XP, live
+// co-op actions, chicken pressure, combat juice, auto-crossing open
+// streets, complete-game mode), crew off, and spends each unspent
+// attribute point as the HUD asks (Vitality, Strength, Endurance in turn).
+// The other modes run the Session defaults, which earn far less XP.
 // Host-only evidence; a human playtest on the Pixel is still owed (M3).
 #include <array>
 #include <cmath>
@@ -48,6 +54,22 @@ namespace {
 
 bool has(const std::string& s, const char* f) { return s.find(f) != std::string::npos; }
 
+// The switches MainActivity.initialize sets on the phone's Session
+// (app/src/main/cpp/native.cpp). Keep in step with that line.
+void phoneSettings(Session& s) {
+ s.setProgressionV2(true); s.setLiveCoopActions(true); s.setChickenPressure(true);
+ s.arena.combatJuiceEnabled = true; s.autoCrossOpenStreets = true; s.setCompleteGameMode(true);
+}
+// What the HUD's "unspent attribute points" line asks a player to do.
+void spendPoints(Session& s, unsigned humans) {
+ static const Attribute order[] = {Attribute::Vitality, Attribute::Strength, Attribute::Endurance};
+ for (unsigned i = 0; i < 12; ++i) {
+  if ((humans & (1u << i)) == 0) continue;
+  for (int k = 0, n = 0; attributePoints(s.levels[i]) > 0 && n < 3; ++k) n = allocate(s.levels[i], order[k % 3]) ? 0 : n + 1;
+ }
+ s.applyBuilds();
+}
+
 struct Follower {
  std::unique_ptr<Session> s;
  unsigned presence{1u};
@@ -63,6 +85,7 @@ struct Follower {
  std::vector<std::string> difficulty;
  std::vector<std::string> issues;
  std::vector<std::string> notes;
+ bool phone{};
 
  unsigned humans() const {
   const unsigned h = presence & ~s->companions.mask & 4095u;
@@ -313,6 +336,7 @@ struct Follower {
  // playing from the restored game.
  void resumeHere(const std::string& boundary) {
   auto dst = std::make_unique<Session>();
+  if (phone) phoneSettings(*dst);
   std::string detail; int passed = 0, failed = 0;
   const bool records = qaCodecRoundTripSession(*s, *dst, detail, passed, failed);
   dst->applyBuilds();
@@ -519,6 +543,7 @@ bool follow(Follower& f) {
    int& wipes = f.wipes[static_cast<std::size_t>(id)];
    const bool assist = wipes >= 3;
    if (wipes == 3) f.difficulty.push_back(std::string("the bot wiped 3 times on ") + bossShortName(id) + (id == BossId::GoldenChicken && wantDomain ? " (Domain charge)" : "") + " in " + f.mode + "; the next attempt was assisted (bot kept standing)");
+   if (f.phone) spendPoints(*f.s, f.humans());
    const bool won = f.fight(wantDomain, assist);
    if (!won && ++wipes > 3) { f.issue("an assisted fight against " + bossShortName(id) + " was still lost"); return false; }
    if (assist) f.assisted = true;
@@ -536,6 +561,7 @@ bool follow(Follower& f) {
     f.difficulty.push_back(std::string("the bot lost the opening Golden Chicken and 2 rematches in ") + f.mode + "; the third rematch was assisted (bot kept standing)");
     f.assisted = true;
    }
+   if (f.phone) spendPoints(*f.s, f.humans());
    fightArena(f, assist);
    std::cout << "  [" << f.mode << "] Market arena rematch " << (f.s->progress.result == RunResult::Victory ? "WIN" : "LOSS") << " (tick " << f.ticks << ")\n";
    if (f.s->progress.result != RunResult::Victory && ++f.arenaRematches > 2) { f.issue("the assisted rematch was still lost"); return false; }
@@ -588,7 +614,8 @@ bool follow(Follower& f) {
    // A transient banner owns the HUD for a few seconds; wait it out to read the guide.
    for (int t = 0; t < 600 && s.ambientTextTicks > 0 && !f.modalOpen(); ++t) f.idle();
    if (f.modalOpen()) continue;
-   if (!has(f.screen(), "Square / RAMEN COUNTER")) { f.issue("the objective names the ramen counter but no on-screen line says how to open it"); return false; }
+   // Complete-game mode (the phone) says it in the objective line instead of the legend.
+   if (!has(f.screen(), "Square / RAMEN COUNTER") && !has(f.screen(), "Press Square (Collect) to open the ramen counter")) { f.issue("the objective names the ramen counter but no on-screen line says how to open it"); return false; }
    if (!has(goal, "Square")) { f.issue("the counter objective omits the Square control"); return false; }
    f.press(&Input::collect);
    continue;
@@ -687,9 +714,11 @@ bool follow(Follower& f) {
  return false;
 }
 
-bool runMode(const char* mode, unsigned presence, bool crew, const std::filesystem::path& exportDir = {}) {
+bool runMode(const char* mode, unsigned presence, bool crew, const std::filesystem::path& exportDir = {}, bool phone = false) {
  Follower f;
  f.s = std::make_unique<Session>();
+ f.phone = phone;
+ if (phone) phoneSettings(*f.s);
  f.presence = presence;
  f.mode = mode;
  f.exportDir = exportDir;
@@ -734,6 +763,7 @@ int main(int argc, char** argv) {
  std::cout << "=== M2 human-path audit: New Game to THE FIFTH BOWL by the screen alone ===\n";
  bool ok = true;
  ok = runMode("solo + crew", 1u, true, exportDir) && ok;
+ ok = runMode("solo, phone settings", 1u, false, {}, true) && ok;
  ok = runMode("solo, no crew", 1u, false) && ok;
  ok = runMode("two players", 3u, false) && ok;
  ok = runMode("two players + crew", 3u, true) && ok;
