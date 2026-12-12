@@ -158,6 +158,25 @@ public final class MenuControlsChecks {
   if(MenuControls.clearTouchInteract(true,1)) throw new AssertionError("touch mode keeps its own INTERACT"); ++checks;
   if(activity.contains("|| interacting[0])) { touchDirectionMask=0;")) throw new AssertionError("HUD refresh must not key the reset on interacting[0]"); ++checks;
   if(!activity.contains("if(clearInteract) interacting[0]=false;")) throw new AssertionError("interacting[0] cleared only for a touch hold"); ++checks;
+  // D18 (hardware 2026-12-11): the Continue slot dialog ignored gamepad A.
+  {
+   final int A=96,B=97,DEV=7,OTHER=8;
+   MenuControls.DialogPad pad=new MenuControls.DialogPad();
+   if(pad.key(DEV,A,false,0,true,false)!=MenuControls.DialogPad.CONSUME) throw new AssertionError("D18: the release of the press that opened the dialog is consumed"); ++checks;
+   if(pad.key(DEV,A,true,0,true,false)!=MenuControls.DialogPad.CONSUME) throw new AssertionError("D18: a Confirm press is consumed"); ++checks;
+   if(pad.key(DEV,A,true,3,true,false)!=MenuControls.DialogPad.CONSUME) throw new AssertionError("D18: auto-repeat is consumed"); ++checks;
+   if(pad.key(DEV,A,false,0,true,false)!=MenuControls.DialogPad.ACTIVATE) throw new AssertionError("D18: Confirm press then release activates the selected row"); ++checks;
+   if(pad.key(DEV,A,false,0,true,false)!=MenuControls.DialogPad.CONSUME) throw new AssertionError("D18: a second release without a press does nothing"); ++checks;
+   pad.key(OTHER,A,true,0,true,false);
+   if(pad.key(DEV,A,false,0,true,false)!=MenuControls.DialogPad.CONSUME) throw new AssertionError("D18: another pad's press does not arm this pad's release"); ++checks;
+   if(pad.key(OTHER,A,false,0,true,false)!=MenuControls.DialogPad.ACTIVATE) throw new AssertionError("D18: the pad that pressed activates on its release"); ++checks;
+   pad.key(DEV,B,true,0,false,true);
+   if(pad.key(DEV,B,false,0,false,true)!=MenuControls.DialogPad.BACK) throw new AssertionError("D18: Back press then release cancels the dialog"); ++checks;
+   if(pad.key(DEV,99,true,0,false,false)!=MenuControls.DialogPad.NONE || pad.key(DEV,20,false,0,false,false)!=MenuControls.DialogPad.NONE) throw new AssertionError("D18: other keys (D-pad, X) stay with the framework"); ++checks;
+   String lobby=readSource("app/src/main/java/com/ramentime/game/controllers/ControllerActivity.java");
+   if(lobby.split("hatNavigate\\(dialog\\);",-1).length!=2 || lobby.contains("hatNavigate(confirm);")) throw new AssertionError("D18: every lobby dialog goes through padDialog"); ++checks;
+   if(!lobby.contains(".setTitle(newGame?\"New game: choose a save slot\":\"Continue: choose a save slot\")") || !lobby.contains("  dialog.show();\n  padDialog(dialog);\n }\n private void startArena()")) throw new AssertionError("D18: the save-slot dialog takes the pad's Confirm"); ++checks;
+  }
   System.out.println(checks+" menu-control checks passed");
  }
 }

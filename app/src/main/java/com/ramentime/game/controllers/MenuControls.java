@@ -147,6 +147,26 @@ final class MenuControls {
  static boolean pausePressActs(int slotBefore,boolean bindingCapture) {
   return slotBefore>=0 && !bindingCapture;
  }
+ /** D18 (hardware 2026-12-11): a lobby AlertDialog is its own window,
+  * so the activity's Confirm handling never sees its keys, and gamepad
+  * A reached the slot list only through the framework's fallback key,
+  * which the virtual pad did not get. The dialog now handles the pad's
+  * own Confirm and Back keys itself. A press acts on release, and only
+  * when its press also landed in the dialog: the Confirm press that
+  * opened the dialog went to the lobby, and its release must not pick
+  * the first slot. Auto-repeat never acts. */
+ static final class DialogPad {
+  static final int NONE=0,CONSUME=1,ACTIVATE=2,BACK=3;
+  private int downDevice=-1,downKey=-1;
+  int key(int deviceId,int keyCode,boolean down,int repeatCount,boolean confirm,boolean back) {
+   if(!confirm && !back) return NONE;
+   if(down) { if(repeatCount==0) { downDevice=deviceId; downKey=keyCode; } return CONSUME; }
+   boolean paired=downDevice==deviceId && downKey==keyCode;
+   if(paired) { downDevice=-1; downKey=-1; }
+   if(!paired) return CONSUME;
+   return confirm?ACTIVATE:BACK;
+  }
+ }
  static String counterTitle(int panel,boolean paused) {
   return (panel==2?"Market cat":panel==3 || panel==4?"Conversation":"Ramen counter")+(paused?" | PAUSED":"");
  }

@@ -233,7 +233,7 @@ public final class ControllerActivity extends Activity {
        .setMessage("Overwrite "+labels[which]+"? That saved campaign will be erased. This cannot be undone.")
        .setPositiveButton("Overwrite slot",(dd,w)->startArena(true,which))
        .setNegativeButton("Cancel",null).create();
-      confirm.show(); hatNavigate(confirm);
+      confirm.show(); padDialog(confirm);
       Button cancel=confirm.getButton(AlertDialog.BUTTON_NEGATIVE);
       if(cancel!=null) cancel.requestFocus(); // menus depth 4: destructive overwrite holds Cancel focus like delete/release, never the erase choice by default
      } else startArena(true,which);
@@ -242,7 +242,7 @@ public final class ControllerActivity extends Activity {
    })
    .setNegativeButton("Cancel",null).create();
   dialog.show();
-  hatNavigate(dialog);
+  padDialog(dialog);
  }
  private void startArena() { showSlotDialog(!hasSavedCampaign()); }
  private static final int PARTY_PERMISSION_REQUEST=702;
@@ -530,6 +530,35 @@ public final class ControllerActivity extends Activity {
     if(saveRoster()) { loadRoster(); refreshCharacterSelect(); charStatus.setText("Renamed to "+name+". Progression is unchanged."); }
    }).setNegativeButton("Cancel",null).show();
  }
+ // D18 (hardware 2026-12-11): the Continue slot dialog ignored gamepad
+ // A. The dialog window never reaches dispatchKeyEvent above, so lobby
+ // dialogs take the pad's Confirm and Back here (MenuControls.DialogPad
+ // has the press/release rule). Keyboard and touch keep the framework
+ // path: only gamepad events are handled.
+ private void padDialog(AlertDialog dialog) {
+  hatNavigate(dialog);
+  final MenuControls.DialogPad pad=new MenuControls.DialogPad();
+  dialog.setOnKeyListener((d,code,e)->{
+   if(controllers==null || !Controllers.gamepad(InputDevice.getDevice(e.getDeviceId()))) return false;
+   int act=pad.key(e.getDeviceId(),code,e.getAction()==KeyEvent.ACTION_DOWN,e.getRepeatCount(),code==controllers.keyCodeFor(e.getDeviceId(),"Confirm"),controllers.isBackKey(e.getDeviceId(),code));
+   if(act==MenuControls.DialogPad.ACTIVATE) activateFocused(dialog);
+   else if(act==MenuControls.DialogPad.BACK) dialog.cancel();
+   return act!=MenuControls.DialogPad.NONE;
+  });
+ }
+ // A list row acts only when it shows as selected; with no selection the
+ // first press selects row 1, so nothing is picked unseen.
+ private static void activateFocused(AlertDialog dialog) {
+  android.widget.ListView list=dialog.getListView();
+  if(list!=null && list.hasFocus() && list.getCount()>0) {
+   int pos=list.getSelectedItemPosition();
+   if(pos==android.widget.AdapterView.INVALID_POSITION) { list.setSelection(0); return; }
+   list.performItemClick(list.getSelectedView(),pos,list.getItemIdAtPosition(pos));
+   return;
+  }
+  View focus=dialog.getCurrentFocus();
+  if(focus!=null) focus.performClick();
+ }
  // Session 0.1.51 finding 1: an AlertDialog is its own window, so the
  // lobby's hat path (dispatchGenericMotionEvent below) never sees D-pad
  // hat motion while one is up, and the framework did not move focus for
@@ -560,7 +589,7 @@ public final class ControllerActivity extends Activity {
   AlertDialog dialog=new AlertDialog.Builder(this).setMessage("Release P"+(p+1)+"'s reserved player identity? That controller must join again as a new player.")
    .setPositiveButton("Release",(d,w)->{ controllers.feedback.stop(p); controllers.assignments.release(p); controllers.latest[p]="Waiting..."; schedule(); }).setNegativeButton("Cancel",null).create();
   dialog.show();
-  hatNavigate(dialog);
+  padDialog(dialog);
   Button cancel=dialog.getButton(AlertDialog.BUTTON_NEGATIVE);
   if(cancel!=null) cancel.requestFocus();
  }
@@ -574,7 +603,7 @@ public final class ControllerActivity extends Activity {
     if(saveRoster()) { loadRoster(); refreshCharacterSelect(); charStatus.setText("Deleted "+entry.name+"."); }
    }).setNegativeButton("Cancel",null).create();
   dialog.show();
-  hatNavigate(dialog);
+  padDialog(dialog);
   Button cancel=dialog.getButton(AlertDialog.BUTTON_NEGATIVE);
   if(cancel!=null) cancel.requestFocus();
  }
@@ -630,7 +659,7 @@ public final class ControllerActivity extends Activity {
     charStatus.setText(result.message);
     loadRoster(); refreshCharacterSelect();
    }).setNegativeButton("Cancel",null).create();
-  dialog.show(); hatNavigate(dialog);
+  dialog.show(); padDialog(dialog);
   Button cancel=dialog.getButton(AlertDialog.BUTTON_NEGATIVE);
   if(cancel!=null) cancel.requestFocus(); // menus depth 4: migration rewrites saves, so Cancel holds initial focus like the other destructive dialogs
  }
