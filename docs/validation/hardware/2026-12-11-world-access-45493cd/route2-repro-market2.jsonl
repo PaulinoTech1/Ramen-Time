@@ -1,0 +1,3 @@
+{"t": "21:43:28", "from": "Portland", "side": "south", "to": "Southbridge", "model_blocked": false, "result": "crossed", "ok": true, "secs": 3.4, "corrections": 0, "end": {"area": "Southbridge", "x": -1.18, "z": -5.57, "gate": 0}}
+{"t": "21:43:32", "from": "Southbridge", "side": "east", "to": "Lake", "model_blocked": false, "result": "crossed", "ok": true, "secs": 3.2, "corrections": 0, "end": {"area": "Lake", "x": -2.51, "z": -0.27, "gate": 0}}
+{"t": "21:43:35", "from": "Lake", "side": "north", "to": "Market", "model_blocked": false, "result": "crossed", "ok": true, "secs": 2.8, "corrections": 0, "end": {"area": "Market", "x": -0.9, "z": 6.03, "gate": 0}}
