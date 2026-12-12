@@ -94,6 +94,26 @@ public final class HudTextChecks {
   check(HudText.readable("A boss waits just inside. Press Square to return to the Market if you need to leave.").contains("Press Square to return to the Market"),"controller: the retreat keeps Square at default bindings");
   check(HudText.readable("Page 1 of 3 - Press X to continue.").equals("Page 1 of 3 - Press X to continue."),"controller: default bindings are unchanged");
   check(HudText.readable("Press Square to return to the Market",a->a.equals("Retreat")?"Triangle":HudText.defaultLabel(a)).equals("Press Triangle to return to the Market"),"a remapped Collect renames the retreat phrase");
+  // D16 (hardware 2026-12-11, Xbox pad): the retreat line read "Press A
+  // to return to the Market". The Retreat label (X on Xbox) was put in
+  // first and the "Press X to" rule then rewrote it to Confirm's A.
+  // Phrases now become tokens and resolve once at the end.
+  java.util.function.Function<String,String> xbox=a->{ switch(a){ case "Confirm": return "A"; case "Dodge": return "B"; case "Collect": case "Retreat": return "X"; case "Soy sauce": return "Y"; case "Throw": return "RB"; case "Guard": return "LB"; case "Explore": return "LT"; case "Charge": return "RT"; default: return HudText.defaultLabel(a); } };
+  java.util.function.Function<String,String> nintendo=a->{ switch(a){ case "Confirm": return "B"; case "Dodge": return "A"; case "Collect": case "Retreat": return "Y"; case "Soy sauce": return "X"; case "Throw": return "R"; case "Guard": return "L"; case "Explore": return "ZL"; case "Charge": return "ZR"; default: return HudText.defaultLabel(a); } };
+  String retreat="A boss waits just inside. Press Square to return to the Market if you need to leave.";
+  check(HudText.readable(retreat,xbox).contains("Press X to return to the Market"),"D16 Xbox: the retreat names Collect's X, not Confirm's A");
+  check(HudText.readable(retreat,nintendo).contains("Press Y to return to the Market"),"D16 Nintendo: the retreat names Collect's Y");
+  check(HudText.readable("Page 1 of 3 - Press X to continue.",xbox).equals("Page 1 of 3 - Press A to continue."),"Xbox: Press X to continue still names Confirm");
+  check(HudText.readable("Page 1 of 3 - Press X to continue.",nintendo).equals("Page 1 of 3 - Press B to continue."),"Nintendo: Press X to continue names Confirm's B");
+  check(HudText.readable("Cross/R1: decide",xbox).equals("Press A / RB: decide"),"Xbox: Cross/R1 still converts");
+  check(HudText.readable("Confirm (X) to order. Square (Collect) picks up eggs.",xbox).equals("Confirm (A) to order. X (Collect) picks up eggs."),"Xbox: Action (PlayStation label) phrases name the pad's buttons");
+  check(HudText.readable("Guard (L1), Explore/Aim (L2), Dodge (Circle), Throw (R1), Charge (R2), Collect (Square)",nintendo).equals("Guard (L), Explore/Aim (ZL), Dodge (A), Throw (R), Charge (ZR), Collect (Y)"),"Nintendo: every Action (label) phrase converts");
+  check(HudText.readable("Confirm (X) to order. Square (Collect) picks up eggs.").equals("Confirm (X) to order. Square (Collect) picks up eggs."),"Sony: Action (label) phrases are unchanged");
+  check(HudText.readable("Press {Collect} then {Confirm}",a->a.equals("Collect")?"{Confirm}":HudText.defaultLabel(a)).equals("Press {Confirm} then X"),"a resolved label is not resolved again");
+  check(HudText.readable("A {Nonsense} token and a { brace").equals("A {Nonsense} token and a { brace"),"unknown tokens and stray braces pass through");
+  check(HudText.readable("Press Square (Collect) to return to the Market.",touch).equals("Press Return to Market to return to the Market."),"touch: the (Collect) retreat line names the Return to Market button");
+  check(HudText.readable("Press Square (Collect) to return to the Market.",xbox).equals("Press X to return to the Market."),"Xbox: the (Collect) retreat line names X");
+  check(HudText.readable("hold Guard (L1) + Confirm",touch).equals("hold Guard + Confirm"),"touch: a label that repeats its action collapses");
   // Text depth 2: a long head line is body text, not a title; the
   // title keeps only its short label and nothing is truncated.
   String longHead="Next: Return to the Worcester Public Market, step inside the Kuru Kuru Ramen Counter, and order again.\nWALKING | Portland Street";

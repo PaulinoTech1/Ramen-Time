@@ -23,6 +23,9 @@
 // boundary along the whole path.
 //
 // Modes: solo with crew (the default), solo without crew, two players.
+// "Continue at every boundary" resumes the way the app's Continue does:
+// the party is placed at the furthest valid ramen-shop checkpoint, so each
+// boundary proves a player who quits there can still reach the ending.
 // "solo, phone settings" runs with the session switches the phone sets at
 // startup (native.cpp MainActivity.initialize: progression v2 XP, live
 // co-op actions, chicken pressure, combat juice, auto-crossing open
@@ -86,6 +89,13 @@ struct Follower {
  std::vector<std::string> issues;
  std::vector<std::string> notes;
  bool phone{};
+ // "Continue at every boundary": resume the way the app's Continue does
+ // (GameActivity restore block: the world record, then
+ // applyCheckpointPlacement, then clearActiveQuest), so the party lands at
+ // the furthest valid ramen-shop checkpoint instead of where it stood.
+ bool continueAtBoundary{};
+ int continues{};
+ int continuesMoved{}; // Continues that put the party in another area than it stood in
 
  unsigned humans() const {
   const unsigned h = presence & ~s->companions.mask & 4095u;
@@ -343,6 +353,13 @@ struct Follower {
   const bool world = dst->restoreWorldState(saveWorld(s->world));
   const bool boss = dst->restoreBossProgress(saveBossProgress(s->bossProgress));
   dst->setSoloOptions(s->companions.crewEnabled, s->companions.secondWindEnabled);
+  const bool placed = continueAtBoundary && s->world.exploring && !s->regional.has_value();
+  if (placed) {
+   dst->applyCheckpointPlacement(presence);
+   dst->clearActiveQuest();
+   ++continues;
+   if (dst->world.area != s->world.area) ++continuesMoved;
+  }
   if (!records) {
    // The app writes the campaign record only when a campaign id exists
    // (Session::saveCampaignText returns empty for id 0, so no record is
@@ -363,11 +380,15 @@ struct Follower {
    if (!failedRecords.empty()) issue("resume at " + boundary + ": records failed to round-trip: " + failedRecords);
   }
   if (!world || !boss) issue("resume at " + boundary + ": the world or boss record was refused on restore");
-  if (s->explorationGoal() != dst->explorationGoal())
+  if (placed) {
+   // Continue moves the party, so the objective LINE may name another
+   // route; the objective itself must survive.
+   if (dst->explorationGoal().empty()) issue("Continue at " + boundary + ": empty objective line after checkpoint placement");
+  } else if (s->explorationGoal() != dst->explorationGoal())
    issue("resume at " + boundary + ": the objective changed across save/load: \"" + dst->explorationGoal() + "\"");
   if (s->objectiveState().phase != dst->objectiveState().phase || s->objectiveState().area != dst->objectiveState().area)
-   issue("resume at " + boundary + ": the objective phase or area changed across save/load");
-  if (replayStateHash(*s) != replayStateHash(*dst)) notes.push_back("resume at " + boundary + ": state hash differs after restore (transient state)");
+   issue(std::string(placed ? "Continue" : "resume") + " at " + boundary + ": the objective phase or area changed across save/load");
+  if (!placed && replayStateHash(*s) != replayStateHash(*dst)) notes.push_back("resume at " + boundary + ": state hash differs after restore (transient state)");
   s = std::move(dst);
   ++resumes;
   idle(2);
@@ -523,6 +544,7 @@ bool follow(Follower& f) {
  auto lastKey = key();
  AreaId lastArea = f.s->world.area;
  bool resumedMidDistrict = false;
+ bool continuedThisObjective = false;
  int lastConvergence = f.s->convergence.stepsDone;
  for (int iter = 0; iter < 6000; ++iter) {
   Session& s = *f.s;
@@ -582,10 +604,21 @@ bool follow(Follower& f) {
   if (k != lastKey) {
    const auto o = s.objectiveState();
    f.resumeHere("phase " + std::to_string(static_cast<int>(o.phase)) + " seals " + std::to_string(sealCount(s.bossProgress)));
-   lastKey = k; sinceProgress = 0; hopsThisObjective = 0;
+   lastKey = k; sinceProgress = 0; hopsThisObjective = 0; continuedThisObjective = false;
    continue;
   }
-  if (s.world.area != lastArea) { lastArea = s.world.area; sinceProgress = 0; if (++hopsThisObjective > 12) { f.issue("more than 12 gate crossings toward one objective"); return false; } }
+  if (s.world.area != lastArea) {
+   lastArea = s.world.area; sinceProgress = 0;
+   if (++hopsThisObjective > 12) { f.issue("more than 12 gate crossings toward one objective"); return false; }
+   // Continue mode: also quit on the way, once per objective, right after
+   // the first gate crossing, so Continue is proven from mid-route too.
+   if (f.continueAtBoundary && !continuedThisObjective && !f.modalOpen()) {
+    continuedThisObjective = true;
+    f.resumeHere("first crossing into " + areaShortName(s.world.area));
+    lastArea = f.s->world.area;
+    continue;
+   }
+  }
   if (s.convergence.stepsDone != lastConvergence) { lastConvergence = s.convergence.stepsDone; sinceProgress = 0; }
   if (++sinceProgress > 12) { f.issue("following the guidance made no progress for 12 decisions"); return false; }
 
@@ -714,8 +747,9 @@ bool follow(Follower& f) {
  return false;
 }
 
-bool runMode(const char* mode, unsigned presence, bool crew, const std::filesystem::path& exportDir = {}, bool phone = false) {
+bool runMode(const char* mode, unsigned presence, bool crew, const std::filesystem::path& exportDir = {}, bool phone = false, bool continueAtBoundary = false) {
  Follower f;
+ f.continueAtBoundary = continueAtBoundary;
  f.s = std::make_unique<Session>();
  f.phone = phone;
  if (phone) phoneSettings(*f.s);
@@ -731,9 +765,11 @@ bool runMode(const char* mode, unsigned presence, bool crew, const std::filesyst
   for (bool exported : f.exported)
    if (!exported) { f.issue("one or more act checkpoints were missed"); break; }
  const auto& x = *f.s;
+ // A Continue mode whose placement never moved anyone proved nothing.
+ if (f.continueAtBoundary && f.continuesMoved == 0) f.issue("Continue mode never moved the party to a checkpoint");
  const bool fifth = x.bossProgress.susanoDefeated && x.objectiveState().phase == Session::ObjectivePhase::Complete;
  std::cout << "  [" << mode << "] " << (done && fifth ? (f.assisted ? "REACHED THE FIFTH BOWL (combat assistance used)" : "REACHED THE FIFTH BOWL") : "DID NOT FINISH")
-           << ": seals " << sealCount(x.bossProgress) << "/14, " << f.resumes << " save/resume boundaries, "
+           << ": seals " << sealCount(x.bossProgress) << "/14, " << f.resumes << " save/resume boundaries (" << f.continues << " via Continue, " << f.continuesMoved << " moved the party), "
            << std::fixed << std::setprecision(1) << (f.ticks / 3600.0) << " sim-minutes\n";
  std::vector<std::string> seen;
  for (const auto& n : f.notes) {
@@ -767,6 +803,7 @@ int main(int argc, char** argv) {
  ok = runMode("solo, no crew", 1u, false) && ok;
  ok = runMode("two players", 3u, false) && ok;
  ok = runMode("two players + crew", 3u, true) && ok;
+ ok = runMode("solo, phone settings, Continue at every boundary", 1u, false, {}, true, true) && ok;
  std::cout << (ok ? "human_path_audit PASS\n" : "human_path_audit FAIL\n");
  return ok ? 0 : 1;
 }
