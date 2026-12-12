@@ -1770,3 +1770,1171 @@ Pause
 Seals: 14/14.&#10;Explored: 12/12 areas.&#10;Legend: &gt; you are here. (destination) mark. [ACTIVE] pick.&#10;Bosses: (seal) counts to 14; (optional) no seal; (rematch) final.&#10;Schematic: cube you; frame destination; spike challenge; slab beaten; post site.&#10;Owner D-pad left/right: pick visited destination. Owner Map/Dodge: close.&#10;  Elm Park - 1854 Highland Street ponds and red footbridges&#10;    The Blizzard Broody (seal beaten)&#10;    Cross-street: Highland Street to Worcester Common - Burnside Fountain and Turtle Boy.&#10;  Norwich Street - Dead City filming location&#10;    The Lattice Bantam (seal beaten)&#10;    Filming location: Dead City (2024).&#10;    Cross-street: Foster Street to Canal Ramen District - Green / Harding link.&#10;  Worcester Common - Burnside Fountain and Turtle Boy (locked: west gate)&#10;    Glassbeak (seal beaten)&#10;    The Chalk Comb (seal beaten)&#10;    The Bellringer (seal beaten)&#10;    Cross-street: Main Street to Kelley Square - the square, the circle, the negotiations.&#10;    Cross-street: Highland Street to Elm Park - 1854 Highland Street ponds and red footbridges.&#10;› Portland Street - Union Station link, Technocopia&#10;    The Census Hen (seal beaten)&#10;    The Rail Conductor (seal beaten)&#10;    The Lantern Fowl (seal beaten)&#10;    Cross-street: Green Street and Franklin Street to Southbridge Street - Miss Ramen and Hurricane Betty's.&#10;  Worcester Public Ramen Market (destination)&#10;    [place] The Right Ramen: Kuru Kuru counter is where the customer compares portions. Keep coming back and watch the cat find its place.&#10;    [person] The Perfect Pressure: The engineers have modeled the optimal ramen. Taste it and decide what the model is missing.&#10;    [person] The Alleyway Chairman: The cat watches the alley door. Bring patience and see whether you are accepted. A choice is waiting.&#10;    [person] The Restaurant at 2:13 AM: The shop at 2:13 AM may or may not exist. Go at 2:13 AM and see what the street shows.&#10;    [person] The Great Chicken Sit-In: The protesters sit outside the restaurant. Hear the signs, watch the chicken, and decide what happens next.&#10;    Cross-street: Shrewsbury Street to Quinsigamond Lake - the lake shallows, where the broth is tested.&#10;  Canal Ramen District - Green / Harding link (locked: west gate)&#10;    The Kettle Warden (seal beaten)&#10;    Cross-street: Foster Street to Norwich Street - Dead City filming location.&#10;  Kelley Square - the square, the circle, the negotiations (locked: west gate)&#10;    The Archivist Chick (seal beaten)&#10;    Cross-street: Grafton Street to Shrewsbury Street - Restaurant Row, broth bars and red awnings.&#10;    Cross-street: Main Street to Worcester Common - Burnside Fountain and Turtle Boy.&#10;  Southbridge Street - Miss Ramen and Hurricane Betty's&#10;    The Chimney Rooster (seal beaten)&#10;    Cross-street: Green Street and Franklin
 22:01:26 shot 31b-map-after-relaunch.png
 22:01:26 map
+22:21:32 daemon up: external displayId=37 phys=4639601891589404417
+22:21:39 launched com.ramentime.hwtest on display 37
+22:21:42 slept 3
+22:21:43 pads [1]
+22:21:44 press p1 A
+22:21:45 slept 1
+22:21:45 press p1 A
+22:21:47 slept 2
+22:21:47 key KEYCODE_ENTER x1
+22:21:57 slept 10
+22:21:58 press p1 START
+22:21:59 slept 1.2
+22:22:01 Paused
+Resume
+Portland Street - Union Station link, Technocopia&#10;&#10;Next: All fourteen seals are collected. Return to the Worcester Public Market, step inside the Kuru Kuru Ramen Counter, and order The Four-Ajitama Bowl again for the final Golden Chicken rematch. Take the east gate.&#10;Weather: RAIN  ·  Rain eases in about 27 min&#10;&#10;› Resume&#10;  Character&#10;  Bowl Builder&#10;  Quest Journal&#10;  World Map&#10;  Settings&#10;  Controller Options&#10;  Return to Main Menu
+D-pad: choose. Press A to select&#10;B: back&#10;Map button: world map | Dodge in the world: scooter (2x speed)
+22:22:08 dpad p1 D x4
+22:22:08 slept 0.5
+22:22:09 ERROR shot ../../2026-12-11-r2/01-pause-dpad.png: FileNotFoundError(2, 'No such file or directory')
+22:22:27 shot r2/01-pause-dpad.png
+22:22:35 dpad p1 D x1
+22:22:36 press p1 A
+22:22:37 slept 1
+22:22:42 dpad p1 D x12
+22:22:42 slept 0.5
+22:22:43 shot r2/02-settings.png
+22:22:53 press p1 A
+22:22:55 slept 2
+22:22:56 shot r2/03-manual-start.png
+22:22:58 Worcester Public Market
+Pause
+MOVES PRACTICE&#10;Lesson 1 of 21: Walk&#10;You are in the market hall practice space: stalls line the back wall, egg piles sit by the colored pads, and the practice target stands ahead.&#10;Walk with the left stick. (touch: swipe the left side, or use the direction buttons)&#10;Hold LB + LT to skip this lesson&#10;Press A or RB (touch: tap right side): continue  ·  Left stick up/down: choose
+Hide text
+22:23:04 hold p1 L1=1
+22:23:04 hold p1 L2=1
+22:23:06 slept 1.8
+22:23:06 hold p1 L1=0
+22:23:06 hold p1 L2=0
+22:23:07 slept 1.2
+22:23:09 Worcester Public Market
+Pause
+MOVES PRACTICE&#10;June (P1) skipped Lesson 1: Walk.&#10;Lesson 2 of 21: Pick up eggs&#10;You have no eggs yet. Your egg pile is the stack of eggs by your colored pad. Walk back to it and press X to pick some up. In a fight, eggs run out, and the piles refill them. (touch: PICK UP EGGS)&#10;Hold LB + LT to skip this lesson&#10;Press A or RB (touch: tap right side): continue  ·  Left stick up/down: choose
+Hide text
+22:23:09 hold p1 L1=1
+22:23:09 hold p1 L2=1
+22:23:11 slept 1.8
+22:23:11 hold p1 L1=0
+22:23:11 hold p1 L2=0
+22:23:12 slept 1.2
+22:23:15 Worcester Public Market
+Pause
+MOVES PRACTICE&#10;June (P1) skipped Lesson 2: Pick up eggs.&#10;Lesson 3 of 21: Aim&#10;Aim with the right stick. Your facing follows your aim, and eggs fly where you face. The practice target stands ahead of you. (touch: hold Aim and drag in the direction you want to face)&#10;Hold LB + LT to skip this lesson&#10;Press A or RB (touch: tap right side): continue  ·  Left stick up/down: choose
+Hide text
+22:23:15 hold p1 L1=1
+22:23:15 hold p1 L2=1
+22:23:17 slept 1.8
+22:23:17 hold p1 L1=0
+22:23:17 hold p1 L2=0
+22:23:18 slept 1.2
+22:23:21 Worcester Public Market
+Pause
+MOVES PRACTICE&#10;June (P1) skipped Lesson 3: Aim.&#10;Lesson 4 of 21: Lock-on&#10;Press R3 to lock on to the practice target ahead of you; its bar sits above it. Your aim follows it while the lock holds.&#10;A lock lasts about 3 seconds. Taking a hit, dodging, or aiming by hand for a while breaks it, and then you wait about 2 seconds before you can lock on again. Hold L2 to aim by hand without breaking the lock. (touch: tap Lock-on)&#10;Hold LB + LT to skip this lesson&#10;Press A or RB (touch: tap right side): continue  ·  Left stick up/down: choose
+Hide text
+22:23:21 hold p1 L1=1
+22:23:21 hold p1 L2=1
+22:23:22 slept 1.8
+22:23:22 hold p1 L1=0
+22:23:22 hold p1 L2=0
+22:23:24 slept 1.2
+22:23:26 Worcester Public Market
+Pause
+MOVES PRACTICE&#10;June (P1) skipped Lesson 4: Lock-on.&#10;Lesson 5 of 21: Throw&#10;Press RB to throw an egg. Watch it cross the practice space toward where you face. (touch: tap the right side)&#10;Hold LB + LT to skip this lesson&#10;Press A or RB (touch: tap right side): continue  ·  Left stick up/down: choose
+Hide text
+22:23:26 hold p1 L1=1
+22:23:26 hold p1 L2=1
+22:23:28 slept 1.8
+22:23:28 hold p1 L1=0
+22:23:28 hold p1 L2=0
+22:23:29 slept 1.2
+22:23:32 Worcester Public Market
+Pause
+MOVES PRACTICE&#10;June (P1) skipped Lesson 5: Throw.&#10;Lesson 6 of 21: Hit the target&#10;Throw an egg at the practice target ahead of you. The bar above it empties as eggs land. The target resets, so keep throwing until one lands.&#10;Hold LB + LT to skip this lesson&#10;Press A or RB (touch: tap right side): continue  ·  Left stick up/down: choose
+Hide text
+22:23:32 hold p1 L1=1
+22:23:32 hold p1 L2=1
+22:23:34 slept 1.8
+22:23:34 hold p1 L1=0
+22:23:34 hold p1 L2=0
+22:23:35 slept 1.2
+22:23:37 Worcester Public Market
+Pause
+MOVES PRACTICE&#10;June (P1) skipped Lesson 6: Hit the target.&#10;Lesson 7 of 21: Dodge&#10;Press B to dodge. The practice space is open floor, and a dodge carries you a short distance across it and avoids hits. (touch: DODGE / BACK)&#10;Hold LB + LT to skip this lesson&#10;Press A or RB (touch: tap right side): continue  ·  Left stick up/down: choose
+Hide text
+22:23:37 hold p1 L1=1
+22:23:37 hold p1 L2=1
+22:23:39 slept 1.8
+22:23:39 hold p1 L1=0
+22:23:39 hold p1 L2=0
+22:23:40 slept 1.2
+22:23:43 Worcester Public Market
+Pause
+MOVES PRACTICE&#10;June (P1) skipped Lesson 7: Dodge.&#10;Lesson 8 of 21: Charge&#10;Hold RT until the charge is ready, then release to throw a charged egg toward the practice target ahead. A charged egg hits harder. Getting hit or dodging drops the charge: release RT and hold it again to restart. Releasing while guarding means the charge is kept until Guard lifts, then the egg leaves on its own. (touch: hold Charge, then release it to throw)&#10;Hold LB + LT to skip this lesson&#10;Press A or RB (touch: tap right side): continue  ·  Left stick up/down: choose
+Hide text
+22:23:43 hold p1 L1=1
+22:23:43 hold p1 L2=1
+22:23:45 slept 1.8
+22:23:45 hold p1 L1=0
+22:23:45 hold p1 L2=0
+22:23:46 slept 1.2
+22:23:48 Worcester Public Market
+Pause
+MOVES PRACTICE&#10;June (P1) skipped Lesson 8: Charge.&#10;Lesson 9 of 21: Charge together&#10;Alone, a charged egg hits for its own damage. With partners, charge together for more: stand touching, start charging within half a second of the first charger, and stand still while you charge. Up to three can stack, and each stacked egg hits 1.5 times as hard. Moving or dodging breaks the stack, but being shoved does not.&#10;(This one is words only: a stack needs a real fight and a second charger, and neither is in this practice space. Press A to continue.)&#10;Press A or RB (touch: tap right side): continue  ·  Left stick up/down: choose
+Hide text
+22:23:48 hold p1 L1=1
+22:23:48 hold p1 L2=1
+22:23:50 slept 1.8
+22:23:50 hold p1 L1=0
+22:23:50 hold p1 L2=0
+22:23:51 slept 1.2
+22:23:54 Worcester Public Market
+Pause
+MOVES PRACTICE&#10;Lesson 9 of 21: Charge together&#10;Alone, a charged egg hits for its own damage. With partners, charge together for more: stand touching, start charging within half a second of the first charger, and stand still while you charge. Up to three can stack, and each stacked egg hits 1.5 times as hard. Moving or dodging breaks the stack, but being shoved does not.&#10;(This one is words only: a stack needs a real fight and a second charger, and neither is in this practice space. Press A to continue.)&#10;Press A or RB (touch: tap right side): continue  ·  Left stick up/down: choose
+Hide text
+22:23:54 hold p1 L1=1
+22:23:54 hold p1 L2=1
+22:23:55 slept 1.8
+22:23:55 hold p1 L1=0
+22:23:55 hold p1 L2=0
+22:23:57 slept 1.2
+22:23:59 Worcester Public Market
+Pause
+MOVES PRACTICE&#10;Lesson 9 of 21: Charge together&#10;Alone, a charged egg hits for its own damage. With partners, charge together for more: stand touching, start charging within half a second of the first charger, and stand still while you charge. Up to three can stack, and each stacked egg hits 1.5 times as hard. Moving or dodging breaks the stack, but being shoved does not.&#10;(This one is words only: a stack needs a real fight and a second charger, and neither is in this practice space. Press A to continue.)&#10;Press A or RB (touch: tap right side): continue  ·  Left stick up/down: choose
+Hide text
+22:24:07 Worcester Public Market
+Pause
+MOVES PRACTICE&#10;Lesson 9 of 21: Charge together&#10;Alone, a charged egg hits for its own damage. With partners, charge together for more: stand touching, start charging within half a second of the first charger, and stand still while you charge. Up to three can stack, and each stacked egg hits 1.5 times as hard. Moving or dodging breaks the stack, but being shoved does not.&#10;(This one is words only: a stack needs a real fight and a second charger, and neither is in this practice space. Press A to continue.)&#10;Press A or RB (touch: tap right side): continue  ·  Left stick up/down: choose
+Hide text
+22:24:08 shot r2/04-charge-together.png
+22:24:14 press p1 A
+22:24:15 slept 1.2
+22:24:18 Worcester Public Market
+Pause
+MOVES PRACTICE&#10;June (P1) completed Lesson 9: Charge stacking!&#10;Lesson 10 of 21: Guard&#10;Hold LB to brace. Guarding halves boss damage and blocks thrown eggs. Nothing in this practice space hits you; the target ahead does not attack. (touch: hold Guard)&#10;Hold LB + LT to skip this lesson&#10;Press A or RB (touch: tap right side): continue  ·  Left stick up/down: choose
+Hide text
+22:24:18 hold p1 L1=1
+22:24:18 hold p1 L2=1
+22:24:20 slept 1.8
+22:24:20 hold p1 L1=0
+22:24:20 hold p1 L2=0
+22:24:21 slept 1.2
+22:24:23 Worcester Public Market
+Pause
+MOVES PRACTICE&#10;June (P1) skipped Lesson 10: Guard.&#10;Lesson 11 of 21: Revive&#10;A training partner is down on the floor beside you. Stand next to them, within 1.75 units, and hold A for 1.5 seconds to revive them at 50 health with 1 second of protection. You must stand still; getting hit, dodging, or moving breaks the hold. Poison does not break it: you can revive and cure even while you are poisoned.&#10;While you hold, you and your partner take half damage. With crew companions on, a companion will come and revive you the same way when you go down. (touch: hold INTERACT)&#10;Hold LB + LT to skip this lesson&#10;Press A or RB (touch: tap right side): continue  ·  Left stick up/down: choose
+Hide text
+22:24:26 Worcester Public Market
+Pause
+MOVES PRACTICE&#10;Lesson 11 of 21: Revive&#10;A training partner is down on the floor beside you. Stand next to them, within 1.75 units, and hold A for 1.5 seconds to revive them at 50 health with 1 second of protection. You must stand still; getting hit, dodging, or moving breaks the hold. Poison does not break it: you can revive and cure even while you are poisoned.&#10;While you hold, you and your partner take half damage. With crew companions on, a companion will come and revive you the same way when you go down. (touch: hold INTERACT)&#10;Hold LB + LT to skip this lesson&#10;Press A or RB (touch: tap right side): continue  ·  Left stick up/down: choose
+Hide text
+22:24:27 shot r2/05-revive.png
+22:24:37 hold p1 A=1
+22:24:38 slept 0.8
+22:24:39 shot r2/06a-revive-hold.png
+22:24:41 slept 1.4
+22:24:41 hold p1 A=0
+22:24:42 slept 1
+22:24:43 shot r2/06b-revive-done.png
+22:24:45 Worcester Public Market
+Pause
+MOVES PRACTICE&#10;Lesson 11 of 21: Revive&#10;A training partner is down on the floor beside you. Stand next to them, within 1.75 units, and hold A for 1.5 seconds to revive them at 50 health with 1 second of protection. You must stand still; getting hit, dodging, or moving breaks the hold. Poison does not break it: you can revive and cure even while you are poisoned.&#10;While you hold, you and your partner take half damage. With crew companions on, a companion will come and revive you the same way when you go down. (touch: hold INTERACT)&#10;Hold LB + LT to skip this lesson&#10;Press A or RB (touch: tap right side): continue  ·  Left stick up/down: choose
+Hide text
+22:25:03 hold p1 A=1
+22:25:04 slept 0.5
+22:25:05 shot r2/07a.png
+22:25:05 slept 0.6
+22:25:06 shot r2/07b.png
+22:25:07 slept 0.6
+22:25:08 shot r2/07c.png
+22:25:10 slept 1.8
+22:25:10 hold p1 A=0
+22:25:11 slept 1.0
+22:25:12 shot r2/07d.png
+22:25:14 Worcester Public Market
+Pause
+MOVES PRACTICE&#10;Lesson 11 of 21: Revive&#10;A training partner is down on the floor beside you. Stand next to them, within 1.75 units, and hold A for 1.5 seconds to revive them at 50 health with 1 second of protection. You must stand still; getting hit, dodging, or moving breaks the hold. Poison does not break it: you can revive and cure even while you are poisoned.&#10;While you hold, you and your partner take half damage. With crew companions on, a companion will come and revive you the same way when you go down. (touch: hold INTERACT)&#10;Hold LB + LT to skip this lesson&#10;Press A or RB (touch: tap right side): continue  ·  Left stick up/down: choose
+Hide text
+22:28:58 launched com.ramentime.hwtest on display 37
+22:29:01 slept 3
+22:29:02 press p1 A
+22:29:03 slept 1
+22:29:03 press p1 A
+22:29:05 slept 2
+22:29:05 key KEYCODE_ENTER x1
+22:29:14 slept 9
+22:29:15 press p1 START
+22:29:16 slept 1
+22:29:18 dpad p1 D x5
+22:29:18 press p1 A
+22:29:19 slept 1
+22:29:24 dpad p1 D x12
+22:29:24 press p1 A
+22:29:26 slept 2
+22:29:29 Paused
+Resume
+Portland Street - Union Station link, Technocopia&#10;&#10;Next: All fourteen seals are collected. Return to the Worcester Public Market, step inside the Kuru Kuru Ramen Counter, and order The Four-Ajitama Bowl again for the final Golden Chicken rematch. Take the east gate.&#10;Weather: RAIN  ·  Rain eases in about 28 min&#10;&#10;SETTINGS (D-pad up/down: move  ·  Left/Right or Press A: change  ·  B: back)&#10;   UI Scale: Normal&#10;   Render Quality: Balanced&#10;   Reduced motion: OFF&#10;   Hold to mash (QTE): OFF&#10;   Auto-cross open streets: ON&#10;   High contrast panels: OFF&#10;   Cast Gameplay: System screen mirroring&#10;   Reading voice: ON&#10;   Voice style: Natural 1 (US)&#10;   Character voices: ON&#10;› Passive telemetry: ON&#10;   RAMEN QA LAB: on-demand device checks&#10;   20-Lesson Field Manual: replay full moves guide&#10;   Longer prompts: OFF&#10;   Records frame and thermal summaries on this device only.&#10;   Nothing leaves the device.
+D-pad: choose. Press A to change&#10;B: back
+22:29:35 shot r2/08-state.png
+22:29:37 Paused
+Resume
+Portland Street - Union Station link, Technocopia&#10;&#10;Next: All fourteen seals are collected. Return to the Worcester Public Market, step inside the Kuru Kuru Ramen Counter, and order The Four-Ajitama Bowl again for the final Golden Chicken rematch. Take the east gate.&#10;Weather: RAIN  ·  Rain eases in about 28 min&#10;&#10;SETTINGS (D-pad up/down: move  ·  Left/Right or Press A: change  ·  B: back)&#10;   UI Scale: Normal&#10;   Render Quality: Balanced&#10;   Reduced motion: OFF&#10;   Hold to mash (QTE): OFF&#10;   Auto-cross open streets: ON&#10;   High contrast panels: OFF&#10;   Cast Gameplay: System screen mirroring&#10;   Reading voice: ON&#10;   Voice style: Natural 1 (US)&#10;   Character voices: ON&#10;› Passive telemetry: ON&#10;   RAMEN QA LAB: on-demand device checks&#10;   20-Lesson Field Manual: replay full moves guide&#10;   Longer prompts: OFF&#10;   Records frame and thermal summaries on this device only.&#10;   Nothing leaves the device.
+D-pad: choose. Press A to change&#10;B: back
+22:29:47 press p1 A
+22:29:48 slept 0.8
+22:29:50 Paused
+Resume
+Portland Street - Union Station link, Technocopia&#10;&#10;Next: All fourteen seals are collected. Return to the Worcester Public Market, step inside the Kuru Kuru Ramen Counter, and order The Four-Ajitama Bowl again for the final Golden Chicken rematch. Take the east gate.&#10;Weather: RAIN  ·  Rain eases in about 28 min&#10;&#10;SETTINGS (D-pad up/down: move  ·  Left/Right or Press A: change  ·  B: back)&#10;   UI Scale: Normal&#10;   Render Quality: Balanced&#10;   Reduced motion: OFF&#10;   Hold to mash (QTE): OFF&#10;   Auto-cross open streets: ON&#10;   High contrast panels: OFF&#10;   Cast Gameplay: System screen mirroring&#10;   Reading voice: ON&#10;   Voice style: Natural 1 (US)&#10;   Character voices: ON&#10;› Passive telemetry: OFF&#10;   RAMEN QA LAB: on-demand device checks&#10;   20-Lesson Field Manual: replay full moves guide&#10;   Longer prompts: OFF&#10;   Records frame and thermal summaries on this device only.&#10;   Nothing leaves the device.
+D-pad: choose. Press A to change&#10;B: back
+22:29:51 dpad p1 D x1
+22:29:51 slept 0.4
+22:29:52 dpad p1 D x1
+22:29:52 slept 0.6
+22:29:55 Paused
+Resume
+Portland Street - Union Station link, Technocopia&#10;&#10;Next: All fourteen seals are collected. Return to the Worcester Public Market, step inside the Kuru Kuru Ramen Counter, and order The Four-Ajitama Bowl again for the final Golden Chicken rematch. Take the east gate.&#10;Weather: RAIN  ·  Rain eases in about 28 min&#10;&#10;SETTINGS (D-pad up/down: move  ·  Left/Right or Press A: change  ·  B: back)&#10;   UI Scale: Normal&#10;   Render Quality: Balanced&#10;   Reduced motion: OFF&#10;   Hold to mash (QTE): OFF&#10;   Auto-cross open streets: ON&#10;   High contrast panels: OFF&#10;   Cast Gameplay: System screen mirroring&#10;   Reading voice: ON&#10;   Voice style: Natural 1 (US)&#10;   Character voices: ON&#10;   Passive telemetry: OFF&#10;   RAMEN QA LAB: on-demand device checks&#10;› 20-Lesson Field Manual: replay full moves guide&#10;   Longer prompts: OFF
+D-pad: choose. Press A to change&#10;B: back
+22:30:05 press p1 A
+22:30:07 slept 2
+22:30:09 Worcester Public Market
+Pause
+MOVES PRACTICE&#10;Lesson 1 of 21: Walk&#10;You are in the market hall practice space: stalls line the back wall, egg piles sit by the colored pads, and the practice target stands ahead.&#10;Walk with the left stick. (touch: swipe the left side, or use the direction buttons)&#10;Hold LB + LT to skip this lesson&#10;Press A or RB (touch: tap right side): continue  ·  Left stick up/down: choose
+Hide text
+22:30:09 hold p1 L1=1
+22:30:09 hold p1 L2=1
+22:30:11 slept 1.8
+22:30:11 hold p1 L1=0
+22:30:11 hold p1 L2=0
+22:30:12 slept 1.0
+22:30:15 Worcester Public Market
+Pause
+MOVES PRACTICE&#10;June (P1) skipped Lesson 1: Walk.&#10;Lesson 2 of 21: Pick up eggs&#10;You have no eggs yet. Your egg pile is the stack of eggs by your colored pad. Walk back to it and press X to pick some up. In a fight, eggs run out, and the piles refill them. (touch: PICK UP EGGS)&#10;Hold LB + LT to skip this lesson&#10;Press A or RB (touch: tap right side): continue  ·  Left stick up/down: choose
+Hide text
+22:30:15 hold p1 L1=1
+22:30:15 hold p1 L2=1
+22:30:17 slept 1.8
+22:30:17 hold p1 L1=0
+22:30:17 hold p1 L2=0
+22:30:18 slept 1.0
+22:30:20 Worcester Public Market
+Pause
+MOVES PRACTICE&#10;June (P1) skipped Lesson 2: Pick up eggs.&#10;Lesson 3 of 21: Aim&#10;Aim with the right stick. Your facing follows your aim, and eggs fly where you face. The practice target stands ahead of you. (touch: hold Aim and drag in the direction you want to face)&#10;Hold LB + LT to skip this lesson&#10;Press A or RB (touch: tap right side): continue  ·  Left stick up/down: choose
+Hide text
+22:30:20 hold p1 L1=1
+22:30:20 hold p1 L2=1
+22:30:22 slept 1.8
+22:30:22 hold p1 L1=0
+22:30:22 hold p1 L2=0
+22:30:23 slept 1.0
+22:30:26 Worcester Public Market
+Pause
+MOVES PRACTICE&#10;June (P1) skipped Lesson 3: Aim.&#10;Lesson 4 of 21: Lock-on&#10;Press R3 to lock on to the practice target ahead of you; its bar sits above it. Your aim follows it while the lock holds.&#10;A lock lasts about 3 seconds. Taking a hit, dodging, or aiming by hand for a while breaks it, and then you wait about 2 seconds before you can lock on again. Hold L2 to aim by hand without breaking the lock. (touch: tap Lock-on)&#10;Hold LB + LT to skip this lesson&#10;Press A or RB (touch: tap right side): continue  ·  Left stick up/down: choose
+Hide text
+22:30:26 hold p1 L1=1
+22:30:26 hold p1 L2=1
+22:30:28 slept 1.8
+22:30:28 hold p1 L1=0
+22:30:28 hold p1 L2=0
+22:30:29 slept 1.0
+22:30:31 Worcester Public Market
+Pause
+MOVES PRACTICE&#10;June (P1) skipped Lesson 4: Lock-on.&#10;Lesson 5 of 21: Throw&#10;Press RB to throw an egg. Watch it cross the practice space toward where you face. (touch: tap the right side)&#10;Hold LB + LT to skip this lesson&#10;Press A or RB (touch: tap right side): continue  ·  Left stick up/down: choose
+Hide text
+22:30:31 hold p1 L1=1
+22:30:31 hold p1 L2=1
+22:30:33 slept 1.8
+22:30:33 hold p1 L1=0
+22:30:33 hold p1 L2=0
+22:30:34 slept 1.0
+22:30:37 Worcester Public Market
+Pause
+MOVES PRACTICE&#10;June (P1) skipped Lesson 5: Throw.&#10;Lesson 6 of 21: Hit the target&#10;Throw an egg at the practice target ahead of you. The bar above it empties as eggs land. The target resets, so keep throwing until one lands.&#10;Hold LB + LT to skip this lesson&#10;Press A or RB (touch: tap right side): continue  ·  Left stick up/down: choose
+Hide text
+22:30:37 hold p1 L1=1
+22:30:37 hold p1 L2=1
+22:30:39 slept 1.8
+22:30:39 hold p1 L1=0
+22:30:39 hold p1 L2=0
+22:30:40 slept 1.0
+22:30:42 Worcester Public Market
+Pause
+MOVES PRACTICE&#10;June (P1) skipped Lesson 6: Hit the target.&#10;Lesson 7 of 21: Dodge&#10;Press B to dodge. The practice space is open floor, and a dodge carries you a short distance across it and avoids hits. (touch: DODGE / BACK)&#10;Hold LB + LT to skip this lesson&#10;Press A or RB (touch: tap right side): continue  ·  Left stick up/down: choose
+Hide text
+22:30:42 hold p1 L1=1
+22:30:42 hold p1 L2=1
+22:30:44 slept 1.8
+22:30:44 hold p1 L1=0
+22:30:44 hold p1 L2=0
+22:30:45 slept 1.0
+22:30:48 Worcester Public Market
+Pause
+MOVES PRACTICE&#10;June (P1) skipped Lesson 7: Dodge.&#10;Lesson 8 of 21: Charge&#10;Hold RT until the charge is ready, then release to throw a charged egg toward the practice target ahead. A charged egg hits harder. Getting hit or dodging drops the charge: release RT and hold it again to restart. Releasing while guarding means the charge is kept until Guard lifts, then the egg leaves on its own. (touch: hold Charge, then release it to throw)&#10;Hold LB + LT to skip this lesson&#10;Press A or RB (touch: tap right side): continue  ·  Left stick up/down: choose
+Hide text
+22:30:48 hold p1 L1=1
+22:30:48 hold p1 L2=1
+22:30:50 slept 1.8
+22:30:50 hold p1 L1=0
+22:30:50 hold p1 L2=0
+22:30:51 slept 1.0
+22:30:53 Worcester Public Market
+Pause
+MOVES PRACTICE&#10;June (P1) skipped Lesson 8: Charge.&#10;Lesson 9 of 21: Charge together&#10;Alone, a charged egg hits for its own damage. With partners, charge together for more: stand touching, start charging within half a second of the first charger, and stand still while you charge. Up to three can stack, and each stacked egg hits 1.5 times as hard. Moving or dodging breaks the stack, but being shoved does not.&#10;(This one is words only: a stack needs a real fight and a second charger, and neither is in this practice space. Press A to continue.)&#10;Press A or RB (touch: tap right side): continue  ·  Left stick up/down: choose
+Hide text
+22:30:54 press p1 A
+22:30:55 slept 1.2
+22:30:57 Worcester Public Market
+Pause
+MOVES PRACTICE&#10;June (P1) completed Lesson 9: Charge stacking!&#10;Lesson 10 of 21: Guard&#10;Hold LB to brace. Guarding halves boss damage and blocks thrown eggs. Nothing in this practice space hits you; the target ahead does not attack. (touch: hold Guard)&#10;Hold LB + LT to skip this lesson&#10;Press A or RB (touch: tap right side): continue  ·  Left stick up/down: choose
+Hide text
+22:30:57 hold p1 L1=1
+22:30:57 hold p1 L2=1
+22:30:59 slept 1.8
+22:30:59 hold p1 L1=0
+22:30:59 hold p1 L2=0
+22:31:00 slept 1.0
+22:31:03 Worcester Public Market
+Pause
+MOVES PRACTICE&#10;June (P1) skipped Lesson 10: Guard.&#10;Lesson 11 of 21: Revive&#10;A training partner is down on the floor beside you. Stand next to them, within 1.75 units, and hold A for 1.5 seconds to revive them at 50 health with 1 second of protection. You must stand still; getting hit, dodging, or moving breaks the hold. Poison does not break it: you can revive and cure even while you are poisoned.&#10;While you hold, you and your partner take half damage. With crew companions on, a companion will come and revive you the same way when you go down. (touch: hold INTERACT)&#10;Hold LB + LT to skip this lesson&#10;Press A or RB (touch: tap right side): continue  ·  Left stick up/down: choose
+Hide text
+22:31:11 slept 0.5
+22:31:11 hold p1 A=1
+22:31:14 slept 3.0
+22:31:14 hold p1 A=0
+22:31:15 slept 1.0
+22:31:18 Worcester Public Market
+Pause
+MOVES PRACTICE&#10;Lesson 11 of 21: Revive&#10;A training partner is down on the floor beside you. Stand next to them, within 1.75 units, and hold A for 1.5 seconds to revive them at 50 health with 1 second of protection. You must stand still; getting hit, dodging, or moving breaks the hold. Poison does not break it: you can revive and cure even while you are poisoned.&#10;While you hold, you and your partner take half damage. With crew companions on, a companion will come and revive you the same way when you go down. (touch: hold INTERACT)&#10;Hold LB + LT to skip this lesson&#10;Press A or RB (touch: tap right side): continue  ·  Left stick up/down: choose
+Hide text
+22:35:24 launched com.ramentime.hwtest on display 37
+22:35:27 slept 3
+22:35:27 press p1 A
+22:35:28 slept 1
+22:35:29 press p1 A
+22:35:31 slept 2
+22:35:31 key KEYCODE_ENTER x1
+22:35:40 slept 9
+22:35:40 press p1 START
+22:35:41 slept 1
+22:35:42 dpad p1 D x1
+22:35:42 slept 0.35
+22:35:43 dpad p1 D x1
+22:35:43 slept 0.35
+22:35:44 dpad p1 D x1
+22:35:44 slept 0.35
+22:35:44 dpad p1 D x1
+22:35:45 slept 0.35
+22:35:45 dpad p1 D x1
+22:35:46 slept 0.35
+22:35:46 press p1 A
+22:35:47 slept 1
+22:35:47 dpad p1 D x1
+22:35:48 slept 0.35
+22:35:48 dpad p1 D x1
+22:35:49 slept 0.35
+22:35:49 dpad p1 D x1
+22:35:49 slept 0.35
+22:35:50 dpad p1 D x1
+22:35:50 slept 0.35
+22:35:51 dpad p1 D x1
+22:35:51 slept 0.35
+22:35:52 dpad p1 D x1
+22:35:52 slept 0.35
+22:35:52 dpad p1 D x1
+22:35:53 slept 0.35
+22:35:53 dpad p1 D x1
+22:35:54 slept 0.35
+22:35:54 dpad p1 D x1
+22:35:54 slept 0.35
+22:35:55 dpad p1 D x1
+22:35:55 slept 0.35
+22:35:56 dpad p1 D x1
+22:35:56 slept 0.35
+22:35:57 dpad p1 D x1
+22:35:57 slept 0.35
+22:36:00 Paused
+Resume
+Portland Street - Union Station link, Technocopia&#10;&#10;Next: All fourteen seals are collected. Return to the Worcester Public Market, step inside the Kuru Kuru Ramen Counter, and order The Four-Ajitama Bowl again for the final Golden Chicken rematch. Take the east gate.&#10;Weather: RAIN  ·  Rain eases in about 28 min&#10;&#10;SETTINGS (D-pad up/down: move  ·  Left/Right or Press A: change  ·  B: back)&#10;   UI Scale: Normal&#10;   Render Quality: Balanced&#10;   Reduced motion: OFF&#10;   Hold to mash (QTE): OFF&#10;   Auto-cross open streets: ON&#10;   High contrast panels: OFF&#10;   Cast Gameplay: System screen mirroring&#10;   Reading voice: ON&#10;   Voice style: Natural 1 (US)&#10;   Character voices: ON&#10;   Passive telemetry: OFF&#10;› RAMEN QA LAB: on-demand device checks&#10;   20-Lesson Field Manual: replay full moves guide&#10;   Longer prompts: OFF&#10;   One-tap checks that run only when you tap them.&#10;   Nothing runs on its own; your save is never touched.
+D-pad: choose. Press A to change&#10;B: back
+22:36:00 press p1 A
+22:36:02 slept 2
+22:36:05 Paused
+Resume
+Portland Street - Union Station link, Technocopia&#10;&#10;Next: All fourteen seals are collected. Return to the Worcester Public Market, step inside the Kuru Kuru Ramen Counter, and order The Four-Ajitama Bowl again for the final Golden Chicken rematch. Take the east gate.&#10;Weather: RAIN  ·  Rain eases in about 28 min&#10;&#10;RAMEN QA LAB (D-pad: move  ·  Press A: run  ·  B: back)&#10;› Replay determinism: Not run yet&#10;   Save-codec round-trip: Not run yet&#10;   Render probe (scene 1): Not run yet&#10;   Back: return to Settings&#10;   Runs the golden replay twice on scratch state. Pass&#10;   means the two runs agree. The golden comparison is&#10;   recorded, not asserted.
+D-pad: choose. Press A to select&#10;B: back&#10;Map button: world map | Dodge in the world: scooter (2x speed)
+22:36:10 shot r2/10-state.png
+22:36:13 Paused
+Resume
+Portland Street - Union Station link, Technocopia&#10;&#10;Next: All fourteen seals are collected. Return to the Worcester Public Market, step inside the Kuru Kuru Ramen Counter, and order The Four-Ajitama Bowl again for the final Golden Chicken rematch. Take the east gate.&#10;Weather: RAIN  ·  Rain eases in about 28 min&#10;&#10;RAMEN QA LAB (D-pad: move  ·  Press A: run  ·  B: back)&#10;› Replay determinism: Not run yet&#10;   Save-codec round-trip: Not run yet&#10;   Render probe (scene 1): Not run yet&#10;   Back: return to Settings&#10;   Runs the golden replay twice on scratch state. Pass&#10;   means the two runs agree. The golden comparison is&#10;   recorded, not asserted.
+D-pad: choose. Press A to select&#10;B: back&#10;Map button: world map | Dodge in the world: scooter (2x speed)
+22:36:37 press p1 B
+22:36:38 slept 0.8
+22:36:38 press p1 B
+22:36:39 slept 0.8
+22:36:41 Paused
+Resume
+Portland Street - Union Station link, Technocopia&#10;&#10;Next: All fourteen seals are collected. Return to the Worcester Public Market, step inside the Kuru Kuru Ramen Counter, and order The Four-Ajitama Bowl again for the final Golden Chicken rematch. Take the east gate.&#10;Weather: RAIN  ·  Rain eases in about 28 min&#10;&#10;  Resume&#10;  Character&#10;  Bowl Builder&#10;  Quest Journal&#10;  World Map&#10;› Settings&#10;  Controller Options&#10;  Return to Main Menu
+D-pad: choose. Press A to select&#10;B: back&#10;Map button: world map | Dodge in the world: scooter (2x speed)
+22:36:42 press p1 A
+22:36:43 slept 1
+22:36:46 Paused
+Resume
+Portland Street - Union Station link, Technocopia&#10;&#10;Next: All fourteen seals are collected. Return to the Worcester Public Market, step inside the Kuru Kuru Ramen Counter, and order The Four-Ajitama Bowl again for the final Golden Chicken rematch. Take the east gate.&#10;Weather: RAIN  ·  Rain eases in about 28 min&#10;&#10;SETTINGS (D-pad up/down: move  ·  Left/Right or Press A: change  ·  B: back)&#10;› UI Scale: Normal&#10;   Render Quality: Balanced&#10;   Reduced motion: OFF&#10;   Hold to mash (QTE): OFF&#10;   Auto-cross open streets: ON&#10;   High contrast panels: OFF&#10;   Cast Gameplay: System screen mirroring&#10;   Reading voice: ON&#10;   Voice style: Natural 1 (US)&#10;   Character voices: ON&#10;   Passive telemetry: OFF&#10;   RAMEN QA LAB: on-demand device checks&#10;   20-Lesson Field Manual: replay full moves guide&#10;   Longer prompts: OFF
+D-pad: choose. Press A to change&#10;B: back
+22:36:46 dpad p1 D x1
+22:36:46 slept 0.3
+22:36:49 Paused
+Resume
+Portland Street - Union Station link, Technocopia&#10;&#10;Next: All fourteen seals are collected. Return to the Worcester Public Market, step inside the Kuru Kuru Ramen Counter, and order The Four-Ajitama Bowl again for the final Golden Chicken rematch. Take the east gate.&#10;Weather: RAIN  ·  Rain eases in about 28 min&#10;&#10;SETTINGS (D-pad up/down: move  ·  Left/Right or Press A: change  ·  B: back)&#10;   UI Scale: Normal&#10;› Render Quality: Balanced&#10;   Reduced motion: OFF&#10;   Hold to mash (QTE): OFF&#10;   Auto-cross open streets: ON&#10;   High contrast panels: OFF&#10;   Cast Gameplay: System screen mirroring&#10;   Reading voice: ON&#10;   Voice style: Natural 1 (US)&#10;   Character voices: ON&#10;   Passive telemetry: OFF&#10;   RAMEN QA LAB: on-demand device checks&#10;   20-Lesson Field Manual: replay full moves guide&#10;   Longer prompts: OFF&#10;   Automatic currently applies Balanced until device&#10;   measurements drive a dynamic choice.
+D-pad: choose. Press A to change&#10;B: back
+22:36:49 dpad p1 D x1
+22:36:50 slept 0.3
+22:36:52 Paused
+Resume
+Portland Street - Union Station link, Technocopia&#10;&#10;Next: All fourteen seals are collected. Return to the Worcester Public Market, step inside the Kuru Kuru Ramen Counter, and order The Four-Ajitama Bowl again for the final Golden Chicken rematch. Take the east gate.&#10;Weather: RAIN  ·  Rain eases in about 28 min&#10;&#10;SETTINGS (D-pad up/down: move  ·  Left/Right or Press A: change  ·  B: back)&#10;   UI Scale: Normal&#10;   Render Quality: Balanced&#10;› Reduced motion: OFF&#10;   Hold to mash (QTE): OFF&#10;   Auto-cross open streets: ON&#10;   High contrast panels: OFF&#10;   Cast Gameplay: System screen mirroring&#10;   Reading voice: ON&#10;   Voice style: Natural 1 (US)&#10;   Character voices: ON&#10;   Passive telemetry: OFF&#10;   RAMEN QA LAB: on-demand device checks&#10;   20-Lesson Field Manual: replay full moves guide&#10;   Longer prompts: OFF
+D-pad: choose. Press A to change&#10;B: back
+22:36:53 dpad p1 D x1
+22:36:53 slept 0.3
+22:36:56 Paused
+Resume
+Portland Street - Union Station link, Technocopia&#10;&#10;Next: All fourteen seals are collected. Return to the Worcester Public Market, step inside the Kuru Kuru Ramen Counter, and order The Four-Ajitama Bowl again for the final Golden Chicken rematch. Take the east gate.&#10;Weather: RAIN  ·  Rain eases in about 28 min&#10;&#10;SETTINGS (D-pad up/down: move  ·  Left/Right or Press A: change  ·  B: back)&#10;   UI Scale: Normal&#10;   Render Quality: Balanced&#10;   Reduced motion: OFF&#10;› Hold to mash (QTE): OFF&#10;   Auto-cross open streets: ON&#10;   High contrast panels: OFF&#10;   Cast Gameplay: System screen mirroring&#10;   Reading voice: ON&#10;   Voice style: Natural 1 (US)&#10;   Character voices: ON&#10;   Passive telemetry: OFF&#10;   RAMEN QA LAB: on-demand device checks&#10;   20-Lesson Field Manual: replay full moves guide&#10;   Longer prompts: OFF&#10;   Quick-time prompts accept holding the button&#10;   instead of mashing it.
+D-pad: choose. Press A to change&#10;B: back
+22:36:56 dpad p1 D x1
+22:36:56 slept 0.3
+22:36:59 Paused
+Resume
+Portland Street - Union Station link, Technocopia&#10;&#10;Next: All fourteen seals are collected. Return to the Worcester Public Market, step inside the Kuru Kuru Ramen Counter, and order The Four-Ajitama Bowl again for the final Golden Chicken rematch. Take the east gate.&#10;Weather: RAIN  ·  Rain eases in about 28 min&#10;&#10;SETTINGS (D-pad up/down: move  ·  Left/Right or Press A: change  ·  B: back)&#10;   UI Scale: Normal&#10;   Render Quality: Balanced&#10;   Reduced motion: OFF&#10;   Hold to mash (QTE): OFF&#10;› Auto-cross open streets: ON&#10;   High contrast panels: OFF&#10;   Cast Gameplay: System screen mirroring&#10;   Reading voice: ON&#10;   Voice style: Natural 1 (US)&#10;   Character voices: ON&#10;   Passive telemetry: OFF&#10;   RAMEN QA LAB: on-demand device checks&#10;   20-Lesson Field Manual: replay full moves guide&#10;   Longer prompts: OFF&#10;   Walking into an open gate crosses to the next&#10;   district without a Confirm press. Guarded gates&#10;   still stop you.
+D-pad: choose. Press A to change&#10;B: back
+22:37:00 dpad p1 D x1
+22:37:00 slept 0.3
+22:37:02 Paused
+Resume
+Portland Street - Union Station link, Technocopia&#10;&#10;Next: All fourteen seals are collected. Return to the Worcester Public Market, step inside the Kuru Kuru Ramen Counter, and order The Four-Ajitama Bowl again for the final Golden Chicken rematch. Take the east gate.&#10;Weather: RAIN  ·  Rain eases in about 28 min&#10;&#10;SETTINGS (D-pad up/down: move  ·  Left/Right or Press A: change  ·  B: back)&#10;   UI Scale: Normal&#10;   Render Quality: Balanced&#10;   Reduced motion: OFF&#10;   Hold to mash (QTE): OFF&#10;   Auto-cross open streets: ON&#10;› High contrast panels: OFF&#10;   Cast Gameplay: System screen mirroring&#10;   Reading voice: ON&#10;   Voice style: Natural 1 (US)&#10;   Character voices: ON&#10;   Passive telemetry: OFF&#10;   RAMEN QA LAB: on-demand device checks&#10;   20-Lesson Field Manual: replay full moves guide&#10;   Longer prompts: OFF&#10;   Darker, more opaque text panels for legibility.
+D-pad: choose. Press A to change&#10;B: back
+22:37:03 dpad p1 D x1
+22:37:03 slept 0.3
+22:37:06 Paused
+Resume
+Portland Street - Union Station link, Technocopia&#10;&#10;Next: All fourteen seals are collected. Return to the Worcester Public Market, step inside the Kuru Kuru Ramen Counter, and order The Four-Ajitama Bowl again for the final Golden Chicken rematch. Take the east gate.&#10;Weather: RAIN  ·  Rain eases in about 28 min&#10;&#10;SETTINGS (D-pad up/down: move  ·  Left/Right or Press A: change  ·  B: back)&#10;   UI Scale: Normal&#10;   Render Quality: Balanced&#10;   Reduced motion: OFF&#10;   Hold to mash (QTE): OFF&#10;   Auto-cross open streets: ON&#10;   High contrast panels: OFF&#10;› Cast Gameplay: System screen mirroring&#10;   Reading voice: ON&#10;   Voice style: Natural 1 (US)&#10;   Character voices: ON&#10;   Passive telemetry: OFF&#10;   RAMEN QA LAB: on-demand device checks&#10;   20-Lesson Field Manual: replay full moves guide&#10;   Longer prompts: OFF&#10;   Informational only: Confirm changes nothing here.&#10;   Use Android Quick Settings &gt; Screen cast. It mirrors the&#10;   whole screen, not just the game, and shares notifications.&#10;   App-only casting (Ramen Time Cast) is not built yet.
+D-pad: choose. Press A to change&#10;B: back
+22:37:06 dpad p1 D x1
+22:37:06 slept 0.3
+22:37:09 Paused
+Resume
+Portland Street - Union Station link, Technocopia&#10;&#10;Next: All fourteen seals are collected. Return to the Worcester Public Market, step inside the Kuru Kuru Ramen Counter, and order The Four-Ajitama Bowl again for the final Golden Chicken rematch. Take the east gate.&#10;Weather: RAIN  ·  Rain eases in about 28 min&#10;&#10;SETTINGS (D-pad up/down: move  ·  Left/Right or Press A: change  ·  B: back)&#10;   UI Scale: Normal&#10;   Render Quality: Balanced&#10;   Reduced motion: OFF&#10;   Hold to mash (QTE): OFF&#10;   Auto-cross open streets: ON&#10;   High contrast panels: OFF&#10;   Cast Gameplay: System screen mirroring&#10;› Reading voice: ON&#10;   Voice style: Natural 1 (US)&#10;   Character voices: ON&#10;   Passive telemetry: OFF&#10;   RAMEN QA LAB: on-demand device checks&#10;   20-Lesson Field Manual: replay full moves guide&#10;   Longer prompts: OFF
+D-pad: choose. Press A to change&#10;B: back
+22:37:09 dpad p1 D x1
+22:37:10 slept 0.3
+22:37:12 Paused
+Resume
+Portland Street - Union Station link, Technocopia&#10;&#10;Next: All fourteen seals are collected. Return to the Worcester Public Market, step inside the Kuru Kuru Ramen Counter, and order The Four-Ajitama Bowl again for the final Golden Chicken rematch. Take the east gate.&#10;Weather: RAIN  ·  Rain eases in about 28 min&#10;&#10;SETTINGS (D-pad up/down: move  ·  Left/Right or Press A: change  ·  B: back)&#10;   UI Scale: Normal&#10;   Render Quality: Balanced&#10;   Reduced motion: OFF&#10;   Hold to mash (QTE): OFF&#10;   Auto-cross open streets: ON&#10;   High contrast panels: OFF&#10;   Cast Gameplay: System screen mirroring&#10;   Reading voice: ON&#10;› Voice style: Natural 1 (US)&#10;   Character voices: ON&#10;   Passive telemetry: OFF&#10;   RAMEN QA LAB: on-demand device checks&#10;   20-Lesson Field Manual: replay full moves guide&#10;   Longer prompts: OFF&#10;   Picks the highest-quality local neural voice on this device.&#10;   Press A to cycle through installed natural voices.
+D-pad: choose. Press A to change&#10;B: back
+22:37:13 dpad p1 D x1
+22:37:13 slept 0.3
+22:37:15 Paused
+Resume
+Portland Street - Union Station link, Technocopia&#10;&#10;Next: All fourteen seals are collected. Return to the Worcester Public Market, step inside the Kuru Kuru Ramen Counter, and order The Four-Ajitama Bowl again for the final Golden Chicken rematch. Take the east gate.&#10;Weather: RAIN  ·  Rain eases in about 28 min&#10;&#10;SETTINGS (D-pad up/down: move  ·  Left/Right or Press A: change  ·  B: back)&#10;   UI Scale: Normal&#10;   Render Quality: Balanced&#10;   Reduced motion: OFF&#10;   Hold to mash (QTE): OFF&#10;   Auto-cross open streets: ON&#10;   High contrast panels: OFF&#10;   Cast Gameplay: System screen mirroring&#10;   Reading voice: ON&#10;   Voice style: Natural 1 (US)&#10;› Character voices: ON&#10;   Passive telemetry: OFF&#10;   RAMEN QA LAB: on-demand device checks&#10;   20-Lesson Field Manual: replay full moves guide&#10;   Longer prompts: OFF&#10;   Gives NPCs, ramen chefs, and bosses their own distinct voices.
+D-pad: choose. Press A to change&#10;B: back
+22:37:16 dpad p1 D x1
+22:37:16 slept 0.3
+22:37:19 Paused
+Resume
+Portland Street - Union Station link, Technocopia&#10;&#10;Next: All fourteen seals are collected. Return to the Worcester Public Market, step inside the Kuru Kuru Ramen Counter, and order The Four-Ajitama Bowl again for the final Golden Chicken rematch. Take the east gate.&#10;Weather: RAIN  ·  Rain eases in about 28 min&#10;&#10;SETTINGS (D-pad up/down: move  ·  Left/Right or Press A: change  ·  B: back)&#10;   UI Scale: Normal&#10;   Render Quality: Balanced&#10;   Reduced motion: OFF&#10;   Hold to mash (QTE): OFF&#10;   Auto-cross open streets: ON&#10;   High contrast panels: OFF&#10;   Cast Gameplay: System screen mirroring&#10;   Reading voice: ON&#10;   Voice style: Natural 1 (US)&#10;   Character voices: ON&#10;› Passive telemetry: OFF&#10;   RAMEN QA LAB: on-demand device checks&#10;   20-Lesson Field Manual: replay full moves guide&#10;   Longer prompts: OFF&#10;   Records frame and thermal summaries on this device only.&#10;   Nothing leaves the device.
+D-pad: choose. Press A to change&#10;B: back
+22:37:19 dpad p1 D x1
+22:37:19 slept 0.3
+22:37:22 Paused
+Resume
+Portland Street - Union Station link, Technocopia&#10;&#10;Next: All fourteen seals are collected. Return to the Worcester Public Market, step inside the Kuru Kuru Ramen Counter, and order The Four-Ajitama Bowl again for the final Golden Chicken rematch. Take the east gate.&#10;Weather: RAIN  ·  Rain eases in about 28 min&#10;&#10;SETTINGS (D-pad up/down: move  ·  Left/Right or Press A: change  ·  B: back)&#10;   UI Scale: Normal&#10;   Render Quality: Balanced&#10;   Reduced motion: OFF&#10;   Hold to mash (QTE): OFF&#10;   Auto-cross open streets: ON&#10;   High contrast panels: OFF&#10;   Cast Gameplay: System screen mirroring&#10;   Reading voice: ON&#10;   Voice style: Natural 1 (US)&#10;   Character voices: ON&#10;   Passive telemetry: OFF&#10;› RAMEN QA LAB: on-demand device checks&#10;   20-Lesson Field Manual: replay full moves guide&#10;   Longer prompts: OFF&#10;   One-tap checks that run only when you tap them.&#10;   Nothing runs on its own; your save is never touched.
+D-pad: choose. Press A to change&#10;B: back
+22:37:22 dpad p1 D x1
+22:37:23 slept 0.3
+22:37:25 Paused
+Resume
+Portland Street - Union Station link, Technocopia&#10;&#10;Next: All fourteen seals are collected. Return to the Worcester Public Market, step inside the Kuru Kuru Ramen Counter, and order The Four-Ajitama Bowl again for the final Golden Chicken rematch. Take the east gate.&#10;Weather: RAIN  ·  Rain eases in about 28 min&#10;&#10;SETTINGS (D-pad up/down: move  ·  Left/Right or Press A: change  ·  B: back)&#10;   UI Scale: Normal&#10;   Render Quality: Balanced&#10;   Reduced motion: OFF&#10;   Hold to mash (QTE): OFF&#10;   Auto-cross open streets: ON&#10;   High contrast panels: OFF&#10;   Cast Gameplay: System screen mirroring&#10;   Reading voice: ON&#10;   Voice style: Natural 1 (US)&#10;   Character voices: ON&#10;   Passive telemetry: OFF&#10;   RAMEN QA LAB: on-demand device checks&#10;› 20-Lesson Field Manual: replay full moves guide&#10;   Longer prompts: OFF
+D-pad: choose. Press A to change&#10;B: back
+22:37:34 press p1 A
+22:37:36 slept 2
+22:37:38 Worcester Public Market
+Pause
+MOVES PRACTICE&#10;Lesson 1 of 21: Walk&#10;You are in the market hall practice space: stalls line the back wall, egg piles sit by the colored pads, and the practice target stands ahead.&#10;Walk with the left stick. (touch: swipe the left side, or use the direction buttons)&#10;Hold LB + LT to skip this lesson&#10;Press A or RB (touch: tap right side): continue  ·  Left stick up/down: choose
+Hide text
+22:37:38 hold p1 L1=1
+22:37:38 hold p1 L2=1
+22:37:40 slept 1.8
+22:37:40 hold p1 L1=0
+22:37:40 hold p1 L2=0
+22:37:41 slept 1.0
+22:37:44 Worcester Public Market
+Pause
+MOVES PRACTICE&#10;June (P1) skipped Lesson 1: Walk.&#10;Lesson 2 of 21: Pick up eggs&#10;You have no eggs yet. Your egg pile is the stack of eggs by your colored pad. Walk back to it and press X to pick some up. In a fight, eggs run out, and the piles refill them. (touch: PICK UP EGGS)&#10;Hold LB + LT to skip this lesson&#10;Press A or RB (touch: tap right side): continue  ·  Left stick up/down: choose
+Hide text
+22:37:44 hold p1 L1=1
+22:37:44 hold p1 L2=1
+22:37:46 slept 1.8
+22:37:46 hold p1 L1=0
+22:37:46 hold p1 L2=0
+22:37:47 slept 1.0
+22:37:50 Worcester Public Market
+Pause
+MOVES PRACTICE&#10;June (P1) skipped Lesson 2: Pick up eggs.&#10;Lesson 3 of 21: Aim&#10;Aim with the right stick. Your facing follows your aim, and eggs fly where you face. The practice target stands ahead of you. (touch: hold Aim and drag in the direction you want to face)&#10;Hold LB + LT to skip this lesson&#10;Press A or RB (touch: tap right side): continue  ·  Left stick up/down: choose
+Hide text
+22:37:50 hold p1 L1=1
+22:37:50 hold p1 L2=1
+22:37:52 slept 1.8
+22:37:52 hold p1 L1=0
+22:37:52 hold p1 L2=0
+22:37:53 slept 1.0
+22:37:55 Worcester Public Market
+Pause
+MOVES PRACTICE&#10;June (P1) skipped Lesson 3: Aim.&#10;Lesson 4 of 21: Lock-on&#10;Press R3 to lock on to the practice target ahead of you; its bar sits above it. Your aim follows it while the lock holds.&#10;A lock lasts about 3 seconds. Taking a hit, dodging, or aiming by hand for a while breaks it, and then you wait about 2 seconds before you can lock on again. Hold L2 to aim by hand without breaking the lock. (touch: tap Lock-on)&#10;Hold LB + LT to skip this lesson&#10;Press A or RB (touch: tap right side): continue  ·  Left stick up/down: choose
+Hide text
+22:37:55 hold p1 L1=1
+22:37:55 hold p1 L2=1
+22:37:57 slept 1.8
+22:37:57 hold p1 L1=0
+22:37:57 hold p1 L2=0
+22:37:58 slept 1.0
+22:38:01 Worcester Public Market
+Pause
+MOVES PRACTICE&#10;June (P1) skipped Lesson 4: Lock-on.&#10;Lesson 5 of 21: Throw&#10;Press RB to throw an egg. Watch it cross the practice space toward where you face. (touch: tap the right side)&#10;Hold LB + LT to skip this lesson&#10;Press A or RB (touch: tap right side): continue  ·  Left stick up/down: choose
+Hide text
+22:38:01 hold p1 L1=1
+22:38:01 hold p1 L2=1
+22:38:03 slept 1.8
+22:38:03 hold p1 L1=0
+22:38:03 hold p1 L2=0
+22:38:04 slept 1.0
+22:38:06 Worcester Public Market
+Pause
+MOVES PRACTICE&#10;June (P1) skipped Lesson 5: Throw.&#10;Lesson 6 of 21: Hit the target&#10;Throw an egg at the practice target ahead of you. The bar above it empties as eggs land. The target resets, so keep throwing until one lands.&#10;Hold LB + LT to skip this lesson&#10;Press A or RB (touch: tap right side): continue  ·  Left stick up/down: choose
+Hide text
+22:38:07 hold p1 L1=1
+22:38:07 hold p1 L2=1
+22:38:08 slept 1.8
+22:38:08 hold p1 L1=0
+22:38:08 hold p1 L2=0
+22:38:09 slept 1.0
+22:38:12 Worcester Public Market
+Pause
+MOVES PRACTICE&#10;June (P1) skipped Lesson 6: Hit the target.&#10;Lesson 7 of 21: Dodge&#10;Press B to dodge. The practice space is open floor, and a dodge carries you a short distance across it and avoids hits. (touch: DODGE / BACK)&#10;Hold LB + LT to skip this lesson&#10;Press A or RB (touch: tap right side): continue  ·  Left stick up/down: choose
+Hide text
+22:38:12 hold p1 L1=1
+22:38:12 hold p1 L2=1
+22:38:14 slept 1.8
+22:38:14 hold p1 L1=0
+22:38:14 hold p1 L2=0
+22:38:15 slept 1.0
+22:38:18 Worcester Public Market
+Pause
+MOVES PRACTICE&#10;June (P1) skipped Lesson 7: Dodge.&#10;Lesson 8 of 21: Charge&#10;Hold RT until the charge is ready, then release to throw a charged egg toward the practice target ahead. A charged egg hits harder. Getting hit or dodging drops the charge: release RT and hold it again to restart. Releasing while guarding means the charge is kept until Guard lifts, then the egg leaves on its own. (touch: hold Charge, then release it to throw)&#10;Hold LB + LT to skip this lesson&#10;Press A or RB (touch: tap right side): continue  ·  Left stick up/down: choose
+Hide text
+22:38:18 hold p1 L1=1
+22:38:18 hold p1 L2=1
+22:38:20 slept 1.8
+22:38:20 hold p1 L1=0
+22:38:20 hold p1 L2=0
+22:38:21 slept 1.0
+22:38:23 Worcester Public Market
+Pause
+MOVES PRACTICE&#10;June (P1) skipped Lesson 8: Charge.&#10;Lesson 9 of 21: Charge together&#10;Alone, a charged egg hits for its own damage. With partners, charge together for more: stand touching, start charging within half a second of the first charger, and stand still while you charge. Up to three can stack, and each stacked egg hits 1.5 times as hard. Moving or dodging breaks the stack, but being shoved does not.&#10;(This one is words only: a stack needs a real fight and a second charger, and neither is in this practice space. Press A to continue.)&#10;Press A or RB (touch: tap right side): continue  ·  Left stick up/down: choose
+Hide text
+22:38:24 press p1 A
+22:38:25 slept 1.2
+22:38:28 Worcester Public Market
+Pause
+MOVES PRACTICE&#10;June (P1) completed Lesson 9: Charge stacking!&#10;Lesson 10 of 21: Guard&#10;Hold LB to brace. Guarding halves boss damage and blocks thrown eggs. Nothing in this practice space hits you; the target ahead does not attack. (touch: hold Guard)&#10;Hold LB + LT to skip this lesson&#10;Press A or RB (touch: tap right side): continue  ·  Left stick up/down: choose
+Hide text
+22:38:28 hold p1 L1=1
+22:38:28 hold p1 L2=1
+22:38:30 slept 1.8
+22:38:30 hold p1 L1=0
+22:38:30 hold p1 L2=0
+22:38:31 slept 1.0
+22:38:33 Worcester Public Market
+Pause
+MOVES PRACTICE&#10;June (P1) skipped Lesson 10: Guard.&#10;Lesson 11 of 21: Revive&#10;A training partner is down on the floor beside you. Stand next to them, within 1.75 units, and hold A for 1.5 seconds to revive them at 50 health with 1 second of protection. You must stand still; getting hit, dodging, or moving breaks the hold. Poison does not break it: you can revive and cure even while you are poisoned.&#10;While you hold, you and your partner take half damage. With crew companions on, a companion will come and revive you the same way when you go down. (touch: hold INTERACT)&#10;Hold LB + LT to skip this lesson&#10;Press A or RB (touch: tap right side): continue  ·  Left stick up/down: choose
+Hide text
+22:38:41 slept 0.5
+22:38:41 hold p1 A=1
+22:38:44 slept 3.0
+22:38:44 hold p1 A=0
+22:38:45 slept 0.8
+22:40:59 launched com.ramentime.hwtest on display 37
+22:41:02 slept 3
+22:41:03 press p1 A
+22:41:04 slept 1
+22:41:04 press p1 A
+22:41:06 slept 2
+22:41:06 key KEYCODE_ENTER x1
+22:41:15 slept 9
+22:41:16 press p1 START
+22:41:17 slept 1
+22:41:19 Paused
+Resume
+Portland Street - Union Station link, Technocopia&#10;&#10;Next: All fourteen seals are collected. Return to the Worcester Public Market, step inside the Kuru Kuru Ramen Counter, and order The Four-Ajitama Bowl again for the final Golden Chicken rematch. Take the east gate.&#10;Weather: RAIN  ·  Rain eases in about 28 min&#10;&#10;› Resume&#10;  Character&#10;  Bowl Builder&#10;  Quest Journal&#10;  World Map&#10;  Settings&#10;  Controller Options&#10;  Return to Main Menu
+D-pad: choose. Press A to select&#10;B: back&#10;Map button: world map | Dodge in the world: scooter (2x speed)
+22:41:20 dpad p1 D x1
+22:41:20 slept 0.3
+22:41:23 Paused
+Resume
+Portland Street - Union Station link, Technocopia&#10;&#10;Next: All fourteen seals are collected. Return to the Worcester Public Market, step inside the Kuru Kuru Ramen Counter, and order The Four-Ajitama Bowl again for the final Golden Chicken rematch. Take the east gate.&#10;Weather: RAIN  ·  Rain eases in about 28 min&#10;&#10;  Resume&#10;› Character&#10;  Bowl Builder&#10;  Quest Journal&#10;  World Map&#10;  Settings&#10;  Controller Options&#10;  Return to Main Menu
+D-pad: choose. Press A to select&#10;B: back&#10;Map button: world map | Dodge in the world: scooter (2x speed)
+22:41:23 dpad p1 D x1
+22:41:23 slept 0.3
+22:41:26 Paused
+Resume
+Portland Street - Union Station link, Technocopia&#10;&#10;Next: All fourteen seals are collected. Return to the Worcester Public Market, step inside the Kuru Kuru Ramen Counter, and order The Four-Ajitama Bowl again for the final Golden Chicken rematch. Take the east gate.&#10;Weather: RAIN  ·  Rain eases in about 28 min&#10;&#10;  Resume&#10;  Character&#10;› Bowl Builder&#10;  Quest Journal&#10;  World Map&#10;  Settings&#10;  Controller Options&#10;  Return to Main Menu
+D-pad: choose. Press A to select&#10;B: back&#10;Map button: world map | Dodge in the world: scooter (2x speed)
+22:41:26 dpad p1 D x1
+22:41:27 slept 0.3
+22:41:29 Paused
+Resume
+Portland Street - Union Station link, Technocopia&#10;&#10;Next: All fourteen seals are collected. Return to the Worcester Public Market, step inside the Kuru Kuru Ramen Counter, and order The Four-Ajitama Bowl again for the final Golden Chicken rematch. Take the east gate.&#10;Weather: RAIN  ·  Rain eases in about 28 min&#10;&#10;  Resume&#10;  Character&#10;  Bowl Builder&#10;› Quest Journal&#10;  World Map&#10;  Settings&#10;  Controller Options&#10;  Return to Main Menu
+D-pad: choose. Press A to select&#10;B: back&#10;Map button: world map | Dodge in the world: scooter (2x speed)
+22:41:30 dpad p1 D x1
+22:41:30 slept 0.3
+22:41:33 Paused
+Resume
+Portland Street - Union Station link, Technocopia&#10;&#10;Next: All fourteen seals are collected. Return to the Worcester Public Market, step inside the Kuru Kuru Ramen Counter, and order The Four-Ajitama Bowl again for the final Golden Chicken rematch. Take the east gate.&#10;Weather: RAIN  ·  Rain eases in about 28 min&#10;&#10;  Resume&#10;  Character&#10;  Bowl Builder&#10;  Quest Journal&#10;› World Map&#10;  Settings&#10;  Controller Options&#10;  Return to Main Menu
+D-pad: choose. Press A to select&#10;B: back&#10;Map button: world map | Dodge in the world: scooter (2x speed)
+22:41:33 dpad p1 D x1
+22:41:33 slept 0.3
+22:41:36 Paused
+Resume
+Portland Street - Union Station link, Technocopia&#10;&#10;Next: All fourteen seals are collected. Return to the Worcester Public Market, step inside the Kuru Kuru Ramen Counter, and order The Four-Ajitama Bowl again for the final Golden Chicken rematch. Take the east gate.&#10;Weather: RAIN  ·  Rain eases in about 28 min&#10;&#10;  Resume&#10;  Character&#10;  Bowl Builder&#10;  Quest Journal&#10;  World Map&#10;› Settings&#10;  Controller Options&#10;  Return to Main Menu
+D-pad: choose. Press A to select&#10;B: back&#10;Map button: world map | Dodge in the world: scooter (2x speed)
+22:41:36 press p1 A
+22:41:37 slept 1
+22:41:40 Paused
+Resume
+Portland Street - Union Station link, Technocopia&#10;&#10;Next: All fourteen seals are collected. Return to the Worcester Public Market, step inside the Kuru Kuru Ramen Counter, and order The Four-Ajitama Bowl again for the final Golden Chicken rematch. Take the east gate.&#10;Weather: RAIN  ·  Rain eases in about 28 min&#10;&#10;SETTINGS (D-pad up/down: move  ·  Left/Right or Press A: change  ·  B: back)&#10;› UI Scale: Normal&#10;   Render Quality: Balanced&#10;   Reduced motion: OFF&#10;   Hold to mash (QTE): OFF&#10;   Auto-cross open streets: ON&#10;   High contrast panels: OFF&#10;   Cast Gameplay: System screen mirroring&#10;   Reading voice: ON&#10;   Voice style: Natural 1 (US)&#10;   Character voices: ON&#10;   Passive telemetry: OFF&#10;   RAMEN QA LAB: on-demand device checks&#10;   20-Lesson Field Manual: replay full moves guide&#10;   Longer prompts: OFF
+D-pad: choose. Press A to change&#10;B: back
+22:41:40 dpad p1 D x1
+22:41:41 slept 0.3
+22:41:43 Paused
+Resume
+Portland Street - Union Station link, Technocopia&#10;&#10;Next: All fourteen seals are collected. Return to the Worcester Public Market, step inside the Kuru Kuru Ramen Counter, and order The Four-Ajitama Bowl again for the final Golden Chicken rematch. Take the east gate.&#10;Weather: RAIN  ·  Rain eases in about 28 min&#10;&#10;SETTINGS (D-pad up/down: move  ·  Left/Right or Press A: change  ·  B: back)&#10;   UI Scale: Normal&#10;› Render Quality: Balanced&#10;   Reduced motion: OFF&#10;   Hold to mash (QTE): OFF&#10;   Auto-cross open streets: ON&#10;   High contrast panels: OFF&#10;   Cast Gameplay: System screen mirroring&#10;   Reading voice: ON&#10;   Voice style: Natural 1 (US)&#10;   Character voices: ON&#10;   Passive telemetry: OFF&#10;   RAMEN QA LAB: on-demand device checks&#10;   20-Lesson Field Manual: replay full moves guide&#10;   Longer prompts: OFF&#10;   Automatic currently applies Balanced until device&#10;   measurements drive a dynamic choice.
+D-pad: choose. Press A to change&#10;B: back
+22:41:43 dpad p1 D x1
+22:41:44 slept 0.3
+22:41:46 Paused
+Resume
+Portland Street - Union Station link, Technocopia&#10;&#10;Next: All fourteen seals are collected. Return to the Worcester Public Market, step inside the Kuru Kuru Ramen Counter, and order The Four-Ajitama Bowl again for the final Golden Chicken rematch. Take the east gate.&#10;Weather: RAIN  ·  Rain eases in about 28 min&#10;&#10;SETTINGS (D-pad up/down: move  ·  Left/Right or Press A: change  ·  B: back)&#10;   UI Scale: Normal&#10;   Render Quality: Balanced&#10;› Reduced motion: OFF&#10;   Hold to mash (QTE): OFF&#10;   Auto-cross open streets: ON&#10;   High contrast panels: OFF&#10;   Cast Gameplay: System screen mirroring&#10;   Reading voice: ON&#10;   Voice style: Natural 1 (US)&#10;   Character voices: ON&#10;   Passive telemetry: OFF&#10;   RAMEN QA LAB: on-demand device checks&#10;   20-Lesson Field Manual: replay full moves guide&#10;   Longer prompts: OFF
+D-pad: choose. Press A to change&#10;B: back
+22:41:47 dpad p1 D x1
+22:41:47 slept 0.3
+22:41:50 Paused
+Resume
+Portland Street - Union Station link, Technocopia&#10;&#10;Next: All fourteen seals are collected. Return to the Worcester Public Market, step inside the Kuru Kuru Ramen Counter, and order The Four-Ajitama Bowl again for the final Golden Chicken rematch. Take the east gate.&#10;Weather: RAIN  ·  Rain eases in about 28 min&#10;&#10;SETTINGS (D-pad up/down: move  ·  Left/Right or Press A: change  ·  B: back)&#10;   UI Scale: Normal&#10;   Render Quality: Balanced&#10;   Reduced motion: OFF&#10;› Hold to mash (QTE): OFF&#10;   Auto-cross open streets: ON&#10;   High contrast panels: OFF&#10;   Cast Gameplay: System screen mirroring&#10;   Reading voice: ON&#10;   Voice style: Natural 1 (US)&#10;   Character voices: ON&#10;   Passive telemetry: OFF&#10;   RAMEN QA LAB: on-demand device checks&#10;   20-Lesson Field Manual: replay full moves guide&#10;   Longer prompts: OFF&#10;   Quick-time prompts accept holding the button&#10;   instead of mashing it.
+D-pad: choose. Press A to change&#10;B: back
+22:41:50 dpad p1 D x1
+22:41:50 slept 0.3
+22:41:53 Paused
+Resume
+Portland Street - Union Station link, Technocopia&#10;&#10;Next: All fourteen seals are collected. Return to the Worcester Public Market, step inside the Kuru Kuru Ramen Counter, and order The Four-Ajitama Bowl again for the final Golden Chicken rematch. Take the east gate.&#10;Weather: RAIN  ·  Rain eases in about 28 min&#10;&#10;SETTINGS (D-pad up/down: move  ·  Left/Right or Press A: change  ·  B: back)&#10;   UI Scale: Normal&#10;   Render Quality: Balanced&#10;   Reduced motion: OFF&#10;   Hold to mash (QTE): OFF&#10;› Auto-cross open streets: ON&#10;   High contrast panels: OFF&#10;   Cast Gameplay: System screen mirroring&#10;   Reading voice: ON&#10;   Voice style: Natural 1 (US)&#10;   Character voices: ON&#10;   Passive telemetry: OFF&#10;   RAMEN QA LAB: on-demand device checks&#10;   20-Lesson Field Manual: replay full moves guide&#10;   Longer prompts: OFF&#10;   Walking into an open gate crosses to the next&#10;   district without a Confirm press. Guarded gates&#10;   still stop you.
+D-pad: choose. Press A to change&#10;B: back
+22:41:53 dpad p1 D x1
+22:41:54 slept 0.3
+22:41:56 Paused
+Resume
+Portland Street - Union Station link, Technocopia&#10;&#10;Next: All fourteen seals are collected. Return to the Worcester Public Market, step inside the Kuru Kuru Ramen Counter, and order The Four-Ajitama Bowl again for the final Golden Chicken rematch. Take the east gate.&#10;Weather: RAIN  ·  Rain eases in about 28 min&#10;&#10;SETTINGS (D-pad up/down: move  ·  Left/Right or Press A: change  ·  B: back)&#10;   UI Scale: Normal&#10;   Render Quality: Balanced&#10;   Reduced motion: OFF&#10;   Hold to mash (QTE): OFF&#10;   Auto-cross open streets: ON&#10;› High contrast panels: OFF&#10;   Cast Gameplay: System screen mirroring&#10;   Reading voice: ON&#10;   Voice style: Natural 1 (US)&#10;   Character voices: ON&#10;   Passive telemetry: OFF&#10;   RAMEN QA LAB: on-demand device checks&#10;   20-Lesson Field Manual: replay full moves guide&#10;   Longer prompts: OFF&#10;   Darker, more opaque text panels for legibility.
+D-pad: choose. Press A to change&#10;B: back
+22:41:57 dpad p1 D x1
+22:41:57 slept 0.3
+22:42:00 Paused
+Resume
+Portland Street - Union Station link, Technocopia&#10;&#10;Next: All fourteen seals are collected. Return to the Worcester Public Market, step inside the Kuru Kuru Ramen Counter, and order The Four-Ajitama Bowl again for the final Golden Chicken rematch. Take the east gate.&#10;Weather: RAIN  ·  Rain eases in about 28 min&#10;&#10;SETTINGS (D-pad up/down: move  ·  Left/Right or Press A: change  ·  B: back)&#10;   UI Scale: Normal&#10;   Render Quality: Balanced&#10;   Reduced motion: OFF&#10;   Hold to mash (QTE): OFF&#10;   Auto-cross open streets: ON&#10;   High contrast panels: OFF&#10;› Cast Gameplay: System screen mirroring&#10;   Reading voice: ON&#10;   Voice style: Natural 1 (US)&#10;   Character voices: ON&#10;   Passive telemetry: OFF&#10;   RAMEN QA LAB: on-demand device checks&#10;   20-Lesson Field Manual: replay full moves guide&#10;   Longer prompts: OFF&#10;   Informational only: Confirm changes nothing here.&#10;   Use Android Quick Settings &gt; Screen cast. It mirrors the&#10;   whole screen, not just the game, and shares notifications.&#10;   App-only casting (Ramen Time Cast) is not built yet.
+D-pad: choose. Press A to change&#10;B: back
+22:42:00 dpad p1 D x1
+22:42:00 slept 0.3
+22:42:03 Paused
+Resume
+Portland Street - Union Station link, Technocopia&#10;&#10;Next: All fourteen seals are collected. Return to the Worcester Public Market, step inside the Kuru Kuru Ramen Counter, and order The Four-Ajitama Bowl again for the final Golden Chicken rematch. Take the east gate.&#10;Weather: RAIN  ·  Rain eases in about 28 min&#10;&#10;SETTINGS (D-pad up/down: move  ·  Left/Right or Press A: change  ·  B: back)&#10;   UI Scale: Normal&#10;   Render Quality: Balanced&#10;   Reduced motion: OFF&#10;   Hold to mash (QTE): OFF&#10;   Auto-cross open streets: ON&#10;   High contrast panels: OFF&#10;   Cast Gameplay: System screen mirroring&#10;› Reading voice: ON&#10;   Voice style: Natural 1 (US)&#10;   Character voices: ON&#10;   Passive telemetry: OFF&#10;   RAMEN QA LAB: on-demand device checks&#10;   20-Lesson Field Manual: replay full moves guide&#10;   Longer prompts: OFF
+D-pad: choose. Press A to change&#10;B: back
+22:42:03 dpad p1 D x1
+22:42:04 slept 0.3
+22:42:06 Paused
+Resume
+Portland Street - Union Station link, Technocopia&#10;&#10;Next: All fourteen seals are collected. Return to the Worcester Public Market, step inside the Kuru Kuru Ramen Counter, and order The Four-Ajitama Bowl again for the final Golden Chicken rematch. Take the east gate.&#10;Weather: RAIN  ·  Rain eases in about 28 min&#10;&#10;SETTINGS (D-pad up/down: move  ·  Left/Right or Press A: change  ·  B: back)&#10;   UI Scale: Normal&#10;   Render Quality: Balanced&#10;   Reduced motion: OFF&#10;   Hold to mash (QTE): OFF&#10;   Auto-cross open streets: ON&#10;   High contrast panels: OFF&#10;   Cast Gameplay: System screen mirroring&#10;   Reading voice: ON&#10;› Voice style: Natural 1 (US)&#10;   Character voices: ON&#10;   Passive telemetry: OFF&#10;   RAMEN QA LAB: on-demand device checks&#10;   20-Lesson Field Manual: replay full moves guide&#10;   Longer prompts: OFF&#10;   Picks the highest-quality local neural voice on this device.&#10;   Press A to cycle through installed natural voices.
+D-pad: choose. Press A to change&#10;B: back
+22:42:07 dpad p1 D x1
+22:42:07 slept 0.3
+22:42:10 Paused
+Resume
+Portland Street - Union Station link, Technocopia&#10;&#10;Next: All fourteen seals are collected. Return to the Worcester Public Market, step inside the Kuru Kuru Ramen Counter, and order The Four-Ajitama Bowl again for the final Golden Chicken rematch. Take the east gate.&#10;Weather: RAIN  ·  Rain eases in about 28 min&#10;&#10;SETTINGS (D-pad up/down: move  ·  Left/Right or Press A: change  ·  B: back)&#10;   UI Scale: Normal&#10;   Render Quality: Balanced&#10;   Reduced motion: OFF&#10;   Hold to mash (QTE): OFF&#10;   Auto-cross open streets: ON&#10;   High contrast panels: OFF&#10;   Cast Gameplay: System screen mirroring&#10;   Reading voice: ON&#10;   Voice style: Natural 1 (US)&#10;› Character voices: ON&#10;   Passive telemetry: OFF&#10;   RAMEN QA LAB: on-demand device checks&#10;   20-Lesson Field Manual: replay full moves guide&#10;   Longer prompts: OFF&#10;   Gives NPCs, ramen chefs, and bosses their own distinct voices.
+D-pad: choose. Press A to change&#10;B: back
+22:42:10 dpad p1 D x1
+22:42:10 slept 0.3
+22:42:13 Paused
+Resume
+Portland Street - Union Station link, Technocopia&#10;&#10;Next: All fourteen seals are collected. Return to the Worcester Public Market, step inside the Kuru Kuru Ramen Counter, and order The Four-Ajitama Bowl again for the final Golden Chicken rematch. Take the east gate.&#10;Weather: RAIN  ·  Rain eases in about 28 min&#10;&#10;SETTINGS (D-pad up/down: move  ·  Left/Right or Press A: change  ·  B: back)&#10;   UI Scale: Normal&#10;   Render Quality: Balanced&#10;   Reduced motion: OFF&#10;   Hold to mash (QTE): OFF&#10;   Auto-cross open streets: ON&#10;   High contrast panels: OFF&#10;   Cast Gameplay: System screen mirroring&#10;   Reading voice: ON&#10;   Voice style: Natural 1 (US)&#10;   Character voices: ON&#10;› Passive telemetry: OFF&#10;   RAMEN QA LAB: on-demand device checks&#10;   20-Lesson Field Manual: replay full moves guide&#10;   Longer prompts: OFF&#10;   Records frame and thermal summaries on this device only.&#10;   Nothing leaves the device.
+D-pad: choose. Press A to change&#10;B: back
+22:42:13 dpad p1 D x1
+22:42:14 slept 0.3
+22:42:16 Paused
+Resume
+Portland Street - Union Station link, Technocopia&#10;&#10;Next: All fourteen seals are collected. Return to the Worcester Public Market, step inside the Kuru Kuru Ramen Counter, and order The Four-Ajitama Bowl again for the final Golden Chicken rematch. Take the east gate.&#10;Weather: RAIN  ·  Rain eases in about 28 min&#10;&#10;SETTINGS (D-pad up/down: move  ·  Left/Right or Press A: change  ·  B: back)&#10;   UI Scale: Normal&#10;   Render Quality: Balanced&#10;   Reduced motion: OFF&#10;   Hold to mash (QTE): OFF&#10;   Auto-cross open streets: ON&#10;   High contrast panels: OFF&#10;   Cast Gameplay: System screen mirroring&#10;   Reading voice: ON&#10;   Voice style: Natural 1 (US)&#10;   Character voices: ON&#10;   Passive telemetry: OFF&#10;› RAMEN QA LAB: on-demand device checks&#10;   20-Lesson Field Manual: replay full moves guide&#10;   Longer prompts: OFF&#10;   One-tap checks that run only when you tap them.&#10;   Nothing runs on its own; your save is never touched.
+D-pad: choose. Press A to change&#10;B: back
+22:42:17 dpad p1 D x1
+22:42:17 slept 0.3
+22:42:19 Paused
+Resume
+Portland Street - Union Station link, Technocopia&#10;&#10;Next: All fourteen seals are collected. Return to the Worcester Public Market, step inside the Kuru Kuru Ramen Counter, and order The Four-Ajitama Bowl again for the final Golden Chicken rematch. Take the east gate.&#10;Weather: RAIN  ·  Rain eases in about 28 min&#10;&#10;SETTINGS (D-pad up/down: move  ·  Left/Right or Press A: change  ·  B: back)&#10;   UI Scale: Normal&#10;   Render Quality: Balanced&#10;   Reduced motion: OFF&#10;   Hold to mash (QTE): OFF&#10;   Auto-cross open streets: ON&#10;   High contrast panels: OFF&#10;   Cast Gameplay: System screen mirroring&#10;   Reading voice: ON&#10;   Voice style: Natural 1 (US)&#10;   Character voices: ON&#10;   Passive telemetry: OFF&#10;   RAMEN QA LAB: on-demand device checks&#10;› 20-Lesson Field Manual: replay full moves guide&#10;   Longer prompts: OFF
+D-pad: choose. Press A to change&#10;B: back
+22:42:20 press p1 A
+22:42:22 slept 2
+22:42:24 Worcester Public Market
+Pause
+MOVES PRACTICE&#10;Lesson 1 of 21: Walk&#10;You are in the market hall practice space: stalls line the back wall, egg piles sit by the colored pads, and the practice target stands ahead.&#10;Walk with the left stick. (touch: swipe the left side, or use the direction buttons)&#10;Hold LB + LT to skip this lesson&#10;Press A or RB (touch: tap right side): continue  ·  Left stick up/down: choose
+Hide text
+22:42:25 hold p1 L1=1
+22:42:25 hold p1 L2=1
+22:42:26 slept 1.8
+22:42:26 hold p1 L1=0
+22:42:26 hold p1 L2=0
+22:42:27 slept 1.0
+22:42:30 Worcester Public Market
+Pause
+MOVES PRACTICE&#10;June (P1) skipped Lesson 1: Walk.&#10;Lesson 2 of 21: Pick up eggs&#10;You have no eggs yet. Your egg pile is the stack of eggs by your colored pad. Walk back to it and press X to pick some up. In a fight, eggs run out, and the piles refill them. (touch: PICK UP EGGS)&#10;Hold LB + LT to skip this lesson&#10;Press A or RB (touch: tap right side): continue  ·  Left stick up/down: choose
+Hide text
+22:42:30 hold p1 L1=1
+22:42:30 hold p1 L2=1
+22:42:32 slept 1.8
+22:42:32 hold p1 L1=0
+22:42:32 hold p1 L2=0
+22:42:33 slept 1.0
+22:42:36 Worcester Public Market
+Pause
+MOVES PRACTICE&#10;June (P1) skipped Lesson 2: Pick up eggs.&#10;Lesson 3 of 21: Aim&#10;Aim with the right stick. Your facing follows your aim, and eggs fly where you face. The practice target stands ahead of you. (touch: hold Aim and drag in the direction you want to face)&#10;Hold LB + LT to skip this lesson&#10;Press A or RB (touch: tap right side): continue  ·  Left stick up/down: choose
+Hide text
+22:42:36 hold p1 L1=1
+22:42:36 hold p1 L2=1
+22:42:38 slept 1.8
+22:42:38 hold p1 L1=0
+22:42:38 hold p1 L2=0
+22:42:39 slept 1.0
+22:42:41 Worcester Public Market
+Pause
+MOVES PRACTICE&#10;June (P1) skipped Lesson 3: Aim.&#10;Lesson 4 of 21: Lock-on&#10;Press R3 to lock on to the practice target ahead of you; its bar sits above it. Your aim follows it while the lock holds.&#10;A lock lasts about 3 seconds. Taking a hit, dodging, or aiming by hand for a while breaks it, and then you wait about 2 seconds before you can lock on again. Hold L2 to aim by hand without breaking the lock. (touch: tap Lock-on)&#10;Hold LB + LT to skip this lesson&#10;Press A or RB (touch: tap right side): continue  ·  Left stick up/down: choose
+Hide text
+22:42:41 hold p1 L1=1
+22:42:41 hold p1 L2=1
+22:42:43 slept 1.8
+22:42:43 hold p1 L1=0
+22:42:43 hold p1 L2=0
+22:42:44 slept 1.0
+22:42:47 Worcester Public Market
+Pause
+MOVES PRACTICE&#10;June (P1) skipped Lesson 4: Lock-on.&#10;Lesson 5 of 21: Throw&#10;Press RB to throw an egg. Watch it cross the practice space toward where you face. (touch: tap the right side)&#10;Hold LB + LT to skip this lesson&#10;Press A or RB (touch: tap right side): continue  ·  Left stick up/down: choose
+Hide text
+22:42:47 hold p1 L1=1
+22:42:47 hold p1 L2=1
+22:42:49 slept 1.8
+22:42:49 hold p1 L1=0
+22:42:49 hold p1 L2=0
+22:42:50 slept 1.0
+22:42:52 Worcester Public Market
+Pause
+MOVES PRACTICE&#10;June (P1) skipped Lesson 5: Throw.&#10;Lesson 6 of 21: Hit the target&#10;Throw an egg at the practice target ahead of you. The bar above it empties as eggs land. The target resets, so keep throwing until one lands.&#10;Hold LB + LT to skip this lesson&#10;Press A or RB (touch: tap right side): continue  ·  Left stick up/down: choose
+Hide text
+22:42:53 hold p1 L1=1
+22:42:53 hold p1 L2=1
+22:42:54 slept 1.8
+22:42:54 hold p1 L1=0
+22:42:54 hold p1 L2=0
+22:42:55 slept 1.0
+22:42:58 Worcester Public Market
+Pause
+MOVES PRACTICE&#10;June (P1) skipped Lesson 6: Hit the target.&#10;Lesson 7 of 21: Dodge&#10;Press B to dodge. The practice space is open floor, and a dodge carries you a short distance across it and avoids hits. (touch: DODGE / BACK)&#10;Hold LB + LT to skip this lesson&#10;Press A or RB (touch: tap right side): continue  ·  Left stick up/down: choose
+Hide text
+22:42:58 hold p1 L1=1
+22:42:58 hold p1 L2=1
+22:43:00 slept 1.8
+22:43:00 hold p1 L1=0
+22:43:00 hold p1 L2=0
+22:43:01 slept 1.0
+22:43:03 Worcester Public Market
+Pause
+MOVES PRACTICE&#10;June (P1) skipped Lesson 7: Dodge.&#10;Lesson 8 of 21: Charge&#10;Hold RT until the charge is ready, then release to throw a charged egg toward the practice target ahead. A charged egg hits harder. Getting hit or dodging drops the charge: release RT and hold it again to restart. Releasing while guarding means the charge is kept until Guard lifts, then the egg leaves on its own. (touch: hold Charge, then release it to throw)&#10;Hold LB + LT to skip this lesson&#10;Press A or RB (touch: tap right side): continue  ·  Left stick up/down: choose
+Hide text
+22:43:04 hold p1 L1=1
+22:43:04 hold p1 L2=1
+22:43:06 slept 1.8
+22:43:06 hold p1 L1=0
+22:43:06 hold p1 L2=0
+22:43:07 slept 1.0
+22:43:09 Worcester Public Market
+Pause
+MOVES PRACTICE&#10;June (P1) skipped Lesson 8: Charge.&#10;Lesson 9 of 21: Charge together&#10;Alone, a charged egg hits for its own damage. With partners, charge together for more: stand touching, start charging within half a second of the first charger, and stand still while you charge. Up to three can stack, and each stacked egg hits 1.5 times as hard. Moving or dodging breaks the stack, but being shoved does not.&#10;(This one is words only: a stack needs a real fight and a second charger, and neither is in this practice space. Press A to continue.)&#10;Press A or RB (touch: tap right side): continue  ·  Left stick up/down: choose
+Hide text
+22:43:10 press p1 A
+22:43:11 slept 1.2
+22:43:13 Worcester Public Market
+Pause
+MOVES PRACTICE&#10;June (P1) completed Lesson 9: Charge stacking!&#10;Lesson 10 of 21: Guard&#10;Hold LB to brace. Guarding halves boss damage and blocks thrown eggs. Nothing in this practice space hits you; the target ahead does not attack. (touch: hold Guard)&#10;Hold LB + LT to skip this lesson&#10;Press A or RB (touch: tap right side): continue  ·  Left stick up/down: choose
+Hide text
+22:43:14 hold p1 L1=1
+22:43:14 hold p1 L2=1
+22:43:15 slept 1.8
+22:43:15 hold p1 L1=0
+22:43:15 hold p1 L2=0
+22:43:16 slept 1.0
+22:43:19 Worcester Public Market
+Pause
+MOVES PRACTICE&#10;June (P1) skipped Lesson 10: Guard.&#10;Lesson 11 of 21: Revive&#10;A training partner is down on the floor beside you. Stand next to them, within 1.75 units, and hold A for 1.5 seconds to revive them at 50 health with 1 second of protection. You must stand still; getting hit, dodging, or moving breaks the hold. Poison does not break it: you can revive and cure even while you are poisoned.&#10;While you hold, you and your partner take half damage. With crew companions on, a companion will come and revive you the same way when you go down. (touch: hold INTERACT)&#10;Hold LB + LT to skip this lesson&#10;Press A or RB (touch: tap right side): continue  ·  Left stick up/down: choose
+Hide text
+22:43:27 slept 0.5
+22:43:27 hold p1 A=1
+22:43:30 slept 2.6
+22:43:30 hold p1 A=0
+22:43:31 slept 1.0
+22:43:32 shot r2/12-revive-fixed.png
+22:43:35 Worcester Public Market
+Pause
+MOVES PRACTICE&#10;Lesson 12 of 21: Cure poison&#10;A training partner stands poisoned beside you. Stand next to them, within 1.75 units, and hold A for 1.5 seconds to cure them. You must stand still; getting hit, dodging, or moving breaks the hold, but poison does not: you can cure even while you are poisoned. In a boss's final phase a partner cannot cure you, so cure yourself with LB + A instead. With crew companions on, a companion will come and cure you the same way when you are poisoned. (touch: hold INTERACT)&#10;Hold LB + LT to skip this lesson&#10;Press A or RB (touch: tap right side): continue  ·  Left stick up/down: choose
+Hide text
+22:43:48 Worcester Public Market
+Pause
+MOVES PRACTICE&#10;Lesson 12 of 21: Cure poison&#10;A training partner stands poisoned beside you. Stand next to them, within 1.75 units, and hold A for 1.5 seconds to cure them. You must stand still; getting hit, dodging, or moving breaks the hold, but poison does not: you can cure even while you are poisoned. In a boss's final phase a partner cannot cure you, so cure yourself with LB + A instead. With crew companions on, a companion will come and cure you the same way when you are poisoned. (touch: hold INTERACT)&#10;Hold LB + LT to skip this lesson&#10;Press A or RB (touch: tap right side): continue  ·  Left stick up/down: choose
+Hide text
+22:43:49 hold p1 A=1
+22:43:51 slept 2.6
+22:43:51 hold p1 A=0
+22:43:52 slept 1.0
+22:44:04 Worcester Public Market
+Pause
+MOVES PRACTICE&#10;Lesson 12 of 21: Cure poison&#10;A training partner stands poisoned beside you. Stand next to them, within 1.75 units, and hold A for 1.5 seconds to cure them. You must stand still; getting hit, dodging, or moving breaks the hold, but poison does not: you can cure even while you are poisoned. In a boss's final phase a partner cannot cure you, so cure yourself with LB + A instead. With crew companions on, a companion will come and cure you the same way when you are poisoned. (touch: hold INTERACT)&#10;Hold LB + LT to skip this lesson&#10;Press A or RB (touch: tap right side): continue  ·  Left stick up/down: choose
+Hide text
+22:44:05 shot r2/13-cure.png
+22:44:13 slept 1.5
+22:44:22 Worcester Public Market
+Pause
+MOVES PRACTICE&#10;Lesson 13 of 21: Poison and antidote&#10;You are poisoned. Poison drains 1 health per dose every half second, and at 2 doses it spreads to a teammate standing close to you. This poison is practice only and stays in this space.&#10;Hold LB and A together to cure yourself. In every fight, the first one and every boss after it, that spends one antidote, so buy antidotes first: 2 noodle tickets each, up to 6. A teammate can also cure you the way you cured the training partner: stand close and hold A.&#10;Hold LB + LT to skip this lesson&#10;Press A or RB (touch: tap right side): continue  ·  Left stick up/down: choose
+Hide text
+22:44:32 slept 1.5
+22:44:32 hold p1 L1=1
+22:44:32 slept 0.1
+22:44:32 hold p1 A=1
+22:44:33 slept 0.6
+22:44:33 hold p1 A=0
+22:44:33 hold p1 L1=0
+22:44:35 slept 1.5
+22:44:37 Worcester Public Market
+Pause
+MOVES PRACTICE&#10;Lesson 13 of 21: Poison and antidote&#10;You are poisoned. Poison drains 1 health per dose every half second, and at 2 doses it spreads to a teammate standing close to you. This poison is practice only and stays in this space.&#10;Hold LB and A together to cure yourself. In every fight, the first one and every boss after it, that spends one antidote, so buy antidotes first: 2 noodle tickets each, up to 6. A teammate can also cure you the way you cured the training partner: stand close and hold A.&#10;Hold LB + LT to skip this lesson&#10;Press A or RB (touch: tap right side): continue  ·  Left stick up/down: choose
+Hide text
+22:44:38 shot r2/14-antidote.png
+22:44:56 press p1 START
+22:44:57 slept 1
+22:45:00 Paused
+Resume
+Portland Street - Union Station link, Technocopia&#10;&#10;Next: All fourteen seals are collected. Return to the Worcester Public Market, step inside the Kuru Kuru Ramen Counter, and order The Four-Ajitama Bowl again for the final Golden Chicken rematch. Take the east gate.&#10;Weather: RAIN  ·  Rain eases in about 12 min&#10;&#10;SETTINGS (D-pad up/down: move  ·  Left/Right or Press A: change  ·  B: back)&#10;   UI Scale: Normal&#10;   Render Quality: Balanced&#10;   Reduced motion: OFF&#10;   Hold to mash (QTE): OFF&#10;   Auto-cross open streets: ON&#10;   High contrast panels: OFF&#10;   Cast Gameplay: System screen mirroring&#10;   Reading voice: ON&#10;   Voice style: Natural 1 (US)&#10;   Character voices: ON&#10;   Passive telemetry: OFF&#10;   RAMEN QA LAB: on-demand device checks&#10;› 20-Lesson Field Manual: replay full moves guide&#10;   Longer prompts: OFF
+D-pad: choose. Press A to change&#10;B: back
+22:45:00 hold p1 L1=1
+22:45:00 hold p1 L2=1
+22:45:01 slept 1.8
+22:45:01 hold p1 L1=0
+22:45:01 hold p1 L2=0
+22:45:02 slept 0.6
+22:45:02 hold p1 L1=1
+22:45:02 slept 0.1
+22:45:02 hold p1 A=1
+22:45:03 slept 0.5
+22:45:03 hold p1 A=0
+22:45:03 hold p1 L1=0
+22:45:04 slept 1.2
+22:45:07 Worcester Public Market
+Pause
+MOVES PRACTICE&#10;Lesson 1 of 21: Walk&#10;You are in the market hall practice space: stalls line the back wall, egg piles sit by the colored pads, and the practice target stands ahead.&#10;Walk with the left stick. (touch: swipe the left side, or use the direction buttons)&#10;Hold LB + LT to skip this lesson&#10;Press A or RB (touch: tap right side): continue  ·  Left stick up/down: choose
+Hide text
+22:45:07 shot r2/15-antidote.png
+22:45:17 Worcester Public Market
+Pause
+MOVES PRACTICE&#10;Lesson 1 of 21: Walk&#10;You are in the market hall practice space: stalls line the back wall, egg piles sit by the colored pads, and the practice target stands ahead.&#10;Walk with the left stick. (touch: swipe the left side, or use the direction buttons)&#10;Hold LB + LT to skip this lesson&#10;Press A or RB (touch: tap right side): continue  ·  Left stick up/down: choose
+Hide text
+22:45:19 Worcester Public Market
+Pause
+MOVES PRACTICE&#10;Lesson 1 of 21: Walk&#10;You are in the market hall practice space: stalls line the back wall, egg piles sit by the colored pads, and the practice target stands ahead.&#10;Walk with the left stick. (touch: swipe the left side, or use the direction buttons)&#10;Hold LB + LT to skip this lesson&#10;Press A or RB (touch: tap right side): continue  ·  Left stick up/down: choose
+Hide text
+22:45:20 hold p1 L1=1
+22:45:20 hold p1 L2=1
+22:45:21 slept 1.8
+22:45:21 hold p1 L1=0
+22:45:21 hold p1 L2=0
+22:45:22 slept 1.0
+22:45:25 Worcester Public Market
+Pause
+MOVES PRACTICE&#10;June (P1) skipped Lesson 1: Walk.&#10;Lesson 2 of 21: Pick up eggs&#10;You have no eggs yet. Your egg pile is the stack of eggs by your colored pad. Walk back to it and press X to pick some up. In a fight, eggs run out, and the piles refill them. (touch: PICK UP EGGS)&#10;Hold LB + LT to skip this lesson&#10;Press A or RB (touch: tap right side): continue  ·  Left stick up/down: choose
+Hide text
+22:45:25 hold p1 L1=1
+22:45:25 hold p1 L2=1
+22:45:27 slept 1.8
+22:45:27 hold p1 L1=0
+22:45:27 hold p1 L2=0
+22:45:28 slept 1.0
+22:45:30 Worcester Public Market
+Pause
+MOVES PRACTICE&#10;June (P1) skipped Lesson 2: Pick up eggs.&#10;Lesson 3 of 21: Aim&#10;Aim with the right stick. Your facing follows your aim, and eggs fly where you face. The practice target stands ahead of you. (touch: hold Aim and drag in the direction you want to face)&#10;Hold LB + LT to skip this lesson&#10;Press A or RB (touch: tap right side): continue  ·  Left stick up/down: choose
+Hide text
+22:45:31 hold p1 L1=1
+22:45:31 hold p1 L2=1
+22:45:32 slept 1.8
+22:45:32 hold p1 L1=0
+22:45:32 hold p1 L2=0
+22:45:33 slept 1.0
+22:45:36 Worcester Public Market
+Pause
+MOVES PRACTICE&#10;June (P1) skipped Lesson 3: Aim.&#10;Lesson 4 of 21: Lock-on&#10;Press R3 to lock on to the practice target ahead of you; its bar sits above it. Your aim follows it while the lock holds.&#10;A lock lasts about 3 seconds. Taking a hit, dodging, or aiming by hand for a while breaks it, and then you wait about 2 seconds before you can lock on again. Hold L2 to aim by hand without breaking the lock. (touch: tap Lock-on)&#10;Hold LB + LT to skip this lesson&#10;Press A or RB (touch: tap right side): continue  ·  Left stick up/down: choose
+Hide text
+22:45:36 hold p1 L1=1
+22:45:36 hold p1 L2=1
+22:45:38 slept 1.8
+22:45:38 hold p1 L1=0
+22:45:38 hold p1 L2=0
+22:45:39 slept 1.0
+22:45:42 Worcester Public Market
+Pause
+MOVES PRACTICE&#10;June (P1) skipped Lesson 4: Lock-on.&#10;Lesson 5 of 21: Throw&#10;Press RB to throw an egg. Watch it cross the practice space toward where you face. (touch: tap the right side)&#10;Hold LB + LT to skip this lesson&#10;Press A or RB (touch: tap right side): continue  ·  Left stick up/down: choose
+Hide text
+22:45:42 hold p1 L1=1
+22:45:42 hold p1 L2=1
+22:45:44 slept 1.8
+22:45:44 hold p1 L1=0
+22:45:44 hold p1 L2=0
+22:45:45 slept 1.0
+22:45:47 Worcester Public Market
+Pause
+MOVES PRACTICE&#10;June (P1) skipped Lesson 5: Throw.&#10;Lesson 6 of 21: Hit the target&#10;Throw an egg at the practice target ahead of you. The bar above it empties as eggs land. The target resets, so keep throwing until one lands.&#10;Hold LB + LT to skip this lesson&#10;Press A or RB (touch: tap right side): continue  ·  Left stick up/down: choose
+Hide text
+22:45:47 hold p1 L1=1
+22:45:47 hold p1 L2=1
+22:45:49 slept 1.8
+22:45:49 hold p1 L1=0
+22:45:49 hold p1 L2=0
+22:45:50 slept 1.0
+22:45:53 Worcester Public Market
+Pause
+MOVES PRACTICE&#10;June (P1) skipped Lesson 6: Hit the target.&#10;Lesson 7 of 21: Dodge&#10;Press B to dodge. The practice space is open floor, and a dodge carries you a short distance across it and avoids hits. (touch: DODGE / BACK)&#10;Hold LB + LT to skip this lesson&#10;Press A or RB (touch: tap right side): continue  ·  Left stick up/down: choose
+Hide text
+22:45:53 hold p1 L1=1
+22:45:53 hold p1 L2=1
+22:45:55 slept 1.8
+22:45:55 hold p1 L1=0
+22:45:55 hold p1 L2=0
+22:45:56 slept 1.0
+22:45:58 Worcester Public Market
+Pause
+MOVES PRACTICE&#10;June (P1) skipped Lesson 7: Dodge.&#10;Lesson 8 of 21: Charge&#10;Hold RT until the charge is ready, then release to throw a charged egg toward the practice target ahead. A charged egg hits harder. Getting hit or dodging drops the charge: release RT and hold it again to restart. Releasing while guarding means the charge is kept until Guard lifts, then the egg leaves on its own. (touch: hold Charge, then release it to throw)&#10;Hold LB + LT to skip this lesson&#10;Press A or RB (touch: tap right side): continue  ·  Left stick up/down: choose
+Hide text
+22:45:58 hold p1 L1=1
+22:45:58 hold p1 L2=1
+22:46:00 slept 1.8
+22:46:00 hold p1 L1=0
+22:46:00 hold p1 L2=0
+22:46:01 slept 1.0
+22:46:04 Worcester Public Market
+Pause
+MOVES PRACTICE&#10;June (P1) skipped Lesson 8: Charge.&#10;Lesson 9 of 21: Charge together&#10;Alone, a charged egg hits for its own damage. With partners, charge together for more: stand touching, start charging within half a second of the first charger, and stand still while you charge. Up to three can stack, and each stacked egg hits 1.5 times as hard. Moving or dodging breaks the stack, but being shoved does not.&#10;(This one is words only: a stack needs a real fight and a second charger, and neither is in this practice space. Press A to continue.)&#10;Press A or RB (touch: tap right side): continue  ·  Left stick up/down: choose
+Hide text
+22:46:04 press p1 A
+22:46:06 slept 1.2
+22:46:08 Worcester Public Market
+Pause
+MOVES PRACTICE&#10;June (P1) completed Lesson 9: Charge stacking!&#10;Lesson 10 of 21: Guard&#10;Hold LB to brace. Guarding halves boss damage and blocks thrown eggs. Nothing in this practice space hits you; the target ahead does not attack. (touch: hold Guard)&#10;Hold LB + LT to skip this lesson&#10;Press A or RB (touch: tap right side): continue  ·  Left stick up/down: choose
+Hide text
+22:46:08 hold p1 L1=1
+22:46:08 hold p1 L2=1
+22:46:10 slept 1.8
+22:46:10 hold p1 L1=0
+22:46:10 hold p1 L2=0
+22:46:11 slept 1.0
+22:46:14 Worcester Public Market
+Pause
+MOVES PRACTICE&#10;June (P1) skipped Lesson 10: Guard.&#10;Lesson 11 of 21: Revive&#10;A training partner is down on the floor beside you. Stand next to them, within 1.75 units, and hold A for 1.5 seconds to revive them at 50 health with 1 second of protection. You must stand still; getting hit, dodging, or moving breaks the hold. Poison does not break it: you can revive and cure even while you are poisoned.&#10;While you hold, you and your partner take half damage. With crew companions on, a companion will come and revive you the same way when you go down. (touch: hold INTERACT)&#10;Hold LB + LT to skip this lesson&#10;Press A or RB (touch: tap right side): continue  ·  Left stick up/down: choose
+Hide text
+22:46:14 hold p1 L1=1
+22:46:14 hold p1 L2=1
+22:46:16 slept 1.8
+22:46:16 hold p1 L1=0
+22:46:16 hold p1 L2=0
+22:46:17 slept 1.0
+22:46:19 Worcester Public Market
+Pause
+MOVES PRACTICE&#10;June (P1) skipped Lesson 11: Revive.&#10;Lesson 12 of 21: Cure poison&#10;A training partner stands poisoned beside you. Stand next to them, within 1.75 units, and hold A for 1.5 seconds to cure them. You must stand still; getting hit, dodging, or moving breaks the hold, but poison does not: you can cure even while you are poisoned. In a boss's final phase a partner cannot cure you, so cure yourself with LB + A instead. With crew companions on, a companion will come and cure you the same way when you are poisoned. (touch: hold INTERACT)&#10;Hold LB + LT to skip this lesson&#10;Press A or RB (touch: tap right side): continue  ·  Left stick up/down: choose
+Hide text
+22:46:28 hold p1 L1=1
+22:46:28 hold p1 L2=1
+22:46:29 slept 1.8
+22:46:29 hold p1 L1=0
+22:46:29 hold p1 L2=0
+22:46:30 slept 0.8
+22:46:30 hold p1 L1=1
+22:46:30 slept 0.1
+22:46:30 hold p1 A=1
+22:46:31 slept 0.5
+22:46:31 hold p1 A=0
+22:46:31 hold p1 L1=0
+22:46:32 slept 1.2
+22:46:34 Worcester Public Market
+Pause
+MOVES PRACTICE&#10;June (P1) completed Lesson 13: Poison and antidote!&#10;Lesson 14 of 21: Team play&#10;Four ways to help your team, all in a real fight. No party is in this practice space, so this one is words only.&#10;Share a supply: hold LB + A beside a teammate with no eggs, within 2.2 units, to hand them 1 egg.&#10;Set up a teammate: dodge a boss strike while the boss is winding up, and for 1.5 seconds your teammate's next hit deals 25% more damage.&#10;Regroup: out in the districts, hold LB + B to call the party back to you.&#10;Broth Flow: sharing, setting up, and covering a revive fill the Broth Flow meter; when it fills, the party throws faster for 8 seconds.&#10;Press A to continue.&#10;Press A or RB (touch: tap right side): continue  ·  Left stick up/down: choose
+Hide text
+22:46:35 shot r2/15-antidote.png
+22:46:53 launched com.ramentime.hwtest on display 37
+22:46:56 slept 3
+22:46:57 press p1 A
+22:46:58 slept 1
+22:46:58 press p1 A
+22:47:00 slept 2
+22:47:00 key KEYCODE_ENTER x1
+22:47:09 slept 9
+22:47:10 press p1 X
+22:47:14 slept 4
+22:47:15 press p1 X
+22:47:18 slept 3
+22:47:20 Worcester
+Pause
+[The Alleyway Chairman] The cat asks. Choose what happens next:&#10;› The Chairman accepts&#10;  The Chairman declines&#10;  The Chairman is just a cat&#10;The choice is final.&#10;Left stick up/down: choose  ·  Press A / RB: decide.&#10;[The shop at 2:13 AM] A customer swears there is a ramen shop that opens at 2:13 AM and is gone by morning. Nobody else has seen it. The customer has a receipt.&#10;› Go at 2:13 AM&#10;  Not now&#10;Left stick up/down: choose  ·  Press A / RB: decide.&#10;[The Great Chicken Sit-In] The chicken has arrived. It is sitting outside the restaurant too, peacefully, in protest of the protesters. It has an egg. Nobody knows whose side the egg is on.
+Hide text
+PAUSE
+22:47:28 shot r2/16-state.png
+22:47:36 stick p1 0,-127
+22:47:37 slept 0.8
+22:47:37 press p1 X
+22:47:40 slept 2.5
+22:47:50 press p1 B
+22:47:51 slept 1.5
+22:47:53 You're cooked
+Pause
+Your campaign progress is safe.&#10;&#10;Press A: retry  ·  X: ramen counter  ·  LT: explore&#10;NPC Theo  ·  HP 14  ·  Eggs 2&#10;NPC Wren  ·  HP 38  ·  Eggs 2&#10;Your crew is coming to revive you!&#10;LT (Explore binding) / EXPLORE DISTRICT: walk Market and Canal District.
+P1 June DOWN&#10;0 HP   ·   10 eggs
+Hide text
+22:47:54 press p1 A
+22:47:55 slept 0.8
+22:47:55 press p1 A
+22:47:57 slept 2
+22:47:58 shot r2/17b-fight.png
+22:48:05 The Golden Chicken
+Pause
+Phase I     490 / 600 (82%)
+Phase 1 of 3&#10;P1 100 E12/24 · Theo(NPC) 34! · Wren(NPC) 54
+P3 hit!
+Hide text
+22:48:25 slept 14
+22:48:26 shot r2/17c-1.png
+22:48:28 You're cooked
+Pause
+Your campaign progress is safe.&#10;&#10;Press A: retry  ·  X: ramen counter  ·  LT: explore&#10;NPC Theo  ·  HP 18  ·  Eggs 1&#10;NPC Wren  ·  HP 38  ·  Eggs 0&#10;Your crew is coming to revive you!&#10;LT (Explore binding) / EXPLORE DISTRICT: walk Market and Canal District.
+P1 June DOWN&#10;0 HP   ·   12 eggs
+Hide text
+22:48:42 slept 14
+22:48:43 shot r2/17c-2.png
+22:48:45 You're cooked
+Pause
+Your campaign progress is safe.&#10;&#10;Press A: retry  ·  X: ramen counter  ·  LT: explore&#10;NPC Theo  ·  HP 18  ·  Eggs 1&#10;NPC Wren  ·  HP 38  ·  Eggs 0&#10;Your crew is coming to revive you!&#10;LT (Explore binding) / EXPLORE DISTRICT: walk Market and Canal District.
+P1 June DOWN&#10;0 HP   ·   12 eggs
+Hide text
+22:48:59 slept 14
+22:49:00 shot r2/17c-3.png
+22:49:03 You're cooked
+Pause
+Your campaign progress is safe.&#10;&#10;Press A: retry  ·  X: ramen counter  ·  LT: explore&#10;NPC Theo  ·  HP 18  ·  Eggs 1&#10;NPC Wren  ·  HP 38  ·  Eggs 0&#10;Your crew is coming to revive you!&#10;LT (Explore binding) / EXPLORE DISTRICT: walk Market and Canal District.
+P1 June DOWN&#10;0 HP   ·   12 eggs
+Hide text
+23:07:23 launched com.ramentime.hwtest on display 37
+23:07:26 slept 3
+23:07:27 press p1 A
+23:07:28 slept 1
+23:07:28 press p1 A
+23:07:30 slept 2
+23:07:31 key KEYCODE_ENTER x1
+23:07:40 slept 9
+23:07:41 press p1 X
+23:07:45 slept 4
+23:07:45 stick p1 0,-127
+23:07:46 slept 0.8
+23:07:46 press p1 X
+23:07:49 slept 2.5
+23:07:49 press p1 B
+23:07:51 slept 1.5
+23:07:54 Worcester
+Pause
+[The Alleyway Chairman] The cat asks. Choose what happens next:&#10;  The Chairman accepts&#10;  The Chairman declines&#10;› The Chairman is just a cat&#10;The choice is final.&#10;Left stick up/down: choose  ·  Press A / RB: decide.&#10;[The shop at 2:13 AM] A customer swears there is a ramen shop that opens at 2:13 AM and is gone by morning. Nobody else has seen it. The customer has a receipt.&#10;› Go at 2:13 AM&#10;  Not now&#10;Left stick up/down: choose  ·  Press A / RB: decide.&#10;[The Great Chicken Sit-In] The protesters ask. Choose what happens next:&#10;  An ordinary explanation&#10;  An absurd escalation&#10;› Order four ajitama (starts a fight)&#10;The choice is final. Some endings carry a reward.&#10;Left stick up/down: choose  ·  Press A / RB: decide.
+Hide text
+PAUSE
+23:08:12 shot r2/18-state.png
+23:08:15 WALKING  ·  Worcester Public Ramen Market
+Pause
+Next: All fourteen seals are collected.&#10;The final Golden Chicken rematch waits here in the Market.&#10;Step inside the Kuru Kuru Ramen Counter and press Confirm (X) twice to order The Four-Ajitama Bowl again.&#10;P1 (June): 5 unspent attribute points. Spend them in the Bowl Builder at the ramen counter.&#10;Story quest: The Perfect Pressure. The engineers have modeled the optimal ramen. Taste it and decide what the model is missing.&#10;[?] Ready at the Market: a story choice is waiting.&#10;Tip: Dodge mounts your scooter (2x walking speed). Tip: Press Button 1 to see the world map.&#10;Day 2, 13:20
+Hide text
+PAUSE
+23:08:47 stick p1 0,-127
+23:08:48 slept 0.8
+23:08:51 press p1 X
+23:08:53 slept 2.5
+23:08:55 press p1 B
+23:08:56 slept 1.5
+23:08:59 You're cooked
+Pause
+Your campaign progress is safe.&#10;&#10;Press A: retry  ·  X: ramen counter  ·  LT: explore&#10;NPC Theo  ·  HP 14  ·  Eggs 2&#10;NPC Wren  ·  HP 38  ·  Eggs 2&#10;Your crew is coming to revive you!&#10;LT (Explore binding) / EXPLORE DISTRICT: walk Market and Canal District.
+P1 June DOWN&#10;0 HP   ·   10 eggs
+Hide text
+23:09:20 press p1 A
+23:09:20 slept 0.8
+23:09:21 press p1 A
+23:09:23 slept 2
+23:09:30 The Golden Chicken
+Pause
+Phase I     490 / 600 (82%)
+Phase 1 of 3&#10;P1 100 E12/24 · Theo(NPC) 34! · Wren(NPC) 84
+Hide text
+23:09:45 slept 14
+23:09:45 shot r2/19-1.png
+23:09:49 You're cooked
+Pause
+Your campaign progress is safe.&#10;&#10;Press A: retry  ·  X: ramen counter  ·  LT: explore&#10;NPC Theo DOWN  ·  HP 0  ·  Eggs 1&#10;NPC Wren DOWN  ·  HP 0  ·  Eggs 3&#10;Your crew is coming to revive you!&#10;LT (Explore binding) / EXPLORE DISTRICT: walk Market and Canal District.
+P1 June DOWN&#10;0 HP   ·   12 eggs
+Hide text
+23:10:03 slept 14
+23:10:04 shot r2/19-2.png
+23:10:07 You're cooked
+Pause
+Your campaign progress is safe.&#10;&#10;Press A: retry  ·  X: ramen counter  ·  LT: explore&#10;NPC Theo DOWN  ·  HP 0  ·  Eggs 1&#10;NPC Wren DOWN  ·  HP 0  ·  Eggs 3&#10;Your crew is coming to revive you!&#10;LT (Explore binding) / EXPLORE DISTRICT: walk Market and Canal District.
+P1 June DOWN&#10;0 HP   ·   12 eggs
+Hide text
+23:10:21 slept 14
+23:10:22 shot r2/19-3.png
+23:10:24 You're cooked
+Pause
+Your campaign progress is safe.&#10;&#10;Press A: retry  ·  X: ramen counter  ·  LT: explore&#10;NPC Theo DOWN  ·  HP 0  ·  Eggs 1&#10;NPC Wren DOWN  ·  HP 0  ·  Eggs 3&#10;Your crew is coming to revive you!&#10;LT (Explore binding) / EXPLORE DISTRICT: walk Market and Canal District.
+P1 June DOWN&#10;0 HP   ·   12 eggs
+Hide text
+23:10:38 slept 14
+23:10:39 shot r2/19-4.png
+23:10:41 You're cooked
+Pause
+Your campaign progress is safe.&#10;&#10;Press A: retry  ·  X: ramen counter  ·  LT: explore&#10;NPC Theo DOWN  ·  HP 0  ·  Eggs 1&#10;NPC Wren DOWN  ·  HP 0  ·  Eggs 3&#10;Your crew is coming to revive you!&#10;LT (Explore binding) / EXPLORE DISTRICT: walk Market and Canal District.
+P1 June DOWN&#10;0 HP   ·   12 eggs
+Hide text
+23:11:07 press p1 A
+23:11:08 slept 0.8
+23:11:08 press p1 A
+23:11:10 slept 2
+23:12:01 shot r2/20-after.png
+23:12:03 You're cooked
+Pause
+Your campaign progress is safe.&#10;&#10;Press A: retry  ·  X: ramen counter  ·  LT: explore&#10;NPC Theo DOWN  ·  HP 0  ·  Eggs 1&#10;NPC Wren DOWN  ·  HP 0  ·  Eggs 3&#10;Your crew is coming to revive you!&#10;LT (Explore binding) / EXPLORE DISTRICT: walk Market and Canal District.
+P1 June DOWN&#10;0 HP   ·   12 eggs
+Hide text
+23:12:19 press p1 A
+23:12:19 slept 0.8
+23:12:20 press p1 A
+23:12:21 slept 1.5
+23:12:24 stick p1 60,-127
+23:12:24 slept 0.2
+23:13:10 shot r2/21-after.png
+23:13:13 You're cooked
+Pause
+Your campaign progress is safe.&#10;&#10;Press A: retry  ·  X: ramen counter  ·  LT: explore&#10;NPC Theo DOWN  ·  HP 0  ·  Eggs 0&#10;NPC Wren DOWN  ·  HP 0  ·  Eggs 2&#10;Your crew is coming to revive you!&#10;LT (Explore binding) / EXPLORE DISTRICT: walk Market and Canal District.
+P1 June DOWN&#10;0 HP   ·   12 eggs
+Hide text

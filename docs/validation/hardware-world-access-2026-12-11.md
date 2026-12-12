@@ -70,9 +70,11 @@ Design notes (not defects, decide if intended):
 | Ramen counter order / eat | PASS | ordering and eating work (fullness 36 -> 44); tab header defect D17 |
 | Boss fight (Golden Chicken retry) | PASS | starts, boss HP 600 -> 446, telegraph zones, crew fights |
 | Throw / guard / charge / dodge inputs | PARTIAL | inputs delivered; effects not isolated (virtual pad has no analog trigger axis) |
-| Crew revive of downed P1 | **FAIL (D15)** | |
+| Crew revive of downed P1 | **FAIL (D15) -> PASS after fix `057f4b1b`** | round 2: Theo revived P1 and Wren on the fixed build |
+| P1 revive / cure hold on a controller (Field Manual lessons 11-12) | **FAIL (D22) -> PASS after fix `5cd41645`** | round 2 |
+| Antidote (Guard+Confirm, lesson 13) | PASS | poison 1 -> 0 instantly |
 | Save persistence across force-close | PASS | Day 2 and 12/12 explored kept |
-| Poison cure, cooking, Bowl Builder, Miss Ramen/Betty's interiors, 2-human revive, rumble/adaptive triggers | NOT_RUN | |
+| Cooking, Bowl Builder, Miss Ramen/Betty's interiors, 2-human revive, rumble/adaptive triggers | NOT_RUN | |
 
 ## Defects (numbering continues from round 1, D1-D11)
 
@@ -101,7 +103,7 @@ crossed. The auto-cross loop (`session.h` ~7940) checks every member; the
 ambush loop just above it skips companions. Crew hold a fixed +z offset, so on
 south gates they lead and trigger ~0.75 units early.
 
-**D15, major.** Golden Chicken retry fight (checkpoint 04, solo + crew): P1
+**D15, major, FIXED in `057f4b1b` (root cause in Round 2).** Golden Chicken retry fight (checkpoint 04, solo + crew): P1
 went down at ~14 s; the screen showed the defeat panel ("You're cooked ...
 Press A: retry") together with "Your crew is coming to revive you!" for 15+ s.
 The crew were no longer drawn in the arena and no revive happened. The message
@@ -134,6 +136,47 @@ once input arrives, so the first move lags ~0.5 s.
 
 Also seen: a crew bark can replace the HUD status for a few seconds and hide
 the "[LOCKED GATE]" line right when the player reaches a locked gate.
+
+## Round 2 (same day): revive, cure, poison, and the D15 root cause
+
+Build: hwtest 0.1.90-0.1.93 with a test-only fight trace (`tools/hwtest-fighttrace.patch`:
+arena ticks, result, per-player present/connected/health/revive/poison, P1's frame input,
+tag `RamenFight`). Evidence in `hardware/2026-12-11-world-access-45493cd/r2/`.
+
+**D22, critical, FIXED in `5cd41645`: P1 on a controller could not finish a
+revive or cure hold.** Field Manual lesson 11, P1 within 1.75 of the downed
+partner, A held 3 s: `reviveTicks` climbed to 15-18 and reset several times a
+second (`11-revive-input-trace.log`) while P1's stick, fire, dodge, charge and
+cancel stayed idle; the frame input showed interact dropping to 0 for single
+frames. The HUD refresh in `GameActivity` cleared `interacting[0]` (meant for a
+held touch INTERACT when a pad takes P1) whenever it was set, and that flag is
+also P1's controller Confirm. Players 2-12 were not affected; host tests feed
+native inputs and could not see it. After the fix the same hold runs straight
+to 90 (`12-revive-fixed-trace.log`), the revive and cure lessons complete, and
+the antidote lesson passes.
+
+**D15, FIXED in `057f4b1b`, root cause found.** `native.cpp` calls
+`Session::prepareArenaFrame()` every frame, which reset the arena presence to
+the humans-only mask. With the lone human down, `fightOver()` saw no living
+present player, `bossFightActive()` went false so `step()` skipped restoring
+the crew, `arena.step()` marked them disconnected, and `progress.observe()`
+declared Defeat the frame P1 fell (`17-d15-fight-trace.log`: crew present
+flickering, crew alive but disconnected at the defeat). Regional fights were
+unaffected. Fixed build: no flicker, P1 down no longer ends the fight; in one
+run Theo revived P1 and Wren (P1 back at 50 HP, `21-d15-fixed-trace3.log`); in
+another the boss knocked Theo out mid-channel, a real wipe. New host test drives
+frames the native way and fails without the fix. Host gate 512/512, checksum 3521.
+
+Also found in round 2:
+- **D20 (extended):** after an arrival or Collect, a Collect press does not open
+  the counter until the stick has moved once (the same idle freeze).
+- **D23, minor:** Settings says "20-Lesson Field Manual"; the manual has 21 lessons.
+- **D17 (refined):** `GameActivity` forwards D-pad left/right to the counter as a
+  horizontal axis with a comment saying it switches tabs, but the native counter
+  never reads it.
+- **Harness:** D-pad presses in menus are occasionally dropped on the virtual
+  pad (recheck with a real controller); `tools/menu_select.py` reads the
+  highlighted row instead of counting presses.
 
 ## Harness
 
