@@ -54,7 +54,7 @@ int main() {
   s->levels[0].level=6;
   for(int i=0;i<5;i++) allocate(s->levels[0],Attribute::Vitality);
   s->applyBuilds();
-  require(s->constructEncounter(id,1u,true),"the Golden or Susano encounter builds");
+  require(s->constructEncounter(id,1u,true,false),"the Golden or Susano encounter builds");
   require(s->regional->arena().players[0].health==120,"the Golden rematch and Susano start at build HP");
  }
  std::cout<<"build_health_start: "<<checks<<" checks passed\n";

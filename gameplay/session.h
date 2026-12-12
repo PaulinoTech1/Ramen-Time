@@ -415,6 +415,10 @@ struct Session {
  // bank to participants, so leaving before the killing blow is not a
  // silent reward loss. Transient, never saved.
  unsigned regionalParticipantMask{};
+ // Hunger (2026-12-12): diners whose tier dropped at the last encounter end,
+ // for the post-fight growl. Transient, never saved.
+ unsigned hungerGrowlAfterFight{};
+ void endEncounterHunger(unsigned mask) { hungerGrowlAfterFight|=meal.encounterEnded(mask&4095u); }
  // Co-op party flow (2026-12-09): previous tick's human presence, for
  // join/leave detection. Seeded on the first step so the starting party
  // is never announced as joining. Transient, never saved.
@@ -625,7 +629,7 @@ struct Session {
   if(id==BossId::GoldenChicken && !goldenRematchAvailable(bossProgress)) return false;
   if(id==BossId::SusanoChicken && !bossProgress.susanoDefeated) return false;
   const bool allowSpecial=(id==BossId::GoldenChicken || id==BossId::SusanoChicken);
-  if(!constructEncounter(id,presence,allowSpecial)) return false;
+  if(!constructEncounter(id,presence,allowSpecial,true)) return false;
   activeSparringModifier=(completeGameMode && validBossModifier(bossModifier))?bossModifier:BossModifier::Standard;
   if(activeSparringModifier==BossModifier::ExtraSpicy) {
    regional->arena().modifierDealtPercent=125;
@@ -3488,7 +3492,7 @@ struct Session {
  // path (startRegionalFight still refuses the Golden Chicken and
  // Susano, pinned by golden_rematch_tests) and true for the
  // rematch, Susano, and suite paths.
- bool constructEncounter(BossId id,unsigned presence,bool allowGoldenAndSusano) {
+ bool constructEncounter(BossId id,unsigned presence,bool allowGoldenAndSusano,bool hungerApplies) {
   activeSparringModifier=BossModifier::Standard; // only startOpenWorldRematch re-latches it
   bossAnnouncedPhase=id==BossId::SusanoChicken?1:(id==BossId::GoldenChicken?1:0); bossAnnouncedEnraged=false;
   regionalCinematicDoneThisFight=false; // re-arm the entrance cinematic where the boss has an intro def; Susano has no intro def, so startRegionalIntro starts nothing for Susano (the suite overrides after construction)
@@ -3520,6 +3524,7 @@ struct Session {
   regional->applyKaedamaHeat(kaedama.tier);
   regional->applyBuilds(arena.build);
   regional->startAtBuildHealth();
+  if(hungerApplies) meal.applyHunger(regional->arena()); // campaign fights start from the party's hunger tier; suite fights never
   // Boss fights are inside ramen shops (Boss 2026-12-08): scooters park
   // outside, like every interior. Without this the party returned from
   // a fight still riding with pre-fight velocity retained (traversal
@@ -3542,7 +3547,7 @@ struct Session {
   if(regional.has_value()) return false;
   if(bossProgress.bosses[static_cast<std::size_t>(id)].defeated) return false;
   clearRegionalWipeRetry(); // A8: a fight starting ends the wipe return
-  if(!constructEncounter(id,presence,false)) return false;
+  if(!constructEncounter(id,presence,false,true)) return false;
   auto& r=bossProgress.bosses[static_cast<std::size_t>(id)];
   r.discovered=true; r.encountered=true;
   resetRegionalParticipationSeen();
@@ -3569,7 +3574,7 @@ struct Session {
   if(regional.has_value() || (presence&4095u)==0u) return false; // no human, no fight
   if(!goldenRematchAvailable(bossProgress)) return false;
   clearRegionalWipeRetry(); // A8: a fight starting ends the wipe return
-  if(!constructEncounter(BossId::GoldenChicken,presence,true)) return false;
+  if(!constructEncounter(BossId::GoldenChicken,presence,true,true)) return false;
   auto& r=bossProgress.bosses[static_cast<std::size_t>(BossId::GoldenChicken)];
   r.discovered=true; r.encountered=true;
   resetRegionalParticipationSeen();
@@ -3595,7 +3600,7 @@ struct Session {
   if(!susanoGateOpen(bossProgress,domain)) return false;
   if(bossProgress.susanoDefeated) return false;
   clearRegionalWipeRetry(); // A8: a fight starting ends the wipe return
-  if(!constructEncounter(BossId::SusanoChicken,presence,true)) return false;
+  if(!constructEncounter(BossId::SusanoChicken,presence,true,true)) return false;
   auto& r=bossProgress.bosses[static_cast<std::size_t>(BossId::SusanoChicken)];
   r.discovered=true; r.encountered=true;
   bossProgress.susanoAttemptCount=std::min(100000,std::clamp(bossProgress.susanoAttemptCount,0,100000)+1);
@@ -3621,7 +3626,7 @@ struct Session {
  // no encounter.
  bool startSuiteEncounter(BossId id,unsigned presence) {
   if(regional.has_value()) return false;
-  if(!constructEncounter(id,presence,true)) return false;
+  if(!constructEncounter(id,presence,true,false)) return false;
   regionalCinematicDoneThisFight=true; // D-S7: no entrance cinematic, no intro QTE; the fight starts immediately
   resetRegionalParticipationSeen();
   forceCloseMap(map);
@@ -4030,6 +4035,7 @@ struct Session {
     ambientText=full;
     ambientTextTicks=320;
    }
+   endEncounterHunger(presence|regionalParticipantMask); // every campaign boss win takes the hunger step (suite returned above)
    regional.reset();
    // D3 (area-access audit): a fight ends back in live exploration
    // with the walkers exactly where the fight started and the gate
@@ -4075,6 +4081,7 @@ struct Session {
    regionalWipeRetry=regional->id();
    regionalWipeRetryArmed=false;
    regionalWipeRetryArea=world.area;
+   endEncounterHunger(presence|regionalParticipantMask); // a wipe takes the hunger step too (suite returned above)
    regional.reset(); world.gateCooldown=30; world.requireRelease();
    ambientText=crewMomentText(CrewMoment::Wipe,companions.mask,progress.defeats);
    ambientTextTicks=ambientText.empty()?0:180;
@@ -8160,6 +8167,7 @@ struct Session {
   const bool secondWindHolding=companions.stepSecondWind(arena,presence);
   const bool openingWon=arena.poltriumphDefeated && arena.boss.phase==3 && arena.targetHealth==0;
   if((!secondWindHolding || openingWon) && progress.observe(arena,companions.effectivePresence(presence))) {
+   if(progress.kind!=RunKind::Opening && !suite.active) endEncounterHunger(presence); // Market rematch end; the scripted opening and suite fights are excluded
    if(progress.result==RunResult::Victory) {
     companions.noteCallout(CompanionState::CrewCallout::Victory);
     // A campaign Market win completes the opening however the fight
