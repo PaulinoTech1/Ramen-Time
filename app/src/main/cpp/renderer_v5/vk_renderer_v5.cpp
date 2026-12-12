@@ -15,16 +15,26 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
+#include <cinttypes>
+#include <chrono>
 #include <cmath>
+#include <cstdlib>
 #include <cstring>
+#include <fcntl.h>
 #include <stdexcept>
 #include <unordered_map>
+#include <unistd.h>
+#include <utility>
 #include <vector>
 
 #include "gameplay/procedural_textures.h"
 
 namespace ramen::v5 {
 namespace {
+
+std::atomic<uint32_t> nextProfileSwapchainId{1};
+constexpr uint32_t kMinMeshletsForIndirectDraw = 4;
 
 template <typename T>
 T vkInit(VkStructureType st) {
@@ -44,9 +54,8 @@ uint32_t findMemoryType(const VkPhysicalDeviceMemoryProperties& mp, uint32_t bit
   for (uint32_t i = 0; i < mp.memoryTypeCount; ++i) {
     if ((bits & (1u << i)) && (mp.memoryTypes[i].propertyFlags & req) == req) return i;
   }
-  for (uint32_t i = 0; i < mp.memoryTypeCount; ++i) {
-    if ((bits & (1u << i)) && (mp.memoryTypes[i].propertyFlags & VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT)) return i;
-  }
+  if (req & VK_MEMORY_PROPERTY_LAZILY_ALLOCATED_BIT)
+    return findMemoryType(mp, bits, req & ~VK_MEMORY_PROPERTY_LAZILY_ALLOCATED_BIT);
   throw std::runtime_error("VkRendererV5: no matching Vulkan memory type");
 }
 
@@ -85,7 +94,6 @@ struct DrawBatch {
   bool resident{false}; // Batch B: indices/vertices live in the resident buffers
   uint32_t slot{0xFFFFFFFFu}; // Batch E: resident slot for meshlet culling
   uint32_t meshletFirst{0}, meshletCount{0}; // Batch E: slice in the meshlet SSBO
-  uint32_t cmdFirst{0}; // Batch E: slice in the color command buffer
 };
 
 struct ResidentSlot {
@@ -96,14 +104,11 @@ struct ResidentSlot {
   std::vector<MeshletDesc> meshlets{}; // Batch E: local-space cull records
 };
 
-// Batch E: GPU mirror of the meshlet shader's DrawCmd (VkDrawIndexedIndirectCommand layout).
 struct CullPushGpu {
   float frustumMinMaxXZ[4]{};
   float orthoViewDir[4]{};
-  float orthoSunDir[4]{};
-  uint32_t meshletCount{0};
-  uint32_t staticShadowHit{0};
 };
+static_assert(sizeof(CullPushGpu) == 32);
 struct ContactPushGpu {
   float cam[4]{};
   float projection[4]{};
@@ -122,6 +127,7 @@ struct VkRendererV5::Impl {
   static constexpr uint32_t kMaxIndices = 1048576u;
   static constexpr uint32_t kMaxBoxes = 4096u;
   static constexpr uint32_t kMaxUboSlots = 1024u;
+  static constexpr uint32_t kMaxDrawBatches = kMaxUboSlots / 2;
   static constexpr uint32_t kShadowRes = static_cast<uint32_t>(ramen::kShadowMapSize);
 
   RendererV5Switches sw{};
@@ -162,6 +168,23 @@ struct VkRendererV5::Impl {
   VkCommandPool cmdPool{};
   VkCommandBuffer cmd{};
   VkQueryPool qPool{};
+  uint32_t timestampBits{};
+  PFN_vkGetPastPresentationTimingGOOGLE getPastPresentationTiming{};
+  uint32_t profileSwapchainId{};
+  uint32_t nextProfileFrameId{1};
+  bool profilingFrame{};
+  bool clockProbeAttempted{};
+  int gpuClockFd{-1};
+  struct ProfileFrame {
+    uint32_t id{};
+    uint64_t submitClockHz{};
+    VkResult presentResult{VK_NOT_READY};
+    uint32_t cullGroups{};
+    uint32_t dynamicPacks{};
+    double dynamicPackMs{};
+  } pendingProfile;
+  uint32_t dynamicPacks{};
+  double dynamicPackMs{};
 
   VkRenderPass shadowPass{};
   VkRenderPass mainPass{};
@@ -181,9 +204,13 @@ struct VkRendererV5::Impl {
   PFN_vkCreateRenderPass2KHR pfnCreateRenderPass2{};
   PFN_vkCmdDrawIndexedIndirectCountKHR pfnDrawIndirectCount{};
   static constexpr uint32_t kMaxMeshlets = 16384u;
-  VkBuffer meshletBuf{}, poseBuf{}, shadowCmdBuf{}, colorCmdBuf{}, counterBuf{};
-  VkDeviceMemory meshletMem{}, poseMem{}, shadowCmdMem{}, colorCmdMem{}, counterMem{};
-  MeshletDesc* meshletMap{}; float* poseMap{}; uint32_t* counterMap{};
+  // Each draw can add one partially filled group.
+  static constexpr uint32_t kMaxCullGroups = kMaxMeshlets / kMeshletCullGroupSize + kMaxDrawBatches;
+  VkBuffer meshletBuf{}, cullGroupBuf{}, colorCmdBuf{}, counterBuf{};
+  VkDeviceMemory meshletMem{}, cullGroupMem{}, colorCmdMem{}, counterMem{};
+  MeshletDesc* meshletMap{};
+  MeshletCullGroup* cullGroupMap{};
+  uint32_t* counterMap{};
   VkDescriptorSetLayout meshletDsl{}; VkDescriptorSet meshletSet{};
   VkPipelineLayout meshletLayout{}; VkPipeline meshletPipe{};
   bool meshletReady{false};
@@ -249,8 +276,10 @@ struct VkRendererV5::Impl {
     vkCheck(vkCreateBuffer(device, &ci, nullptr, &b), "vkCreateBuffer");
     VkMemoryRequirements req{};
     vkGetBufferMemoryRequirements(device, b, &req);
-    const uint32_t mt = findMemoryType(memProps, req.memoryTypeBits,
-                                       VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
+    const VkMemoryPropertyFlags memoryFlags = mapped
+        ? VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT
+        : VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT;
+    const uint32_t mt = findMemoryType(memProps, req.memoryTypeBits, memoryFlags);
     VkMemoryAllocateInfo mai{VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO, nullptr, req.size, mt};
     vkCheck(vkAllocateMemory(device, &mai, nullptr, &m), "vkAllocateMemory");
     vkCheck(vkBindBufferMemory(device, b, m, 0), "vkBindBufferMemory");
@@ -297,6 +326,48 @@ struct VkRendererV5::Impl {
     return m;
   }
 
+  void readProfileFrame() {
+    if (!pendingProfile.id) return;
+    st.lastGpuMs = -1.0;
+    uint64_t ticks[2]{};
+    if (qPool && vkGetQueryPoolResults(device, qPool, 0, 2, sizeof(ticks), ticks,
+                                      sizeof(ticks[0]), VK_QUERY_RESULT_64_BIT) == VK_SUCCESS) {
+      // Unsigned subtraction handles 64-bit wrap. Mask shorter counters.
+      uint64_t elapsed = ticks[1] - ticks[0];
+      if (timestampBits < 64) elapsed &= (uint64_t{1} << timestampBits) - 1;
+      if (elapsed) st.lastGpuMs = static_cast<double>(elapsed) * props.limits.timestampPeriod / 1e6;
+    }
+    __android_log_print(ANDROID_LOG_INFO, "RamenVkFrame",
+                        "event=gpu swapchain=%u frame=%u gpu_ms=%.6f submit_clock_hz=%" PRIu64
+                        " present_result=%d cull_groups=%u dynamic_packs=%u dynamic_pack_ms=%.6f",
+                        profileSwapchainId, pendingProfile.id, st.lastGpuMs,
+                        pendingProfile.submitClockHz, int(pendingProfile.presentResult), pendingProfile.cullGroups,
+                        pendingProfile.dynamicPacks, pendingProfile.dynamicPackMs);
+    pendingProfile = {};
+  }
+
+  void readPresentationTimes() {
+    if (!getPastPresentationTiming || !swapchain || !profileSwapchainId) return;
+    std::array<VkPastPresentationTimingGOOGLE, 64> times{};
+    uint32_t count = static_cast<uint32_t>(times.size());
+    const VkResult r = getPastPresentationTiming(device, swapchain, &count, times.data());
+    if (r != VK_SUCCESS && r != VK_INCOMPLETE) return;
+    for (uint32_t i = 0; i < count; ++i) {
+      const auto& time = times[i];
+      if (!time.presentID || !time.actualPresentTime) continue;
+      __android_log_print(ANDROID_LOG_INFO, "RamenVkFrame",
+                          "event=present swapchain=%u frame=%u actual_present_ns=%" PRIu64,
+                          profileSwapchainId, time.presentID, time.actualPresentTime);
+    }
+  }
+
+  uint64_t sampleGpuClock() const {
+    if (gpuClockFd < 0) return 0;
+    char value[32]{};
+    if (pread(gpuClockFd, value, sizeof(value) - 1, 0) <= 0) return 0;
+    return std::strtoull(value, nullptr, 10);
+  }
+
   void releaseSwapchain() {
     if (!device) return;
     for (auto fb : swapFbs) if (fb) vkDestroyFramebuffer(device, fb, nullptr);
@@ -319,9 +390,12 @@ struct VkRendererV5::Impl {
     if (mainDepthMem) vkFreeMemory(device, mainDepthMem, nullptr); mainDepthMem = {};
     if (swapchain) vkDestroySwapchainKHR(device, swapchain, nullptr); swapchain = {};
     swapImages.clear();
+    profileSwapchainId = 0;
+    nextProfileFrameId = 1;
   }
 
   void release() {
+    if (gpuClockFd >= 0) close(gpuClockFd);
     if (device) {
       vkDeviceWaitIdle(device);
       releaseSwapchain();
@@ -358,8 +432,8 @@ struct VkRendererV5::Impl {
       killBuf(posBuf, posMem); killBuf(attrBuf, attrMem); killBuf(idxBuf, idxMem);
       killBuf(boxBuf, boxMem); killBuf(uboBuf, uboMem);
       killBuf(resPosBuf, resPosMem); killBuf(resAttrBuf, resAttrMem); killBuf(resIdxBuf, resIdxMem);
-      killBuf(meshletBuf, meshletMem); killBuf(poseBuf, poseMem);
-      killBuf(shadowCmdBuf, shadowCmdMem); killBuf(colorCmdBuf, colorCmdMem);
+      killBuf(meshletBuf, meshletMem); killBuf(cullGroupBuf, cullGroupMem);
+      killBuf(colorCmdBuf, colorCmdMem);
       killBuf(counterBuf, counterMem); killBuf(contactBuf, contactMem);
       killBuf(vrsStageBuf, vrsStageMem);
       if (qPool) vkDestroyQueryPool(device, qPool, nullptr); qPool = {};
@@ -497,6 +571,8 @@ struct VkRendererV5::Impl {
 
   void createSwapchain(uint32_t reqW, uint32_t reqH) {
     vkCheck(vkDeviceWaitIdle(device), "swapchain waitIdle");
+    readProfileFrame();
+    readPresentationTimes();
     releaseSwapchain();
     VkSurfaceCapabilitiesKHR caps{};
     vkCheck(vkGetPhysicalDeviceSurfaceCapabilitiesKHR(physical, surface, &caps), "surfaceCaps");
@@ -628,12 +704,13 @@ struct VkRendererV5::Impl {
     vkCheck(vkEnumerateDeviceExtensionProperties(physical, nullptr, &ec, nullptr), "enumExtsN");
     std::vector<VkExtensionProperties> exts(ec);
     vkCheck(vkEnumerateDeviceExtensionProperties(physical, nullptr, &ec, exts.data()), "enumExts");
-    bool hasRenderPass2 = false, hasIndirectCount = false;
+    bool hasRenderPass2 = false, hasIndirectCount = false, hasDisplayTiming = false;
     for (const auto& e : exts) {
       if (std::strcmp(e.extensionName, VK_KHR_FRAGMENT_SHADING_RATE_EXTENSION_NAME) == 0) hasVrs = true;
       if (std::strcmp(e.extensionName, VK_EXT_IMAGE_COMPRESSION_CONTROL_EXTENSION_NAME) == 0) hasImgCompCtrl = true;
       if (std::strcmp(e.extensionName, VK_KHR_CREATE_RENDERPASS_2_EXTENSION_NAME) == 0) hasRenderPass2 = true;
       if (std::strcmp(e.extensionName, VK_KHR_DRAW_INDIRECT_COUNT_EXTENSION_NAME) == 0) hasIndirectCount = true;
+      if (std::strcmp(e.extensionName, VK_GOOGLE_DISPLAY_TIMING_EXTENSION_NAME) == 0) hasDisplayTiming = true;
     }
 
     VkPhysicalDeviceProperties2 p2 = vkInit<VkPhysicalDeviceProperties2>(VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2);
@@ -668,12 +745,14 @@ struct VkRendererV5::Impl {
       vkGetPhysicalDeviceSurfaceSupportKHR(physical, i, surface, &sup);
       if (sup && (qfs[i].queueFlags & VK_QUEUE_GRAPHICS_BIT)) { queueFamily = i; break; }
     }
+    timestampBits = qfs[queueFamily].timestampValidBits;
 
     float prio = 1.0f;
     VkDeviceQueueCreateInfo qci{VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO, nullptr, 0, queueFamily, 1, &prio};
     std::vector<const char*> devExts = {VK_KHR_SWAPCHAIN_EXTENSION_NAME};
     if (hasRenderPass2) devExts.push_back(VK_KHR_CREATE_RENDERPASS_2_EXTENSION_NAME);
     if (hasIndirectCount) devExts.push_back(VK_KHR_DRAW_INDIRECT_COUNT_EXTENSION_NAME);
+    if (hasDisplayTiming) devExts.push_back(VK_GOOGLE_DISPLAY_TIMING_EXTENSION_NAME);
     VkPhysicalDeviceFragmentShadingRateFeaturesKHR vrsEn = vkInit<VkPhysicalDeviceFragmentShadingRateFeaturesKHR>(VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FRAGMENT_SHADING_RATE_FEATURES_KHR);
     VkPhysicalDeviceImageCompressionControlFeaturesEXT compEn = vkInit<VkPhysicalDeviceImageCompressionControlFeaturesEXT>(VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_IMAGE_COMPRESSION_CONTROL_FEATURES_EXT);
     void* dNext = nullptr;
@@ -702,6 +781,10 @@ struct VkRendererV5::Impl {
     dci.ppEnabledExtensionNames = devExts.data();
     vkCheck(vkCreateDevice(physical, &dci, nullptr, &device), "vkCreateDevice");
     vkGetDeviceQueue(device, queueFamily, 0, &queue);
+    if (hasDisplayTiming) {
+      getPastPresentationTiming = reinterpret_cast<PFN_vkGetPastPresentationTimingGOOGLE>(
+          vkGetDeviceProcAddr(device, "vkGetPastPresentationTimingGOOGLE"));
+    }
     if (hasVrs) {
       pfnSetVrs = reinterpret_cast<PFN_vkCmdSetFragmentShadingRateKHR>(
           vkGetDeviceProcAddr(device, "vkCmdSetFragmentShadingRateKHR"));
@@ -729,8 +812,6 @@ struct VkRendererV5::Impl {
     VkCommandBufferAllocateInfo cbai{VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO, nullptr,
                                      cmdPool, VK_COMMAND_BUFFER_LEVEL_PRIMARY, 1};
     vkCheck(vkAllocateCommandBuffers(device, &cbai, &cmd), "allocCmd");
-    VkQueryPoolCreateInfo qpci{VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO, nullptr, 0, VK_QUERY_TYPE_TIMESTAMP, 2, 0};
-    vkCheck(vkCreateQueryPool(device, &qpci, nullptr, &qPool), "qPool");
     VkSemaphoreCreateInfo smci = vkInit<VkSemaphoreCreateInfo>(VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO);
     vkCheck(vkCreateSemaphore(device, &smci, nullptr, &imageAvail), "imageAvail");
     VkFenceCreateInfo fci{VK_STRUCTURE_TYPE_FENCE_CREATE_INFO, nullptr, VK_FENCE_CREATE_SIGNALED_BIT};
@@ -860,13 +941,12 @@ struct VkRendererV5::Impl {
     VkPipelineLayoutCreateInfo bplci{VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO, nullptr, 0, 1, &boxDsl, 1, &bpcr};
     vkCheck(vkCreatePipelineLayout(device, &bplci, nullptr, &boxLayout), "boxLayout");
 
-    VkDescriptorPoolSize poolSz[4] = {
+    VkDescriptorPoolSize poolSz[] = {
         {VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC, 1},
-        {VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 2},
-        {VK_DESCRIPTOR_TYPE_STORAGE_BUFFER_DYNAMIC, 3},
+        {VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 5},
         {VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 4}
     };
-    VkDescriptorPoolCreateInfo dpci{VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO, nullptr, 0, 3, 4, poolSz};
+    VkDescriptorPoolCreateInfo dpci{VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO, nullptr, 0, 3, 3, poolSz};
     vkCheck(vkCreateDescriptorPool(device, &dpci, nullptr, &descPool), "descPool");
     VkDescriptorSetLayout dsls[2] = {litDsl, boxDsl};
     VkDescriptorSet sets[2]{};
@@ -962,45 +1042,48 @@ struct VkRendererV5::Impl {
     vkDestroyShaderModule(device, mBoxF, nullptr);
 
     // ---- Batch E: meshlet cull compute (fail-closed to direct draws) ----
-    try {
+    const VkSubgroupFeatureFlags cullFeatures = VK_SUBGROUP_FEATURE_BASIC_BIT | VK_SUBGROUP_FEATURE_BALLOT_BIT;
+    const bool canCullMeshlets = sw.meshletCull && multiDrawIndirect && pfnDrawIndirectCount &&
+        (qfs[queueFamily].queueFlags & VK_QUEUE_COMPUTE_BIT) &&
+        (sgProps.supportedStages & VK_SHADER_STAGE_COMPUTE_BIT) &&
+        (sgProps.supportedOperations & cullFeatures) == cullFeatures &&
+        props.limits.maxComputeWorkGroupInvocations >= kMeshletCullGroupSize &&
+        props.limits.maxComputeWorkGroupSize[0] >= kMeshletCullGroupSize;
+    if (canCullMeshlets) try {
       const VkDeviceSize meshletBytes = sizeof(MeshletDesc) * kMaxMeshlets;
-      const VkDeviceSize cmdBytes = 20u * kMaxMeshlets; // VkDrawIndexedIndirectCommand
+      const VkDeviceSize groupBytes = sizeof(MeshletCullGroup) * kMaxCullGroups;
+      const VkDeviceSize cmdBytes = sizeof(VkDrawIndexedIndirectCommand) * kMaxMeshlets;
+      const VkDeviceSize counterBytes = sizeof(uint32_t) * kMaxDrawBatches;
       createBuf(meshletBytes, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, meshletBuf, meshletMem,
                 reinterpret_cast<void**>(&meshletMap));
-      createBuf(sizeof(float) * 4u * 64u, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, poseBuf, poseMem,
-                reinterpret_cast<void**>(&poseMap));
-      std::memset(poseMap, 0, sizeof(float) * 4u * 64u);
-      createBuf(cmdBytes, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT,
-                shadowCmdBuf, shadowCmdMem, nullptr);
+      createBuf(groupBytes, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, cullGroupBuf, cullGroupMem,
+                reinterpret_cast<void**>(&cullGroupMap));
       createBuf(cmdBytes, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT,
                 colorCmdBuf, colorCmdMem, nullptr);
-      createBuf(256u * 512u, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT |
-                                VK_BUFFER_USAGE_TRANSFER_DST_BIT,
+      createBuf(counterBytes, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT,
                 counterBuf, counterMem, reinterpret_cast<void**>(&counterMap));
-      VkDescriptorSetLayoutBinding mb[5]{};
-      for (uint32_t i = 0; i < 5; ++i) {
+      VkDescriptorSetLayoutBinding mb[4]{};
+      for (uint32_t i = 0; i < 4; ++i) {
         mb[i].binding = i;
-        mb[i].descriptorType = (i == 0 || i == 3 || i == 4)
-                                   ? VK_DESCRIPTOR_TYPE_STORAGE_BUFFER_DYNAMIC
-                                   : VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+        mb[i].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
         mb[i].descriptorCount = 1; mb[i].stageFlags = VK_SHADER_STAGE_COMPUTE_BIT;
       }
       VkDescriptorSetLayoutCreateInfo mdlci = vkInit<VkDescriptorSetLayoutCreateInfo>(VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO);
-      mdlci.bindingCount = 5; mdlci.pBindings = mb;
+      mdlci.bindingCount = 4; mdlci.pBindings = mb;
       vkCheck(vkCreateDescriptorSetLayout(device, &mdlci, nullptr, &meshletDsl), "meshletDsl");
       VkDescriptorSetAllocateInfo mdai = vkInit<VkDescriptorSetAllocateInfo>(VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO);
       mdai.descriptorPool = descPool; mdai.descriptorSetCount = 1; mdai.pSetLayouts = &meshletDsl;
       vkCheck(vkAllocateDescriptorSets(device, &mdai, &meshletSet), "meshletSet");
-      VkDescriptorBufferInfo mInfos[5] = {
-          {meshletBuf, 0, VK_WHOLE_SIZE}, {poseBuf, 0, sizeof(float) * 4u * 64u},
-          {shadowCmdBuf, 0, cmdBytes}, {colorCmdBuf, 0, VK_WHOLE_SIZE}, {counterBuf, 0, VK_WHOLE_SIZE}};
-      VkWriteDescriptorSet mw[5]{};
-      for (uint32_t i = 0; i < 5; ++i) {
+      VkDescriptorBufferInfo mInfos[4] = {
+          {meshletBuf, 0, meshletBytes}, {cullGroupBuf, 0, groupBytes},
+          {colorCmdBuf, 0, cmdBytes}, {counterBuf, 0, counterBytes}};
+      VkWriteDescriptorSet mw[4]{};
+      for (uint32_t i = 0; i < 4; ++i) {
         mw[i] = vkInit<VkWriteDescriptorSet>(VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET);
         mw[i].dstSet = meshletSet; mw[i].dstBinding = i; mw[i].descriptorCount = 1;
         mw[i].descriptorType = mb[i].descriptorType; mw[i].pBufferInfo = &mInfos[i];
       }
-      vkUpdateDescriptorSets(device, 5, mw, 0, nullptr);
+      vkUpdateDescriptorSets(device, 4, mw, 0, nullptr);
       VkPushConstantRange mpc{VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof(CullPushGpu)};
       VkPipelineLayoutCreateInfo mplci = vkInit<VkPipelineLayoutCreateInfo>(VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO);
       mplci.setLayoutCount = 1; mplci.pSetLayouts = &meshletDsl;
@@ -1013,7 +1096,7 @@ struct VkRendererV5::Impl {
       cpci.stage = cs; cpci.layout = meshletLayout;
       const VkResult cpr = vkCreateComputePipelines(device, VK_NULL_HANDLE, 1, &cpci, nullptr, &meshletPipe);
       vkDestroyShaderModule(device, cmod, nullptr);
-      meshletReady = cpr == VK_SUCCESS && pfnDrawIndirectCount != nullptr && multiDrawIndirect;
+      meshletReady = cpr == VK_SUCCESS;
     } catch (...) {
       meshletReady = false; // direct draws remain the path
     }
@@ -1093,7 +1176,7 @@ VkRendererV5::~VkRendererV5() = default;
 
 void VkRendererV5::initialize(ANativeWindow* window) { p->initDevice(window); }
 
-void VkRendererV5::begin(int width, int height) {
+void VkRendererV5::begin(int width, int height, bool profileFrame) {
   const uint32_t w = static_cast<uint32_t>(std::max(1, width));
   const uint32_t h = static_cast<uint32_t>(std::max(1, height));
   // Batch E device-lost: a lost device is terminal for this renderer;
@@ -1106,6 +1189,8 @@ void VkRendererV5::begin(int width, int height) {
   const VkResult waitR = vkWaitForFences(p->device, 1, &p->inFlight, VK_TRUE, UINT64_MAX);
   if (waitR == VK_ERROR_DEVICE_LOST) { p->deviceLost = true; p->st.deviceLost = true; }
   vkCheck(waitR, "waitFence");
+  p->readProfileFrame();
+  if (profileFrame || p->profilingFrame) p->readPresentationTimes();
   vkCheck(vkResetFences(p->device, 1, &p->inFlight), "resetFence");
   VkResult acq = vkAcquireNextImageKHR(p->device, p->swapchain, UINT64_MAX, p->imageAvail,
                                        VK_NULL_HANDLE, &p->acquiredIndex);
@@ -1121,6 +1206,31 @@ void VkRendererV5::begin(int width, int height) {
   if (acq != VK_SUCCESS && acq != VK_SUBOPTIMAL_KHR) {
     if (acq == VK_ERROR_DEVICE_LOST) { p->deviceLost = true; p->st.deviceLost = true; }
     vkCheck(acq, "acquireNextImage");
+  }
+  // A pause in profiling must not look like a long interval between consecutive frames.
+  if (!profileFrame && p->profilingFrame) ++p->nextProfileFrameId;
+  p->profilingFrame = profileFrame;
+  p->dynamicPacks = 0;
+  p->dynamicPackMs = 0.0;
+  if (profileFrame && !p->profileSwapchainId) {
+    p->profileSwapchainId = nextProfileSwapchainId.fetch_add(1, std::memory_order_relaxed);
+    if (!p->qPool && p->timestampBits) {
+      VkQueryPoolCreateInfo info{VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO, nullptr, 0, VK_QUERY_TYPE_TIMESTAMP, 2, 0};
+      const VkResult r = vkCreateQueryPool(p->device, &info, nullptr, &p->qPool);
+      if (r != VK_SUCCESS) {
+        if (r == VK_ERROR_DEVICE_LOST) vkCheck(r, "profile query pool");
+        p->qPool = VK_NULL_HANDLE;
+        p->timestampBits = 0;
+      }
+    }
+    if (!p->clockProbeAttempted) {
+      p->clockProbeAttempted = true;
+      p->gpuClockFd = open("/sys/class/devfreq/34f00000.gpu0/cur_freq", O_RDONLY | O_CLOEXEC);
+    }
+    __android_log_print(ANDROID_LOG_INFO, "RamenVkFrame",
+                        "event=setup swapchain=%u mode=FIFO timestamp_bits=%u display_timing=%d clock_open=%d",
+                        p->profileSwapchainId, p->timestampBits, int(p->getPastPresentationTiming != nullptr),
+                        int(p->gpuClockFd >= 0));
   }
   p->vertCursor = 0; p->idxCursor = 0; p->boxCursor = 0;
   p->batches.clear();
@@ -1178,7 +1288,13 @@ void VkRendererV5::setBossPose(const ramen::BossPose& bp) {
 void VkRendererV5::model(const ramen::Model& m, TagSource tagSource, bool playerLiving,
                          bool animeLayout, int bossPhase) {
   if (!p->frameActive || p->batches.size() >= Impl::kMaxUboSlots / 2) return; // upper half stages shadow UBOs
-  SplitMesh sm = packModelSplitStream(m, tagSource, playerLiving, animeLayout, bossPhase);
+  using Clock = std::chrono::steady_clock;
+  const auto packStart = p->profilingFrame ? Clock::now() : Clock::time_point{};
+  const SplitMesh sm = packIndexedModelSplitStream(m, tagSource, playerLiving, animeLayout, bossPhase);
+  if (p->profilingFrame) {
+    ++p->dynamicPacks;
+    p->dynamicPackMs += std::chrono::duration<double, std::milli>(Clock::now() - packStart).count();
+  }
   if (sm.pos.empty() || sm.indices.empty()) return;
   if (p->vertCursor + sm.pos.size() > Impl::kMaxVerts ||
       p->idxCursor + sm.indices.size() > Impl::kMaxIndices) return;
@@ -1226,39 +1342,48 @@ void VkRendererV5::end() {
     std::memcpy(p->uboMap + (p->batches.size() + i) * p->uboStride, &shd, sizeof(FrameUboGpu));
   }
 
-  // Batch E: build world-space meshlet slices for resident batches.
-  // Centers are baked with the batch actor pose (actorId 0), so the
-  // shader needs no pose lookup; any failure leaves meshletCount 0 and
-  // the batch draws directly.
-  if (p->meshletReady && p->sw.meshletCull) {
-    uint32_t cursor = 0, cmdCursor = 0;
-    for (auto& b : p->batches) {
-      b.meshletFirst = 0; b.meshletCount = 0; b.cmdFirst = 0;
+  // Each eligible draw owns an indirect-command slice and a counter. All groups
+  // run in one dispatch, using centers translated from local to world space here.
+  uint32_t cullGroupCount = 0;
+  if (p->meshletReady) {
+    const uint32_t maxGroups = std::min(Impl::kMaxCullGroups, p->props.limits.maxComputeWorkGroupCount[0]);
+    const std::span groups(p->cullGroupMap, maxGroups);
+    uint32_t cursor = 0;
+    for (uint32_t drawIndex = 0; drawIndex < p->batches.size(); ++drawIndex) {
+      auto& b = p->batches[drawIndex];
       if (!b.resident || b.slot == 0xFFFFFFFFu) continue;
       auto it = p->residentSlots.find(b.slot);
       if (it == p->residentSlots.end() || !it->second.valid) continue;
       const ResidentSlot& rs = it->second;
       const uint32_t n = static_cast<uint32_t>(rs.meshlets.size());
-      if (n < 4 || cursor + n > Impl::kMaxMeshlets || cmdCursor + n > Impl::kMaxMeshlets) continue;
+      if (n < kMinMeshletsForIndirectDraw || n > p->props.limits.maxDrawIndirectCount || n > Impl::kMaxMeshlets - cursor) continue;
+      const uint32_t added = appendMeshletCullGroups(groups.subspan(cullGroupCount), cursor, n, drawIndex);
+      if (!added) continue;
+      cullGroupCount += added;
+      // begin() waited for the previous submission. These coherent host writes
+      // are visible at queue submit, so no GPU buffer fills are needed.
+      p->counterMap[drawIndex] = 0;
       for (uint32_t i = 0; i < n; ++i) {
         MeshletDesc md = rs.meshlets[i];
         md.center[0] += b.ubo.actorPose[0];
         md.center[2] += b.ubo.actorPose[1];
         md.firstIndex += rs.iOff;
         md.vertexOffset += rs.vOff;
-        md.actorId = 0;
         p->meshletMap[cursor + i] = md;
       }
-      b.meshletFirst = cursor; b.meshletCount = n; b.cmdFirst = cmdCursor;
-      cursor += (n + 7u) & ~7u;      // 256B dynamic-offset alignment
-      cmdCursor += (n + 63u) & ~63u; // 256B dynamic-offset alignment
+      b.meshletFirst = cursor;
+      b.meshletCount = n;
+      cursor += n;
     }
   }
 
   VkCommandBufferBeginInfo bi = vkInit<VkCommandBufferBeginInfo>(VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO);
   vkCheck(vkBeginCommandBuffer(p->cmd, &bi), "beginCmd");
-  vkCmdResetQueryPool(p->cmd, p->qPool, 0, 2);
-  vkCmdWriteTimestamp(p->cmd, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, p->qPool, 0);
+  const bool measureGpu = p->profilingFrame && p->qPool;
+  if (measureGpu) {
+    vkCmdResetQueryPool(p->cmd, p->qPool, 0, 2);
+    vkCmdWriteTimestamp(p->cmd, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, p->qPool, 0);
+  }
 
   BoxPushGpu bpc{};
   std::memcpy(bpc.cam, p->curUbo.cam, 16);
@@ -1306,9 +1431,8 @@ void VkRendererV5::end() {
                          0, 0, nullptr, 0, nullptr, 1, &vb);
   }
 
-  // Batch E: meshlet cull dispatches (color commands only; the shadow
-  // pass keeps direct draws, which is conservative for casters).
-  if (p->meshletReady && p->sw.meshletCull) {
+  // Color meshlet culling shares one dispatch and one dependency for indirect reads.
+  if (cullGroupCount) {
     const float halfW = p->curHalf * p->curAspect;
     const float halfZ = p->curHalf / std::max(0.2f, p->curCam.tiltZ) + 4.0f;
     CullPushGpu cull{};
@@ -1317,31 +1441,16 @@ void VkRendererV5::end() {
     cull.frustumMinMaxXZ[2] = p->curCam.panZ - halfZ;
     cull.frustumMinMaxXZ[3] = p->curCam.panZ + halfZ;
     cull.orthoViewDir[1] = p->curCam.tiltZ; cull.orthoViewDir[2] = p->curCam.tiltY;
-    cull.orthoSunDir[1] = p->curCam.tiltZ; cull.orthoSunDir[2] = p->curCam.tiltY;
-    cull.staticShadowHit = 0;
-    for (size_t i = 0; i < p->batches.size(); ++i) {
-      const DrawBatch& b = p->batches[i];
-      if (b.meshletCount == 0) continue;
-      const uint32_t counterOff = static_cast<uint32_t>(i) * 256u;
-      vkCmdFillBuffer(p->cmd, p->counterBuf, counterOff, 16u, 0u);
-      VkMemoryBarrier fb{VK_STRUCTURE_TYPE_MEMORY_BARRIER, nullptr,
-                         VK_ACCESS_TRANSFER_WRITE_BIT, VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_SHADER_WRITE_BIT};
-      vkCmdPipelineBarrier(p->cmd, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
-                           0, 1, &fb, 0, nullptr, 0, nullptr);
-      vkCmdBindPipeline(p->cmd, VK_PIPELINE_BIND_POINT_COMPUTE, p->meshletPipe);
-      const uint32_t dynOffs[3] = {b.meshletFirst * static_cast<uint32_t>(sizeof(MeshletDesc)),
-                                   b.cmdFirst * 20u, counterOff};
-      vkCmdBindDescriptorSets(p->cmd, VK_PIPELINE_BIND_POINT_COMPUTE, p->meshletLayout, 0, 1,
-                              &p->meshletSet, 3, dynOffs);
-      cull.meshletCount = b.meshletCount;
-      vkCmdPushConstants(p->cmd, p->meshletLayout, VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof(CullPushGpu), &cull);
-      vkCmdDispatch(p->cmd, (b.meshletCount + 127u) / 128u, 1, 1);
-      ++p->meshletDispatches;
-      VkMemoryBarrier cb{VK_STRUCTURE_TYPE_MEMORY_BARRIER, nullptr,
-                         VK_ACCESS_SHADER_WRITE_BIT, VK_ACCESS_INDIRECT_COMMAND_READ_BIT};
-      vkCmdPipelineBarrier(p->cmd, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, VK_PIPELINE_STAGE_DRAW_INDIRECT_BIT,
-                           0, 1, &cb, 0, nullptr, 0, nullptr);
-    }
+    vkCmdBindPipeline(p->cmd, VK_PIPELINE_BIND_POINT_COMPUTE, p->meshletPipe);
+    vkCmdBindDescriptorSets(p->cmd, VK_PIPELINE_BIND_POINT_COMPUTE, p->meshletLayout, 0, 1,
+                            &p->meshletSet, 0, nullptr);
+    vkCmdPushConstants(p->cmd, p->meshletLayout, VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof(CullPushGpu), &cull);
+    vkCmdDispatch(p->cmd, cullGroupCount, 1, 1);
+    ++p->meshletDispatches;
+    VkMemoryBarrier cb{VK_STRUCTURE_TYPE_MEMORY_BARRIER, nullptr,
+                       VK_ACCESS_SHADER_WRITE_BIT, VK_ACCESS_INDIRECT_COMMAND_READ_BIT};
+    vkCmdPipelineBarrier(p->cmd, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, VK_PIPELINE_STAGE_DRAW_INDIRECT_BIT,
+                         0, 1, &cb, 0, nullptr, 0, nullptr);
   }
 
   // Pass 1: 1024x1024 D16_UNORM Shadow Pass
@@ -1433,9 +1542,9 @@ void VkRendererV5::end() {
       uint32_t dynOff = static_cast<uint32_t>(i) * p->uboStride;
       vkCmdBindDescriptorSets(p->cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, p->litLayout, 0, 1, &p->litSet, 1, &dynOff);
       if (p->batches[i].meshletCount > 0 && p->meshletReady) {
-        p->pfnDrawIndirectCount(p->cmd, p->colorCmdBuf, p->batches[i].cmdFirst * 20u,
-                                p->counterBuf, static_cast<uint32_t>(i) * 256u + 4u,
-                                p->batches[i].meshletCount, 20u);
+        constexpr uint32_t commandStride = sizeof(VkDrawIndexedIndirectCommand);
+        p->pfnDrawIndirectCount(p->cmd, p->colorCmdBuf, p->batches[i].meshletFirst * commandStride,
+                                p->counterBuf, i * sizeof(uint32_t), p->batches[i].meshletCount, commandStride);
       } else {
         vkCmdDrawIndexed(p->cmd, p->batches[i].indexCount, 1, p->batches[i].firstIndex, p->batches[i].vertexOffset, 0);
       }
@@ -1491,7 +1600,7 @@ void VkRendererV5::end() {
     vkCmdPipelineBarrier(p->cmd, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT,
                          0, 0, nullptr, 0, nullptr, 1, &sb);
   }
-  vkCmdWriteTimestamp(p->cmd, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, p->qPool, 1);
+  if (measureGpu) vkCmdWriteTimestamp(p->cmd, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, p->qPool, 1);
   vkCheck(vkEndCommandBuffer(p->cmd), "endCmd");
 
   VkPipelineStageFlags waitStage = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
@@ -1499,6 +1608,8 @@ void VkRendererV5::end() {
   si.waitSemaphoreCount = 1; si.pWaitSemaphores = &p->imageAvail; si.pWaitDstStageMask = &waitStage;
   si.commandBufferCount = 1; si.pCommandBuffers = &p->cmd;
   si.signalSemaphoreCount = 1; si.pSignalSemaphores = &p->renderDone[p->acquiredIndex];
+  const uint32_t profileFrameId = p->profilingFrame ? p->nextProfileFrameId++ : 0;
+  const uint64_t submitClockHz = profileFrameId ? p->sampleGpuClock() : 0;
   const VkResult subR = vkQueueSubmit(p->queue, 1, &si, p->inFlight);
   if (subR == VK_ERROR_DEVICE_LOST) { p->deviceLost = true; p->st.deviceLost = true; }
   vkCheck(subR, "queueSubmit");
@@ -1506,7 +1617,12 @@ void VkRendererV5::end() {
   VkPresentInfoKHR pi = vkInit<VkPresentInfoKHR>(VK_STRUCTURE_TYPE_PRESENT_INFO_KHR);
   pi.waitSemaphoreCount = 1; pi.pWaitSemaphores = &p->renderDone[p->acquiredIndex];
   pi.swapchainCount = 1; pi.pSwapchains = &p->swapchain; pi.pImageIndices = &p->acquiredIndex;
+  const VkPresentTimeGOOGLE time{profileFrameId, 0}; // Associate timing without imposing a desired deadline.
+  const VkPresentTimesInfoGOOGLE times{VK_STRUCTURE_TYPE_PRESENT_TIMES_INFO_GOOGLE, nullptr, 1, &time};
+  if (profileFrameId && p->getPastPresentationTiming) pi.pNext = &times;
   const VkResult presR = vkQueuePresentKHR(p->queue, &pi);
+  if (profileFrameId) p->pendingProfile = {profileFrameId, submitClockHz, presR, cullGroupCount,
+                                         p->dynamicPacks, p->dynamicPackMs};
   if (presR == VK_ERROR_DEVICE_LOST) { p->deviceLost = true; p->st.deviceLost = true; }
   else if (presR == VK_ERROR_OUT_OF_DATE_KHR) p->swapchainDirty = true;
   // SUBOPTIMAL present: same permanent IDENTITY-vs-ROTATE case as acquire;
@@ -1529,7 +1645,7 @@ bool VkRendererV5::residentModel(uint32_t slot, uint64_t revision, const ramen::
   if (!p->device) return false;
   auto it = p->residentSlots.find(slot);
   if (it != p->residentSlots.end() && it->second.valid && it->second.revision == revision) return true;
-  SplitMesh sm = packModelSplitStream(m, tagSource, playerLiving, animeLayout, bossPhase);
+  SplitMesh sm = packIndexedModelSplitStream(m, tagSource, playerLiving, animeLayout, bossPhase);
   if (sm.pos.empty() || sm.indices.empty()) return false;
   if (sm.pos.size() > Impl::kMaxVerts || sm.indices.size() > Impl::kMaxIndices) return false;
   if (p->resVertCursor + sm.pos.size() > Impl::kMaxVerts ||
@@ -1545,6 +1661,9 @@ bool VkRendererV5::residentModel(uint32_t slot, uint64_t revision, const ramen::
     p->resIdxCursor = 0;
     ++p->residentResets;
   }
+  if (p->meshletReady && sm.indices.size() / 3 > (kMinMeshletsForIndirectDraw - 1) * kMaxTrisPerMeshlet) {
+    buildSplitMeshMeshlets(sm);
+  }
   ResidentSlot rs{};
   rs.revision = revision;
   rs.vOff = p->resVertCursor;
@@ -1553,13 +1672,13 @@ bool VkRendererV5::residentModel(uint32_t slot, uint64_t revision, const ramen::
   rs.iCount = static_cast<uint32_t>(sm.indices.size());
   rs.bounds = sm.bounds;
   rs.valid = true;
-  rs.meshlets = sm.meshlets; // Batch E: local-space cull records
+  rs.meshlets = std::move(sm.meshlets);
   std::memcpy(p->resPosMap + rs.vOff, sm.pos.data(), sm.pos.size() * sizeof(PosVertex8));
   std::memcpy(p->resAttrMap + rs.vOff, sm.attr.data(), sm.attr.size() * sizeof(AttrVertex16));
   std::memcpy(p->resIdxMap + rs.iOff, sm.indices.data(), sm.indices.size() * sizeof(uint16_t));
   p->resVertCursor += rs.vCount;
   p->resIdxCursor += rs.iCount;
-  p->residentSlots[slot] = rs;
+  p->residentSlots[slot] = std::move(rs);
   ++p->residentUploads;
   return true;
 }
@@ -1569,7 +1688,7 @@ bool VkRendererV5::residentCurrent(uint32_t slot, uint64_t revision) const {
   return it != p->residentSlots.end() && it->second.valid && it->second.revision == revision;
 }
 
-void VkRendererV5::drawResident(uint32_t slot) {
+void VkRendererV5::drawResident(uint32_t slot, bool allowMeshletCull) {
   if (!p->frameActive || p->batches.size() >= Impl::kMaxUboSlots / 2) return;
   auto it = p->residentSlots.find(slot);
   if (it == p->residentSlots.end() || !it->second.valid) return;
@@ -1583,7 +1702,7 @@ void VkRendererV5::drawResident(uint32_t slot) {
   b.ubo.boundsMin[0] = rs.bounds.minP.x; b.ubo.boundsMin[1] = rs.bounds.minP.y; b.ubo.boundsMin[2] = rs.bounds.minP.z;
   b.ubo.boundsExt[0] = ext.x; b.ubo.boundsExt[1] = ext.y; b.ubo.boundsExt[2] = ext.z;
   b.resident = true;
-  b.slot = slot; // Batch E: meshlet cull source
+  if (allowMeshletCull) b.slot = slot;
   p->batches.push_back(b);
 }
 

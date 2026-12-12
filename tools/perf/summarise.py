@@ -3,6 +3,7 @@
 import argparse
 import codecs
 import json
+from math import ceil, isfinite
 from pathlib import Path
 import re
 
@@ -11,6 +12,47 @@ def read_log(path):
     data = Path(path).read_bytes()
     encoding = "utf-16" if data.startswith((codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)) else "utf-8-sig"
     return data.decode(encoding, errors="replace")
+
+
+def summarise_vulkan(lines):
+    submissions = {}
+    presents = {}
+    for line in lines:
+        if 'RamenVkFrame' not in line or 'event=' not in line:
+            continue
+        process = re.search(r'RamenVkFrame\(\s*(\d+)\)', line)
+        fields = dict(field.split('=', 1) for field in line[line.index('event='):].split() if '=' in field)
+        try:
+            key = (process.group(1) if process else '', int(fields['swapchain']), int(fields['frame']))
+            if fields['event'] == 'gpu':
+                submissions[key] = (float(fields['gpu_ms']), int(fields['submit_clock_hz']))
+            elif fields['event'] == 'present':
+                presents[key] = int(fields['actual_present_ns'])
+        except (KeyError, ValueError):
+            continue
+    if not (submissions or presents):
+        return
+
+    def span(values):
+        if not values:
+            return 'unsampled'
+        values = sorted(values)
+        return 'p50 %.3f p99 %.3f max %.3f' % (
+            values[ceil(0.50 * len(values)) - 1], values[ceil(0.99 * len(values)) - 1], values[-1])
+
+    elapsed = [ms for ms, _ in submissions.values() if ms > 0 and isfinite(ms)]
+    intervals = []
+    for (process, swapchain, frame), actual_ns in presents.items():
+        previous_ns = presents.get((process, swapchain, frame - 1), 0)
+        if 0 < previous_ns < actual_ns:
+            intervals.append((actual_ns - previous_ns) / 1e6)
+    joined = len(submissions.keys() & presents.keys())
+    clock_samples = sum(hz > 0 for _, hz in submissions.values())
+    print(f'Vulkan FIFO submissions={len(submissions)} actual_presents={len(presents)} '
+          f'matched_frames={joined} submit_clock_samples={clock_samples}')
+    print(f'Vulkan gpu_ms samples={len(elapsed)} {span(elapsed)}')
+    print(f'Vulkan present_interval_ms consecutive_samples={len(intervals)} {span(intervals)} '
+          f'over_25ms={sum(ms > 25 for ms in intervals)}')
 
 
 def summarize_frames(frames):
@@ -94,6 +136,7 @@ def main(path):
                 pass
         if "RamenPerf" in line and "n=" in line:
             perf.append(line[line.index("n="):])
+    summarise_vulkan(lines)
     summarize_frames(frames)
     summarize_perf(perf)
     errors = [line for line in lines if "FATAL" in line or re.search(r"\bgl_error=[1-9]\d*\b", line)]

@@ -27,7 +27,7 @@
 #include "gameplay/voice_text.h" // Voice milestone (C4): speakableText() derivation, refreshed once per frame below
 #include "gameplay/cutaway.h" // world navigation 2026-11-16: buildings in front of a player drop to stubs
 #include "gameplay/transition_residency.h" // fix batch 0606: adjacent-area prefetch decisions
-#include "gameplay/material_kit.h" // transformModel for the early-game wayfinding arrow
+#include "gameplay/wayfinding_arrow_mesh.h"
 #include "gameplay/save_migration.h"
 #include "gameplay/draw_result.h" // drawModel(expression): no copy of an existing Model
 #include "gameplay/egg_scatter.h"
@@ -1379,28 +1379,31 @@ void drawWayfindingArrow(unsigned presence) {
  const float dx=tx-p.x,dz=tz-p.z;
  const float len=std::sqrt(dx*dx+dz*dz);
  if(len<ramen::kWayfindingArrowHideRange) return;
- const float rotY=std::atan2(dx,dz);
- // AAA Slice 4.2: intent-colored 3D ground chevron with dark high-contrast outline
- // (Gold = main objective, Cyan = secondary/free-roam, Warm Coral = nearest open ramen shop when HP < 50%).
- auto buildArrow=[](const std::array<float,3>& fill){
-  ramen::Model m;
-  ramen::kitDetail::Adder add{m};
-  const std::array<float,3> edge{0.08f,0.07f,0.06f};
-  add.box(0,0.03f,0.18f,0.16f,0.025f,0.28f,edge);
-  add.box(0,0.045f,0.18f,0.12f,0.02f,0.24f,fill);
-  add.box(0,0.03f,0.48f,0.28f,0.025f,0.14f,edge);
-  add.box(0,0.045f,0.48f,0.22f,0.02f,0.10f,fill);
-  add.box(-0.16f,0.03f,0.36f,0.10f,0.025f,0.12f,edge);
-  add.box(0.16f,0.03f,0.36f,0.10f,0.025f,0.12f,edge);
-  add.box(-0.16f,0.045f,0.36f,0.07f,0.02f,0.09f,fill);
-  add.box(0.16f,0.045f,0.36f,0.07f,0.02f,0.09f,fill);
-  return m;
- };
- static const ramen::Model arrowMain=buildArrow({0.98f,0.84f,0.28f});
- static const ramen::Model arrowSide=buildArrow({0.32f,0.88f,0.96f});
- static const ramen::Model arrowShop=buildArrow({0.98f,0.48f,0.36f});
- const ramen::Model& chosen=(intent==ramen::Session::WaypointIntent::NearestShop)?arrowShop:((intent==ramen::Session::WaypointIntent::SideQuest)?arrowSide:arrowMain);
- drawModel(ramen::transformModel(chosen,p.x,0.f,p.z,rotY));
+ static const auto arrows=[] {
+  std::array<ramen::Model,ramen::kWayfindingArrowColors.size()> models;
+  for(std::size_t i=0;i<models.size();++i) models[i]=ramen::buildWayfindingArrowMesh(ramen::kWayfindingArrowColors[i]);
+  return models;
+ }();
+ using Intent=ramen::Session::WaypointIntent;
+ const unsigned color=intent==Intent::NearestShop?2u:intent==Intent::SideQuest?1u:0u;
+ const auto& model=arrows[color];
+ const unsigned slot=ramen::kWayfindingArrowCacheBase+color;
+#if defined(RAMEN_BUILD_VULKAN_V5)
+ if(vulkanBackendActive()) {
+  if(vkRenderer->residentModel(slot,1,model)) {
+   vkRenderer->setActorPose(p.x,p.z,0.f,0.f,dx,dz);
+   vkRenderer->drawResident(slot,false); // The meshlet culler only translates its bounds.
+   return;
+  }
+ } else
+#endif
+ if(gpu.stream && gpu.residentActors) {
+  flushBoxes();
+  gpu.cached(model,slot,1,p.x,p.z,0.f,dx,dz);
+  legacyState();
+  return;
+ }
+ drawModel(ramen::transformModel(model,p.x,0.f,p.z,std::atan2(dx,dz)));
 }
 void applyScooterSpeedZoom(ramen::CameraFrame& frame,unsigned presence) {
  static float scooterZoomFactor=1.0f;
@@ -2982,7 +2985,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
   try {
    marketProjection=(!session.world.exploring && opening.stage!=ramen::OpeningStage::OutsideMarket) || session.tutorial.active || session.tutorialBoss.active || session.targetChallenge.active; // same derivation as the GLES branch (district NPC culling reads it)
    ramen::npcMeshCacheBeginFrame(); // CPU cache frame tick, same as the GLES branch
-   vkRenderer->begin(windowW,windowH);
+   vkRenderer->begin(windowW,windowH,profiler.enabled);
    vkRenderer->camera(currentCameraFrame,aspect,viewHalfHeight(),!session.outdoors());
    { // Batch C: shadow fit + wide floor/backdrop, mirroring the GLES frame prologue
     const ramen::ShadowFit fit=ramen::shadowFit(currentCameraFrame,aspect,viewHalfHeight(),ramen::kShadowMapSize);

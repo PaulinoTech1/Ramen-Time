@@ -30,6 +30,7 @@
 #include "gameplay/models.h"
 #include "gameplay/render_cache.h"
 #include "gameplay/renderer_v5_types.h"
+#include "gameplay/wayfinding_arrow_mesh.h"
 
 namespace {
 
@@ -64,6 +65,58 @@ ramen::Player makePlayer(int hp) {
 
 int main() {
   using namespace ramen::v5;
+
+  // Draws share one dispatch. Each keeps a disjoint command slice and counter,
+  // including a draw that spans a full workgroup and a partial workgroup.
+  {
+    std::array<MeshletCullGroup,3> groups{};
+    const uint32_t a = appendMeshletCullGroups(groups, 0, kMeshletCullGroupSize + 1, 2);
+    const uint32_t b = appendMeshletCullGroups(std::span(groups).subspan(a), kMeshletCullGroupSize + 1, 17, 4);
+    require(a == 2 && b == 1, "workgroups cover two draws in one dispatch");
+    require(groups[0].firstMeshlet == 0 && groups[0].meshletCount == kMeshletCullGroupSize &&
+            groups[1].firstMeshlet == kMeshletCullGroupSize && groups[1].meshletCount == 1,
+            "full and partial groups cover each meshlet once");
+    require(groups[0].firstCommand == 0 && groups[1].firstCommand == 0 &&
+            groups[0].drawIndex == 2 && groups[1].drawIndex == 2,
+            "groups of the same draw share the command range and counter");
+    require(groups[2].firstMeshlet == kMeshletCullGroupSize + 1 && groups[2].meshletCount == 17 &&
+            groups[2].firstCommand == kMeshletCullGroupSize + 1 && groups[2].drawIndex == 4,
+            "the second draw starts after the first command slice");
+    require(appendMeshletCullGroups(std::span(groups).last(1), 90, kMeshletCullGroupSize + 1, 6) == 0 &&
+            groups[2].drawIndex == 4, "overflow leaves existing groups intact for direct-draw fallback");
+  }
+
+  // The resident arrow must carry the rotation tag on every vertex and retain
+  // its authored colors and pose when the backend uses a local-space mesh.
+  for (const auto& color : ramen::kWayfindingArrowColors) {
+    const auto local = ramen::buildWayfindingArrowMesh(color);
+    const auto packed = packModelSplitStream(local);
+    require(packed.indices.size() == 288, "arrow keeps its eight boxes");
+    for (const auto& vertex : packed.pos) require(vertex.poseTag == 1, "arrow vertex rotates with heading");
+    const auto matchesColor = [&](const AttrVertex16& attr) {
+      return attr.r == toUnorm8(color[0]) && attr.g == toUnorm8(color[1]) && attr.b == toUnorm8(color[2]);
+    };
+    require(std::any_of(packed.attr.begin(), packed.attr.end(), matchesColor), "arrow keeps the intent fill color");
+    for (const auto& heading : {std::array{0.f, 1.f}, std::array{1.f, 0.f}, std::array{0.f, -1.f}, std::array{-2.f, 3.f}}) {
+      constexpr float x = 4.25f, z = -6.5f;
+      const auto world = ramen::transformModel(local, x, 0.f, z, std::atan2(heading[0], heading[1]));
+      const float length = std::hypot(heading[0], heading[1]);
+      const float s = heading[0] / length, c = heading[1] / length;
+      for (std::size_t i = 0; i < local.parts.size(); ++i) {
+        require(world.parts[i].poseTag == 0, "CPU fallback strips the rotation tag");
+        for (std::size_t j = 0; j < local.parts[i].mesh.vertices.size(); ++j) {
+          const auto& v = local.parts[i].mesh.vertices[j];
+          const auto& expected = world.parts[i].mesh.vertices[j];
+          require(std::abs(x + v.x*c + v.z*s - expected.x) < 2e-6f &&
+                  std::abs(z - v.x*s + v.z*c - expected.z) < 2e-6f && v.y == expected.y,
+                  "resident position matches CPU fallback");
+          require(std::abs(v.nx*c + v.nz*s - expected.nx) < 2e-6f &&
+                  std::abs(-v.nx*s + v.nz*c - expected.nz) < 2e-6f && v.ny == expected.ny,
+                  "resident normal matches CPU fallback");
+        }
+      }
+    }
+  }
 
   // 1. Live Ramen Time Player Models (slots 0..11 x 5 states, including bars 17..19)
   for (int slot = 0; slot < 12; ++slot) {
@@ -266,10 +319,17 @@ int main() {
       hall.parts.push_back(part);
     }
     const auto packed = ramen::v5::packModelSplitStream(hall);
+    const auto direct = ramen::v5::packIndexedModelSplitStream(hall);
     require(packed.indices.size() == 81u * 3u,
             "81-part static model packs to 81 triangles");
     require(packed.pos.size() == 81u * 3u,
             "81-part static model keeps every vertex");
+    require(direct.meshlets.empty() && !packed.meshlets.empty(), "direct geometry omits culling metadata");
+    require(direct.indices == packed.indices, "direct geometry keeps triangle order and indices");
+    require(direct.pos.size() == packed.pos.size() && direct.attr.size() == packed.attr.size() &&
+            std::memcmp(direct.pos.data(), packed.pos.data(), packed.pos.size() * sizeof(packed.pos[0])) == 0 &&
+            std::memcmp(direct.attr.data(), packed.attr.data(), packed.attr.size() * sizeof(packed.attr[0])) == 0,
+            "direct and resident geometry have identical vertex streams");
   }
 
   // Batch E host helpers: mip chains, VRS resampling, contact discs, meshlet frustum.
