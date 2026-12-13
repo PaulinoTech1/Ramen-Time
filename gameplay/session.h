@@ -243,7 +243,7 @@ struct RegionalFight {
  }
 };
 struct Session {
- MarketOpening opening; Arena arena{makeOpeningFight()}; Restaurant meal; Narrative story; MarketCat cat; Weather weather; DistrictWorld world; WinterRomance winter; FortuneEncounter fortune; NpcChats chats; CampaignProgress progress; QuestLog quests; HospitalVisitor hospital; StoryQuestRuntime storyQuests; StormRun stormRun; /* quest 17 ride: transient, never saved (storm_delivery.h) */ FestivalModal festival; MovesTutorial tutorial; // Feel Alive Batch E: transient, never saved
+ MarketOpening opening; Arena arena{makeOpeningFight()}; Restaurant meal; Narrative story; MarketCat cat; Weather weather; DistrictWorld world; WinterRomance winter; FortuneEncounter fortune; NpcChats chats; CampaignProgress progress; QuestLog quests; HospitalVisitor hospital; StoryQuestRuntime storyQuests; StormRun stormRun; /* quest 17 ride: transient, never saved (storm_delivery.h) */ EggMarch eggMarch; /* quest 11 march: transient, never saved (fourth_egg_march.h) */ FestivalModal festival; MovesTutorial tutorial; // Feel Alive Batch E: transient, never saved
  VoiceQueue voice; // Voice milestone (C4): the current utterance queue, transient, never saved; refreshed once per rendered frame from speakableText()
  // Culinary Power Progression: per-player levels and Bowl Builder loadouts.
  // The opening fight is level 1 with the starting loadout, so the baseline
@@ -1354,6 +1354,29 @@ struct Session {
   if(!clause.empty()) line+=" "+clause;
   return line;
  }
+ // The march's guide line: where it is going, whether it is keeping up,
+ // its spirit, and the gate toward the next stop.
+ std::string eggVenueLine(const EggVenue& v) const {
+  if(v.area==AreaId::Count) return "a chicken's restaurant";
+  const auto* def=v.chicken!=BossId::Count?bossDef(v.chicken):nullptr;
+  if(def!=nullptr) return std::string(def->displayName)+"'s restaurant in "+areaShortName(v.area);
+  return std::string("the ramen shop in ")+areaShortName(v.area);
+ }
+ std::string eggMarchGoal() const {
+  std::string line="Fourth Egg Syndrome: lead the march to "+eggVenueLine(eggMarch.venue)+". Spirit "+std::to_string(eggMarch.spiritPercent())+"%.";
+  if(!eggMarch.following) {
+   line+=eggMarch.area==world.area?" The march stopped: go back to them.":" The march is still in "+std::string(areaShortName(eggMarch.area))+": go back for them.";
+   return line;
+  }
+  if(eggMarch.atVenue) {
+   line+=eggMarch.venue.chicken!=BossId::Count?" Press Confirm to face the chicken, or hold here for the speech":" Hold here for the speech";
+   line+=" ("+std::to_string((kSpeechTicks-eggMarch.speechTicks+59)/60)+" s).";
+   return line;
+  }
+  const std::string clause=directionClause(eggMarch.venue.area);
+  if(!clause.empty() && eggMarch.venue.area!=world.area) line+=" "+clause;
+  return line;
+ }
  std::string explorationGoal() const {
   // Session A O2 (2026-11-26): the suite pause panel showed campaign
   // copy ("Next: The errand...") because this line read campaign
@@ -1366,6 +1389,8 @@ struct Session {
   // Noodles in the Storm: the ride owns the guide while the bowls are
   // out, so the next doorway and the clock read first.
   if(stormRun.active) return stormRunGoal();
+  // Fourth Egg Syndrome: the march owns the guide while it is out.
+  if(eggMarch.active) return eggMarchGoal();
   const auto o=objectiveState();
   // Batch C (R2): the picked quest replaces the campaign line until
   // cleared, except in Recovery, where the errand line wins and the
@@ -1738,7 +1763,7 @@ struct Session {
   if(regional.has_value()) return false;
   if(chats.active() || winter.modalActive() || fortuneBlocking() || story.active) return false;
   if(missInterior.ordering) return false;
-  if(sealCount(bossProgress)>=kWayfindingArrowSealLimit && !stormRun.active) return false; // the storm ride always gets its arrow
+  if(sealCount(bossProgress)>=kWayfindingArrowSealLimit && !stormRun.active && !eggMarch.active) return false; // the storm ride and the march always get their arrow
   return true;
  }
  // The next hop or in-area objective spot, in the current area
@@ -1828,6 +1853,23 @@ struct Session {
     if(stormSide==2) { x=0.f; z=stormDef.northGateZ; return true; }
     return false;
    }
+  }
+  // Fourth Egg Syndrome: the arrow points back to a march left behind,
+  // and otherwise to the venue.
+  if(eggMarch.active) {
+   AreaId target=eggMarch.venue.area; float tx=eggMarch.venue.x,tz=eggMarch.venue.z;
+   if(!eggMarch.following) { target=eggMarch.area; tx=eggMarch.x; tz=eggMarch.z; }
+   if(target==world.area) { x=tx; z=tz; return true; }
+   if(world.inTechnocopia() || !mapAreaValid(target)) return false;
+   const auto marchRoute=objectiveRoute(world.area,target,bossProgress);
+   if(marchRoute.path.size()<2) return false;
+   const int marchSide=mapHopSide(world.area,marchRoute.path[1]);
+   const auto& marchDef=kAreas[static_cast<std::size_t>(world.area)];
+   if(marchSide==-1) { x=marchDef.westGateX; z=0.f; return true; }
+   if(marchSide==1) { x=marchDef.eastGateX; z=0.f; return true; }
+   if(marchSide==-2) { x=0.f; z=marchDef.southGateZ; return true; }
+   if(marchSide==2) { x=0.f; z=marchDef.northGateZ; return true; }
+   return false;
   }
   // Guidance depth 2: with a picked quest driving guidance, the
   // arrow routes to the pick's area, and in that area it stands
@@ -4404,6 +4446,7 @@ struct Session {
     const bool gateWasOpen=susanoGateOpen(bossProgress,domain);
     const auto wonId=regional->id();
     const bool wasDefeated=wonId!=BossId::Count && bossProgress.bosses[static_cast<std::size_t>(wonId)].defeated;
+    const bool marchWin=eggMarch.active && eggMarch.atVenue && wonId==eggMarch.venue.chicken;
     recordRegionalVictory(wonId,presence);
     int victoryTicketsGranted=-1;
     std::string sparringLine;
@@ -4437,6 +4480,8 @@ struct Session {
     { const std::string crew=crewMomentText(CrewMoment::Victory,companions.mask,sealCount(bossProgress)); if(!crew.empty()) full+="\n"+crew; }
     ambientText=full;
     ambientTextTicks=320;
+    // Fourth Egg Syndrome: the march watched the chicken fall.
+    if(marchWin) { finishEggMarch(0); ambientText=full+"\n"+ambientText; ambientTextTicks=std::max(320,bannerDwellTicks(ambientText,320,longerPrompts)); }
    }
    endEncounterHunger(presence|regionalParticipantMask); // every campaign boss win takes the hunger step (suite returned above)
    regional.reset();
@@ -5803,6 +5848,7 @@ struct Session {
   if(quest==13 && !storyQuests.lateNight.open() && storyQuests.lateNight.deferredAt==story.visits) return false;
   if(quest==kStormQuest && (stormRun.active || (!storyQuests.storm.open() && storyQuests.storm.deferredAt==story.visits))) return false;
   if(quest==kBrothQuest && !storyQuests.broth.open() && storyQuests.broth.deferredAt==story.visits) return false;
+  if(quest==kEggQuest && (eggMarch.active || (!storyQuests.egg.open() && storyQuests.egg.deferredAt==story.visits))) return false;
   return true;
  }
  std::string exploreRefusalReason() const {
@@ -6007,6 +6053,61 @@ struct Session {
   progress.changed();
   ambientTextTicks=bannerDwellTicks(ambientText,300,longerPrompts);
  }
+ // Fourth Egg Syndrome (fourth_egg_march.h): the march's start, tick and end.
+ // The march is transient: only the earned option reaches the save,
+ // through the quest 11 marks byte, and the debrief at the counter
+ // resolves it.
+ void beginEggMarch(unsigned presence) {
+  EggVenue venue=planEggVenue(world.visited,bossProgress);
+  // Liberation needs the opening won (storyChoose's needsVictory gate);
+  // without it the venue is the speech alone, so a won fight can never
+  // leave a debrief the counter refuses to resolve.
+  if(!progress.openingVictory) venue.chicken=BossId::Count;
+  meal.counterOpen=false; meal.disarmKaedama(); meal.requireRelease(); story.close(); cat.close(); customer.close(); progress.requireRelease();
+  if(venue.area==AreaId::Count) {
+   // No district the march can walk to yet (fresh campaign): nothing
+   // starts, and the activists ask again next visit.
+   storyQuests.egg.deferredAt=story.visits;
+   beginExploration(presence); world.requireRelease();
+   ambientText="The activists look at the map. Every street out of the Market is still guarded. They will wait until the way is open.";
+   ambientTextTicks=bannerDwellTicks(ambientText,240,longerPrompts);
+   return;
+  }
+  // The march starts before the step outside, so the counter no
+  // longer reads quest 11 as waiting; it forms behind the leader once
+  // the party is out the door.
+  eggMarch.start(venue,world.area,0.f,0.f);
+  beginExploration(presence); world.requireRelease();
+  unsigned lead=0; while(lead<11 && ((presence&~companions.mask)&(1u<<lead))==0) ++lead;
+  eggMarch.start(venue,world.area,world.walkers[lead].x,world.walkers[lead].z);
+  ambientText="The march falls in behind you with its banners. Lead them to "+eggVenueLine(venue)+". They walk slower than you: keep them close and bring them through each gate.";
+  ambientTextTicks=bannerDwellTicks(ambientText,260,longerPrompts);
+ }
+ void stepEggMarch(unsigned presence) {
+  if(!eggMarch.active || !world.exploring || regional.has_value()) return;
+  const auto ev=eggMarch.step(world.area,world.walkers,presence&~companions.mask&4095u);
+  auto say=[&](const std::string& line,int ticks) { ambientText=line; ambientTextTicks=bannerDwellTicks(line,ticks,longerPrompts); };
+  if(ev==EggEvent::LeftBehind) say("The march stopped. They will not follow a leader they cannot see. Go back for them before they lose heart.",200);
+  else if(ev==EggEvent::Rejoined) say("The march picks up its banners and follows again.",150);
+  else if(ev==EggEvent::ArrivedAtVenue) say(eggMarch.venue.chicken!=BossId::Count?"The march has reached the restaurant. Press Confirm to face the chicken at full strength, or hold here with them for the speech.":"The march has reached the shop. Hold here with them while they give the speech.",260);
+  else if(ev==EggEvent::SpeechDone) finishEggMarch(1);
+  else if(ev==EggEvent::Dispersed) finishEggMarch(-1);
+ }
+ // Ends the march: an earned option (0 the fight, 1 the speech) is
+ // recorded for the debrief; -1 means the march went home.
+ void finishEggMarch(int option) {
+  eggMarch.abandon();
+  if(option>=0) {
+   eggSetMarched(quests,option);
+   ambientText=std::string(eggOutcomeLine(option))+" Go back to the counter and tell the activists.";
+  } else {
+   eggResetChain(quests); storyQuests.egg.lastMarchDispersed=true;
+   ambientText="The march lost heart and went home. The activists will ask again at the counter.";
+  }
+  storyQuests.egg.close(); storyQuests.egg.deferredAt=-1;
+  progress.changed();
+  ambientTextTicks=bannerDwellTicks(ambientText,300,longerPrompts);
+ }
  bool retreatToMarket(unsigned presence) {
   if(!world.exploring || world.area==AreaId::Market || missInterior.ordering || shopVisit.active || bettysInterior.active) return false; // Technocopia interiors included: Collect always recovers (playtest 2026-12-08)
   if(meal.counterOpen || progress.shopOpen || builder.open || fortuneBlocking() || !counterAllowed() || regional.has_value() || story.active || cat.menuOpen || customer.open || cooking.open || challenge.open || festival.open() || winter.modalActive() || chats.active()) return false;
@@ -6019,6 +6120,9 @@ struct Session {
   // The retreat is not a shortcut through the storm: it ends the ride,
   // and the bowls not yet delivered go cold.
   if(stormRun.active) endStormRun();
+  // Leaving the march behind sends it home: a retreat is not a
+  // shortcut to the venue.
+  if(eggMarch.active) finishEggMarch(-1);
   return true;
  }
  // F1 (Canal retreat softlock): the Market story branch consumes the
@@ -7559,6 +7663,17 @@ struct Session {
     // anywhere else, or at another boss's trigger, routes
     // normally. The press is consumed either way, like every
     // handled interaction, so the same press never also travels.
+    // Fourth Egg Syndrome: at the venue with the march, Confirm faces
+    // the chicken at full strength (the sparring rematch), ahead of the
+    // shop entry and the wipe retry the same spot would otherwise take.
+    if(eggMarch.active && eggMarch.atVenue && eggMarch.venue.chicken!=BossId::Count && !companions.isCompanion(static_cast<int>(i))) {
+     clearRegionalWipeRetry(); pendingBossChallenge.reset(); pendingBossChallengeTicks=0; pendingBossChallengeBy=-1;
+     if(startOpenWorldRematch(eggMarch.venue.chicken,presence)) {
+      ambientText="The march chants behind you. "+ambientText;
+      ambientTextTicks=std::max(ambientTextTicks,bannerDwellTicks(ambientText,200,longerPrompts));
+     }
+     world.requireRelease(); return;
+    }
     if(regionalWipeRetry.has_value() && bossChallengeAt(i)==*regionalWipeRetry) {
      if(!regionalWipeRetryArmed || pendingBossChallengeFresh) { regionalWipeRetryArmed=true; pendingBossChallengeFresh=true; world.requireRelease(); return; }
      retryRegionalWipeFight(presence);
@@ -8406,7 +8521,7 @@ struct Session {
    // counter; their press counts after a release.
    for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0 && in[i].connected && !in[i].cancel && in[i].collect && !collectJoinHeld[i]) { if(world.area==AreaId::Market) counter=true; else retreat=true; }
    bool consumed=false;
-   if(counter && !retreatNeedsCollectRelease) { if(stormRun.active) endStormRun(); openCounter(&in,presence); consumed=true; }
+   if(counter && !retreatNeedsCollectRelease) { if(stormRun.active) endStormRun(); if(eggMarch.active) finishEggMarch(-1); openCounter(&in,presence); consumed=true; }
    else if(retreat) consumed=retreatToMarket(presence);
    if(!consumed) {
     // Day 3 G5: street-gate travel is the only area change world.step()
@@ -8537,6 +8652,7 @@ struct Session {
     }
    }
    stepStormRun(presence);
+   stepEggMarch(presence);
    if(world.exploring && world.area==AreaId::Canal) { winter.arrive(world.visits[1]); syncHandBuiltQuestMirrors(); } return;
   }
   // The counter anti-mash clock measures frames spent at the counter, not meal.step calls:
@@ -8551,6 +8667,7 @@ struct Session {
    if(wasStory || story.active) { meal.requireRelease(); if(meal.openTicks<100000) ++meal.openTicks; return; }
    if(storyPendingQuest(quests,story.visits,StoryTrigger::Counter)!=-1) {
     if(storyPendingQuest(quests,story.visits,StoryTrigger::Counter)==kStormQuest && !storyQuests.storm.open()) storyQuests.storm.plannedSeconds=(planStormRun(world.visited,bossProgress).budgetTicks+59)/60;
+    if(storyPendingQuest(quests,story.visits,StoryTrigger::Counter)==kEggQuest && !storyQuests.egg.open()) storyQuests.egg.venueLine=eggVenueLine(planEggVenue(world.visited,bossProgress));
     if(storyStep(storyQuests,in,presence,quests,progress,story.visits,StoryTrigger::Counter,progress.openingVictory,clock.minuteOfDay,storyHostSlot())) { storyChoiceFight(presence); meal.requireRelease(); if(meal.openTicks<100000) ++meal.openTicks; return; }
     // F4: a dodge the branch declined is a fresh edge for the counter.
     // The meal's dodge latch is stale-true from open(): the branch
@@ -8573,6 +8690,9 @@ struct Session {
    // Noodles in the Storm: the brief took the run. The counter closes
    // the way Leave closes it, and the ride starts in the Market.
    if(storyQuests.storm.startRun) { storyQuests.storm.startRun=false; beginStormRun(presence); return; }
+   // Fourth Egg Syndrome: the brief took the march. The counter closes
+   // the way Leave closes it, and the march starts in the Market.
+   if(storyQuests.egg.startMarch) { storyQuests.egg.startMarch=false; beginEggMarch(presence); return; }
    // Phase 8: the Last Bowl competition asked for an entry. Open the
    // cooking modal flagged as the competition entry (never a Mabel serve);
    // the bowl is judged on completion below.

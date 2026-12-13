@@ -95,7 +95,7 @@ struct QuestDialogue { QuestTarget giver; int branchStage; int resultStage; Ques
 // How a stage advances: Visit (clock threshold), Choice (branch
 // option picked), Event (driver event), Victory (boss defeat),
 // Examine (interaction count). A Choice advanceParam is 0, except
-// the chain quests (13, 15, 17, 23): the branch stage carries the marks
+// the chain quests (11, 13, 15, 17, 23): the branch stage carries the marks
 // step mask and the result stage carries the marks flag bit (0 when
 // the quest has no flag). R1 M5 step 4 moved the per-header marks
 // encoding constants into these values; the chain accessors read
@@ -203,8 +203,8 @@ inline constexpr std::array<QuestStageDef,kQuestStageCount> kQuestStages{{
 // Quest 11 Fourth Egg Syndrome: stages 57..60, options 22..24
 {"Beat 1", "A group of activists is organizing at the counter. They want to liberate a restaurant by defeating its chicken. Their plan has a flowchart. The flowchart has a chicken on it.", "", kNoTarget, "", StageAdvance::Visit, 13, 0, 0},
 {"Beat 2", "They have tried everything except the obvious. Posters, petitions, a strongly worded letter. The chicken has not responded.", "", kNoTarget, "", StageAdvance::Visit, 14, 0, 0},
-{"The branch", "", "", kNoTarget, "", StageAdvance::Choice, 0, 22, 3},
-{"Result", "", "", kNoTarget, "", StageAdvance::Choice, 0, 22, 3},
+{"The branch", "", "", kNoTarget, "", StageAdvance::Choice, 3, 22, 3},
+{"Result", "", "", kNoTarget, "", StageAdvance::Choice, 12, 22, 3},
 // Quest 12 The Alleyway Chairman: stages 61..64, options 25..27
 {"Beat 1", "A cat is sitting in the alley behind the market, watching the door. The regulars call it the Chairman. It does not move for anyone.", "", kNoTarget, "", StageAdvance::Visit, 1, 0, 0},
 {"Beat 2", "The Chairman has accepted a tribute of broth. It has not acknowledged the tribute. The regulars consider this a good sign.", "", kNoTarget, "", StageAdvance::Visit, 2, 0, 0},
@@ -378,7 +378,7 @@ inline constexpr std::array<QuestRecord,kQuestCount> kQuestRecords{{
  {"stolen_broth",QuestKind::Story,QuestDriver::QuestLog,"The Stolen Broth","A restaurant owner believes his broth recipe was leaked to a rival. Follow the thin trail, then decide what the evidence supports.",kQuestAmbiguous|kQuestHappy,QuestLength::Medium,"{target} believes a recipe was leaked. Follow the trail and decide what the evidence supports.",44,5,{TargetKind::Npc,4,-1,0,"The restaurant owner"},-1,QuestReward{static_cast<int>(Soy::OpenBroth),-1,2,-1,3,-1},{{TargetKind::Npc,4,-1,0,"The restaurant owner"},3,4,kNoTarget},QuestTrigger::Counter,QuestClock::CounterVisits,""},
  {"medicinal_bowl",QuestKind::Story,QuestDriver::QuestLog,"The Medicinal Bowl","A medical-school researcher studies ramen ingredients with careful words and modest results. A colleague publishes larger claims from more optimistic data.",kQuestSad|kQuestHappy,QuestLength::Long,"{target} studies ramen ingredients. Hear the careful results and decide what to make of the larger claims.",49,4,{TargetKind::Npc,4,-1,0,"The lab researcher"},-1,QuestReward{static_cast<int>(Soy::Antivenom),-1,-1,-1,14,-1},{{TargetKind::Npc,4,-1,0,"The lab researcher"},2,3,kNoTarget},QuestTrigger::Counter,QuestClock::CounterVisits,""},
  {"listening_bowl",QuestKind::Story,QuestDriver::QuestLog,"The Listening Bowl","A practitioner sits at the counter and listens instead of ordering. The room talks; she asks one question at a time.",kQuestAmbiguous|kQuestHappy,QuestLength::Short,"{target} listens instead of ordering. Sit with the room and see what listening does.",53,4,{TargetKind::Npc,4,-1,0,"The practitioner"},-1,kNoReward,{{TargetKind::Npc,4,-1,0,"The practitioner"},2,3,kNoTarget},QuestTrigger::Counter,QuestClock::CounterVisits,""},
- {"fourth_egg",QuestKind::Story,QuestDriver::QuestLog,"Fourth Egg Syndrome","Activists with a flowchart want to liberate a restaurant from the four-ajitama rule. Posters and petitions have not moved the chicken.",kQuestCrazy,QuestLength::Medium,"{target} want the restaurant liberated. Hear the plan and decide how the rule should bend.",57,4,{TargetKind::Npc,4,-1,0,"The activists"},-1,QuestReward{static_cast<int>(Soy::Static),-1,-1,-1,4,-1},{{TargetKind::Npc,4,-1,0,"The activists"},2,3,kNoTarget},QuestTrigger::Counter,QuestClock::CounterVisits,""},
+ {"fourth_egg",QuestKind::Story,QuestDriver::QuestLog,"Fourth Egg Syndrome","Activists with a flowchart want to liberate a restaurant from the four-ajitama rule. Posters and petitions have not moved the chicken.",kQuestCrazy,QuestLength::Medium,"{target} want the restaurant liberated. Lead their march to a beaten chicken, then face it or give the speech.",57,4,{TargetKind::Npc,4,-1,0,"The activists"},-1,QuestReward{static_cast<int>(Soy::Static),-1,-1,-1,4,-1},{{TargetKind::Npc,4,-1,0,"The activists"},2,3,kNoTarget},QuestTrigger::Counter,QuestClock::CounterVisits,""},
  {"alleyway_chairman",QuestKind::Story,QuestDriver::QuestLog,"The Alleyway Chairman","A cat sits in the alley behind the Market, watching the door. The regulars call it the Chairman, and it does not move for anyone.",kQuestCrazy|kQuestHappy,QuestLength::Medium,"{target} watches the alley door. Bring patience and see whether you are accepted.",61,4,{TargetKind::Npc,4,-1,0,"The cat"},-1,QuestReward{-1,4,-1,-1,-1,-1},{{TargetKind::Npc,4,-1,0,"The cat"},2,3,kNoTarget},QuestTrigger::Market,QuestClock::MarketVisits,""},
  {"restaurant_213",QuestKind::Story,QuestDriver::QuestLog,"The Restaurant at 2:13 AM","A customer swears a ramen shop opens at 2:13 AM and is gone by morning. Go at 2:13 AM and see what the street shows you.",kQuestCrazy|kQuestAmbiguous,QuestLength::Medium,"{target} may or may not exist. Go at 2:13 AM and see what the street shows.",65,4,{TargetKind::Npc,4,-1,0,"The shop at 2:13 AM"},-1,QuestReward{static_cast<int>(Soy::Midnight),-1,-1,-1,-1,-1},{{TargetKind::Npc,4,-1,0,"The shop at 2:13 AM"},2,3,kNoTarget},QuestTrigger::Market,QuestClock::MarketVisits,""},
  {"unfinished_table",QuestKind::Story,QuestDriver::QuestLog,"The Unfinished Table","An older customer orders the same bowl every week and does not eat it. The bowl is for someone who is not coming.",kQuestSad|kQuestRomantic,QuestLength::Long,"{target} orders the same bowl every week. Sit with the routine and let the story come.",69,5,{TargetKind::Npc,4,-1,0,"The older customer"},-1,kNoReward,{{TargetKind::Npc,4,-1,0,"The older customer"},3,4,kNoTarget},QuestTrigger::Counter,QuestClock::CounterVisits,""},
@@ -491,14 +491,15 @@ inline bool validQuestRecords() {
     // R1 M5 step 4: the chain quests carry their marks encoding in
     // the Choice advanceParams (branch 3, result 0 or 4); every other
     // Choice stage carries 0. The validator pins the values exactly.
-    // Quest 17 (the storm ride, storm_delivery.h) carries the step
-    // mask 3 on its branch and the earned-option mask 12 on its result.
-    const bool chainBranch=(i==13 || i==15 || i==17 || i==23) && s==hooks.branchStage;
+    // Quests 11 (the march, fourth_egg_march.h) and 17 (the storm ride,
+    // storm_delivery.h) carry the step mask 3 on their branch and the
+    // earned-option mask 12 on their result.
+    const bool chainBranch=(i==11 || i==13 || i==15 || i==17 || i==23) && s==hooks.branchStage;
     const bool chainResult=(i==15 || i==23) && s==hooks.resultStage;
-    const bool stormResult=i==17 && s==hooks.resultStage;
+    const bool earnedResult=(i==11 || i==17) && s==hooks.resultStage;
     if(chainBranch) { if(stage.advanceParam!=3) return false; }
     else if(chainResult) { if(stage.advanceParam!=4) return false; }
-    else if(stormResult) { if(stage.advanceParam!=12) return false; }
+    else if(earnedResult) { if(stage.advanceParam!=12) return false; }
     else if(stage.advanceParam!=0) return false;
    }
    if(stage.advanceKind==StageAdvance::Event && stage.advanceParam<0) return false;
