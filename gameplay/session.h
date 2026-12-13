@@ -77,6 +77,7 @@
 #include "ramen_shops.h"
 #include "street_pets.h"
 #include "wave2_residents.h"
+#include "city_pantry.h"
 #include "living_chatter.h"
 #include "worcester_wave3_lore.h"
 #include "wooboxes.h"
@@ -413,6 +414,7 @@ struct Session {
  // cooldowns — purely transient, zero save-format changes.
  StreetPets streetPets{};
  Wave2ResidentsState wave2Residents{};
+ CityPantryState cityPantry{}; // City Pantry: transient line rotation only; gifts land in the saved owned-ingredient bits
  Wave3LoreState wave3Lore{};
  WooBoxState wooBoxes{};
  std::array<int,kDistrictShopCount> shopCooldownTicks{};
@@ -2658,6 +2660,12 @@ struct Session {
  // interactClaimedAboveWalkups, so the prompt and the press agree
  // for single-candidate players; multi-candidate players read the
  // selection line instead.
+ // City Pantry: a vendor is open by their hour window or, for the
+ // rain vendor, while the rain is felt outdoors.
+ bool pantryOpen(int vendor) const {
+  if(vendor<0 || vendor>=kPantryVendorCount) return false;
+  return pantryVendorOpen(kPantryVendors[static_cast<std::size_t>(vendor)],clock.hour(),localWeather().rainFelt());
+ }
  int walkupBranchIndex(unsigned i) const {
   if(i>=12 || chats.active() || world.nearGate(i)) return -1;
   return nearestWalkupSpeaker(world.area,world.walkers[i].x,world.walkers[i].z);
@@ -3236,6 +3244,11 @@ struct Session {
     // plaque" for a press that talked to the resident.
     if(!head.empty()) head+="\n";
     appendPlayerLabel(head,i); head+=": Press Confirm to talk to "; head+=kWave2Residents[static_cast<std::size_t>(w2)].name; head+='.';
+   } else if(const int pv=nearestPantryVendor(world.area,world.walkers[i].x,world.walkers[i].z); pv>=0) {
+    // City Pantry: routed right after the residents and before the
+    // plaques, so the prompt sits at the same place in this chain.
+    if(!head.empty()) head+="\n";
+    appendPlayerLabel(head,i); head+=": "; head+=pantryPrompt(pv,pantryOpen(pv));
    } else if(const int p3=wave3Lore.nearestPlaque(world.area,world.walkers[i].x,world.walkers[i].z); p3>=0) {
     if(!head.empty()) head+="\n";
     appendPlayerLabel(head,i); head+=": Press Confirm to read "; head+=kWave3Plaques[static_cast<std::size_t>(p3)].title; head+='.';
@@ -8425,6 +8438,27 @@ struct Session {
       // like the other five lore sites; the generic banner dwell
       // capped at 600 ticks/10 s cut Shell Shock (and its TTS) off
       // mid-sentence.
+      ambientTextTicks=ajitamaLoreDwellTicks(ambientText,longerPrompts);
+      world.requireRelease(); return;
+     }
+    }
+    // City Pantry (exploration 2026-12-13): a district vendor, open
+    // by hour or by rain, hands their noodle or broth to every present
+    // player who lacks it; a closed stall's sign says when to return.
+    // After the residents (named people win a shared lens), before
+    // plaques, WooBoxes and pets.
+    if(!world.nearGate(i)) {
+     const int pv=nearestPantryVendor(world.area,world.walkers[i].x,world.walkers[i].z);
+     if(pv>=0) {
+      if(!pantryOpen(pv)) {
+       ambientText=kPantryVendors[static_cast<std::size_t>(pv)].closedLine;
+      } else {
+       const unsigned need=pantryNeedMask(pv,presence,loadouts);
+       std::string recipients;
+       for(unsigned p=0;p<12;p++) if((need&(1u<<p))!=0) { if(!recipients.empty()) recipients+=", "; appendPlayerLabel(recipients,p); }
+       ambientText=cityPantry.talk(pv,need,loadouts,recipients);
+       if(need!=0u) { applyBuilds(); progress.changed(); }
+      }
       ambientTextTicks=ajitamaLoreDwellTicks(ambientText,longerPrompts);
       world.requireRelease(); return;
      }
