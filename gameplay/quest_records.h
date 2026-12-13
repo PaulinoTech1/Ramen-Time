@@ -95,7 +95,7 @@ struct QuestDialogue { QuestTarget giver; int branchStage; int resultStage; Ques
 // How a stage advances: Visit (clock threshold), Choice (branch
 // option picked), Event (driver event), Victory (boss defeat),
 // Examine (interaction count). A Choice advanceParam is 0, except
-// the chain quests (11, 13, 15, 17, 23): the branch stage carries the marks
+// the chain quests (11, 13, 15, 17, 20, 23): the branch stage carries the marks
 // step mask and the result stage carries the marks flag bit (0 when
 // the quest has no flag). R1 M5 step 4 moved the per-header marks
 // encoding constants into these values; the chain accessors read
@@ -251,7 +251,7 @@ inline constexpr std::array<QuestStageDef,kQuestStageCount> kQuestStages{{
 // Quest 20 The Recipe of Someone Who Is Gone: stages 96..99, options 51..53
 {"Beat 1", "A chef has lost a recipe. Not misplaced it: lost it. The notebook is gone, and the dish exists only in her memory, which is good but not perfect.", "", kNoTarget, "", StageAdvance::Visit, 27, 0, 0},
 {"Beat 2", "She reconstructs it from taste, from habit, from the way her hands remember the work. The new version is close. It is not the same.", "", kNoTarget, "", StageAdvance::Visit, 28, 0, 0},
-{"The branch", "", "", kNoTarget, "", StageAdvance::Choice, 0, 51, 3},
+{"The branch", "", "", kNoTarget, "", StageAdvance::Choice, 3, 51, 3},
 {"Result", "", "", kNoTarget, "", StageAdvance::Choice, 0, 51, 3},
 // Quest 21 The Great Chicken Sit-In: stages 100..103, options 54..56
 {"Beat 1", "A group is sitting outside a restaurant, peacefully, in protest of the chicken. They have signs. The signs say, in several languages, that four ajitama is a human right.", "", kNoTarget, "", StageAdvance::Visit, 4, 0, 0},
@@ -387,7 +387,7 @@ inline constexpr std::array<QuestRecord,kQuestCount> kQuestRecords{{
  {"noodles_storm",QuestKind::Story,QuestDriver::QuestLog,"Noodles in the Storm","A storm has flooded the streets and the delivery riders are still out. Their system keeps the ramen hot; the flood keeps coming.",kQuestHappy,QuestLength::Medium,"{target} are still out in the storm. Hear how the system works and follow the night to its end.",83,4,{TargetKind::Npc,4,-1,0,"The delivery riders"},-1,QuestReward{static_cast<int>(Soy::Storm),-1,-1,-1,2,-1},{{TargetKind::Npc,4,-1,0,"The delivery riders"},2,3,kNoTarget},QuestTrigger::Counter,QuestClock::CounterVisits,""},
  {"broth_orchestra",QuestKind::Story,QuestDriver::QuestLog,"The Broth Orchestra","A music student is composing for an orchestra of pots. The first rehearsal is a disaster, and she is delighted.",kQuestCrazy|kQuestHappy,QuestLength::Medium,"{target} is composing for pots. Hear the rehearsal and decide what the performance becomes.",87,4,{TargetKind::Npc,4,-1,0,"The music student"},-1,QuestReward{static_cast<int>(Soy::Resonant),-1,-1,-1,-1,-1},{{TargetKind::Npc,4,-1,0,"The music student"},2,3,kNoTarget},QuestTrigger::Counter,QuestClock::CounterVisits,""},
  {"fourth_chair",QuestKind::Story,QuestDriver::QuestLog,"The Fourth Chair","Four friends meet at the counter; today there are three, and the fourth chair is empty. They order four bowls anyway.",kQuestRomantic|kQuestSad|kQuestAmbiguous,QuestLength::Long,"{target} have met for years. Sit with the empty chair and follow the story through.",91,5,{TargetKind::Npc,4,-1,0,"The four friends"},-1,QuestReward{-1,7,-1,-1,-1,-1},{{TargetKind::Npc,4,-1,0,"The four friends"},3,4,kNoTarget},QuestTrigger::Counter,QuestClock::CounterVisits,""},
- {"recipe_gone",QuestKind::Story,QuestDriver::QuestLog,"The Recipe of Someone Who Is Gone","A chef has lost a recipe, not misplaced it. She rebuilds it from taste and habit, and the new version is close but not the same.",kQuestSad|kQuestHappy,QuestLength::Medium,"{target} has lost a recipe. Hear the reconstruction and decide what survives.",96,4,{TargetKind::Npc,4,-1,0,"The chef"},-1,kNoReward,{{TargetKind::Npc,4,-1,0,"The chef"},2,3,kNoTarget},QuestTrigger::Counter,QuestClock::CounterVisits,""},
+ {"recipe_gone",QuestKind::Story,QuestDriver::QuestLog,"The Recipe of Someone Who Is Gone","A chef has lost a recipe, not misplaced it. She rebuilds it from taste and habit, and the new version is close but not the same.",kQuestSad|kQuestHappy,QuestLength::Medium,"{target} has lost a recipe. Find what the dish left in the city; what you bring back decides what survives.",96,4,{TargetKind::Npc,4,-1,0,"The chef"},-1,kNoReward,{{TargetKind::Npc,4,-1,0,"The chef"},2,3,kNoTarget},QuestTrigger::Counter,QuestClock::CounterVisits,""},
  {"chicken_sitin",QuestKind::Story,QuestDriver::QuestLog,"The Great Chicken Sit-In","Protesters sit outside a restaurant for the right to four ajitama on one bowl. Then a chicken arrives and sits down too.",kQuestCrazy,QuestLength::Medium,"{target} sit outside the restaurant. Hear the signs, watch the chicken, and decide what happens next.",100,4,{TargetKind::Npc,4,-1,0,"The protesters"},-1,QuestReward{static_cast<int>(Soy::Shellguard),-1,-1,-1,-1,-1},{{TargetKind::Npc,4,-1,0,"The protesters"},2,3,kNoTarget},QuestTrigger::Market,QuestClock::MarketVisits,""},
  {"ramen_never_arrived",QuestKind::Story,QuestDriver::QuestLog,"The Ramen That Never Arrived","An employee holds a bowl for a customer who never arrived. She waits, because the bowl is for someone.",kQuestAmbiguous|kQuestSad,QuestLength::Medium,"{target} holds a bowl for someone who never arrived. Wait with her and see what the evening brings.",104,4,{TargetKind::Npc,4,-1,0,"The employee"},-1,kNoReward,{{TargetKind::Npc,4,-1,0,"The employee"},2,3,kNoTarget},QuestTrigger::Counter,QuestClock::CounterVisits,""},
  {"last_bowl",QuestKind::Story,QuestDriver::QuestLog,"The Last Bowl of Worcester","An elderly chef announces a competition for the last bowl of Worcester. The judges are everyone who has ever cooked ramen in this city.",kQuestHappy|kQuestCrazy,QuestLength::Long,"{target} has announced the last bowl of Worcester. Register, cook an entry, and see the judging.",108,6,{TargetKind::Npc,4,-1,0,"The elderly chef"},-1,QuestReward{static_cast<int>(Soy::Harmony),-1,5,-1,-1,-1},{{TargetKind::Npc,4,-1,0,"The elderly chef"},4,5,kNoTarget},QuestTrigger::Counter,QuestClock::CounterVisits,""},
@@ -494,7 +494,7 @@ inline bool validQuestRecords() {
     // Quests 11 (the march, fourth_egg_march.h) and 17 (the storm ride,
     // storm_delivery.h) carry the step mask 3 on their branch and the
     // earned-option mask 12 on their result.
-    const bool chainBranch=(i==11 || i==13 || i==15 || i==17 || i==23) && s==hooks.branchStage;
+    const bool chainBranch=(i==11 || i==13 || i==15 || i==17 || i==20 || i==23) && s==hooks.branchStage;
     const bool chainResult=(i==15 || i==23) && s==hooks.resultStage;
     const bool earnedResult=(i==11 || i==17) && s==hooks.resultStage;
     if(chainBranch) { if(stage.advanceParam!=3) return false; }
