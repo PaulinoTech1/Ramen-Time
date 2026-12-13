@@ -3244,6 +3244,11 @@ struct Session {
     // plaque" for a press that talked to the resident.
     if(!head.empty()) head+="\n";
     appendPlayerLabel(head,i); head+=": Press Confirm to talk to "; head+=kWave2Residents[static_cast<std::size_t>(w2)].name; head+='.';
+   } else if(const int rt=nearestRecipeTrace(quests,world.area,world.walkers[i].x,world.walkers[i].z); rt>=0) {
+    // The Recipe of Someone Who Is Gone: a trace of the dish, routed
+    // right before the pantry, so the prompt sits at the same place.
+    if(!head.empty()) head+="\n";
+    appendPlayerLabel(head,i); head+=": "; head+=recipeTracePrompt(rt);
    } else if(const int pv=nearestPantryVendor(world.area,world.walkers[i].x,world.walkers[i].z); pv>=0) {
     // City Pantry: routed right after the residents and before the
     // plaques, so the prompt sits at the same place in this chain.
@@ -5862,6 +5867,7 @@ struct Session {
   if(quest==kStormQuest && (stormRun.active || (!storyQuests.storm.open() && storyQuests.storm.deferredAt==story.visits))) return false;
   if(quest==kBrothQuest && !storyQuests.broth.open() && storyQuests.broth.deferredAt==story.visits) return false;
   if(quest==kEggQuest && (eggMarch.active || (!storyQuests.egg.open() && storyQuests.egg.deferredAt==story.visits))) return false;
+  if(quest==kRecipeQuest && !storyQuests.recipe.open() && storyQuests.recipe.deferredAt==story.visits) return false;
   return true;
  }
  std::string exploreRefusalReason() const {
@@ -8439,6 +8445,20 @@ struct Session {
       // capped at 600 ticks/10 s cut Shell Shock (and its TTS) off
       // mid-sentence.
       ambientTextTicks=ajitamaLoreDwellTicks(ambientText,longerPrompts);
+      world.requireRelease(); return;
+     }
+    }
+    // The Recipe of Someone Who Is Gone (recipe_trail.h): while the
+    // chef's search is on, a trace of the dish waits in four districts.
+    // Finding one records it in the quest 20 marks byte; the counter
+    // debrief reads the count. Before the pantry, after the residents.
+    if(!world.nearGate(i)) {
+     const int rt=nearestRecipeTrace(quests,world.area,world.walkers[i].x,world.walkers[i].z);
+     if(rt>=0) {
+      recipeMarkTrace(quests,rt);
+      ambientText=recipeTraceFoundText(quests,rt);
+      ambientTextTicks=ajitamaLoreDwellTicks(ambientText,longerPrompts);
+      progress.changed();
       world.requireRelease(); return;
      }
     }
