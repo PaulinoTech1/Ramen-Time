@@ -3,6 +3,7 @@
 // per-encounter step. The scripted opening fight and Boss Suite fights
 // are excluded; restarts are not encounter ends.
 #include "gameplay/session.h"
+#include "gameplay/opening.h"
 #include <cstdlib>
 #include <iostream>
 namespace {
@@ -16,6 +17,17 @@ void finishOpening(ramen::Session& s) {
  int guard=0;
  while(!s.opening.fightReady() && guard++<100000) { auto in=idle(); for(int t=0;t<ramen::kOpeningMinLineTicks;t++) tick(s,in); in[0].interact=true; tick(s,in); tick(s,idle()); }
 }
+void exploreIn(ramen::Session& s,ramen::AreaId area,unsigned presence=1) {
+ s.opening.stage=ramen::OpeningStage::Fight;
+ s.progress.beginRun(ramen::RunKind::Opening);
+ s.arena=ramen::makeOpeningFight(); s.applyBuilds(); s.arena.setPresence(presence);
+ s.meal.beginFight();
+ s.progress.result=ramen::RunResult::Victory;
+ s.world.enter(presence);
+ s.world.area=area;
+}
+void guardedPortland(ramen::Session& s) { exploreIn(s,ramen::AreaId::PortlandStreet,1); s.progress.defeats=1; s.progress.result=ramen::RunResult::Defeat; s.progress.openingVictory=false; s.progress.genoGreeted=true; s.refreshGateGuards(); }
+void requireText(const std::string& got,const char* want,const char* what) { ++checks; if(got!=want) { std::cerr<<"hunger_encounter assertion failed: "<<what<<"\nGOT: "<<got<<"\n"; std::exit(1); } }
 void winFight(ramen::Session& s) { s.arena.targetHealth=0; s.arena.boss.phase=3; s.arena.poltriumphDefeated=true; s.arena.boss.defeat(); s.arena.boss.ordinary=true; tick(s,idle()); }
 void acknowledgeGeno(ramen::Session& s,unsigned mask=15) {
  auto input=idle();
@@ -81,6 +93,44 @@ int main() {
    winFight(s);
    for(int i=0;i<4;i++) require(s.meal.diners[static_cast<std::size_t>(i)].fullness==55,"Market rematch win: -15 each present player");
    require((s.hungerGrowlAfterFight&15u)==15u,"Market rematch: growls queued for the tier drop"); }
+  { // prompt text capture (Task 3 refactor must leave these byte-identical)
+   auto s=std::make_unique<ramen::Session>(); guardedPortland(*s);
+   const auto& portland=ramen::kAreas[static_cast<std::size_t>(ramen::AreaId::PortlandStreet)];
+   s->world.walkers[0]={portland.eastGateX-2.5f,0.f};
+   requireText(s->gatePromptLines(1),"P1 (June) [LOCKED GATE] A boss guards the east gate. Press Square (Collect) to return to the Market.","prompt: Portland approach");
+   s->world.walkers[0]={portland.eastGateX,0.f};
+   requireText(s->gatePromptLines(1),"P1 (June) [LOCKED GATE] A boss guards the east gate. Press Square (Collect) to return to the Market.","prompt: Portland in disc");
+   auto m=std::make_unique<ramen::Session>(); exploreIn(*m,ramen::AreaId::Market,1); m->progress.defeats=1; m->progress.result=ramen::RunResult::Defeat; m->progress.openingVictory=false; m->progress.genoGreeted=true; m->world.visited=0xFFFF; m->refreshGateGuards();
+   const auto& market=ramen::kAreas[static_cast<std::size_t>(ramen::AreaId::Market)];
+   m->world.walkers[0]={market.eastGateX-2.5f,0.f};
+   requireText(m->gatePromptLines(1),"P1 (June) NEAR GATE - East gate: Canal Ramen District ahead. A boss waits just inside. The house challenge is optional; no seal hangs on it. Press Square to return to the Market if you need to leave.","prompt: Market approach");
+   m->world.walkers[0]={market.eastGateX,0.f};
+   requireText(m->gatePromptLines(1),"P1 (June) AT GATE - East gate: Canal Ramen District. Press Confirm to go. A boss waits just inside. The house challenge is optional; no seal hangs on it. Press Square to return to the Market if you need to leave.","prompt: Market in disc"); }
+  { // Task 3: one growl on arriving at a guarded gate, re-armed by leaving
+   auto s=std::make_unique<ramen::Session>(); guardedPortland(*s); s->meal.diners[0].fullness=10;
+   const auto& portland=ramen::kAreas[static_cast<std::size_t>(ramen::AreaId::PortlandStreet)];
+   s->world.walkers[0]={0.f,0.f}; tick(*s,idle(),1);
+   require(s->hungerGrowlNow==0u,"gate: far from any gate, silent");
+   s->world.walkers[0]={portland.eastGateX,0.f}; tick(*s,idle(),1);
+   require((s->hungerGrowlNow&1u)!=0,"gate: Starving at a guarded gate growls on arrival");
+   s->hungerGrowlNow=0u; for(int t=0;t<30;t++) tick(*s,idle(),1);
+   require(s->hungerGrowlNow==0u,"gate: standing there does not repeat the growl");
+   s->world.walkers[0]={0.f,0.f}; tick(*s,idle(),1); tick(*s,idle(),1);
+   s->world.walkers[0]={portland.eastGateX,0.f}; tick(*s,idle(),1);
+   require((s->hungerGrowlNow&1u)!=0,"gate: leaving and returning growls again");
+   auto f=std::make_unique<ramen::Session>(); guardedPortland(*f); f->meal.diners[0].fullness=40;
+   f->world.walkers[0]={portland.eastGateX,0.f}; for(int t=0;t<5;t++) tick(*f,idle(),1);
+   require(f->hungerGrowlNow==0u,"gate: not Starving never growls"); }
+ { // Task 3: one growl on Challenge again at the open counter
+   auto s=std::make_unique<ramen::Session>(); exploreIn(*s,ramen::AreaId::Market,1); s->meal.diners[0].fullness=10;
+   require(s->openCounter(),"counter opens"); s->meal.diners[0].cursor=ramen::kActionFightAgain;
+   tick(*s,idle(),1);
+   require((s->hungerGrowlNow&1u)!=0,"counter: Starving on Challenge again growls");
+   s->hungerGrowlNow=0u; for(int t=0;t<20;t++) tick(*s,idle(),1);
+   require(s->hungerGrowlNow==0u,"counter: once only");
+   auto f=std::make_unique<ramen::Session>(); exploreIn(*f,ramen::AreaId::Market,1); f->meal.diners[0].fullness=40;
+   f->openCounter(); f->meal.diners[0].cursor=ramen::kActionFightAgain; for(int t=0;t<5;t++) tick(*f,idle(),1);
+   require(f->hungerGrowlNow==0u,"counter: not Starving never growls"); }
  std::cout<<"hunger_encounter tests passed ("<<checks<<" checks)\n";
  return 0;
 }

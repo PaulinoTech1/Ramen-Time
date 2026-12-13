@@ -419,6 +419,21 @@ struct Session {
  // for the post-fight growl. Transient, never saved.
  unsigned hungerGrowlAfterFight{};
  void endEncounterHunger(unsigned mask) { hungerGrowlAfterFight|=meal.encounterEnded(mask&4095u); }
+ // Hunger reminder (2026-12-12): a Starving player gets one growl on arriving
+ // at a boss gate (or on "Challenge again" at the counter). The latch re-arms
+ // when the cue ends; hungerGrowlNow is read and cleared by the host.
+ // Transient, never saved.
+ std::array<bool,12> hungerReminderLatched{};
+ unsigned hungerGrowlNow{};
+ void stepHungerReminders(unsigned presence) {
+  for(unsigned i=0;i<12;i++) {
+   const bool here=(presence&(1u<<i))!=0;
+   const bool cue=here && tierOf(meal.diners[i].fullness)==HungerTier::Starving
+    && ((world.exploring && !regional.has_value() && nearBossGate(i)) || (meal.counterOpen && meal.diners[i].cursor==kActionFightAgain));
+   if(cue && !hungerReminderLatched[i]) hungerGrowlNow|=1u<<i;
+   hungerReminderLatched[i]=cue;
+  }
+ }
  // Co-op party flow (2026-12-09): previous tick's human presence, for
  // join/leave detection. Seeded on the first step so the starting party
  // is never announced as joining. Transient, never saved.
@@ -1890,6 +1905,36 @@ struct Session {
   }
   return text;
  }
+ // Nearest gate within 3.2 units of the player, 0 when none (approach legibility).
+ int gateApproachSide(unsigned i) const {
+  const auto& def=kAreas[static_cast<std::size_t>(world.area)];
+  const auto& p=world.walkers[i];
+  int best=0; float bestD2=3.2f*3.2f;
+  const auto consider=[&](int side,AreaId dest,float gx,float gz) {
+   if(dest==AreaId::Count) return;
+   const float dx=p.x-gx,dz=p.z-gz,d2=dx*dx+dz*dz;
+   if(d2<bestD2) { bestD2=d2; best=side; }
+  };
+  consider(-1,def.west,def.westGateX,0.f);
+  consider(1,def.east,def.eastGateX,0.f);
+  consider(-2,def.south,0.f,def.southGateZ);
+  consider(2,def.north,0.f,def.northGateZ);
+  return best;
+ }
+
+ // True when player i stands at (or approaches) a gate whose guard is alive
+ // on either side: the same cases that print "[LOCKED GATE] Defeat the" and
+ // "A boss waits just inside".
+ bool nearBossGate(unsigned i) const {
+  if(!world.areaValid()) return false;
+  const int nearSide=world.gateSide(i);
+  const int side=nearSide!=0?nearSide:gateApproachSide(i);
+  if(side==0) return false;
+  const auto& def=kAreas[static_cast<std::size_t>(world.area)];
+  const auto dest=side==-1?def.west:side==1?def.east:side==-2?def.south:def.north;
+  if(dest==AreaId::Count) return false;
+  return livingGateGuard(world.area,side,bossProgress)!=BossId::Count || livingGateGuard(dest,-side,bossProgress)!=BossId::Count;
+ }
  std::string gatePromptLines(unsigned presence) const {
   if(!world.areaValid()) return ""; // guidance depth 5: corrupt area, no gate prompt
   std::string out;
@@ -1900,24 +1945,9 @@ struct Session {
   // a shut gate with no explanation. A locked gate (tour stay or
   // living guard) now explains itself on approach, within 3.2 units
   // of the gate centre. Open gates keep the in-disc prompt only.
-  const auto approachSide=[this](unsigned i) {
-   const auto& def=kAreas[static_cast<std::size_t>(world.area)];
-   const auto& p=world.walkers[i];
-   int best=0; float bestD2=3.2f*3.2f;
-   const auto consider=[&](int side,AreaId dest,float gx,float gz) {
-    if(dest==AreaId::Count) return;
-    const float dx=p.x-gx,dz=p.z-gz,d2=dx*dx+dz*dz;
-    if(d2<bestD2) { bestD2=d2; best=side; }
-   };
-   consider(-1,def.west,def.westGateX,0.f);
-   consider(1,def.east,def.eastGateX,0.f);
-   consider(-2,def.south,0.f,def.southGateZ);
-   consider(2,def.north,0.f,def.northGateZ);
-   return best;
-  };
   for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) {
    const int nearSide=world.gateSide(i);
-   const int side=nearSide!=0?nearSide:approachSide(i);
+   const int side=nearSide!=0?nearSide:gateApproachSide(i);
    if(side==0) continue;
    const auto& def=kAreas[static_cast<std::size_t>(world.area)];
    const auto dest=side==-1?def.west:side==1?def.east:side==-2?def.south:def.north;
@@ -6763,6 +6793,7 @@ struct Session {
    return;
   }
   if(regional.has_value()) { stepRegionalFight(in,presence); return; } // a regional boss fight consumes the frame
+  stepHungerReminders(presence); // every exploration and open-counter tick; fights return above
   if(!meal.counterOpen) pressureChallengeClosedAtCounter=false; // leaving the counter re-arms the reopen
   if(pressureChallengePending && meal.counterOpen && !pressureChallengeClosedAtCounter) { challenge.openChallenge(); return; }
   // Feel Alive Batch E: the moves tutorial consumes the frame while
