@@ -28,11 +28,12 @@ int main() {
  require(bannerDwellTicks("Short.",240,true)==360,"longer floor unchanged");
 
  // Lore dwell: Longer prompts reaches the talk banner; off identical.
- require(ajitamaLoreDwellTicks(std::string(200,'x'))==800,"lore dwell off unchanged");
- require(ajitamaLoreDwellTicks(std::string(200,'x'),false)==800,"lore longer off byte-identical");
- require(ajitamaLoreDwellTicks(std::string(200,'x'),true)==1200,"lore longer stretches per-char budget");
+ require(ajitamaLoreDwellTicks(std::string(200,'x'))==1090,"lore dwell covers full text (90+5/char)");
+ require(ajitamaLoreDwellTicks(std::string(200,'x'),false)==1090,"lore longer off byte-identical");
+ require(ajitamaLoreDwellTicks(std::string(200,'x'),true)==1635,"lore longer stretches per-char budget");
  require(ajitamaLoreDwellTicks("hi",true)==360,"lore longer floor");
- require(ajitamaLoreDwellTicks(std::string(100000,'x'),true)==1350,"lore longer cap");
+ require(ajitamaLoreDwellTicks(std::string(100000,'x'),true)==5400,"lore longer corrupt-text saturation");
+ require(ajitamaLoreDwellTicks(std::string(100000,'x'))==3600,"lore corrupt-text saturation");
  int loreLines=0;
  for(const auto& e:kAjitamaLore) {
   const std::string full=std::string(e.line)+" "+e.settled;

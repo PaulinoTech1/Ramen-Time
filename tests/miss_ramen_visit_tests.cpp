@@ -1,0 +1,189 @@
+// Miss Ramen interior visit (playtest fix 2026-12-12): Boss complaint
+// verbatim: "Ms. Ramen doesn't feel like a ramen shop. You should be
+// able to enter inside". Confirm at the diner after the exterior
+// sequence steps into a walkable interior (bossShopInterior geometry,
+// June behind the counter); the player walks to the counter, orders
+// from the menu cursor, and walks out the south door to leave.
+// Ordering is available after the exterior sequence with the tour
+// optional (design default b); errand XP still pays 50 exactly at
+// tour completion. Transient state only: street walkers never move
+// while inside, so a save mid-visit loads on the street.
+#include <cmath>
+#include <iostream>
+#include <memory>
+#include <string>
+#include "gameplay/session.h"
+#define HEAP_SESSION(name) auto name##Storage=std::make_unique<Session>(); Session& name=*name##Storage
+static int checks{};
+static void require(bool ok,const char* what) { ++checks; if(!ok) { std::cerr<<"FAIL: "<<what<<"\n"; std::exit(1); } }
+using namespace ramen;
+using Inputs=std::array<Input,12>;
+static Inputs idle() { Inputs in{}; for(auto& i:in) i.connected=true; return in; }
+static bool has(const std::string& s,const char* f) { return s.find(f)!=std::string::npos; }
+static void exploreIn(Session& s,unsigned presence=1) {
+ s.opening.stage=OpeningStage::Fight;
+ s.progress.beginRun(RunKind::Opening);
+ s.arena=makeOpeningFight(); s.applyBuilds(); s.arena.setPresence(presence);
+ s.meal.beginFight();
+ s.progress.result=RunResult::Victory;
+ s.progress.openingVictory=true;
+ s.world.enter(presence);
+ s.world.area=AreaId::SouthbridgeStreet;
+ s.world.gateCooldown=0;
+ s.missRamen.sequenceComplete=true;
+ s.bossProgress.bosses[static_cast<std::size_t>(BossId::ChimneyRooster)].defeated=true;
+ s.world.walkers[0]={kMissRamenX,kMissRamenZ};
+ s.step(idle(),presence);
+}
+static void press(Session& s,unsigned slot=0,unsigned presence=1) {
+ auto in=idle(); in[slot].interact=true; s.step(in,presence); s.step(idle(),presence);
+}
+static void walk(Session& s,float x,float z,int ticks,unsigned slot=0,unsigned presence=1) {
+ for(int t=0;t<ticks && s.shopVisit.active;t++) { auto in=idle(); in[slot].x=x; in[slot].z=z; s.step(in,presence); }
+}
+static void walkToCounter(Session& s,unsigned slot=0,unsigned presence=1) {
+ for(int t=0;t<400 && s.shopVisit.active && !s.shopVisit.nearCounter(slot);t++) {
+  auto in=idle();
+  in[slot].x=std::clamp(-s.shopVisit.x[slot],-1.f,1.f);
+  in[slot].z=-1.f;
+  s.step(in,presence);
+ }
+}
+static void navTo(Session& s,int cursor,unsigned presence=1) {
+ for(int t=0;t<40 && s.shopVisit.menuOpen && s.shopVisit.menuCursor!=cursor;t++) {
+  auto in=idle(); in[0].z=1.f; s.step(in,presence); s.step(idle(),presence);
+ }
+}
+int main() {
+ // 1. Entry: one Confirm steps inside; street position untouched;
+ //    spawn inside the door, clear of furniture, June named behind
+ //    the counter; the room carries counter/menu/stools/shopkeeper.
+ {
+  HEAP_SESSION(s); exploreIn(s);
+  const float streetX=s.world.walkers[0].x,streetZ=s.world.walkers[0].z;
+  press(s);
+  require(s.shopVisit.active && s.shopVisit.isMiss(),"Confirm at the diner steps inside Miss Ramen");
+  require(s.world.walkers[0].x==streetX && s.world.walkers[0].z==streetZ,"street walker untouched while inside (save loads on street)");
+  require(s.shopVisit.z[0]>3.f && s.shopVisit.z[0]<kShopVisitDoorZ,"spawn just inside the south door");
+  require(has(s.ambientText,"June is behind the counter"),"June behind the counter on entry");
+  require(has(s.ambientText,"Walk to the counter"),"entry prompt teaches walk-to-counter");
+  const auto boxes=shopVisitInteriorBoxes(s.shopVisit);
+  bool counter=false,menu=false,stool=false,keeper=false;
+  for(const auto& b:boxes) {
+   counter|=b.kind==ShopInteriorKind::Counter;
+   menu|=b.kind==ShopInteriorKind::MenuBoard;
+   stool|=b.kind==ShopInteriorKind::Stool;
+   keeper|=b.kind==ShopInteriorKind::Shopkeeper && b.z<-4.6f;
+  }
+  require(counter&&menu&&stool&&keeper,"interior geometry: counter, menu board, stools, shopkeeper behind counter");
+  require(s.inInterior() && !s.outdoors(),"inside reads as interior (no rain indoors)");
+  require(s.bossPromptLines(1).empty() && s.doorPromptLines(1).empty(),"street prompts suppressed inside");
+ }
+ // 2. Walkable space + collision: the counter blocks the kitchen;
+ //    walls clamp; tables block; the whole floor is reachable.
+ {
+  HEAP_SESSION(s); exploreIn(s); press(s);
+  walkToCounter(s);
+  require(s.shopVisit.nearCounter(0),"player walks from door to counter");
+  walk(s,0.f,-1.f,120);
+  require(s.shopVisit.z[0]>-4.2f,"counter collision keeps the player out of the kitchen");
+  walk(s,-1.f,0.f,300);
+  require(s.shopVisit.x[0]>=-kShopVisitHalfWidth-0.001f,"west wall clamps");
+  walk(s,1.f,1.f,40); walk(s,1.f,-1.f,200);
+  require(s.shopVisit.x[0]<=kShopVisitHalfWidth+0.001f && s.shopVisit.z[0]>-4.2f,"east side reachable, kitchen still blocked");
+ }
+ // 3. Ordering before the tour (default b): menu at counter, order
+ //    the #812, eat it, tour still incomplete, no XP moved.
+ {
+  HEAP_SESSION(s); exploreIn(s); press(s); walkToCounter(s);
+  press(s);
+  require(s.shopVisit.menuOpen,"Confirm at the counter opens the menu cursor");
+  require(has(s.ambientText,"Take the tour with June"),"tour offered as an optional menu item");
+  require(has(s.ambientText,"JUNE"),"June speaks at the counter");
+  const int tickets0=s.meal.diners[0].tickets;
+  navTo(s,1); // order #812 (tour item is cursor 0)
+  require(has(s.ambientText,"Order"),"cursor label names the order action");
+  press(s);
+  require(s.meal.diners[0].missTray[0]==1 && s.meal.diners[0].tickets==tickets0-4,"ordering the #812 at the counter fills the tray for 4 tickets");
+  require(!s.missInterior.sequenceComplete && s.levels[0].xp==0,"ordering before the tour pays no errand XP and skips no tour state");
+  navTo(s,4); // eat #812
+  const int full0=s.meal.diners[0].fullness;
+  press(s);
+  require(s.meal.diners[0].missTray[0]==0 && s.meal.diners[0].fullness==full0+35,"eating at the counter works");
+  // Dodge backs away from the counter without leaving the shop.
+  auto dg=idle(); dg[0].dodge=true; s.step(dg,1); s.step(idle(),1);
+  require(s.shopVisit.active && !s.shopVisit.menuOpen,"Dodge closes the menu, stays inside");
+ }
+ // 4. Tour at the counter pays 50 XP exactly at completion, once.
+ {
+  HEAP_SESSION(s); exploreIn(s); press(s); walkToCounter(s); press(s);
+  for(int beat=0;beat<4;beat++) {
+   navTo(s,0); press(s);
+   require(s.levels[0].xp==0,"no XP before the fifth tour beat");
+  }
+  navTo(s,0); press(s);
+  require(s.missInterior.sequenceComplete,"fifth tour beat completes the tour inside");
+  require(s.levels[0].xp==50,"tour completion pays 50 XP (timing unchanged)");
+  require(has(s.ambientText,"Errand complete"),"completion named at the counter");
+  require(!has(s.ambientText,"Take the tour"),"tour item leaves the menu once complete");
+ }
+ // 5. Exit: walk out the south door; street restored; re-entry works
+ //    with the tour complete and ordering first on the menu.
+ {
+  HEAP_SESSION(s); exploreIn(s);
+  s.missInterior.sequenceComplete=true;
+  const float streetX=s.world.walkers[0].x,streetZ=s.world.walkers[0].z;
+  press(s); walkToCounter(s);
+  walk(s,0.f,1.f,300);
+  require(!s.shopVisit.active,"walking out the south door leaves the shop");
+  require(s.world.walkers[0].x==streetX && s.world.walkers[0].z==streetZ,"exit restores the street position exactly");
+  require(has(s.ambientText,"step back outside"),"exit named");
+  s.step(idle(),1); s.step(idle(),1); // release cycle after the exit hold
+  press(s);
+  require(s.shopVisit.active,"re-entry works after walking out");
+  walkToCounter(s); press(s);
+  require(has(s.ambientText,"Order") && !has(s.ambientText,"Take the tour"),"returning menu orders first, no tour replay");
+  navTo(s,6); // step outside (order x3, eat x3, leave)
+  press(s);
+  require(!s.shopVisit.active,"menu Step outside leaves the shop");
+ }
+ // 6. Party formation + companions: 4 humans spawn in formation;
+ //    crew companions enter, follow, and never confirm/order/leave.
+ {
+  HEAP_SESSION(s); exploreIn(s,15);
+  for(unsigned i=1;i<4;i++) s.world.walkers[i]={kMissRamenX+0.5f*float(i),kMissRamenZ};
+  press(s,0,15);
+  require(s.shopVisit.active,"party entry");
+  for(unsigned i=0;i<4;i++)
+   require(std::abs(s.shopVisit.x[i])<=kShopVisitHalfWidth && s.shopVisit.z[i]>2.f && s.shopVisit.z[i]<kShopVisitDoorZ,"party spawns in formation inside the door");
+  walk(s,0.f,1.f,300,0,15);
+  require(!s.shopVisit.active,"one human walking out takes the party out");
+ }
+ {
+  HEAP_SESSION(s); s.setSoloOptions(true,false); exploreIn(s,1);
+  require(s.companions.mask!=0u,"crew active");
+  press(s);
+  require(s.shopVisit.active,"solo+crew entry");
+  const unsigned comp=static_cast<unsigned>(__builtin_ctz(s.companions.mask));
+  require(s.shopVisit.z[comp]>2.f,"companion spawns inside with the party");
+  walkToCounter(s);
+  for(int t=0;t<120;t++) s.step(idle(),1);
+  const float dx=s.shopVisit.x[comp]-s.shopVisit.x[0],dz=s.shopVisit.z[comp]-s.shopVisit.z[0];
+  require(dx*dx+dz*dz<9.f,"companion follows to the counter area");
+  // Companion-slot Confirm/Dodge input never opens or leaves.
+  auto in=idle(); in[comp].interact=true; s.step(in,1); s.step(idle(),1);
+  require(s.shopVisit.active && !s.shopVisit.menuOpen,"companion Confirm never opens the menu");
+  auto dg=idle(); dg[comp].dodge=true; s.step(dg,1); s.step(idle(),1);
+  require(s.shopVisit.active,"companion Dodge never leaves");
+ }
+ // 7. Exterior gate: no entry before the exterior sequence; examines
+ //    still run on the street.
+ {
+  HEAP_SESSION(s); exploreIn(s);
+  s.missRamen.sequenceComplete=false;
+  press(s);
+  require(!s.shopVisit.active && s.missRamen.interactionsThisVisit==1,"before the exterior sequence, Confirm examines outside");
+ }
+ std::cout<<"miss_ramen_visit: "<<checks<<" checks passed\n";
+ return 0;
+}

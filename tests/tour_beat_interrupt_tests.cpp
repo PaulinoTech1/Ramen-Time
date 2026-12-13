@@ -5,6 +5,7 @@
 // retreats; the 240-tick timeout remains as the fallback for a player who
 // never presses. The beat texts, the per-visit counts, and the ordering
 // and retreat refusals for real modals are unchanged.
+#include <algorithm>
 #include <iostream>
 #include <memory>
 #include <string>
@@ -29,29 +30,45 @@ static void standAtDiner(Session& s) {
  require(s.missRamen.nearDiner(s.world.walkers,0) && !s.world.nearGate(0),"the test walker stands at the diner, clear of the gate");
  s.step(idle(),1);
 }
-// Ten Confirm presses: five exterior examines, five interior beats.
+// Five exterior examines, step inside, walk to the counter, five
+// tour selections from the counter menu (playtest fix 2026-12-12).
 static void completeTour(Session& s) {
  auto press=[&]() { auto in=idle(); in[0].interact=true; s.step(in,1); s.step(idle(),1); };
- for(int i=0;i<10;i++) press();
- require(s.missRamen.sequenceComplete && s.missInterior.sequenceComplete,"ten presses complete the exterior and interior tour");
- require(s.missInterior.active && s.missInterior.dialogueTicks>0 && s.missInterior.dialogueTicks<=240,"the final beat is still active right after the tenth press");
+ for(int i=0;i<5;i++) press();
+ require(s.missRamen.sequenceComplete,"five examines complete the exterior");
+ press();
+ require(s.shopVisit.active && s.shopVisit.isMiss(),"Confirm steps inside Miss Ramen");
+ for(int t=0;t<400 && !s.shopVisit.nearCounter(0);t++) {
+  auto in=idle(); in[0].z=-1.f; in[0].x=std::clamp(-s.shopVisit.x[0],-1.f,1.f); s.step(in,1);
+ }
+ press(); // open the counter menu; tour is cursor 0
+ require(s.shopVisit.menuOpen,"counter menu opens inside");
+ for(int i=0;i<5;i++) press();
+ require(s.missInterior.sequenceComplete,"five tour selections complete the interior tour");
+ require(s.shopVisit.menuOpen,"ordering stays open at the counter after the final beat");
 }
 int main() {
- // --- Ordering interrupts the final beat at once, with no wait. ---
+ // --- Ordering needs no beat wait: the menu is already open. ---
  {
   HEAP_SESSION(s); exploreIn(s,AreaId::SouthbridgeStreet,1); standAtDiner(s);
   completeTour(s);
-  auto in=idle(); in[0].interact=true; s.step(in,1); s.step(idle(),1);
-  require(s.missInterior.ordering,"ordering opens on the press right after the final beat");
-  require(!s.missInterior.active,"ordering ends the beat it interrupts");
+  require(s.shopVisit.menuOpen && s.shopVisit.menuCursor==0,"ordering cursor ready right after the final beat");
   require(has(s.ambientText,"MISS RAMEN"),"the ordering menu text shows instead of an empty line");
+  auto in=idle(); in[0].interact=true; s.step(in,1); s.step(idle(),1);
+  require(s.meal.diners[0].missTray[0]==1,"ordering the #812 works right after the final beat");
  }
- // --- Retreat interrupts the final beat at once, with no wait. ---
+ // --- Retreat after walking out; Collect inside never retreats. ---
  {
   HEAP_SESSION(s); exploreIn(s,AreaId::SouthbridgeStreet,1); standAtDiner(s);
   completeTour(s);
   auto retreat=idle(); retreat[0].collect=true; s.step(retreat,1);
-  require(s.world.area==AreaId::Market && s.world.exploring,"retreat reaches the Market while the beat is active");
+  require(s.shopVisit.active && s.world.area==AreaId::SouthbridgeStreet,"Collect inside the shop does not retreat");
+  auto dg=idle(); dg[0].dodge=true; s.step(dg,1); s.step(idle(),1);
+  for(int t=0;t<400 && s.shopVisit.active;t++) { auto in=idle(); in[0].z=1.f; s.step(in,1); }
+  require(!s.shopVisit.active,"walk out the south door");
+  s.step(idle(),1); s.step(idle(),1);
+  s.step(retreat,1);
+  require(s.world.area==AreaId::Market && s.world.exploring,"retreat reaches the Market after walking out");
   require(!s.missInterior.active,"retreat ends the beat it interrupts");
   require(s.retreatNeedsCollectRelease,"the retreat still arms the Collect release guard");
   // The retreat bumped the Market visit count, so the Market sync would

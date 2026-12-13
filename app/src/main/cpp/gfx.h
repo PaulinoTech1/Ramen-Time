@@ -25,7 +25,7 @@ inline constexpr GLenum kGlCopyReadBuffer=GL_COPY_READ_BUFFER,kGlCopyWriteBuffer
 inline constexpr GLenum kGlCopyReadBuffer=0x8F36,kGlCopyWriteBuffer=0x8F37; // host fake GL headers
 #endif
 // Renderer R3: the seat-batch command kind. It is not a cache kind (no slot
-// behind it); kind 92 (kKindNpcLast+1) is left for renderer R4's boss slot.
+// behind it); kind 94 (kKindNpcLast+1) is left for renderer R4's boss slot.
 inline constexpr int kKindSeatBatch=kKindNpcLast+2;
 // Renderer R4: the Golden Chicken's cache slot, one past the NPC slots; its
 // kind is the one R3 left free.

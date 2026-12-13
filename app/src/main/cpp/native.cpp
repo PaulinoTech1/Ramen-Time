@@ -2690,6 +2690,54 @@ void drawTutorialBoss(unsigned presence) {
  }
  drawThrownEggs(session.arena);
 }
+
+// Shop interior visit (playtest fix 2026-12-12): the walkable inside
+// of a ramen shop, drawn in arena coordinates from the same
+// bossShopInterior geometry the fight uses. Floor, walls, counter,
+// menu board, noren, stools, steam pots, tables, ticket machine,
+// the shopkeeper as a figure behind the counter (June at Miss
+// Ramen), the party at their interior positions, a south door frame
+// with chevrons pointing out, and a counter menu cursor made of
+// stacked chevron posts (count and position, never colour alone).
+// NOT host-compiled: NEEDS ANDROID BUILD + DEVICE CHECK.
+void drawShopVisit(unsigned presence) {
+ const auto& v = session.shopVisit;
+ const int npcTicks = session.clock.minuteOfDay * 60 + session.clock.tickInMinute;
+ box(0.f, -.04f, 0.2f, 7.4f, .04f, 5.6f, .42f, .34f, .26f); // shop floor
+ box(0.f, 1.6f, -6.0f, 7.4f, 1.6f, .12f, .30f, .24f, .20f); // north wall behind counter
+ box(-7.2f, 1.2f, 0.2f, .12f, 1.2f, 5.6f, .34f, .27f, .22f); // west wall
+ box(7.2f, 1.2f, 0.2f, .12f, 1.2f, 5.6f, .34f, .27f, .22f); // east wall
+ box(-4.4f, 1.2f, 5.5f, 2.8f, 1.2f, .12f, .34f, .27f, .22f); // south wall, west of door
+ box(4.4f, 1.2f, 5.5f, 2.8f, 1.2f, .12f, .34f, .27f, .22f); // south wall, east of door
+ box(0.f, 2.2f, 5.5f, 1.6f, .35f, .12f, .30f, .24f, .20f); // door lintel
+ for (int c = 0; c < 3; c++) // exit chevrons on the floor, pointing south out
+  box(0.f, .03f, 4.15f + .3f * c, .5f - .13f * c, .02f, .12f, .95f, .92f, .8f);
+ for (const auto& b : ramen::shopVisitInteriorBoxes(v)) {
+  if (b.kind == ramen::ShopInteriorKind::Shopkeeper) {
+   if (v.isMiss()) drawNpc(b.x, b.z, ramen::southbridgeNpcLook(ramen::SouthbridgeNpcId::JuneCook), npcTicks);
+   else {
+    box(b.x, 0.55f, b.z, 0.30f, 0.55f, 0.25f, b.r, b.g, b.b);
+    box(b.x, 1.35f, b.z, 0.20f, 0.22f, 0.20f, 0.92f, 0.76f, 0.62f);
+   }
+   continue;
+  }
+  box(b.x, b.y, b.z, b.hx, b.hy, b.hz, b.r, b.g, b.b);
+  if (b.kind == ramen::ShopInteriorKind::SteamPot)
+   for (int w = 0; w < 2; w++) {
+    const float rise = 0.25f * float((npcTicks / 12 + w * 2) % 4);
+    box(b.x + (w ? 0.14f : -0.14f), b.y + 0.45f + rise, b.z, 0.10f, 0.12f, 0.10f, 0.94f, 0.96f, 0.98f);
+   }
+ }
+ if (v.menuOpen) { // cursor: stacked posts on the counter, count = cursor+1
+  for (int c = 0; c <= v.menuCursor && c < 10; c++)
+   box(-3.1f + .28f * c, 1.28f, -4.6f, .09f, .18f, .09f, .95f, .92f, .8f);
+ }
+ for (unsigned i = 0; i < 12; i++) if (presence & (1u << i))
+  contactShadow(v.x[i], v.z[i], .31f, .24f, .22f);
+ for (int i = 0; i < 12; i++) if ((presence & (1u << i)) != 0)
+  drawWalker(i, v.x[static_cast<std::size_t>(i)], v.z[static_cast<std::size_t>(i)], npcTicks,
+             session.world.walkCycles[static_cast<std::size_t>(i)]);
+}
 void drawRegionalFight() {
  const auto& rf=*session.regional;
  const auto& ra=rf.arena();
@@ -3011,6 +3059,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
    else if(session.domainShowScene.active) drawDomainShow();
    else if(session.tutorialBoss.active) drawTutorialBoss(drawMask);
    else if(session.regionalActive()) drawRegionalFight();
+   else if(session.shopVisit.active) drawShopVisit(drawMask);
    else if(session.map.open) drawMap();
    else if(session.fortuneBlocking()) drawFortune();
    else if(session.tutorial.active || session.targetChallenge.active) drawTutorial();
@@ -3078,6 +3127,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
  else if(session.domainShowScene.active) drawDomainShow(); // the domain show is modal: the vision wins over every scene
  else if(session.tutorialBoss.active) drawTutorialBoss(drawMask);
  else if(session.regionalActive()) drawRegionalFight(); // the regional fight draws its own arena (D3); it takes precedence over the map, fortune, and world
+ else if(session.shopVisit.active) drawShopVisit(drawMask); // inside a ramen shop: the interior wins over the street
  else if(session.map.open) drawMap(); // the world map schematic (M12) takes precedence when open
  else if(session.fortuneBlocking()) drawFortune();
  else if(session.tutorial.active || session.targetChallenge.active) drawTutorial(); // Practice arena wins over district exploration when Field Manual or Ajitama Toss is open

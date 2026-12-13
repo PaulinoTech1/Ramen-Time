@@ -281,11 +281,11 @@ int main() {
  {
   HEAP_SESSION(s); exploreIn(s,AreaId::Market,1); s.progress.defeats=1; s.progress.result=RunResult::Defeat;
   s.missInterior.sequenceComplete=true;
-  require(s.explorationGoal()=="Next: Press Square (Collect) to open the ramen counter. Strengthen your bowl and equipment in the Bowl Builder, eat until Satisfied, then choose \"Challenge the Golden Chicken again\" when ready.","errand-done Market line names the counter action");
+  require(s.explorationGoal()=="Next: The errand is done. 1) Press Square (Collect) to open the ramen counter (anywhere else, Square returns you to the Market first; press it again there to open the counter). 2) Tickets: you started with 8, and the errand tour's #812 bowl needed no tickets; earn more by cooking (first cook +2 tickets), serving Mabel (first service +3 tickets), or winning fights. 3) On the counter's Kitchen & Regulars tab, talk to Mabel, ask her to clarify her order, cook a bowl grading 60 or better, and serve it to her. 4) Open the Bowl Builder (touch button or pause menu, with the counter open) to strengthen your bowl and equipment. 5) Eat until Satisfied (fullness 60 or more). 6) Choose \"Challenge the Golden Chicken again\" when ready; it is not gated by tickets, Level 2, or Satisfied.","errand-done Market line names the counter action");
   s.world.area=AreaId::PortlandStreet;
-  require(s.explorationGoal()=="Next: The errand is done. Press Square (Collect) to return to the Market, then open the Bowl Builder at the ramen counter to strengthen your bowl and equipment, eat until Satisfied, then choose \"Challenge the Golden Chicken again\" when ready.","errand-done remote line names Collect + the counter action");
+  require(s.explorationGoal()=="Next: The errand is done. 1) Press Square (Collect) to return to the Market from anywhere, Technocopia included, then press Square again to open the ramen counter. 2) Tickets: you started with 8, and the errand tour's #812 bowl needed no tickets; earn more by cooking (first cook +2 tickets), serving Mabel (first service +3 tickets), or winning fights. 3) On the counter's Kitchen & Regulars tab, talk to Mabel, ask her to clarify her order, cook a bowl grading 60 or better, and serve it to her. 4) Open the Bowl Builder (touch button or pause menu, with the counter open) to strengthen your bowl and equipment. 5) Eat until Satisfied (fullness 60 or more). 6) Choose \"Challenge the Golden Chicken again\" when ready; it is not gated by tickets, Level 2, or Satisfied.","errand-done remote line names Collect + the counter action");
   s.world.area=AreaId::TechnocopiaResearch;
-  require(s.explorationGoal()=="Next: The errand is done. Exit to Portland Street and return to the Market, then open the Bowl Builder at the ramen counter to strengthen your bowl and equipment, eat until Satisfied, then choose \"Challenge the Golden Chicken again\" when ready.","errand-done Technocopia line names the exit + the counter action");
+  require(s.explorationGoal()=="Next: The errand is done. 1) Press Square (Collect) to return to the Market from anywhere, Technocopia included, then press Square again to open the ramen counter. 2) Tickets: you started with 8, and the errand tour's #812 bowl needed no tickets; earn more by cooking (first cook +2 tickets), serving Mabel (first service +3 tickets), or winning fights. 3) On the counter's Kitchen & Regulars tab, talk to Mabel, ask her to clarify her order, cook a bowl grading 60 or better, and serve it to her. 4) Open the Bowl Builder (touch button or pause menu, with the counter open) to strengthen your bowl and equipment. 5) Eat until Satisfied (fullness 60 or more). 6) Choose \"Challenge the Golden Chicken again\" when ready; it is not gated by tickets, Level 2, or Satisfied.","errand-done Technocopia line names the exit + the counter action");
   require(lacks(s.explorationGoal(),"Retry the chicken"),"no retry line keeps the old underspecified wording");
  }
  {
@@ -350,8 +350,16 @@ int main() {
   require(has(s.ambientText,"Examine 1 of 5."),"a new visit restarts the exterior count");
   for(int i=0;i<4;i++) press();
   require(has(s.ambientText,"Examine 5 of 5.") && s.missRamen.sequenceComplete,"fifth examine completes the exterior");
+  // Playtest fix 2026-12-12: the next press steps inside the diner;
+  // the tour is a counter menu item inside, counted the same way.
   press();
-  require(has(s.ambientText,"Tour beat 1 of 5. Stay on Southbridge Street until the tour is done; leaving restarts the count."),"first interior beat counts 1 of 5");
+  require(s.shopVisit.active && s.shopVisit.isMiss(),"press after the exterior steps inside Miss Ramen");
+  for(int t=0;t<400 && !s.shopVisit.nearCounter(0);t++) { auto in=idle(); in[0].z=-1.f; in[0].x=std::clamp(-s.shopVisit.x[0],-1.f,1.f); s.step(in,1); }
+  require(s.shopVisit.nearCounter(0),"walk to June's counter inside");
+  press();
+  require(s.shopVisit.menuOpen && has(s.ambientText,"Take the tour with June"),"counter menu offers the tour");
+  press();
+  require(has(s.ambientText,"Tour beat 1 of 5."),"first interior beat counts 1 of 5");
   for(int i=0;i<3;i++) press();
   require(has(s.ambientText,"Tour beat 4 of 5."),"fourth interior beat counts 4 of 5");
   {
@@ -362,11 +370,7 @@ int main() {
   }
   press();
   require(has(s.ambientText,"Tour beat 5 of 5.") && s.missInterior.sequenceComplete,"fifth interior beat completes the tour");
-  // Ordering opens only once the last beat expires (beginOrder refuses
-  // while a beat is active): wait out the 240-tick beat, then press.
-  for(int i=0;i<250;i++) s.step(idle(),1);
-  press();
-  require(has(s.ambientText,"MISS RAMEN") && lacks(s.ambientText,"of 5"),"a completed tour opens ordering, not another count");
+  require(s.shopVisit.menuOpen && has(s.ambientText,"MISS RAMEN"),"ordering stays open at the counter after the tour, no beat wait");
   // The beat texts themselves are unchanged: counting rides the
   // routing site only.
   require(lacks(s.missRamen.text(1),"of 5") && lacks(s.missInterior.text(1),"of 5"),"beat texts carry no count of their own");
@@ -521,7 +525,7 @@ int main() {
   // Economy depth 5: the line also states the shortfall.
   const std::string nt=resultText(d);
   require(nt.rfind("Not enough noodle tickets for "+std::string(kMenu[0].name)+": need ",0)==0,"counter NoTickets states the shortfall");
-  require(nt.find("Win fights to earn tickets.")!=std::string::npos,"counter NoTickets names the earning path");
+  require(nt.find("Earn tickets by cooking (first cook +2), serving Mabel (first service +3), or winning fights.")!=std::string::npos,"counter NoTickets names cooking, Mabel, and fight sources");
   d.last=MealResult::Ordered;
   require(lacks(resultText(d),"Win fights"),"other results stay unchanged");
   const std::string mt=MissRamenInterior::missResultText(MealResult::NoTickets,0,d);
