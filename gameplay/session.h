@@ -6108,7 +6108,108 @@ struct Session {
   }
   progress.kind=RunKind::Rematch;
   progress.result=RunResult::Active;
+  if(suite.kitsApplied) applySuiteKits();
   applyBuilds();
+ }
+ // RT-8: lay each slot's chosen kit over the tier preset (in-memory
+ // only, like the preset itself): the bowl and its ingredients, the
+ // sauce (with its owned bit), and the antidote count. Techniques,
+ // level and mastery stay the tier's. Every slot gets its kit, so a
+ // player who left or never touched the screen fights with the kit it
+ // holds (the tier default unless they changed it).
+ void applySuiteKits() {
+  for(int i=0;i<12;i++) {
+   const auto& k=suite.kits[static_cast<std::size_t>(i)];
+   auto& l=loadouts[i];
+   l.bowl=k.items.bowl;
+   l.ingredients=k.items.ingredients;
+   l.ownedBowls|=k.items.ownedBowls;
+   l.ownedIngredients|=k.items.ownedIngredients;
+   const Soy soy=validSoy(k.soy)?k.soy:Soy::None;
+   progress.equipped[static_cast<std::size_t>(i)]=soy;
+   progress.owned[static_cast<std::size_t>(i)]|=1u|(1u<<static_cast<unsigned>(soy));
+   meal.diners[static_cast<std::size_t>(i)].antidotes=std::clamp(k.antidotes,0,kSuiteKitMaxAntidotes);
+  }
+ }
+ // RT-8: open the item loadout for the chosen row. Kits persist for the
+ // session while the tier is unchanged; a new tier rebuilds them from
+ // that tier's preset. Each present slot's latches seed from its current
+ // input so the Confirm that opened the screen cannot also act on it.
+ void openSuiteLoadout(SuiteFightKind kind,BossId id,const std::array<Input,12>& in,unsigned presence) {
+  if(!suite.kitsBuilt || suite.kitsTier!=suite.tier) {
+   for(auto& k:suite.kits) k=suiteDefaultKit(suite.tier);
+   suite.kitsTier=suite.tier;
+   suite.kitsBuilt=true;
+  }
+  for(unsigned i=0;i<12;i++) {
+   auto& k=suite.kits[i];
+   k.ready=false;
+   k.row=static_cast<int>(SuiteKitRow::Ready);
+   k.seen=(presence&(1u<<i))!=0;
+   k.navHeld=k.sideHeld=true;
+   k.confirmHeld=in[i].interact; k.dodgeHeld=in[i].dodge;
+  }
+  suite.pendingKind=kind;
+  suite.pendingBoss=id;
+  suite.kitPresent=presence;
+  suite.screen=SuiteScreen::Loadout;
+ }
+ // RT-8: start the pending fight with every slot's kit. Nobody blocks:
+ // the host starts whenever they choose, and AWAY or late slots go with
+ // the kit they hold.
+ bool startSuiteFightWithKits(unsigned presence) {
+  suite.kitsApplied=true;
+  if(launchSuiteFight(suite.pendingKind,suite.pendingBoss,presence)) return true;
+  suite.screen=SuiteScreen::Select; // defensive: a refused launch never strands the loadout screen
+  return false;
+ }
+ // RT-8: one loadout tick. Each present, connected slot drives its own
+ // kit with its own latches; the host's Start row launches, the host's
+ // Back returns to boss select, anyone else's Back clears their Ready.
+ void stepSuiteLoadout(const std::array<Input,12>& in,unsigned presence,int host) {
+  suite.kitPresent=presence;
+  unsigned connected=0;
+  for(unsigned i=0;i<12;i++) {
+   if((presence&(1u<<i))==0) continue;
+   auto& k=suite.kits[i];
+   const Input& p=in[i];
+   if(!p.connected) continue;
+   connected|=1u<<i;
+   if(!k.seen) { k.seen=true; k.navHeld=k.sideHeld=true; k.confirmHeld=p.interact; k.dodgeHeld=p.dodge; continue; } // late joiner: seed latches, act next tick
+   const float z=Arena::safe(p.z),x=Arena::safe(p.x);
+   int nav=0,side=0;
+   if(z<-0.5f) { if(!k.navHeld) nav=-1; k.navHeld=true; } else if(z>0.5f) { if(!k.navHeld) nav=1; k.navHeld=true; } else if(z<=0.3f && z>=-0.3f) k.navHeld=false;
+   if(x<-0.5f) { if(!k.sideHeld) side=-1; k.sideHeld=true; } else if(x>0.5f) { if(!k.sideHeld) side=1; k.sideHeld=true; } else if(x<=0.3f && x>=-0.3f) k.sideHeld=false;
+   const bool confirm=p.interact && !k.confirmHeld;
+   const bool back=p.dodge && !k.dodgeHeld;
+   k.confirmHeld=p.interact; k.dodgeHeld=p.dodge;
+   const bool isHost=static_cast<int>(i)==host;
+   if(nav!=0) k.row=(k.row+nav+kSuiteKitRowCount)%kSuiteKitRowCount;
+   if(side!=0 && !k.ready) {
+    switch(static_cast<SuiteKitRow>(k.row)) {
+     case SuiteKitRow::Bowl: suiteKitCycleBowl(k,side); break;
+     case SuiteKitRow::Sauce: suiteKitCycleSoy(k,side); break;
+     case SuiteKitRow::Antidotes: suiteKitStepAntidotes(k,side); break;
+     case SuiteKitRow::Ingredient: { const int n=static_cast<int>(kIngredients.size()); k.browse=((k.browse+side)%n+n)%n; break; }
+     default: break;
+    }
+   }
+   if(confirm) {
+    switch(static_cast<SuiteKitRow>(k.row)) {
+     case SuiteKitRow::Ingredient: if(!k.ready) suiteKitToggleIngredient(k,k.browse); break;
+     case SuiteKitRow::QuickStart: { const SuiteKit d=suiteDefaultKit(suite.tier); k.items=d.items; k.soy=d.soy; k.antidotes=d.antidotes; k.ready=!isHost; k.row=static_cast<int>(SuiteKitRow::Ready); break; }
+     case SuiteKitRow::Ready:
+      if(isHost) { suite.kitConnected=connected; startSuiteFightWithKits(presence); return; }
+      k.ready=!k.ready; break;
+     default: break;
+    }
+   }
+   if(back) {
+    if(isHost) { suite.screen=SuiteScreen::Select; return; }
+    k.ready=false;
+   }
+  }
+  suite.kitConnected=connected;
  }
  // Enter the suite (the enterBossSuite JNI calls this on every
  // surface creation). Idempotent: the struct resets only on first
@@ -6409,10 +6510,12 @@ struct Session {
   if(suite.screen==SuiteScreen::Select) {
    if(navUp) suite.selection=(suite.selection+kSuiteRowCount-1)%kSuiteRowCount;
    if(navDown) suite.selection=(suite.selection+1)%kSuiteRowCount;
-   if(tierLeft) { suite.tier=suiteTierPrev(suite.tier); installSuitePreset(suite.tier); }
-   if(tierRight) { suite.tier=suiteTierNext(suite.tier); installSuitePreset(suite.tier); }
-   if(confirmEdge) launchSuiteFight(suiteRowKind(suite.selection),suiteRowBoss(suite.selection),presence);
+   if(tierLeft) { suite.tier=suiteTierPrev(suite.tier); suite.kitsApplied=false; installSuitePreset(suite.tier); }
+   if(tierRight) { suite.tier=suiteTierNext(suite.tier); suite.kitsApplied=false; installSuitePreset(suite.tier); }
+   if(confirmEdge) openSuiteLoadout(suiteRowKind(suite.selection),suiteRowBoss(suite.selection),in,presence); // RT-8: choose items before the fight
    if(dodgeEdge && suite.screen==SuiteScreen::Select) suite.exitRequested=true; // Confirm wins a same-tick tie: a launch must not also request exit
+  } else if(suite.screen==SuiteScreen::Loadout) {
+   stepSuiteLoadout(in,presence,host);
   } else if(suite.screen==SuiteScreen::Results) {
    if(suite.resultsTicks<100000) ++suite.resultsTicks;
    // Session A O3: a fresh Confirm edge on the transition tick was
@@ -6443,6 +6546,7 @@ struct Session {
  std::string bossSuiteText() const {
   if(!suite.active) return "";
   if(suite.screen==SuiteScreen::Results) return suite.resultsText();
+  if(suite.screen==SuiteScreen::Loadout) return suite.loadoutText();
   return suite.selectText();
  }
  // --- S0 stub compatibility (retained; see the header comment) ---

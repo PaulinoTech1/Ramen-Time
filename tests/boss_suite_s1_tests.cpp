@@ -34,7 +34,9 @@ Inputs pressSlot(int slot,bool interact,bool dodge) { Inputs in=idle(); in[stati
 // latch, so repeated calls step one row each.
 void navStep(Session& s,unsigned presence,float z) { s.step(stickSlot(0,0.f,z),presence); s.step(idle(),presence); }
 void tierStep(Session& s,unsigned presence,float x) { s.step(stickSlot(0,x,0.f),presence); s.step(idle(),presence); }
-void confirmStep(Session& s,unsigned presence) { s.step(pressSlot(0,true,false),presence); s.step(idle(),presence); }
+// RT-8: a Confirm on boss select opens the item loadout; the second
+// Confirm (focus starts on Start fight) launches with the default kits.
+void confirmStep(Session& s,unsigned presence) { const bool fromSelect=s.suite.screen==SuiteScreen::Select; s.step(pressSlot(0,true,false),presence); s.step(idle(),presence); if(fromSelect && s.suite.screen==SuiteScreen::Loadout) { s.step(pressSlot(0,true,false),presence); s.step(idle(),presence); } }
 void dodgeStep(Session& s,unsigned presence) { s.step(pressSlot(0,false,true),presence); s.step(idle(),presence); }
 // Drive the select screen to a row and launch it, the way a player
 // would: repeated down-steps from the top, then one Confirm press.
@@ -42,6 +44,8 @@ void dodgeStep(Session& s,unsigned presence) { s.step(pressSlot(0,false,true),pr
 void launchRow(Session& s,unsigned presence,int row) {
  for(int i=0;i<row;i++) navStep(s,presence,1.f);
  require(s.suite.selection==row,"the select screen reaches the driven row");
+ s.step(pressSlot(0,true,false),presence); s.step(idle(),presence); // RT-8: the first Confirm opens the item loadout
+ require(s.suite.screen==SuiteScreen::Loadout,"Confirm opens the item loadout");
  s.step(pressSlot(0,true,false),presence);
  require(s.suite.screen==SuiteScreen::Fight,"Confirm launches the fight");
 }
@@ -485,7 +489,7 @@ int main() {
    HEAP_SESSION(s); s.enterBossSuite();
    auto both=idle(); both[0].z=1.f; both[0].interact=true;
    s.step(both,1);
-   require(s.regionalActive() && s.regional->id()==BossId::CensusHen,"same-tick nav + Confirm launches the newly selected row");
+   require(s.suite.screen==SuiteScreen::Loadout && s.suite.pendingBoss==BossId::CensusHen,"same-tick nav + Confirm launches the newly selected row"); // RT-8: the launch now waits on the item loadout
   }
  }
  // --- Per-tick guard: the Domain never spends in the suite ---
@@ -1036,6 +1040,8 @@ int main() {
   tie.enterBossSuite();
   auto both=idle(); both[0].interact=true; both[0].dodge=true;
   tie.step(both,1);
+  require(tie.suite.screen==SuiteScreen::Loadout && !tie.suite.exitRequested,"Confirm wins the select-screen tie: the item loadout opens"); // RT-8
+  tie.step(idle(),1); { auto go=idle(); go[0].interact=true; tie.step(go,1); }
   require(tie.suite.screen==SuiteScreen::Fight && tie.regionalActive(),"Confirm wins the select-screen tie: the fight launches");
   require(!tie.suite.exitRequested,"Confirm wins the select-screen tie: no exit is requested");
   forceVictory(tie,1);
