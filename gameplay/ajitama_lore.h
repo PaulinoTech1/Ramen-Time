@@ -192,13 +192,21 @@ inline std::string ajitamaLoreLine(AjitamaSpeakerKind kind,int key,bool postLoss
  return out;
 }
 // Talk-banner dwell for a line carrying lore: the rumor runs long,
-// so the banner outlasts the fixed 240-tick talk banner in
-// proportion to its length (about 15 chars a second at 60 Hz),
-// capped so one talk never holds the banner hostage.
+// so the banner outlasts the fixed 240-tick talk banner and covers
+// the FULL composed text (talk line plus lore, 330-510 chars) at
+// the repo reading budget of 15-17 chars/sec: a 1.5 s glance
+// allowance plus 5 ticks per visible character (12 chars/sec
+// marginal, so speech slaved to the banner timer is never cut off
+// mid-sentence). Playtest fix 2026-12-12: the old formula saturated
+// at 300 chars and capped at 900 ticks, expiring long banners
+// early. The visible count saturates only at 702 chars (3600
+// ticks, past every composed lore banner) so corrupt text cannot
+// pin the surface or overflow.
 inline int ajitamaLoreDwellTicks(const std::string& text) {
- const int byLength=static_cast<int>(std::min<std::size_t>(text.size(),300))*4;
- if(byLength<240) return 240;
- return byLength>900?900:byLength;
+ std::size_t visible=0;
+ for(char c:text) if(c!='\n' && visible<702) ++visible;
+ const int reading=90+5*static_cast<int>(visible);
+ return reading<240?240:reading;
 }
 // Text depth 4: the lore talk banner was the one reading-budget dwell
 // Longer prompts never reached (five talk sites). Longer stretches
@@ -206,9 +214,10 @@ inline int ajitamaLoreDwellTicks(const std::string& text) {
 // bannerDwellTicks; off is byte-identical above.
 inline int ajitamaLoreDwellTicks(const std::string& text,bool longerPrompts) {
  if(!longerPrompts) return ajitamaLoreDwellTicks(text);
- const int byLength=static_cast<int>(std::min<std::size_t>(text.size(),300))*6;
- if(byLength<360) return 360;
- return byLength>1350?1350:byLength;
+ std::size_t visible=0;
+ for(char c:text) if(c!='\n' && visible<702) ++visible;
+ const int reading=135+(15*static_cast<int>(visible))/2;
+ return reading<360?360:reading;
 }
 inline bool validAjitamaLore() {
  int perArea[12]={};

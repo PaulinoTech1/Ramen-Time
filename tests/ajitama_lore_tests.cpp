@@ -126,5 +126,47 @@ int main() {
   pressInteract(s);
   require(has(s.ambientText,"Four is the charm"),"Eddie carries his name for it after the loss");
  }
+ // Playtest regression (2026-12-12): lore dwell must cover the FULL
+ // composed banner (talk line + lore) at the repo reading budget of
+ // 15 chars/sec (4 ticks/char at 60 Hz). The old formula saturated at
+ // 300 chars and capped at 900 ticks, and the Wave 2 resident site
+ // used the generic banner dwell capped at 600 ticks/10 s, so the
+ // Shell Shock banner (and its slaved TTS) expired mid-sentence.
+ {
+  int entries=0;
+  for(const auto& e:kAjitamaLore) {
+   for(int seals:{0,3,7}) {
+    const std::string lore=ajitamaLoreLine(e.kind,e.key,true,seals);
+    const std::string composed=std::string(120,'x')+"\n"+lore;
+    std::size_t visible=0; for(char c:composed) if(c!='\n') ++visible;
+    require(ajitamaLoreDwellTicks(composed)>=static_cast<int>(visible)*4,
+            "lore dwell covers the full composed banner at 15 chars/sec");
+    require(ajitamaLoreDwellTicks(composed,true)>=ajitamaLoreDwellTicks(composed),
+            "longer prompts never shortens lore dwell");
+   }
+   const std::string settled=std::string(120,'x')+"\n"+ajitamaLoreLine(e.kind,e.key,true,0,true);
+   std::size_t visible=0; for(char c:settled) if(c!='\n') ++visible;
+   require(ajitamaLoreDwellTicks(settled)>=static_cast<int>(visible)*4,
+           "settled lore dwell covers the full composed banner");
+   ++entries;
+  }
+  require(entries==24,"dwell audited over every lore entry");
+ }
+ // Session wiring, Wave 2 resident: Valerie in Shrewsbury Street
+ // carries Shell Shock, and her banner dwell is the lore dwell, not
+ // the generic 600-tick banner cap.
+ {
+  HEAP_SESSION(s); exploreIn(s,AreaId::ShrewsburyStreet);
+  s.clock.minuteOfDay=720;
+  s.progress.defeats=1;
+  s.world.walkers[0]={-2.5f,3.2f};
+  pressInteract(s);
+  require(has(s.ambientText,"Shell Shock"),"Valerie carries Shell Shock after the loss");
+  require(s.ambientTextTicks==ajitamaLoreDwellTicks(s.ambientText),
+          "Wave 2 resident banner uses the lore dwell");
+  std::size_t visible=0; for(char c:s.ambientText) if(c!='\n') ++visible;
+  require(s.ambientTextTicks>=static_cast<int>(visible)*4,
+          "Valerie banner outlasts its reading time");
+ }
  std::cout<<"ajitama_lore: "<<checks<<" checks passed\n";
 }
