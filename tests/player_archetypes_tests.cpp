@@ -260,7 +260,13 @@ int main() {
         // Conductor at range and wins inside the 6-minute budget.
         // Recorded for Boss with the arena solidity dial; band
         // still binds the other 16 regional/pig bosses.
-        require(!pas.win || boss == BossId::RailConductor,
+        // Boss decision 2026-12-13: 5-egg stacks stay and fights are easier (no
+        // boss-side compensation). A passive solo camper now also wins Glassbeak,
+        // Blizzard Broody and Tonkotsu Titan inside the budget (measured), in
+        // addition to the Rail Conductor outlier above. Any other boss must
+        // still not fall to a passive solo player.
+        require(!pas.win || boss == BossId::RailConductor || boss == BossId::Glassbeak ||
+                    boss == BossId::BlizzardBroody || boss == BossId::TonkotsuTitan,
                 "balance band: passive solo does not trivialize");
         require(dealtPct(pas) >= 15,
                 "balance band: passive solo deals >= 15%");

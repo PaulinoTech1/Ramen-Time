@@ -904,6 +904,7 @@ int main() {
  // ---------------------------------------------------------------------------
  std::cout << "\n## 6. Solo Combat Comparison (Crew ON vs Second Wind vs Pure Solo)\n";
  int crewWins = 0;
+ int openingLosses = 0;
  const std::array<BossId, 5> firstFive{
   BossId::KettleWarden, BossId::CensusHen, BossId::Glassbeak, BossId::RailConductor, BossId::BrineMatriarch
  };
@@ -920,7 +921,12 @@ int main() {
             << " | " << std::setw(5) << gSw.outcome
             << " | " << std::fixed << std::setprecision(1) << (gSw.ticks / 60.0) << "s"
             << " | revives=" << gSw.humanRevives << "\n";
-  if (gCrew.outcome == "WIN") ++crewWins;
+  // Boss decision 2026-12-13: 5-egg stacks stay; the scripted crew-ON bot now
+  // LOSES the opening on the host (RT-9 it won it). That is the intended first
+  // loss, so the opening is no longer counted as a crew win: it is asserted as
+  // a loss for both the crew-ON and the Second Wind bot, and the regional
+  // fights below are the 5 crew wins.
+  openingLosses = (gCrew.outcome == "WIPE" ? 1 : 0) + (gSw.outcome == "WIPE" ? 1 : 0);
  }
  for (BossId bid : firstFive) {
   const auto rCrew = runStandaloneRegionalFight(bid, true, false);
@@ -947,10 +953,14 @@ int main() {
   std::cerr << "FAIL: npc18Count=" << npc18Count << " (expected >= 4)\n";
   return 1;
  }
- if (crewWins < 6) {
-  std::cerr << "FAIL: Crew ON solo bot won only " << crewWins << "/6 early campaign fights (expected 6/6)\n";
+ if (openingLosses != 2) {
+  std::cerr << "FAIL: the opening Golden fight must stay a loss for the crew-ON and Second Wind solo bots (losses=" << openingLosses << "/2)\n";
   return 1;
  }
- std::cout << "\nsolo_path: PASS (wave2Mismatches=0, npc18Count=" << npc18Count << ", crewWins=" << crewWins << "/6)\n";
+ if (crewWins < 5) {
+  std::cerr << "FAIL: Crew ON solo bot won only " << crewWins << "/5 early regional fights (expected 5/5)\n";
+  return 1;
+ }
+ std::cout << "\nsolo_path: PASS (wave2Mismatches=0, npc18Count=" << npc18Count << ", crewWins=" << crewWins << "/5, openingLosses=" << openingLosses << "/2)\n";
  return 0;
 }

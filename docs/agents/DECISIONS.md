@@ -125,3 +125,16 @@ furthest valid shop checkpoint, outside its order trigger; before
 any boss falls, Continue resumes at the Market start. Susano never
 anchors a checkpoint; the Golden Chicken anchors Kuru Kuru only on
 a real defeat, never the scripted opening loss.
+
+
+## 2026-12-13: five eggs per egg-stack interaction (Boss decision, RT-10)
+
+Boss: keep the 5-egg grabs in every boss fight (opening, regional, Boss Suite),
+accept that fights are easier, no boss-side compensation, never slow egg
+reloads. Approved by Boss in chat: HOST_BENCH_CHECKSUM 3521 -> 2575, and
+re-recording the replay (tests/replays/opening_fight_600.replay and its
+asset copy), qa_lab golden size and tensor_g5_nextgen digest (3084 -> 3045,
+measured on MSVC x86-64 only). Balance guards re-measured: balance_depth3/4/5,
+player_archetypes, pig_mechanics, arena_lethality, solo_path. The hardened
+opening fight is still a loss (solo_path asserts it for the crew-ON and
+Second Wind bots). Signed: Grok Bot.

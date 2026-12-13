@@ -23,7 +23,7 @@ if not defined BUILD set "BUILD=host-build"
 set "JOBS=%NUMBER_OF_PROCESSORS%"
 if not defined JOBS set "JOBS=4"
 rem The bench checksum the game must keep (tests/profile_bench.cpp).
-set "EXPECTED_CHECKSUM=3521"
+set "EXPECTED_CHECKSUM=2575"
 
 if exist "%BUILD%\build.ninja" goto build
 echo [gate] configuring %BUILD% (first run only)
