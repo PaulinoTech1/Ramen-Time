@@ -729,13 +729,21 @@ bool follow(Follower& f) {
   f.confirm();
   // An ambush offer at an open gate: decline it (Dodge), as the offer allows.
   if (f.s->pendingGateAmbush.has_value()) { f.press(&Input::dodge); for (int c = 0; c < 40 && f.s->world.gateCooldown > 0; ++c) f.idle(); f.confirm(); }
-  // A two-press challenge (boss trigger or guarded gate): the screen asks for the second press.
-  if (!f.s->regional.has_value() && f.s->pendingBossChallenge.has_value()) {
-   if (!has(f.screen(), "Press Confirm again")) {
-    f.issue("armed challenge does not show its second Confirm instruction: " + f.screen());
+  // Shop entry (playtest fix 2026-12-12): Confirm stepped inside the
+  // boss shop. The screen must teach walk-to-counter; walk there,
+  // open the menu, and order the signature bowl to start the fight.
+  if (!f.s->regional.has_value() && f.s->shopVisit.active) {
+   if (!has(f.screen(), "counter")) {
+    f.issue("shop interior does not show its counter instruction: " + f.screen());
     return false;
    }
-   f.confirm();
+   for (int t = 0; t < 1500 && f.s->shopVisit.active && !f.s->shopVisit.nearCounter(0); ++t) {
+    Inputs walk = makeIdle(f.presence); walk[0].z = -1.f;
+    walk[0].x = std::clamp(((t/150)%5==0?0.f:(t/150)%5==1?2.6f:(t/150)%5==2?-2.6f:(t/150)%5==3?4.8f:-4.8f) - f.s->shopVisit.x[0], -1.f, 1.f);
+    f.step(walk);
+   }
+   f.confirm(); // counter menu
+   f.confirm(); // order the signature bowl
   }
   // The Susano choice and the Convergence take further Confirms while the screen asks.
   for (int c = 0; c < 9 && !f.s->regional.has_value() && f.s->world.area == before && (f.s->susanoChoice.active || has(f.s->explorationGoal(), "offer the next bowl")); ++c) { f.confirm(); f.idle(30); }

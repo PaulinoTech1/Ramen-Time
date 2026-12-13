@@ -96,7 +96,7 @@ int main() {
   s.world.enter(1);
   s.world.area=o.area;
   const std::string goal=s.explorationGoal();
-  require(has(goal,"Confirm (X) twice"),"first-seal line names Confirm (X) twice to order");
+  require(has(goal,"walk to the counter"),"first-seal line names the walk-to-counter order");
   require(has(goal,"Seals 0/14"),"first-seal line keeps the seal count");
  }
  std::cout<<"opening_depth3: "<<checks<<" checks passed\n";

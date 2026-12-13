@@ -50,8 +50,20 @@ void pressConfirm(Session& s, int& totalTicks, unsigned presence = 1u) {
 // starts the fight. Press once more only when the prompt is armed, as a
 // person reading it would.
 void challengeBoss(Session& s, int& totalTicks, unsigned presence = 1u) {
- pressConfirm(s, totalTicks, presence);
- if (!s.regional.has_value() && s.pendingBossChallenge.has_value()) pressConfirm(s, totalTicks, presence);
+ pressConfirm(s, totalTicks, presence); // step inside the shop
+ if (!s.regional.has_value() && !s.shopVisit.active) pressConfirm(s, totalTicks, presence); // a modal may have eaten the first press
+ if (!s.regional.has_value() && s.shopVisit.active) {
+  for (int t = 0; t < 1500 && s.shopVisit.active && !s.shopVisit.nearCounter(0); ++t) {
+   Inputs walk = makeIdle(presence);
+   walk[0].z = (s.shopVisit.z[0] < -3.4f && std::abs(s.shopVisit.x[0]) > 3.6f) ? 1.f
+             : (s.shopVisit.z[0] < -2.6f && std::abs(s.shopVisit.x[0]) > 3.f) ? 0.f : -1.f;
+   const float lane = s.shopVisit.z[0] < -2.6f ? 0.f : ((t/90)%5==0?0.f:(t/90)%5==1?2.6f:(t/90)%5==2?-2.6f:(t/90)%5==3?4.8f:-4.8f);
+   walk[0].x = std::clamp(lane - s.shopVisit.x[0], -1.f, 1.f);
+   s.step(walk, presence); ++totalTicks;
+  }
+  pressConfirm(s, totalTicks, presence); // counter menu
+  pressConfirm(s, totalTicks, presence); // order the signature bowl
+ }
 }
 
 void pressDodge(Session& s, int& totalTicks, unsigned presence = 1u) {

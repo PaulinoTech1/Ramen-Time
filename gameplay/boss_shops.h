@@ -432,8 +432,10 @@ inline void clearBossShopSpawn(BossId id,float& x,float& z,float radius,float ha
   if(!moved) break;
  }
 }
-// Order-flow text. The first Confirm steps inside and reads the menu
-// (the arm); the second confirms the order and the fight begins.
+// Order-flow text. The first Confirm steps inside the shop; the
+// player walks to the counter and orders from the menu cursor, and
+// ordering the signature bowl begins the fight (playtest fix
+// 2026-12-12). Walking out the door leaves without fighting.
 // Wording keeps intent unmistakable and preserves the PR #21/#27
 // protections: one press never starts anything, companions never
 // order. Undiscovered bosses keep their name and shop hidden (C2).
@@ -450,10 +452,13 @@ inline std::string bossShopPromptLine(BossId id,bool discovered) {
  if(bossDef(id)==nullptr) return "";
  const auto& s=bossShopSpec(id);
  const char* optional=bossShopIsOptionalPig(id)?kOptionalPigClause:"";
- if(!discovered) return std::string("A ramen shop waits here. Press Confirm to step inside and read the menu.")+optional;
- if(id==BossId::GoldenChicken) return std::string("Step inside ")+s.shopName+". Press Confirm twice to order "+s.signatureBowl+" again.";
- return std::string("Step inside ")+s.shopName+". Press Confirm twice to order the "+s.signatureBowl+"."+optional;
+ if(!discovered) return std::string("A ramen shop waits here. Press Confirm to step inside.")+optional;
+ if(id==BossId::GoldenChicken) return std::string("Step inside ")+s.shopName+". Press Confirm to enter, walk to the counter, and order "+s.signatureBowl+" again.";
+ return std::string("Step inside ")+s.shopName+". Press Confirm to enter, walk to the counter, and order the "+s.signatureBowl+"."+optional;
 }
+// Counter menu text, read at the counter inside the shop (playtest
+// fix 2026-12-12; formerly the street arm banner). Ordering the
+// signature bowl from the menu cursor starts the fight.
 inline std::string bossShopOrderArmLine(BossId id,bool discovered,unsigned partyCount=1) {
  // Boss depth 5: a corrupt id names no shop. bossShopSpec falls
  // back to the Golden spec for drawing; order text fails closed
@@ -462,13 +467,13 @@ inline std::string bossShopOrderArmLine(BossId id,bool discovered,unsigned party
  const auto& s=bossShopSpec(id);
  const char* optional=bossShopIsOptionalPig(id)?kOptionalPigClause:"";
  const std::string party=partyCount>1?std::string("for the ")+countWord(partyCount)+" of you":"";
- const std::string confirmation=std::string(optional)+" Press Confirm again to confirm the order, or walk away.";
+ const std::string confirmation=std::string(optional)+" Confirm: order. Dodge: back from the counter, or walk out the south door to leave.";
  if(!discovered)
   return std::string("Inside, the counter is quiet and the menu lists one bowl")+(party.empty()?"":" "+party)+"."+confirmation;
  return std::string(s.chefName)+" at "+s.shopName+": \""+s.chefGreeting+"\" "+s.menuLine+" "+s.houseDetail+
         " \"One "+s.signatureBowl+(party.empty()?"":", "+party)+"?\""+confirmation;
 }
-// The accepted order, spoken when the second Confirm lands. The
+// The accepted order, spoken when the bowl is ordered at the counter. The
 // Shell Shock weight is named only once the world has named the
 // event (post-loss); an opening-win party ordering its first seal
 // bowl hears the shop go quiet without a claim nobody has made yet.

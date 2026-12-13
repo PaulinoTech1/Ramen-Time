@@ -410,11 +410,14 @@ int main() {
   require(s.explorationGuideText(1).find("talk to Ruth.")==std::string::npos,"no Ruth prompt inside the boss lens");
   settle(s,1);
   press(s,0,1);
-  require(!s.regionalActive() && s.ambientText.find("Press Confirm again")!=std::string::npos,"the first press arms the Glassbeak challenge, not a talk");
-  require(s.ambientText.rfind("Ruth:",0)!=0,"the arming press shows no Ruth line");
+  require(!s.regionalActive() && s.shopVisit.active,"the first press steps inside the Glassbeak shop, not a talk");
+  require(s.ambientText.rfind("Ruth:",0)!=0,"the entry press shows no Ruth line");
+  for(int t=0;t<1500 && s.shopVisit.active && !s.shopVisit.nearCounter(0);t++){auto w=idle();w[0].z=-1.f;w[0].x=std::clamp(((t/150)%5==0?0.f:(t/150)%5==1?2.6f:(t/150)%5==2?-2.6f:(t/150)%5==3?4.8f:-4.8f)-s.shopVisit.x[0],-1.f,1.f);s.step(w,1);}
   settle(s,1);
   press(s,0,1);
-  require(s.regionalActive(),"the second press starts the Glassbeak fight, not a talk");
+  settle(s,1);
+  press(s,0,1);
+  require(s.regionalActive(),"ordering at the counter starts the Glassbeak fight, not a talk");
   require(s.ambientText.rfind("Ruth:",0)!=0,"the fight press shows no Ruth line");
  }
  // --- Priority: the walk-up wins over the Stuggle Brother; the control fires him. ---

@@ -59,7 +59,7 @@ int main() {
   require(!goal.empty(),"in-area seal guidance is never blank");
   require(has(goal,bossShopSpec(next).shopName),"in-area seal guidance names the ramen shop to step inside");
   require(has(goal,bossShopSpec(next).signatureBowl),"in-area seal guidance names the bowl to order");
-  require(has(goal,"Confirm (X) twice"),"in-area seal guidance names the two-Confirm order");
+  require(has(goal,"walk to the counter"),"in-area seal guidance names the walk-to-counter order");
   require(has(goal,("Seals "+std::to_string(seals)+"/14").c_str()),"seal guidance carries the seal count");
   // Remote: from the Market (or Canal when the seal is in the Market's
   // neighbour set) the line must still route the player.
@@ -79,7 +79,7 @@ int main() {
   const std::string goal=s.explorationGoal();
   require(has(goal,"Kuru Kuru"),"rematch guidance names the Kuru Kuru counter");
   require(has(goal,"Four-Ajitama Bowl"),"rematch guidance names the bowl to order again");
-  require(has(goal,"Confirm (X) twice"),"rematch guidance names the two-Confirm order");
+  require(has(goal,"walk to the counter"),"rematch guidance names the walk-to-counter order");
   // Golden defeated, Domain still locked: Convergence.
   s.bossProgress.bosses[static_cast<std::size_t>(BossId::GoldenChicken)].defeated=true;
   require(s.objectiveState().phase==Session::ObjectivePhase::Convergence,"Golden defeat opens the Convergence objective");
@@ -142,7 +142,10 @@ int main() {
   s.bossProgress.bosses[static_cast<std::size_t>(BossId::Glassbeak)].discovered=true;
   s.world.walkers[0]={kGlassGardenX,kGlassGardenZ};
   auto press=[&](unsigned slot){ auto in=idle(); in[slot].interact=true; s.step(in,31); };
-  press(0); s.step(idle(),31); press(0);
+  press(0); // step inside the conservatory shop
+  require(s.shopVisit.active && !s.regionalActive(),"archetype party steps inside first");
+  for(int t=0;t<1500 && s.shopVisit.active && !s.shopVisit.nearCounter(0);t++){auto w=idle();w[0].z=-1.f;w[0].x=std::clamp(((t/150)%5==0?0.f:(t/150)%5==1?2.6f:(t/150)%5==2?-2.6f:(t/150)%5==3?4.8f:-4.8f)-s.shopVisit.x[0],-1.f,1.f);s.step(w,31);}
+  s.step(idle(),31); press(0); s.step(idle(),31); press(0); // counter menu, order
   require(s.regionalActive()&&s.regional->id()==BossId::Glassbeak,"archetype party orders its way into the Glassbeak fight");
   const int bossHp0=s.regional->bossHealth();
   std::mt19937 rng(20261209u);

@@ -90,10 +90,12 @@ int main() {
   check(!canal.regionalActive()); // fire alone never challenges a boss
   check(canal.world.area==AreaId::Canal); // ... and does not travel (not at a gate)
   in[0].interact=true; canal.step(in,1);
-  check(!canal.regionalActive() && canal.pendingBossChallenge==BossId::KettleWarden); // the first interact only arms the challenge (c651c69)
+  check(!canal.regionalActive() && canal.shopVisit.active && canal.shopVisit.boss==BossId::KettleWarden); // the first interact steps inside the shop
   in[0].interact=false; canal.step(in,1);
+  for(int t=0;t<1500 && canal.shopVisit.active && !canal.shopVisit.nearCounter(0);t++){std::array<Input,12> w{};w[0].connected=true;w[0].z=-1.f;w[0].x=std::clamp(((t/150)%5==0?0.f:(t/150)%5==1?2.6f:(t/150)%5==2?-2.6f:(t/150)%5==3?4.8f:-4.8f)-canal.shopVisit.x[0],-1.f,1.f);canal.step(w,1);}
+  in[0].interact=true; canal.step(in,1); in[0].interact=false; canal.step(in,1);
   in[0].interact=true; canal.step(in,1);
-  check(canal.regionalActive()); // the second, deliberate interact challenges the Kettle Warden
+  check(canal.regionalActive()); // ordering at the counter challenges the Kettle Warden
   check(canal.bossProgress.bosses[static_cast<std::size_t>(BossId::KettleWarden)].discovered);
   in[0].interact=false; canal.step(in,1);
  }

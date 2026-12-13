@@ -394,6 +394,7 @@ struct Session {
  // of a ramen shop. Transient, never saved; street walkers stay put
  // while inside, so a save mid-visit loads on the street.
  ShopInteriorVisit shopVisit{};
+ std::string shopVisitBannerPrefix; // gate/ambush line kept through ordering
  AreaId regionalWipeRetryArea{AreaId::Market}; // latched at the wipe; travel clears the offer
  // Gate boss encounters (transient, never saved): tracks open-gate crossings so
  // interacting with a gate sometimes triggers a surprise regional boss ambush,
@@ -1478,7 +1479,7 @@ struct Session {
    sealsText+=' ';
    // Defensive fallback (unreachable for regionals: every seal holder
    // has a venue): the old district-only in-area form.
-   if(o.area==world.area && !seal.hasVenue) return std::string("Next: ")+name+(sealKnown?" holds a seal in ":" waits in ")+district+". "+sealsText+"It is here in "+district+". Step inside its ramen shop and press Confirm (X) twice to order.";
+   if(o.area==world.area && !seal.hasVenue) return std::string("Next: ")+name+(sealKnown?" holds a seal in ":" waits in ")+district+". "+sealsText+"It is here in "+district+". Step inside its ramen shop and press Confirm (X) to step inside, walk to the counter, and order.";
    if(o.area==world.area) {
     // F15: the venue locates the trigger in-area. The venue names a
     // place, never a boss, so the undiscovered form stays C2-safe.
@@ -1489,9 +1490,9 @@ struct Session {
     // hides shop and bowl until discovery).
     if(sealKnown) {
      const auto& shop=bossShopSpec(o.seal);
-     return std::string("Next: ")+name+" holds a seal at the "+seal.venue+", here "+areaPhrase+". "+sealsText+"Walk to the "+seal.venue+", step inside "+shop.shopName+", and press Confirm (X) twice to order the "+shop.signatureBowl+".";
+     return std::string("Next: ")+name+" holds a seal at the "+seal.venue+", here "+areaPhrase+". "+sealsText+"Walk to the "+seal.venue+", step inside "+shop.shopName+", and press Confirm (X) to step inside, walk to the counter, and order the "+shop.signatureBowl+".";
     }
-    return std::string("Next: ")+name+" waits at the "+seal.venue+", here "+areaPhrase+". "+sealsText+"Walk to the "+seal.venue+", step inside its ramen shop, and press Confirm (X) twice to order.";
+    return std::string("Next: ")+name+" waits at the "+seal.venue+", here "+areaPhrase+". "+sealsText+"Walk to the "+seal.venue+", step inside its ramen shop, and press Confirm (X) to step inside, walk to the counter, and order.";
    }
    // F2: the district plus the navigable area name, so the player
    // need not translate vocabularies against the map. When the
@@ -1523,7 +1524,7 @@ struct Session {
    return line;
   }
   if(o.phase==ObjectivePhase::GoldenRematch) {
-   if(o.area==world.area) return "Next: All fourteen seals are collected. The final Golden Chicken rematch waits here in the Market. Step inside the Kuru Kuru Ramen Counter and press Confirm (X) twice to order The Four-Ajitama Bowl again.";
+   if(o.area==world.area) return "Next: All fourteen seals are collected. The final Golden Chicken rematch waits here in the Market. Step inside the Kuru Kuru Ramen Counter and press Confirm (X) to step inside, walk to the counter, and order The Four-Ajitama Bowl again.";
    std::string line="Next: All fourteen seals are collected. Return to the Worcester Public Market, step inside the Kuru Kuru Ramen Counter, and order The Four-Ajitama Bowl again for the final Golden Chicken rematch.";
    const auto clause=directionClause(o.area);
    if(!clause.empty()) line+=" "+clause;
@@ -1622,7 +1623,7 @@ struct Session {
   if(!seal.resolved || seal.district.empty()) return "First, visit the ramen counter.";
   const bool here=o.area==world.area;
   if(world.area==AreaId::Market) {
-   if(o.area==AreaId::Market && seal.hasVenue) return "First, visit the ramen counter. Then walk to the "+seal.venue+", step inside its ramen shop, and press Confirm (X) twice to order.";
+   if(o.area==AreaId::Market && seal.hasVenue) return "First, visit the ramen counter. Then walk to the "+seal.venue+", step inside its ramen shop, and press Confirm (X) to step inside, walk to the counter, and order.";
    std::string place=seal.districtIsAreaName?seal.district:seal.district+", "+seal.areaPhrase;
    std::string line="First, visit the ramen counter. Then go to "+place+".";
    const auto dir=firstGateDirection(o.area);
@@ -1631,17 +1632,17 @@ struct Session {
    // as the in-area line, so the first seal never assumes a shop
    // entry the player has not been told about. Venue is place
    // prose; the undiscovered holder and bowl stay hidden.
-   if(seal.hasVenue) { line+="\nWalk to the "; line+=seal.venue; line+=", step inside its ramen shop, and press Confirm (X) twice to order."; }
+   if(seal.hasVenue) { line+="\nWalk to the "; line+=seal.venue; line+=", step inside its ramen shop, and press Confirm (X) to step inside, walk to the counter, and order."; }
    return line;
   }
-  if(here && seal.hasVenue) return "First, return to the Market and visit the ramen counter. Then walk to the "+seal.venue+", step inside its ramen shop, and press Confirm (X) twice to order.";
+  if(here && seal.hasVenue) return "First, return to the Market and visit the ramen counter. Then walk to the "+seal.venue+", step inside its ramen shop, and press Confirm (X) to step inside, walk to the counter, and order.";
   std::string line;
   line.reserve(80+seal.district.size()+seal.areaPhrase.size());
   line="First, return to the Market and visit the ramen counter. Then go to ";
   line+=seal.district;
   if(!seal.districtIsAreaName) { line+=", "; line+=seal.areaPhrase; }
   line+='.';
-  if(seal.hasVenue) { line+="\nWalk to the "; line+=seal.venue; line+=", step inside its ramen shop, and press Confirm (X) twice to order."; }
+  if(seal.hasVenue) { line+="\nWalk to the "; line+=seal.venue; line+=", step inside its ramen shop, and press Confirm (X) to step inside, walk to the counter, and order."; }
   return line;
  }
  // Batch E (R3), generalized by the teach batch (H-FH-2, M7(c)): the
@@ -2168,14 +2169,7 @@ struct Session {
    // Interiors depth 4: an armed order reads as armed for the player
    // who armed it. The plain prompt repeated "press twice" after the
    // first press, hiding that the next press starts the fight.
-   if(pendingBossChallenge.has_value() && *pendingBossChallenge==spot && pendingBossChallengeTicks>0 && pendingBossChallengeBy==static_cast<int>(i)) {
-    // Interiors depth 5: C2 holds while armed. The plain prompt and
-    // the arm line keep an undiscovered shop unnamed; the armed
-    // prompt named it, leaking the secret on the first press.
-    const bool known=spot==BossId::GoldenChicken || bossProgress.bosses[static_cast<std::size_t>(spot)].discovered;
-    line=known?"Order armed inside "+std::string(bossShopSpec(spot).shopName)+". Press Confirm again to confirm the order, or walk away to cancel."
-              :"Order armed inside the ramen shop. Press Confirm again to confirm the order, or walk away to cancel.";
-   } else if(spot==BossId::GoldenChicken) {
+   if(spot==BossId::GoldenChicken) {
     if(!goldenRematchAvailable(bossProgress)) continue;
     line=bossShopPromptLine(BossId::GoldenChicken,true);
     // F1: in the DomainCharge phase with a live charge, the rematch
@@ -3529,7 +3523,6 @@ struct Session {
  bool domainUseHeld{true};
  bool regionalActive() const { return regional.has_value(); }
  // Shared encounter construction (Batch S1): the ONE home for
-
  // --- Shop interior visit (playtest fix 2026-12-12) ---
  // Miss Ramen menu layout at the counter: the optional tour beat
  // first while the tour is incomplete, then order x3, eat x3, step
@@ -3552,6 +3545,13 @@ struct Session {
   }
   return "No action";
  }
+ std::string bossVisitMenuLabel(int cursor) const {
+  const auto& spec=bossShopSpec(shopVisit.boss);
+  const bool known=shopVisit.discovered || shopVisit.boss==BossId::GoldenChicken;
+  if(cursor==0) return known?std::string("Order the ")+spec.signatureBowl:"Order the house bowl (the menu lists one bowl)";
+  if(cursor==1) return "Look around the shop";
+  return "Step back outside";
+ }
  std::string shopVisitText(unsigned presence) const {
   if(!shopVisit.active) return "";
   std::string text;
@@ -3572,6 +3572,24 @@ struct Session {
                      :"\nWalk to the counter to order from June. Walk out the south door to leave.";
    }
   }
+  if(shopVisit.isBoss()) {
+   const auto& spec=bossShopSpec(shopVisit.boss);
+   const bool known=shopVisit.discovered || shopVisit.boss==BossId::GoldenChicken;
+   text=known?std::string("Inside ")+spec.shopName+". "+spec.chefName+" is behind the counter."
+             :"Inside a ramen shop. The counter is quiet and the menu lists one bowl.";
+   if(shopVisit.menuOpen) {
+    unsigned party=0;
+    for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) ++party;
+    text+="\n"+bossShopOrderArmLine(shopVisit.boss,known,party==0?1:party);
+    text+="\n  > "+bossVisitMenuLabel(shopVisit.menuCursor);
+    text+="\nStick up/down: choose.";
+   } else {
+    bool anyCounter=false;
+    for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0 && !companions.isCompanion(static_cast<int>(i)) && shopVisit.nearCounter(i)) anyCounter=true;
+    text+=anyCounter?"\nPress Confirm at the counter to read the menu."
+                     :"\nWalk to the counter to order. Walk out the south door to leave without ordering.";
+   }
+  }
   if(!shopVisit.note.empty()) text+="\n"+shopVisit.note;
   return text;
  }
@@ -3585,11 +3603,41 @@ struct Session {
   world.requireRelease();
   return true;
  }
+ bool enterBossShopVisit(BossId id,int player,unsigned presence) {
+  if(shopVisit.active || player<0 || player>=12 || companions.isCompanion(player)) return false;
+  if(bossDef(id)==nullptr || id==BossId::SusanoChicken || regional.has_value()) return false; // Susano exception unchanged
+  const bool known=id==BossId::GoldenChicken || bossProgress.bosses[static_cast<std::size_t>(id)].discovered;
+  world.dismountAll(); // scooters park outside, like every interior
+  pendingBossChallenge.reset(); pendingBossChallengeTicks=0; pendingBossChallengeBy=-1;
+  shopVisitBannerPrefix.clear();
+  shopVisit.begin(ShopVisitKind::BossShop,id,known,player,
+                  (presence|companions.mask)&4095u,3);
+  ambientText=shopVisitText(presence); ambientTextTicks=240;
+  world.requireRelease();
+  return true;
+ }
  void leaveShopVisit(unsigned presence,const char* line) {
-  shopVisit.end();
+  shopVisit.end(); shopVisitBannerPrefix.clear();
   ambientText=line; ambientTextTicks=bannerDwellTicks(ambientText,180,longerPrompts);
   world.requireRelease(); meal.requireRelease();
   (void)presence;
+ }
+ // Ordering the signature bowl starts the fight through the existing
+ // starters (discovery marking, intro, accepted-order line all ride
+ // them). A defeated regional ordered again is the sparring rematch.
+ bool orderBossBowl(unsigned presence) {
+  const BossId id=shopVisit.boss;
+  const std::string prefix=shopVisitBannerPrefix;
+  shopVisitBannerPrefix.clear();
+  shopVisit.end();
+  bool started=false;
+  if(id==BossId::GoldenChicken) started=startGoldenRematch(presence);
+  else if(bossProgress.bosses[static_cast<std::size_t>(id)].defeated) started=startOpenWorldRematch(id,presence);
+  else started=startRegionalFight(id,presence);
+  if(started && !prefix.empty() && ambientText.find(prefix)==std::string::npos)
+   ambientText=prefix+"\n"+ambientText;
+  world.requireRelease();
+  return started;
  }
  // One tick inside a shop. Humans walk; companions follow the lead
  // human in formation and never confirm. The menu cursor is shared
@@ -3649,6 +3697,15 @@ struct Session {
       else if(action>=kMissMenuCount && action<MissRamenInterior::missLeaveAction())
        shopVisit.note=MissRamenInterior::missResultText(eatMiss(meal.diners[i],action-kMissMenuCount),action-kMissMenuCount,meal.diners[i]);
      }
+    }
+    if(shopVisit.isBoss()) {
+     const int cursor=shopVisit.menuCursor;
+     if(cursor==0) { orderBossBowl(presence); return true; }
+     if(cursor==2) { leaveShopVisit(presence,"You step back outside without ordering."); return true; }
+     const auto& spec=bossShopSpec(shopVisit.boss);
+     const bool known=shopVisit.discovered || shopVisit.boss==BossId::GoldenChicken;
+     shopVisit.note=known?std::string(spec.houseDetail)+" "+spec.differentialName+": "+spec.differentialNote
+                         :"Stools, steam pots, a menu board with one bowl, and a cook who says nothing yet.";
     }
     break; // one menu action per tick
    }
@@ -7277,24 +7334,20 @@ struct Session {
      retryRegionalWipeFight(presence);
      world.requireRelease(); return;
     }
-    // Deliberate boss challenge: the first Confirm at a boss trigger
-    // only arms it. Boss triggers are radius-2 discs with no visible
-    // edge, and the same Confirm pets cats, talks, and examines, so a
-    // single press must never start a fight the player did not mean
-    // to start. The Susano choice keeps its own two-step offer.
+    // Boss shop entry (playtest fix 2026-12-12): the first Confirm
+    // at a boss trigger steps inside the ramen shop. Boss triggers
+    // are radius-2 discs with no visible edge, and the same Confirm
+    // pets cats, talks, and examines, so a single press must never
+    // start a fight the player did not mean to start: entering is
+    // safe, ordering the signature bowl at the counter inside is
+    // the deliberate act, and walking out leaves without fighting.
+    // The Susano choice keeps its own two-step offer (exception
+    // unchanged), and the Golden opening fight is untouched.
     {
      const BossId challenge=bossChallengeAt(i);
      if(challenge!=BossId::Count && challenge!=BossId::SusanoChicken) {
-      if(pendingBossChallenge.has_value() && *pendingBossChallenge==challenge && pendingBossChallengeTicks>0 && !pendingBossChallengeFresh && pendingBossChallengeBy==static_cast<int>(i)) {
-       pendingBossChallenge.reset(); pendingBossChallengeTicks=0; pendingBossChallengeBy=-1;
-       // fall through: the routing branch below starts the fight
-      } else {
-       pendingBossChallenge=challenge; pendingBossChallengeTicks=300; pendingBossChallengeFresh=true; pendingBossChallengeBy=static_cast<int>(i);
-       const bool known=bossProgress.bosses[static_cast<std::size_t>(challenge)].discovered;
-       ambientText=bossShopOrderArmLine(challenge,known,partyView(presence).total());
-       ambientTextTicks=bannerDwellTicks(ambientText,300,longerPrompts);
-       world.requireRelease(); return;
-      }
+      enterBossShopVisit(challenge,static_cast<int>(i),presence);
+      return;
      }
     }
     // NPC interaction selection (Batch 2): this press's talk
@@ -7947,8 +8000,8 @@ struct Session {
     // eats at the liberated neighborhood ramen shop.
     if(!world.nearGate(i) && in[i].guard) {
      const BossId rematchId=rematchableBossAt(i);
-     if(rematchId!=BossId::Count && startOpenWorldRematch(rematchId,presence)) {
-      world.requireRelease(); return;
+     if(rematchId!=BossId::Count && enterBossShopVisit(rematchId,static_cast<int>(i),presence)) {
+      return; // ordering at the counter starts the sparring rematch
      }
     }
     // District Ramen Shops: order a signature Worcester bowl (heals party + grants XP treat, never locks movement).
@@ -8171,21 +8224,16 @@ struct Session {
       const auto dest=world.gateDestination(i);
       const auto guard=livingGateGuard(world.area,side,bossProgress);
       if(guard!=BossId::Count) {
+       // The guard points at its shop; Confirm steps inside it.
+       // Ordering at the counter starts the fight, walking out
+       // leaves the gate still guarded. C2: an undiscovered guard's
+       // shop stays unnamed in the banner.
        pendingGateAmbush.reset();
-       if(pendingBossChallenge.has_value() && *pendingBossChallenge==guard && pendingBossChallengeTicks>0 && !pendingBossChallengeFresh && pendingBossChallengeBy==static_cast<int>(i)) {
-        pendingBossChallenge.reset(); pendingBossChallengeTicks=0; pendingBossChallengeBy=-1;
-        if(startRegionalFight(guard,presence)) {
-         ambientText="The "+bossShortName(guard)+" blocks the "+std::string(gateSideWord(side))+" gate! Defeat it to pass.";
-         ambientTextTicks=bannerDwellTicks(ambientText,240,longerPrompts);
-         world.requireRelease();
-         gateBossStarted=true;
-         break;
-        }
-       } else {
-        pendingBossChallenge=guard; pendingBossChallengeTicks=300; pendingBossChallengeFresh=true; pendingBossChallengeBy=static_cast<int>(i);
-        ambientText="The "+bossShortName(guard)+" blocks the "+std::string(gateSideWord(side))+" gate and points at "+bossShopSpec(guard).shopName+". Press Confirm again to go in and order, or walk away.";
+       if(enterBossShopVisit(guard,static_cast<int>(i),presence)) {
+        const bool known=bossProgress.bosses[static_cast<std::size_t>(guard)].discovered;
+        shopVisitBannerPrefix="The "+bossShortName(guard)+" blocks the "+std::string(gateSideWord(side))+" gate.";
+        ambientText=shopVisitBannerPrefix+" Step inside "+(known?bossShopSpec(guard).shopName:"the ramen shop")+". "+ambientText;
         ambientTextTicks=bannerDwellTicks(ambientText,300,longerPrompts);
-        world.requireRelease();
         gateBossStarted=true;
         break;
        }
@@ -8193,10 +8241,12 @@ struct Session {
        const BossId ambush=*pendingGateAmbush;
        pendingGateAmbush.reset();
        lastGateAmbushAt=gateInteractions;
-       if(startRegionalFight(ambush,presence)) {
-        ambientText="Gate ambush! The "+bossShortName(ambush)+" challenges you at the "+std::string(gateSideWord(side))+" gate!";
-        ambientTextTicks=bannerDwellTicks(ambientText,240,longerPrompts);
-        world.requireRelease();
+       if(enterBossShopVisit(ambush,static_cast<int>(i),presence)) {
+        shopVisitBannerPrefix=bossProgress.bosses[static_cast<std::size_t>(ambush)].discovered
+         ?"Gate ambush! The "+bossShortName(ambush)+" waits inside."
+         :"Gate ambush! A ramen shop waits inside.";
+        ambientText=shopVisitBannerPrefix+" "+ambientText;
+        ambientTextTicks=bannerDwellTicks(ambientText,300,longerPrompts);
         gateBossStarted=true;
         break;
        }
@@ -8208,7 +8258,10 @@ struct Session {
         pendingGateAmbushSide=side;
         pendingGateAmbushArea=world.area;
         pendingBossChallengeFresh=true; // the offer renders before any accept can land
-        ambientText="Gate ambush! The "+bossShortName(ambush)+" waits inside "+bossShopSpec(ambush).shopName+" beyond the "+std::string(gateSideWord(side))+" gate. Press Confirm to go in and order, or Dodge (Circle) to slip past.";
+        ambientText=(bossProgress.bosses[static_cast<std::size_t>(ambush)].discovered
+         ?"Gate ambush! The "+bossShortName(ambush)+" waits inside "+bossShopSpec(ambush).shopName
+         :std::string("Gate ambush! A ramen shop waits inside"))
+         +" beyond the "+std::string(gateSideWord(side))+" gate. Press Confirm to step inside, or Dodge (Circle) to slip past.";
         ambientTextTicks=bannerDwellTicks(ambientText,300,longerPrompts);
         world.requireRelease();
         gateBossStarted=true;

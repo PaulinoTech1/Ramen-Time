@@ -77,7 +77,7 @@ int main() {
    const std::string arm=bossShopOrderArmLine(id,true);
    require(has(arm,s.chefGreeting),"arm line carries the chef greeting");
    require(has(arm,s.houseDetail),"arm line carries the house detail");
-   require(has(arm,"confirm the order"),"arm line still explains the confirmation");
+   require(has(arm,"Confirm: order"),"counter menu still explains ordering");
    const std::string hidden=bossShopOrderArmLine(id,false);
    require(!has(hidden,s.chefGreeting)&&!has(hidden,s.houseDetail),"undiscovered shop leaks no greeting or detail");
    require(!has(hidden,s.shopName),"undiscovered shop leaks no shop name");

@@ -110,9 +110,13 @@ int main() {
   }
   s.step(idle(),presence);
   auto press=idle(); press[0].interact=true;
-  s.step(press,presence); // arm
-  s.step(idle(),presence);
-  s.step(press,presence); // confirm the order
+  s.step(press,presence); // step inside
+  require(s.shopVisit.active && !s.regionalActive(),"entry steps inside, no fight yet");
+  for(int t=0;t<1500 && s.shopVisit.active && !s.shopVisit.nearCounter(0);t++) {
+   auto walk=idle(); walk[0].z=-1.f; walk[0].x=std::clamp(((t/150)%5==0?0.f:(t/150)%5==1?2.6f:(t/150)%5==2?-2.6f:(t/150)%5==3?4.8f:-4.8f)-s.shopVisit.x[0],-1.f,1.f); s.step(walk,presence);
+  }
+  s.step(idle(),presence); s.step(press,presence); // open the counter menu
+  s.step(idle(),presence); s.step(press,presence); // order the signature bowl
   require(s.regionalActive(),"the ordered fight starts");
   const std::string intro=bossIntroFor(BossId::KettleWarden,makePartyView(presence));
   require(has(s.ambientText,intro),"fight-start banner carries the intro");

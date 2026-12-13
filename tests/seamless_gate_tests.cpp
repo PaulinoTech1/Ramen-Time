@@ -213,11 +213,12 @@ int main() {
   // (6.2, 0.6) is inside both the east gate (0.67) and the platform
   // trigger (1.84): the guard, not the spot, decides the outcome.
   placeAtGate(s,6.2f,0.6f);
-  s.step(press(),15); // first press arms only (deliberate two-press)
+  s.step(press(),15); // first press steps inside the guard shop
   require(s.world.area==AreaId::PortlandStreet,"a press at the guarded gate does not travel while the guard lives");
-  require(!s.regionalActive(),"the first gate press arms the challenge only (deliberate two-press, 2026-12-08)");
-  s.step(idle(),15); s.step(press(),15); // second press starts
-  require(s.regionalActive() && s.regional->id()==BossId::RailConductor,"the second gate press challenges the guarding Rail Conductor");
+  require(!s.regionalActive() && s.shopVisit.active,"the first gate press steps inside only (2026-12-12)");
+  for(int t=0;t<1500 && s.shopVisit.active && !s.shopVisit.nearCounter(0);t++){auto w=idle();w[0].z=-1.f;w[0].x=std::clamp(((t/150)%5==0?0.f:(t/150)%5==1?2.6f:(t/150)%5==2?-2.6f:(t/150)%5==3?4.8f:-4.8f)-s.shopVisit.x[0],-1.f,1.f);s.step(w,15);}
+  s.step(idle(),15); s.step(press(),15); s.step(idle(),15); s.step(press(),15); // counter menu, order
+  require(s.regionalActive() && s.regional->id()==BossId::RailConductor,"ordering at the counter challenges the guarding Rail Conductor");
   require(s.bossProgress.bosses[static_cast<std::size_t>(BossId::RailConductor)].discovered,"the gate press discovers the Conductor");
   // After the Conductor falls, a Confirm press at the gate travels.
   Session t; exploreIn(t,AreaId::PortlandStreet,15);
