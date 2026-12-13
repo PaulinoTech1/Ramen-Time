@@ -3687,7 +3687,7 @@ extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameAct
    // customer/festival panels the counter menu opens). A panel or modal
    // that owns input owns the display alone; only the default view
    // carries the hospital line and the quest text.
-   const std::string modal=ramen::storyModalText(session.quests,session.story.visits,ramen::StoryTrigger::Counter,&session.storyQuests.debate,&session.storyQuests.restaurant,&session.storyQuests.competition,&session.storyQuests.lateNight,session.clock.minuteOfDay,session.storyQuests.selection,&session.storyQuests.egg);
+   const std::string modal=ramen::storyModalText(session.quests,session.story.visits,ramen::StoryTrigger::Counter,&session.storyQuests.debate,&session.storyQuests.restaurant,&session.storyQuests.competition,&session.storyQuests.lateNight,session.clock.minuteOfDay,session.storyQuests.selection,&session.storyQuests.storm,&session.storyQuests.egg);
    if(session.cat.menuOpen) text=ramen::catText(session.cat,session.story,masked,session.catWeather());
    else if(session.story.active) text=ramen::narrativeText(session.story);
    else if(!modal.empty()) text=modal;
@@ -3710,7 +3710,7 @@ extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameAct
     }
     text+="\n"+ramen::narrativeText(session.story)+"\n"+ramen::catText(session.cat,session.story,masked,session.catWeather());
     text+="\n"+ramen::hospitalText(session.hospital);
-    text+=ramen::storyText(session.quests,session.story.visits,ramen::StoryTrigger::Counter,session.weather.raining(),session.storyQuests.selection,&session.storyQuests.debate,&session.storyQuests.restaurant,&session.storyQuests.competition,&session.storyQuests.lateNight,session.clock.minuteOfDay,&session.storyQuests.egg);
+    text+=ramen::storyText(session.quests,session.story.visits,ramen::StoryTrigger::Counter,session.weather.raining(),session.storyQuests.selection,&session.storyQuests.debate,&session.storyQuests.restaurant,&session.storyQuests.competition,&session.storyQuests.lateNight,session.clock.minuteOfDay,&session.storyQuests.storm,&session.storyQuests.egg);
     // Batch E (R3): the arc-quest next-step lines ride the default
     // view only, after the quest text, derived in
     // Session::counterQuestHandoffText. Panels and modals above own
@@ -3727,6 +3727,7 @@ extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameAct
     if(!counterSig.empty()) text+="\n"+counterSig;
    }
   }
+  text=session.xpPopupText()+text; // XP pop-up marker block, as worldText
  }
  return cachedJString(env,restaurantTextCache,text);
 }
@@ -3883,6 +3884,9 @@ extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameAct
   // plaques, controls) is what the player sees. Derived from live session
   // state by Session::explorationGuideText, the same path host tests cover.
   else text=session.explorationGuideText(static_cast<unsigned>(presence)&ramen::kPresenceMask,true);
+   // XP pop-up (Boss 2026-12-13): marker block rides the existing
+   // text surface; Java lifts it into the pop-up view. No new JNI.
+   text=session.xpPopupText()+text;
  }
  return cachedJString(env,worldTextCache,text);
 }
@@ -4646,7 +4650,7 @@ extern "C" JNIEXPORT jint JNICALL Java_com_ramentime_game_controllers_GameActivi
 extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_domainActive(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); const ramen::Arena& a=session.regionalActive()?session.regional->arena():arena; return a.domainActive; }
 extern "C" JNIEXPORT jint JNICALL Java_com_ramentime_game_controllers_GameActivity_eggCap(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); const ramen::Arena& a=session.regionalActive()?session.regional->arena():arena; return a.combat?24:8; }
 extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_bowlBuilderText(JNIEnv* env,jobject,jint presence) {
- std::lock_guard<std::mutex> lock(arenaMutex); const auto text=ramen::bowlBuilderText(session.builder,session.levels,session.loadouts,static_cast<unsigned>(presence)&ramen::kPresenceMask,&session.mastery); return env->NewStringUTF(text.c_str());
+ std::lock_guard<std::mutex> lock(arenaMutex); const auto text=session.xpPopupText()+ramen::bowlBuilderText(session.builder,session.levels,session.loadouts,static_cast<unsigned>(presence)&ramen::kPresenceMask,&session.mastery); return env->NewStringUTF(text.c_str());
 }
 // Perfect Pressure challenge (UNVERIFIED on device: JNI methods exist, but
 // no Java call site has run on the Pixel yet; the C++ modal is host-verified).
@@ -4661,7 +4665,7 @@ extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameAct
 // openCooking JNI: the counter step opens it.
 extern "C" JNIEXPORT jint JNICALL Java_com_ramentime_game_controllers_GameActivity_cookingStatus(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); return session.cooking.open?1:0; }
 extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_cookingText(JNIEnv* env,jobject,jint presence) {
- std::lock_guard<std::mutex> lock(arenaMutex); const auto text=ramen::cookingText(session.cooking,static_cast<unsigned>(presence)&ramen::kPresenceMask); return env->NewStringUTF(text.c_str());
+ std::lock_guard<std::mutex> lock(arenaMutex); const auto text=session.xpPopupText()+ramen::cookingText(session.cooking,static_cast<unsigned>(presence)&ramen::kPresenceMask); return env->NewStringUTF(text.c_str());
 }
 extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_beginCookingRestore(JNIEnv*,jobject) {
  std::lock_guard<std::mutex> lock(arenaMutex); session.beginCookingRestore();
