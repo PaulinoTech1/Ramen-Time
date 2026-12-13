@@ -45,7 +45,7 @@ inline constexpr int kPantryVendorCount = 8;
 // the district shops both closed and open (pinned in
 // tests/city_pantry_tests.cpp against the live routing).
 inline constexpr std::array<PantryVendorDef, kPantryVendorCount> kPantryVendors{{
- {AreaId::Market, 1.5f, 4.5f, "Auntie Lan", "noodle press cart", "thin_alkaline_noodles", PantryHours::Window, 6, 11,
+ {AreaId::Market, 4.5f, -6.0f, "Auntie Lan", "noodle press cart", "thin_alkaline_noodles", PantryHours::Window, 6, 11,
   "AUNTIE LAN: You came early. Good. Kansui water, hard wheat, the press does the rest. Take a bundle, it snaps back like it means it.",
   {"AUNTIE LAN: Forty years of mornings on this corner. The noodles never once came out late.",
    "AUNTIE LAN: Thin noodles are for people in a hurry. I respect people in a hurry.",
@@ -145,6 +145,14 @@ inline unsigned pantryNeedMask(int vendor, unsigned presence, const std::array<P
   if ((loadouts[p].ownedIngredients & (1u << static_cast<unsigned>(idx))) == 0) need |= 1u << p;
  }
  return need;
+}
+// The guide line, appended in place: the guide is rebuilt every frame
+// and holds an allocation ceiling (perf_depth4), so no temporaries.
+inline void appendPantryPrompt(std::string& out, int vendor, bool open) {
+ if (vendor < 0 || vendor >= kPantryVendorCount) return;
+ const auto& v = kPantryVendors[static_cast<std::size_t>(vendor)];
+ if (open) { out += "Press Confirm to talk to "; out += v.name; out += " ("; out += v.trade; out += ")."; return; }
+ out += "Press Confirm to read the sign on "; out += v.name; out += "'s "; out += v.trade; out += '.';
 }
 inline std::string pantryPrompt(int vendor, bool open) {
  if (vendor < 0 || vendor >= kPantryVendorCount) return "";

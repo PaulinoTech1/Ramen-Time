@@ -3248,7 +3248,7 @@ struct Session {
     // City Pantry: routed right after the residents and before the
     // plaques, so the prompt sits at the same place in this chain.
     if(!head.empty()) head+="\n";
-    appendPlayerLabel(head,i); head+=": "; head+=pantryPrompt(pv,pantryOpen(pv));
+    appendPlayerLabel(head,i); head+=": "; appendPantryPrompt(head,pv,pantryOpen(pv));
    } else if(const int p3=wave3Lore.nearestPlaque(world.area,world.walkers[i].x,world.walkers[i].z); p3>=0) {
     if(!head.empty()) head+="\n";
     appendPlayerLabel(head,i); head+=": Press Confirm to read "; head+=kWave3Plaques[static_cast<std::size_t>(p3)].title; head+='.';
