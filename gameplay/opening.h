@@ -23,15 +23,16 @@ inline constexpr int kOpeningEntranceTicks=240; // 4 s cinematic at 60 Hz
 inline constexpr int kOpeningSkipHoldTicks=60; // hold Charge/R2 for 1 s to skip; Confirm/X never skips
 inline constexpr int kOpeningLineCount=9;
 inline constexpr int kOpeningFirstChoiceLine=2,kOpeningSecondChoiceLine=5;
+inline constexpr char kOpeningMeetGeno[]="Chef Geno is waiting at the ramen counter at the far end. The doorway behind you returns outside.";
 inline constexpr std::array<OpeningLine,kOpeningLineCount> kOpeningScript{{
  {"WORCESTER PUBLIC MARKET","Saturday lunch. Every storefront in the market is a ramen shop, and nobody here finds that strange.",0,0},
  {"WORCESTER PUBLIC MARKET","{PARTY_CAP} line up at a ramen counter inside the market. Steam, shoyu and sesame hang in the air.",0,0},
- {"COUNTER COOK","Welcome in! What are we having today?",0,4},
- {"COUNTER COOK","",1,0}, // response to the first choice; every answer includes an ajitama
- {"COUNTER COOK","{YOU_CAP} look hungry. Make that two ajitama.",2,0},
- {"COUNTER COOK","Anything else for you?",2,3},
- {"COUNTER COOK","",3,0}, // response to the second choice; every answer adds one
- {"COUNTER COOK","And one more for luck. FOUR AJITAMA!",4,0},
+ {"CHEF GENO","Welcome in! What are we having today?",0,4},
+ {"CHEF GENO","",1,0}, // response to the first choice; every answer includes an ajitama
+ {"CHEF GENO","{YOU_CAP} look hungry. Make that two ajitama.",2,0},
+ {"CHEF GENO","Anything else for you?",2,3},
+ {"CHEF GENO","",3,0}, // response to the second choice; every answer adds one
+ {"CHEF GENO","And one more for luck. FOUR AJITAMA!",4,0},
  {"ORDER LOCKED","FOUR AJITAMA on ONE BOWL. There is no cancel button at a ramen counter.",4,0},
 }};
 inline constexpr std::array<const char*,4> kOpeningFirstOptions{{"Shoyu ramen","Miso ramen","Just water, thanks","Nothing, just looking"}};
@@ -92,7 +93,19 @@ struct MarketOpening {
  }
  void moveWalker(unsigned i,float dx,float dz) {
   auto& p=walkers[i]; const bool inside=stage==OpeningStage::InsideMarket;
-  auto blocked=[&](float x,float z) { return blockedWalking(inside,x,z); };
+  auto blocked=[&](float x,float z) {
+   if(blockedWalking(inside,x,z)) return true;
+   if(inside) for(const auto& prop:kMarketSceneFloorProps) {
+    const float radius=prop.radius+.32f;
+    const float px=x-prop.x,pz=z-prop.z;
+    const float next=px*px+pz*pz;
+    if(next>=radius*radius) continue;
+    const float oldX=p.x-prop.x,oldZ=p.z-prop.z;
+    // Older checkpoints can place a walker inside a previously walkable prop.
+    if(next<=oldX*oldX+oldZ*oldZ) return true;
+   }
+   return false;
+  };
   const float halfWidth=inside?kMarketPlayerHalfWidth:6.6f;
   float nx=std::clamp(p.x+dx,-halfWidth,halfWidth),nz=std::clamp(p.z+dz,-4.5f,4.5f);
   if(!blocked(nx,p.z)) p.x=nx;
@@ -210,7 +223,7 @@ inline std::string openingText(const MarketOpening& o,unsigned presence=1u,unsig
  if(o.walking()) {
   if(o.stage==OpeningStage::OutsideMarket) return "160 GREEN STREET | Walk with the left stick through the lit center doorway.";
   bool near=false; for(unsigned i=0;i<12;i++) near=near||((presence&(1u<<i))!=0 && o.nearCounter(i));
-  return near?"KURU KURU RAMEN\nPress Confirm (X) to order one bowl.":"Walk to the ramen counter at the far end. The doorway behind you returns outside.";
+  return near?"KURU KURU RAMEN\nPress Confirm (X) to order one bowl.":kOpeningMeetGeno;
  }
  if(o.stage==OpeningStage::Entrance) {
   if(o.entranceTicks<0 || o.entranceTicks>kOpeningEntranceTicks) return ""; // corrupt entrance clock fails closed

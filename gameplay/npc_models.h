@@ -56,6 +56,7 @@ struct NpcLook {
  NpcFront front{NpcFront::None};
  NpcBack back{NpcBack::None};
  float headbandR{}, headbandG{}, headbandB{};
+ bool goldenAura{}; // Drawn separately from the cached NPC mesh.
 };
 // Roster looks, in NpcId order. Body colours are the kResident tints
 // from native.cpp, so the palette is unchanged.
@@ -78,7 +79,7 @@ inline const NpcLook& npcLook(NpcId id) {
   // Priya (Conditional Friend): green, bright scarf, satchel.
   {0.40f,0.55f,0.40f, 0.95f,0.85f,0.30f, 0.12f,0.10f,0.10f, 1.00f,0.f, NpcHeadwear::Hair,NpcFront::Scarf,NpcBack::Satchel},
   // Chef Geno: gold, white apron, tall chef hat, red headband, spoon.
-  {0.85f,0.75f,0.40f, 0.95f,0.95f,0.95f, 0.85f,0.85f,0.85f, 1.06f,0.f, NpcHeadwear::ChefHat,NpcFront::Apron,NpcBack::Spoon, 0.80f,0.15f,0.15f},
+  {0.85f,0.75f,0.40f, 0.95f,0.95f,0.95f, 0.85f,0.85f,0.85f, 1.06f,0.f, NpcHeadwear::ChefHat,NpcFront::Apron,NpcBack::Spoon, 0.80f,0.15f,0.15f,true},
  }};
  // Corrupt id fails closed to the default look (depth 6).
  static constexpr NpcLook kEmpty{};

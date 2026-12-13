@@ -17,6 +17,21 @@ bool same(const ramen::MarketOpening& a,const ramen::MarketOpening& b) { return 
 }
 int main() {
  using ramen::MarketOpening; using ramen::OpeningStage;
+ { // The same entrance props the renderer draws must stop sustained movement.
+  MarketOpening o; o.stage=OpeningStage::InsideMarket;
+  o.walkers[0]={-4.f,3.6f};
+  auto in=idle(); in[0].x=-1.f;
+  for(int t=0;t<100;t++) o.stepWalking(in,1);
+  require(o.walkers[0].x>-5.4f && o.walkers[0].x<-5.2f,"Market bollard blocks side approach");
+  o.walkers[0]={-6.5f,2.5f};
+  in[0].x=0.f; in[0].z=1.f;
+  for(int t=0;t<100;t++) o.stepWalking(in,1);
+  require(o.walkers[0].z<2.85f,"Market planter blocks north approach");
+  o.walkers[0]={-6.5f,3.6f};
+  in[0].z=-1.f;
+  for(int t=0;t<30;t++) o.stepWalking(in,1);
+  require(o.walkers[0].z<2.8f,"walker saved inside planter can step out");
+ }
  { MarketOpening o; require(o.stage==OpeningStage::Dialogue && o.line==0 && o.ajitama==0 && !o.fightReady(),"fresh opening");
    require(ramen::openingText(o).find("WORCESTER PUBLIC MARKET")==0,"opening starts at Worcester Public Market"); }
  { // Nobody present, disconnected, or cancelling cannot advance the dialogue.

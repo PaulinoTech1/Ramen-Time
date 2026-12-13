@@ -42,6 +42,7 @@ final class GameHudView extends LinearLayout {
  private static final Pattern BOSS_HEALTH=Pattern.compile("(?:PHASE (I{1,3}) )?HP (\\d+)");
  private static final Pattern PARTY_STATS=Pattern.compile("^(P(1[0-2]|[1-9]) .*?) \\| HP (\\d+) \\| Eggs (\\d+)(.*)$");
  private static final Pattern SECTION_HEADING=Pattern.compile("(?m)^(Cook|Menu|Kuru Kuru Ramen)$");
+ private static final Pattern QUEST_LINE=Pattern.compile("(?m)^Quest: .+$");
  private static final Pattern MENU_SELECTION=Pattern.compile("(?m)^› .+$");
  private static final Pattern COMBAT_PROMPT=Pattern.compile("(?m)^.*(?:DODGE!|DODGE LEFT!|DODGE RIGHT!|PRESS CONFIRM!|HOLD, THEN RELEASE!|DODGED!|STRUCK!).*$");
  private final LinearLayout party;
@@ -166,6 +167,8 @@ final class GameHudView extends LinearLayout {
  private TextView label(int sp,int color) { TextView v=new TextView(getContext()); v.setTextSize(sp); v.setTextColor(color); v.setFontFeatureSettings("tnum"); return v; }
  void bossMaximum(int value) { maximum=Math.max(1,value); }
  void pauseAction(Runnable action) { pauseControl.setOnClickListener(v->action.run()); }
+ /** The card's touch Pause/Resume button; hidden while a controller drives P1 (MenuControls.touchChromeShown). */
+ void pauseButton(boolean shown) { int v=shown?VISIBLE:GONE; if(pauseControl.getVisibility()!=v) pauseControl.setVisibility(v); }
  CharSequence getText() { return source; }
  private android.view.ViewTreeObserver.OnGlobalLayoutListener revealListener;
  /** Cancels a pending reveal (N-3): the caller calls this when the scroll was just reset to the top, so a listener registered by an earlier frame cannot fire after the reset and scroll the freshly opened panel back down to its selection. */
@@ -261,6 +264,11 @@ final class GameHudView extends LinearLayout {
   int[] cursorSpan=HudText.changedSelectionSpan(prevStyled,styled.toString());
   if(cursorSpan!=null) { selectionStart=cursorSpan[0]; selectionEnd=cursorSpan[1]; }
   prevStyled=styled.toString();
+  Matcher quest=QUEST_LINE.matcher(styled);
+  while(quest.find()) {
+   styled.setSpan(new ForegroundColorSpan(GlassTextStylePolicy.GOLD_ARGB),quest.start(),quest.end(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+   styled.setSpan(new StyleSpan(Typeface.BOLD),quest.start(),quest.end(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+  }
   Matcher section=SECTION_HEADING.matcher(styled);
   while(section.find()) {
    styled.setSpan(new ForegroundColorSpan(GlassTextStylePolicy.GOLD_ARGB),section.start(),section.end(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);

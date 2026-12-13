@@ -48,6 +48,38 @@ static void loseFight(Session& s) {
 }
 static bool has(const std::string& text,const char* needle) { return text.find(needle)!=std::string::npos; }
 static bool lacks(const std::string& text,const char* needle) { return text.find(needle)==std::string::npos; }
+// Play-test 2026-12-13: the errand is cooking June's #812, not a tour. Drives the cooking modal:
+// Confirm through each choice, hold Confirm to keep the pot in the band, Confirm on Done to close.
+static void cookOpenBowl(Session& s,unsigned presence=1) {
+ const auto tap=[&]() { auto in=idle(); in[0].interact=true; s.step(in,presence); s.step(idle(),presence); };
+ for(int guard=0;guard<4000 && s.cooking.open && s.cooking.stage!=CookingStage::Done;guard++) {
+  if(s.cooking.stage==CookingStage::Heat) { auto h=idle(); if(s.cooking.temperature<88) h[0].interact=true; s.step(h,presence); }
+  else tap();
+ }
+ if(s.cooking.open && s.cooking.stage==CookingStage::Done) tap();
+}
+static void finishDinerTour(Session& s) {
+  const auto press=[&]() {
+   auto talk=idle(); talk[0].interact=true; s.step(talk,1); s.step(idle(),1);
+  };
+  press();
+  require(s.shopVisit.active && s.shopVisit.isMiss(),"Confirm enters the diner after the exterior tour");
+  for(int t=0;t<400 && !s.shopVisit.nearCounter(0);t++) {
+   auto walk=idle(); walk[0].x=std::clamp(-s.shopVisit.x[0],-1.f,1.f); walk[0].z=-1.f; s.step(walk,1);
+  }
+  require(s.shopVisit.nearCounter(0),"reach June's counter from the entrance");
+  require(has(s.questGuidance(),"choose Cook the #812 with June"),"the distinct interior quest names the menu action");
+  press();
+  require(s.shopVisit.menuOpen,"Confirm at the counter opens the menu");
+  for(int t=0;t<40 && s.shopVisit.menuCursor!=0;t++) {
+   auto down=idle(); down[0].z=1.f; s.step(down,1); s.step(idle(),1);
+  }
+  require(s.shopVisit.menuCursor==0,"select the cooking item at the counter");
+  press();
+  require(s.cooking.open && s.cooking.missRamenEntry,"choosing the item opens June's stove");
+  cookOpenBowl(s);
+  require(!s.cooking.open,"the finished bowl closes the stove");
+}
 int main() {
  // --- No defeat, no errand: the opening guides the player. ---
  {
@@ -75,6 +107,9 @@ int main() {
   require(s.objectiveArea()==AreaId::SouthbridgeStreet,"the objective destination is Southbridge Street");
   require(s.mapDestinationEffective()==AreaId::SouthbridgeStreet,"the map defaults to the errand destination");
   require(s.explorationGuideText(1).rfind("Next: The errand",0)==0,"the guide's first line is the errand clue");
+  const auto questGuide=s.explorationGuideText(1,true);
+  require(has(questGuide,"Quest: The errand") && has(questGuide,"Take the west gate") && lacks(questGuide,"Next: The errand"),
+          "the quest is distinguished in the guide without duplicating the objective");
   const auto post=progressText(s.progress,s.meal,1);
   require(has(post,"DEFEAT RECORDED") && has(post,"Cross: retry"),"the post-fight screen still offers the retry");
  }
@@ -96,7 +131,7 @@ int main() {
   require(has(s.explorationGoal(),"Take the west gate"),"the Lake beat names the west gate back to Southbridge");
   s.world.area=AreaId::SouthbridgeStreet;
   const auto atShop=s.explorationGoal();
-  require(has(atShop,"west side") && has(atShop,"examine it, step inside, and finish the tour"),"the Southbridge beat tells the player what to do at the diner");
+  require(has(atShop,"west side") && has(atShop,"examine it, step inside, and cook the #812 with June"),"the Southbridge beat tells the player what to do at the diner");
   s.world.area=AreaId::Canal;
   require(has(s.explorationGoal(),"Press Square (Collect) to return to the Market"),"the Canal beat routes through the Collect retreat, not the guarded west gate");
   s.world.area=AreaId::KelleySquare;
@@ -122,10 +157,7 @@ int main() {
   require(s.missRamen.sequenceComplete,"five examines complete the exterior sequence");
   require(!s.missInterior.sequenceComplete,"the exterior alone does not complete the errand");
   require(s.objectiveArea()==AreaId::SouthbridgeStreet,"the errand still points at Southbridge Street mid-tour");
-  for(int b=0;b<5;b++) {
-   auto talk=idle(); talk[0].interact=true; s.step(talk,1);
-   for(int i=0;i<250;i++) s.step(idle(),1);
-  }
+  finishDinerTour(s);
   require(s.missInterior.sequenceComplete,"five interior beats complete the tour");
   require(s.objectiveArea()==AreaId::Market,"the completed errand plots the Market");
   require(has(s.explorationGoal(),"The errand is done"),"the completed errand names the return");
@@ -234,8 +266,9 @@ int main() {
   // The diner is a solid prop (c651c69); stand inside its trigger on the side away from the west gate.
   require(walkTo(kMissRamenX+0.9f,kMissRamenZ,4000),"the party walks to the diner");
   require(s.missRamen.nearDiner(s.world.walkers,0) && !s.world.nearGate(0),"the diner trigger holds the walker clear of the gate");
-  for(int e=0;e<9;e++) press();
-  require(s.missRamen.sequenceComplete && s.missInterior.sequenceComplete,"the walked presses finish the tour");
+  for(int e=0;e<4;e++) press();
+  finishDinerTour(s);
+  require(s.missRamen.sequenceComplete && s.missInterior.sequenceComplete,"the walked presses cook the #812 with June");
   require(has(s.explorationGoal(),"The errand is done"),"the completed walk names the return");
  }
  // --- Winning retires the errand, even mid-tour. ---

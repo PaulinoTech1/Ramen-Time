@@ -153,6 +153,7 @@ struct Cooking {
  bool competitionEntry{}; // Phase 8: this bowl is the Last Bowl competition entry; the Session judges it on completion
  bool festivalEntry{}; // Phase 9: this bowl is a festival amateur competition entry; the Session judges it on completion
  bool lateNightEntry{}; // Phase 9: this bowl is for the chef at 2:13 AM; the Session records it as cooked on completion
+ bool missRamenEntry{}; // play-test 2026-12-13: the Miss Ramen errand, cooking the house #812 with June; the Session finishes the errand on completion
  BowlEvaluation evaluation{};
  // Choices, recorded as each stage is left: the cursor is shared across
  // stages, so the finished bowl reads these, never the live cursor.
@@ -190,7 +191,7 @@ struct Cooking {
   // lists are never empty; the pantry stocks every noodle. The broth list
   // always holds at least the house Chintan. Guard anyway: a modal with an
   // empty list cannot advance, so refuse to open instead of softlocking.
-  if(brothOptions.empty() || tareOptions.empty() || toppingOptions.empty()) { open=false; serveOffered=false; orderHint.clear(); restaurantEntry=false; competitionEntry=false; festivalEntry=false; lateNightEntry=false; return; }
+  if(brothOptions.empty() || tareOptions.empty() || toppingOptions.empty()) { open=false; serveOffered=false; orderHint.clear(); restaurantEntry=false; competitionEntry=false; festivalEntry=false; lateNightEntry=false; missRamenEntry=false; return; }
   // Phase 2 roles: the player who confirmed Cook at the counter drives
   // selection; anyone present can heat. Fall back to the lowest present
   // slot when the opener is not in the party (defensive; the counter
@@ -206,7 +207,7 @@ struct Cooking {
   for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) seen[i]=true;
   open=true; requireRelease();
  }
- void close() { open=false; serveOffered=false; orderHint.clear(); restaurantEntry=false; competitionEntry=false; festivalEntry=false; lateNightEntry=false; requireRelease(); }
+ void close() { open=false; serveOffered=false; orderHint.clear(); restaurantEntry=false; competitionEntry=false; festivalEntry=false; lateNightEntry=false; missRamenEntry=false; requireRelease(); }
  static int wrapIndex(int cursorValue,std::size_t size) { const int n=static_cast<int>(size); return ((cursorValue%n)+n)%n; }
  int selectedBroth() const { return brothOptions.empty()?-1:brothOptions[static_cast<std::size_t>(wrapIndex(cursor,brothOptions.size()))]; }
  int selectedTare() const { return tareOptions.empty()?-1:tareOptions[static_cast<std::size_t>(wrapIndex(cursor,tareOptions.size()))]; }
@@ -397,7 +398,9 @@ inline bool loadCooking(const std::string& text,Cooking& destination) {
 inline std::string cookingText(const Cooking& c,unsigned presence) {
  if(!c.open) return "";
  if(c.stage<CookingStage::Broth || c.stage>CookingStage::Done) return ""; // corrupt stage renders nothing
- std::string text="COOKING AT THE KURU KURU COUNTER | The cook shows you the pot. No tickets, no ingredients spent; the pantry supplies the pot.\n";
+ std::string text=c.missRamenEntry
+  ?"COOKING AT MISS RAMEN | June shows you the house #812 at her stove. No tickets, no ingredients spent; her pantry supplies the pot.\n"
+  :"COOKING AT THE KURU KURU COUNTER | The cook shows you the pot. No tickets, no ingredients spent; the pantry supplies the pot.\n";
  if(!c.orderHint.empty()) text+="ORDER: "+c.orderHint+"\n";
  if(c.restaurantEntry) text+="Signature bowl for the struggling restaurant's competition entry.\n";
  if(c.competitionEntry) text+="Competition entry for the Last Bowl.\n";

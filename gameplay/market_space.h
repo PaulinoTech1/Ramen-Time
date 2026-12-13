@@ -1,5 +1,6 @@
 #pragma once
 #include <algorithm>
+#include <array>
 namespace ramen {
 // One geometry contract for the Market room, opening and Golden Chicken arena.
 inline constexpr float kMarketFloorHalfWidth=11.f;
@@ -7,6 +8,12 @@ inline constexpr float kMarketPlayerHalfWidth=10.5f;
 inline constexpr float kMarketBossHalfWidth=9.5f;
 inline constexpr float kMarketProjectileHalfWidth=10.8f;
 inline constexpr float kMarketMarkHalfWidth=10.2f;
+struct MarketPropFootprint { float x{}, z{}, radius{}; };
+inline constexpr std::array<MarketPropFootprint,3> kMarketSceneFloorProps{{
+ {-6.5f,3.6f,0.45f}, // granite planter, south-west corner
+ {-5.8f,3.6f,0.15f}, // yellow bollard, south edge
+ {6.5f,-9.08f,0.15f}, // yellow bollard, north-east corner
+}};
 // Market exploration counter geometry, single-homed here so the renderer
 // (native.cpp drawDistrict, district_look.h valance mark) and the
 // NPC-clipping regression suite read the same boxes. Centre plus half

@@ -246,7 +246,7 @@ public final class CueMixerChecks {
   // Audio cue audit 2026-12-09: charge-ready, poison, phase,
   // victory, defeat, level-up, quest-complete, and menu kinds were
   // silent; revive and chef chimes existed but were never called.
-  check(CueMixer.Kind.values().length==45,"45 cue kinds after the audit and audio-depth-2 appends");
+  check(CueMixer.Kind.values().length==46,"46 cue kinds after the audit, audio-depth-2 and gate-locked appends");
   check(CueMixer.Kind.CHARGE_READY.throttleMs==150 && CueMixer.Kind.CHARGE_READY.priority==2,"charge-ready throttled gameplay priority");
   check(CueMixer.Kind.POISON.throttleMs==400 && CueMixer.Kind.POISON.priority==3,"poison throttled combat priority");
   check(CueMixer.Kind.PHASE_CHIME.priority==3 && CueMixer.Kind.VICTORY.priority==3 && CueMixer.Kind.DEFEAT.priority==3,"phase/victory/defeat combat priority");

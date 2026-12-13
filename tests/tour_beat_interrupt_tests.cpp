@@ -41,18 +41,25 @@ static void completeTour(Session& s) {
  for(int t=0;t<400 && !s.shopVisit.nearCounter(0);t++) {
   auto in=idle(); in[0].z=-1.f; in[0].x=std::clamp(-s.shopVisit.x[0],-1.f,1.f); s.step(in,1);
  }
- press(); // open the counter menu; tour is cursor 0
+ press(); // open the counter menu; the #812 cook is cursor 0 (play-test 2026-12-13)
  require(s.shopVisit.menuOpen,"counter menu opens inside");
- for(int i=0;i<5;i++) press();
- require(s.missInterior.sequenceComplete,"five tour selections complete the interior tour");
- require(s.shopVisit.menuOpen,"ordering stays open at the counter after the final beat");
+ press();
+ require(s.cooking.open && s.cooking.missRamenEntry,"the first item opens June's stove");
+ for(int guard=0;guard<4000 && s.cooking.open && s.cooking.stage!=CookingStage::Done;guard++) {
+  if(s.cooking.stage==CookingStage::Heat) { auto h=idle(); if(s.cooking.temperature<88) h[0].interact=true; s.step(h,1); }
+  else press();
+ }
+ if(s.cooking.open) press();
+ require(s.missInterior.sequenceComplete,"cooking the #812 completes the errand");
+ press(); // reopen the counter menu
+ require(s.shopVisit.menuOpen,"ordering is open at the counter right after the bowl");
 }
 int main() {
  // --- Ordering needs no beat wait: the menu is already open. ---
  {
   HEAP_SESSION(s); exploreIn(s,AreaId::SouthbridgeStreet,1); standAtDiner(s);
   completeTour(s);
-  require(s.shopVisit.menuOpen && s.shopVisit.menuCursor==0,"ordering cursor ready right after the final beat");
+  require(s.shopVisit.menuOpen && s.shopVisit.menuCursor==0,"ordering cursor ready right after the bowl");
   require(has(s.ambientText,"MISS RAMEN"),"the ordering menu text shows instead of an empty line");
   auto in=idle(); in[0].interact=true; s.step(in,1); s.step(idle(),1);
   require(s.meal.diners[0].missTray[0]==1,"ordering the #812 works right after the final beat");

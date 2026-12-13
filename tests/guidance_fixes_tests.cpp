@@ -268,15 +268,15 @@ int main() {
  {
   HEAP_SESSION(s); exploreIn(s,AreaId::Market,1); s.progress.defeats=1; s.progress.result=RunResult::Defeat;
   const auto goal=s.explorationGoal();
-  require(has(goal,"Next: The errand: finish the tour at Miss Ramen on Southbridge Street. Take the west gate."),"errand line drops the bare name");
+  require(has(goal,"Next: The errand: cook the #812 at Miss Ramen on Southbridge Street. Take the west gate."),"errand line drops the bare name");
   require(lacks(goal,"Geno"),"errand line mentions no name at all");
   s.world.area=AreaId::TechnocopiaLobby;
-  require(has(s.explorationGoal(),"The errand: finish the tour at Miss Ramen on Southbridge Street. Exit to Portland Street, then take the south gate."),"Technocopia errand line drops the bare name");
+  require(has(s.explorationGoal(),"The errand: cook the #812 at Miss Ramen on Southbridge Street. Exit to Portland Street, then take the south gate."),"Technocopia errand line drops the bare name");
   s.world.area=AreaId::Canal;
   require(has(s.explorationGoal(),"Press Square (Collect) to return to the Market"),"guarded-pocket errand line keeps the retreat");
   require(lacks(s.explorationGoal(),"Geno"),"guarded-pocket errand line mentions no name");
   s.world.area=AreaId::SouthbridgeStreet;
-  require(s.explorationGoal()=="Next: Miss Ramen is the lunch car diner on the west side. Press Confirm (X) to examine it, step inside, and finish the tour. Looks left outside: 5 of 5. Do not leave Southbridge Street until the tour is done.","Southbridge objective states the diner action plus the remaining-press counter (wayfinding re-pin: the five-times prose is subsumed by the counter; the do-not-leave clause is kept)");
+  require(s.explorationGoal()=="Next: Miss Ramen is the lunch car diner on the west side. Press Confirm (X) to examine it, step inside, and cook the #812 with June. Looks left outside: 5 of 5. Do not leave Southbridge Street until the #812 is cooked.","Southbridge objective states the diner action plus the remaining-press counter (wayfinding re-pin: the five-times prose is subsumed by the counter; the do-not-leave clause is kept)");
  }
  {
   HEAP_SESSION(s); exploreIn(s,AreaId::Market,1); s.progress.defeats=1; s.progress.result=RunResult::Defeat;
@@ -315,7 +315,7 @@ int main() {
  {
   HEAP_SESSION(s); exploreIn(s,AreaId::Market,1); s.progress.defeats=1;
   s.openingDefeatGuidance();
-  require(has(s.ambientText,"Take the west gate to Portland Street, then the south gate to Southbridge Street") && has(s.ambientText,"Finish the tour, eat well"),"first-defeat lesson names the tour path");
+  require(has(s.ambientText,"Take the west gate to Portland Street, then the south gate to Southbridge Street") && has(s.ambientText,"Cook the #812 with June, eat well"),"first-defeat lesson names the tour path");
   require(lacks(s.ambientText,"Bring bowls back"),"first-defeat lesson drops the inaccurate bowl promise");
   require(has(s.ambientText,"Tenka Manmen no Hasha"),"lesson header carries the full title");
   require(s.ambientTextTicks==1200,"lesson keeps its 1200-tick display");
@@ -341,7 +341,7 @@ int main() {
   s.step(idle(),1); // clear the post-enter hold
   auto press=[&]() { auto in=idle(); in[0].interact=true; s.step(in,1); s.step(idle(),1); };
   press();
-  require(has(s.ambientText,"Examine 1 of 5. Stay on Southbridge Street until the tour is done; leaving restarts the count."),"first examine counts 1 of 5");
+  require(has(s.ambientText,"Examine 1 of 5. Stay on Southbridge Street until the #812 is cooked; leaving restarts the count."),"first examine counts 1 of 5");
   press();
   require(has(s.ambientText,"Examine 2 of 5."),"second examine counts 2 of 5");
   // Leaving restarts the count: a new visit resets the per-visit counter.
@@ -357,20 +357,17 @@ int main() {
   for(int t=0;t<400 && !s.shopVisit.nearCounter(0);t++) { auto in=idle(); in[0].z=-1.f; in[0].x=std::clamp(-s.shopVisit.x[0],-1.f,1.f); s.step(in,1); }
   require(s.shopVisit.nearCounter(0),"walk to June's counter inside");
   press();
-  require(s.shopVisit.menuOpen && has(s.ambientText,"Take the tour with June"),"counter menu offers the tour");
+  require(s.shopVisit.menuOpen && has(s.ambientText,"Cook the #812 with June"),"counter menu offers the #812 cook (play-test 2026-12-13)");
   press();
-  require(has(s.ambientText,"Tour beat 1 of 5."),"first interior beat counts 1 of 5");
-  for(int i=0;i<3;i++) press();
-  require(has(s.ambientText,"Tour beat 4 of 5."),"fourth interior beat counts 4 of 5");
-  {
-   // The step-4 beat text itself carries no count: exactly one "of 5".
-   int n=0; std::size_t at=0;
-   while((at=s.ambientText.find("of 5",at))!=std::string::npos) { ++n; at+=4; }
-   require(n==1,"the count line does not duplicate the beat text");
+  require(s.cooking.open && has(cookingText(s.cooking,1),"COOKING AT MISS RAMEN"),"the item opens June's stove");
+  for(int guard=0;guard<4000 && s.cooking.open && s.cooking.stage!=CookingStage::Done;guard++) {
+   if(s.cooking.stage==CookingStage::Heat) { auto h=idle(); if(s.cooking.temperature<88) h[0].interact=true; s.step(h,1); }
+   else press();
   }
+  if(s.cooking.open) press();
+  require(s.missInterior.sequenceComplete && has(s.shopVisit.note,"Errand complete"),"the finished bowl completes the errand and says so");
   press();
-  require(has(s.ambientText,"Tour beat 5 of 5.") && s.missInterior.sequenceComplete,"fifth interior beat completes the tour");
-  require(s.shopVisit.menuOpen && has(s.ambientText,"MISS RAMEN"),"ordering stays open at the counter after the tour, no beat wait");
+  require(s.shopVisit.menuOpen && has(s.ambientText,"MISS RAMEN"),"ordering is open at the counter after the bowl, no wait");
   // The beat texts themselves are unchanged: counting rides the
   // routing site only.
   require(lacks(s.missRamen.text(1),"of 5") && lacks(s.missInterior.text(1),"of 5"),"beat texts carry no count of their own");

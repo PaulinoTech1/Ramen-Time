@@ -170,8 +170,7 @@ int main() {
   auto menu=idle(); menu[0].interact=true; s.step(menu,15); s.step(idle(),15);
   require(s.shopVisit.menuOpen,"counter menu opens inside");
   auto beat=idle(); beat[0].interact=true; s.step(beat,15); s.step(idle(),15);
-  require(s.missInterior.interactionsThisVisit==1,"tour selection registers an interior interaction");
-  require(s.ambientText.find("counter")!=std::string::npos,"the first interior beat names the counter");
+  require(s.cooking.open && s.cooking.missRamenEntry,"the first menu item opens June's stove for the #812 (play-test 2026-12-13)");
  }
  // --- Technocopia entry, elevator, and exit (Day 3 G4) ---
  {
@@ -286,12 +285,17 @@ int main() {
   require(s.missRamen.sequenceComplete,"five examines complete the exterior sequence");
   // Step inside, walk to the counter, take the tour from the menu.
   enterMissMenu(s,15);
-  for(int b=0;b<5;b++) {
-   auto t=idle(); t[0].interact=true; s.step(t,15); s.step(idle(),15);
+  { auto t=idle(); t[0].interact=true; s.step(t,15); s.step(idle(),15); }
+  require(s.cooking.open,"the cooking item opens June's stove");
+  for(int guard=0;guard<4000 && s.cooking.open && s.cooking.stage!=CookingStage::Done;guard++) {
+   auto h=idle();
+   if(s.cooking.stage==CookingStage::Heat) { if(s.cooking.temperature<88) for(int p=0;p<4;p++) h[p].interact=true; s.step(h,15); }
+   else { h[0].interact=true; s.step(h,15); s.step(idle(),15); }
   }
-  require(s.missInterior.sequenceComplete,"five tour selections complete the interior sequence");
-  require(s.shopVisit.menuOpen,"the counter menu stays open for ordering after the tour");
-  require(s.missInterior.interactionsThisVisit==5,"ordering does not replay the tour beats");
+  if(s.cooking.open) { auto t=idle(); t[0].interact=true; s.step(t,15); s.step(idle(),15); }
+  require(s.missInterior.sequenceComplete,"cooking the #812 completes the errand");
+  { auto t=idle(); t[0].interact=true; s.step(t,15); s.step(idle(),15); }
+  require(s.shopVisit.menuOpen,"the counter menu reopens for ordering after the bowl");
   require(s.ambientText.find("MISS RAMEN")!=std::string::npos && s.ambientText.find("#812")!=std::string::npos,"the ordering menu names the diner and the house bowl");
   // Order the #812: confirm on cursor 0.
   const int tickets0=s.meal.diners[0].tickets;
@@ -311,7 +315,7 @@ int main() {
   leaveMissShop(s,15);
   // Return: step inside and order directly (no tour replay).
   enterMissMenu(s,15);
-  require(s.shopVisit.menuOpen && s.missInterior.interactionsThisVisit==5,"returning orders at the counter without replaying the tour");
+  require(s.shopVisit.menuOpen && s.ambientText.find("Cook the #812 with June")==std::string::npos,"returning orders at the counter without replaying the errand");
  }
  // --- Totality wall: the Southbridge art environment (Art M3) ---
  {

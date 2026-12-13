@@ -84,7 +84,7 @@ int main() {
   std::array<Input,12> in{}; for(auto& i:in) i.connected=true;
   s.step(in,1);
   const std::string goal=s.explorationGoal();
-  require(has(goal,"tour"),"errand line names the tour");
+  require(has(goal,"#812"),"errand line names the #812 cook");
   require(has(goal,"Confirm (X)"),"errand line names Confirm (X) to examine");
  }
  // 6. First-seal in-area line names Confirm shape for the order.

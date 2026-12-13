@@ -513,7 +513,7 @@ struct CompanionState {
   return true;
  }
  static bool inShopFurniture(const Arena& arena, float x, float z) {
-  if (!arena.shopCollisionEnabled) return false;
+  if (!arena.hasShopCollision()) return false;
   float bx, bz;
   if (regionalBodyAt(arena, bx, bz) && (x - bx) * (x - bx) + (z - bz) * (z - bz) < kCrewBossBodyClear * kCrewBossBodyClear) return true;
   const auto colliders = bossShopColliders(arena.shopBossId);
@@ -554,7 +554,7 @@ struct CompanionState {
   float dx = tx - fx, dz = tz - fz;
   float d = std::sqrt(dx * dx + dz * dz);
   dirX = d > 1e-6f ? dx / d : 0.f; dirZ = d > 1e-6f ? dz / d : 0.f;
-  if (!arena.shopCollisionEnabled || d < 1e-4f || !std::isfinite(d)) return false;
+  if (!arena.hasShopCollision() || d < 1e-4f || !std::isfinite(d)) return false;
   const auto colliders = bossShopColliders(arena.shopBossId);
   const float r = kCrewBodyRadius;
   float bodyX = 0.f, bodyZ = 0.f;

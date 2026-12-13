@@ -88,6 +88,19 @@ struct VoiceQueue {
  std::uint64_t stopSequence{};
  std::string text; // the last spoken utterance (the delta, or the whole text)
  std::string tracked; // the last full derivation (the change-detection key)
+ std::string announcedQuest;
+ void announceFrame(std::string_view dialogue,std::string_view quest) {
+  if(!dialogue.empty()) { announce(dialogue); return; }
+  if(quest.empty()) { stop(); return; }
+  if(quest==announcedQuest) {
+   if(tracked!=quest) stop();
+   return;
+  }
+  announcedQuest=quest;
+  tracked=quest;
+  text=quest;
+  ++sequence;
+ }
  void announce(std::string_view current) {
   if(current.empty()) { stop(); return; }
   if(current==tracked) return;

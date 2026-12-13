@@ -73,7 +73,7 @@ public final class AudioDepth6Checks {
   check(activity.contains("if(textCueEdges.updateCounter(counterContent,CueMixer.gameplayCueAudible(focused,paused,videoActive)) && cues!=null) cues.playSlurp(); lastCounterContent=counterContent;"),"slurp edge evaluated every counter frame, not only on label change");
   // Producer census unchanged: 42 of 45 kinds dispatched, the
   // recorded dead three stay unwired.
-  check(CueMixer.Kind.values().length==45,"45 cue kinds");
+  check(CueMixer.Kind.values().length==46,"46 cue kinds");
   check(!activity.contains("cues.playPop()")&&!activity.contains("cues.playRain()")&&!activity.contains("cues.playScooterBell()"),"recorded dead kinds stay unwired");
   System.out.println("AudioDepth6Checks: "+checks+" checks passed");
  }
