@@ -95,7 +95,7 @@ struct QuestDialogue { QuestTarget giver; int branchStage; int resultStage; Ques
 // How a stage advances: Visit (clock threshold), Choice (branch
 // option picked), Event (driver event), Victory (boss defeat),
 // Examine (interaction count). A Choice advanceParam is 0, except
-// the chain quests (11, 13, 15, 17, 20, 23): the branch stage carries the marks
+// the chain quests (8, 11, 13, 15, 17, 20, 23): the branch stage carries the marks
 // step mask and the result stage carries the marks flag bit (0 when
 // the quest has no flag). R1 M5 step 4 moved the per-header marks
 // encoding constants into these values; the chain accessors read
@@ -187,8 +187,8 @@ inline constexpr std::array<QuestStageDef,kQuestStageCount> kQuestStages{{
 // Quest 8 The Stolen Broth: stages 44..48, options 12..15
 {"Beat 1", "A restaurant owner is at the counter, not eating. Someone leaked his broth recipe. A rival is selling it.", "", kNoTarget, "", StageAdvance::Visit, 10, 0, 0},
 {"Beat 2", "The trail is thin: a former employee, a shared supplier, a recipe that looks similar but is not identical. He does not know whether it is theft or coincidence.", "", kNoTarget, "", StageAdvance::Visit, 11, 0, 0},
-{"Beat 3", "He finds the employee's notes. The recipe is his, copied in a hurry, with one step missing. 'They took the words,' he says. 'They did not take the hands.'", "", kNoTarget, "", StageAdvance::Visit, 12, 0, 0},
-{"The branch", "", "", kNoTarget, "", StageAdvance::Choice, 0, 12, 4},
+{"Beat 3", "He has heard the employee kept notes. He has not gone looking. 'If they took the words,' he says, 'they did not take the hands.'", "", kNoTarget, "", StageAdvance::Visit, 12, 0, 0},
+{"The branch", "", "", kNoTarget, "", StageAdvance::Choice, 3, 12, 4},
 {"Result", "", "", kNoTarget, "", StageAdvance::Choice, 0, 12, 4},
 // Quest 9 The Medicinal Bowl: stages 49..52, options 16..18
 {"Beat 1", "A researcher from the medical school is at the counter with a stack of papers. She is studying whether ramen ingredients have measurable effects. She is careful about every word.", "", kNoTarget, "", StageAdvance::Visit, 10, 0, 0},
@@ -375,7 +375,7 @@ inline constexpr std::array<QuestRecord,kQuestCount> kQuestRecords{{
  {"last_noodle",QuestKind::Story,QuestDriver::QuestLog,"The Last Noodle","A student at the counter is sorting noodles into forty categories. The taxonomy grows; the meal waits.",kQuestSad|kQuestAmbiguous,QuestLength::Long,"{target} is sorting noodles. Hear the taxonomy out and decide what the map is for.",29,5,{TargetKind::Npc,4,-1,0,"The student"},-1,QuestReward{-1,3,-1,-1,-1,-1},{{TargetKind::Npc,4,-1,0,"The student"},3,4,kNoTarget},QuestTrigger::Counter,QuestClock::CounterVisits,""},
  {"great_debate",QuestKind::Story,QuestDriver::QuestLog,"The Great Ramen Debate","University teams argue the four-ajitama rule at the next table. Pick a position, support it with evidence, and see whether the argument holds.",kQuestCrazy|kQuestHappy,QuestLength::Medium,"{target} are arguing the four-ajitama rule. Take a position and support it with evidence.",34,5,{TargetKind::Npc,4,-1,0,"The debate teams"},-1,QuestReward{static_cast<int>(Soy::Dialectic),-1,-1,-1,-1,-1},{{TargetKind::Npc,4,-1,0,"The debate teams"},3,4,kNoTarget},QuestTrigger::Counter,QuestClock::CounterVisits,""},
  {"perfect_pressure",QuestKind::Story,QuestDriver::QuestLog,"The Perfect Pressure","Two engineers model the optimal ramen and never taste it. Taste the result, then decide what belongs in the objective.",kQuestCrazy|kQuestHappy,QuestLength::Medium,"{target} have modeled the optimal ramen. Taste it and decide what the model is missing.",39,5,{TargetKind::Npc,4,-1,0,"The engineers"},-1,QuestReward{static_cast<int>(Soy::Convection),-1,3,4,-1,-1},{{TargetKind::Npc,4,-1,0,"The engineers"},3,4,kNoTarget},QuestTrigger::Counter,QuestClock::CounterVisits,""},
- {"stolen_broth",QuestKind::Story,QuestDriver::QuestLog,"The Stolen Broth","A restaurant owner believes his broth recipe was leaked to a rival. Follow the thin trail, then decide what the evidence supports.",kQuestAmbiguous|kQuestHappy,QuestLength::Medium,"{target} believes a recipe was leaked. Follow the trail and decide what the evidence supports.",44,5,{TargetKind::Npc,4,-1,0,"The restaurant owner"},-1,QuestReward{static_cast<int>(Soy::OpenBroth),-1,2,-1,3,-1},{{TargetKind::Npc,4,-1,0,"The restaurant owner"},3,4,kNoTarget},QuestTrigger::Counter,QuestClock::CounterVisits,""},
+ {"stolen_broth",QuestKind::Story,QuestDriver::QuestLog,"The Stolen Broth","A restaurant owner believes his broth recipe was leaked to a rival. Follow the thin trail, then decide what the evidence supports.",kQuestAmbiguous|kQuestHappy,QuestLength::Medium,"{target} believes a recipe was leaked. Gather evidence in the city for the lab bench.",44,5,{TargetKind::Npc,4,-1,0,"The restaurant owner"},-1,QuestReward{static_cast<int>(Soy::OpenBroth),-1,2,-1,3,-1},{{TargetKind::Npc,4,-1,0,"The restaurant owner"},3,4,kNoTarget},QuestTrigger::Counter,QuestClock::CounterVisits,""},
  {"medicinal_bowl",QuestKind::Story,QuestDriver::QuestLog,"The Medicinal Bowl","A medical-school researcher studies ramen ingredients with careful words and modest results. A colleague publishes larger claims from more optimistic data.",kQuestSad|kQuestHappy,QuestLength::Long,"{target} studies ramen ingredients. Hear the careful results and decide what to make of the larger claims.",49,4,{TargetKind::Npc,4,-1,0,"The lab researcher"},-1,QuestReward{static_cast<int>(Soy::Antivenom),-1,-1,-1,14,-1},{{TargetKind::Npc,4,-1,0,"The lab researcher"},2,3,kNoTarget},QuestTrigger::Counter,QuestClock::CounterVisits,""},
  {"listening_bowl",QuestKind::Story,QuestDriver::QuestLog,"The Listening Bowl","A practitioner sits at the counter and listens instead of ordering. The room talks; she asks one question at a time.",kQuestAmbiguous|kQuestHappy,QuestLength::Short,"{target} listens instead of ordering. Sit with the room and see what listening does.",53,4,{TargetKind::Npc,4,-1,0,"The practitioner"},-1,kNoReward,{{TargetKind::Npc,4,-1,0,"The practitioner"},2,3,kNoTarget},QuestTrigger::Counter,QuestClock::CounterVisits,""},
  {"fourth_egg",QuestKind::Story,QuestDriver::QuestLog,"Fourth Egg Syndrome","Activists with a flowchart want to liberate a restaurant from the four-ajitama rule. Posters and petitions have not moved the chicken.",kQuestCrazy,QuestLength::Medium,"{target} want the restaurant liberated. Lead their march to a beaten chicken, then face it or give the speech.",57,4,{TargetKind::Npc,4,-1,0,"The activists"},-1,QuestReward{static_cast<int>(Soy::Static),-1,-1,-1,4,-1},{{TargetKind::Npc,4,-1,0,"The activists"},2,3,kNoTarget},QuestTrigger::Counter,QuestClock::CounterVisits,""},
@@ -494,7 +494,7 @@ inline bool validQuestRecords() {
     // Quests 11 (the march, fourth_egg_march.h) and 17 (the storm ride,
     // storm_delivery.h) carry the step mask 3 on their branch and the
     // earned-option mask 12 on their result.
-    const bool chainBranch=(i==11 || i==13 || i==15 || i==17 || i==20 || i==23) && s==hooks.branchStage;
+    const bool chainBranch=(i==8 || i==11 || i==13 || i==15 || i==17 || i==20 || i==23) && s==hooks.branchStage;
     const bool chainResult=(i==15 || i==23) && s==hooks.resultStage;
     const bool earnedResult=(i==11 || i==17) && s==hooks.resultStage;
     if(chainBranch) { if(stage.advanceParam!=3) return false; }
