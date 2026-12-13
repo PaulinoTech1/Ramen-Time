@@ -3244,6 +3244,11 @@ struct Session {
     // plaque" for a press that talked to the resident.
     if(!head.empty()) head+="\n";
     appendPlayerLabel(head,i); head+=": Press Confirm to talk to "; head+=kWave2Residents[static_cast<std::size_t>(w2)].name; head+='.';
+   } else if(const int bs=nearestBowlSighting(quests,world.area,world.walkers[i].x,world.walkers[i].z); bs>=0) {
+    // The Ramen That Never Arrived: the next sighting on the courier's
+    // trail, routed with the other quest objects before the pantry.
+    if(!head.empty()) head+="\n";
+    appendPlayerLabel(head,i); head+=": "; head+=bowlSightingPrompt(bs,bowlSightingOpen(kBowlSightings[static_cast<std::size_t>(bs)],clock.hour()));
    } else if(const int be=nearestBrothEvidence(quests,world.area,world.walkers[i].x,world.walkers[i].z); be>=0) {
     // The Stolen Broth: a piece of evidence, routed with the recipe
     // traces, right before the pantry.
@@ -5874,6 +5879,7 @@ struct Session {
   if(quest==kEggQuest && (eggMarch.active || (!storyQuests.egg.open() && storyQuests.egg.deferredAt==story.visits))) return false;
   if(quest==kRecipeQuest && !storyQuests.recipe.open() && storyQuests.recipe.deferredAt==story.visits) return false;
   if(quest==kBrothCaseQuest && !storyQuests.brothCase.open() && storyQuests.brothCase.deferredAt==story.visits) return false;
+  if(quest==kBowlQuest && !storyQuests.bowl.open() && storyQuests.bowl.deferredAt==story.visits) return false;
   return true;
  }
  std::string exploreRefusalReason() const {
@@ -8450,6 +8456,19 @@ struct Session {
       // like the other five lore sites; the generic banner dwell
       // capped at 600 ticks/10 s cut Shell Shock (and its TTS) off
       // mid-sentence.
+      ambientTextTicks=ajitamaLoreDwellTicks(ambientText,longerPrompts);
+      world.requireRelease(); return;
+     }
+    }
+    // The Ramen That Never Arrived (unclaimed_bowl.h): while the trail
+    // is followed, only the next sighting waits in its district; two of
+    // them keep hours. Finding one advances the quest 22 marks count.
+    if(!world.nearGate(i)) {
+     const int bs=nearestBowlSighting(quests,world.area,world.walkers[i].x,world.walkers[i].z);
+     if(bs>=0) {
+      const auto& d=kBowlSightings[static_cast<std::size_t>(bs)];
+      if(!bowlSightingOpen(d,clock.hour())) ambientText=d.closed;
+      else { bowlMarkSighting(quests,bs); ambientText=bowlSightingFoundText(quests,bs); progress.changed(); }
       ambientTextTicks=ajitamaLoreDwellTicks(ambientText,longerPrompts);
       world.requireRelease(); return;
      }
