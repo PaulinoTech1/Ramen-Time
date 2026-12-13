@@ -31,28 +31,26 @@ static void press(Session& s,unsigned slot,unsigned presence=1) {
  auto in=idle(); in[slot].interact=true; s.step(in,presence);
 }
 int main() {
- // 1. Armed order at an undiscovered boss: the prompt reads armed
- //    but names no shop (C2). The plain prompt and the arm line
- //    already keep the secret; the armed prompt leaked it.
+ // 1. Undiscovered boss entry (default a): generic unnamed
+ //    interior, no shop/chef/bowl names inside (C2).
  {
   HEAP_SESSION(s); exploreIn(s,AreaId::WorcesterCommon);
   require(!s.bossProgress.bosses[static_cast<std::size_t>(BossId::Glassbeak)].discovered,"glassbeak starts undiscovered");
   s.world.walkers[0]={kGlassGardenX,kGlassGardenZ};
   press(s,0);
-  require(s.pendingBossChallenge.has_value(),"first Confirm arms the order");
-  const std::string prompt=s.bossPromptLines(1);
-  require(has(prompt,"Order armed"),"armed prompt says the order is armed");
-  require(!has(prompt,bossShopSpec(BossId::Glassbeak).shopName),"armed prompt leaks no undiscovered shop name");
-  require(!has(prompt,bossShopSpec(BossId::Glassbeak).signatureBowl),"armed prompt leaks no undiscovered bowl");
-  require(has(prompt,"walk away"),"armed prompt names the walk-away cancel");
+  require(s.shopVisit.active && !s.shopVisit.discovered,"first Confirm steps inside undiscovered");
+  require(!has(s.ambientText,bossShopSpec(BossId::Glassbeak).shopName),"interior leaks no undiscovered shop name");
+  require(!has(s.ambientText,bossShopSpec(BossId::Glassbeak).signatureBowl),"interior leaks no undiscovered bowl");
+  require(!has(s.ambientText,bossShopSpec(BossId::Glassbeak).chefName),"interior leaks no undiscovered chef");
+  require(has(s.ambientText,"Walk out the south door"),"interior names the walk-out exit");
  }
- // 1b. Discovered boss keeps the named armed prompt.
+ // 1b. Discovered boss interior is named.
  {
   HEAP_SESSION(s); exploreIn(s,AreaId::WorcesterCommon);
   s.bossProgress.bosses[static_cast<std::size_t>(BossId::Glassbeak)].discovered=true;
   s.world.walkers[0]={kGlassGardenX,kGlassGardenZ};
   press(s,0);
-  require(has(s.bossPromptLines(1),bossShopSpec(BossId::Glassbeak).shopName),"discovered armed prompt names the shop");
+  require(has(s.ambientText,bossShopSpec(BossId::Glassbeak).shopName),"discovered interior names the shop");
  }
  // 2. Miss Ramen order label: any present player confirms on their
  //    own tickets and tray, so the shared cursor label must not

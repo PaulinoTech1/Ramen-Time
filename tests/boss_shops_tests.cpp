@@ -5,6 +5,7 @@
 // and PR #27 companion guard hold in order form: first Confirm
 // steps inside and reads the menu, second confirms the order;
 // companions never order; one press never starts a fight.
+#include <algorithm>
 #include <bit>
 #include <iostream>
 #include <memory>
@@ -33,6 +34,13 @@ static void exploreIn(Session& s,AreaId area,unsigned presence=1) {
 }
 static void press(Session& s,unsigned slot,unsigned presence=1) {
  auto in=idle(); in[slot].interact=true; s.step(in,presence);
+}
+// Walk to the counter inside, open the menu, order the signature bowl.
+static void orderAtCounter(Session& s,unsigned presence=1) {
+ for(int t=0;t<1500 && s.shopVisit.active && !s.shopVisit.nearCounter(0);t++) {
+  auto in=idle(); in[0].z=-1.f; in[0].x=std::clamp(((t/150)%5==0?0.f:(t/150)%5==1?2.6f:(t/150)%5==2?-2.6f:(t/150)%5==3?4.8f:-4.8f)-s.shopVisit.x[0],-1.f,1.f); s.step(in,presence);
+ }
+ press(s,0,presence); s.step(idle(),presence); press(s,0,presence);
 }
 int main() {
  // 1. Every boss has a shop: unique shop, chef, signature bowl,
@@ -92,9 +100,9 @@ int main() {
   press(s,0);
   require(!s.regionalActive(),"first Confirm (step inside, read menu) does not start the fight");
   require(has(s.ambientText,"Chef Hannah"),"first Confirm meets the chef at the counter");
-  require(has(s.ambientText,"confirm the order"),"first Confirm explains the order confirmation");
-  s.step(idle(),1); press(s,0);
-  require(s.regionalActive()&&s.regional->id()==BossId::Glassbeak,"confirming the order starts the Glassbeak fight");
+  require(s.shopVisit.active && has(s.ambientText,"Walk to the counter"),"first Confirm steps inside and teaches walk-to-counter");
+  orderAtCounter(s);
+  require(s.regionalActive()&&s.regional->id()==BossId::Glassbeak,"ordering at the counter starts the Glassbeak fight");
  }
  // 4. Undiscovered boss: the shop is discoverable, the boss and
  //    bowl stay hidden until the order is confirmed (C2).
@@ -107,8 +115,8 @@ int main() {
   press(s,0);
   require(!s.regionalActive(),"one press inside an undiscovered shop starts nothing");
   require(!has(s.ambientText,"Kettle"),"menu reading hides the undiscovered boss");
-  s.step(idle(),1); press(s,0);
-  require(s.regionalActive()&&s.regional->id()==BossId::KettleWarden,"confirming the order starts the Kettle Warden fight");
+  orderAtCounter(s);
+  require(s.regionalActive()&&s.regional->id()==BossId::KettleWarden,"ordering at the counter starts the Kettle Warden fight");
  }
  // 5. A companion can never order: companion-slot Confirm at a shop
  //    arms nothing and starts nothing (PR #27 guard, order form).
@@ -121,7 +129,7 @@ int main() {
   s.world.walkers[comp]={kTruffleHouseX,kTruffleHouseZ};
   press(s,comp); s.step(idle(),1); press(s,comp); s.step(idle(),1); press(s,comp);
   require(!s.regionalActive(),"companion-slot Confirm never orders a fight");
-  require(!s.pendingBossChallenge.has_value(),"companion-slot Confirm never arms an order");
+  require(!s.shopVisit.active,"companion-slot Confirm never enters the shop");
  }
  // 6. Truffle Tyrant and Rail Conductor order flows: the named
  //    differentials from Boss's examples carry their own shops.
@@ -130,8 +138,8 @@ int main() {
   s.bossProgress.bosses[static_cast<std::size_t>(BossId::TruffleTyrant)].discovered=true;
   s.world.walkers[0]={kTruffleHouseX,kTruffleHouseZ};
   require(has(s.bossPromptLines(1),"Luxury Truffle Tasting Room"),"Truffle prompt names its tasting room shop");
-  press(s,0); require(!s.regionalActive(),"Truffle first press only reads the menu");
-  s.step(idle(),1); press(s,0);
+  press(s,0); require(!s.regionalActive() && s.shopVisit.active,"Truffle first press steps inside");
+  orderAtCounter(s);
   require(s.regionalActive()&&s.regional->id()==BossId::TruffleTyrant,"Truffle order confirmation starts the fight");
  }
  {
@@ -139,9 +147,8 @@ int main() {
   s.bossProgress.bosses[static_cast<std::size_t>(BossId::RailConductor)].discovered=true;
   s.world.walkers[0]={kRailPlatformX,kRailPlatformZ};
   require(has(s.bossPromptLines(1),"Union Express Ramen Counter"),"Rail prompt names its station ramen counter");
-  press(s,0); require(!s.regionalActive(),"Rail first press only reads the menu");
-  require(has(s.ambientText,"Departure Shoyu"),"Rail menu names the departure bowl");
-  s.step(idle(),1); press(s,0);
+  press(s,0); require(!s.regionalActive() && s.shopVisit.active,"Rail first press steps inside");
+  orderAtCounter(s);
   require(s.regionalActive()&&s.regional->id()==BossId::RailConductor,"Rail order confirmation starts the fight");
  }
  // 7. Golden Chicken rematch prompt orders the four-ajitama bowl

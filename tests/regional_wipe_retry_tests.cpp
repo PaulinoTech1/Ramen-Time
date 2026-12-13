@@ -42,7 +42,7 @@ static void skipIntro(Session& s,unsigned presence) {
  int t=0;
  for(;t<60 && s.cinematicDef==nullptr;++t) s.step(idle(),presence);
  if(s.cinematicDef==nullptr) return;
- t=0; for(;t<500 && s.cinematic.state!=QteState::AwaitingInput;++t) s.step(idle(),presence);
+ t=0; for(;t<1500 && s.cinematic.state!=QteState::AwaitingInput;++t) s.step(idle(),presence);
  require(s.cinematic.state==QteState::AwaitingInput,"the intro prompt opens");
  auto dodge=idle(); dodge[0].dodge=true; s.step(dodge,presence);
  t=0; for(;t<1000 && s.cinematicDef!=nullptr;++t) s.step(idle(),presence);
@@ -262,10 +262,13 @@ int main() {
   pressInteract(s,0,presence);
   // Normal routing is the deliberate two-press challenge (c651c69): the
   // first press arms the Titan, not the wiped Warden's retry.
-  require(!s.regionalActive() && !s.regionalWipeRetryArmed && s.pendingBossChallenge==BossId::TonkotsuTitan,"the first press at another trigger arms that boss's challenge");
+  require(!s.regionalActive() && !s.regionalWipeRetryArmed && s.shopVisit.active && s.shopVisit.boss==BossId::TonkotsuTitan,"the first press at another trigger steps inside that boss's shop");
+  for(int t=0;t<1500 && s.shopVisit.active && !s.shopVisit.nearCounter(0);t++){auto w=idle();w[0].z=-1.f;w[0].x=std::clamp(((t/150)%5==0?0.f:(t/150)%5==1?2.6f:(t/150)%5==2?-2.6f:(t/150)%5==3?4.8f:-4.8f)-s.shopVisit.x[0],-1.f,1.f);s.step(w,presence);}
   releaseTick(s,presence);
   pressInteract(s,0,presence);
-  require(s.regionalActive() && s.regional->id()==BossId::TonkotsuTitan,"the second press at another trigger challenges that boss");
+  releaseTick(s,presence);
+  pressInteract(s,0,presence);
+  require(s.regionalActive() && s.regional->id()==BossId::TonkotsuTitan,"ordering at another trigger's counter challenges that boss");
   require(!s.regionalWipeRetry.has_value(),"a fight starting ends the wipe return");
  }
  // --- Travel clears the offer ---

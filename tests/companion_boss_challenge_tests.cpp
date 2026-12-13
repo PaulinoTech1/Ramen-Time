@@ -5,6 +5,7 @@
 // start a boss fight, on every path: trigger discs, guarded gates,
 // and gate ambushes. Companions must never arm or start a challenge,
 // and a legitimate start plays the entrance transition.
+#include <algorithm>
 #include <bit>
 #include <iostream>
 #include <memory>
@@ -32,6 +33,12 @@ static void exploreIn(Session& s,AreaId area,unsigned presence=1) {
 static void press(Session& s,unsigned slot,unsigned presence=1) {
  auto in=idle(); in[slot].interact=true; s.step(in,presence);
 }
+static void orderAtCounter(Session& s,unsigned presence=1) {
+ for(int t=0;t<1500 && s.shopVisit.active && !s.shopVisit.nearCounter(0);t++) {
+  auto in=idle(); in[0].z=-1.f; in[0].x=std::clamp(((t/150)%5==0?0.f:(t/150)%5==1?2.6f:(t/150)%5==2?-2.6f:(t/150)%5==3?4.8f:-4.8f)-s.shopVisit.x[0],-1.f,1.f); s.step(in,presence);
+ }
+ press(s,0,presence); s.step(idle(),presence); press(s,0,presence);
+}
 int main() {
  // 1. A companion standing in a boss trigger never arms or starts a
  //    fight, however long it stands there. The human is elsewhere.
@@ -46,7 +53,7 @@ int main() {
    s.world.walkers[comp]={kGeometryHallX,kGeometryHallZ}; // formation would trail; pin it in the disc
    s.step(idle(),1);
    require(!s.regionalActive(),"companion in a boss trigger does not start a fight");
-   require(!s.pendingBossChallenge.has_value(),"companion in a boss trigger does not arm a challenge");
+   require(!s.shopVisit.active,"companion in a boss trigger does not enter the shop");
   }
  }
  // 2. A Confirm edge arriving on a companion slot (input plumbing
@@ -60,7 +67,7 @@ int main() {
   s.world.walkers[comp]={kGeometryHallX,kGeometryHallZ};
   press(s,comp); s.step(idle(),1); press(s,comp); s.step(idle(),1); press(s,comp);
   require(!s.regionalActive(),"companion-slot Confirm does not start a fight");
-  require(!s.pendingBossChallenge.has_value(),"companion-slot Confirm does not arm a challenge");
+  require(!s.shopVisit.active,"companion-slot Confirm does not enter the shop");
  }
  // 3. Guarded gate: one Confirm only arms and explains; the second
  //    Confirm starts, and the entrance transition plays.
@@ -70,9 +77,9 @@ int main() {
   s.refreshGateGuards();
   press(s,0);
   require(!s.regionalActive(),"first Confirm at a guarded gate does not start the fight");
-  require(has(s.ambientText,"again"),"first Confirm at a guarded gate explains the second press");
-  s.step(idle(),1); press(s,0);
-  require(s.regionalActive() && s.regional->id()==BossId::KettleWarden,"second Confirm at a guarded gate starts the guard fight");
+  require(s.shopVisit.active && has(s.ambientText,"counter"),"first Confirm at a guarded gate steps inside the shop");
+  orderAtCounter(s);
+  require(s.regionalActive() && s.regional->id()==BossId::KettleWarden,"ordering at the counter starts the guard fight");
   s.step(idle(),1);
   require(s.cinematicDef!=nullptr && std::string(s.cinematicDef->trigger)=="regional_entrance","guard fight start plays the entrance transition");
  }
@@ -83,7 +90,7 @@ int main() {
   s.refreshGateGuards();
   auto in=idle(); in[0].fire=true; s.step(in,1);
   require(!s.regionalActive(),"Fire at a guarded gate does not start the fight");
-  require(!s.pendingBossChallenge.has_value(),"Fire at a guarded gate does not arm a challenge");
+  require(!s.shopVisit.active,"Fire at a guarded gate does not enter the shop");
   s.step(idle(),1); in=idle(); in[0].fire=true; s.step(in,1);
   require(!s.regionalActive(),"second Fire at a guarded gate still does not start the fight");
  }
@@ -95,10 +102,10 @@ int main() {
   s.world.walkers[0]={kGeometryHallX,kGeometryHallZ};
   s.world.walkers[1]={kGeometryHallX,kGeometryHallZ};
   auto in=idle(); in[0].interact=true; in[1].interact=true; s.step(in,3);
-  require(!s.regionalActive(),"same-tick double Confirm arms only, never starts");
-  require(has(s.ambientText,"again"),"same-tick double Confirm still shows the challenge prompt");
-  s.step(idle(),3); press(s,0,3);
-  require(s.regionalActive(),"a later deliberate Confirm starts the fight");
+  require(!s.regionalActive() && s.shopVisit.active,"same-tick double Confirm enters only, never starts");
+  require(has(s.ambientText,"counter"),"same-tick double Confirm lands inside the shop");
+  orderAtCounter(s,3);
+  require(s.regionalActive(),"ordering at the counter starts the fight");
   s.step(idle(),3);
   require(s.cinematicDef!=nullptr && std::string(s.cinematicDef->trigger)=="regional_entrance","trigger fight start plays the entrance transition");
  }

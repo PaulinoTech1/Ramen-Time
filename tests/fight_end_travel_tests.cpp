@@ -100,7 +100,9 @@ int main() {
   s.step(idle(),1); // clear the post-enter hold
   s.world.walkers[0]={0.f,9.28f};
   require(s.world.nearGeometryHall(0) && s.world.nearGate(0),"the walker stands in the trigger and the gate zone at once");
-  auto press=idle(); press[0].interact=true; s.step(press,1); s.step(idle(),1); s.step(press,1); // two-press deliberate challenge
+  auto press=idle(); press[0].interact=true; s.step(press,1); // step inside the shop
+  for(int t=0;t<1500 && s.shopVisit.active && !s.shopVisit.nearCounter(0);t++){auto w=idle();w[0].z=-1.f;w[0].x=std::clamp(((t/150)%5==0?0.f:(t/150)%5==1?2.6f:(t/150)%5==2?-2.6f:(t/150)%5==3?4.8f:-4.8f)-s.shopVisit.x[0],-1.f,1.f);s.step(w,1);}
+  s.step(idle(),1); s.step(press,1); s.step(idle(),1); s.step(press,1); // counter menu, order
   require(s.regionalActive() && s.regional->id()==BossId::ChalkComb,"the press starts the Chalk Comb fight from the gate zone");
   winFight(s,1);
   require(s.bossProgress.bosses[static_cast<std::size_t>(BossId::ChalkComb)].defeated,"victory records the Chalk Comb defeat");
@@ -115,7 +117,9 @@ int main() {
   s.step(idle(),1);
   s.world.walkers[0]={6.f,-0.8f};
   require(s.world.nearPressureHouse(0) && s.world.nearGate(0),"the walker stands in the trigger/gate lens");
-  auto press=idle(); press[0].interact=true; s.step(press,1); s.step(idle(),1); s.step(press,1); // two-press deliberate challenge
+  auto press=idle(); press[0].interact=true; s.step(press,1); // step inside the shop
+  for(int t=0;t<1500 && s.shopVisit.active && !s.shopVisit.nearCounter(0);t++){auto w=idle();w[0].z=-1.f;w[0].x=std::clamp(((t/150)%5==0?0.f:(t/150)%5==1?2.6f:(t/150)%5==2?-2.6f:(t/150)%5==3?4.8f:-4.8f)-s.shopVisit.x[0],-1.f,1.f);s.step(w,1);}
+  s.step(idle(),1); s.step(press,1); s.step(idle(),1); s.step(press,1); // counter menu, order
   require(s.regionalActive() && s.regional->id()==BossId::KettleWarden,"the press starts the Kettle fight from the lens");
   winFight(s,1);
   require(s.world.gateCooldown==30,"the lens victory re-arms the cooldown");
@@ -162,7 +166,9 @@ int main() {
   require(s.bossChallengeAt(0)==BossId::Count,"in the lens the gate wins: no rematch challenge");
   s.world.walkers[0]={kGoldenRematchX,kGoldenRematchZ};
   require(s.world.nearGoldenRematch(0) && !s.world.nearGate(0),"the rematch trigger centre is clear of the gate zone");
-  auto press=idle(); press[0].interact=true; s.step(press,1); s.step(idle(),1); s.step(press,1); // two-press deliberate challenge
+  auto press=idle(); press[0].interact=true; s.step(press,1); // step inside the shop
+  for(int t=0;t<1500 && s.shopVisit.active && !s.shopVisit.nearCounter(0);t++){auto w=idle();w[0].z=-1.f;w[0].x=std::clamp(((t/150)%5==0?0.f:(t/150)%5==1?2.6f:(t/150)%5==2?-2.6f:(t/150)%5==3?4.8f:-4.8f)-s.shopVisit.x[0],-1.f,1.f);s.step(w,1);}
+  s.step(idle(),1); s.step(press,1); s.step(idle(),1); s.step(press,1); // counter menu, order
   require(s.regionalActive() && s.regional->id()==BossId::GoldenChicken,"the press starts the Golden rematch from its trigger");
   require(s.regional->bossHealth()==1200,"solo rematch has 1200 HP");
   winFight(s,1);
@@ -219,7 +225,9 @@ int main() {
   s.step(idle(),1);
   s.world.walkers[0]={-6.2f,0.8f};
   require(s.world.nearLedgerOffice(0) && s.world.nearGate(0),"the walker stands in the Census/gate lens");
-  auto press=idle(); press[0].interact=true; s.step(press,1); s.step(idle(),1); s.step(press,1); // two-press deliberate challenge
+  auto press=idle(); press[0].interact=true; s.step(press,1); // step inside the shop
+  for(int t=0;t<1500 && s.shopVisit.active && !s.shopVisit.nearCounter(0);t++){auto w=idle();w[0].z=-1.f;w[0].x=std::clamp(((t/150)%5==0?0.f:(t/150)%5==1?2.6f:(t/150)%5==2?-2.6f:(t/150)%5==3?4.8f:-4.8f)-s.shopVisit.x[0],-1.f,1.f);s.step(w,1);}
+  s.step(idle(),1); s.step(press,1); s.step(idle(),1); s.step(press,1); // counter menu, order
   require(s.regionalActive() && s.regional->id()==BossId::CensusHen,"the press starts the Census Hen fight");
   winFight(s,1);
   require(s.bossProgress.bosses[static_cast<std::size_t>(BossId::CensusHen)].defeated,"the Census Hen falls");
@@ -230,7 +238,9 @@ int main() {
   s.world.walkers[0]={-6.2f,-0.8f};
   require(s.world.nearLanternHouse(0) && s.world.nearGate(0),"the walker stands in the Lantern/gate lens");
   s.step(idle(),1);
-  press=idle(); press[0].interact=true; s.step(press,1); s.step(idle(),1); s.step(press,1); // two-press deliberate challenge
+  press=idle(); press[0].interact=true; s.step(press,1); // step inside the shop
+  for(int t=0;t<1500 && s.shopVisit.active && !s.shopVisit.nearCounter(0);t++){auto w=idle();w[0].z=-1.f;w[0].x=std::clamp(((t/150)%5==0?0.f:(t/150)%5==1?2.6f:(t/150)%5==2?-2.6f:(t/150)%5==3?4.8f:-4.8f)-s.shopVisit.x[0],-1.f,1.f);s.step(w,1);}
+  s.step(idle(),1); s.step(press,1); s.step(idle(),1); s.step(press,1); // counter menu, order
   require(s.regionalActive() && s.regional->id()==BossId::LanternFowl,"the press starts the Lantern Fowl fight");
   winFight(s,1);
   require(s.bossProgress.bosses[static_cast<std::size_t>(BossId::LanternFowl)].defeated,"the Lantern Fowl falls");
@@ -346,7 +356,9 @@ int main() {
   require(s.world.gateCooldown==0,"the enter cooldown is drained");
   s.world.walkers[0]={5.f,-2.f};
   require(s.world.nearConvergenceCircle(0),"the walker stands at the convergence circle");
-  auto press=idle(); press[0].interact=true; s.step(press,1); s.step(idle(),1); s.step(press,1); // two-press deliberate challenge
+  auto press=idle(); press[0].interact=true; s.step(press,1); // step inside the shop
+  for(int t=0;t<1500 && s.shopVisit.active && !s.shopVisit.nearCounter(0);t++){auto w=idle();w[0].z=-1.f;w[0].x=std::clamp(((t/150)%5==0?0.f:(t/150)%5==1?2.6f:(t/150)%5==2?-2.6f:(t/150)%5==3?4.8f:-4.8f)-s.shopVisit.x[0],-1.f,1.f);s.step(w,1);}
+  s.step(idle(),1); s.step(press,1); s.step(idle(),1); s.step(press,1); // counter menu, order
   require(s.convergence.stepsDone==1,"the press offers the first Convergence bowl");
   require(s.world.gateCooldown==0 && s.world.area==AreaId::WorcesterCommon,"the Convergence touches neither the cooldown nor the area");
   require(!s.regionalActive(),"the Convergence starts no fight");

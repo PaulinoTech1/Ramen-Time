@@ -110,7 +110,7 @@ int main(){
   require(has(promptDisc,"optional")&&has(promptDisc,"no seal"),"discovered pig prompt states optional, no seal");
   const std::string armDisc=bossShopOrderArmLine(pigs[p],true);
   require(has(armDisc,"optional")&&has(armDisc,"no seal"),"discovered pig arm line states optional, no seal");
-  require(has(armDisc,"walk away"),"pig arm line keeps the walk-away exit");
+  require(has(armDisc,"walk out the south door"),"pig counter menu keeps the walk-out exit");
  }
  // Regional seal bosses never read optional.
  for(int b=0;b<kRegionalChickenCount;b++){

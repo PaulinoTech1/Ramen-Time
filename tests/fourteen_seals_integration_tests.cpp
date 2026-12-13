@@ -90,7 +90,9 @@ int main() {
    s.world.walkers[0].x=spot.x; s.world.walkers[0].z=spot.z;
    s.step(idle(),1); // clear the post-victory release hold
    auto press=idle(); press[0].interact=true;
-   s.step(press,1); s.step(idle(),1); s.step(press,1); // two-press deliberate challenge
+   s.step(press,1); // step inside the shop
+  for(int t=0;t<1500 && s.shopVisit.active && !s.shopVisit.nearCounter(0);t++){auto w=idle();w[0].z=-1.f;w[0].x=std::clamp(((t/150)%5==0?0.f:(t/150)%5==1?2.6f:(t/150)%5==2?-2.6f:(t/150)%5==3?4.8f:-4.8f)-s.shopVisit.x[0],-1.f,1.f);s.step(w,1);}
+  s.step(idle(),1); s.step(press,1); s.step(idle(),1); s.step(press,1); // counter menu, order
    require(s.regionalActive() && s.regional->id()==spot.id,std::string("Square at the ").append(spot.name).append(" trigger starts its fight").c_str());
    require(s.bossProgress.bosses[static_cast<std::size_t>(spot.id)].discovered,"the fight marks the boss discovered");
    require(s.bossProgress.bosses[static_cast<std::size_t>(spot.id)].encountered,"the fight marks the boss encountered");
@@ -145,19 +147,19 @@ int main() {
   // Market: the Broth Broker is the only regional on the Market.
   DistrictWorld w; w.enter(15); w.area=AreaId::Market;
   const auto market=worldText(w,15,false,false,false,false,false,false,false,false,false,false,false,false,false,0,false,false,false,false,false,false,false,false,false,false,false,true,false);
-  require(market.find("press Confirm twice to order")==std::string::npos,"a fully liberated Market offers no challenge");
+  require(market.find("press Confirm to step inside, walk to the counter, and order")==std::string::npos,"a fully liberated Market offers no challenge");
   // Portland Street: the Census Hen, the Rail Conductor, and the Lantern Fowl.
   DistrictWorld p; p.enter(15); p.area=AreaId::PortlandStreet;
   const auto portland=worldText(p,15,false,true,false,false,false,false,false,false,false,false,false,false,false,0,false,false,true,false,false,false,false,false,false,false,false,false,true);
-  require(portland.find("press Confirm twice to order")==std::string::npos,"a fully liberated Portland Street offers no challenge");
+  require(portland.find("press Confirm to step inside, walk to the counter, and order")==std::string::npos,"a fully liberated Portland Street offers no challenge");
   // Worcester Common: the Glassbeak, the Chalk Comb, the Blizzard Broody, and the Bellringer.
   DistrictWorld c; c.enter(15); c.area=AreaId::WorcesterCommon;
   const auto common=worldText(c,15,false,false,true,false,true,false,false,false,false,false,false,false,false,0,false,false,false,false,true,false,true,false,false,true,false,false,false);
-  require(common.find("press Confirm twice to order")==std::string::npos,"a fully liberated Worcester Common offers no challenge");
+  require(common.find("press Confirm to step inside, walk to the counter, and order")==std::string::npos,"a fully liberated Worcester Common offers no challenge");
   // Kelley Square: the Chashu Emperor and the Archivist Chick.
   DistrictWorld k; k.enter(15); k.area=AreaId::KelleySquare;
   const auto kelley=worldText(k,15,false,false,false,false,false,true,false,false,false,false,false,false,false,false,false,false,false,false,false,false,false,false,false,false,true,false,false);
-  require(kelley.find("press Confirm twice to order")==std::string::npos,"a fully liberated Kelley Square offers no challenge");
+  require(kelley.find("press Confirm to step inside, walk to the counter, and order")==std::string::npos,"a fully liberated Kelley Square offers no challenge");
  }
  std::cout<<"fourteen_seals_integration checks="<<checks<<" PASS; all fourteen regional bosses work together (the sweep, the seal count, nextSealBoss, the Golden rematch, the Convergence gate, RTBOSS round-trip); no device tests\n";
  return 0;

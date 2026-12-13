@@ -354,9 +354,10 @@ int main() {
   s.world.walkers[0].x=-5.f; s.world.walkers[0].z=2.f;
   auto truffle=idle(); truffle[0].interact=true; s.step(truffle,15);
   require(s.worcesterCommon.interactionsThisVisit==2,"a press at the truffle house does not examine the Common");
-  require(!s.regional.has_value(),"the first truffle press only arms the challenge (playtest 2026-12-08)");
-  s.step(idle(),15); s.step(truffle,15);
-  require(s.regional.has_value(),"the second truffle press starts the Tyrant fight");
+  require(!s.regional.has_value() && s.shopVisit.active,"the first truffle press steps inside (playtest 2026-12-12)");
+  for(int t=0;t<1500 && s.shopVisit.active && !s.shopVisit.nearCounter(0);t++){auto w=idle();w[0].z=-1.f;w[0].x=std::clamp(((t/150)%5==0?0.f:(t/150)%5==1?2.6f:(t/150)%5==2?-2.6f:(t/150)%5==3?4.8f:-4.8f)-s.shopVisit.x[0],-1.f,1.f);s.step(w,15);}
+  s.step(idle(),15); s.step(truffle,15); s.step(idle(),15); s.step(truffle,15);
+  require(s.regional.has_value(),"ordering at the counter starts the Tyrant fight");
   // A press at the west gate travels west instead of examining the Common:
   // the gate (-6.5,0) sits 2.5 from the steps, inside the trigger's reach.
   // The Truffle Tyrant guards this gate, so it must fall first.
@@ -388,9 +389,10 @@ int main() {
   s.world.walkers[0].x=-5.f; s.world.walkers[0].z=2.f;
   auto ledger=idle(); ledger[0].interact=true; s.step(ledger,15);
   require(s.unionStation.interactionsThisVisit==2,"a press at the ledger office does not examine the station");
-  require(!s.regional.has_value(),"the first ledger press only arms the challenge");
-  s.step(idle(),15); s.step(ledger,15);
-  require(s.regional.has_value(),"the second ledger press starts the Census Hen fight");
+  require(!s.regional.has_value() && s.shopVisit.active,"the first ledger press steps inside");
+  for(int t=0;t<1500 && s.shopVisit.active && !s.shopVisit.nearCounter(0);t++){auto w=idle();w[0].z=-1.f;w[0].x=std::clamp(((t/150)%5==0?0.f:(t/150)%5==1?2.6f:(t/150)%5==2?-2.6f:(t/150)%5==3?4.8f:-4.8f)-s.shopVisit.x[0],-1.f,1.f);s.step(w,15);}
+  s.step(idle(),15); s.step(ledger,15); s.step(idle(),15); s.step(ledger,15);
+  require(s.regional.has_value(),"ordering at the counter starts the Census Hen fight");
   // A press at the east gate travels east instead of examining the station:
   // the gate (6.5,0) sits 2.5 from the station, inside the trigger's reach.
   // The Rail Conductor guards this gate, so it must fall first.
@@ -450,9 +452,10 @@ int main() {
   s.world.walkers[0].x=-5.f; s.world.walkers[0].z=-2.f;
   auto lab=idle(); lab[0].interact=true; s.step(lab,15);
   require(s.blackstoneCanal.interactionsThisVisit==2,"a press at the broth lab does not examine the canal");
-  require(!s.regional.has_value(),"the first broth-lab press only arms the challenge");
-  s.step(idle(),15); s.step(lab,15);
-  require(s.regional.has_value(),"the second broth-lab press starts the Tonkotsu Titan fight");
+  require(!s.regional.has_value() && s.shopVisit.active,"the first broth-lab press steps inside");
+  for(int t=0;t<1500 && s.shopVisit.active && !s.shopVisit.nearCounter(0);t++){auto w=idle();w[0].z=-1.f;w[0].x=std::clamp(((t/150)%5==0?0.f:(t/150)%5==1?2.6f:(t/150)%5==2?-2.6f:(t/150)%5==3?4.8f:-4.8f)-s.shopVisit.x[0],-1.f,1.f);s.step(w,15);}
+  s.step(idle(),15); s.step(lab,15); s.step(idle(),15); s.step(lab,15);
+  require(s.regional.has_value(),"ordering at the counter starts the Tonkotsu Titan fight");
   // A press at the west gate travels west instead of examining the canal:
   // the gate (-6.5,0) sits 2.5 from the trace, inside the trigger's reach.
   // The Tonkotsu Titan guards this gate, so it must fall first.
@@ -1105,7 +1108,7 @@ int main() {
   s.bossProgress.bosses[static_cast<std::size_t>(BossId::KettleWarden)].discovered=true; // C2
   s.world.walkers[0]={5.f,-2.f}; // pressure house
   require(s.bossSpotAt(0)==BossId::KettleWarden,"the pressure house spot is the Kettle Warden");
-  require(s.explorationGuideText(1).find("P1 (June): Step inside Harding Street Pressure Kettle. Press Confirm twice to order the Canal Miso-Tonkotsu.")!=std::string::npos,"the guide prompts the Kettle Warden at the trigger");
+  require(s.explorationGuideText(1).find("P1 (June): Step inside Harding Street Pressure Kettle. Press Confirm to enter, walk to the counter, and order the Canal Miso-Tonkotsu.")!=std::string::npos,"the guide prompts the Kettle Warden at the trigger");
   // Boundary: radius 2 counts, 2.01 does not.
   s.world.walkers[0]={7.f,-2.f};
   require(s.bossSpotAt(0)==BossId::KettleWarden,"the trigger boundary counts as inside");
@@ -1116,14 +1119,17 @@ int main() {
   s.world.walkers[0]={5.f,-2.f};
   s.bossProgress.bosses[static_cast<std::size_t>(BossId::KettleWarden)].defeated=true;
   require(s.bossSpotAt(0)==BossId::KettleWarden,"a defeated boss is still the spot");
-  require(s.explorationGuideText(1).find("Step inside Harding Street Pressure Kettle. Press Confirm twice to order the Canal Miso-Tonkotsu.")==std::string::npos,"a defeated regional gets no challenge prompt");
+  require(s.explorationGuideText(1).find("Step inside Harding Street Pressure Kettle. Press Confirm to enter, walk to the counter, and order the Canal Miso-Tonkotsu.")==std::string::npos,"a defeated regional gets no challenge prompt");
   require(s.explorationGuideText(1).find("quiet now. The Kettle Warden is beaten")!=std::string::npos,"a defeated regional still shows its quiet line");
   // The press still works while undefeated: interact at the trigger starts the fight.
   HEAP_SESSION(f); exploreIn(f,AreaId::Canal,1);
   for(int t=0;t<25;t++) { auto i0=idle(); f.step(i0,1); }
   f.world.walkers[0]={5.f,-2.f};
-  auto go=idle(); go[0].interact=true; f.step(go,1); f.step(idle(),1); f.step(go,1); // two-press deliberate challenge
-  require(f.regionalActive(),"interact at the prompted trigger starts the Kettle Warden fight");
+  auto go=idle(); go[0].interact=true; f.step(go,1); // step inside the shop
+  require(f.shopVisit.active && !f.regionalActive(),"interact at the prompted trigger steps inside");
+  for(int t=0;t<1500 && f.shopVisit.active && !f.shopVisit.nearCounter(0);t++){auto w=idle();w[0].z=-1.f;w[0].x=std::clamp(((t/150)%5==0?0.f:(t/150)%5==1?2.6f:(t/150)%5==2?-2.6f:(t/150)%5==3?4.8f:-4.8f)-f.shopVisit.x[0],-1.f,1.f);f.step(w,1);}
+  f.step(idle(),1); f.step(go,1); f.step(idle(),1); f.step(go,1); // menu, order
+  require(f.regionalActive(),"ordering at the counter starts the Kettle Warden fight");
   // No overlap: the Bell Tower and the Truffle House discs no longer
   // overlap (the walking-space layout pushed the bell tower to (-4,6.8),
   // 4.90 from the truffle house, so the two radius-2 discs are separate).
@@ -1171,15 +1177,15 @@ int main() {
   p.bossProgress.bosses[static_cast<std::size_t>(BossId::KettleWarden)].discovered=true; // C2
   p.world.walkers[0]={5.f,-2.f}; p.world.walkers[1]={5.f,-2.f};
   const auto two=p.explorationGuideText(3);
-  require(two.find("P1 (June): Step inside Harding Street Pressure Kettle. Press Confirm twice to order the Canal Miso-Tonkotsu.")!=std::string::npos && two.find("P2 (Theo): Step inside Harding Street Pressure Kettle. Press Confirm twice to order the Canal Miso-Tonkotsu.")!=std::string::npos,"two present players at one trigger get one line each");
-  require(p.explorationGuideText(1).find("P1 (June): Step inside Harding Street Pressure Kettle. Press Confirm twice to order the Canal Miso-Tonkotsu.")!=std::string::npos && p.explorationGuideText(1).find("P2 (Theo): Step inside Harding Street Pressure Kettle. Press Confirm twice to order the Canal Miso-Tonkotsu.")==std::string::npos,"a player outside presence gets no boss line");
+  require(two.find("P1 (June): Step inside Harding Street Pressure Kettle. Press Confirm to enter, walk to the counter, and order the Canal Miso-Tonkotsu.")!=std::string::npos && two.find("P2 (Theo): Step inside Harding Street Pressure Kettle. Press Confirm to enter, walk to the counter, and order the Canal Miso-Tonkotsu.")!=std::string::npos,"two present players at one trigger get one line each");
+  require(p.explorationGuideText(1).find("P1 (June): Step inside Harding Street Pressure Kettle. Press Confirm to enter, walk to the counter, and order the Canal Miso-Tonkotsu.")!=std::string::npos && p.explorationGuideText(1).find("P2 (Theo): Step inside Harding Street Pressure Kettle. Press Confirm to enter, walk to the counter, and order the Canal Miso-Tonkotsu.")==std::string::npos,"a player outside presence gets no boss line");
   // The Golden rematch: no prompt before all fourteen seals, "again" after.
   HEAP_SESSION(m); exploreIn(m,AreaId::Market,1);
   m.world.walkers[0]={-5.f,-2.f}; // the rematch spot
   require(m.bossSpotAt(0)==BossId::GoldenChicken,"the rematch spot is the Golden Chicken");
   require(m.explorationGuideText(1).find("order The Four-Ajitama Bowl again.")==std::string::npos,"no rematch prompt before all fourteen seals");
   for(int b=0;b<14;b++) m.bossProgress.bosses[static_cast<std::size_t>(b)].defeated=true;
-  require(m.explorationGuideText(1).find("P1 (June): Step inside Kuru Kuru Ramen Counter. Press Confirm twice to order The Four-Ajitama Bowl again.")!=std::string::npos,"the rematch prompts again once all fourteen seals are collected");
+  require(m.explorationGuideText(1).find("P1 (June): Step inside Kuru Kuru Ramen Counter. Press Confirm to enter, walk to the counter, and order The Four-Ajitama Bowl again.")!=std::string::npos,"the rematch prompts again once all fourteen seals are collected");
   // The prompt is display-only: with a modal open, an interact press at
   // a boss trigger starts no fight and the modal stays open.
   HEAP_SESSION(d); exploreIn(d,AreaId::SouthbridgeStreet,15);
@@ -1219,6 +1225,12 @@ int main() {
   };
   const auto drain=[&](Session& s) { for(int t=0;t<25;t++) s.step(idle(),1); };
   const auto press=[&](Session& s) { auto go=idle(); go[0].interact=true; s.step(go,1); };
+  const auto orderAtCounter=[&](Session& s) {
+   for(int t=0;t<1500 && s.shopVisit.active && !s.shopVisit.nearCounter(0);t++) {
+    auto w=idle(); w[0].z=-1.f; w[0].x=std::clamp(((t/150)%5==0?0.f:(t/150)%5==1?2.6f:(t/150)%5==2?-2.6f:(t/150)%5==3?4.8f:-4.8f)-s.shopVisit.x[0],-1.f,1.f); s.step(w,1);
+   }
+   s.step(idle(),1); press(s); s.step(idle(),1); press(s);
+  };
   for(const auto& c:cases) {
    const std::string guardName=bossShortName(c.guard);
    // Blocked at the gate centre while the guard lives: no travel.
@@ -1230,8 +1242,8 @@ int main() {
     HEAP_SESSION(s); exploreIn(s,c.area,1); drain(s);
     s.world.walkers[0]={c.gx,c.gz}; s.world.gateCooldown=0;
     press(s);
-    require(!s.regionalActive() && s.world.area==c.area && s.ambientText.find("Press Confirm again")!=std::string::npos,"the first press at a guarded gate arms the challenge, not travel");
-    s.step(idle(),1); press(s);
+    require(!s.regionalActive() && s.world.area==c.area && s.shopVisit.active,"the first press at a guarded gate steps inside, not travel");
+    orderAtCounter(s);
     require(s.world.area==c.area && s.regionalActive() && (c.guard==BossId::ChalkComb || s.ambientText.find("blocks the ")!=std::string::npos),"the second press at a guarded gate challenges the guard while it lives");
    }
    // Blocked from the part of the gate trigger outside the boss
@@ -1241,8 +1253,8 @@ int main() {
     s.world.walkers[0]={c.ox,c.oz}; s.world.gateCooldown=0;
     require(s.world.gateSide(0)!=0,"the outside point stands in the gate trigger");
     press(s);
-    require(s.world.area==c.area && !s.regionalActive(),"the first press outside the boss trigger arms instead of crossing");
-    s.step(idle(),1); press(s);
+    require(s.world.area==c.area && !s.regionalActive() && s.shopVisit.active,"the first press outside the boss trigger steps inside instead of crossing");
+    orderAtCounter(s);
     require(s.world.area==c.area && s.regionalActive(),"the second press outside the boss trigger challenges the guard instead of crossing");
    }
    // A press in the overlap lens arms the boss challenge, not travel;
@@ -1251,8 +1263,8 @@ int main() {
     HEAP_SESSION(s); exploreIn(s,c.area,1); drain(s);
     s.world.walkers[0]={c.lx,c.lz}; s.world.gateCooldown=0;
     press(s);
-    require(!s.regionalActive() && s.world.area==c.area && s.ambientText.find("Press Confirm again")!=std::string::npos,"a press in the overlap lens arms the guard challenge");
-    s.step(idle(),1); press(s);
+    require(!s.regionalActive() && s.world.area==c.area && s.shopVisit.active,"a press in the overlap lens steps inside the guard shop");
+    orderAtCounter(s);
     require(s.regionalActive() && s.world.area==c.area,"the second lens press challenges the guard");
    }
    // The prompt names the guard and the destination while the guard
@@ -1288,8 +1300,8 @@ int main() {
    s.step(idle(),1);
    require(s.explorationGuideText(1).find("AT GATE - The Census Hen guards the west gate")!=std::string::npos,"Portland west names the Census Hen first");
    press(s);
-   require(s.world.area==AreaId::PortlandStreet && !s.regionalActive(),"Portland west first press arms the Census Hen challenge while both guards live");
-   s.step(idle(),1); press(s);
+   require(s.world.area==AreaId::PortlandStreet && !s.regionalActive() && s.shopVisit.active,"Portland west first press steps inside the Census Hen shop while both guards live");
+   orderAtCounter(s);
    require(s.world.area==AreaId::PortlandStreet && s.regionalActive(),"Portland west second press challenges the Census Hen while both guards live");
    s.regional.reset();
    s.step(idle(),1);
@@ -1298,8 +1310,8 @@ int main() {
    require(s.explorationGuideText(1).find("AT GATE - The Lantern Fowl guards the west gate")!=std::string::npos,"Portland west names the Lantern Fowl once the Census Hen falls");
    s.world.gateCooldown=0;
    press(s);
-   require(s.world.area==AreaId::PortlandStreet && !s.regionalActive(),"Portland west first press arms the Lantern Fowl challenge while it lives");
-   s.step(idle(),1); press(s);
+   require(s.world.area==AreaId::PortlandStreet && !s.regionalActive() && s.shopVisit.active,"Portland west first press steps inside the Lantern Fowl shop while it lives");
+   orderAtCounter(s);
    require(s.world.area==AreaId::PortlandStreet && s.regionalActive(),"Portland west second press challenges the Lantern Fowl while it lives");
    s.regional.reset();
    s.step(idle(),1);
@@ -1311,13 +1323,13 @@ int main() {
    // the Lantern lens are distinct spots.
    HEAP_SESSION(cl); exploreIn(cl,AreaId::PortlandStreet,1); drain(cl);
    cl.world.walkers[0]={-6.02f,0.64f}; cl.world.gateCooldown=0; press(cl);
-   require(!cl.regionalActive(),"the Census lens arms first");
-   cl.step(idle(),1); press(cl);
+   require(!cl.regionalActive() && cl.shopVisit.active,"the Census lens steps inside first");
+   orderAtCounter(cl);
    require(cl.regionalActive(),"the Census lens challenges the Census Hen");
    HEAP_SESSION(ll); exploreIn(ll,AreaId::PortlandStreet,1); drain(ll);
    ll.world.walkers[0]={-6.02f,-0.64f}; ll.world.gateCooldown=0; press(ll);
-   require(!ll.regionalActive(),"the Lantern lens arms first");
-   ll.step(idle(),1); press(ll);
+   require(!ll.regionalActive() && ll.shopVisit.active,"the Lantern lens steps inside first");
+   orderAtCounter(ll);
    require(ll.regionalActive(),"the Lantern lens challenges the Lantern Fowl");
   }
   // Remediation (51998551 partial Sheet 6): guarded-gate feedback must
@@ -1384,18 +1396,20 @@ int main() {
    s.world.walkers[2]={6.02f,-0.64f}; s.world.walkers[3]={6.5f,0.f};
    s.world.gateCooldown=0;
    auto go=idle(); go[0].interact=true; s.step(go,15);
-   require(s.world.area==AreaId::Canal && !s.regionalActive(),"four players at a guarded gate arm the challenge together first");
-   s.step(idle(),15); s.step(go,15);
-   require(s.world.area==AreaId::Canal && s.regionalActive(),"four players at a guarded gate challenge the guard together");
+   require(s.world.area==AreaId::Canal && !s.regionalActive() && s.shopVisit.active,"four players at a guarded gate step inside together first");
+   for(int t=0;t<1500 && s.shopVisit.active && !s.shopVisit.nearCounter(0);t++){auto w=idle();w[0].z=-1.f;w[0].x=std::clamp(((t/150)%5==0?0.f:(t/150)%5==1?2.6f:(t/150)%5==2?-2.6f:(t/150)%5==3?4.8f:-4.8f)-s.shopVisit.x[0],-1.f,1.f);s.step(w,15);}
+   s.step(idle(),15); s.step(go,15); s.step(idle(),15); s.step(go,15);
+   require(s.world.area==AreaId::Canal && s.regionalActive(),"four players ordering at the counter challenge the guard together");
    s.regional.reset();
    // A disconnect mid-block changes nothing: the guard is session state.
    // (Release the held press first, so the disconnect press is a fresh
    // edge and the block, not the input hold, is what stops it.)
    s.step(idle(),15);
    auto disc=idle(); disc[0].interact=true; disc[1].connected=false; s.step(disc,15);
-   require(s.world.area==AreaId::Canal && !s.regionalActive(),"the guard challenge arms with a player disconnected");
-   s.step(idle(),15); s.step(disc,15);
-   require(s.world.area==AreaId::Canal && s.regionalActive(),"the guard challenge persists with a player disconnected");
+   require(s.world.area==AreaId::Canal && !s.regionalActive() && s.shopVisit.active,"the guard shop entry works with a player disconnected");
+   for(int t=0;t<1500 && s.shopVisit.active && !s.shopVisit.nearCounter(0);t++){auto w=idle();w[0].z=-1.f;w[0].x=std::clamp(((t/150)%5==0?0.f:(t/150)%5==1?2.6f:(t/150)%5==2?-2.6f:(t/150)%5==3?4.8f:-4.8f)-s.shopVisit.x[0],-1.f,1.f);s.step(w,15);}
+   s.step(idle(),15); s.step(disc,15); s.step(idle(),15); s.step(disc,15);
+   require(s.world.area==AreaId::Canal && s.regionalActive(),"ordering persists with a player disconnected");
    s.regional.reset();
    s.step(idle(),15);
    defeat(s,BossId::KettleWarden);
@@ -1461,7 +1475,10 @@ int main() {
     press(s);
     if(guard!=BossId::Count && pressFirst) {
      require(s.world.area!=dest,"the guarded leg stays shut before its guard falls");
-     s.regional.reset(); // the gate press challenged the guard; end that fight to walk the leg
+     // The gate press stepped inside the guard shop; walk back out
+     // the south door to walk the leg.
+     for(int t=0;t<300 && s.shopVisit.active;t++){auto w=idle();w[0].z=1.f;s.step(w,1);}
+     require(!s.shopVisit.active,"walked out of the guard shop");
      s.step(idle(),1);
      defeat(s,guard);
      // Portland west needs both guards; the caller defeats the second.
@@ -1500,7 +1517,7 @@ int main() {
    HEAP_SESSION(s); exploreIn(s,AreaId::Canal,1); drain(s);
    s.world.walkers[0]={6.5f,0.f}; s.world.gateCooldown=0;
    auto fire=idle(); fire[0].fire=true; s.step(fire,1);
-   require(s.world.area==AreaId::Canal && !s.regionalActive() && !s.pendingBossChallenge.has_value(),"fire neither challenges nor arms the guard");
+   require(s.world.area==AreaId::Canal && !s.regionalActive() && !s.shopVisit.active,"fire neither challenges nor enters the guard shop");
    s.step(idle(),1); s.step(fire,1);
    require(s.world.area==AreaId::Canal && !s.regionalActive(),"second fire still does not challenge the guard");
    for(int i=0;i<10;i++) { auto mash=idle(); mash[0].interact=true; s.step(mash,1); s.step(idle(),1); }
@@ -1558,14 +1575,16 @@ int main() {
   {
    HEAP_SESSION(s); exploreIn(s,AreaId::Canal,1); drain(s);
    s.world.walkers[0]={-6.5f,0.f}; s.world.gateCooldown=0; press(s);
-   require(s.world.area==AreaId::Canal && !s.regionalActive(),"the Titan arms first at the Canal west gate");
-   s.step(idle(),1); press(s);
+   require(s.world.area==AreaId::Canal && !s.regionalActive() && s.shopVisit.active,"the Titan shop entry first at the Canal west gate");
+   for(int t=0;t<1500 && s.shopVisit.active && !s.shopVisit.nearCounter(0);t++){auto w=idle();w[0].z=-1.f;w[0].x=std::clamp(((t/150)%5==0?0.f:(t/150)%5==1?2.6f:(t/150)%5==2?-2.6f:(t/150)%5==3?4.8f:-4.8f)-s.shopVisit.x[0],-1.f,1.f);s.step(w,1);}
+   s.step(idle(),1); press(s); s.step(idle(),1); press(s);
    require(s.world.area==AreaId::Canal && s.regionalActive(),"the Titan still guards the Canal west gate");
    s.regional.reset();
    s.step(idle(),1);
    s.world.walkers[0]={6.5f,0.f}; s.world.gateCooldown=0; press(s);
-   require(s.world.area==AreaId::Canal && !s.regionalActive(),"the Warden arms first at the Canal east gate");
-   s.step(idle(),1); press(s);
+   require(s.world.area==AreaId::Canal && !s.regionalActive() && s.shopVisit.active,"the Warden shop entry first at the Canal east gate");
+   for(int t=0;t<1500 && s.shopVisit.active && !s.shopVisit.nearCounter(0);t++){auto w=idle();w[0].z=-1.f;w[0].x=std::clamp(((t/150)%5==0?0.f:(t/150)%5==1?2.6f:(t/150)%5==2?-2.6f:(t/150)%5==3?4.8f:-4.8f)-s.shopVisit.x[0],-1.f,1.f);s.step(w,1);}
+   s.step(idle(),1); press(s); s.step(idle(),1); press(s);
    require(s.world.area==AreaId::Canal && s.regionalActive(),"the Warden still guards the Canal east gate");
    s.regional.reset();
    require(!s.openCounter(),"the counter stays Market-only from a pocket");
@@ -1585,14 +1604,16 @@ int main() {
   {
    HEAP_SESSION(s); exploreIn(s,AreaId::WorcesterCommon,1); drain(s);
    s.world.walkers[0]={-6.5f,0.f}; s.world.gateCooldown=0; press(s);
-   require(s.world.area==AreaId::WorcesterCommon && !s.regionalActive(),"the Truffle arms first at the Common west gate");
-   s.step(idle(),1); press(s);
+   require(s.world.area==AreaId::WorcesterCommon && !s.regionalActive() && s.shopVisit.active,"the Truffle shop entry first at the Common west gate");
+   for(int t=0;t<1500 && s.shopVisit.active && !s.shopVisit.nearCounter(0);t++){auto w=idle();w[0].z=-1.f;w[0].x=std::clamp(((t/150)%5==0?0.f:(t/150)%5==1?2.6f:(t/150)%5==2?-2.6f:(t/150)%5==3?4.8f:-4.8f)-s.shopVisit.x[0],-1.f,1.f);s.step(w,1);}
+   s.step(idle(),1); press(s); s.step(idle(),1); press(s);
    require(s.world.area==AreaId::WorcesterCommon && s.regionalActive(),"the Truffle still guards the Common west gate");
    s.regional.reset();
    s.step(idle(),1);
    s.world.walkers[0]={6.5f,0.f}; s.world.gateCooldown=0; press(s);
-   require(s.world.area==AreaId::WorcesterCommon && !s.regionalActive(),"Glassbeak arms first at the Common east gate");
-   s.step(idle(),1); press(s);
+   require(s.world.area==AreaId::WorcesterCommon && !s.regionalActive() && s.shopVisit.active,"Glassbeak shop entry first at the Common east gate");
+   for(int t=0;t<1500 && s.shopVisit.active && !s.shopVisit.nearCounter(0);t++){auto w=idle();w[0].z=-1.f;w[0].x=std::clamp(((t/150)%5==0?0.f:(t/150)%5==1?2.6f:(t/150)%5==2?-2.6f:(t/150)%5==3?4.8f:-4.8f)-s.shopVisit.x[0],-1.f,1.f);s.step(w,1);}
+   s.step(idle(),1); press(s); s.step(idle(),1); press(s);
    require(s.world.area==AreaId::WorcesterCommon && s.regionalActive(),"Glassbeak still guards the Common east gate");
    s.regional.reset();
    require(!s.openCounter(),"the counter stays Market-only from the Common pocket");
@@ -1657,8 +1678,10 @@ int main() {
   {
    HEAP_SESSION(s); exploreIn(s,AreaId::Canal,1); drain(s);
    s.world.walkers[0]={-6.02f,-0.64f}; s.world.gateCooldown=0;
-   press(s); s.step(idle(),1); press(s);
-   require(s.regionalActive(),"the lens presses start the Titan fight");
+   press(s); // step inside the Titan shop from the lens
+   for(int t=0;t<1500 && s.shopVisit.active && !s.shopVisit.nearCounter(0);t++){auto w=idle();w[0].z=-1.f;w[0].x=std::clamp(((t/150)%5==0?0.f:(t/150)%5==1?2.6f:(t/150)%5==2?-2.6f:(t/150)%5==3?4.8f:-4.8f)-s.shopVisit.x[0],-1.f,1.f);s.step(w,1);}
+   s.step(idle(),1); press(s); s.step(idle(),1); press(s);
+   require(s.regionalActive(),"ordering from the lens entry starts the Titan fight");
    collect(s,0,1);
    require(s.regionalActive() && s.world.area==AreaId::Canal,"Collect during a fight does not retreat");
    require(!s.retreatNeedsCollectRelease,"a refused retreat does not arm the release guard");

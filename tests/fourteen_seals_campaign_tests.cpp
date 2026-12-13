@@ -43,7 +43,7 @@ static const std::array<BossSpot,14> kSealOrder{{
  {BossId::LanternFowl,AreaId::PortlandStreet,-5,-2,"Lantern Fowl"},
 }};
 static void resolveIntro(Session& s,unsigned presence) {
- int qt=0; for(;qt<500 && s.cinematic.state!=QteState::AwaitingInput;qt++) s.step(idle(),presence);
+ int qt=0; for(;qt<1500 && s.cinematic.state!=QteState::AwaitingInput;qt++) s.step(idle(),presence);
  require(s.cinematic.state==QteState::AwaitingInput,"the intro prompt opens");
  auto dodge=idle(); dodge[0].dodge=true; s.step(dodge,presence);
  qt=0; for(;qt<1000 && s.cinematicDef!=nullptr;qt++) s.step(idle(),presence);
@@ -89,7 +89,12 @@ static void killGolden(Session& s,unsigned presence) {
 static void pressSquare(Session& s,unsigned presence) {
  s.step(idle(),presence); // clear the post-victory release hold
  auto press=idle(); press[0].interact=true;
- s.step(press,presence); s.step(idle(),presence); s.step(press,presence); // two-press deliberate challenge
+ s.step(press,presence); // step inside the shop
+ for(int t=0;t<1500 && s.shopVisit.active && !s.shopVisit.nearCounter(0);t++) {
+  auto walk=idle(); walk[0].z=-1.f; walk[0].x=std::clamp(((t/150)%5==0?0.f:(t/150)%5==1?2.6f:(t/150)%5==2?-2.6f:(t/150)%5==3?4.8f:-4.8f)-s.shopVisit.x[0],-1.f,1.f); s.step(walk,presence);
+ }
+ s.step(idle(),presence); s.step(press,presence); // counter menu
+ s.step(idle(),presence); s.step(press,presence); // order the signature bowl
 }
 // One press only: the Susano choice is offer-then-accept, its own
 // two-step, not the boss-challenge arm.

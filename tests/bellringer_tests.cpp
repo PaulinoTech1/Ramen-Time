@@ -49,7 +49,7 @@ static void exploreIn(Session& s,AreaId area,unsigned presence=15) {
  s.world.area=area;
 }
 static void resolveIntro(Session& s,unsigned presence) {
- int qt=0; for(;qt<500 && s.cinematic.state!=QteState::AwaitingInput;qt++) s.step(idle(),presence);
+ int qt=0; for(;qt<1500 && s.cinematic.state!=QteState::AwaitingInput;qt++) s.step(idle(),presence);
  require(s.cinematic.state==QteState::AwaitingInput,"the intro prompt opens");
  auto dodge=idle(); dodge[0].dodge=true; s.step(dodge,presence);
  qt=0; for(;qt<1000 && s.cinematicDef!=nullptr;qt++) s.step(idle(),presence);
@@ -190,8 +190,8 @@ int main() {
   s.world.walkers[0].x=-4; s.world.walkers[0].z=7.98f;
   auto press=idle(); press[0].interact=true;
   s.step(press,1);
-  require(!s.regionalActive() && s.pendingBossChallenge==BossId::Bellringer,"the first Square at the bell tower only arms the challenge");
-  s.step(idle(),1); s.step(press,1); // the second, deliberate press starts it
+  require(!s.regionalActive() && s.shopVisit.active && s.shopVisit.boss==BossId::Bellringer,"the first Square at the bell tower steps inside the shop");
+  for(int t=0;t<1500 && s.shopVisit.active && !s.shopVisit.nearCounter(0);t++){auto w=idle();w[0].z=-1.f;w[0].x=std::clamp(((t/150)%5==0?0.f:(t/150)%5==1?2.6f:(t/150)%5==2?-2.6f:(t/150)%5==3?4.8f:-4.8f)-s.shopVisit.x[0],-1.f,1.f);s.step(w,1);} s.step(idle(),1); s.step(press,1); s.step(idle(),1); s.step(press,1); // walk to the counter, menu, order
   require(s.regionalActive() && s.regional->id()==BossId::Bellringer,"Square at the bell tower starts the Bellringer fight");
   require(s.bossProgress.bosses[static_cast<std::size_t>(BossId::Bellringer)].discovered,"the fight marks the Bellringer discovered");
   require(s.bossProgress.bosses[static_cast<std::size_t>(BossId::Bellringer)].encountered,"the fight marks the Bellringer encountered");
@@ -209,8 +209,8 @@ int main() {
   s2.world.walkers[0].x=0; s2.world.walkers[0].z=6.68f;
   auto press2=idle(); press2[0].interact=true;
   s2.step(press2,1);
-  require(!s2.regionalActive() && s2.pendingBossChallenge==BossId::ChalkComb,"the first Square at the geometry hall arms the ChalkComb challenge");
-  s2.step(idle(),1); s2.step(press2,1); // the second, deliberate press starts it
+  require(!s2.regionalActive() && s2.shopVisit.active && s2.shopVisit.boss==BossId::ChalkComb,"the first Square at the geometry hall steps inside the ChalkComb shop");
+  for(int t=0;t<1500 && s2.shopVisit.active && !s2.shopVisit.nearCounter(0);t++){auto w=idle();w[0].z=-1.f;w[0].x=std::clamp(((t/150)%5==0?0.f:(t/150)%5==1?2.6f:(t/150)%5==2?-2.6f:(t/150)%5==3?4.8f:-4.8f)-s2.shopVisit.x[0],-1.f,1.f);s2.step(w,1);} s2.step(idle(),1); s2.step(press2,1); s2.step(idle(),1); s2.step(press2,1); // walk to the counter, menu, order
   require(s2.regionalActive() && s2.regional->id()==BossId::ChalkComb,"Square at the geometry hall starts the Chalk Comb fight, not the Bellringer");
  }
  // --- Victory: defeat + liberation + the resonance seal; the seal count grows ---

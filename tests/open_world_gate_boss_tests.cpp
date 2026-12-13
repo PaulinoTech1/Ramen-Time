@@ -134,18 +134,21 @@ int main() {
     s.world.walkers[0] = {6.0f, 0.0f}; // Canal east gate, guarded by KettleWarden
     s.refreshGateGuards();
     const auto prompt = s.world.gatePrompt(0);
-    require(prompt.find("Step inside its ramen shop and press Confirm twice to order.") != std::string::npos, "guarded gate prompt invites Confirm to challenge");
+    require(prompt.find("Step inside its ramen shop and press Confirm to step inside, walk to the counter, and order.") != std::string::npos, "guarded gate prompt invites Confirm to challenge");
     std::array<Input, 12> in{};
     in[0].connected = true;
     in[0].interact = true;
     s.step(in, 1u);
-    require(!s.regional.has_value(), "first Confirm at guarded gate arms only, never starts");
-    require(s.ambientText.find("Press Confirm again") != std::string::npos, "guarded gate arm explains the second press");
+    require(!s.regional.has_value() && s.shopVisit.active, "first Confirm at guarded gate steps inside, never starts");
+    require(s.ambientText.find("counter") != std::string::npos, "guarded gate entry lands inside the shop");
+    for(int t=0;t<1500 && s.shopVisit.active && !s.shopVisit.nearCounter(0);t++) {
+      std::array<Input, 12> walk{}; walk[0].connected=true; walk[0].z=-1.f;
+      walk[0].x=std::clamp(((t/150)%5==0?0.f:(t/150)%5==1?2.6f:(t/150)%5==2?-2.6f:(t/150)%5==3?4.8f:-4.8f)-s.shopVisit.x[0],-1.f,1.f); s.step(walk, 1u);
+    }
     std::array<Input, 12> rel{};
     rel[0].connected = true;
-    s.step(rel, 1u);
-    s.step(in, 1u);
-    require(s.regional.has_value(), "second Confirm at guarded gate starts a boss fight");
+    s.step(rel, 1u); s.step(in, 1u); s.step(rel, 1u); s.step(in, 1u);
+    require(s.regional.has_value(), "ordering at the counter starts the guard boss fight");
     require(s.regional->id() == BossId::KettleWarden, "guarded Canal east gate launches Kettle Warden");
     require(s.ambientText.find("blocks the east gate") != std::string::npos, "guarded gate sets gate-block callout");
   }
@@ -212,7 +215,14 @@ int main() {
     require(s.pendingGateAmbush.has_value(), "second ambush arms offer");
     s.world.confirmHeld.fill(false);
     s.step(in, 1u);
-    require(s.regional.has_value() && s.ambientText.find("Gate ambush!") != std::string::npos, "Confirm on pending ambush starts the fight");
+    require(s.shopVisit.active && !s.regional.has_value() && s.ambientText.find("Gate ambush!") != std::string::npos, "Confirm on pending ambush steps inside the shop");
+    for(int t=0;t<1500 && s.shopVisit.active && !s.shopVisit.nearCounter(0);t++){
+      std::array<Input,12> walk{}; walk[0].connected=true; walk[0].z=-1.f;
+      walk[0].x=std::clamp(((t/150)%5==0?0.f:(t/150)%5==1?2.6f:(t/150)%5==2?-2.6f:(t/150)%5==3?4.8f:-4.8f)-s.shopVisit.x[0],-1.f,1.f); s.step(walk,1u);
+    }
+    std::array<Input,12> rel{}; rel[0].connected=true;
+    s.step(rel,1u); s.step(in,1u); s.step(rel,1u); s.step(in,1u);
+    require(s.regional.has_value() && s.ambientText.find("Gate ambush!") != std::string::npos, "ordering at the counter starts the ambush fight");
   }
 
   std::printf("open_world_gate_boss_tests: %d checks passed\n", gChecks);

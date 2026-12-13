@@ -30,7 +30,9 @@ static bool interactAt(Session& s,float x,float z,unsigned presence) {
  auto in=idle(); s.step(in,presence); // clear the post-enter hold
  s.world.walkers[0].x=x; s.world.walkers[0].z=z;
  auto press=idle(); press[0].interact=true;
- s.step(press,presence); s.step(idle(),presence); s.step(press,presence); // two-press deliberate challenge
+ s.step(press,presence); // step inside the shop
+  for(int t=0;t<1500 && s.shopVisit.active && !s.shopVisit.nearCounter(0);t++){auto w=idle();w[0].z=-1.f;w[0].x=std::clamp(((t/150)%5==0?0.f:(t/150)%5==1?2.6f:(t/150)%5==2?-2.6f:(t/150)%5==3?4.8f:-4.8f)-s.shopVisit.x[0],-1.f,1.f);s.step(w,presence);}
+  s.step(idle(),presence); s.step(press,presence); s.step(idle(),presence); s.step(press,presence); // counter menu, order
  return s.regionalActive();
 }
 // Weaken the active boss to one egg and pin it in front of player 0.
@@ -95,10 +97,10 @@ int main() {
   const unsigned kelley=(1u<<static_cast<unsigned>(BossId::ChashuEmperor))|(1u<<static_cast<unsigned>(BossId::ArchivistChick)); // C2: discovered, so the challenge lines show
   const auto kBefore=worldText(w,15,false,false,false,false,false,false,false,false,false,false,false,false,false,0,false,false,false,false,false,false,false,false,false,false,false,false,false,kelley);
   require(kBefore.find("Chashu Emperor")!=std::string::npos,"Kelley Square names the Chashu Emperor challenge");
-  require(kBefore.find("press Confirm twice to order")!=std::string::npos,"Kelley Square tells the player how to challenge it");
+  require(kBefore.find("press Confirm to step inside, walk to the counter, and order")!=std::string::npos,"Kelley Square tells the player how to challenge it");
  const auto kAfter=worldText(w,15,false,false,false,false,false,true,false,false,false,false,false,false,false,false,false,false,false,false,false,false,false,false,false,false,true);
   require(kAfter.find("liberated")!=std::string::npos,"a liberated Kelley Square says so");
-  require(kAfter.find("press Confirm twice to order")==std::string::npos,"a liberated Kelley Square offers no challenge");
+  require(kAfter.find("press Confirm to step inside, walk to the counter, and order")==std::string::npos,"a liberated Kelley Square offers no challenge");
   w.area=AreaId::Canal;
   const unsigned canal=(1u<<static_cast<unsigned>(BossId::KettleWarden))|(1u<<static_cast<unsigned>(BossId::TonkotsuTitan)); // C2: discovered, so the challenge lines show
   const auto cBefore=worldText(w,15,false,false,false,false,false,false,false,false,false,false,false,false,false,0,false,false,false,false,false,false,false,false,false,false,false,false,false,canal);

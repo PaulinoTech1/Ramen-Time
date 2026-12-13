@@ -95,7 +95,7 @@ static void checkRestored(const Session& s,const char* what) {
  require(r.objectiveArea()==s.objectiveArea(),what);
 }
 static void resolveIntro(Session& s,unsigned presence) {
- int qt=0; for(;qt<500 && s.cinematic.state!=QteState::AwaitingInput;qt++) s.step(idle(),presence);
+ int qt=0; for(;qt<1500 && s.cinematic.state!=QteState::AwaitingInput;qt++) s.step(idle(),presence);
  require(s.cinematic.state==QteState::AwaitingInput,"the intro prompt opens");
  auto dodge=idle(); dodge[0].dodge=true; s.step(dodge,presence);
  qt=0; for(;qt<1000 && s.cinematicDef!=nullptr;qt++) s.step(idle(),presence);
@@ -168,7 +168,7 @@ int main() {
   HEAP_SESSION(s); exploreIn(s,AreaId::WorcesterCommon,1); s.progress.openingVictory=true;
   for(auto id:{BossId::KettleWarden,BossId::CensusHen,BossId::Glassbeak,BossId::RailConductor,BossId::BrineMatriarch}) defeatRecord(s,id);
   s.bossProgress.bosses[static_cast<std::size_t>(BossId::ChalkComb)].discovered=true;
-  require(s.explorationGoal()=="Next: The Chalk Comb holds a seal at the geometry hall, here on Worcester Common. Seals 5/14. Walk to the geometry hall, step inside Geometry Hall Ramen Lecture, and press Confirm (X) twice to order the Axiom Chalk-Dusted Shoyu.","in-area seal names the venue and the walk");
+  require(s.explorationGoal()=="Next: The Chalk Comb holds a seal at the geometry hall, here on Worcester Common. Seals 5/14. Walk to the geometry hall, step inside Geometry Hall Ramen Lecture, and press Confirm (X) to step inside, walk to the counter, and order the Axiom Chalk-Dusted Shoyu.","in-area seal names the venue and the walk");
   s.bossProgress.bosses[static_cast<std::size_t>(BossId::ChalkComb)].discovered=false;
   const auto hidden=s.explorationGoal();
   require(has(hidden,"A seal holder waits at the geometry hall, here on Worcester Common. Seals 5/14."),"undiscovered in-area seal names the venue only");
@@ -176,7 +176,7 @@ int main() {
  }
  {
   HEAP_SESSION(s); exploreIn(s,AreaId::Canal,1); s.progress.openingVictory=true;
-  require(s.explorationGoal()=="Next: A seal holder waits at the pressure house, here in the Canal District. Seals 0/14. Walk to the pressure house, step inside its ramen shop, and press Confirm (X) twice to order.","undiscovered Kettle in-area names the pressure house");
+  require(s.explorationGoal()=="Next: A seal holder waits at the pressure house, here in the Canal District. Seals 0/14. Walk to the pressure house, step inside its ramen shop, and press Confirm (X) to step inside, walk to the counter, and order.","undiscovered Kettle in-area names the pressure house");
   s.world.area=AreaId::Market;
   require(s.explorationGoal()=="Next: A seal holder waits in Canal District. Seals 0/14. Take the east gate. A boss waits just inside; the house challenge is optional, no seal hangs on it. Press Square to return to the Market if you need to leave.","same-name district/area keeps the district-only form");
  }
@@ -235,12 +235,12 @@ int main() {
   require(unlockDomain(s.domain),"domain unlocked for the prompt state");
   s.world.walkers[0].x=-5.f; s.world.walkers[0].z=-2.f;
   const auto charged=s.bossPromptLines(1);
-  require(has(charged,"Step inside Kuru Kuru Ramen Counter. Press Confirm twice to order The Four-Ajitama Bowl again. Press Confirm during the fight to spend the Domain charge."),"DomainCharge prompt names the spend input");
+  require(has(charged,"Step inside Kuru Kuru Ramen Counter. Press Confirm to enter, walk to the counter, and order The Four-Ajitama Bowl again. Press Confirm during the fight to spend the Domain charge."),"DomainCharge prompt names the spend input");
   s.domain.domainChargeAvailable=false;
-  require(s.bossPromptLines(1)==playerLabel(0)+": Step inside Kuru Kuru Ramen Counter. Press Confirm twice to order The Four-Ajitama Bowl again.","spent charge keeps the plain rematch prompt");
+  require(s.bossPromptLines(1)==playerLabel(0)+": Step inside Kuru Kuru Ramen Counter. Press Confirm to enter, walk to the counter, and order The Four-Ajitama Bowl again.","spent charge keeps the plain rematch prompt");
   HEAP_SESSION(g); exploreIn(g,AreaId::Market,1); g.progress.openingVictory=true; grantSeals(g,14);
   g.world.walkers[0].x=-5.f; g.world.walkers[0].z=-2.f;
-  require(g.bossPromptLines(1)==playerLabel(0)+": Step inside Kuru Kuru Ramen Counter. Press Confirm twice to order The Four-Ajitama Bowl again.","GoldenRematch phase keeps the plain rematch prompt");
+  require(g.bossPromptLines(1)==playerLabel(0)+": Step inside Kuru Kuru Ramen Counter. Press Confirm to enter, walk to the counter, and order The Four-Ajitama Bowl again.","GoldenRematch phase keeps the plain rematch prompt");
  }
  // --- Convergence purpose (F7) + early-unlock invisibility. ---
  {
@@ -642,8 +642,13 @@ int main() {
   HEAP_SESSION(s); exploreIn(s,AreaId::Market,1); grantSeals(s,14);
   s.step(idle(),1);
   s.world.walkers[0].x=-5.f; s.world.walkers[0].z=-2.f;
-  auto press=idle(); press[0].interact=true; s.step(press,1);
-  s.step(idle(),1); s.step(press,1); // the deliberate two-press challenge (c651c69)
+  auto press=idle(); press[0].interact=true; s.step(press,1); // step inside Kuru Kuru
+  require(s.shopVisit.active && !s.regionalActive(),"rematch press steps inside");
+  for(int t=0;t<1500 && s.shopVisit.active && !s.shopVisit.nearCounter(0);t++){auto w=idle();w[0].z=-1.f;w[0].x=std::clamp(((t/150)%5==0?0.f:(t/150)%5==1?2.6f:(t/150)%5==2?-2.6f:(t/150)%5==3?4.8f:-4.8f)-s.shopVisit.x[0],-1.f,1.f);s.step(w,1);}
+  require(s.shopVisit.nearCounter(0),"walked to the Kuru Kuru counter");
+  s.step(idle(),1); s.step(press,1);
+  require(s.shopVisit.menuOpen,"counter menu opens at Kuru Kuru");
+  s.step(idle(),1); s.step(press,1); // order
   require(s.regionalActive(),"the rematch starts");
   resolveIntro(s,1);
   killGoldenWithEgg(s,1);
@@ -657,8 +662,9 @@ int main() {
   require(unlockDomain(s.domain),"domain unlocked for the Domain victory");
   s.step(idle(),1);
   s.world.walkers[0].x=-5.f; s.world.walkers[0].z=-2.f;
-  auto press=idle(); press[0].interact=true; s.step(press,1);
-  s.step(idle(),1); s.step(press,1); // the deliberate two-press challenge (c651c69)
+  auto press=idle(); press[0].interact=true; s.step(press,1); // step inside Kuru Kuru
+  for(int t=0;t<1500 && s.shopVisit.active && !s.shopVisit.nearCounter(0);t++){auto w=idle();w[0].z=-1.f;w[0].x=std::clamp(((t/150)%5==0?0.f:(t/150)%5==1?2.6f:(t/150)%5==2?-2.6f:(t/150)%5==3?4.8f:-4.8f)-s.shopVisit.x[0],-1.f,1.f);s.step(w,1);}
+  s.step(idle(),1); s.step(press,1); s.step(idle(),1); s.step(press,1); // counter menu, order
   require(s.regionalActive(),"the rematch starts");
   resolveIntro(s,1);
   s.step(idle(),1);

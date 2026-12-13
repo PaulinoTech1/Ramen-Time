@@ -48,7 +48,7 @@ static void exploreIn(Session& s,AreaId area,unsigned presence=15) {
  s.world.area=area;
 }
 static void resolveIntro(Session& s,unsigned presence) {
- int qt=0; for(;qt<500 && s.cinematic.state!=QteState::AwaitingInput;qt++) s.step(idle(),presence);
+ int qt=0; for(;qt<1500 && s.cinematic.state!=QteState::AwaitingInput;qt++) s.step(idle(),presence);
  require(s.cinematic.state==QteState::AwaitingInput,"the intro prompt opens");
  auto dodge=idle(); dodge[0].dodge=true; s.step(dodge,presence);
  qt=0; for(;qt<1000 && s.cinematicDef!=nullptr;qt++) s.step(idle(),presence);
@@ -188,8 +188,8 @@ int main() {
   s.world.walkers[0].x=3; s.world.walkers[0].z=-3;
   auto press=idle(); press[0].interact=true;
   s.step(press,1);
-  require(!s.regionalActive() && s.pendingBossChallenge==BossId::ArchivistChick,"the first Square at the library stacks only arms the challenge");
-  s.step(idle(),1); s.step(press,1); // the second, deliberate press starts it
+  require(!s.regionalActive() && s.shopVisit.active && s.shopVisit.boss==BossId::ArchivistChick,"the first Square at the library stacks steps inside the shop");
+  for(int t=0;t<1500 && s.shopVisit.active && !s.shopVisit.nearCounter(0);t++){auto w=idle();w[0].z=-1.f;w[0].x=std::clamp(((t/150)%5==0?0.f:(t/150)%5==1?2.6f:(t/150)%5==2?-2.6f:(t/150)%5==3?4.8f:-4.8f)-s.shopVisit.x[0],-1.f,1.f);s.step(w,1);} s.step(idle(),1); s.step(press,1); s.step(idle(),1); s.step(press,1); // walk to the counter, menu, order
   require(s.regionalActive() && s.regional->id()==BossId::ArchivistChick,"Square at the library stacks starts the Archivist Chick fight");
   require(s.bossProgress.bosses[static_cast<std::size_t>(BossId::ArchivistChick)].discovered,"the fight marks the Archivist discovered");
   require(s.bossProgress.bosses[static_cast<std::size_t>(BossId::ArchivistChick)].encountered,"the fight marks the Archivist encountered");
@@ -207,8 +207,8 @@ int main() {
   s2.world.walkers[0].x=-5; s2.world.walkers[0].z=-2;
   auto press2=idle(); press2[0].interact=true;
   s2.step(press2,1);
-  require(!s2.regionalActive() && s2.pendingBossChallenge==BossId::ChashuEmperor,"the first Square at the pork house arms the ChashuEmperor challenge");
-  s2.step(idle(),1); s2.step(press2,1); // the second, deliberate press starts it
+  require(!s2.regionalActive() && s2.shopVisit.active && s2.shopVisit.boss==BossId::ChashuEmperor,"the first Square at the pork house steps inside the ChashuEmperor shop");
+  for(int t=0;t<1500 && s2.shopVisit.active && !s2.shopVisit.nearCounter(0);t++){auto w=idle();w[0].z=-1.f;w[0].x=std::clamp(((t/150)%5==0?0.f:(t/150)%5==1?2.6f:(t/150)%5==2?-2.6f:(t/150)%5==3?4.8f:-4.8f)-s2.shopVisit.x[0],-1.f,1.f);s2.step(w,1);} s2.step(idle(),1); s2.step(press2,1); s2.step(idle(),1); s2.step(press2,1); // walk to the counter, menu, order
   require(s2.regionalActive() && s2.regional->id()==BossId::ChashuEmperor,"Square at the pork house starts the Chashu Emperor fight, not the Archivist");
  }
  // --- Victory: defeat + liberation + the archive seal; the seal count grows ---

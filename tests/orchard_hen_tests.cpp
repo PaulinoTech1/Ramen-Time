@@ -48,7 +48,7 @@ static void exploreIn(Session& s,AreaId area,unsigned presence=15) {
  s.world.area=area;
 }
 static void resolveIntro(Session& s,unsigned presence) {
- int qt=0; for(;qt<500 && s.cinematic.state!=QteState::AwaitingInput;qt++) s.step(idle(),presence);
+ int qt=0; for(;qt<1500 && s.cinematic.state!=QteState::AwaitingInput;qt++) s.step(idle(),presence);
  require(s.cinematic.state==QteState::AwaitingInput,"the intro prompt opens");
  auto dodge=idle(); dodge[0].dodge=true; s.step(dodge,presence);
  qt=0; for(;qt<1000 && s.cinematicDef!=nullptr;qt++) s.step(idle(),presence);
@@ -186,8 +186,8 @@ int main() {
   s.world.walkers[0].x=3; s.world.walkers[0].z=-3;
   auto press=idle(); press[0].interact=true;
   s.step(press,1);
-  require(!s.regionalActive() && s.pendingBossChallenge==BossId::OrchardHen,"the first Square at the orchard only arms the challenge");
-  s.step(idle(),1); s.step(press,1); // the second, deliberate press starts it
+  require(!s.regionalActive() && s.shopVisit.active && s.shopVisit.boss==BossId::OrchardHen,"the first Square at the orchard steps inside the shop");
+  for(int t=0;t<1500 && s.shopVisit.active && !s.shopVisit.nearCounter(0);t++){auto w=idle();w[0].z=-1.f;w[0].x=std::clamp(((t/150)%5==0?0.f:(t/150)%5==1?2.6f:(t/150)%5==2?-2.6f:(t/150)%5==3?4.8f:-4.8f)-s.shopVisit.x[0],-1.f,1.f);s.step(w,1);} s.step(idle(),1); s.step(press,1); s.step(idle(),1); s.step(press,1); // walk to the counter, menu, order
   require(s.regionalActive() && s.regional->id()==BossId::OrchardHen,"Square at the orchard starts the Orchard Hen fight");
   require(s.bossProgress.bosses[static_cast<std::size_t>(BossId::OrchardHen)].discovered,"the fight marks the Hen discovered");
   require(s.bossProgress.bosses[static_cast<std::size_t>(BossId::OrchardHen)].encountered,"the fight marks the Hen encountered");
@@ -205,8 +205,8 @@ int main() {
   s2.world.walkers[0].x=kLakeShallowsX; s2.world.walkers[0].z=kLakeShallowsZ;
   auto press2=idle(); press2[0].interact=true;
   s2.step(press2,1);
-  require(!s2.regionalActive() && s2.pendingBossChallenge==BossId::BrineMatriarch,"the first Square at the lake shallows arms the BrineMatriarch challenge");
-  s2.step(idle(),1); s2.step(press2,1); // the second, deliberate press starts it
+  require(!s2.regionalActive() && s2.shopVisit.active && s2.shopVisit.boss==BossId::BrineMatriarch,"the first Square at the lake shallows steps inside the BrineMatriarch shop");
+  for(int t=0;t<1500 && s2.shopVisit.active && !s2.shopVisit.nearCounter(0);t++){auto w=idle();w[0].z=-1.f;w[0].x=std::clamp(((t/150)%5==0?0.f:(t/150)%5==1?2.6f:(t/150)%5==2?-2.6f:(t/150)%5==3?4.8f:-4.8f)-s2.shopVisit.x[0],-1.f,1.f);s2.step(w,1);} s2.step(idle(),1); s2.step(press2,1); s2.step(idle(),1); s2.step(press2,1); // walk to the counter, menu, order
   require(s2.regionalActive() && s2.regional->id()==BossId::BrineMatriarch,"Square at the lake shallows starts the Brine Matriarch fight, not the Orchard Hen");
  }
  // --- Victory: defeat + liberation + the harvest seal; the seal count grows ---

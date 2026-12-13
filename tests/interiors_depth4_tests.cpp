@@ -32,28 +32,22 @@ static void press(Session& s,unsigned slot,unsigned presence=1) {
  auto in=idle(); in[slot].interact=true; s.step(in,presence);
 }
 int main() {
- // 1. Order arm: prompt reads armed for the arming player only, and
- //    walking out of the shop trigger cancels the arm (the arm line
- //    promises "or walk away"), so a later press re-arms instead of
- //    starting a fight the player thought they declined.
+ // 1. Shop entry (playtest fix 2026-12-12): first Confirm steps
+ //    inside; street prompts go quiet while inside; walking out the
+ //    door leaves without fighting; a later press re-enters, never
+ //    starts a fight the player thought they declined.
  {
   HEAP_SESSION(s); exploreIn(s,AreaId::WorcesterCommon,3);
   s.bossProgress.bosses[static_cast<std::size_t>(BossId::Glassbeak)].discovered=true;
   s.world.walkers[0]={kGlassGardenX,kGlassGardenZ};
   s.world.walkers[1]={kGlassGardenX,kGlassGardenZ};
   press(s,0,3);
-  require(s.pendingBossChallenge.has_value(),"first Confirm arms the order");
-  const std::string prompt=s.bossPromptLines(3);
-  require(has(prompt,"Order armed"),"armed prompt says the order is armed");
-  require(has(prompt,"walk away"),"armed prompt names the walk-away cancel");
-  s.step(idle(),3);
-  s.world.walkers[0]={-6.f,-6.f}; // arming player leaves the shop
-  s.step(idle(),3);
-  require(!s.pendingBossChallenge.has_value(),"walking away cancels the armed order");
-  s.world.walkers[0]={kGlassGardenX,kGlassGardenZ};
+  require(s.shopVisit.active && !s.regionalActive(),"first Confirm steps inside, no fight");
+  require(s.bossPromptLines(3).empty(),"street boss prompts are quiet while inside");
+  for(int t=0;t<300 && s.shopVisit.active;t++) { auto in=idle(); in[0].z=1.f; s.step(in,3); }
+  require(!s.shopVisit.active && !s.regionalActive(),"walking out the door leaves without fighting");
   s.step(idle(),3); press(s,0,3);
-  require(!s.regionalActive(),"press after walk-away re-arms, never starts the fight");
-  require(s.pendingBossChallenge.has_value(),"press after walk-away arms again");
+  require(!s.regionalActive() && s.shopVisit.active,"press after leaving re-enters, never starts the fight");
  }
  // 2. District shop heal note: the party's actual gains, not the
  //    pressing player's. Full presser plus hurt party is not
