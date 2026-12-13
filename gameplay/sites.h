@@ -30,6 +30,7 @@ inline constexpr Site kSites[]={
  {AreaId::ElmPark,kElmParkX,kElmParkZ, .75f,.85f,.9f, "Elm Park snowfield. Press X to face the Blizzard Broody.", BossId::BlizzardBroody},
  {AreaId::WorcesterCommon,kBellTowerX,kBellTowerZ, .8f,.75f,.4f, "Bell tower. Press X to face the Bellringer.", BossId::Bellringer},
  {AreaId::Market,kGoldenRematchX,kGoldenRematchZ, .9f,.7f,.2f, "Golden Chicken. Press X to challenge the rematch.", BossId::GoldenChicken},
+ {AreaId::Market,kMarketFrontDoorX,kMarketFrontDoorZ, .86f,.64f,.32f, "Green Street doors. Press X to step outside to the Market front."},
  {AreaId::Market,kGreenHillParkX,kGreenHillParkZ, .3f,.6f,.28f, "Green Hill Park. Press X to read the park."},
  {AreaId::ShrewsburyStreet,kTradingFloorX,kTradingFloorZ, .75f,.55f,.2f, "Trading floor. Press X to face the Broth Broker.", BossId::BrothBroker},
  {AreaId::KelleySquare,kPorkHouseX,kPorkHouseZ, .72f,.28f,.16f, "Pork house. Press X to face the Chashu Emperor.", BossId::ChashuEmperor},

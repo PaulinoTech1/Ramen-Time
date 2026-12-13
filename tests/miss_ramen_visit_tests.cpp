@@ -9,6 +9,7 @@
 // tour completion. Transient state only: street walkers never move
 // while inside, so a save mid-visit loads on the street.
 #include <cmath>
+#include <bit>
 #include <iostream>
 #include <memory>
 #include <string>
@@ -54,6 +55,16 @@ static void navTo(Session& s,int cursor,unsigned presence=1) {
   auto in=idle(); in[0].z=1.f; s.step(in,presence); s.step(idle(),presence);
  }
 }
+// Play-test 2026-12-13: the errand is cooking June's #812, not a tour. Drives the cooking modal:
+// Confirm through each choice, hold Confirm to keep the pot in the band, Confirm on Done to close.
+static void cookOpenBowl(Session& s,unsigned presence=1) {
+ const auto tap=[&]() { auto in=idle(); in[0].interact=true; s.step(in,presence); s.step(idle(),presence); };
+ for(int guard=0;guard<4000 && s.cooking.open && s.cooking.stage!=CookingStage::Done;guard++) {
+  if(s.cooking.stage==CookingStage::Heat) { auto h=idle(); if(s.cooking.temperature<88) h[0].interact=true; s.step(h,presence); }
+  else tap();
+ }
+ if(s.cooking.open && s.cooking.stage==CookingStage::Done) tap();
+}
 int main() {
  // 1. Entry: one Confirm steps inside; street position untouched;
  //    spawn inside the door, clear of furniture, June named behind
@@ -98,7 +109,7 @@ int main() {
   HEAP_SESSION(s); exploreIn(s); press(s); walkToCounter(s);
   press(s);
   require(s.shopVisit.menuOpen,"Confirm at the counter opens the menu cursor");
-  require(has(s.ambientText,"Take the tour with June"),"tour offered as an optional menu item");
+  require(has(s.ambientText,"Cook the #812 with June"),"tour offered as an optional menu item");
   require(has(s.ambientText,"JUNE"),"June speaks at the counter");
   const int tickets0=s.meal.diners[0].tickets;
   navTo(s,1); // order #812 (tour item is cursor 0)
@@ -114,18 +125,23 @@ int main() {
   auto dg=idle(); dg[0].dodge=true; s.step(dg,1); s.step(idle(),1);
   require(s.shopVisit.active && !s.shopVisit.menuOpen,"Dodge closes the menu, stays inside");
  }
- // 4. Tour at the counter pays 50 XP exactly at completion, once.
+ // 4. Cooking the #812 with June (play-test 2026-12-13) completes the errand and pays the
+ //    errand's 50 XP exactly once, on the finished bowl.
  {
   HEAP_SESSION(s); exploreIn(s); press(s); walkToCounter(s); press(s);
-  for(int beat=0;beat<4;beat++) {
-   navTo(s,0); press(s);
-   require(s.levels[0].xp==0,"no XP before the fifth tour beat");
-  }
   navTo(s,0); press(s);
-  require(s.missInterior.sequenceComplete,"fifth tour beat completes the tour inside");
-  require(s.levels[0].xp==50,"tour completion pays 50 XP (timing unchanged)");
-  require(has(s.ambientText,"Errand complete"),"completion named at the counter");
-  require(!has(s.ambientText,"Take the tour"),"tour item leaves the menu once complete");
+  require(s.cooking.open && s.cooking.missRamenEntry,"the menu item opens June's stove");
+  require(has(cookingText(s.cooking,1),"COOKING AT MISS RAMEN"),"the stove is June's, not the Kuru Kuru counter");
+  require(!s.missInterior.sequenceComplete && s.levels[0].xp==0,"no errand credit before the bowl is finished");
+  cookOpenBowl(s);
+  require(!s.cooking.open && s.shopVisit.active,"the finished bowl closes the stove; the party is still inside");
+  require(s.missInterior.sequenceComplete,"the finished #812 completes the errand");
+  require(s.levels[0].xp==kMissRamenErrandXp+kCookingFirstBowlXp,"errand 50 XP plus the first-bowl 25 XP");
+  require(has(s.shopVisit.note,"Errand complete"),"completion named at the counter");
+  walkToCounter(s); press(s);
+  require(s.shopVisit.menuOpen && !has(s.ambientText,"Cook the #812 with June"),"the cooking item leaves the menu once complete");
+  const int xp=s.levels[0].xp; s.finishMissRamenErrand(1);
+  require(s.levels[0].xp==xp,"the errand never pays twice");
  }
  // 5. Exit: walk out the south door; street restored; re-entry works
  //    with the tour complete and ordering first on the menu.
@@ -142,7 +158,7 @@ int main() {
   press(s);
   require(s.shopVisit.active,"re-entry works after walking out");
   walkToCounter(s); press(s);
-  require(has(s.ambientText,"Order") && !has(s.ambientText,"Take the tour"),"returning menu orders first, no tour replay");
+  require(has(s.ambientText,"Order") && !has(s.ambientText,"Cook the #812 with June"),"returning menu orders first, no tour replay");
   navTo(s,6); // step outside (order x3, eat x3, leave)
   press(s);
   require(!s.shopVisit.active,"menu Step outside leaves the shop");
@@ -164,7 +180,7 @@ int main() {
   require(s.companions.mask!=0u,"crew active");
   press(s);
   require(s.shopVisit.active,"solo+crew entry");
-  const unsigned comp=static_cast<unsigned>(__builtin_ctz(s.companions.mask));
+  const unsigned comp=static_cast<unsigned>(std::countr_zero(s.companions.mask));
   require(s.shopVisit.z[comp]>2.f,"companion spawns inside with the party");
   walkToCounter(s);
   for(int t=0;t<120;t++) s.step(idle(),1);

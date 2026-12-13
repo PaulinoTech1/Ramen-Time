@@ -78,7 +78,7 @@ struct PracticeRoosterTutorial {
    case TutorialStep::MoveAndFace:     return "Move and Face";
    case TutorialStep::CollectAndThrow: return "Grab and Throw";
    case TutorialStep::ReadTelegraph:   return "Dodge the Rattle";
-   case TutorialStep::HelpOrRecover:   return "Brace and Guard";
+   case TutorialStep::HelpOrRecover:   return "Brace, Revive and Cure";
    case TutorialStep::WinAndContinue:  return "Final Hits";
    default: return "Step";
   }
@@ -153,11 +153,15 @@ struct PracticeRoosterTutorial {
    case TutorialStep::ReadTelegraph:
     return "PRACTICE ROOSTER (Step 3/5): Watch the broad wind-up, press Dodge ({Dodge}) while the Rooster rattles!";
    case TutorialStep::HelpOrRecover:
+    // Boss play-test 2026-12-13: the warm-up never mentioned revives or curing poison.
     return presenceCount > 1
-     ? "PRACTICE ROOSTER (Step 4/5): Hold {Confirm} beside a downed partner to revive them, or hold Guard ({Guard}) to brace together!"
-     : "PRACTICE ROOSTER (Step 4/5): Hold Guard ({Guard}) to brace and practice recovery!";
+     ? "PRACTICE ROOSTER (Step 4/5): Teamwork! Hold {Confirm} beside a downed teammate to revive them. Cure a poisoned teammate the same way, or cure yourself with {Guard} + {Confirm} (spends an antidote). Now hold Guard ({Guard}) to brace!"
+     : "PRACTICE ROOSTER (Step 4/5): Recovery! Cure your own poison with {Guard} + {Confirm} (spends an antidote). In co-op, hold {Confirm} beside a downed or poisoned partner to revive or cure them. Now hold Guard ({Guard}) to brace!";
    case TutorialStep::WinAndContinue:
-    return "PRACTICE ROOSTER (Step 5/5): Land your throws on the Practice Rooster to finish the warm-up! Hold {Charge} to charge an egg, release to throw it harder!";
+    // Boss play-test 2026-12-13: the warm-up never mentioned the cooperative charged attack.
+    return presenceCount > 1
+     ? "PRACTICE ROOSTER (Step 5/5): Land your throws on the Practice Rooster to finish the warm-up! Hold {Charge} to charge an egg, release to throw it harder! Charge together: stand touching a teammate and start charging within half a second of them; each stacked egg hits 1.5 times as hard."
+     : "PRACTICE ROOSTER (Step 5/5): Land your throws on the Practice Rooster to finish the warm-up! Hold {Charge} to charge an egg, release to throw it harder! In co-op, a partner can stack a charge with yours (touching, starting within half a second): each stacked egg hits 1.5 times as hard.";
    default:
     return "";
   }

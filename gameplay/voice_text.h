@@ -199,7 +199,7 @@ inline std::string voiceOpeningText(const MarketOpening& o,bool offerDue,unsigne
   else {
    bool near=false;
    for(unsigned i=0;i<12;i++) near=near||((presence&(1u<<i))!=0 && o.nearCounter(i));
-   out=near?"KURU KURU RAMEN\nPress Confirm (X) to order one bowl.":"Walk to the ramen counter at the far end. The doorway behind you returns outside.";
+   out=near?"KURU KURU RAMEN\nPress Confirm (X) to order one bowl.":kOpeningMeetGeno;
   }
  } else if(o.stage==OpeningStage::Entrance) {
   if(o.entranceTicks<0 || o.entranceTicks>kOpeningEntranceTicks) return "";
@@ -696,6 +696,15 @@ inline std::string speakableText(const Session& s,unsigned presence) {
  if(s.meal.counterOpen) return voiceCounterDialogue(s,presence);
  if(!s.opening.fightReady()) return voiceOpeningDialogue(s.opening,presence,s.companions.mask);
  return "";
+}
+inline void announceVoiceFrame(Session& s,unsigned presence) {
+ const auto dialogue=speakableText(s,presence);
+ const bool showQuest=dialogue.empty() && s.world.exploring && !s.map.open && !s.genoScene.active && !s.domainShowScene.active
+   && !s.chats.active() && !s.winter.modalActive() && !s.fortuneBlocking()
+   && !s.challenge.open && !s.cooking.open && !s.builder.open
+   && !s.progress.shopOpen && !s.tutorial.active && !s.tutorialBoss.active
+   && s.marketStoryModalText().empty();
+ s.voice.announceFrame(dialogue,showQuest?s.questGuidance():std::string{});
 }
 inline std::string speakableTextAllSurfaces(const Session& s,unsigned presence) { // pre-2026-11-16 behaviour, kept for the correspondence tests
  presence&=4095u;

@@ -242,6 +242,11 @@ inline constexpr float kBancroftTowerX=-4.f,kBancroftTowerZ=0.f;
 // exists; Session still guards the branch with the M2 gate rule for
 // consistency with the other landmarks.
 inline constexpr float kGreenHillParkX=2.f,kGreenHillParkZ=0.f;
+// The Green Street doors (Boss play-test 2026-12-13: the Market front must be a place you can
+// return to): Market only, radius 2, on the hall's south side west of the lake gate. Geno (-3,4)
+// sits 3.9 away, outside the talk radius; the south gate (0,8.78) sits 4.1 away, outside its 3.2
+// approach; the west planter (-6,3.5) sits 4.7 away. Confirm here steps out to 160 Green Street.
+inline constexpr float kMarketFrontDoorX=-4.f,kMarketFrontDoorZ=7.8f;
 // The Brine Matriarch's lake shallows (Fourteen Seals M2): Quinsigamond
 // Lake's east side south (5,2), the broth-testing platform. 11.18 from
 // the west gate (-6,0), so no gate conflict exists; the lake holds no
@@ -1079,6 +1084,12 @@ struct DistrictWorld {
  // plaque 2.24 away, both outside the egg radius; the Golden rematch
  // sits 7.28 away and its boss trigger routes first; the east gate
  // sits 4.5 away, so no gate conflict exists.
+ bool nearMarketFrontDoor(unsigned player) const {
+  if(player>=12 || area!=AreaId::Market) return false;
+  const auto& p=walkers[player];
+  const float dx=p.x-kMarketFrontDoorX,dz=p.z-kMarketFrontDoorZ;
+  return dx*dx+dz*dz<=4.f;
+ }
  bool nearGreenHillPark(unsigned player) const {
   if(player>=12 || area!=AreaId::Market) return false;
   const auto& p=walkers[player];

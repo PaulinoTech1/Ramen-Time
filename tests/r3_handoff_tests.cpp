@@ -627,7 +627,7 @@ int main() {
   require(has(s.ambientText,"Tenka Manmen no Hasha"),"defeat: the lesson header carries the full title");
   require(has(s.ambientText,"Take the west gate to Portland Street, then the south gate to Southbridge Street."),"defeat: the lesson names the route");
   require(has(s.ambientText,"Miss Ramen") && has(s.ambientText,"#812"),"defeat: the lesson names Miss Ramen and the house bowl");
-  require(has(s.ambientText,"Finish the tour, eat well"),"defeat: the lesson names the tour path");
+  require(has(s.ambientText,"Cook the #812 with June, eat well"),"defeat: the lesson names the tour path");
   require(s.genoScene.active,"defeat: the lesson scene starts");
   HEAP_SESSION(done); done.progress.defeats=2; done.missInterior.sequenceComplete=true;
   done.openingDefeatGuidance();

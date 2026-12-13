@@ -52,6 +52,18 @@ static void requireSubset(const std::string& speak,const std::string& display,co
  }
 }
 static void testQueue() {
+ VoiceQueue objective;
+ objective.announceFrame("GENO: Listen.","Quest: Take the west gate.");
+ require(objective.text=="GENO: Listen.","quest waits for dialogue");
+ objective.announceFrame("","Quest: Take the west gate.");
+ const auto westSequence=objective.sequence;
+ objective.announceFrame("","Quest: Take the west gate.");
+ require(objective.sequence==westSequence && objective.text=="Quest: Take the west gate.","steady quest speaks once without stopping itself");
+ objective.announceFrame("","");
+ objective.announceFrame("","Quest: Take the west gate.");
+ require(objective.sequence==westSequence,"closing a modal does not repeat the quest");
+ objective.announceFrame("","Quest: Take the south gate.");
+ require(objective.sequence==westSequence+1 && objective.text=="Quest: Take the south gate.","a changed objective is spoken in full");
  VoiceQueue q;
  require(q.sequence==0 && q.stopSequence==0 && q.text.empty(),"queue: fresh queue is empty at sequence 0");
  q.announce("");
@@ -249,7 +261,7 @@ static void testOpening() {
  // the search. The counter test is positional, not textual.
  s.opening.stage=OpeningStage::InsideMarket; s.opening.arrivalPage=kArrivalPages;
  s.opening.walkers[0].x=0; s.opening.walkers[0].z=0;
- require(voiceOpeningText(s.opening,false)=="Walk to the ramen counter at the far end. The doorway behind you returns outside.","opening: far from the counter speaks the search line");
+ require(voiceOpeningText(s.opening,false).find("Chef Geno is waiting at the ramen counter at the far end.")==0,"opening: entry guidance directs the player to Chef Geno");
  s.opening.walkers[0].x=0; s.opening.walkers[0].z=-2;
  require(voiceOpeningText(s.opening,false)=="KURU KURU RAMEN\nPress Confirm (X) to order one bowl.","opening: near the counter speaks the order line");
  // Fight stage: the opening branch yields to the fight branch.

@@ -164,7 +164,7 @@ static void testPracticeRoosterPacingSpokenStepsAndMultiCharacterAttribution() {
  }
  require(s.tutorialBoss.step == TutorialStep::WinAndContinue, "Theo's Guard hold completes Step 4");
  const std::string sp5 = speakableText(s, kParty3);
- require(has(sp5, "Theo (P2) completed Step 4: Brace and Guard!") && has(sp5, "Step 5 of 5"),
+ require(has(sp5, "Theo (P2) completed Step 4: Brace, Revive and Cure!") && has(sp5, "Step 5 of 5"),
          "Step 5 TTS attributes Theo for Step 4");
 
  // Step 5: P1 (June) finishes the Practice Rooster with real hits -> spoken outro credits June!
@@ -240,7 +240,28 @@ static void testFieldManualAttributionScoreboardAndNonAccidentalSkip() {
  require(newlines <= 8, "D7 fix: completeGameMode exploration HUD stays compact (<= 9 lines)");
 }
 
+// Boss play-test 2026-12-13: the Practice Rooster never mentioned revives, curing poison, or
+// charging together. Steps 4 and 5 now name all three, solo and co-op.
+static void testPracticeRoosterTeachesReviveCureAndChargeTogether() {
+ ramen::PracticeRoosterTutorial t; t.start();
+ t.step = ramen::TutorialStep::HelpOrRecover;
+ for (unsigned party : {1u, 3u}) {
+  const std::string s4 = t.coreInstructionText(party);
+  require(has(s4, "revive") || has(s4, "Revive"), "Step 4 names reviving");
+  require(has(s4, "Cure") && has(s4, "{Guard} + {Confirm}"), "Step 4 names curing poison, self-cure included");
+  require(has(s4, "hold Guard ({Guard})"), "Step 4 still completes on the Guard brace");
+ }
+ require(!has(t.coreInstructionText(1), "teammate"), "solo Step 4 uses partner wording");
+ t.step = ramen::TutorialStep::WinAndContinue;
+ for (unsigned party : {1u, 3u}) {
+  const std::string s5 = t.coreInstructionText(party);
+  require((has(s5, "harge together") || has(s5, "stack a charge")) && has(s5, "1.5 times"), "Step 5 names the cooperative charged attack");
+ }
+ require(!has(t.coreInstructionText(1), "teammate"), "solo Step 5 uses partner wording");
+ require(std::string(ramen::PracticeRoosterTutorial::stepShortName(3)) == "Brace, Revive and Cure", "Step 4's credit name covers the new teaching");
+}
 int main() {
+ testPracticeRoosterTeachesReviveCureAndChargeTogether();
  testCompanionIsolationInPracticeRoosterAndFieldManual();
  testPracticeRoosterPacingSpokenStepsAndMultiCharacterAttribution();
  testFieldManualAttributionScoreboardAndNonAccidentalSkip();

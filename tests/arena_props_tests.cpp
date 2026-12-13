@@ -47,6 +47,17 @@ static unsigned runMove(Arena& a,int k) {
  return seen;
 }
 int main() {
+ { // The visible Market racks block the opening fight.
+  Arena a=fight();
+  a.players[0].x=4.8f; a.players[0].z=0.f;
+  auto in=idle(); in[0].x=1.f;
+  for(int t=0;t<12;++t) { hold(a,-8.f,-3.f); a.step(in); }
+  require(a.players[0].x<5.1f,"opening fighter stops before Golden rack");
+  require(a.nearSupply(a.players[0].x,a.players[0].z),"rack leaves nearby egg supply reachable");
+  in[0].x=0.f; in[0].z=1.f;
+  for(int t=0;t<30;++t) { hold(a,-8.f,-3.f); a.step(in); }
+  require(a.players[0].z>1.f,"fighter can move around the rack");
+ }
  { // Phase 1 layout on the first step: eight props, all grabbable.
   Arena a=fight(); a.step(idle());
   require(a.props.layoutPhase==1,"the Market is laid out for Phase 1");

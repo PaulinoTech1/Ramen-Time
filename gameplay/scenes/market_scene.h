@@ -63,6 +63,7 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include "../market_space.h"
 #include "../mesh.h"
 #include "../material_kit.h"
 #include "market_showcase.h"
@@ -97,12 +98,6 @@ inline constexpr std::array<std::array<float,3>,5> kMarketStallColours{{
 // on walkable floor and must clear every radius-2 trigger, every gate
 // plate plus 0.3, and every Market NPC talk radius (2). Wall props sit
 // outside the walk bounds (x +/-7, z +/-9.28) and are listed separately.
-struct MarketPropFootprint { float x{}, z{}, radius{}; };
-inline constexpr std::array<MarketPropFootprint,3> kMarketSceneFloorProps{{
- {-6.5f,3.6f,0.45f}, // granite planter with greenery, south-west corner
- {-5.8f,3.6f,0.15f}, // yellow bollard, south edge
- {6.5f,-9.08f,0.15f}, // yellow bollard, north-east corner
-}};
 inline constexpr std::array<MarketPropFootprint,6> kMarketSceneWallProps{{
  {-6.f,-10.93f,1.0f}, // projecting glazed bay
  {-2.f,-10.93f,1.0f}, // projecting glazed bay
@@ -269,14 +264,14 @@ inline Model buildMarketSceneModel() {
   m.parts.push_back(ModelPart{transformMesh(coneMesh(0.28f,0.5f,6),x,0.75f,z,0),
    kKitTreeCanopy[0],kKitTreeCanopy[1],kKitTreeCanopy[2],kMatFoliage.rough,kMatFoliage.metal,kMatFoliage.tex});
  };
- planter(-6.5f,3.6f);
+ planter(kMarketSceneFloorProps[0].x,kMarketSceneFloorProps[0].z);
  planter(-6.5f,-9.88f);
  auto bollard=[&](float x,float z) {
   m.parts.push_back(ModelPart{transformMesh(cylinderMesh(0.12f,0.6f,6),x,0.3f,z,0),
    kKitMarketYellow[0],kKitMarketYellow[1],kKitMarketYellow[2],kMatSteel.rough,kMatSteel.metal,kMatSteel.tex});
  };
- bollard(-5.8f,3.6f);
- bollard(6.5f,-9.08f);
+ for(std::size_t i=1;i<kMarketSceneFloorProps.size();++i)
+  bollard(kMarketSceneFloorProps[i].x,kMarketSceneFloorProps[i].z);
  return m;
 }
 // Counter props as a second cached static model: menu rails, bottles,

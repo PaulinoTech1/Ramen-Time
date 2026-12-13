@@ -4,6 +4,7 @@
 #include "transition_cutscene.h"
 #include "moves_tutorial.h"
 #include "opening.h"
+#include "market_front.h"
 #include "restaurant.h"
 #include "narrative.h"
 #include "cats.h"
@@ -1334,7 +1335,7 @@ struct Session {
  }
  std::string recoveryObjectiveShort() const {
   if(!recoveryObjectiveActive()) return "";
-  return missInterior.sequenceComplete?"Prepare at the Market counter for the rematch":"Finish the Miss Ramen tour";
+  return missInterior.sequenceComplete?"Prepare at the Market counter for the rematch":"Cook the #812 at Miss Ramen";
  }
  std::string explorationGoal() const {
   // Session A O2 (2026-11-26): the suite pause panel showed campaign
@@ -1410,7 +1411,7 @@ struct Session {
     // tells the player not to abandon the tour mid-way. The "five
     // times outside / five more times inside" prose is subsumed by
     // the counter ("Looks left outside: 5 of 5." fresh).
-    line="Next: "+errandName+" is the lunch car diner on the west side. Press Confirm (X) to examine it, step inside, and finish the tour.";
+    line="Next: "+errandName+" is the lunch car diner on the west side. Press Confirm (X) to examine it, step inside, and cook the #812 with June.";
     if(!missRamen.sequenceComplete) {
      const int left=std::max(0,MissRamenExterior::stepCount()-missRamen.interactionsThisVisit);
      line+=" Looks left outside: "+std::to_string(left)+" of "+std::to_string(MissRamenExterior::stepCount())+".";
@@ -1418,13 +1419,13 @@ struct Session {
      const int left=std::max(0,MissRamenInterior::stepCount()-missInterior.interactionsThisVisit);
      line+=" Tour beats left inside: "+std::to_string(left)+" of "+std::to_string(MissRamenInterior::stepCount())+".";
     }
-    line+=" Do not leave Southbridge Street until the tour is done.";
+    line+=" Do not leave Southbridge Street until the #812 is cooked.";
    }
    else if(world.area==AreaId::Market || world.area==AreaId::PortlandStreet || world.area==AreaId::QuinsigamondLake) {
     const auto dir=firstGateDirection(AreaId::SouthbridgeStreet);
-    line="Next: The errand: finish the tour at "+errandPlace+". "+dir+".";
+    line="Next: The errand: cook the #812 at "+errandPlace+". "+dir+".";
    }
-   else if(world.inTechnocopia()) line="Next: The errand: finish the tour at "+errandPlace+". Exit to Portland Street, then take the south gate.";
+   else if(world.inTechnocopia()) line="Next: The errand: cook the #812 at "+errandPlace+". Exit to Portland Street, then take the south gate.";
    else {
     // Recovery detour: when the FIRST hop toward Southbridge is
     // unguarded (Kelley east, Norwich east), point at that gate
@@ -1440,9 +1441,9 @@ struct Session {
     const auto route=objectiveRoute(world.area,AreaId::SouthbridgeStreet,bossProgress);
     const auto dir=firstGateDirection(AreaId::SouthbridgeStreet);
     if(!dir.empty() && !route.path.empty() && route.firstOriginGuard==BossId::Count)
-     line="Next: The errand: finish the tour at "+errandPlace+". "+dir+".";
+     line="Next: The errand: cook the #812 at "+errandPlace+". "+dir+".";
     else
-     line="Next: The errand: finish the tour at "+errandPlace+". Press Square (Collect) to return to the Market, then take the west gate to Portland Street and the south gate.";
+     line="Next: The errand: cook the #812 at "+errandPlace+". Press Square (Collect) to return to the Market, then take the west gate to Portland Street and the south gate.";
    }
    // F14 (append only): seals earned before the opening victory stay
    // visible on the Recovery line. Recovery implies !openingVictory,
@@ -1863,7 +1864,7 @@ struct Session {
  std::string stayInAreaReason() const {
   const auto o=objectiveState();
   if(o.phase==ObjectivePhase::Recovery && !missInterior.sequenceComplete && world.area==AreaId::SouthbridgeStreet)
-   return "Stay on Southbridge Street until the tour is done.";
+   return "Stay on Southbridge Street until the #812 is cooked.";
   return "";
  }
  // Guidance depth 2: low HP routed to healing only through the
@@ -1974,7 +1975,7 @@ struct Session {
    const auto guard=guard0;
    std::string line;
    if(!stay.empty()) {
-    line=playerLabel(i)+" [LOCKED GATE] "+stay+" Finish the tour to open the gates. Press Square (Collect) to return to the Market if you need to leave.";
+    line=playerLabel(i)+" [LOCKED GATE] "+stay+" Cook the #812 to open the gates. Press Square (Collect) to return to the Market if you need to leave.";
    } else if(dest==AreaId::Market && guard!=BossId::Count) {
     // The walk back is shut, but Collect is the intended way home.
     // Do not tell the player they must defeat the boss to reach the Market.
@@ -2093,7 +2094,7 @@ struct Session {
   scratch.walkers[0].x=x;
   scratch.walkers[0].z=z;
   if(scratch.nearGate(0)) return false;
-  if(scratch.nearPressureHouse(0) || scratch.nearLedgerOffice(0) || scratch.nearGlassGarden(0) || scratch.nearPorkHouse(0) || scratch.nearBrothLab(0) || scratch.nearTruffleHouse(0) || scratch.nearGoldenRematch(0) || scratch.nearMissRamen(0) || scratch.nearHurricaneBettys(0) || scratch.nearTotalityWall(0) || scratch.nearConvergenceCircle(0) || scratch.nearWorcesterCommon(0) || scratch.nearUnionStation(0) || scratch.nearRailPlatform(0) || scratch.nearMechanicsHall(0) || scratch.nearBlackstoneCanal(0) || scratch.nearBancroftTower(0) || scratch.nearGreenHillPark(0) || scratch.nearGeometryHall(0) || scratch.nearMachineShop(0) || scratch.nearElmPark(0) || scratch.nearOrchard(0) || scratch.nearChimneyworks(0) || scratch.nearBellTower(0) || scratch.nearLanternHouse(0) || scratch.nearTechnocopiaEntrance(0) || scratch.nearTechnocopiaExit(0) || scratch.nearTechnocopiaElevator(0) || scratch.nearTradingFloor(0) || scratch.nearLibraryStacks(0) || scratch.nearLakeShallows(0) || scratch.nearAntiquarianSociety(0)) return false;
+  if(scratch.nearPressureHouse(0) || scratch.nearLedgerOffice(0) || scratch.nearGlassGarden(0) || scratch.nearPorkHouse(0) || scratch.nearBrothLab(0) || scratch.nearTruffleHouse(0) || scratch.nearGoldenRematch(0) || scratch.nearMissRamen(0) || scratch.nearHurricaneBettys(0) || scratch.nearTotalityWall(0) || scratch.nearConvergenceCircle(0) || scratch.nearWorcesterCommon(0) || scratch.nearUnionStation(0) || scratch.nearRailPlatform(0) || scratch.nearMechanicsHall(0) || scratch.nearBlackstoneCanal(0) || scratch.nearBancroftTower(0) || scratch.nearGreenHillPark(0) || scratch.nearMarketFrontDoor(0) || scratch.nearGeometryHall(0) || scratch.nearMachineShop(0) || scratch.nearElmPark(0) || scratch.nearOrchard(0) || scratch.nearChimneyworks(0) || scratch.nearBellTower(0) || scratch.nearLanternHouse(0) || scratch.nearTechnocopiaEntrance(0) || scratch.nearTechnocopiaExit(0) || scratch.nearTechnocopiaElevator(0) || scratch.nearTradingFloor(0) || scratch.nearLibraryStacks(0) || scratch.nearLakeShallows(0) || scratch.nearAntiquarianSociety(0)) return false;
   if(world.area==AreaId::WorcesterCommon && (turtle.nearStatue(scratch.walkers,0) || worcesterCommon.nearCommon(scratch.walkers,0))) return false;
   if(world.area==AreaId::SouthbridgeStreet && (missRamen.nearDiner(scratch.walkers,0) || totalityWall.nearWall(scratch.walkers,0) || bettysExterior.nearBettys(scratch.walkers,0))) return false;
   if(easterEggs.nearestEgg(x,z,world.area)>=0) return false;
@@ -2443,6 +2444,7 @@ struct Session {
   if(area==AreaId::WorcesterCommon && world.nearConvergenceCircle(i) && susanoGateOpen(bossProgress,domain) && !bossProgress.susanoDefeated && (!susanoChoice.active || hostConfirms(static_cast<int>(i)))) return true;
   if(area==AreaId::WorcesterCommon && world.nearConvergenceCircle(i) && convergenceEarned(bossProgress) && !convergence.complete && (!convergence.nextUnlocks() || hostConfirms(static_cast<int>(i)))) return true;
   if(area==AreaId::Market && world.nearGoldenRematch(i) && !world.nearGate(i) && goldenRematchAvailable(bossProgress)) return true;
+  if(area==AreaId::Market && world.nearMarketFrontDoor(i) && !world.nearGate(i)) return true;
   if(area==AreaId::Market && world.nearGreenHillPark(i) && !world.nearGate(i)) return true;
   if(area==AreaId::WorcesterCommon && turtle.nearStatue(world.walkers,i)) return true;
   if(area==AreaId::WorcesterCommon && worcesterCommon.nearCommon(world.walkers,i) && !world.nearGate(i)) return true;
@@ -2889,7 +2891,54 @@ struct Session {
   for(int i=0;i<static_cast<int>(BossId::Count);i++) if(bossProgress.bosses[static_cast<std::size_t>(i)].discovered) mask|=1u<<static_cast<unsigned>(i);
   return mask;
  }
- std::string explorationGuideText(unsigned presence) const {
+ // The Market front's guide (market_front.h): the place, the active quest, and the way in.
+ std::string marketFrontText() const {
+  std::string text=kMarketFrontHeading;
+  const auto quest=questGuidance();
+  if(!quest.empty()) text+="\n"+quest;
+  text+="\n"+std::string(marketFront.genoOutside?kMarketFrontWalkLine:kMarketFrontReturnLine);
+  const auto& def=kAreas[static_cast<std::size_t>(AreaId::Market)];
+  text+="\nGreen Street runs west to "+areaShortName(def.west)+" and east to "+areaShortName(def.east)+": walk off either end.";
+  for(unsigned i=0;i<12;i++) {
+   if((lastPresenceMask&(1u<<i))==0) continue;
+   const float x=marketFront.walk.walkers[i].x;
+   const int side=x<=-5.4f?-1:x>=5.4f?1:0;
+   if(side==0) continue;
+   const auto guard=livingGateGuard(AreaId::Market,side,bossProgress);
+   if(guard==BossId::Count) continue;
+   const bool known=bossProgress.bosses[static_cast<std::size_t>(guard)].discovered;
+   text+="\n"+playerLabel(i)+" [LOCKED GATE] Defeat the "+(known?bossShortName(guard):std::string("boss guarding this way"))+" to open the way "+(side<0?"west":"east")+" to "+areaShortName(side<0?def.west:def.east)+".";
+  }
+  return text;
+ }
+ // Boss play-test 2026-12-13: the on-screen Quest line was the whole numbered objective (six steps,
+ // half the screen). The HUD quest is now the current step only: the lead sentence plus step 1 of a
+ // numbered list, or the first two sentences of a long one. The full objective stays in the pause
+ // menu's Quest Journal and on the map.
+ static std::string compactQuestStep(std::string goal) {
+  if(goal.rfind("Next: ",0)==0) goal.erase(0,6);
+  bool cut=false;
+  const auto two=goal.find(" 2) ");
+  if(two!=std::string::npos) { goal.erase(two); cut=true; }
+  const auto one=goal.find("1) ");
+  if(one!=std::string::npos && (one==0 || goal[one-1]==' ')) goal.erase(one,3);
+  if(goal.size()>170) {
+   std::size_t end=std::string::npos,at=0;
+   for(int sentence=0;sentence<2;sentence++) { const auto dot=goal.find(". ",at); if(dot==std::string::npos) break; end=dot+1; at=dot+2; }
+   if(end!=std::string::npos && end<goal.size()) { goal.erase(end); cut=true; }
+  }
+  while(!goal.empty() && goal.back()==' ') goal.pop_back();
+  if(cut) goal+=" More steps: Pause > Quest Journal.";
+  return goal;
+ }
+ std::string questGuidance() const {
+  if(!world.exploring || suite.active || (!campaignJournalActive() && validatedActiveQuest()<0)) return "";
+  if(shopVisit.active && shopVisit.isMiss() && recoveryObjectiveActive() && !missInterior.sequenceComplete)
+   return "Quest: Cook the #812 at Miss Ramen. Go to June's counter and choose Cook the #812 with June.";
+  auto goal=compactQuestStep(explorationGoal());
+  return goal.empty()?std::string{}:"Quest: "+goal;
+ }
+ std::string explorationGuideText(unsigned presence,bool separateQuest=false) const {
   const auto defeated=[this](BossId id) { return bossProgress.bosses[static_cast<std::size_t>(id)].defeated; };
   const auto guide=worldText(world,presence&4095u,
    defeated(BossId::KettleWarden),   // canalLiberated: pressure house
@@ -2951,11 +3000,15 @@ struct Session {
   const auto wipeRetry=regionalWipeRetryLine(presence);
   if(!wipeRetry.empty()) head=wipeRetry;
   const auto goal=explorationGoal();
+  const auto quest=separateQuest?questGuidance():std::string{};
   // Text depth 2: the goal is one derivation but several sentences;
   // in the guide it reads one sentence per line so the head line
   // fits the HUD title and the rest wraps as body text. The goal
   // string itself (pause place line, journal, map) is unchanged.
-  if(!goal.empty()) {
+  if(!quest.empty()) {
+   if(!head.empty()) head+='\n';
+   head+=quest;
+  } else if(!goal.empty()) {
    if(!head.empty()) head+="\n";
    std::size_t at=0;
    while(true) {
@@ -3529,12 +3582,42 @@ struct Session {
  // outside. Ordering is available as soon as the exterior sequence
  // is done (design default b): the tour is optional and its 50 XP
  // still pays exactly at tour completion, so XP pacing is unchanged.
+ // The Miss Ramen errand ends when the party finishes cooking June's house #812 (play-test
+ // 2026-12-13). The grant is the one the tour paid: 50 XP once, at the sequenceComplete transition.
+ // Green Street's side exits (market_front.h): the party leaves the front by the Market's own side
+ // gate on that side, so the guard, the arrival formation, the banner and the autosave all follow
+ // the one travel path. A guarded side refuses and the front's text names the lock.
+ bool leaveMarketFrontBySide(int side,unsigned player,unsigned presence,Profiler* profiler) {
+  if(player>=12 || (side!=-1 && side!=1) || world.area!=AreaId::Market) return false;
+  if(livingGateGuard(AreaId::Market,side,bossProgress)!=BossId::Count) return false;
+  refreshGateGuards();
+  if(world.gateGuarded(side)) return false;
+  const auto& def=kAreas[static_cast<std::size_t>(AreaId::Market)];
+  const auto saved=world.walkers[player];
+  world.walkers[player]={side<0?def.westGateX:def.eastGateX,0.f};
+  world.gateCooldown=0; world.resetTetherParticipation();
+  const auto before=world.area;
+  if(!world.travel(player,presence,profiler)) { world.walkers[player]=saved; return false; }
+  marketFront.end();
+  if(world.area!=before) showArrivalBanner(presence);
+  if(world.crossedGate) progress.changed();
+  world.requireRelease();
+  return true;
+ }
+ void finishMissRamenErrand(unsigned presence) {
+  const bool wasComplete=missInterior.sequenceComplete;
+  missInterior.sequenceComplete=true;
+  missInterior.endBeat();
+  if(wasComplete) return;
+  awardXp(presence,kMissRamenErrandXp,false);
+  progress.changed();
+  shopVisit.note="JUNE (the cook): \"That is the #812. You cooked it, so now you know it.\"\nErrand complete: you cooked the Miss Ramen house bowl. +"+std::to_string(effectiveXpGrant(kMissRamenErrandXp,false))+" XP each.";
+ }
  int missVisitMenuCount() const { return (missInterior.sequenceComplete?0:1)+2*kMissMenuCount+1; }
  std::string missVisitMenuLabel(int cursor,unsigned presence) const {
   const int tourItems=missInterior.sequenceComplete?0:1;
   if(tourItems && cursor==0) {
-   const int beat=std::min(missInterior.interactionsThisVisit+1,MissRamenInterior::stepCount());
-   return "Take the tour with June (beat "+std::to_string(beat)+"/"+std::to_string(MissRamenInterior::stepCount())+", optional)";
+   return "Cook the #812 with June (the errand)";
   }
   const int action=cursor-tourItems;
   if(action>=0 && action<=MissRamenInterior::missLeaveAction()) {
@@ -3564,7 +3647,7 @@ struct Session {
      text+="\n"+playerLabel(i)+" Fullness "+std::to_string(std::clamp(d.fullness,0,kMaxFullness))+" | Tickets "+std::to_string(std::clamp(d.tickets,0,kMaxTickets))+" | Tray "+std::to_string(std::min(kTrayCapacity,d.trayCount()+d.missTrayCount()))+"/"+std::to_string(kTrayCapacity);
     }
     text+="\n  > "+missVisitMenuLabel(shopVisit.menuCursor,presence);
-    text+="\nStick up/down: choose. Confirm: order, eat, or tour. Dodge: back from the counter.";
+    text+="\nStick up/down: choose. Confirm: cook, order, or eat. Dodge: back from the counter.";
    } else {
     bool anyCounter=false;
     for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0 && !companions.isCompanion(static_cast<int>(i)) && shopVisit.nearCounter(i)) anyCounter=true;
@@ -3681,14 +3764,12 @@ struct Session {
      const int tourItems=missInterior.sequenceComplete?0:1;
      const int cursor=shopVisit.menuCursor;
      if(tourItems && cursor==0) {
-      const bool wasComplete=missInterior.sequenceComplete;
-      missInterior.interact(static_cast<int>(i),world.visits[7],presence);
-      std::string beat=missInterior.text(presence);
-      missInterior.endBeat();
-      if(!wasComplete && missInterior.sequenceComplete) awardXp(presence,kMissRamenErrandXp,false);
-      shopVisit.note=beat+"\nTour beat "+std::to_string(std::min(missInterior.interactionsThisVisit,MissRamenInterior::stepCount()))+" of "+std::to_string(MissRamenInterior::stepCount())+".";
-      if(!wasComplete && missInterior.sequenceComplete)
-       shopVisit.note+="\nErrand complete: the Miss Ramen tour is done. +"+std::to_string(effectiveXpGrant(kMissRamenErrandXp,false))+" XP each.";
+      // Play-test 2026-12-13: the errand is cooking, not a question tour. June hands the party her
+      // stove and the house #812; finishing the bowl completes the errand (finishMissRamenErrand).
+      cooking.missRamenEntry=true; cooking.serveOffered=false; cooking.orderHint.clear();
+      cooking.openCooking(loadouts,presence,static_cast<int>(i));
+      if(cooking.open) { shopVisit.menuOpen=false; shopVisit.menuPlayer=-1; shopVisit.note.clear(); return true; }
+      shopVisit.note="JUNE (the cook): \"The stove is cold today. Try me again.\"";
      } else {
       const int action=cursor-tourItems;
       if(action==MissRamenInterior::missLeaveAction()) { leaveShopVisit(presence,"You step back outside Miss Ramen onto Southbridge Street."); return true; }
@@ -4631,6 +4712,10 @@ struct Session {
  // for the renderer. Cleared when the player leaves the area or the text
  // expires; never a quest or a modal.
  GenoScene genoScene{};
+ // The Market front after a chicken loss (market_front.h). marketFrontOnDefeat is set by the app
+ // each frame; host tests that pin the older direct-to-hall placement leave it off.
+ MarketFront marketFront{};
+ bool marketFrontOnDefeat{};
  // The domain show (Boss 2026-11-16, R2): the vision Geno, Tenka Manmen
  // no Hasha · Ajitama Musō no Shinsen, shows on the first opening
  // victory. Transient like the lesson; domainShowGranted records
@@ -5195,6 +5280,8 @@ struct Session {
    for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) points[count++]={regional->arena().players[i].x,regional->arena().players[i].z};
   } else if(shopVisit.active) {
    for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) points[count++]={shopVisit.x[i],shopVisit.z[i]};
+  } else if(marketFront.active) {
+   for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) points[count++]={marketFront.walk.walkers[i].x,marketFront.walk.walkers[i].z};
   } else if(world.exploring) {
    for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) points[count++]={world.walkers[i].x,world.walkers[i].z};
   } else {
@@ -5457,7 +5544,7 @@ struct Session {
   applyBuilds(); return true;
  }
  bool restoreMastery(const std::string& text) { if(profileGoverned()) return true; std::array<TechniqueMastery,12> m; if(!loadMastery(text,m)) return false; if(!noteLegacyRestoreVersion(legacyRecordVersion(text,"RTMASTERY"))) return false; mastery=m; applyBuilds(); return true; }
- void beginProgressRestore() { if(cinematicDef==&closeQteDef() || cinematicDef==&blackHoleQteDef()){cinematicDef=nullptr;cinematic.reset();phaseCinematicTarget=-1;}transitionCutscene.reset();videoPending=0;closeQteCooldown=300;blackHoleQteFired=false;bossCluckCountdown=360;genoScene=GenoScene{};domainShowScene=DomainShowScene{};domainShowGranted=false;antidoteHeld.fill(true);progress=CampaignProgress{}; if(opening.fightReady()) progress.kind=RunKind::Legacy; }
+ void beginProgressRestore() { if(cinematicDef==&closeQteDef() || cinematicDef==&blackHoleQteDef()){cinematicDef=nullptr;cinematic.reset();phaseCinematicTarget=-1;}transitionCutscene.reset();videoPending=0;closeQteCooldown=300;blackHoleQteFired=false;bossCluckCountdown=360;genoScene=GenoScene{};marketFront=MarketFront{};domainShowScene=DomainShowScene{};domainShowGranted=false;antidoteHeld.fill(true);progress=CampaignProgress{}; if(opening.fightReady()) progress.kind=RunKind::Legacy; }
  bool openSoy() {
   if(builder.open) return false;
   if(progress.shopOpen) { progress.close(); meal.requireRelease(); return true; }
@@ -5617,7 +5704,7 @@ struct Session {
  // world while world.exploring stays true, so outdoors() must exclude them
  // or rain draws inside. (Pixel feedback, 2026-11-08.)
  bool inInterior() const { return shopVisit.active || (world.exploring && world.area==AreaId::Market) || world.area==AreaId::TechnocopiaLobby || world.area==AreaId::TechnocopiaResearch || missInterior.active || missInterior.ordering || bettysInterior.active; }
- bool outdoors() const { return !meal.counterOpen && !fortuneBlocking() && !inInterior() && (opening.stage==OpeningStage::OutsideMarket || world.exploring); }
+ bool outdoors() const { if(marketFront.active && world.exploring && !meal.counterOpen && !fortuneBlocking() && !shopVisit.active) return true; /* the Market front is the street outside the hall */ return !meal.counterOpen && !fortuneBlocking() && !inInterior() && (opening.stage==OpeningStage::OutsideMarket || world.exploring); }
  Weather localWeather() const { return outdoors()?weather:Weather{}; }
  CatWeather catWeather() const { return localWeather().rainFelt()?CatWeather::Inclement:CatWeather::Calm; }
  // Hardware test 2026-12-11 (D15): native.cpp calls this every frame before
@@ -5711,10 +5798,13 @@ struct Session {
     // derivation the guide head uses, never a hand-restated copy; the
     // guide carries later hops on arrival.
     const auto genoDir=routeGateText(AreaId::SouthbridgeStreet);
-    ambientText+="That chicken can wait. "+(genoDir.empty()?std::string("Head to Southbridge Street"):genoDir)+".\nMiss Ramen, the old lunch car diner, still serves its house bowl, the #812. Finish the tour, eat well, and return for sovereignty over the Sacred Ajitama.";
+    ambientText+="That chicken can wait. "+(genoDir.empty()?std::string("Head to Southbridge Street"):genoDir)+".\nMiss Ramen, the old lunch car diner, still serves its house bowl, the #812. Cook the #812 with June, eat well, and return for sovereignty over the Sacred Ajitama.";
    }
    progress.genoGreeted=false; progress.changed();
    genoScene.begin();
+   // Boss play-test 2026-12-13: the lesson plays at the Market front, 160 Green Street, and the
+   // party walks into the hall through the lit doorway once Geno is done.
+   if(marketFrontOnDefeat && world.exploring && world.area==AreaId::Market) marketFront.begin();
   }
   ambientTextTicks=1200;
  }
@@ -6920,7 +7010,7 @@ struct Session {
   // follow defers to a return blend or shake inside followExploration.
   // Reduced motion wins: the follow is gated off here, and update()
   // above already pinned the fixed gameplay frame.
-  if(world.exploring && !shopVisit.active && !regional.has_value() && !cinematicActive() && arena.boss.state!=ramen::BossState::Transition && !reducedMotion) camera.followExploration(world,cameraPresence(in,presence)); // a disconnected walker's stale position must not pull the party camera; a regional fight draws arena coordinates: the exploration pan (the trigger spot) warped every Common arena (Boss playtest 2026-12-08)
+  if(world.exploring && !marketFront.active && !shopVisit.active && !regional.has_value() && !cinematicActive() && arena.boss.state!=ramen::BossState::Transition && !reducedMotion) camera.followExploration(world,cameraPresence(in,presence)); // a disconnected walker's stale position must not pull the party camera; a regional fight draws arena coordinates: the exploration pan (the trigger spot) warped every Common arena (Boss playtest 2026-12-08)
   weather.step(); // One active fixed tick; opening/dialogue included, Android pause excluded.
   clock.step(); // The world clock advances with gameplay (1 in-game minute per 60 ticks).
   // Profile depth 2: playTicks/sessions producers. A bound slot that
@@ -6974,6 +7064,28 @@ struct Session {
   // shares this owed predicate; the defeat-transition call in the step
   // tail keeps firing on each loss, as pinned by geno_tests.
   if(!progress.openingVictory && progress.result==RunResult::Defeat && !world.exploring && !meal.counterOpen && !regional.has_value()) { progress.retryArmed=false; world.enter(presence); if(!progress.genoGreeted) openingDefeatGuidance(); return; }
+  // The Market front (market_front.h): the party walks the facade until it takes the lit
+  // doorway, then the hall (world.area Market) takes over unchanged. Anything that moved the
+  // party elsewhere (counter, shop, fight, travel) ends the scene first.
+  if(marketFront.active) {
+   if(!world.exploring || world.area!=AreaId::Market || meal.counterOpen || shopVisit.active || regional.has_value()) marketFront.end();
+   else {
+    if(!map.open) {
+     if(marketFront.step(in,presence)) {
+      // In through the lit doorway: the party stands just inside the Green Street doors.
+      for(unsigned j=0;j<12;j++) { world.walkers[j].x=kMarketFrontDoorX-.9f+.6f*float(j%4); world.walkers[j].z=kMarketFrontDoorZ-1.6f-.6f*float(j/4); }
+      world.requireRelease(); ambientText.clear(); ambientTextTicks=0;
+     }
+     else {
+      if(companions.mask!=0u) companions.stepOpeningFormation(marketFront.walk,presence);
+      unsigned exitPlayer=0;
+      const int side=marketFront.exitSide(in,presence,exitPlayer);
+      if(side!=0 && !companions.isCompanion(static_cast<int>(exitPlayer)) && leaveMarketFrontBySide(side,exitPlayer,presence,profiler)) return;
+     }
+    }
+    return;
+   }
+  }
   if(progress.shopOpen) { progress.stepShop(in,presence,meal); if(!progress.shopOpen) meal.requireRelease(); return; }
   if(builder.open) { if(builder.step(in,presence,levels,loadouts)) progress.changed(); if(!builder.open) { applyBuilds(); meal.requireRelease(); } return; }
   if(challenge.open) {
@@ -6996,7 +7108,7 @@ struct Session {
    // cooking rewards clear the completed fields, because the serve path
    // reads the bowl's broth and tare.
    const auto outcome=cooking.step(in,presence);
-   if(outcome==CookingOutcome::Completed) { lastCookedBroth=cooking.completedBroth; lastCookedTare=cooking.completedTare; grantCookingRewards(presence); if(cooking.restaurantEntry) { storyQuests.restaurant.pendingOverall=cooking.evaluation.overall; cooking.restaurantEntry=false; } if(cooking.competitionEntry) { storyQuests.competition.pending=judgeCompetitionBowl(cooking.evaluation); storyQuests.competition.hasPending=true; cooking.competitionEntry=false; } if(cooking.festivalEntry) { festival.pending=judgeCompetitionBowl(cooking.evaluation); festival.hasPending=true; if(festival.pending.remember) { const std::string won=grantFestivalTasting(&festival.lastRewardNames); festival.lastReward=won; festival.lastRewardName=won.empty()?"":kIngredients[static_cast<std::size_t>(ingredientIndex(won.c_str()))].name; } else { festival.lastReward.clear(); festival.lastRewardName.clear(); festival.lastRewardNames.clear(); } cooking.festivalEntry=false; } if(cooking.lateNightEntry) { lateNightSetCooked(quests); cooking.lateNightEntry=false; } applyBuilds(); meal.requireRelease(); }
+   if(outcome==CookingOutcome::Completed) { lastCookedBroth=cooking.completedBroth; lastCookedTare=cooking.completedTare; grantCookingRewards(presence); if(cooking.restaurantEntry) { storyQuests.restaurant.pendingOverall=cooking.evaluation.overall; cooking.restaurantEntry=false; } if(cooking.competitionEntry) { storyQuests.competition.pending=judgeCompetitionBowl(cooking.evaluation); storyQuests.competition.hasPending=true; cooking.competitionEntry=false; } if(cooking.festivalEntry) { festival.pending=judgeCompetitionBowl(cooking.evaluation); festival.hasPending=true; if(festival.pending.remember) { const std::string won=grantFestivalTasting(&festival.lastRewardNames); festival.lastReward=won; festival.lastRewardName=won.empty()?"":kIngredients[static_cast<std::size_t>(ingredientIndex(won.c_str()))].name; } else { festival.lastReward.clear(); festival.lastRewardName.clear(); festival.lastRewardNames.clear(); } cooking.festivalEntry=false; } if(cooking.lateNightEntry) { lateNightSetCooked(quests); cooking.lateNightEntry=false; } if(cooking.missRamenEntry) { cooking.missRamenEntry=false; finishMissRamenErrand(presence); } applyBuilds(); meal.requireRelease(); }
    else if(outcome==CookingOutcome::Served) { serveCustomerBowl(presence); meal.requireRelease(); }
    else if(outcome==CookingOutcome::Closed) { meal.requireRelease(); }
    return;
@@ -7687,6 +7799,12 @@ struct Session {
     // landmarks route before the eggs. The east gate sits 4.5 away,
     // well outside the trigger, so no gate conflict exists; the M2
     // gate guard is kept for consistency with the other landmarks.
+    // The Green Street doors (market_front.h): Confirm steps the whole party out to the Market
+    // front at 160 Green Street; the lit doorway out there walks it back in.
+    if(world.area==AreaId::Market && world.nearMarketFrontDoor(i) && !world.nearGate(i)) {
+     marketFront.beginAtDoor(); ambientText.clear(); ambientTextTicks=0;
+     world.requireRelease(); return;
+    }
     if(world.area==AreaId::Market && world.nearGreenHillPark(i) && !world.nearGate(i)) {
      greenHillPark.interact(static_cast<int>(i),world.visits[0],presence);
      ambientText=greenHillPark.text(presence); ambientTextTicks=bannerDwellTicks(ambientText,240,longerPrompts);
@@ -7762,7 +7880,7 @@ struct Session {
       enterMissRamenVisit(static_cast<int>(i),presence);
      } else {
       missRamen.interact(static_cast<int>(i),world.visits[7],presence);
-      ambientText=missRamen.text(presence)+"\nExamine "+std::to_string(std::clamp(missRamen.interactionsThisVisit,0,MissRamenExterior::stepCount()))+" of "+std::to_string(MissRamenExterior::stepCount())+". Stay on Southbridge Street until the tour is done; leaving restarts the count."; ambientTextTicks=bannerDwellTicks(ambientText,240,longerPrompts);
+      ambientText=missRamen.text(presence)+"\nExamine "+std::to_string(std::clamp(missRamen.interactionsThisVisit,0,MissRamenExterior::stepCount()))+" of "+std::to_string(MissRamenExterior::stepCount())+". Stay on Southbridge Street until the #812 is cooked; leaving restarts the count."; ambientTextTicks=bannerDwellTicks(ambientText,240,longerPrompts);
      }
      world.requireRelease(); return;
     }
@@ -7803,7 +7921,7 @@ struct Session {
       bettysInterior.interact(static_cast<int>(i),world.visits[7],presence);
       // Tour count parity with Miss Ramen: the beat count and the
       // leaving-restarts rule are stated, not discovered.
-      ambientText=bettysInterior.text(presence)+"\nTour beat "+std::to_string(std::clamp(bettysInterior.interactionsThisVisit,0,HurricaneBettysInterior::stepCount()))+" of "+std::to_string(HurricaneBettysInterior::stepCount())+". Stay on Southbridge Street until the tour is done; leaving restarts the count."; ambientTextTicks=bannerDwellTicks(ambientText,240,longerPrompts);
+      ambientText=bettysInterior.text(presence)+"\nTour beat "+std::to_string(std::clamp(bettysInterior.interactionsThisVisit,0,HurricaneBettysInterior::stepCount()))+" of "+std::to_string(HurricaneBettysInterior::stepCount())+". Stay on Southbridge Street until the #812 is cooked; leaving restarts the count."; ambientTextTicks=bannerDwellTicks(ambientText,240,longerPrompts);
      } else {
       bettysExterior.interact(static_cast<int>(i),world.visits[7],presence);
       ambientText=bettysExterior.text(presence); ambientTextTicks=bannerDwellTicks(ambientText,240,longerPrompts);
@@ -7937,7 +8055,7 @@ struct Session {
      if(near==NpcId::Geno && recoveryObjectiveActive()) {
       std::string genoLine;
       if(missInterior.sequenceComplete) genoLine="\"The errand is done. Eat, strengthen your bowl, then challenge the chicken again.\"";
-      else { const auto genoDir=firstGateDirection(AreaId::SouthbridgeStreet,false); genoLine="\"The errand first. "+(genoDir.empty()?std::string("Head to Southbridge Street"):genoDir+" toward Southbridge Street")+", and finish the Miss Ramen tour.\""; }
+      else { const auto genoDir=firstGateDirection(AreaId::SouthbridgeStreet,false); genoLine="\"The errand first. "+(genoDir.empty()?std::string("Head to Southbridge Street"):genoDir+" toward Southbridge Street")+", and cook the #812 at Miss Ramen.\""; }
       ambientText=displayName+": "+genoLine; ambientTextTicks=bannerDwellTicks(ambientText,240,longerPrompts); world.requireRelease(); return;
      }
      // Named NPC depth: the familiarity-5 recognition talk is

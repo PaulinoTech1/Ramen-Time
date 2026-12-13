@@ -111,7 +111,7 @@ int main() {
   s.world.gateCooldown=0;
   s.step(idle(),1);
   const std::string goal=s.explorationGoal();
-  require(has(goal,"tour"),"errand guidance names the tour");
+  require(has(goal,"#812"),"errand guidance names the #812 cook");
   require(!has(goal,"examines"),"errand counter avoids examines jargon");
   require(has(goal,"of 5"),"errand counter still counts the remaining looks");
  }

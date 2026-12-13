@@ -21,6 +21,13 @@ final class MenuControls {
  static boolean touchPauseBarShown(boolean paused,boolean touchSlot,int panel) {
   return paused && touchSlot && panel!=2;
  }
+ /** Always-on touch chrome (the corner Pause, the card's Pause/Resume, the Hide text toggle):
+  * shown only while touch drives P1 (Boss play-test 2026-12-13: once a controller is joined,
+  * every touch button leaves the screen). The text toggle stays reachable by controller focus,
+  * so it also shows while that focus sits on it. */
+ static boolean touchChromeShown(boolean touchMode,boolean controllerFocused) {
+  return touchMode || controllerFocused;
+ }
  /** Antidote two-tap arm: the controller cure is a deliberate
   * Guard+Confirm combo, so one tap in the scrolling action bar must
   * not spend an antidote. A tap arms; a second tap within 3 s uses;

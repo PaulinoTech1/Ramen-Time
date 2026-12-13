@@ -180,7 +180,7 @@ int main() {
   // West gate at x=-6; stand 2.2 east of it, outside the trigger disc.
   s.world.walkers[0]={-3.8f,0.f};
   const std::string lines=s.gatePromptLines(1);
-  require(has(lines,"tour"),"approaching the locked Southbridge gate explains the tour lock");
+  require(has(lines,"#812"),"approaching the locked Southbridge gate explains the errand lock");
  }
  std::cout<<"playability_fixes: "<<checks<<" checks passed\n";
  return 0;
