@@ -50,6 +50,17 @@ final class TextHidePolicy {
  static boolean confirmActivates(boolean focused,boolean offered,int keyCode,int confirmKeyCode) {
   return focused && offered && keyCode==confirmKeyCode;
  }
+ /** The controller touchpad (Boss play-test 2026-12-13): a touchpad click toggles the text like Create,
+  * and the click that hides the text reads it aloud first, so the words are heard instead of seen.
+  * True when this click should speak: the panel was showing before the click. */
+ static boolean touchpadReads(boolean textHiddenBefore) { return !textHiddenBefore; }
+ /** True for a game controller's touchpad: Sony (vendor 0x054C) pointer input that is not the pad's
+  * gamepad half. Android reports the DualSense touchpad as its own touchpad/mouse device. */
+ static boolean padTouchpad(int vendorId,boolean touchpadOrMouse,boolean gamepad) {
+  return vendorId==0x054C && touchpadOrMouse && !gamepad;
+ }
+ /** Debounce for one physical click, which can arrive as both a button press and a pointer down. */
+ static boolean touchpadClickCounts(long lastMs,long nowMs) { return lastMs<0 || nowMs-lastMs>=300; }
  /** Label of the small touch toggle. */
  static String toggleLabel(boolean textHidden) { return textHidden?"Show text":"Hide text"; }
  /** Label while controller focus sits on the toggle: a leading ">" marker carries the focus by

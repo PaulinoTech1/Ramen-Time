@@ -68,7 +68,12 @@ final class CueMixer {
   // DISCONNECTED party token, unlock banner line, low-HP party
   // token and diamond, save-failure toast. Nothing is audio-only.
   PLAYER_JOIN(300,2), PLAYER_LEAVE(300,2), PLAYER_DISCONNECT(500,3),
-  UNLOCK(500,2), LOW_HP(2000,3), SAVE_FAILED(1000,3);
+  UNLOCK(500,2), LOW_HP(2000,3), SAVE_FAILED(1000,3),
+  // Appended 2026-12-13 (Boss play-test: a gate lock needs a clear
+  // announcement): the GATE LOCKED banner's sound, on the native
+  // [LOCKED GATE] marker. Throttled so pacing at a gate edge does
+  // not chatter; the banner is its visual twin.
+  GATE_LOCKED(1500,2);
   final int throttleMs;
   final int priority;
   Kind(int throttleMs,int priority) { this.throttleMs=throttleMs; this.priority=priority; }
@@ -197,7 +202,7 @@ final class CueMixer {
   * then, while one that came and left inaudibly never cues
   * stale. */
  static final class TextCueEdges {
-  private boolean chef,level,quest,unlock,gate,slurp,pet;
+  private boolean chef,level,quest,unlock,gate,slurp,pet,locked;
   private String chatKey="";
   java.util.EnumSet<Kind> updateWorld(String world) { return updateWorld(world,true); }
   java.util.EnumSet<Kind> updateWorld(String world,boolean audible) {
@@ -217,6 +222,7 @@ final class CueMixer {
    boolean nowQuest=world.contains("Quest complete:");
    boolean nowUnlock=world.contains("Unlocked:");
    boolean nowGate=world.contains("Now entering ");
+   boolean nowLocked=world.contains(GateLockBanner.MARKER);
    boolean nowPet=world.contains("You pet ")||world.contains("leans into the petting")||world.contains("remembers your last visit and ");
    if(!nowChatKey.isEmpty()&&!nowChatKey.equals(chatKey)) out.add(Kind.CHAT);
    if(nowChef&&!chef) out.add(Kind.CHEF_CHIME);
@@ -224,8 +230,9 @@ final class CueMixer {
    if(nowQuest&&!quest) out.add(Kind.QUEST_COMPLETE);
    if(nowUnlock&&!unlock) out.add(Kind.UNLOCK);
    if(nowGate&&!gate) out.add(Kind.GATE);
+   if(nowLocked&&!locked) out.add(Kind.GATE_LOCKED);
    if(nowPet&&!pet) out.add(Kind.PET_CHIME);
-   chatKey=nowChatKey; chef=nowChef; level=nowLevel; quest=nowQuest; unlock=nowUnlock; gate=nowGate; pet=nowPet;
+   chatKey=nowChatKey; chef=nowChef; level=nowLevel; quest=nowQuest; unlock=nowUnlock; gate=nowGate; pet=nowPet; locked=nowLocked;
    return out;
   }
   boolean updateCounter(String counter) { return updateCounter(counter,true); }
@@ -333,6 +340,7 @@ final class CueMixer {
    case UNLOCK: return concat(tone(659,55),concat(tone(880,55),tone(1318,110)));
    case LOW_HP: return concat(tone(440,60),concat(silence(50),tone(440,60)));
    case SAVE_FAILED: return sweep(300,140,180);
+   case GATE_LOCKED: return concat(mix(tone(196,110),noise(110,.2)),concat(silence(45),mix(tone(147,200),noise(200,.2)))); // two low thuds: a shut door, lower than every chime
    default: return new short[0];
   }
  }

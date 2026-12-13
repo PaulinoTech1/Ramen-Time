@@ -78,7 +78,7 @@ final class VoicePolicy {
    }
   }
   String lower=candidate.toLowerCase(java.util.Locale.ROOT);
-  if(lower.equals("next") || lower.equals("details") || lower.equals("detail")
+  if(lower.equals("quest") || lower.equals("next") || lower.equals("details") || lower.equals("detail")
      || lower.equals("seals") || lower.equals("plaques") || lower.equals("locals")
      || lower.equals("complete") || lower.equals("menu") || lower.equals("order")
      || lower.equals("total") || lower.equals("kaedama cycle")

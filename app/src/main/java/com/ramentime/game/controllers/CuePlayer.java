@@ -167,6 +167,8 @@ final class CuePlayer {
  void playPlayerDisconnect() { offer(CueMixer.Kind.PLAYER_DISCONNECT,0,0); }
  /** Unlock banner chime; the banner line is the visual twin. */
  void playUnlock() { offer(CueMixer.Kind.UNLOCK,0,0); }
+ /** Locked-gate thud; the GATE LOCKED banner is the visual twin. */
+ void playGateLocked() { offer(CueMixer.Kind.GATE_LOCKED,0,0); }
  /** Low-HP warning double pulse; party token/diamond are twins. */
  void playLowHp() { offer(CueMixer.Kind.LOW_HP,0,0); }
  /** Autosave failure sweep; paired with the save-failure toast. */

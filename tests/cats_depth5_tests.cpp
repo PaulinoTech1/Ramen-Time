@@ -71,7 +71,7 @@ int main() {
     require(!StreetPets::petSpotClear(site.area, site.x, site.z),
             "pet spot clear excludes every outdoor site disc");
   }
-  require(sites == 30, "30 outdoor site discs audited");
+  require(sites == 31, "31 outdoor site discs audited (the Green Street doors joined 2026-12-13)");
 
   // Corrupt state fails closed, mutating nothing.
   {

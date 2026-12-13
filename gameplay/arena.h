@@ -207,6 +207,7 @@ struct Arena {
  // set only by RegionalBossEncounter, so direct-Arena fixtures, the
  // Golden opening arena, and the host bench are unchanged.
  bool shopCollisionEnabled{};
+ bool hasShopCollision() const { return combat || shopCollisionEnabled; }
  BossId shopBossId{BossId::GoldenChicken};
  std::array<std::uint64_t,12> chargeStartTick{};
  std::array<bool,12> stackBroken{};
@@ -356,9 +357,9 @@ struct Arena {
   // movement, separation, knockback, and pulls all block on entry
   // and never shove a player who started inside a footprint.
   std::array<float,12> shopPrevX{},shopPrevZ{};
-  if(shopCollisionEnabled) for(int i=0;i<12;++i) { shopPrevX[static_cast<std::size_t>(i)]=players[static_cast<std::size_t>(i)].x; shopPrevZ[static_cast<std::size_t>(i)]=players[static_cast<std::size_t>(i)].z; }
+  if(hasShopCollision()) for(int i=0;i<12;++i) { shopPrevX[static_cast<std::size_t>(i)]=players[static_cast<std::size_t>(i)].x; shopPrevZ[static_cast<std::size_t>(i)]=players[static_cast<std::size_t>(i)].z; }
   auto resolveShopProps=[&]() {
-   if(!shopCollisionEnabled) return;
+   if(!hasShopCollision()) return;
    for(int i=0;i<12;++i) {
     auto& p=players[static_cast<std::size_t>(i)];
     if(p.present) {

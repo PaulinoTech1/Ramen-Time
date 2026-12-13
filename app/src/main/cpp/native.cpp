@@ -392,6 +392,21 @@ bool drawResidentNpc(const ramen::NpcMeshCacheEntry& entry,float x,float z,float
  return true;
 }
 void drawNpc(float x,float z,const ramen::NpcLook& look,int ticks) {
+ if(look.goldenAura) {
+  // Staggered gold trails rise in two coils, narrowing at each end so
+  // the individual loops can repeat without flashing across the model.
+  constexpr int cycle=120,sparks=14;
+  const int frame=ticks%cycle;
+  for(int i=0;i<sparks;i++) {
+   const float rise=static_cast<float>((frame+i*cycle/sparks)%cycle)/cycle;
+   const float envelope=std::sin(3.14159265f*rise);
+   const float angle=6.2831853f*rise+(i%2==0?0.f:3.14159265f);
+   const float radius=.54f+.25f*envelope;
+   const float width=.027f+.032f*envelope;
+   box(x+std::cos(angle)*radius,.12f+2.55f*rise,z+std::sin(angle)*radius,
+       width,.025f+.10f*envelope,width,1.f,.58f+.3f*envelope,.12f+.25f*envelope);
+  }
+ }
  if(graphicsMode>=2 && drawResidentNpc(ramen::npcMeshCacheEntryNpc(look),x,z,ramen::npcIdleBob(ticks)*look.height)) return;
  drawModel(ramen::cachedNpcModel(x,z,look,ticks));
 }
@@ -1266,13 +1281,33 @@ void drawMarketArrival() {
  if(graphicsMode>=2) { flushBoxes(); gpu.cached(exterior,slot,1); legacyState(); }
  else (drawModel)(exterior);
 }
+void drawOpening(const ramen::MarketOpening& o,unsigned presence);
+// The Market front after a chicken loss (market_front.h): the opening's facade and walkers, with
+// Chef Geno standing beside the doors.
+void drawMarketFront(unsigned presence) {
+ const auto& front=session.marketFront;
+ drawOpening(front.walk,presence);
+ // Green Street's side exits: a stone arch at each end, barred while a boss guards that route.
+ for(int side:{-1,1}) {
+  const float cx=side*ramen::kMarketFrontExitX,cz=ramen::kMarketFrontArchZ;
+  const bool guarded=ramen::livingGateGuard(ramen::AreaId::Market,side,session.bossProgress)!=ramen::BossId::Count;
+  const auto mat=ramen::gateArchDraw(false,guarded,false);
+  box(cx,.025f,cz,.8f,.025f,1.4f,mat.plateR,mat.plateG,mat.plateB);
+  box(cx,.8f,cz-1.35f,.14f,.8f,.14f,mat.postR,mat.postG,mat.postB);
+  box(cx,.8f,cz+1.35f,.14f,.8f,.14f,mat.postR,mat.postG,mat.postB);
+  box(cx,1.72f,cz,.16f,.14f,1.5f,mat.postR,mat.postG,mat.postB);
+  for(int c=0;c<3;c++) box(cx-side*(.55f+.45f*c),.045f,cz,.16f,.03f,.5f-.13f*c,.95f,.92f,.8f);
+  if(mat.barrier) { box(cx,1.f,cz,.12f,.12f,.9f,.25f,.25f,.28f); box(cx,.5f,cz,.12f,.5f,.12f,.25f,.25f,.28f); box(cx,.12f,cz,.12f,.12f,.9f,.25f,.25f,.28f); }
+ }
+ if(front.genoOutside) drawNpc(ramen::kMarketFrontGenoX,ramen::kMarketFrontGenoZ,ramen::npcLook(ramen::NpcId::Geno),front.walk.walkTicks);
+}
 void drawOpening(const ramen::MarketOpening& o,unsigned presence) {
  if(o.walking()) {
   const bool inside=o.stage==ramen::OpeningStage::InsideMarket;
   if(inside) drawMarketHall(); else drawMarketArrival();
   if(inside) {
    box(ramen::kMarketCounterBody.x,ramen::kMarketCounterBody.y,ramen::kMarketCounterBody.z,ramen::kMarketCounterBody.hx,ramen::kMarketCounterBody.hy,ramen::kMarketCounterBody.hz,.36f,.2f,.11f); box(ramen::kMarketCounterTop.x,ramen::kMarketCounterTop.y,ramen::kMarketCounterTop.z,ramen::kMarketCounterTop.hx,ramen::kMarketCounterTop.hy,ramen::kMarketCounterTop.hz,.82f,.66f,.42f);
-   box(0,1.5f,-9.68f,.24f,.6f,.2f,.92f,.87f,.75f);
+   drawNpc(ramen::kMarketCookX,ramen::kMarketCookZ,ramen::npcLook(ramen::NpcId::Geno),o.walkTicks);
    for(float tx:{-8.f,-4.f,4.f,8.f}) for(float tz:{-1.f,1.f}) { box(tx,.5f,tz,.75f,.08f,.5f,.62f,.4f,.22f); box(tx,.22f,tz,.12f,.22f,.12f,.3f,.22f,.15f); }
    box(0,.04f,4.4f,1.2f,.025f,.2f,.3f,.78f,.8f);
   }
@@ -1284,7 +1319,7 @@ void drawOpening(const ramen::MarketOpening& o,unsigned presence) {
  const float progress=o.entranceProgress();
  box(ramen::kMarketCounterBody.x,ramen::kMarketCounterBody.y,ramen::kMarketCounterBody.z,ramen::kMarketCounterBody.hx,ramen::kMarketCounterBody.hy,ramen::kMarketCounterBody.hz,.36f,.2f,.11f); box(ramen::kMarketCounterTop.x,ramen::kMarketCounterTop.y,ramen::kMarketCounterTop.z,ramen::kMarketCounterTop.hx,ramen::kMarketCounterTop.hy,ramen::kMarketCounterTop.hz,.82f,.66f,.42f);
  box(0,2.25f,-9.63f,1.6f,.25f,.06f,.75f,.14f,.1f);
- box(0,.95f,-9.73f,.3f,.55f,.25f,.92f,.92f,.9f); box(0,1.72f,-9.73f,.22f,.22f,.22f,.85f,.7f,.55f); box(0,2.04f,-9.73f,.25f,.12f,.25f,1,1,1);
+ drawNpc(ramen::kMarketCookX,ramen::kMarketCookZ,ramen::npcLook(ramen::NpcId::Geno),o.entranceTicks);
  box(0,1.27f,-8.93f,.38f,.1f,.32f,.65f,.15f,.1f);
  for(int k=0;k<o.ajitama;k++) {
   float ex=-.24f+.16f*float(k),ey=1.42f,ez=-8.93f;
@@ -3010,6 +3045,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
  profiler.finish(ramen::ProfileMetric::Input,inputStart);
  const double simStart=ramen::gfxNow();
  for(int tick=0;tick<std::clamp(int(steps),0,6);++tick) {
+  session.marketFrontOnDefeat=true; // the app places a chicken loss at the Market front (market_front.h); set per frame so a fresh Session keeps it
   session.step(inputs,static_cast<unsigned>(presence)&ramen::kPresenceMask,&profiler); // opening -> fight -> ramen counter (Phase 9)
   for(auto& input:inputs) { input.fire=false; input.dodge=false; input.cancel=false; input.collect=false; input.lockToggle=false; } // one-shots reach exactly one step
  }
@@ -3027,7 +3063,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
  // presence change during the pause is observed). The derivation is pure
  // and host-tested (gameplay/voice_text.h); the Java poll reads the
  // queue via voiceEvent(). No JNI frame-contract change.
- session.voice.announce(ramen::speakableText(session,static_cast<unsigned>(presence)&ramen::kPresenceMask));
+ ramen::announceVoiceFrame(session,static_cast<unsigned>(presence)&ramen::kPresenceMask);
  if(vulkanBackendActive()) {
   // Batch A: surface ownership + swapchain present only; scene parity
   // (models, boxes, rain, residency) lands in later batches. Simulation
@@ -3063,6 +3099,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
    else if(session.map.open) drawMap();
    else if(session.fortuneBlocking()) drawFortune();
    else if(session.tutorial.active || session.targetChallenge.active) drawTutorial();
+   else if(session.marketFront.active && session.world.exploring) drawMarketFront(drawMask);
    else if(session.world.exploring) drawDistrict(drawMask);
    else if(!opening.fightReady()) drawOpening(opening,drawMask);
    else if(meal.counterOpen) drawCounter(meal,static_cast<unsigned>(presence)&ramen::kPresenceMask);
@@ -3131,6 +3168,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
  else if(session.map.open) drawMap(); // the world map schematic (M12) takes precedence when open
  else if(session.fortuneBlocking()) drawFortune();
  else if(session.tutorial.active || session.targetChallenge.active) drawTutorial(); // Practice arena wins over district exploration when Field Manual or Ajitama Toss is open
+ else if(session.marketFront.active && session.world.exploring) drawMarketFront(drawMask);
  else if(session.world.exploring) drawDistrict(drawMask);
  else if(!opening.fightReady()) drawOpening(opening,drawMask);
  else if(meal.counterOpen) drawCounter(meal,static_cast<unsigned>(presence)&ramen::kPresenceMask);
@@ -3821,20 +3859,34 @@ extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameAct
   } else if(session.genoScene.active) {
    text=ramen::genoSceneHeader(false)+"\n"+session.ambientText;
    text+=session.genoScene.ticks<360?"\n"+ramen::genoPausedLine():session.genoScene.armed?"\nPress Confirm to explore Worcester.":"\nRelease all controls, then press Confirm to explore Worcester.";
-  } else if(session.chats.active()) text=ramen::chatText(session.chats);
+  } else if(session.marketFront.active) text=session.marketFrontText();
+  else if(session.chats.active()) text=ramen::chatText(session.chats);
   else if(session.winter.modalActive()) text=ramen::winterText(session.winter,session.world,static_cast<unsigned>(presence)&ramen::kPresenceMask);
   else if(!storyModal.empty()) text="WORCESTER\n"+storyModal;
-  else if(!session.ambientText.empty() && session.ambientTextTicks>0) text=session.ambientBannerText(static_cast<unsigned>(presence)&ramen::kPresenceMask); // locked-gate lines stay visible under an arrival banner
+  else if(!session.ambientText.empty() && session.ambientTextTicks>0) {
+   text=session.ambientBannerText(static_cast<unsigned>(presence)&ramen::kPresenceMask);
+   const auto next=text.find("\nNext: ");
+   if(next!=std::string::npos || (session.shopVisit.active && session.shopVisit.isMiss())) {
+    const auto quest=session.questGuidance();
+    if(!quest.empty() && next!=std::string::npos) {
+     const auto end=text.find('\n',next+1);
+     text.replace(next+1,end==std::string::npos?end:end-next-1,quest);
+    } else if(!quest.empty()) {
+     const auto heading=text.find('\n');
+     text.insert(heading==std::string::npos?text.size():heading,"\n"+quest);
+    }
+   }
+  }
   // Day 3 G1: the exploration guide is the default in-world content, not
   // a replacement for transient messages. The Geno lesson, NPC chat,
   // winter modal, Market story modal, and ambientText above still take precedence while present;
   // when none is active the guide (area, gates, landmarks, boss spots,
   // plaques, controls) is what the player sees. Derived from live session
   // state by Session::explorationGuideText, the same path host tests cover.
-  else text=session.explorationGuideText(static_cast<unsigned>(presence)&ramen::kPresenceMask);
-  // XP pop-up (Boss 2026-12-13): marker block rides the existing
-  // text surface; Java lifts it into the pop-up view. No new JNI.
-  text=session.xpPopupText()+text;
+  else text=session.explorationGuideText(static_cast<unsigned>(presence)&ramen::kPresenceMask,true);
+   // XP pop-up (Boss 2026-12-13): marker block rides the existing
+   // text surface; Java lifts it into the pop-up view. No new JNI.
+   text=session.xpPopupText()+text;
  }
  return cachedJString(env,worldTextCache,text);
 }

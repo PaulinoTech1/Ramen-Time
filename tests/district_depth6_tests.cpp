@@ -191,7 +191,7 @@ int main(){
    }
   }
   require(directed==30,"30 directed crossings walk-audited");
-  require(sites==33,"33 sites walk-audited");
+  require(sites==34,"34 sites walk-audited (the Green Street doors joined 2026-12-13)");
  }
  std::cout<<"district_depth6 "<<checks<<" checks pass\n";
  return 0;

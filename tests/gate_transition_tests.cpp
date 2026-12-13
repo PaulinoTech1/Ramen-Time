@@ -50,7 +50,7 @@ int main() {
   auto in=idle(); in[0].interact=true;
   s.step(in,1);
   require(s.world.area==AreaId::SouthbridgeStreet,"Confirm cannot leave Southbridge while the tour is unfinished");
-  require(has(s.gatePromptLines(1),"Stay on Southbridge Street until the tour is done") && has(s.gatePromptLines(1),"Press Square (Collect)"),"the gate prompt names the stay reason and Collect");
+  require(has(s.gatePromptLines(1),"Stay on Southbridge Street until the #812 is cooked") && has(s.gatePromptLines(1),"Press Square (Collect)"),"the gate prompt names the stay reason and Collect");
  }
 
  {

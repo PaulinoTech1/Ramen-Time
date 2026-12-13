@@ -28,6 +28,14 @@ public final class TextHidePolicyChecks {
   check(TextHidePolicy.createToggles(109,109,false),"Create toggles the text");
   check(!TextHidePolicy.createToggles(109,109,true),"Create mapped to an action keeps that action");
   check(!TextHidePolicy.createToggles(96,109,false),"other buttons never toggle the text");
+  // The controller touchpad (Boss play-test 2026-12-13): hide reads the text aloud; show is silent.
+  check(TextHidePolicy.touchpadReads(false),"the click that hides the text reads it aloud");
+  check(!TextHidePolicy.touchpadReads(true),"the click that shows the text again stays silent");
+  check(TextHidePolicy.padTouchpad(0x054C,true,false),"the DualSense touchpad is recognised");
+  check(!TextHidePolicy.padTouchpad(0x054C,false,true),"the DualSense gamepad half is not the touchpad");
+  check(!TextHidePolicy.padTouchpad(0x046D,true,false),"another vendor's mouse is not a controller touchpad");
+  check(TextHidePolicy.touchpadClickCounts(-1,0) && TextHidePolicy.touchpadClickCounts(1000,1300),"a first or spaced click counts");
+  check(!TextHidePolicy.touchpadClickCounts(1000,1100),"one physical click arriving twice counts once");
   check(TextHidePolicy.toggleLabel(true).equals("Show text") && TextHidePolicy.toggleLabel(false).equals("Hide text"),"the touch toggle names what it does");
   // Controller-only access (Boss device finding 2026-12-01: the hide-text button was not
   // accessible by the controller). Keycodes are opaque ints here: D-pad up 19, down 20,
