@@ -3244,11 +3244,27 @@ struct Session {
     // plaque" for a press that talked to the resident.
     if(!head.empty()) head+="\n";
     appendPlayerLabel(head,i); head+=": Press Confirm to talk to "; head+=kWave2Residents[static_cast<std::size_t>(w2)].name; head+='.';
+   } else if(const int bs=nearestBowlSighting(quests,world.area,world.walkers[i].x,world.walkers[i].z); bs>=0) {
+    // The Ramen That Never Arrived: the next sighting on the courier's
+    // trail, routed with the other quest objects before the pantry.
+    if(!head.empty()) head+="\n";
+    appendPlayerLabel(head,i); head+=": "; head+=bowlSightingPrompt(bs,bowlSightingOpen(kBowlSightings[static_cast<std::size_t>(bs)],clock.hour()));
+   } else if(const int be=nearestBrothEvidence(quests,world.area,world.walkers[i].x,world.walkers[i].z); be>=0) {
+    // The Stolen Broth: a piece of evidence, routed with the recipe
+    // traces, right before the pantry.
+    if(!head.empty()) head+="\n";
+    appendPlayerLabel(head,i); head+=": "; head+=brothEvidencePrompt(be,brothEvidenceOpen(kBrothEvidence[static_cast<std::size_t>(be)],clock.hour()));
+   } else if(const int rt=nearestRecipeTrace(quests,world.area,world.walkers[i].x,world.walkers[i].z); rt>=0) {
+    // The Recipe of Someone Who Is Gone: a trace of the dish, routed
+    // right before the pantry, so the prompt sits at the same place.
+    if(!head.empty()) head+="\n";
+    appendPlayerLabel(head,i); head+=": "; head+=recipeTracePrompt(rt);
    } else if(const int pv=nearestPantryVendor(world.area,world.walkers[i].x,world.walkers[i].z); pv>=0) {
     // City Pantry: routed right after the residents and before the
     // plaques, so the prompt sits at the same place in this chain.
     if(!head.empty()) head+="\n";
     appendPlayerLabel(head,i); head+=": "; appendPantryPrompt(head,pv,pantryOpen(pv));
+    if(noodleSampleForVendor(quests,pv)>=0) head+=" The student wants a sample.";
    } else if(const int p3=wave3Lore.nearestPlaque(world.area,world.walkers[i].x,world.walkers[i].z); p3>=0) {
     if(!head.empty()) head+="\n";
     appendPlayerLabel(head,i); head+=": Press Confirm to read "; head+=kWave3Plaques[static_cast<std::size_t>(p3)].title; head+='.';
@@ -5862,6 +5878,10 @@ struct Session {
   if(quest==kStormQuest && (stormRun.active || (!storyQuests.storm.open() && storyQuests.storm.deferredAt==story.visits))) return false;
   if(quest==kBrothQuest && !storyQuests.broth.open() && storyQuests.broth.deferredAt==story.visits) return false;
   if(quest==kEggQuest && (eggMarch.active || (!storyQuests.egg.open() && storyQuests.egg.deferredAt==story.visits))) return false;
+  if(quest==kRecipeQuest && !storyQuests.recipe.open() && storyQuests.recipe.deferredAt==story.visits) return false;
+  if(quest==kBrothCaseQuest && !storyQuests.brothCase.open() && storyQuests.brothCase.deferredAt==story.visits) return false;
+  if(quest==kBowlQuest && !storyQuests.bowl.open() && storyQuests.bowl.deferredAt==story.visits) return false;
+  if(quest==kNoodleQuest && !storyQuests.noodle.open() && storyQuests.noodle.deferredAt==story.visits) return false;
   return true;
  }
  std::string exploreRefusalReason() const {
@@ -8442,6 +8462,47 @@ struct Session {
       world.requireRelease(); return;
      }
     }
+    // The Ramen That Never Arrived (unclaimed_bowl.h): while the trail
+    // is followed, only the next sighting waits in its district; two of
+    // them keep hours. Finding one advances the quest 22 marks count.
+    if(!world.nearGate(i)) {
+     const int bs=nearestBowlSighting(quests,world.area,world.walkers[i].x,world.walkers[i].z);
+     if(bs>=0) {
+      const auto& d=kBowlSightings[static_cast<std::size_t>(bs)];
+      if(!bowlSightingOpen(d,clock.hour())) ambientText=d.closed;
+      else { bowlMarkSighting(quests,bs); ambientText=bowlSightingFoundText(quests,bs); progress.changed(); }
+      ambientTextTicks=ajitamaLoreDwellTicks(ambientText,longerPrompts);
+      world.requireRelease(); return;
+     }
+    }
+    // The Stolen Broth (stolen_broth_case.h): while the case is open,
+    // each piece of evidence waits in its district; the cart and the
+    // dock keep hours. Taking one records it in the quest 8 marks byte;
+    // the lab-bench debrief at the counter reads what is held.
+    if(!world.nearGate(i)) {
+     const int be=nearestBrothEvidence(quests,world.area,world.walkers[i].x,world.walkers[i].z);
+     if(be>=0) {
+      const auto& d=kBrothEvidence[static_cast<std::size_t>(be)];
+      if(!brothEvidenceOpen(d,clock.hour())) ambientText=d.closed;
+      else { brothCaseTake(quests,be); ambientText=brothEvidenceTakenText(quests,be); progress.changed(); }
+      ambientTextTicks=ajitamaLoreDwellTicks(ambientText,longerPrompts);
+      world.requireRelease(); return;
+     }
+    }
+    // The Recipe of Someone Who Is Gone (recipe_trail.h): while the
+    // chef's search is on, a trace of the dish waits in four districts.
+    // Finding one records it in the quest 20 marks byte; the counter
+    // debrief reads the count. Before the pantry, after the residents.
+    if(!world.nearGate(i)) {
+     const int rt=nearestRecipeTrace(quests,world.area,world.walkers[i].x,world.walkers[i].z);
+     if(rt>=0) {
+      recipeMarkTrace(quests,rt);
+      ambientText=recipeTraceFoundText(quests,rt);
+      ambientTextTicks=ajitamaLoreDwellTicks(ambientText,longerPrompts);
+      progress.changed();
+      world.requireRelease(); return;
+     }
+    }
     // City Pantry (exploration 2026-12-13): a district vendor, open
     // by hour or by rain, hands their noodle or broth to every present
     // player who lacks it; a closed stall's sign says when to return.
@@ -8458,6 +8519,13 @@ struct Session {
        for(unsigned p=0;p<12;p++) if((need&(1u<<p))!=0) { if(!recipients.empty()) recipients+=", "; appendPlayerLabel(recipients,p); }
        ambientText=cityPantry.talk(pv,need,loadouts,recipients);
        if(need!=0u) { applyBuilds(); progress.changed(); }
+       // The Last Noodle (noodle_samples.h): a noodle maker also hands
+       // over a field sample for the student, once, while she waits.
+       if(const int ns=noodleSampleForVendor(quests,pv); ns>=0) {
+        noodleTakeSample(quests,ns);
+        ambientText+="\n"+noodleSampleTakenText(quests,ns);
+        progress.changed();
+       }
       }
       ambientTextTicks=ajitamaLoreDwellTicks(ambientText,longerPrompts);
       world.requireRelease(); return;

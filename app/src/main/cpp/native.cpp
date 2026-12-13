@@ -1876,6 +1876,104 @@ void drawDistrict(unsigned presence) {
         if (ramen::npcVisible(v.x, v.z, v.look.height, currentCameraFrame, aspect, marketProjection)) drawNpc(v.x, v.z, v.look, npcTicks);
       }
     }
+    // The Ramen That Never Arrived (unclaimed_bowl.h): only the next
+    // sighting on the courier's trail stands in the world, with a lit
+    // lamp in its hours.
+    if (ramen::bowlQuestLive(session.quests)) {
+      const int bs = ramen::bowlSightingsFound(session.quests);
+      if (bs < ramen::kBowlSightingCount) {
+        const auto& d = ramen::kBowlSightings[static_cast<std::size_t>(bs)];
+        if (d.area == world.area && ramen::npcVisible(d.x, d.z, 1.6f, currentCameraFrame, aspect, marketProjection)) {
+          const bool open = ramen::bowlSightingOpen(d, session.clock.hour());
+          contactShadow(d.x, d.z, .55f, .36f);
+          if (bs == 0) {          // a bus shelter: two posts, a roof, a timetable
+            box(d.x - 0.55f, 0.70f, d.z, 0.05f, 0.70f, 0.05f, 0.30f, 0.32f, 0.36f);
+            box(d.x + 0.55f, 0.70f, d.z, 0.05f, 0.70f, 0.05f, 0.30f, 0.32f, 0.36f);
+            box(d.x, 1.44f, d.z, 0.66f, 0.04f, 0.34f, d.r, d.g, d.b);
+            box(d.x, 0.36f, d.z, 0.50f, 0.04f, 0.16f, 0.42f, 0.30f, 0.18f);
+            box(d.x - 0.40f, 1.00f, d.z - 0.20f, 0.14f, 0.20f, 0.02f, 0.92f, 0.90f, 0.82f);
+          } else if (bs == 1) {   // a bench with two takeout bowls
+            box(d.x, 0.40f, d.z, 0.60f, 0.04f, 0.20f, d.r, d.g, d.b);
+            box(d.x - 0.52f, 0.20f, d.z, 0.04f, 0.20f, 0.18f, 0.24f, 0.24f, 0.26f);
+            box(d.x + 0.52f, 0.20f, d.z, 0.04f, 0.20f, 0.18f, 0.24f, 0.24f, 0.26f);
+            box(d.x - 0.15f, 0.52f, d.z, 0.10f, 0.08f, 0.10f, 0.94f, 0.92f, 0.88f);
+            box(d.x - 0.15f, 0.66f, d.z, 0.10f, 0.06f, 0.10f, 0.86f, 0.30f, 0.24f);
+          } else {                // a tall chalk tally board
+            box(d.x, 1.00f, d.z, 0.70f, 0.60f, 0.06f, d.r, d.g, d.b);
+            box(d.x, 0.20f, d.z, 0.06f, 0.20f, 0.06f, 0.36f, 0.26f, 0.16f);
+            for (int k = 0; k < 4; ++k) box(d.x - 0.45f + 0.30f * static_cast<float>(k), 1.10f, d.z + 0.07f, 0.10f, 0.02f, 0.01f, 0.92f, 0.92f, 0.90f);
+          }
+          if (open && bs != 1) {
+            const float glow = 0.85f + 0.15f * std::sin(static_cast<float>(npcTicks) * 0.08f);
+            box(d.x + 0.60f, 1.30f, d.z + 0.20f, 0.06f, 0.08f, 0.06f, 0.98f * glow, 0.78f * glow, 0.32f * glow);
+          }
+        }
+      }
+    }
+    // The Stolen Broth (stolen_broth_case.h): while the case is open,
+    // the rival's cart, the supplier's crates and the bench box stand in
+    // their districts until taken. The cart and the dock show a lit
+    // lantern only in their hours.
+    if (ramen::brothCaseLive(session.quests)) {
+      const int hr = session.clock.hour();
+      for (int be = 0; be < ramen::kBrothEvidenceCount; ++be) {
+        const auto& d = ramen::kBrothEvidence[static_cast<std::size_t>(be)];
+        if (d.area != world.area || ramen::brothEvidenceHeld(session.quests, be)) continue;
+        if (!ramen::npcVisible(d.x, d.z, 1.3f, currentCameraFrame, aspect, marketProjection)) continue;
+        const bool open = ramen::brothEvidenceOpen(d, hr);
+        contactShadow(d.x, d.z, .55f, .36f);
+        if (be == ramen::kRivalBroth) {        // a broth cart with a stockpot
+          box(d.x, 0.36f, d.z, 0.48f, 0.36f, 0.30f, d.r, d.g, d.b);
+          box(d.x, 0.86f, d.z, 0.20f, 0.14f, 0.20f, 0.62f, 0.62f, 0.66f);
+          box(d.x, 1.18f, d.z, 0.56f, 0.04f, 0.38f, 0.28f, 0.22f, 0.18f);
+        } else if (be == ramen::kSupplierBones) { // stacked crates on a dock
+          box(d.x - 0.22f, 0.22f, d.z, 0.22f, 0.22f, 0.22f, 0.52f, 0.40f, 0.26f);
+          box(d.x + 0.22f, 0.22f, d.z, 0.22f, 0.22f, 0.22f, 0.52f, 0.40f, 0.26f);
+          box(d.x, 0.62f, d.z, 0.22f, 0.18f, 0.22f, d.r, d.g, d.b);
+        } else {                                // a bench with a tin box under it
+          box(d.x, 0.40f, d.z, 0.60f, 0.04f, 0.20f, 0.42f, 0.30f, 0.18f);
+          box(d.x - 0.52f, 0.20f, d.z, 0.04f, 0.20f, 0.18f, 0.24f, 0.24f, 0.26f);
+          box(d.x + 0.52f, 0.20f, d.z, 0.04f, 0.20f, 0.18f, 0.24f, 0.24f, 0.26f);
+          box(d.x + 0.10f, 0.10f, d.z, 0.14f, 0.08f, 0.10f, d.r, d.g, d.b);
+        }
+        if (open && be != ramen::kEmployeeNotes) {
+          const float glow = 0.85f + 0.15f * std::sin(static_cast<float>(npcTicks) * 0.08f);
+          box(d.x + 0.45f, 1.05f, d.z + 0.25f, 0.06f, 0.08f, 0.06f, 0.98f * glow, 0.78f * glow, 0.32f * glow);
+        }
+      }
+    }
+    // The Recipe of Someone Who Is Gone (recipe_trail.h): while the
+    // chef's search is on, each unfound trace of the dish stands in its
+    // district with a slow glint above it, so a player who reached the
+    // right street can spot it. Found traces are gone.
+    if (ramen::recipeQuestLive(session.quests)) {
+      const float glint = 0.70f + 0.30f * std::sin(static_cast<float>(npcTicks) * 0.06f);
+      for (int rt = 0; rt < ramen::kRecipeTraceCount; ++rt) {
+        const auto& t = ramen::kRecipeTraces[static_cast<std::size_t>(rt)];
+        if (t.area != world.area || ramen::recipeTraceFound(session.quests, rt)) continue;
+        if (!ramen::npcVisible(t.x, t.z, 1.2f, currentCameraFrame, aspect, marketProjection)) continue;
+        contactShadow(t.x, t.z, .45f, .30f);
+        if (rt == 0) {        // the ladle on a nail under the footbridge
+          box(t.x, 0.80f, t.z, 0.06f, 0.80f, 0.06f, 0.36f, 0.28f, 0.20f);
+          box(t.x + 0.10f, 1.05f, t.z + 0.07f, 0.02f, 0.22f, 0.02f, t.r, t.g, t.b);
+          box(t.x + 0.10f, 0.80f, t.z + 0.07f, 0.09f, 0.05f, 0.09f, t.r, t.g, t.b);
+        } else if (rt == 1) { // the menu board leaning in a doorway
+          box(t.x, 0.52f, t.z, 0.42f, 0.50f, 0.03f, t.r, t.g, t.b);
+          box(t.x, 0.70f, t.z + 0.04f, 0.30f, 0.04f, 0.01f, 0.86f, 0.84f, 0.78f);
+          box(t.x, 0.52f, t.z + 0.04f, 0.18f, 0.03f, 0.01f, 0.92f, 0.92f, 0.90f);
+        } else if (rt == 2) { // the noticeboard with the supper page
+          box(t.x - 0.30f, 0.55f, t.z, 0.04f, 0.55f, 0.04f, 0.32f, 0.24f, 0.16f);
+          box(t.x + 0.30f, 0.55f, t.z, 0.04f, 0.55f, 0.04f, 0.32f, 0.24f, 0.16f);
+          box(t.x, 1.02f, t.z, 0.38f, 0.28f, 0.03f, 0.40f, 0.30f, 0.20f);
+          box(t.x, 1.02f, t.z + 0.04f, 0.12f, 0.16f, 0.01f, t.r, t.g, t.b);
+        } else {              // the old diner booth on the sidewalk
+          box(t.x, 0.24f, t.z, 0.55f, 0.24f, 0.26f, t.r, t.g, t.b);
+          box(t.x, 0.70f, t.z - 0.22f, 0.55f, 0.30f, 0.05f, t.r, t.g, t.b);
+          box(t.x, 0.49f, t.z + 0.02f, 0.50f, 0.02f, 0.22f, 0.86f, 0.84f, 0.80f);
+        }
+        box(t.x, 1.75f, t.z, 0.05f * glint, 0.05f * glint, 0.05f * glint, 0.98f * glint, 0.92f * glint, 0.70f * glint);
+      }
+    }
     // AAA Slice 3.1 + 3.2: Dusk glowing shop lanterns, diegetic street signs, waving ramen chefs & rising steam puffs
     {
       const int hr = session.clock.hour();
@@ -3709,7 +3807,7 @@ extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameAct
    // customer/festival panels the counter menu opens). A panel or modal
    // that owns input owns the display alone; only the default view
    // carries the hospital line and the quest text.
-   const std::string modal=ramen::storyModalText(session.quests,session.story.visits,ramen::StoryTrigger::Counter,&session.storyQuests.debate,&session.storyQuests.restaurant,&session.storyQuests.competition,&session.storyQuests.lateNight,session.clock.minuteOfDay,session.storyQuests.selection,&session.storyQuests.storm,&session.storyQuests.broth,&session.storyQuests.egg);
+   const std::string modal=ramen::storyModalText(session.quests,session.story.visits,ramen::StoryTrigger::Counter,&session.storyQuests.debate,&session.storyQuests.restaurant,&session.storyQuests.competition,&session.storyQuests.lateNight,session.clock.minuteOfDay,session.storyQuests.selection,&session.storyQuests.storm,&session.storyQuests.broth,&session.storyQuests.egg,&session.storyQuests.recipe,&session.storyQuests.brothCase,&session.storyQuests.bowl,&session.storyQuests.noodle);
    if(session.cat.menuOpen) text=ramen::catText(session.cat,session.story,masked,session.catWeather());
    else if(session.story.active) text=ramen::narrativeText(session.story);
    else if(!modal.empty()) text=modal;
@@ -3732,7 +3830,7 @@ extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameAct
     }
     text+="\n"+ramen::narrativeText(session.story)+"\n"+ramen::catText(session.cat,session.story,masked,session.catWeather());
     text+="\n"+ramen::hospitalText(session.hospital);
-    text+=ramen::storyText(session.quests,session.story.visits,ramen::StoryTrigger::Counter,session.weather.raining(),session.storyQuests.selection,&session.storyQuests.debate,&session.storyQuests.restaurant,&session.storyQuests.competition,&session.storyQuests.lateNight,session.clock.minuteOfDay,&session.storyQuests.storm,&session.storyQuests.broth,&session.storyQuests.egg);
+    text+=ramen::storyText(session.quests,session.story.visits,ramen::StoryTrigger::Counter,session.weather.raining(),session.storyQuests.selection,&session.storyQuests.debate,&session.storyQuests.restaurant,&session.storyQuests.competition,&session.storyQuests.lateNight,session.clock.minuteOfDay,&session.storyQuests.storm,&session.storyQuests.broth,&session.storyQuests.egg,&session.storyQuests.recipe,&session.storyQuests.brothCase,&session.storyQuests.bowl,&session.storyQuests.noodle);
     // Batch E (R3): the arc-quest next-step lines ride the default
     // view only, after the quest text, derived in
     // Session::counterQuestHandoffText. Panels and modals above own
