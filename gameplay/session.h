@@ -3244,6 +3244,11 @@ struct Session {
     // plaque" for a press that talked to the resident.
     if(!head.empty()) head+="\n";
     appendPlayerLabel(head,i); head+=": Press Confirm to talk to "; head+=kWave2Residents[static_cast<std::size_t>(w2)].name; head+='.';
+   } else if(const int be=nearestBrothEvidence(quests,world.area,world.walkers[i].x,world.walkers[i].z); be>=0) {
+    // The Stolen Broth: a piece of evidence, routed with the recipe
+    // traces, right before the pantry.
+    if(!head.empty()) head+="\n";
+    appendPlayerLabel(head,i); head+=": "; head+=brothEvidencePrompt(be,brothEvidenceOpen(kBrothEvidence[static_cast<std::size_t>(be)],clock.hour()));
    } else if(const int rt=nearestRecipeTrace(quests,world.area,world.walkers[i].x,world.walkers[i].z); rt>=0) {
     // The Recipe of Someone Who Is Gone: a trace of the dish, routed
     // right before the pantry, so the prompt sits at the same place.
@@ -5868,6 +5873,7 @@ struct Session {
   if(quest==kBrothQuest && !storyQuests.broth.open() && storyQuests.broth.deferredAt==story.visits) return false;
   if(quest==kEggQuest && (eggMarch.active || (!storyQuests.egg.open() && storyQuests.egg.deferredAt==story.visits))) return false;
   if(quest==kRecipeQuest && !storyQuests.recipe.open() && storyQuests.recipe.deferredAt==story.visits) return false;
+  if(quest==kBrothCaseQuest && !storyQuests.brothCase.open() && storyQuests.brothCase.deferredAt==story.visits) return false;
   return true;
  }
  std::string exploreRefusalReason() const {
@@ -8444,6 +8450,20 @@ struct Session {
       // like the other five lore sites; the generic banner dwell
       // capped at 600 ticks/10 s cut Shell Shock (and its TTS) off
       // mid-sentence.
+      ambientTextTicks=ajitamaLoreDwellTicks(ambientText,longerPrompts);
+      world.requireRelease(); return;
+     }
+    }
+    // The Stolen Broth (stolen_broth_case.h): while the case is open,
+    // each piece of evidence waits in its district; the cart and the
+    // dock keep hours. Taking one records it in the quest 8 marks byte;
+    // the lab-bench debrief at the counter reads what is held.
+    if(!world.nearGate(i)) {
+     const int be=nearestBrothEvidence(quests,world.area,world.walkers[i].x,world.walkers[i].z);
+     if(be>=0) {
+      const auto& d=kBrothEvidence[static_cast<std::size_t>(be)];
+      if(!brothEvidenceOpen(d,clock.hour())) ambientText=d.closed;
+      else { brothCaseTake(quests,be); ambientText=brothEvidenceTakenText(quests,be); progress.changed(); }
       ambientTextTicks=ajitamaLoreDwellTicks(ambientText,longerPrompts);
       world.requireRelease(); return;
      }
