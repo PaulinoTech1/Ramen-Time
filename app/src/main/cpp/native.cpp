@@ -2649,6 +2649,15 @@ void drawBossArenaVenue(ramen::BossId id, bool opening = false) {
   const float pulse = active ? 1.0f : (0.55f + 0.35f * std::abs(std::sin(static_cast<float>(arenaTicks) * 0.25f)));
   const float h = active ? 0.14f : 0.03f;
   box(z.x, h, z.z, z.hx, h, z.hz, z.r * pulse, z.g * pulse, z.b * pulse);
+  // RT-9 (Grok Bot): readable without hue. A dark outline frames every
+  // telegraphed or active zone, and an active zone adds pale cross-bars,
+  // so telegraph vs active reads by shape and pattern in grayscale.
+  const float oy = h + 0.012f, t = 0.07f;
+  box(z.x, oy, z.z - z.hz, z.hx, 0.012f, t, 0.06f, 0.06f, 0.07f);
+  box(z.x, oy, z.z + z.hz, z.hx, 0.012f, t, 0.06f, 0.06f, 0.07f);
+  box(z.x - z.hx, oy, z.z, t, 0.012f, z.hz, 0.06f, 0.06f, 0.07f);
+  box(z.x + z.hx, oy, z.z, t, 0.012f, z.hz, 0.06f, 0.06f, 0.07f);
+  if (active) for (int k = -1; k <= 1; ++k) box(z.x + static_cast<float>(k) * z.hx * 0.5f, oy, z.z, 0.06f, 0.012f, z.hz, 0.94f, 0.94f, 0.90f);
  }
 }
 // AAA Slice 1.1: Practice Rooster visual arena — rattling silhouette, telegraph

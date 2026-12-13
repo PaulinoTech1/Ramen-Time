@@ -41,12 +41,14 @@ void colliderDerivation() {
  std::cout<<"shop props: "<<totalSolid<<" solid colliders of "<<totalDrawn<<" drawn boxes across "<<kBossCount<<" bosses\n";
  // Flat differentials do not collide: RailConductor sleepers and
  // ChalkComb triangles add nothing beyond the 9 interior props.
- require(bossShopColliders(BossId::RailConductor).count==4,"flat track sleepers do not collide");
- require(bossShopColliders(BossId::ChalkComb).count==4,"flat chalk triangles do not collide");
- require(bossShopColliders(BossId::KettleWarden).count==4,"overhead steam pipes do not collide");
+ // RT-9: venue cover now collides too (Rail +2 barriers, Chalk +3 steps,
+ // Kettle +3 main and valves); the flat and overhead differentials still add nothing.
+ require(bossShopColliders(BossId::RailConductor).count==4+2,"flat track sleepers do not collide");
+ require(bossShopColliders(BossId::ChalkComb).count==4+3,"flat chalk triangles do not collide");
+ require(bossShopColliders(BossId::KettleWarden).count==4+3,"overhead steam pipes do not collide");
  // Solid differentials do: CensusHen queue rails, Glassbeak shards.
- require(bossShopColliders(BossId::CensusHen).count==10,"queue rails collide");
- require(bossShopColliders(BossId::Glassbeak).count==10,"prism shards collide");
+ require(bossShopColliders(BossId::CensusHen).count==10+4,"queue rails collide"); // RT-9: +4 booths and desks
+ require(bossShopColliders(BossId::Glassbeak).count==10+3,"prism shards collide"); // RT-9: +prism and 2 panes
 }
 
 void resolveRules() {

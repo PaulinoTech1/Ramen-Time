@@ -104,6 +104,22 @@ inline ArenaMechanicState evaluateArenaMechanics(BossId id, std::uint64_t ticks)
  return st;
 }
 
+// RT-9 (Grok Bot, 2026-12-13): cover. A player hugging a solid venue
+// structure (within 0.55 of its footprint) is in its lee: wind and
+// currents do not push them and active hazard zones do not chip them.
+// Every arena's layout therefore matters to its hazard pattern, and
+// each shelter fits only a few players, so a 12-player party still has
+// to move. Deterministic: geometry only, no RNG.
+inline constexpr float kArenaCoverLee=0.55f;
+inline bool arenaCoverShelters(BossId id,float x,float z) {
+ const auto& spec=bossArenaSpec(id);
+ for(int s=0;s<spec.structureCount && s<4;s++) {
+  const auto& st=spec.structures[static_cast<std::size_t>(s)];
+  if(!(st.y-st.hy<=0.12f && st.y+st.hy>=0.35f)) continue;
+  if(std::abs(x-st.x)<=st.hx+kArenaCoverLee && std::abs(z-st.z)<=st.hz+kArenaCoverLee) return true;
+ }
+ return false;
+}
 inline void stepArenaMechanics(BossId id, Arena& arena, unsigned effectivePresence) {
  if (!arena.combatJuiceEnabled) return;
  const auto st = evaluateArenaMechanics(id, arena.ticks);
@@ -116,7 +132,7 @@ inline void stepArenaMechanics(BossId id, Arena& arena, unsigned effectivePresen
   const float prevX = p.x, prevZ = p.z;
   // Wind / current push (blocked behind Elm Park windbreak shelters at |x|>4.2 && |z|<1.5)
   if (st.windPushX != 0.f && !p.evading) {
-   const bool sheltered = (id == BossId::BlizzardBroody && std::abs(p.x) > 4.2f && std::abs(p.z) < 1.5f);
+   const bool sheltered = (id == BossId::BlizzardBroody && std::abs(p.x) > 4.2f && std::abs(p.z) < 1.5f) || arenaCoverShelters(id, p.x, p.z);
    if (!sheltered) {
     p.x = std::clamp(p.x + st.windPushX, -arena.playerHalfWidth(), arena.playerHalfWidth());
    }
@@ -135,7 +151,7 @@ inline void stepArenaMechanics(BossId id, Arena& arena, unsigned effectivePresen
    clampPlayer(p.x, p.z, arena.playerHalfWidth());
   }
   // Active hazard zone chip damage (respects dodge i-frames, guard, and revive cover)
-  if (damageTick && !p.evading && p.reviveProtectionTicks == 0) {
+  if (damageTick && !p.evading && p.reviveProtectionTicks == 0 && !arenaCoverShelters(id, p.x, p.z)) {
    for (int zi = 0; zi < st.zoneCount; ++zi) {
     const auto& z = st.zones[static_cast<std::size_t>(zi)];
     if (z.phase != ArenaHazardPhase::Active) continue;

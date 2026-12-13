@@ -237,10 +237,10 @@ inline std::array<ArenaStructure,kBossShopDifferentialCount> bossShopDifferentia
    for(int i=0;i<6;i++) put(i,(i%2?4.8f:-4.8f),1.5f,-3.f+1.2f*float(i/2),0.18f,1.5f,0.18f,false);
    break;
   case ShopDifferentialPattern::SnowShelters: // windbreak blocks at edges
-   for(int i=0;i<6;i++) put(i,(i%2?5.6f:-5.6f),0.6f,-3.f+1.5f*float(i/2),0.35f,0.6f,0.7f,false);
+   for(int i=0;i<6;i++) put(i,(i%2?4.9f:-4.9f),0.6f,-3.2f+1.7f*float(i/2),0.35f,0.6f,0.45f,false); // RT-9: spaced so no gap is narrower than a player (was 0.1 apart) and clear of the ticket machine
    break;
   case ShopDifferentialPattern::OrchardCrates: // curved crate rows
-   for(int i=0;i<6;i++) { const float x=-5.f+2.f*float(i); put(i,x,0.4f,(i%2?2.8f:-2.8f)+0.12f*x,0.45f,0.4f,0.45f,false); }
+   for(int i=0;i<6;i++) { const float x=-4.f+1.6f*float(i); put(i,x,0.4f,(i%2?2.8f:-2.4f)+0.12f*x,0.4f,0.4f,0.4f,false); } // RT-9: rows pulled in off the wall tables and the counter corner
    break;
   case ShopDifferentialPattern::FlueStacks: // tall brick stacks
    for(int i=0;i<6;i++) put(i,(i%3-1)*3.8f,1.1f,(i<3?-2.8f:2.8f),0.4f,1.1f,0.4f,false);
@@ -249,25 +249,28 @@ inline std::array<ArenaStructure,kBossShopDifferentialCount> bossShopDifferentia
    for(int i=0;i<6;i++) { const float a=float(i)*1.0472f; put(i,std::cos(a)*4.6f,1.2f,std::sin(a)*3.4f,0.2f,1.2f,0.2f,false); }
    break;
   case ShopDifferentialPattern::StackShelves: // aisle shelf walls
-   for(int i=0;i<6;i++) put(i,(i%2?4.8f:-4.8f),0.95f,-2.4f+1.6f*float(i/2),0.3f,0.95f,0.7f,false);
+   for(int i=0;i<6;i++) put(i,(i%2?4.8f:-4.8f),0.95f,-2.8f+1.8f*float(i/2),0.3f,0.95f,0.5f,false); // RT-9: aisle gaps widened from 0.2 to 0.8 and clear of the wall tables
    break;
   case ShopDifferentialPattern::TickerStands: // stands around the pit
    for(int i=0;i<6;i++) { const float a=float(i)*1.0472f; put(i,std::cos(a)*4.0f,0.7f,std::sin(a)*2.9f,0.35f,0.7f,0.12f,true); }
    break;
   case ShopDifferentialPattern::LanternPosts: // lit path posts
-   for(int i=0;i<6;i++) put(i,-5.f+2.f*float(i),1.0f,(i%2?3.4f:-3.4f),0.14f,1.0f,0.14f,true);
+   for(int i=0;i<6;i++) put(i,-4.5f+1.8f*float(i),1.0f,(i%2?3.0f:-3.0f),0.14f,1.0f,0.14f,true); // RT-9: off the counter front and the wall table
    break;
   case ShopDifferentialPattern::GoldenRacks: // counter racks flanking
-   for(int i=0;i<6;i++) put(i,(i%2?5.8f:-5.8f),0.75f,-3.f+1.5f*float(i/2),0.4f,0.75f,0.4f,false);
+   for(int i=0;i<6;i++) put(i,(i%2?5.8f:-5.8f),0.75f,-2.0f+1.35f*float(i/2),0.4f,0.75f,0.3f,false); // RT-9: clear of the venue corner pillars and the ticket machine
    break;
   case ShopDifferentialPattern::BraisingRings: // ring segments (flat bars)
    for(int i=0;i<6;i++) { const float a=float(i)*1.0472f; put(i,std::cos(a)*3.4f,0.04f,std::sin(a)*2.6f,0.9f,0.04f,0.18f,true); }
    break;
   case ShopDifferentialPattern::TankVessels: // vessel blocks
-   for(int i=0;i<6;i++) put(i,(i%3-1)*4.4f,0.85f,(i<3?-3.6f:3.6f),0.65f,0.85f,0.65f,false);
+   // RT-9: two north vessels flank the boss start (the old centre vessel
+   // sat on it and grazed the counter) and four stand along the south;
+   // all clear of the counter and wall tables (were 0.35 pinches).
+   for(int i=0;i<6;i++) { if(i<2) put(i,i==0?-4.6f:4.6f,0.85f,-2.2f,0.55f,0.85f,0.55f,false); else put(i,-4.f+2.6667f*float(i-2),0.85f,3.6f,0.55f,0.85f,0.55f,false); }
    break;
   case ShopDifferentialPattern::ClocheTables: // tasting tables
-   for(int i=0;i<6;i++) put(i,(i%3-1)*4.6f,0.5f,(i<3?-3.0f:3.0f),0.7f,0.5f,0.5f,false);
+   for(int i=0;i<6;i++) put(i,(i%3-1)*4.0f,0.5f,(i<3?-2.8f:2.8f),0.6f,0.5f,0.5f,false); // RT-9: off the counter and wall tables (were 0.1-0.65 pinches)
    break;
   case ShopDifferentialPattern::FifthBowlRings: // five rings + center marker
    for(int i=0;i<5;i++) put(i,0.f,0.03f,0.f,1.2f+0.9f*float(i),0.03f,0.1f,true);
@@ -321,6 +324,16 @@ inline BossShopColliders bossShopColliders(BossId id) {
  for(const auto& st:bossShopDifferentialProps(id)) {
   if(st.y-st.hy<=0.12f && st.y+st.hy>=0.35f)
    add(st.x,st.z,st.hx,st.hz,bossShopSpec(id).differentialName);
+ }
+ // RT-9 (Grok Bot, 2026-12-13): the venue layout structures in
+ // boss_arenas.h were drawn solid but never collided, so players ran
+ // through walls, pillars and tanks. The same solidity rule now makes
+ // them impose; they block players only (the boss keeps the counter-only
+ // rule above, which the balance probe needs).
+ const auto& venue=bossArenaSpec(id);
+ for(int s=0;s<venue.structureCount && s<4;s++) {
+  const auto& st=venue.structures[static_cast<std::size_t>(s)];
+  if(st.y-st.hy<=0.12f && st.y+st.hy>=0.35f) add(st.x,st.z,st.hx,st.hz,"arena cover");
  }
  return out;
 }
