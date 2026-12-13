@@ -299,7 +299,7 @@ int main() {
   require(ramen::v5::kVkHallLayerASlot >= 4096u + 1024u,
           "hall Layer A slot clears the boss resident range");
   require(ramen::npcCacheIndex(63) < 4096u, "NPC slots clear the boss base");
-  require(ramen::districtCacheIndex(9) < static_cast<unsigned>(ramen::kRenderCacheNpcIndexBase),
+  require(ramen::districtCacheIndex(11) < static_cast<unsigned>(ramen::kRenderCacheNpcIndexBase),
           "district slots clear the NPC range");
   require(ramen::actorCacheIndex(11) < ramen::districtCacheIndex(0),
           "actor slots clear the district range");
