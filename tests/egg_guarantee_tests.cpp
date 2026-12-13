@@ -82,7 +82,7 @@ void checkEncounterPiles(const char* name, BossId id) {
     REQUIRE(ticksToPickup(e, 1, 120) >= 0);
     REQUIRE(p.inventory > 0);
   }
-  // Regional grant stays +1 per pickup (no egg flood) and caps at 8.
+  // RT-10: each regional pickup takes kEggStackTake (5) and caps at 8.
   {
     Enc f(id, 1);
     park(f);
@@ -93,11 +93,11 @@ void checkEncounterPiles(const char* name, BossId id) {
     p.pickupCooldown = 0;
     auto in = connectedInputs(1);
     f.step(in);
-    REQUIRE(p.inventory == 1);
+    REQUIRE(p.inventory == kEggStackTake);
     for (int t = 0; t < 600; ++t) { f.step(in); f.arena.clearEvents(); }
     REQUIRE(p.inventory == 8);
   }
-  std::printf("egg_guarantee: %s piles+pad refill, +1 grant, cap 8\n", name);
+  std::printf("egg_guarantee: %s piles+pad refill, +5 grant, cap 8\n", name);
 }
 
 // Depletion mid-fight: inventory zeroed at an arbitrary position, the
@@ -113,15 +113,22 @@ void checkDepletionWalk(const char* name, BossId id) {
   p.pickupCooldown = 0;
   const float tx = Arena::supplyX(4), tz = Arena::supplyZ(4);
   long firstPickup = -1;
+  // RT-10: RT-9 venue cover (e.g. the Truffle dividers) blocks the straight
+  // diagonal, so the walk goes west along the open z=-2 row first, then to
+  // the pile, the way a player routes around a divider.
+  bool leg1 = true;
   for (long t = 0; t < 300; ++t) {
     auto in = connectedInputs(1);
-    const float mx = tx - p.x, mz = tz - p.z;
+    if (leg1 && std::fabs(p.x - tx) < .3f) leg1 = false;
+    const float gx = tx, gz = leg1 ? -2.f : tz;
+    const float mx = gx - p.x, mz = gz - p.z;
     const float ml = std::sqrt(mx * mx + mz * mz);
     if (ml > .3f) { in[0].x = mx / ml; in[0].z = mz / ml; }
     e.step(in);
     if ((p.events & 1u) != 0 && firstPickup < 0) firstPickup = t;
     e.arena.clearEvents();
   }
+  if (!(firstPickup > 0 && firstPickup < 300)) std::printf("egg_guarantee: %s depletion walk failed (first=%ld, ended at %.2f,%.2f)\n", name, firstPickup, p.x, p.z);
   REQUIRE(firstPickup > 0 && firstPickup < 300);  // >0 pins the walk was required
   REQUIRE(p.inventory > 0);
   std::printf("egg_guarantee: %s depletion walk refills at tick %ld\n", name, firstPickup);
@@ -166,7 +173,7 @@ void checkOpening() {
   REQUIRE(p.inventory == 0);  // no collect, no refill: the opening rule
   in[0].collect = true;
   a.step(in);
-  REQUIRE(p.inventory == 3);
+  REQUIRE(p.inventory == kEggStackTake);  // RT-10: 5 per interaction in the opening too
   std::printf("egg_guarantee: opening piles refill with collect only\n");
 }
 

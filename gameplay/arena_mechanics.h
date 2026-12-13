@@ -26,8 +26,70 @@ struct ArenaMechanicState {
  float windPushX{0.f};
 };
 
+// RT-10 (Grok Bot, 2026-12-13): signature arena hazards. Each boss whose
+// name suggests a floor pattern gets its own (named in boss_signatures.h):
+// same 240-tick cycle as the shared primitives (50-tick Telegraph, then a
+// 45-tick Active window, then Idle), so every zone is outlined before it
+// can chip, the dodge window matches the existing fair window, and the RT-9
+// cover rule (arenaCoverShelters) still protects anyone hugging a structure.
+// Moving hazards (Express Train, Rolling Pork Log) telegraph their whole
+// lane and then sweep a segment along it. Kettle, Blizzard, Brine and
+// Golden keep their existing patterns (already name-themed). Pure function
+// of (id, ticks): deterministic and replayable.
+inline bool signatureArenaHazard(BossId id, std::uint64_t ticks, ArenaMechanicState& st) {
+ const auto& spec = bossArenaSpec(id);
+ const int cycle = static_cast<int>(ticks % 240u);
+ const int k = static_cast<int>((ticks / 240u) % 6u);
+ const ArenaHazardPhase ph = (cycle >= 145 && cycle < 195) ? ArenaHazardPhase::Telegraph
+                           : (cycle >= 195) ? ArenaHazardPhase::Active : ArenaHazardPhase::Idle;
+ const float sweep = ph == ArenaHazardPhase::Active ? static_cast<float>(cycle - 195) / 44.f : 0.f; // 0..1 across Active
+ auto add = [&](float x, float z, float hx, float hz) {
+  if (st.zoneCount < 4) st.zones[static_cast<std::size_t>(st.zoneCount++)] = {x, z, hx, hz, ph, spec.hazardR, spec.hazardG, spec.hazardB};
+ };
+ switch (id) {
+  case BossId::CensusHen: add(0.f, -2.6f + 2.6f * static_cast<float>(k % 3), 7.2f, 0.85f); return true; // Roll Call: one row stamped
+  case BossId::Glassbeak: if (k % 2 == 0) add(0.f, 0.6f, 7.2f, 0.5f); else add(0.f, 0.25f, 0.5f, 4.75f); return true; // Prism Beam
+  case BossId::RailConductor: { // Express Train
+   if (ph != ArenaHazardPhase::Active) { add(0.f, 0.f, 7.2f, 1.35f); return true; }
+   const float dir = (k % 2 == 0) ? 1.f : -1.f;
+   add(dir * (-6.f + 12.f * sweep), 0.f, 1.6f, 1.35f); return true;
+  }
+  case BossId::ChalkComb: { // Chalk Lines: three parallel lines, the set shifts each cycle
+   static constexpr float lx[2][3]{{-4.5f, 0.f, 4.5f}, {-5.6f, -2.25f, 2.25f}};
+   for (int i = 0; i < 3; ++i) add(lx[k % 2][i], 0.25f, 0.35f, 4.75f);
+   return true;
+  }
+  case BossId::LatticeBantam: { const bool a = k % 2 == 0; add(a ? -4.4f : -1.3f, 3.0f, 1.0f, 1.2f); add(a ? 1.3f : 4.4f, 3.0f, 1.0f, 1.2f); return true; } // Gantry Drop
+  case BossId::OrchardHen: { // Falling Fruit: 4 of 8 spots
+   static constexpr float sx[8]{-5.f, -2.f, 1.f, 4.f, -4.f, -1.f, 2.f, 5.f};
+   static constexpr float sz[8]{-3.2f, -3.2f, -3.2f, -3.2f, 0.4f, 0.4f, 0.4f, 0.4f};
+   for (int i = 0; i < 4; ++i) { const int s = (i * 2 + k) % 8; add(sx[s], sz[s], 0.7f, 0.7f); }
+   return true;
+  }
+  case BossId::ChimneyRooster: add(-2.4f, 0.25f, 0.8f, 4.75f); add(2.4f, 0.25f, 0.8f, 4.75f); return true; // Soot Columns
+  case BossId::Bellringer: { // Toll Ring: square ring, wider each toll
+   const float r = 1.6f + 1.1f * static_cast<float>(k % 3); // 1.6, 2.7, 3.8: the widest ring stays clear of the north counter
+   add(0.f, -r, r + 0.3f, 0.3f); add(0.f, r, r + 0.3f, 0.3f); add(-r, 0.f, 0.3f, r); add(r, 0.f, 0.3f, r);
+   return true;
+  }
+  case BossId::ArchivistChick: add(0.f, 0.f, 2.6f, 2.2f); return true; // Quiet Please: the reading room
+  case BossId::BrothBroker: if (k % 2 == 0) add(0.f, 0.f, 3.0f, 2.3f); else { add(-5.4f, 0.25f, 1.4f, 3.0f); add(5.4f, 0.25f, 1.4f, 3.0f); } return true; // Market Crash
+  case BossId::LanternFowl: if (k % 2 == 0) add(0.f, 0.25f, 2.6f, 4.0f); else { add(-5.4f, 0.25f, 1.4f, 4.0f); add(5.4f, 0.25f, 1.4f, 4.0f); } return true; // Flare
+  case BossId::ChashuEmperor: { // Rolling Pork Log
+   if (ph != ArenaHazardPhase::Active) { add(0.f, (k % 2 == 0) ? -1.6f : 1.9f, 7.2f, 1.0f); return true; }
+   const float dir = (k % 2 == 0) ? 1.f : -1.f;
+   add(dir * (-6.f + 12.f * sweep), (k % 2 == 0) ? -1.6f : 1.9f, 1.2f, 1.0f); return true;
+  }
+  case BossId::TonkotsuTitan: { const bool a = k % 2 == 0; add(a ? -3.f : 3.f, -1.6f, 1.0f, 1.0f); add(a ? 3.f : -3.f, 2.2f, 1.0f, 1.0f); return true; } // Broth Geyser
+  case BossId::TruffleTyrant: if (k % 2 == 0) add(0.f, 0.25f, 1.6f, 4.0f); else { add(-4.6f, 0.25f, 1.6f, 4.0f); add(4.6f, 0.25f, 1.6f, 4.0f); } return true; // Spore Cloud
+  case BossId::SusanoChicken: { const int j = k % 3; add(0.f, -2.f + 2.f * static_cast<float>(j), 7.2f, 0.45f); add(-3.f + 3.f * static_cast<float>(j), 0.25f, 0.45f, 4.75f); return true; } // Storm Cross
+  default: return false;
+ }
+}
+
 inline ArenaMechanicState evaluateArenaMechanics(BossId id, std::uint64_t ticks) {
  ArenaMechanicState st{};
+ if (signatureArenaHazard(id, ticks, st)) return st;
  const auto& spec = bossArenaSpec(id);
  const int cycle = static_cast<int>(ticks % 240u);
 

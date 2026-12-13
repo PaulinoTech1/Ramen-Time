@@ -36,7 +36,7 @@ int main() {
  {
   Arena room(true); room.setPresence(1); room.players[0].x=9.2f; room.players[0].z=2; room.players[0].inventory=0;
   auto in=idle(); in[0].collect=true; room.step(in);
-  require(room.players[0].x>7.f && room.players[0].inventory==3,"expanded arena side floor has reachable egg supplies");
+  require(room.players[0].x>7.f && room.players[0].inventory==5,"expanded arena side floor has reachable egg supplies");
   require(room.targetHealth==600 && room.phaseMaxHealth==600,"widening does not increase boss HP");
   room.eggs[0]={8.2f,0,3,0,0,0,true,10}; room.step(idle());
   require(room.eggs[0].active && room.eggs[0].x>8.f,"eggs cross the old projectile boundary");

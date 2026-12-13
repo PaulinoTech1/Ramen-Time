@@ -45,6 +45,7 @@
 #include <string>
 #include "arena.h"
 #include "boss_registry.h"
+#include "boss_signatures.h"
 #include "levels.h"
 #include "loadouts.h"
 #include "mastery.h"
@@ -249,6 +250,24 @@ inline unsigned suiteTierSoyOwned(SuiteTier tier) {
 // loadout's slotted techniques, mastery tier from the equipped
 // techniques' XP via masteryTier/masteryName, soy name from kSoy
 // via suiteTierSoy. The line follows the tier picker as it cycles.
+// RT-10 (Grok Bot): a boss's signature attacks for the Boss Suite, from
+// boss_signatures.h. Words only (no colour cue); the select screen shows the
+// summary line for the highlighted boss, the loadout card the full lines.
+inline std::string suiteAttackSummaryLine(BossId id) {
+ const auto& s=bossSignature(id);
+ std::string out="Attacks: ";
+ for(int i=0;i<3;i++) { if(i) out+=" | "; out+=s.attacks[static_cast<std::size_t>(i)]; }
+ out+=" | Arena: ";
+ out+=s.hazard;
+ return out;
+}
+inline std::string suiteAttackDetailText(BossId id) {
+ const auto& s=bossSignature(id);
+ std::string out="Watch for:\n";
+ for(int i=0;i<3;i++) { out+="- "; out+=s.attacks[static_cast<std::size_t>(i)]; out+=": "; out+=s.lines[static_cast<std::size_t>(i)]; out+='\n'; }
+ out+="- Arena, "; out+=s.hazard; out+=": "; out+=s.hazardLine; out+='\n';
+ return out;
+}
 inline std::string suiteTierDetailLine(SuiteTier tier) {
  const CharacterLevel level=suiteTierLevel(tier);
  const PlayerLoadout loadout=suiteTierLoadout(tier);
@@ -448,6 +467,9 @@ struct BossSuite {
   out+='\n';
   int party=0;
   for(int i=0;i<12;i++) if((kitPresent&(1u<<static_cast<unsigned>(i)))!=0) ++party;
+  // RT-10: what this boss does, in words. One line each in a small party;
+  // a crowded lobby (3+) gets the one-line summary so the card still fits Large UI.
+  if(party<=2) out+=suiteAttackDetailText(pendingBoss); else { out+=suiteAttackSummaryLine(pendingBoss); out+='\n'; }
   if(lastHost>=0) { out+='P'; out+=std::to_string(lastHost+1); out+=" starts the fight. Everyone else: pick items, then Ready.\n"; }
   else out+="No controller connected\n";
   const bool full=party<=2;
@@ -504,6 +526,8 @@ struct BossSuite {
   if(lastHost>=0) { out+='P'; out+=std::to_string(lastHost+1); out+=" chooses\n"; }
   else out+="No controller connected\n";
   out+=suiteTierDetailLine(tier);
+  out+='\n';
+  out+=suiteAttackSummaryLine(suiteRowBoss(selection));
   out+='\n';
   for(int i=0;i<kSuiteRowCount;i++) {
    const BossId id=suiteRowBoss(i);

@@ -34,6 +34,7 @@ constexpr float kStep=1.f/60.f;
 struct Input { float x{},z{},aimX{},aimZ{}; bool fire{},connected{}; bool dodge{},charge{},cancel{},interact{},collect{}; bool guard{}; bool lockToggle{},aimHold{}; };
 inline constexpr float kAimLineMax=8.f;      // the L2 aim line's longest reach, world units
 inline constexpr float kAimWalkFactor=.5f;   // walk speed while holding L2 in a fight
+inline constexpr int kEggStackTake=5;        // RT-10: eggs taken per egg-stack interaction, every boss fight
 inline constexpr float kLockStickOverride=.5f; // a right stick past this aims by hand even while locked
 inline constexpr int kLockOnDurationTicks=180; // an R3 lock lasts 3s at 60Hz, then auto-clears (retune here)
 inline constexpr int kLockRelockCooldownTicks=120; // ticks after ANY lock end before R3 can lock again (retune here)
@@ -504,11 +505,14 @@ struct Arena {
    // spawn pad. The working set is the piles nearSupply() sees (8, or 12
    // in a wide arena) plus the player's own pad; the renderer draws
    // exactly the working piles, so drawn supply == working supply in
-   // every arena. The combat branch is untouched (piles + collect only),
-   // and the regional grant stays +1/s with cap 8, so pacing is unchanged.
+   // every arena. RT-10 (Grok Bot): each interaction now takes
+   // kEggStackTake=5 eggs in every fight (was +3 combat / +1 regional);
+   // caps (24 combat, 8 regional) and cooldowns are unchanged, so a pickup
+   // takes what fits and the remainder stays in the stack (stacks are an
+   // unlimited supply). lastPickupDelta is the real amount taken.
    if(!domainActive && (!combat || (in.collect && !in.cancel)) && (combat?p.refillTicks==0:p.pickupCooldown<=0) && p.inventory<(combat?24:8)
       && (combat?nearSupply(p.x,p.z):(nearSupply(p.x,p.z)||dx*dx+dz*dz<1.f))) {
-    const int beforePickup=p.inventory; p.inventory=std::min(combat?24:8,p.inventory+(combat?3:1)+build[i].pickupBonus); p.lastPickupDelta=p.inventory-beforePickup; p.lastPickupTick=ticks; p.pickupCooldown=(combat?.25f:1.f)*(build[i].miseEnPlace?.75f:1.f)*(1.f-static_cast<float>(build[i].masteryPickupCooldown)/100.f); p.refillTicks=combat?15:0; p.events|=1; grantMastery(i,kTechMiseEnPlace); grantMastery(i,kTechKaedama);
+    const int beforePickup=p.inventory; p.inventory=std::min(combat?24:8,p.inventory+kEggStackTake+build[i].pickupBonus); /* RT-10: every egg-stack interaction takes 5 (opening, regional, Boss Suite); the cap clips it and the rest stays in the stack */ p.lastPickupDelta=p.inventory-beforePickup; p.lastPickupTick=ticks; p.pickupCooldown=(combat?.25f:1.f)*(build[i].miseEnPlace?.75f:1.f)*(1.f-static_cast<float>(build[i].masteryPickupCooldown)/100.f); p.refillTicks=combat?15:0; p.events|=1; grantMastery(i,kTechMiseEnPlace); grantMastery(i,kTechKaedama);
     if(build[i].healOnPickup>0) { const int beforeHeal=p.health; p.health=std::min(build[i].maxHealth,p.health+build[i].healOnPickup); reviveHoldHp[static_cast<std::size_t>(i)]+=std::max(0,p.health-beforeHeal); }
    }
    if((released || (in.fire && !p.charging)) && !in.cancel && !p.guarding && p.dodgeTime<=0 && (p.inventory>0 || domainActive) && p.throwCooldown<=0) for(auto& e:eggs) if(!e.active) { // no egg leaves a guarding hand
