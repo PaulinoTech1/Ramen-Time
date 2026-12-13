@@ -14,6 +14,8 @@ Join with configured Confirm/Cross. Options continues from the lobby. Left stick
 
 ## Build
 
+Watch changes on a physical Pixel with the [live preview workflow](docs/pixel-preview.md).
+
 Testing on another PC (just Visual Studio 2022 + one command, `tools\run-host-gate.cmd`): [docs/testing-on-another-pc.md](docs/testing-on-another-pc.md).
 
 ```powershell
