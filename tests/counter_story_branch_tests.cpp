@@ -27,17 +27,18 @@ static Session branchSession() {
  s.progress.openingVictory=false;
  return s;
 }
+// Quest 11 is the activists' march now (fourth_egg_march.h): its branch
+// is a brief that starts an event, not a menu. Liberation is earned at
+// the venue, never picked, so no locked line is shown; the generic
+// locked-option helpers stay pinned in testLockedOptions.
 static void testOpenCursor() {
  Session s=branchSession();
  require(storyPendingQuest(s.quests,s.story.visits,StoryTrigger::Counter)==11,"branch: the Fourth Egg is the pending quest at the counter");
  require(s.counterPanel()==5,"branch: the counter reports the story panel while a branch is pending");
  auto in=idle();
  s.step(in,1);
- require(s.storyQuests.lastPending==11,"branch: the branch is open");
- require(s.storyQuests.selection==1,"branch: the opening cursor is the first unlocked option, not locked Liberation");
- auto won=branchSession(); won.progress.openingVictory=true; auto win=idle();
- won.step(win,1);
- require(won.storyQuests.selection==0,"branch: with the opening won, Liberation is selectable and the cursor starts there");
+ require(s.storyQuests.egg.open() && s.storyQuests.egg.stage==EggStage::Brief,"branch: the march brief is open");
+ require(s.storyQuests.egg.selection==0,"branch: the cursor opens on Lead the march");
 }
 static void testLockedOptions() {
  require(storyOptionLocked(11,0,false),"branch: Liberation is locked while the opening is unwon");
@@ -49,34 +50,33 @@ static void testLockedOptions() {
  require(!storyChoose(s.quests,s.progress,11,0,15,false),"branch: Confirm on locked Liberation refuses");
  require(s.quests.choices[11]==0,"branch: the locked refusal records no choice");
 }
-static void testBranchNavSkipsLocked() {
+static void testBranchNav() {
  Session s=branchSession();
  auto in=idle(); s.step(in,1);
- require(s.storyQuests.selection==1,"nav: the cursor opens on the first unlocked option");
+ require(s.storyQuests.egg.selection==0,"nav: the cursor opens on the first line");
  in[0].z=1; s.step(in,1); in[0].z=0; s.step(in,1);
- require(s.storyQuests.selection==2,"nav: stick down moves to the next option");
+ require(s.storyQuests.egg.selection==1,"nav: stick down moves to Not now");
  in[0].z=1; s.step(in,1); in[0].z=0; s.step(in,1);
- require(s.storyQuests.selection==1,"nav: stick down wraps past the locked option");
- in[0].z=-1; s.step(in,1); in[0].z=0; s.step(in,1);
- require(s.storyQuests.selection==2,"nav: stick up wraps past the locked option");
- require(s.meal.diners[0].cursor==0,"nav: the counter cursor never moves while the branch owns the frame");
+ require(s.storyQuests.egg.selection==0,"nav: stick down wraps");
+ require(s.meal.diners[0].cursor==0,"nav: the counter cursor never moves while the brief owns the frame");
 }
-static void testResolveThenCounterWorks() {
+static void testNotNowThenCounterWorks() {
  Session s=branchSession();
  auto in=idle(); s.step(in,1);
+ in[0].z=1; s.step(in,1); in[0].z=0; s.step(in,1);
  in[0].fire=true; s.step(in,1);
- require(s.quests.choices[11]==2 && s.quests.stages[11]==3,"resolve: Confirm on the unlocked default resolves the branch");
- require(storyPendingQuest(s.quests,s.story.visits,StoryTrigger::Counter)==-1,"resolve: no branch pending after the choice");
- require(s.meal.counterOpen,"resolve: the counter stays open after resolving");
+ require(s.quests.choices[11]==0 && s.quests.stages[11]==2,"defer: Not now records no choice");
+ require(storyPendingQuest(s.quests,s.story.visits,StoryTrigger::Counter)==11 && !s.storyQuests.egg.open(),"defer: the brief waits for the next visit");
+ require(s.meal.counterOpen,"defer: the counter stays open");
  in[0].fire=false; s.step(in,1);
  in[0].z=1; s.step(in,1); in[0].z=0; s.step(in,1);
- require(s.meal.diners[0].cursor==1,"resolve: the counter cursor moves again once the branch is resolved");
+ require(s.meal.diners[0].cursor==1,"defer: the counter cursor moves again once the brief is put off");
 }
 static void testCircleClosesCounter() {
  Session s=branchSession();
  auto in=idle();
  for(int t=0;t<70;t++) s.step(in,1); // Past the 60-tick dodge guard.
- require(s.meal.counterOpen && s.storyQuests.lastPending==11,"close: the branch is still pending after a minute at the counter");
+ require(s.meal.counterOpen && s.storyQuests.egg.open(),"close: the brief is still open after a minute at the counter");
  require(s.counterPanel()==5,"close: the counter still reports the story panel");
  auto dodge=idle(); dodge[0].dodge=true; s.step(dodge,1);
  require(!s.meal.counterOpen,"close: Circle closes the counter");
@@ -118,8 +118,8 @@ int main() {
  testBranchHeaderGrammar();
  testOpenCursor();
  testLockedOptions();
- testBranchNavSkipsLocked();
- testResolveThenCounterWorks();
+ testBranchNav();
+ testNotNowThenCounterWorks();
  testCircleClosesCounter();
  testBranchRendersAlone();
  std::cout<<"Counter story branch checks="<<checks<<" PASS\n";
