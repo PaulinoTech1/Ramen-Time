@@ -418,6 +418,10 @@ struct Session {
  // Hunger (2026-12-12): diners whose tier dropped at the last encounter end,
  // for the post-fight growl. Transient, never saved.
  unsigned hungerGrowlAfterFight{};
+ // The H mark for a Starving diner: exploring only, never in a regional fight or cinematic.
+ bool hungerMarkVisible(unsigned i) const {
+  return i<12 && world.exploring && !regional.has_value() && cinematicDef==nullptr && tierOf(meal.diners[i].fullness)==HungerTier::Starving;
+ }
  void endEncounterHunger(unsigned mask) { hungerGrowlAfterFight|=meal.encounterEnded(mask&4095u); }
  // Hunger reminder (2026-12-12): a Starving player gets one growl on arriving
  // at a boss gate (or on "Challenge again" at the counter). The latch re-arms

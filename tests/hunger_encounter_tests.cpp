@@ -131,6 +131,15 @@ int main() {
    auto f=std::make_unique<ramen::Session>(); exploreIn(*f,ramen::AreaId::Market,1); f->meal.diners[0].fullness=40;
    f->openCounter(); f->meal.diners[0].cursor=ramen::kActionFightAgain; for(int t=0;t<5;t++) tick(*f,idle(),1);
    require(f->hungerGrowlNow==0u,"counter: not Starving never growls"); }
+ { // Task 4: the H mark is visible only for a Starving diner while exploring.
+  auto s=std::make_unique<ramen::Session>(); exploreIn(*s,ramen::AreaId::Market,1);
+  s->meal.diners[0].fullness=40;
+  require(!s->hungerMarkVisible(0),"mark: not Starving is hidden");
+  s->meal.diners[0].fullness=10;
+  require(s->hungerMarkVisible(0),"mark: Starving while exploring is shown");
+  require(!s->hungerMarkVisible(12),"mark: out-of-range seat is hidden");
+  s->regional.emplace(ramen::KettleWardenEncounter{BossId::KettleWarden,1u,0u});
+  require(!s->hungerMarkVisible(0),"mark: hidden during a regional fight"); }
  std::cout<<"hunger_encounter tests passed ("<<checks<<" checks)\n";
  return 0;
 }

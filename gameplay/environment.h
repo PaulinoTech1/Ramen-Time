@@ -15,6 +15,7 @@
 #include "procedural_textures.h"
 #include "visuals.h"
 #include "player_number.h"
+#include "hunger_mark.h"
 #include "restaurant.h"
 #include "scenes/market_showcase.h"
 namespace ramen {
@@ -219,6 +220,7 @@ inline Model buildCounterModel(const Restaurant& r,unsigned presence) {
   appendPlayerNumber(m,x,1.85f,z,i+1,c[0],c[1],c[2]); // number, not dots: the digit identifies the diner
   add(x,2.1f,z,.4f,.03f,.05f,.15f,.12f,.1f); // fullness backdrop
   add(x-.4f+.4f*static_cast<float>(d.fullness)/100.f,2.11f,z+.01f,.4f*static_cast<float>(d.fullness)/100.f,.035f,.055f,.95f,.6f,.15f); // fullness fill
+  if(tierOf(d.fullness)==HungerTier::Starving) appendHungerMark(m,x,2.40f,z); // Starving: red H above the fullness bar
   int slot=0;
   for(int k=0;k<kFoodCount;k++) for(int n=0;n<d.tray[static_cast<std::size_t>(k)];n++,slot++)
    add(x-.25f+.1f*static_cast<float>(slot),1.25f,-8.78f,.045f,.05f,.045f,food[k][0],food[k][1],food[k][2]); // tray items
