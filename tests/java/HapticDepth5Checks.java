@@ -80,7 +80,7 @@ public final class HapticDepth5Checks {
   byte[] relayed=TriggerReport.bluetooth(0,TriggerReport.relayRight(msg),TriggerReport.relayLeft(msg));
   check(relayed[13]==0 && relayed[24]==0);
 
-  // Producer census unchanged (depth 4): 31 events, 25
+  // Producer census unchanged (depth 4): 32 events, 26
   // reachable, the same 6 dead pending the snapshot decision.
   EnumSet<Feedback.Event> reachable=EnumSet.noneOf(Feedback.Event.class);
   for(int bit=0;bit<=24;bit++) {

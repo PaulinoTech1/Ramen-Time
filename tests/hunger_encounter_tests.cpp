@@ -81,7 +81,37 @@ int main() {
    require(s.meal.diners[0].fullness==10 && s.hungerGrowlAfterFight==0u,"suite wipe: no step"); }
  { // the scripted opening loss does not count
    ramen::Session s; finishOpening(s); const int before=s.meal.diners[0].fullness; for(auto& p:s.arena.players) p.health=0; tick(s,idle());
+   require(s.progress.result==ramen::RunResult::Defeat,"the opening loss really happened");
    require(s.meal.diners[0].fullness==before && s.hungerGrowlAfterFight==0u,"opening loss: no step"); }
+ { // F2: a participant who left the regional fight early still pays; a never-present diner does not
+   ramen::Session s; s.meal.diners[0].fullness=70; s.meal.diners[1].fullness=70; s.meal.diners[2].fullness=70;
+   require(s.startRegionalFight(BossId::KettleWarden,3),"two-player fight starts");
+   resolveIntro(s,3);
+   for(int t=0;t<5;t++) s.step(idle(),1); // slot 2 leaves mid-fight
+   s.regional->setBossHealth(1);
+   auto& p0=s.regional->arena().players[0]; p0.x=0; p0.z=1; p0.facingX=0; p0.facingZ=-1;
+   auto fire=idle(); fire[0].fire=true; s.step(fire,1);
+   for(int t=0;t<300 && s.regionalActive();t++) s.step(idle(),1);
+   require(!s.regionalActive(),"the fight ends");
+   require(s.meal.diners[0].fullness==55 && s.meal.diners[1].fullness==55,"leaver and stayer both lose 15");
+   require(s.meal.diners[2].fullness==70,"a never-present diner is untouched"); }
+ { // F1: a fight ending beside a guarded gate does not double-growl; leaving re-arms
+   auto sp=std::make_unique<ramen::Session>(); auto& s=*sp;
+   exploreIn(s,ramen::AreaId::Canal,1); s.progress.genoGreeted=true; s.refreshGateGuards();
+   const auto& canal=ramen::kAreas[static_cast<std::size_t>(ramen::AreaId::Canal)];
+   s.world.walkers[0]={canal.eastGateX-2.24f,0.f}; s.meal.diners[0].fullness=30;
+   s.step(idle(),1);
+   if(!s.regional.has_value()) require(s.startRegionalFight(BossId::KettleWarden,1),"fight starts");
+   resolveIntro(s,1);
+   s.regional->arena().players[0].health=0; for(int t=0;t<10 && s.regionalActive();t++) s.step(idle(),1);
+   require(!s.regionalActive() && s.meal.diners[0].fullness==15,"the wipe drops P1 to Starving");
+   require((s.hungerGrowlAfterFight&1u)!=0,"post-fight growl queued");
+   s.hungerGrowlNow=0u; for(int t=0;t<3;t++) s.step(idle(),1);
+   require(s.nearBossGate(0),"P1 still stands at the gate");
+   require((s.hungerGrowlNow&1u)==0,"no second growl at the gate after the fight");
+   s.world.walkers[0]={0.f,0.f}; s.step(idle(),1); s.step(idle(),1);
+   s.world.walkers[0]={canal.eastGateX,0.f}; s.step(idle(),1);
+   require((s.hungerGrowlNow&1u)!=0,"leaving and returning re-arms the reminder"); }
  { // the scripted opening win does not count either
    ramen::Session s; finishOpening(s); const int before=s.meal.diners[0].fullness; winFight(s);
    require(s.progress.openingVictory && s.meal.diners[0].fullness==before,"opening win: no step"); }
@@ -139,7 +169,12 @@ int main() {
   require(s->hungerMarkVisible(0),"mark: Starving while exploring is shown");
   require(!s->hungerMarkVisible(12),"mark: out-of-range seat is hidden");
   s->regional.emplace(ramen::KettleWardenEncounter{BossId::KettleWarden,1u,0u});
-  require(!s->hungerMarkVisible(0),"mark: hidden during a regional fight"); }
+  require(!s->hungerMarkVisible(0),"mark: hidden during a regional fight");
+  s->regional.reset(); require(s->hungerMarkVisible(0),"mark: shown again once the fight is gone");
+  s->genoScene.active=true; require(!s->hungerMarkVisible(0),"mark: hidden during the Geno scene");
+  s->genoScene.active=false; s->domainShowScene.active=true; require(!s->hungerMarkVisible(0),"mark: hidden during the domain show");
+  s->domainShowScene.active=false; s->videoPending=1; require(!s->hungerMarkVisible(0),"mark: hidden while a video cutscene is pending");
+  s->videoPending=0; require(s->hungerMarkVisible(0),"mark: back after the cutscenes"); }
  std::cout<<"hunger_encounter tests passed ("<<checks<<" checks)\n";
  return 0;
 }

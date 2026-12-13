@@ -420,9 +420,13 @@ struct Session {
  unsigned hungerGrowlAfterFight{};
  // The H mark for a Starving diner: exploring only, never in a regional fight or cinematic.
  bool hungerMarkVisible(unsigned i) const {
-  return i<12 && world.exploring && !regional.has_value() && cinematicDef==nullptr && tierOf(meal.diners[i].fullness)==HungerTier::Starving;
+  return i<12 && world.exploring && !regional.has_value() && cinematicDef==nullptr && !cinematicActive() && videoPending==0 && !genoScene.active && !domainShowScene.active && tierOf(meal.diners[i].fullness)==HungerTier::Starving;
  }
- void endEncounterHunger(unsigned mask) { hungerGrowlAfterFight|=meal.encounterEnded(mask&4095u); }
+ void endEncounterHunger(unsigned mask) {
+  hungerGrowlAfterFight|=meal.encounterEnded(mask&4095u);
+  // The fight may end beside a guarded gate: latch the reminder so it re-arms only after the player leaves.
+  for(unsigned i=0;i<12;i++) if(mask&(1u<<i)) hungerReminderLatched[i]=true;
+ }
  // Hunger reminder (2026-12-12): a Starving player gets one growl on arriving
  // at a boss gate (or on "Challenge again" at the counter). The latch re-arms
  // when the cue ends; hungerGrowlNow is read and cleared by the host.
