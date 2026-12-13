@@ -3264,6 +3264,7 @@ struct Session {
     // plaques, so the prompt sits at the same place in this chain.
     if(!head.empty()) head+="\n";
     appendPlayerLabel(head,i); head+=": "; head+=pantryPrompt(pv,pantryOpen(pv));
+    if(noodleSampleForVendor(quests,pv)>=0) head+=" The student wants a sample.";
    } else if(const int p3=wave3Lore.nearestPlaque(world.area,world.walkers[i].x,world.walkers[i].z); p3>=0) {
     if(!head.empty()) head+="\n";
     appendPlayerLabel(head,i); head+=": Press Confirm to read "; head+=kWave3Plaques[static_cast<std::size_t>(p3)].title; head+='.';
@@ -5880,6 +5881,7 @@ struct Session {
   if(quest==kRecipeQuest && !storyQuests.recipe.open() && storyQuests.recipe.deferredAt==story.visits) return false;
   if(quest==kBrothCaseQuest && !storyQuests.brothCase.open() && storyQuests.brothCase.deferredAt==story.visits) return false;
   if(quest==kBowlQuest && !storyQuests.bowl.open() && storyQuests.bowl.deferredAt==story.visits) return false;
+  if(quest==kNoodleQuest && !storyQuests.noodle.open() && storyQuests.noodle.deferredAt==story.visits) return false;
   return true;
  }
  std::string exploreRefusalReason() const {
@@ -8517,6 +8519,13 @@ struct Session {
        for(unsigned p=0;p<12;p++) if((need&(1u<<p))!=0) { if(!recipients.empty()) recipients+=", "; appendPlayerLabel(recipients,p); }
        ambientText=cityPantry.talk(pv,need,loadouts,recipients);
        if(need!=0u) { applyBuilds(); progress.changed(); }
+       // The Last Noodle (noodle_samples.h): a noodle maker also hands
+       // over a field sample for the student, once, while she waits.
+       if(const int ns=noodleSampleForVendor(quests,pv); ns>=0) {
+        noodleTakeSample(quests,ns);
+        ambientText+="\n"+noodleSampleTakenText(quests,ns);
+        progress.changed();
+       }
       }
       ambientTextTicks=ajitamaLoreDwellTicks(ambientText,longerPrompts);
       world.requireRelease(); return;
