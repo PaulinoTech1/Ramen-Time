@@ -110,6 +110,15 @@ void glDrawArraysInstanced(GLenum, GLint, GLsizei count, GLsizei instances) {
   e.instances = instances;
   rec::events.push_back(e);
 }
+// RT-11 (B): referenced by gfx.h drawStaticRange (indexed static caches, default OFF).
+void glDrawElementsInstanced(GLenum, GLsizei count, GLenum, const void*, GLsizei instances) {
+  rec::Ev e;
+  e.kind = 1;
+  e.vao = rec::boundVao;
+  e.count = count;
+  e.instances = instances;
+  rec::events.push_back(e);
+}
 void glUseProgram(GLuint) {}
 void glBindTexture(GLenum, GLuint) {}
 void glVertexAttribPointer(GLuint, GLint, GLenum, GLboolean, GLsizei, const void*) {}

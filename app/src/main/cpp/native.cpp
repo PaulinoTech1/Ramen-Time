@@ -2161,7 +2161,7 @@ void vkDrawCachedMarketHall(float wet,const std::array<float,ramen::kMarketHallT
  gpu.copyBuffer=&glCopyBufferSubData; gpu.seatDraw=ramen::rendererSwitch("seatdraw",true); // R3: one draw per run of seats
  gpu.bossResident=ramen::rendererSwitch("bossresident",true); // R4: the Golden Chicken posed on the GPU
  gpu.forgeMorphWanted=ramen::rendererSwitch("forgemorph",true); // R5: Forge bosses from GPU-resident keyframes
- gpu.cullBackfaces=ramen::rendererSwitch("cull_backfaces",false); // lit-pass back-face culling of prepared static meshes; off until A/B'd on the Pixel
+ gpu.cullBackfaces=ramen::rendererSwitch("cull_backfaces",false); gpu.indexedStatic=ramen::rendererSwitch("indexed_static",false); // RT-11 (B): lossless indexed static caches; default OFF // lit-pass back-face culling of prepared static meshes; off until A/B'd on the Pixel
  const auto v5sw=ramen::v5::RendererV5Switches::loadFromProps(); // V5: hardware-validated Rounds 1-5 upgrades
  gpu.v5CvxBias=v5sw.shadowCvxBias; gpu.v5GroutRangeReduced=v5sw.groutRangeReduced;
  gpuBoxes.v5CvxBias=v5sw.shadowCvxBias;
