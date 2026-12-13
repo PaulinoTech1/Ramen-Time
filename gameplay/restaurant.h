@@ -282,7 +282,7 @@ inline std::string resultText(const Diner& d) {
  const int cost=d.lastItem==-2?2:d.lastItem>=0 && d.lastItem<kFoodCount?kMenu[static_cast<std::size_t>(d.lastItem)].cost:d.lastItem>=kFoodCount && d.lastItem<kFoodCount+kMissMenuCount?kMissMenu[static_cast<std::size_t>(d.lastItem-kFoodCount)].cost:0;
  switch(d.last) {
   case MealResult::Ordered: return std::string("Ordered ")+item+" for "+std::to_string(cost)+" ticket"+(cost==1?"":"s")+" ("+std::to_string(std::clamp(d.tickets,0,kMaxTickets))+" left).";
-  case MealResult::NoTickets: return std::string("Not enough noodle tickets for ")+item+": need "+std::to_string(std::max(0,cost-std::clamp(d.tickets,0,kMaxTickets)))+" more (have "+std::to_string(std::clamp(d.tickets,0,kMaxTickets))+"). Win fights to earn tickets.";
+  case MealResult::NoTickets: return std::string("Not enough noodle tickets for ")+item+": need "+std::to_string(std::max(0,cost-std::clamp(d.tickets,0,kMaxTickets)))+" more (have "+std::to_string(std::clamp(d.tickets,0,kMaxTickets))+"). Earn tickets by cooking (first cook +2), serving Mabel (first service +3), or winning fights.";
   case MealResult::TrayFull: return d.lastItem==-2?"You already carry 6 antidotes, the most you can hold.":"Your tray is full (6 items). Eat something first.";
   case MealResult::Ate: { const auto tier=tierOf(d.fullness); const auto start=fightStartFor(tier);
    return std::string("Ate ")+item+". Fullness "+std::to_string(std::clamp(d.fullness,0,kMaxFullness))+" "+tierName(tier)+": fights start at "+std::to_string(start.health)+"% HP, "+std::to_string(start.eggs)+" eggs."; }

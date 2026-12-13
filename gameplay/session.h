@@ -1354,11 +1354,14 @@ struct Session {
    const std::string errandPlace=errand.name+" "+errand.areaPhrase;
    std::string line;
    if(missInterior.sequenceComplete) {
-    // F9: the retry steps name the Collect return and the counter
-    // action, not just "retry the chicken".
-    if(world.area==AreaId::Market) line="Next: Press Square (Collect) to open the ramen counter. Strengthen your bowl and equipment in the Bowl Builder, eat until Satisfied, then choose \"Challenge the Golden Chicken again\" when ready.";
-    else if(world.inTechnocopia()) line="Next: The errand is done. Exit to Portland Street and return to the Market, then open the Bowl Builder at the ramen counter to strengthen your bowl and equipment, eat until Satisfied, then choose \"Challenge the Golden Chicken again\" when ready.";
-    else line="Next: The errand is done. Press Square (Collect) to return to the Market, then open the Bowl Builder at the ramen counter to strengthen your bowl and equipment, eat until Satisfied, then choose \"Challenge the Golden Chicken again\" when ready.";
+    // F9 + playtest fix 2026-12-12: numbered retry steps naming the
+    // Collect return (Square anywhere, Technocopia included, returns
+    // to the Market; Square again opens the counter), ticket balance
+    // and sources, the Mabel/cook/serve sub-steps, Bowl Builder
+    // access, Satisfied fullness, and that the rematch itself is not
+    // gated by tickets, Level 2, or Satisfied. Text only.
+    if(world.area==AreaId::Market) line="Next: The errand is done. 1) Press Square (Collect) to open the ramen counter (anywhere else, Square returns you to the Market first; press it again there to open the counter). 2) Tickets: you started with 8, and the errand tour's #812 bowl needed no tickets; earn more by cooking (first cook +2 tickets), serving Mabel (first service +3 tickets), or winning fights. 3) On the counter's Kitchen & Regulars tab, talk to Mabel, ask her to clarify her order, cook a bowl grading 60 or better, and serve it to her. 4) Open the Bowl Builder (touch button or pause menu, with the counter open) to strengthen your bowl and equipment. 5) Eat until Satisfied (fullness 60 or more). 6) Choose \"Challenge the Golden Chicken again\" when ready; it is not gated by tickets, Level 2, or Satisfied.";
+    else line="Next: The errand is done. 1) Press Square (Collect) to return to the Market from anywhere, Technocopia included, then press Square again to open the ramen counter. 2) Tickets: you started with 8, and the errand tour's #812 bowl needed no tickets; earn more by cooking (first cook +2 tickets), serving Mabel (first service +3 tickets), or winning fights. 3) On the counter's Kitchen & Regulars tab, talk to Mabel, ask her to clarify her order, cook a bowl grading 60 or better, and serve it to her. 4) Open the Bowl Builder (touch button or pause menu, with the counter open) to strengthen your bowl and equipment. 5) Eat until Satisfied (fullness 60 or more). 6) Choose \"Challenge the Golden Chicken again\" when ready; it is not gated by tickets, Level 2, or Satisfied.";
     // Intuitiveness (F6): while a party member is mid-path to level 2,
     // name the remaining designed XP steps (first cook, Mabel's first
     // service), reusing the defeat lesson's derivation, so a
