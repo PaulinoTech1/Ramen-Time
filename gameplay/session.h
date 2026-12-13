@@ -7792,7 +7792,11 @@ struct Session {
       // the four lore residents; appending lore on that talk printed
       // the same coda twice under the full war line.
       ambientText=settledTalk?residentLine:withAjitamaLore(residentLine,AjitamaSpeakerKind::Wave2,w2);
-      ambientTextTicks=bannerDwellTicks(ambientText,260,longerPrompts);
+      // Playtest fix 2026-12-12: resident talk uses the lore dwell
+      // like the other five lore sites; the generic banner dwell
+      // capped at 600 ticks/10 s cut Shell Shock (and its TTS) off
+      // mid-sentence.
+      ambientTextTicks=ajitamaLoreDwellTicks(ambientText,longerPrompts);
       world.requireRelease(); return;
      }
     }
