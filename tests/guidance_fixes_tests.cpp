@@ -350,8 +350,16 @@ int main() {
   require(has(s.ambientText,"Examine 1 of 5."),"a new visit restarts the exterior count");
   for(int i=0;i<4;i++) press();
   require(has(s.ambientText,"Examine 5 of 5.") && s.missRamen.sequenceComplete,"fifth examine completes the exterior");
+  // Playtest fix 2026-12-12: the next press steps inside the diner;
+  // the tour is a counter menu item inside, counted the same way.
   press();
-  require(has(s.ambientText,"Tour beat 1 of 5. Stay on Southbridge Street until the tour is done; leaving restarts the count."),"first interior beat counts 1 of 5");
+  require(s.shopVisit.active && s.shopVisit.isMiss(),"press after the exterior steps inside Miss Ramen");
+  for(int t=0;t<400 && !s.shopVisit.nearCounter(0);t++) { auto in=idle(); in[0].z=-1.f; in[0].x=std::clamp(-s.shopVisit.x[0],-1.f,1.f); s.step(in,1); }
+  require(s.shopVisit.nearCounter(0),"walk to June's counter inside");
+  press();
+  require(s.shopVisit.menuOpen && has(s.ambientText,"Take the tour with June"),"counter menu offers the tour");
+  press();
+  require(has(s.ambientText,"Tour beat 1 of 5."),"first interior beat counts 1 of 5");
   for(int i=0;i<3;i++) press();
   require(has(s.ambientText,"Tour beat 4 of 5."),"fourth interior beat counts 4 of 5");
   {
@@ -362,11 +370,7 @@ int main() {
   }
   press();
   require(has(s.ambientText,"Tour beat 5 of 5.") && s.missInterior.sequenceComplete,"fifth interior beat completes the tour");
-  // Ordering opens only once the last beat expires (beginOrder refuses
-  // while a beat is active): wait out the 240-tick beat, then press.
-  for(int i=0;i<250;i++) s.step(idle(),1);
-  press();
-  require(has(s.ambientText,"MISS RAMEN") && lacks(s.ambientText,"of 5"),"a completed tour opens ordering, not another count");
+  require(s.shopVisit.menuOpen && has(s.ambientText,"MISS RAMEN"),"ordering stays open at the counter after the tour, no beat wait");
   // The beat texts themselves are unchanged: counting rides the
   // routing site only.
   require(lacks(s.missRamen.text(1),"of 5") && lacks(s.missInterior.text(1),"of 5"),"beat texts carry no count of their own");

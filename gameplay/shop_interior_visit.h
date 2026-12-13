@@ -1,0 +1,164 @@
+// Shop interior visit (playtest fix batch, 2026-12-12): the walkable
+// inside of a ramen shop. Boss complaint, verbatim: "the bosses are
+// still just entry points into the boss fight instead of going to a
+// ramen shop ordering ramen" and "Ms. Ramen doesn't feel like a ramen
+// shop. You should be able to enter inside".
+//
+// One transient visit state serves both entries: a boss shop (first
+// Confirm at the street trigger steps inside; walking to the counter
+// and ordering the signature bowl from the menu cursor starts the
+// fight; walking out the south door leaves without fighting) and
+// Miss Ramen (Confirm at the diner after the exterior sequence steps
+// inside; June stands behind the counter; the 3-bowl menu and the
+// optional tour live at the counter; walking out leaves).
+//
+// The room is the boss arena's own shop geometry (bossShopInterior:
+// counter, menu board, noren, stools, steam pots, shelf, lanterns,
+// tables, ticket machine, shopkeeper behind the counter), so the
+// shop the player walks through before ordering is the shop the
+// fight happens in. Interior coordinates are arena coordinates:
+// x in [-6.8,6.8], z in [-4.2,5.0], counter along the north wall
+// (z=-4.6), door on the south wall (z=5). Street walker positions
+// are never touched while inside, so leaving restores the street
+// exactly and a save made mid-visit loads on the street: the visit
+// is transient, never serialized, no save-format change. The
+// profile bench never enters a shop, so HOST_BENCH_CHECKSUM cannot
+// move. Companions walk in formation behind the lead human and
+// never confirm, order, or leave on their own (PR #27 guard).
+#pragma once
+#include "boss_shops.h"
+#include "scooter.h" // kWalkSpeedPerTick: interior walking is street walking
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <string>
+namespace ramen {
+enum class ShopVisitKind : int { None=0, MissRamen, BossShop };
+inline constexpr float kShopVisitHalfWidth=6.8f;
+inline constexpr float kShopVisitZMin=-4.2f; // kitchen barrier line behind the counter ends
+inline constexpr float kShopVisitZMax=5.0f;  // south wall; the door zone exits before this
+inline constexpr float kShopVisitDoorZ=4.72f; // walking south past this leaves the shop
+inline constexpr float kShopVisitRadius=0.30f;
+inline constexpr float kShopVisitCounterZ=-3.0f; // at the counter: z at or north of this...
+inline constexpr float kShopVisitCounterHalfX=3.6f; // ...and within the counter's span
+struct ShopInteriorVisit {
+ bool active{};
+ ShopVisitKind kind{ShopVisitKind::None};
+ BossId boss{BossId::Count}; // BossShop only; Count for Miss Ramen
+ bool discovered{}; // BossShop C2 gate, latched at entry (default a)
+ int enteredBy{-1};
+ int ticks{};
+ bool menuOpen{};
+ int menuCursor{};
+ int menuCount{};
+ int menuPlayer{-1}; // who opened the menu; any human may still confirm
+ std::array<float,12> x{},z{}; // interior positions, arena coordinates
+ std::array<bool,12> confirmHeld{},navHeld{},dodgeHeld{};
+ unsigned seenMask{}; // slots seen since entry (joiner release rule)
+ std::string note; // last counter result line, shown under the prompt
+ bool isBoss() const { return active && kind==ShopVisitKind::BossShop; }
+ bool isMiss() const { return active && kind==ShopVisitKind::MissRamen; }
+ // Party spawn just inside the south door, in formation rows facing
+ // the counter. Present slots (humans plus companions) only; absent
+ // slots park at the door so a mid-visit joiner starts inside too.
+ void begin(ShopVisitKind k,BossId b,bool disc,int by,unsigned presentMask,int menuItems) {
+  active=true; kind=k; boss=b; discovered=disc; enteredBy=by;
+  ticks=0; menuOpen=false; menuCursor=0; menuCount=std::max(1,menuItems);
+  menuPlayer=-1; seenMask=0; note.clear();
+  confirmHeld.fill(true); navHeld.fill(true); dodgeHeld.fill(true); // entry press must release first
+  int ord=0;
+  for(unsigned i=0;i<12;i++) {
+   if((presentMask&(1u<<i))==0) { x[i]=0.f; z[i]=4.2f; continue; }
+   x[i]=-1.5f+1.0f*static_cast<float>(ord%4);
+   z[i]=4.0f-0.9f*static_cast<float>(ord/4);
+   ++ord;
+  }
+  // Spawn clear: no party member starts embedded in shop furniture
+  // (differential props overlap some formation pads by layout).
+  for(unsigned i=0;i<12;i++) if((presentMask&(1u<<i))!=0) clearSpawn(x[i],z[i]);
+ }
+ void end() { active=false; kind=ShopVisitKind::None; boss=BossId::Count; menuOpen=false; menuPlayer=-1; note.clear(); }
+ bool nearCounter(unsigned i) const {
+  return i<12 && std::abs(x[i])<=kShopVisitCounterHalfX && z[i]<=kShopVisitCounterZ;
+ }
+ bool atDoor(unsigned i) const { return i<12 && z[i]>=kShopVisitDoorZ; }
+ // Colliders for this room: the boss shop's own prop colliders
+ // (counter, tables, ticket machine, solid differential props) for
+ // a boss visit; the same furniture minus the differential layout
+ // for Miss Ramen, whose room carries no fight differential. A
+ // kitchen barrier closes the strip behind the counter ends so the
+ // shopkeeper's space stays the shopkeeper's.
+ BossShopColliders colliders() const {
+  BossShopColliders out{};
+  auto add=[&](float cx,float cz,float hx,float hz,const char* what) {
+   if(out.count<kBossShopColliderMax) out.props[static_cast<std::size_t>(out.count++)]={cx,cz,hx,hz,what,false};
+  };
+  if(kind==ShopVisitKind::BossShop && bossDef(boss)!=nullptr) {
+   out=bossShopColliders(boss);
+  } else {
+   for(const auto& b:bossShopInterior(BossId::GoldenChicken)) {
+    if(b.kind==ShopInteriorKind::Counter) add(b.x,b.z,b.hx,b.hz,"shop counter");
+    else if(b.kind==ShopInteriorKind::Table) add(b.x,b.z,b.hx,b.hz,"shop table");
+    else if(b.kind==ShopInteriorKind::TicketMachine) add(b.x,b.z,b.hx,b.hz,"ticket machine");
+   }
+  }
+  add(0.f,-4.55f,kShopVisitHalfWidth,0.18f,"kitchen barrier");
+  return out;
+ }
+ void clearSpawn(float& px,float& pz) const {
+  const auto cols=colliders();
+  for(int pass=0;pass<4;pass++) {
+   bool moved=false;
+   for(int i=0;i<cols.count;i++) {
+    const auto& c=cols.props[static_cast<std::size_t>(i)];
+    if(!insideShopProp(c,px,pz,kShopVisitRadius)) continue;
+    const float penX=(c.hx+kShopVisitRadius)-std::abs(px-c.x);
+    const float penZ=(c.hz+kShopVisitRadius)-std::abs(pz-c.z);
+    if(penX<penZ) px=c.x+(px<c.x?-1.f:1.f)*(c.hx+kShopVisitRadius+0.001f);
+    else pz=c.z+(pz<c.z?-1.f:1.f)*(c.hz+kShopVisitRadius+0.001f);
+    moved=true;
+   }
+   px=std::clamp(px,-kShopVisitHalfWidth,kShopVisitHalfWidth);
+   pz=std::clamp(pz,kShopVisitZMin,4.4f);
+   if(!moved) break;
+  }
+ }
+ // Push a mover out of solid furniture, least-penetration axis, so
+ // pressing diagonally slides along the counter instead of wedging.
+ // A mover who started inside a footprint may walk out freely.
+ bool resolveCollision(float prevX,float prevZ,float& px,float& pz,unsigned slot) const {
+  const auto cols=colliders();
+  bool pushed=false;
+  for(int pass=0;pass<3;pass++) {
+   bool moved=false;
+   for(int i=0;i<cols.count;i++) {
+    const auto& c=cols.props[static_cast<std::size_t>(i)];
+    if(insideShopProp(c,prevX,prevZ,kShopVisitRadius)) continue;
+    if(!insideShopProp(c,px,pz,kShopVisitRadius)) continue;
+    const float penX=(c.hx+kShopVisitRadius)-std::abs(px-c.x);
+    const float penZ=(c.hz+kShopVisitRadius)-std::abs(pz-c.z);
+    if(penX<penZ) px=c.x+(px<c.x?-1.f:1.f)*(c.hx+kShopVisitRadius);
+    else pz=c.z+(pz<c.z?-1.f:1.f)*(c.hz+kShopVisitRadius);
+    pushed=moved=true;
+    (void)slot;
+   }
+   if(!moved) break;
+  }
+  px=std::clamp(px,-kShopVisitHalfWidth,kShopVisitHalfWidth);
+  pz=std::clamp(pz,kShopVisitZMin,kShopVisitZMax);
+  return pushed;
+ }
+};
+// The room's drawn boxes. Boss visits draw that boss's shop (trim
+// colour is the only per-boss difference in the shared geometry);
+// Miss Ramen draws the same geometry with the diner's blue on the
+// noren instead of a boss trim. The shopkeeper box is drawn as a
+// figure by native (June at Miss Ramen, the chef at a boss shop; a
+// generic unnamed figure while the boss is undiscovered, C2).
+inline std::array<ShopInteriorBox,kBossShopInteriorCount> shopVisitInteriorBoxes(const ShopInteriorVisit& v) {
+ if(v.kind==ShopVisitKind::BossShop && bossDef(v.boss)!=nullptr) return bossShopInterior(v.boss);
+ auto boxes=bossShopInterior(BossId::GoldenChicken);
+ for(auto& b:boxes) if(b.kind==ShopInteriorKind::Noren) { b.r=0.16f; b.g=0.32f; b.b=0.62f; } // diner blue pillar colour
+ return boxes;
+}
+} // namespace ramen

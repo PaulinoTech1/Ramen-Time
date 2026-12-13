@@ -3,6 +3,7 @@
 // and VIBE CHECKs in Kelley Square, Turtle Boy examines in Worcester Common,
 // Technocopia rewards grant exactly once, and all new records restore
 // transactionally.
+#include <algorithm>
 #include <iostream>
 #include <string>
 #include "../gameplay/session.h"
@@ -36,6 +37,27 @@ static void exploreIn(Session& s,AreaId area,unsigned presence=15) {
 static void defeat(Session& s,BossId id) {
  auto& r=s.bossProgress.bosses[static_cast<std::size_t>(id)];
  r.discovered=true; r.encountered=true; r.bestPhase=1; r.defeated=true;
+}
+// Playtest fix 2026-12-12: step inside Miss Ramen, walk to June's
+// counter, open the menu there. Assumes the exterior sequence is done
+// and slot 0 stands at the diner trigger.
+static void enterMissMenu(Session& s,unsigned presence=15) {
+ s.world.walkers[0]={kMissRamenX,kMissRamenZ}; // party regroups at the door
+ s.step(idle(),presence);
+ auto open=idle(); open[0].interact=true; s.step(open,presence); s.step(idle(),presence);
+ require(s.shopVisit.active && s.shopVisit.isMiss(),"Confirm steps inside Miss Ramen");
+ for(int t=0;t<400 && !s.shopVisit.nearCounter(0);t++) {
+  auto in=idle(); in[0].z=-1.f; in[0].x=std::clamp(-s.shopVisit.x[0],-1.f,1.f); s.step(in,presence);
+ }
+ require(s.shopVisit.nearCounter(0),"walk to June's counter inside");
+ auto menu=idle(); menu[0].interact=true; s.step(menu,presence); s.step(idle(),presence);
+ require(s.shopVisit.menuOpen,"counter menu opens inside Miss Ramen");
+}
+static void leaveMissShop(Session& s,unsigned presence=15) {
+ if(s.shopVisit.menuOpen) { auto dg=idle(); dg[0].dodge=true; s.step(dg,presence); s.step(idle(),presence); }
+ for(int t=0;t<400 && s.shopVisit.active;t++) { auto in=idle(); in[0].z=1.f; s.step(in,presence); }
+ require(!s.shopVisit.active,"walk out the south door");
+ s.step(idle(),presence); s.step(idle(),presence);
 }
 int main() {
  // --- The world clock advances with gameplay ---
@@ -133,17 +155,23 @@ int main() {
    auto t=idle(); t[0].interact=true; s.step(t,15);
   }
   require(s.missRamen.sequenceComplete,"five examines complete the exterior sequence");
-  // The next Square press steps inside: beat 0, the counter.
+  // The next Square press steps inside the diner (playtest fix
+  // 2026-12-12): a walkable interior, June behind the counter.
   for(int i=0;i<250;i++) s.step(idle(),15);
-  auto enter=idle(); enter[0].interact=true; s.step(enter,15);
-  require(s.missInterior.interactionsThisVisit==1,"entering Miss Ramen registers an interior interaction");
+  auto enter=idle(); enter[0].interact=true; s.step(enter,15); s.step(idle(),15);
+  require(s.shopVisit.active && s.shopVisit.isMiss(),"entering Miss Ramen steps inside the diner");
+  require(s.missInterior.interactionsThisVisit==0,"entering alone takes no tour beat");
   require(s.missRamen.interactionsThisVisit==5,"entering does not advance the exterior sequence");
+  require(s.ambientText.find("June is behind the counter")!=std::string::npos,"entry names June behind the counter");
+  // Walk to the counter, open the menu, take tour beat 1.
+  for(int t=0;t<400 && !s.shopVisit.nearCounter(0);t++) {
+   auto in2=idle(); in2[0].z=-1.f; in2[0].x=std::clamp(-s.shopVisit.x[0],-1.f,1.f); s.step(in2,15);
+  }
+  auto menu=idle(); menu[0].interact=true; s.step(menu,15); s.step(idle(),15);
+  require(s.shopVisit.menuOpen,"counter menu opens inside");
+  auto beat=idle(); beat[0].interact=true; s.step(beat,15); s.step(idle(),15);
+  require(s.missInterior.interactionsThisVisit==1,"tour selection registers an interior interaction");
   require(s.ambientText.find("counter")!=std::string::npos,"the first interior beat names the counter");
-  // A second interior press (after the first finishes) shows the menu.
-  for(int i=0;i<250;i++) s.step(idle(),15);
-  auto menu=idle(); menu[0].interact=true; s.step(menu,15);
-  require(s.missInterior.interactionsThisVisit==2,"a second interior press continues the sequence");
-  require(s.ambientText.find("#812")!=std::string::npos,"the second interior beat names the house bowl #812");
  }
  // --- Technocopia entry, elevator, and exit (Day 3 G4) ---
  {
@@ -256,39 +284,34 @@ int main() {
    auto t=idle(); t[0].interact=true; s.step(t,15);
   }
   require(s.missRamen.sequenceComplete,"five examines complete the exterior sequence");
+  // Step inside, walk to the counter, take the tour from the menu.
+  enterMissMenu(s,15);
   for(int b=0;b<5;b++) {
-   for(int i=0;i<250;i++) s.step(idle(),15);
-   auto t=idle(); t[0].interact=true; s.step(t,15);
+   auto t=idle(); t[0].interact=true; s.step(t,15); s.step(idle(),15);
   }
-  require(s.missInterior.sequenceComplete,"five beats complete the interior sequence");
-  // The next Square press opens the ordering menu, not a sixth tour beat.
-  for(int i=0;i<250;i++) s.step(idle(),15);
-  auto open=idle(); open[0].interact=true; s.step(open,15);
-  require(s.missInterior.ordering,"Square after the tour opens the ordering menu");
+  require(s.missInterior.sequenceComplete,"five tour selections complete the interior sequence");
+  require(s.shopVisit.menuOpen,"the counter menu stays open for ordering after the tour");
   require(s.missInterior.interactionsThisVisit==5,"ordering does not replay the tour beats");
   require(s.ambientText.find("MISS RAMEN")!=std::string::npos && s.ambientText.find("#812")!=std::string::npos,"the ordering menu names the diner and the house bowl");
   // Order the #812: confirm on cursor 0.
   const int tickets0=s.meal.diners[0].tickets;
-  for(int i=0;i<25;i++) s.step(idle(),15); // clear the release hold, pass the 20-tick min
   auto buy=idle(); buy[0].fire=true; s.step(buy,15);
   auto rel=idle(); s.step(rel,15);
   require(s.meal.diners[0].tickets==tickets0-4 && s.meal.diners[0].missTray[0]==1,"ordering the #812 costs 4 tickets and fills the tray");
   // Eat it: nav to the eat action (cursor 3) and confirm.
   for(int n=0;n<3;n++) { auto nav=idle(); nav[0].z=1; s.step(nav,15); auto zr=idle(); s.step(zr,15); }
-  require(s.missInterior.orderCursor==3,"three nav presses reach the eat action");
+  require(s.shopVisit.menuCursor==3,"three nav presses reach the eat action");
   const int full0=s.meal.diners[0].fullness;
   auto eat=idle(); eat[0].fire=true; s.step(eat,15);
   auto rel2=idle(); s.step(rel2,15);
   require(s.meal.diners[0].missTray[0]==0 && s.meal.diners[0].fullness==full0+35,"eating the #812 empties the tray and adds 35 fullness");
-  // Leave with dodge: the menu closes and the player is back in the world.
-  for(int i=0;i<40;i++) s.step(idle(),15); // past the 60-tick dodge minimum
-  auto dodge=idle(); dodge[0].dodge=true; s.step(dodge,15);
-  require(!s.missInterior.ordering,"dodge closes the ordering menu");
-  require(s.ambientText.empty(),"the menu text clears on leave");
-  // Return: Square re-opens the ordering menu directly (no tour replay).
-  for(int i=0;i<5;i++) s.step(idle(),15); // release tick after the dodge close
-  auto ret=idle(); ret[0].interact=true; s.step(ret,15);
-  require(s.missInterior.ordering && s.missInterior.interactionsThisVisit==5,"returning re-opens the menu without replaying the tour");
+  // Dodge backs away from the counter; walking out leaves the shop.
+  auto dodge=idle(); dodge[0].dodge=true; s.step(dodge,15); s.step(idle(),15);
+  require(s.shopVisit.active && !s.shopVisit.menuOpen,"dodge closes the menu, still inside");
+  leaveMissShop(s,15);
+  // Return: step inside and order directly (no tour replay).
+  enterMissMenu(s,15);
+  require(s.shopVisit.menuOpen && s.missInterior.interactionsThisVisit==5,"returning orders at the counter without replaying the tour");
  }
  // --- Totality wall: the Southbridge art environment (Art M3) ---
  {
@@ -757,27 +780,25 @@ int main() {
   // so this block tests ordering, not the tour.
   s.missRamen.sequenceComplete=true; s.missRamen.interactionsThisVisit=5;
   s.missInterior.sequenceComplete=true; s.missInterior.interactionsThisVisit=5;
-  auto open=idle(); open[0].interact=true; s.step(open,15);
-  require(s.missInterior.ordering,"Square at Miss Ramen opens the ordering menu");
+  enterMissMenu(s,15);
   // Order the #812 (cursor 0, 4 tickets). The shared Diner pays for it.
-  for(int i=0;i<25;i++) s.step(idle(),15); // clear the release hold, pass the 20-tick min
   auto buy812=idle(); buy812[0].fire=true; s.step(buy812,15);
   auto rel812=idle(); s.step(rel812,15);
   require(s.meal.diners[0].missTray[0]==1 && s.meal.diners[0].tickets==tickets0-1-4,"ordering the #812 costs 4 tickets from the shared purse");
   require(s.meal.diners[0].trayCount()+s.meal.diners[0].missTrayCount()==2,"the combined tray holds the Ajitama and the #812");
   // Eat the #812 (nav to cursor 3, confirm). The Ajitama stays on the tray.
   for(int n=0;n<3;n++) { auto nv=idle(); nv[0].z=1; s.step(nv,15); auto z=idle(); s.step(z,15); }
-  require(s.missInterior.orderCursor==3,"three nav presses reach the eat #812 action");
+  require(s.shopVisit.menuCursor==3,"three nav presses reach the eat #812 action");
   auto eat=idle(); eat[0].fire=true; s.step(eat,15);
   auto relE=idle(); s.step(relE,15);
   require(s.meal.diners[0].missTray[0]==0 && s.meal.diners[0].fullness==full0+35,"eating the #812 adds 35 fullness");
   require(s.meal.diners[0].tray[0]==1,"the Kuru Kuru Ajitama is still on the tray after eating at Miss Ramen");
   // Leave via the Leave cursor (cursor 6), not dodge: both leave paths work.
   for(int n=0;n<3;n++) { auto nv=idle(); nv[0].z=1; s.step(nv,15); auto z=idle(); s.step(z,15); }
-  require(s.missInterior.orderCursor==6,"three nav presses reach the Leave action");
+  require(s.shopVisit.menuCursor==6,"three nav presses reach the Leave action");
   auto leave=idle(); leave[0].fire=true; s.step(leave,15);
   auto relL=idle(); s.step(relL,15);
-  require(!s.missInterior.ordering,"the Leave cursor closes the Miss Ramen menu");
+  require(!s.shopVisit.active,"the Leave cursor steps back outside Miss Ramen");
   require(s.meal.diners[0].tray[0]==1 && s.meal.diners[0].tickets==tickets0-1-4,"the carried Ajitama and the spent tickets survive the Miss Ramen leave");
  }
  // --- Save/reload across both restaurants (Day 2 task 9) ---
@@ -801,16 +822,13 @@ int main() {
   s.step(idle(),15);
   s.missRamen.sequenceComplete=true; s.missRamen.interactionsThisVisit=5;
   s.missInterior.sequenceComplete=true; s.missInterior.interactionsThisVisit=5;
-  auto open=idle(); open[0].interact=true; s.step(open,15);
-  require(s.missInterior.ordering,"Square opens the Miss Ramen menu for the save/reload flow");
-  for(int i=0;i<25;i++) s.step(idle(),15);
+  enterMissMenu(s,15);
   auto buy812=idle(); buy812[0].fire=true; s.step(buy812,15);
   auto rel812=idle(); s.step(rel812,15);
   require(s.meal.diners[0].missTray[0]==1,"the save/reload flow orders a #812");
-  // Leave Miss Ramen via dodge so the menu is closed at save time.
-  for(int i=0;i<65;i++) s.step(idle(),15);
-  auto dodge2=idle(); dodge2[0].dodge=true; s.step(dodge2,15);
-  require(!s.missInterior.ordering,"dodge closes the Miss Ramen menu before saving");
+  // Leave Miss Ramen by walking out so the shop is closed at save time.
+  leaveMissShop(s,15);
+  require(!s.shopVisit.active,"walking out closes the Miss Ramen visit before saving");
   // Snapshot the state, then save every record that carries it.
   const int tickets=s.meal.diners[0].tickets, fullness=s.meal.diners[0].fullness;
   const auto mealText=saveMealState(s.meal);
@@ -824,7 +842,7 @@ int main() {
   require(s2.meal.diners[0].tray[0]==1 && s2.meal.diners[0].missTray[0]==1,"the reloaded tray holds the Ajitama and the #812");
   require(s2.meal.diners[0].tickets==tickets && s2.meal.diners[0].fullness==fullness,"the reloaded tickets and fullness match the saved state");
   require(s2.missRamen.sequenceComplete && s2.missInterior.sequenceComplete,"the reloaded Miss Ramen sequences stay complete");
-  require(!s2.missInterior.ordering,"the reloaded Miss Ramen menu starts closed");
+  require(!s2.shopVisit.active,"the reloaded Miss Ramen visit starts outside");
   // Revisit the Kuru Kuru counter: the tray is still there.
   require(s2.openCounter(),"the counter re-opens after reload");
   require(s2.meal.diners[0].tray[0]==1 && s2.meal.diners[0].missTray[0]==1,"the tray survives the counter re-open after reload");
@@ -844,8 +862,8 @@ int main() {
   s2.world.area=AreaId::SouthbridgeStreet; s2.world.enter(15);
   s2.world.walkers[0].x=-5.f; s2.world.walkers[0].z=-2.f;
   s2.step(idle(),15);
-  auto reopen=idle(); reopen[0].interact=true; s2.step(reopen,15);
-  require(s2.missInterior.ordering && s2.missInterior.interactionsThisVisit==5,"revisiting Miss Ramen after reload opens the menu without replaying the tour");
+  enterMissMenu(s2,15);
+  require(s2.shopVisit.menuOpen && s2.missInterior.interactionsThisVisit==5,"revisiting Miss Ramen after reload orders at the counter without replaying the tour");
   require(s2.meal.diners[0].missTray[0]==1,"the #812 is still on the tray at the Miss Ramen revisit");
  }
  // --- Mabel rewards-once across save/reload (Day 2 task 9) ---
@@ -944,12 +962,12 @@ int main() {
   m.step(idle(),15);
   m.missRamen.sequenceComplete=true; m.missRamen.interactionsThisVisit=5;
   m.missInterior.sequenceComplete=true; m.missInterior.interactionsThisVisit=5;
-  auto open=idle(); open[0].interact=true; m.step(open,15);
-  require(m.missInterior.ordering,"the Miss Ramen menu opens for the disconnect check");
+  enterMissMenu(m,15);
   auto mSolo=idle(); mSolo[0].connected=true; mSolo[1].connected=false;
-  for(int i=0;i<65;i++) m.step(mSolo,1); // past the 60-tick dodge minimum, one player gone
-  auto mDodge=idle(); mDodge[0].connected=true; mDodge[1].connected=false; mDodge[0].dodge=true; m.step(mDodge,1);
-  require(!m.missInterior.ordering,"dodge leaves the Miss Ramen menu with a player disconnected");
+  for(int i=0;i<10;i++) m.step(mSolo,1); // one player gone
+  auto mDodge=idle(); mDodge[0].connected=true; mDodge[1].connected=false; mDodge[0].dodge=true; m.step(mDodge,1); m.step(mSolo,1);
+  require(m.shopVisit.active && !m.shopVisit.menuOpen,"dodge backs from the counter with a player disconnected");
+  leaveMissShop(m,1);
   require(m.meal.diners[0].trayCount()+m.meal.diners[0].missTrayCount()==0,"no phantom order appears after the disconnect leave");
  }
  // --- Day 3 G5+G6: the arrival banner fires exactly once per travel,
@@ -1031,11 +1049,10 @@ int main() {
   m.step(idle(),15);
   m.missRamen.sequenceComplete=true; m.missRamen.interactionsThisVisit=5;
   m.missInterior.sequenceComplete=true; m.missInterior.interactionsThisVisit=5;
-  auto open=idle(); open[0].interact=true; m.step(open,15);
-  require(m.missInterior.ordering,"the Miss Ramen menu opens for the modal check");
+  enterMissMenu(m,15);
   m.world.walkers[0].x=0.f; m.world.walkers[0].z=-9.28f; // Southbridge north gate -> Portland
   auto mgo=idle(); mgo[0].interact=true; m.step(mgo,15);
-  require(m.world.area==AreaId::SouthbridgeStreet && m.missInterior.ordering,"no travel happens while the ordering menu is open");
+  require(m.world.area==AreaId::SouthbridgeStreet && m.shopVisit.active,"no travel happens while inside Miss Ramen");
   require(m.ambientText.find("Portland Street")==std::string::npos,"no banner fires while a modal is open");
  }
  // --- Day 3 G9/G10: first-time scooter and map hints. Each shows until
@@ -1170,12 +1187,11 @@ int main() {
   d.step(idle(),15);
   d.missRamen.sequenceComplete=true; d.missRamen.interactionsThisVisit=5;
   d.missInterior.sequenceComplete=true; d.missInterior.interactionsThisVisit=5;
-  auto open=idle(); open[0].interact=true; d.step(open,15);
-  require(d.missInterior.ordering,"the Miss Ramen menu opens for the modal check");
+  enterMissMenu(d,15);
   d.world.area=AreaId::Canal; d.world.refresh(15);
-  d.world.walkers[0]={5.f,-2.f}; // the pressure house, modal still open
+  d.world.walkers[0]={5.f,-2.f}; // the pressure house, still inside Miss Ramen
   auto dgo=idle(); dgo[0].interact=true; d.step(dgo,15);
-  require(d.missInterior.ordering && !d.regionalActive(),"no fight starts while a modal is open");
+  require(d.shopVisit.active && !d.regionalActive(),"no fight starts while inside Miss Ramen");
  }
  // --- Gate guards (Boss directive 2026-11-11): a boss whose trigger
  // overlaps a gate guards it. Travel through a guarded gate stays
