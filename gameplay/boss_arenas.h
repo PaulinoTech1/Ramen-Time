@@ -182,11 +182,11 @@ inline constexpr std::array<BossArenaSpec,kBossCount> kBossArenaSpecs{{
       { 0.00f, 0.03f, 4.20f, 5.20f, 0.03f, 0.24f, 0.82f, 0.68f, 0.38f, true}}}},
  {BossId::SusanoChicken,"The Hidden Fifth Bowl Arena",ArenaShape::ShiftingEndgame,
   0.14f,0.14f,0.18f, 0.92f,0.84f,0.56f, 0.96f,0.26f,0.30f,
-  "cue_susano_resonance","Four stage pillars stand in the spare space as the only cover; with five rings on the floor the room keeps the count.",
-  4,{{{-3.60f, 1.00f,-1.40f, 0.30f, 1.00f, 0.30f, 0.88f, 0.78f, 0.48f, false},
-      { 3.60f, 1.00f,-1.40f, 0.30f, 1.00f, 0.30f, 0.88f, 0.78f, 0.48f, false},
-      {-3.60f, 1.00f, 2.00f, 0.30f, 1.00f, 0.30f, 0.88f, 0.78f, 0.48f, false},
-      { 3.60f, 1.00f, 2.00f, 0.30f, 1.00f, 0.30f, 0.88f, 0.78f, 0.48f, false}}}},
+  "cue_susano_resonance","Four stage pillars stand at the side walls of the spare space as the only cover; with five rings on the floor the room keeps the count.",
+  4,{{{-5.20f, 1.00f,-1.60f, 0.30f, 1.00f, 0.30f, 0.88f, 0.78f, 0.48f, false},
+      { 5.20f, 1.00f,-1.60f, 0.30f, 1.00f, 0.30f, 0.88f, 0.78f, 0.48f, false},
+      {-5.20f, 1.00f, 2.40f, 0.30f, 1.00f, 0.30f, 0.88f, 0.78f, 0.48f, false},
+      { 5.20f, 1.00f, 2.40f, 0.30f, 1.00f, 0.30f, 0.88f, 0.78f, 0.48f, false}}}},
 }};
 inline const BossArenaSpec& bossArenaSpec(BossId id) {
  const int idx=static_cast<int>(id);

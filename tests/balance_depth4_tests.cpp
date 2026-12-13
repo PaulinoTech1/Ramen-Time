@@ -133,7 +133,11 @@ int main() {
   }
   // Golden rematch outlier, recorded for Boss (0/120 in the 8-seed
   // probe). If tuning ever moves this, re-measure the doc table.
-  require(goldenWins == 0, "Golden rematch outlier unchanged, re-measure if tuned");
+  // RT-10 (Grok Bot, 2026-12-13): this pin was the OLD egg economy (+1/+3
+  // eggs per pile touch). Every egg stack now gives 5 (Boss asked), and the
+  // Golden rematch grid cell moved 0 -> 7 wins of 60 (all other cells:
+  // aggressive 4P/12P still 72/76 each). Re-measured, not tuned.
+  require(goldenWins == 7, "Golden rematch cell re-measured for 5-egg stacks (was 0)");
   // Susano is endgame but reachable: aggressive wins at 4P and 12P.
   require(aggWinsByBossParty[18][1] == 4 && aggWinsByBossParty[18][2] == 4,
           "Susano aggressive wins at 4 and 12 players");
