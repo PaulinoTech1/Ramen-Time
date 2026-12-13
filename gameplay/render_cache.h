@@ -10,7 +10,7 @@ namespace ramen {
 // Cache slots map to kinds by kind = kKindCacheBase + index, for ALL
 // cache slots. Static slots 0..1 are kinds 3..4 (slot 0: counter /
 // area scene, slot 1: wet hall). Actor slots 2..13 are kinds 5..16
-// (12 actors). District slots 14..23 are kinds 17..26 (Engine Round 1,
+// (12 actors). District slots 14..25 are kinds 17..28 (Engine Round 1,
 // Finding 1: one slot per AreaId ordinal; the Market slot is never
 // used because Market returns an empty scene model and is never drawn
 // as a neighbour). District slots hold UNTRANSFORMED geometry and
@@ -26,14 +26,14 @@ inline constexpr int kKindHall = 2; // static hall VAO
 inline constexpr int kKindCacheBase = 3;
 inline constexpr int kRenderCacheStaticSlots = 2;
 inline constexpr int kRenderCacheActorSlots = 12;
-inline constexpr int kRenderCacheDistrictSlots = 10; // one per AreaId ordinal
+inline constexpr int kRenderCacheDistrictSlots = 12; // one per AreaId ordinal (kWorldAreas)
 inline constexpr int kRenderCacheSlots =
     kRenderCacheStaticSlots + kRenderCacheActorSlots + kRenderCacheDistrictSlots;
 inline constexpr int kKindActorBase = kKindCacheBase + kRenderCacheStaticSlots; // 5
 inline constexpr int kKindActorLast = kKindActorBase + kRenderCacheActorSlots - 1; // 16
 inline constexpr int kKindDistrictBase = kKindActorLast + 1; // 17
-inline constexpr int kKindDistrictLast = kKindDistrictBase + kRenderCacheDistrictSlots - 1; // 26
-inline constexpr int kKindEggs = kKindDistrictLast + 1; // 27; instanced decorative-egg scatter; outside the cache range
+inline constexpr int kKindDistrictLast = kKindDistrictBase + kRenderCacheDistrictSlots - 1; // 28
+inline constexpr int kKindEggs = kKindDistrictLast + 1; // 29; instanced decorative-egg scatter; outside the cache range
 inline constexpr unsigned actorCacheIndex(unsigned slot) {
   return static_cast<unsigned>(kRenderCacheStaticSlots) + slot;
 }
@@ -56,15 +56,15 @@ inline constexpr bool isDistrictKind(int kind) { return kind >= kKindDistrictBas
 // entry (npc_mesh_cache.h, 64 entries), holding the figure at the
 // origin with its facing baked in. They sit AFTER the egg kind so
 // every earlier slot, kind and index keeps its number: cache index
-// kRenderCacheSlots (24) would map to kKindEggs (27) and is left
-// unused, so NPC slot 0 is cache index 25, kind 28. An NPC slot
+// kRenderCacheSlots (26) would map to kKindEggs (29) and is left
+// unused, so NPC slot 0 is cache index 27, kind 30. An NPC slot
 // draws with its position and bob on the actor uniforms and a zero
 // facing uniform (see npc_resident.h).
 inline constexpr int kRenderCacheNpcSlots = 64;
-inline constexpr int kRenderCacheNpcIndexBase = kRenderCacheSlots + 1; // 25; index 24 is the egg kind's hole
-inline constexpr int kRenderCacheTotalSlots = kRenderCacheNpcIndexBase + kRenderCacheNpcSlots; // 89
-inline constexpr int kKindNpcBase = kKindEggs + 1; // 28
-inline constexpr int kKindNpcLast = kKindNpcBase + kRenderCacheNpcSlots - 1; // 91
+inline constexpr int kRenderCacheNpcIndexBase = kRenderCacheSlots + 1; // 27; index 26 is the egg kind's hole
+inline constexpr int kRenderCacheTotalSlots = kRenderCacheNpcIndexBase + kRenderCacheNpcSlots; // 91
+inline constexpr int kKindNpcBase = kKindEggs + 1; // 30
+inline constexpr int kKindNpcLast = kKindNpcBase + kRenderCacheNpcSlots - 1; // 93
 inline constexpr unsigned npcCacheIndex(unsigned slot) {
   return static_cast<unsigned>(kRenderCacheNpcIndexBase) + slot;
 }

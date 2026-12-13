@@ -187,9 +187,9 @@ int main() {
   // ---- 1. Pure kind mapping (render_cache.h) ----
   require(kRenderCacheStaticSlots == 2, "two static slots");
   require(kRenderCacheActorSlots == 12, "twelve actor slots");
-  require(kRenderCacheDistrictSlots == 10, "ten district slots");
-  require(kRenderCacheSlots == 24, "twenty-four cache slots total");
-  require(kKindEggs == 27, "eggs moved to kind 27, past the district kinds");
+  require(kRenderCacheDistrictSlots == 12, "twelve district slots, one per area (kWorldAreas)");
+  require(kRenderCacheSlots == 26, "twenty-six cache slots total");
+  require(kKindEggs == 29, "eggs at kind 29, past all twelve district kinds");
   require(!isActorKind(kKindEggs), "eggs are not an actor kind");
   require(!isDistrictKind(kKindEggs), "eggs are not a district kind");
   for (int slot = 0; slot < 12; slot++) {
@@ -208,11 +208,11 @@ int main() {
   require(!isActorCacheIndex(0) && !isActorCacheIndex(1), "static indices are not actor indices");
   require(!isActorKind(0) && !isActorKind(1) && !isActorKind(2) && !isActorKind(3) && !isActorKind(4),
           "kinds 0..4 are not actor kinds");
-  require(!isActorKind(17) && !isActorKind(26) && !isActorKind(27),
+  require(!isActorKind(17) && !isActorKind(28) && !isActorKind(29),
           "district and egg kinds are not actor kinds");
-  // District slots (Engine Round 1): kinds 17..26, one per AreaId
-  // ordinal, never an actor kind, never the egg kind.
-  for (int area = 0; area < 10; area++) {
+  // District slots: kinds 17..28, one per AreaId ordinal for ALL
+  // twelve areas, never an actor kind, never the egg kind.
+  for (int area = 0; area < 12; area++) {
     const unsigned idx = districtCacheIndex(static_cast<unsigned>(area));
     require(idx == 14u + static_cast<unsigned>(area), "district cache index is 14+area");
     require(isDistrictCacheIndex(idx), "district cache index recognized");
@@ -225,12 +225,27 @@ int main() {
     require(cacheIndexForKind(kind) == static_cast<int>(idx), "district kind/index round trip");
   }
   require(kindForCacheIndex(districtCacheIndex(0)) == 17, "first district kind is 17");
-  require(kindForCacheIndex(districtCacheIndex(9)) == 26, "last district kind is 26");
+  require(kindForCacheIndex(districtCacheIndex(11)) == 28, "last district kind is 28");
+  // Playtest regression (2026-12-12): with only ten district slots,
+  // Shrewsbury Street (area 10) mapped to the egg kind, so the egg
+  // scatter drew in exploration and the Shrewsbury scene never did;
+  // Elm Park (area 11) mapped onto NPC mesh-cache slot 0. Both areas
+  // must own district slots that collide with neither.
+  require(kindForCacheIndex(districtCacheIndex(10)) != kKindEggs,
+          "Shrewsbury Street (area 10) is not the egg kind");
+  require(isDistrictCacheIndex(districtCacheIndex(10)) &&
+              isDistrictCacheIndex(districtCacheIndex(11)),
+          "areas 10 and 11 own district cache slots");
+  require(!isNpcCacheIndex(districtCacheIndex(11)) &&
+              districtCacheIndex(11) != npcCacheIndex(0),
+          "Elm Park (area 11) is not NPC mesh-cache slot 0");
+  require(!isNpcKind(kindForCacheIndex(districtCacheIndex(11))),
+          "Elm Park kind is not an NPC kind");
   require(!isDistrictCacheIndex(0) && !isDistrictCacheIndex(1) && !isDistrictCacheIndex(2) &&
               !isDistrictCacheIndex(13),
           "static and actor indices are not district indices");
   require(!isDistrictKind(0) && !isDistrictKind(4) && !isDistrictKind(5) && !isDistrictKind(16) &&
-              !isDistrictKind(27),
+              !isDistrictKind(29),
           "non-district kinds are not district kinds");
   require(cacheNeedsUpload(false, 0, 1), "invalid slot needs upload");
   require(cacheNeedsUpload(true, 1, 2), "revision change needs upload");
