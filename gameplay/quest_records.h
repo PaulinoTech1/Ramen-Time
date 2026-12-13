@@ -95,7 +95,7 @@ struct QuestDialogue { QuestTarget giver; int branchStage; int resultStage; Ques
 // How a stage advances: Visit (clock threshold), Choice (branch
 // option picked), Event (driver event), Victory (boss defeat),
 // Examine (interaction count). A Choice advanceParam is 0, except
-// the chain quests (13, 15, 23): the branch stage carries the marks
+// the chain quests (13, 15, 17, 23): the branch stage carries the marks
 // step mask and the result stage carries the marks flag bit (0 when
 // the quest has no flag). R1 M5 step 4 moved the per-header marks
 // encoding constants into these values; the chain accessors read
@@ -235,8 +235,8 @@ inline constexpr std::array<QuestStageDef,kQuestStageCount> kQuestStages{{
 // Quest 17 Noodles in the Storm: stages 83..86, options 41..43
 {"Beat 1", "A storm has flooded the streets. The delivery riders are still out. One of them is at the counter, soaked, eating with both hands.", "", kNoTarget, "", StageAdvance::Visit, 20, 0, 0},
 {"Beat 2", "The riders have a system: one holds the umbrella, one carries the bowls, one knows the high ground. The city is underwater and the ramen is still hot.", "", kNoTarget, "", StageAdvance::Visit, 21, 0, 0},
-{"The branch", "", "", kNoTarget, "", StageAdvance::Choice, 0, 41, 3},
-{"Result", "", "", kNoTarget, "", StageAdvance::Choice, 0, 41, 3},
+{"The branch", "", "", kNoTarget, "", StageAdvance::Choice, 3, 41, 3},
+{"Result", "", "", kNoTarget, "", StageAdvance::Choice, 12, 41, 3},
 // Quest 18 The Broth Orchestra: stages 87..90, options 44..46
 {"Beat 1", "A music student is at the counter with a score. She is composing a piece for a broth orchestra. The instruments are pots.", "", kNoTarget, "", StageAdvance::Visit, 23, 0, 0},
 {"Beat 2", "The first rehearsal is a disaster. The pots are out of tune, the timing is off, and the audience is confused. She is delighted.", "", kNoTarget, "", StageAdvance::Visit, 24, 0, 0},
@@ -491,10 +491,14 @@ inline bool validQuestRecords() {
     // R1 M5 step 4: the chain quests carry their marks encoding in
     // the Choice advanceParams (branch 3, result 0 or 4); every other
     // Choice stage carries 0. The validator pins the values exactly.
-    const bool chainBranch=(i==13 || i==15 || i==23) && s==hooks.branchStage;
+    // Quest 17 (the storm ride, storm_delivery.h) carries the step
+    // mask 3 on its branch and the earned-option mask 12 on its result.
+    const bool chainBranch=(i==13 || i==15 || i==17 || i==23) && s==hooks.branchStage;
     const bool chainResult=(i==15 || i==23) && s==hooks.resultStage;
+    const bool stormResult=i==17 && s==hooks.resultStage;
     if(chainBranch) { if(stage.advanceParam!=3) return false; }
     else if(chainResult) { if(stage.advanceParam!=4) return false; }
+    else if(stormResult) { if(stage.advanceParam!=12) return false; }
     else if(stage.advanceParam!=0) return false;
    }
    if(stage.advanceKind==StageAdvance::Event && stage.advanceParam<0) return false;

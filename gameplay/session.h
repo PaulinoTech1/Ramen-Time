@@ -242,7 +242,7 @@ struct RegionalFight {
  }
 };
 struct Session {
- MarketOpening opening; Arena arena{makeOpeningFight()}; Restaurant meal; Narrative story; MarketCat cat; Weather weather; DistrictWorld world; WinterRomance winter; FortuneEncounter fortune; NpcChats chats; CampaignProgress progress; QuestLog quests; HospitalVisitor hospital; StoryQuestRuntime storyQuests; FestivalModal festival; MovesTutorial tutorial; // Feel Alive Batch E: transient, never saved
+ MarketOpening opening; Arena arena{makeOpeningFight()}; Restaurant meal; Narrative story; MarketCat cat; Weather weather; DistrictWorld world; WinterRomance winter; FortuneEncounter fortune; NpcChats chats; CampaignProgress progress; QuestLog quests; HospitalVisitor hospital; StoryQuestRuntime storyQuests; StormRun stormRun; /* quest 17 ride: transient, never saved (storm_delivery.h) */ FestivalModal festival; MovesTutorial tutorial; // Feel Alive Batch E: transient, never saved
  VoiceQueue voice; // Voice milestone (C4): the current utterance queue, transient, never saved; refreshed once per rendered frame from speakableText()
  // Culinary Power Progression: per-player levels and Bowl Builder loadouts.
  // The opening fight is level 1 with the starting loadout, so the baseline
@@ -1337,6 +1337,22 @@ struct Session {
   if(!recoveryObjectiveActive()) return "";
   return missInterior.sequenceComplete?"Prepare at the Market counter for the rematch":"Cook the #812 at Miss Ramen";
  }
+ // The storm ride's guide line: bowls left, the clock, the next doorway
+ // (the rally first when chosen), and the gate toward it.
+ std::string stormRunGoal() const {
+  const int left=kStormBowls-stormRun.deliveredCount();
+  std::string line="Noodles in the Storm: "+std::to_string(left)+(left==1?" bowl":" bowls")+" left, hot for "+stormClock(stormRun.secondsLeft())+".";
+  const StormSpot* next=stormRun.nextStop();
+  if(next==nullptr) return line;
+  if(stormRun.rallyPending()) {
+   line+=" Rally the neighbors: stand at "+std::string(next->who)+" while they gather";
+   if(stormRun.rallyTicks>0) line+=" ("+std::to_string((kStormRallyHoldTicks-stormRun.rallyTicks+59)/60)+" s more)";
+   line+=".";
+  } else line+=" Next: "+std::string(next->who)+", "+areaShortName(next->area)+".";
+  const std::string clause=directionClause(next->area);
+  if(!clause.empty()) line+=" "+clause;
+  return line;
+ }
  std::string explorationGoal() const {
   // Session A O2 (2026-11-26): the suite pause panel showed campaign
   // copy ("Next: The errand...") because this line read campaign
@@ -1346,6 +1362,9 @@ struct Session {
    if(suite.screen==SuiteScreen::Fight) return "Next: Win the fight.";
    return "Next: Pick a boss to fight.";
   }
+  // Noodles in the Storm: the ride owns the guide while the bowls are
+  // out, so the next doorway and the clock read first.
+  if(stormRun.active) return stormRunGoal();
   const auto o=objectiveState();
   // Batch C (R2): the picked quest replaces the campaign line until
   // cleared, except in Recovery, where the errand line wins and the
@@ -1718,7 +1737,7 @@ struct Session {
   if(regional.has_value()) return false;
   if(chats.active() || winter.modalActive() || fortuneBlocking() || story.active) return false;
   if(missInterior.ordering) return false;
-  if(sealCount(bossProgress)>=kWayfindingArrowSealLimit) return false;
+  if(sealCount(bossProgress)>=kWayfindingArrowSealLimit && !stormRun.active) return false; // the storm ride always gets its arrow
   return true;
  }
  // The next hop or in-area objective spot, in the current area
@@ -1791,6 +1810,24 @@ struct Session {
  }
  bool wayfindingWaypoint(float& x,float& z) const {
   if(!world.areaValid()) return false; // guidance depth 5: corrupt area, no waypoint
+  // Noodles in the Storm: the arrow steers to the next doorway (the
+  // rally first when chosen) while the bowls are out.
+  if(stormRun.active) {
+   const StormSpot* next=stormRun.nextStop();
+   if(next!=nullptr) {
+    if(next->area==world.area) { x=next->x; z=next->z; return true; }
+    if(world.inTechnocopia()) return false;
+    const auto stormRoute=objectiveRoute(world.area,next->area,bossProgress);
+    if(stormRoute.path.size()<2) return false;
+    const int stormSide=mapHopSide(world.area,stormRoute.path[1]);
+    const auto& stormDef=kAreas[static_cast<std::size_t>(world.area)];
+    if(stormSide==-1) { x=stormDef.westGateX; z=0.f; return true; }
+    if(stormSide==1) { x=stormDef.eastGateX; z=0.f; return true; }
+    if(stormSide==-2) { x=0.f; z=stormDef.southGateZ; return true; }
+    if(stormSide==2) { x=0.f; z=stormDef.northGateZ; return true; }
+    return false;
+   }
+  }
   // Guidance depth 2: with a picked quest driving guidance, the
   // arrow routes to the pick's area, and in that area it stands
   // down rather than pointing at the campaign spot.
@@ -5731,6 +5768,7 @@ struct Session {
   if(quest==15 && !storyQuests.restaurant.open() && storyQuests.restaurant.deferredAt==story.visits) return false;
   if(quest==23 && !storyQuests.competition.open() && storyQuests.competition.deferredAt==story.visits) return false;
   if(quest==13 && !storyQuests.lateNight.open() && storyQuests.lateNight.deferredAt==story.visits) return false;
+  if(quest==kStormQuest && (stormRun.active || (!storyQuests.storm.open() && storyQuests.storm.deferredAt==story.visits))) return false;
   return true;
  }
  std::string exploreRefusalReason() const {
@@ -5893,6 +5931,48 @@ struct Session {
  // Market spawn in exploration, and the Collect release guard is
  // set so a held Collect does not open the counter on arrival.
  // No save-format change: the arrival is ordinary RTWORLD state.
+ // Noodles in the Storm (storm_delivery.h): the ride's start, tick and
+ // end. The ride is transient: only the earned option reaches the save,
+ // through the quest 17 marks byte, and the debrief at the counter
+ // resolves it.
+ void beginStormRun(unsigned presence) {
+  stormRun.start(planStormRun(world.visited,bossProgress),storyQuests.storm.rallyChosen);
+  storyQuests.storm.lastRideCold=false;
+  meal.counterOpen=false; meal.disarmKaedama(); meal.requireRelease(); story.close(); cat.close(); customer.close(); progress.requireRelease();
+  // Out the door into the Market, as Leave does. The clock only runs
+  // in exploration, so a refused step-out costs no time.
+  beginExploration(presence); world.requireRelease();
+  ambientText=std::string("The riders hand you three bowls. They go cold in ")+stormClock(stormRun.secondsLeft())+". "+(stormRun.rally?"Rally the neighbors at the loading dock first.":"Mount your scooter (Dodge) outside and ride.");
+  ambientTextTicks=bannerDwellTicks(ambientText,240,longerPrompts);
+ }
+ void stepStormRun(unsigned presence) {
+  if(!stormRun.active || !world.exploring) return;
+  const auto ev=stormRun.step(world.area,world.walkers,presence&~companions.mask&4095u);
+  if(ev==StormEvent::Rallied) { ambientText="The neighbors are out with umbrellas and boats. The bowls cool slower now."; ambientTextTicks=bannerDwellTicks(ambientText,180,longerPrompts); }
+  else if(ev==StormEvent::Delivered) {
+   const int left=kStormBowls-stormRun.deliveredCount();
+   ambientText="Delivered to "+std::string(stormRun.stops[static_cast<std::size_t>(stormRun.lastDelivered)].who)+", still hot. "+std::to_string(left)+(left==1?" bowl":" bowls")+" left, "+stormClock(stormRun.secondsLeft())+" on the clock.";
+   ambientTextTicks=bannerDwellTicks(ambientText,180,longerPrompts);
+  }
+  else if(ev==StormEvent::Finished) endStormRun();
+ }
+ // Ends the ride (every bowl delivered, the clock ran out, or the party
+ // went back to the counter) and records what it earned.
+ void endStormRun() {
+  if(stormRun.active) stormRun.abandon();
+  const int option=stormRun.outcome();
+  const int hot=stormRun.deliveredCount();
+  if(option>=0) {
+   stormSetRidden(quests,option);
+   ambientText="The storm run is over: "+std::to_string(hot)+" of "+std::to_string(kStormBowls)+" bowls arrived hot. Go back to the counter and tell the riders.";
+  } else {
+   stormResetChain(quests); storyQuests.storm.lastRideCold=true;
+   ambientText="Every bowl went cold. The riders will ask again at the counter.";
+  }
+  storyQuests.storm.close(); storyQuests.storm.deferredAt=-1;
+  progress.changed();
+  ambientTextTicks=bannerDwellTicks(ambientText,300,longerPrompts);
+ }
  bool retreatToMarket(unsigned presence) {
   if(!world.exploring || world.area==AreaId::Market || missInterior.ordering || shopVisit.active || bettysInterior.active) return false; // Technocopia interiors included: Collect always recovers (playtest 2026-12-08)
   if(meal.counterOpen || progress.shopOpen || builder.open || fortuneBlocking() || !counterAllowed() || regional.has_value() || story.active || cat.menuOpen || customer.open || cooking.open || challenge.open || festival.open() || winter.modalActive() || chats.active()) return false;
@@ -5902,6 +5982,9 @@ struct Session {
   retreatNeedsCollectRelease=true;
   ambientText=partyView(presence).solo()?"You return to the Worcester Public Market.":"The party returns to the Worcester Public Market.";
   ambientTextTicks=240;
+  // The retreat is not a shortcut through the storm: it ends the ride,
+  // and the bowls not yet delivered go cold.
+  if(stormRun.active) endStormRun();
   return true;
  }
  // F1 (Canal retreat softlock): the Market story branch consumes the
@@ -8288,7 +8371,7 @@ struct Session {
    // counter; their press counts after a release.
    for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0 && in[i].connected && !in[i].cancel && in[i].collect && !collectJoinHeld[i]) { if(world.area==AreaId::Market) counter=true; else retreat=true; }
    bool consumed=false;
-   if(counter && !retreatNeedsCollectRelease) { openCounter(&in,presence); consumed=true; }
+   if(counter && !retreatNeedsCollectRelease) { if(stormRun.active) endStormRun(); openCounter(&in,presence); consumed=true; }
    else if(retreat) consumed=retreatToMarket(presence);
    if(!consumed) {
     // Day 3 G5: street-gate travel is the only area change world.step()
@@ -8418,6 +8501,7 @@ struct Session {
      if(world.crossedGate) progress.changed();
     }
    }
+   stepStormRun(presence);
    if(world.exploring && world.area==AreaId::Canal) { winter.arrive(world.visits[1]); syncHandBuiltQuestMirrors(); } return;
   }
   // The counter anti-mash clock measures frames spent at the counter, not meal.step calls:
@@ -8431,6 +8515,7 @@ struct Session {
    syncHandBuiltQuestMirrors(); // R1 M2: quest 1 follows narrative acknowledgements at the counter.
    if(wasStory || story.active) { meal.requireRelease(); if(meal.openTicks<100000) ++meal.openTicks; return; }
    if(storyPendingQuest(quests,story.visits,StoryTrigger::Counter)!=-1) {
+    if(storyPendingQuest(quests,story.visits,StoryTrigger::Counter)==kStormQuest && !storyQuests.storm.open()) storyQuests.storm.plannedSeconds=(planStormRun(world.visited,bossProgress).budgetTicks+59)/60;
     if(storyStep(storyQuests,in,presence,quests,progress,story.visits,StoryTrigger::Counter,progress.openingVictory,clock.minuteOfDay,storyHostSlot())) { storyChoiceFight(presence); meal.requireRelease(); if(meal.openTicks<100000) ++meal.openTicks; return; }
     // F4: a dodge the branch declined is a fresh edge for the counter.
     // The meal's dodge latch is stale-true from open(): the branch
@@ -8450,6 +8535,9 @@ struct Session {
     cooking.openCooking(loadouts,presence,meal.lastActor);
     meal.requireRelease(); if(meal.openTicks<100000) ++meal.openTicks; return;
    }
+   // Noodles in the Storm: the brief took the run. The counter closes
+   // the way Leave closes it, and the ride starts in the Market.
+   if(storyQuests.storm.startRun) { storyQuests.storm.startRun=false; beginStormRun(presence); return; }
    // Phase 8: the Last Bowl competition asked for an entry. Open the
    // cooking modal flagged as the competition entry (never a Mabel serve);
    // the bowl is judged on completion below.
