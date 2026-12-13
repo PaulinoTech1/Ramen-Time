@@ -5802,6 +5802,7 @@ struct Session {
   if(quest==23 && !storyQuests.competition.open() && storyQuests.competition.deferredAt==story.visits) return false;
   if(quest==13 && !storyQuests.lateNight.open() && storyQuests.lateNight.deferredAt==story.visits) return false;
   if(quest==kStormQuest && (stormRun.active || (!storyQuests.storm.open() && storyQuests.storm.deferredAt==story.visits))) return false;
+  if(quest==kBrothQuest && !storyQuests.broth.open() && storyQuests.broth.deferredAt==story.visits) return false;
   return true;
  }
  std::string exploreRefusalReason() const {
