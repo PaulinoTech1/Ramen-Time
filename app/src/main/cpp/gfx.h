@@ -638,13 +638,15 @@ void main() {
   if(!hasLogo) { glDeleteTextures(1,&logoTex); logoTex=0; }
   return hasLogo;
  }
- void uniforms(GLuint prog,bool shadow=false) {
+ void uniforms(GLuint prog,bool shadow=false,bool resetPose=true) {
   glUseProgram(prog); const auto& loc=locations[prog==eggs?1:0];
   glUniform4f(loc.cam,camera.panX,camera.panZ,camera.tiltY,camera.tiltZ);
   glUniform3f(loc.projection,camera.offsetY,1.f/(halfHeight*aspect),1.f/halfHeight);
   glUniform1f(loc.indoor,indoor?1.f:0.f);
   glUniform1f(loc.shadow,shadow?1.f:0.f);
-  glUniform3f(loc.actor,0,0,0);glUniform2f(loc.facing,0,0); if(loc.bars>=0) glUniform3f(loc.bars,1,1,1); if(loc.breath>=0) glUniform1f(loc.breath,0.f);
+  // RT-11 (E8): a posed draw sets actor/facing/bars/breath right after this
+  // call, so resetting them first only doubled the driver uniform calls.
+  if(resetPose) {glUniform3f(loc.actor,0,0,0);glUniform2f(loc.facing,0,0); if(loc.bars>=0) glUniform3f(loc.bars,1,1,1); if(loc.breath>=0) glUniform1f(loc.breath,0.f);}
   if(seatReady&&prog==lit) glUniform1f(seatLocations[0].batch,0.f);
   if(morphReady&&prog==lit) glUniform2f(morphLocations[0].b,0.f,0.f); // R5: only a morph command turns the keyframe blend on
   if(loc.atlas>=0) { glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D,albedoAtlas); glUniform1i(loc.atlas,0); }
@@ -653,7 +655,10 @@ void main() {
   if(loc.shadowMap>=0) { glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D,shadowReady?shadowTex:0); glUniform1i(loc.shadowMap,1); glActiveTexture(GL_TEXTURE0); }
   if(loc.logoTex>=0) { glActiveTexture(GL_TEXTURE2); glBindTexture(GL_TEXTURE_2D,logoTex); glUniform1i(loc.logoTex,2); glActiveTexture(GL_TEXTURE0); }
   if(loc.logoOn>=0) glUniform1f(loc.logoOn,hasLogo?1.f:0.f);
-  if(loc.shadowOn>=0) glUniform1f(loc.shadowOn,shadowReady?1.f:0.f);
+  // RT-11 (E3): contact blobs zero directColor in the vertex shader, so their
+  // shadowFactor is multiplied by 0; skip the 4 shadow-map taps for them.
+  // Output is bit-identical (ambient + 0 * shadowFactor).
+  if(loc.shadowOn>=0) glUniform1f(loc.shadowOn,(shadowReady&&!shadow)?1.f:0.f);
  }
  void dynamicDraw(std::size_t count,bool shadow=false) {
   if(!count) return;
@@ -1079,10 +1084,10 @@ void main() {
   if(!ok) { glDeleteFramebuffers(1,&shadowFbo); shadowFbo=0; glDeleteTextures(1,&shadowTex); shadowTex=0; shadowFailed=true; return false; }
   return true;
  }
- void uniformsDepth() {
+ void uniformsDepth(bool resetPose=true) {
   glUseProgram(depth);
   glUniformMatrix4fv(depthLocations.shadowMatrix,1,GL_FALSE,shadowMatrix.m);
-  glUniform3f(depthLocations.actor,0,0,0); glUniform2f(depthLocations.facing,0,0); if(depthLocations.bars>=0) glUniform3f(depthLocations.bars,1,1,1); if(depthLocations.breath>=0) glUniform1f(depthLocations.breath,0.f);
+  if(resetPose) {glUniform3f(depthLocations.actor,0,0,0); glUniform2f(depthLocations.facing,0,0); if(depthLocations.bars>=0) glUniform3f(depthLocations.bars,1,1,1); if(depthLocations.breath>=0) glUniform1f(depthLocations.breath,0.f);}
   if(seatReady) glUniform1f(seatLocations[1].batch,0.f);
   if(morphReady) glUniform2f(morphLocations[1].b,0.f,0.f);
  }
@@ -1095,11 +1100,12 @@ void main() {
   if(c.kind==kKindShadowBlob || c.kind==kKindEggs) return;
   glStats.group=ShadowDepth; // R0: depth draws count in their own group
   auto& g=*static_cast<GpuScene*>(owner);
-  g.uniformsDepth();
+  const bool posed=isActorKind(c.kind)||isDistrictKind(c.kind)||isNpcKind(c.kind)||isWayfindingArrowKind(c.kind);
+  g.uniformsDepth(!posed); // RT-11 (E8): posed draws set their pose below
   if(c.kind==kKindSeatBatch) {g.drawSeats(c,g.seatLocations[1]);return;}
   if(c.kind==kKindForgeMorph) {g.drawMorph(c,g.morphLocations[1]);return;} // R5: posed Forge boss casts its posed shadow
   if(c.kind==kKindBoss) g.bossUniforms(c,g.bossLocations[1]);
-  if(isActorKind(c.kind)||isDistrictKind(c.kind)||isNpcKind(c.kind)||isWayfindingArrowKind(c.kind)) {glUniform3f(g.depthLocations.actor,c.r,c.g,c.b);glUniform2f(g.depthLocations.facing,c.a,c.d); if(g.depthLocations.bars>=0) glUniform3f(g.depthLocations.bars,c.e,c.f,c.h); if(g.depthLocations.breath>=0) glUniform1f(g.depthLocations.breath,c.i);}
+  if(posed) {glUniform3f(g.depthLocations.actor,c.r,c.g,c.b);glUniform2f(g.depthLocations.facing,c.a,c.d); if(g.depthLocations.bars>=0) glUniform3f(g.depthLocations.bars,c.e,c.f,c.h); if(g.depthLocations.breath>=0) glUniform1f(g.depthLocations.breath,c.i);}
   if(c.kind==kKindDynamic) {
    glBindVertexArray(g.vao);glBindBuffer(GL_ARRAY_BUFFER,g.stream->buffers[g.stream->current]);
    bindCompactAttribs(c.offset);
@@ -1111,7 +1117,8 @@ void main() {
   glStats.group=c.kind==kKindEggs?Eggs:c.kind==kKindShadowBlob?Shadows:((c.kind>=kKindHall&&c.kind<kKindActorBase)||isDistrictKind(c.kind))?StaticWorld:Models;
   glDisable(GL_BLEND);glDepthMask(GL_TRUE);
   if(c.kind==kKindEggs) {g.uniforms(g.eggs);glBindVertexArray(g.eggVao);glDrawArraysInstanced(GL_TRIANGLES,0,c.count,kDecorativeEggs);return;}
-  g.uniforms(g.lit,c.kind==kKindShadowBlob);
+  const bool posed=isActorKind(c.kind)||isDistrictKind(c.kind)||isNpcKind(c.kind)||isWayfindingArrowKind(c.kind);
+  g.uniforms(g.lit,c.kind==kKindShadowBlob,!posed); // RT-11 (E8): posed draws set their pose below
   // debug.ramen.cull_backfaces: culling is on only around a draw whose
   // geometry was prepared (closed parts wound CCW-outward, open parts
   // two-sided), and is switched back off after it, so every other draw in
@@ -1121,7 +1128,7 @@ void main() {
   if(c.kind==kKindSeatBatch) {g.drawSeats(c,g.seatLocations[0]);if(cull) glDisable(GL_CULL_FACE);return;}
   if(c.kind==kKindForgeMorph) {g.drawMorph(c,g.morphLocations[0]);return;}
   if(c.kind==kKindBoss) g.bossUniforms(c,g.bossLocations[0]);
-  if(isActorKind(c.kind)||isDistrictKind(c.kind)||isNpcKind(c.kind)||isWayfindingArrowKind(c.kind)) {glUniform3f(g.locations[0].actor,c.r,c.g,c.b);glUniform2f(g.locations[0].facing,c.a,c.d); if(g.locations[0].bars>=0) glUniform3f(g.locations[0].bars,c.e,c.f,c.h); if(g.locations[0].breath>=0) glUniform1f(g.locations[0].breath,c.i);}
+  if(posed) {glUniform3f(g.locations[0].actor,c.r,c.g,c.b);glUniform2f(g.locations[0].facing,c.a,c.d); if(g.locations[0].bars>=0) glUniform3f(g.locations[0].bars,c.e,c.f,c.h); if(g.locations[0].breath>=0) glUniform1f(g.locations[0].breath,c.i);}
   if(c.kind==kKindDynamic||c.kind==kKindShadowBlob) {
    glBindVertexArray(g.vao);glBindBuffer(GL_ARRAY_BUFFER,g.stream->buffers[g.stream->current]);
    bindCompactAttribs(c.offset);
