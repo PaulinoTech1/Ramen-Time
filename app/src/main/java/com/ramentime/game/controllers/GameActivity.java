@@ -540,6 +540,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private native void videoEnded(int videoId,int reason); // Video cutscene: completion (0) / error (1); GL thread via queueEvent only; additive JNI, the 156/139 frame contract is untouched.
  private native void setVideoArmed(boolean armed); // Video cutscene: arm the video phase; direct on the GL thread (surface creation) or via queueEvent (resume); additive JNI, the 156/139 frame contract is untouched.
  private native void setSoloOptions(boolean crew,boolean secondWind); // PLAY-SOLO-1 (Phase 3): additive JNI, 156/139 frame contract untouched.
+ private native int takeHungerGrowls(); // Hunger indicator: consume-on-read, after-fight bits 0..11 | reminder bits 12..23; poll once per frame on the GL thread
  private native int companionMask();
  private native int activeBossArenaCue();
  private native int tutorialHitCue();
@@ -2647,6 +2648,9 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   try {
   // Haptic event loop (controller Stage F): all 12 players; HapticRouter owns the cluck mask + priority chain.
   for(int p=0;p<Assignments.LIMIT;p++) { final int player=p; final Feedback.Event event=HapticRouter.resolve((int)snapshot[p*10+4]); if(event!=null) runOnUiThread(()->{ if(!focused || paused) return; controllers.feedback.play(player,event); }); if(HapticRouter.maskedImpact((int)snapshot[p*10+4])) mainHandler.postDelayed(()->{ if(focused&&!paused) controllers.feedback.play(player,Feedback.Event.EggImpact); },HapticRouter.maskedImpactDelayMs((int)snapshot[p*10+4])); }
+  // Hunger growl: one consume-on-read poll per frame (never per player). Reminder plays now, after-fight waits so it misses the victory/wipe haptics; both re-check the guard when they fire.
+  final int growls=takeHungerGrowls();
+  if(growls!=0) for(int p=0;p<Assignments.LIMIT;p++) { final int player=p; if(HapticRouter.growlNow(growls,p)) runOnUiThread(()->{ if(!focused || paused) return; controllers.feedback.play(player,Feedback.Event.HungerGrowl); }); if(HapticRouter.growlAfterFight(growls,p)) mainHandler.postDelayed(()->{ if(focused&&!paused) controllers.feedback.play(player,Feedback.Event.HungerGrowl); },HapticRouter.GROWL_AFTER_FIGHT_DELAY_MS); }
   int damaged=0; for(int p=0;p<12;p++) if(((int)snapshot[p*10+4]&32)!=0) damaged|=1<<p;
   if(damaged!=0) { final int hitPlayers=damaged; runOnUiThread(()->{ if(focused&&!paused&&!videoActive) { hud.damage(hitPlayers,controllers.reducedMotion); if(cues!=null) cues.playDamage(); } }); }
   int impactEvents=0; for(int p=0;p<12;p++) impactEvents|=(int)snapshot[p*10+4];

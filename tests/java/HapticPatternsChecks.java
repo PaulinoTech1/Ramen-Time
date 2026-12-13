@@ -16,7 +16,7 @@ public final class HapticPatternsChecks {
   // positive total duration, at least one on-segment, amplitudes
   // in 0..255, and no trailing off-segment.
   Feedback.Event[] events=Feedback.Event.values();
-  check(events.length==31); // 29 + GuardBlock/PartyDefeated from the haptics audit union
+  check(events.length==32); // 29 + GuardBlock/PartyDefeated from the haptics audit union + HungerGrowl
   for(Feedback.Event e:events) {
    long[] t=HapticPatterns.timings(e); int[] a=HapticPatterns.amplitudes(e);
    check(t!=null && a!=null && t.length==a.length && t.length>0);
@@ -34,6 +34,7 @@ public final class HapticPatternsChecks {
      && Arrays.equals(HapticPatterns.amplitudes(events[i]),HapticPatterns.amplitudes(events[j]));
    check(!same);
   }
+  check(Arrays.equals(HapticPatterns.timings(Feedback.Event.HungerGrowl),new long[]{120,60,40,60,160}));
   // The collisions this pass fixes, named.
   check(!Arrays.equals(HapticPatterns.timings(Feedback.Event.Dodge),HapticPatterns.timings(Feedback.Event.ChargeReady))
      || !Arrays.equals(HapticPatterns.amplitudes(Feedback.Event.Dodge),HapticPatterns.amplitudes(Feedback.Event.ChargeReady)));

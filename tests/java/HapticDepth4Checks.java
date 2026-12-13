@@ -99,10 +99,11 @@ public final class HapticDepth4Checks {
   }
   reachable.add(Feedback.Event.BossDefeated);
   reachable.add(Feedback.Event.PartyDefeated);
+  reachable.add(Feedback.Event.HungerGrowl); // delivered by its own takeHungerGrowls mask, not the events float
   EnumSet<Feedback.Event> dead=EnumSet.allOf(Feedback.Event.class);
   dead.removeAll(reachable);
-  check(Feedback.Event.values().length==31);
-  check(reachable.size()==25);
+  check(Feedback.Event.values().length==32);
+  check(reachable.size()==26);
   check(dead.equals(EnumSet.of(Feedback.Event.ElectricExplosion,Feedback.Event.FireDamage,
    Feedback.Event.TeleportArrival,Feedback.Event.PlayerGrabbed,
    Feedback.Event.PoisonWarning,Feedback.Event.DomainExpansion)));
