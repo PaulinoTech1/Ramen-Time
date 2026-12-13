@@ -81,6 +81,7 @@
 #include "egg_scatter_policy.h"
 #include "boss_arenas.h"
 #include "boss_shops.h"
+#include "shop_interior_visit.h"
 #include "arena_mechanics.h"
 #include "living_events.h"
 #include "target_challenge.h"
@@ -389,6 +390,10 @@ struct Session {
  int pendingBossChallengeTicks{};
  bool pendingBossChallengeFresh{false};
  int pendingBossChallengeBy{-1}; // co-op: only the player who armed an order can confirm it
+ // Shop interior visit (playtest fix 2026-12-12): the walkable inside
+ // of a ramen shop. Transient, never saved; street walkers stay put
+ // while inside, so a save mid-visit loads on the street.
+ ShopInteriorVisit shopVisit{};
  AreaId regionalWipeRetryArea{AreaId::Market}; // latched at the wipe; travel clears the offer
  // Gate boss encounters (transient, never saved): tracks open-gate crossings so
  // interacting with a gate sometimes triggers a surprise regional boss ambush,
@@ -2102,6 +2107,7 @@ struct Session {
  // routing branch has no defeated check), so it prompts "again" whenever
  // it is available. Same per-player prefix style as gatePromptLines.
  std::string bossPromptLines(unsigned presence) const {
+  if(shopVisit.active) return ""; // inside a shop, the counter prompt owns the press
   std::string out;
   for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) {
    const auto spot=bossSpotAt(i);
@@ -2324,6 +2330,7 @@ struct Session {
   return dx*dx+dz*dz<=4.f;
  }
  std::string doorPromptLines(unsigned presence) const {
+  if(shopVisit.active) return ""; // inside a shop, no street door prompt applies
   std::string out;
   for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) {
    if(bossSpotClaimsPress(i)) continue;
@@ -2334,7 +2341,7 @@ struct Session {
    else if(world.area==AreaId::TechnocopiaResearch && world.nearTechnocopiaElevator(i)) line="Press Confirm to ride the elevator to the lobby.";
    else if(nearTechnocopiaBulletin(i)) line="Press Confirm to read the bulletin board.";
    else if(world.area==AreaId::SouthbridgeStreet && missRamen.nearDiner(world.walkers,i) && (!world.nearGate(i) || !stayInAreaReason().empty()))
-    line=missRamen.sequenceComplete&&missInterior.sequenceComplete?"Press Confirm to order at Miss Ramen.":missRamen.sequenceComplete?"Press Confirm to step inside Miss Ramen.":"Press Confirm to examine Miss Ramen, the 1948 lunch car.";
+    line=missRamen.sequenceComplete?"Press Confirm to step inside Miss Ramen.":"Press Confirm to examine Miss Ramen, the 1948 lunch car.";
    else if(world.area==AreaId::SouthbridgeStreet && bettysExterior.nearBettys(world.walkers,i) && !world.nearGate(i))
     line=bettysExterior.sequenceComplete&&bettysInterior.sequenceComplete?"Press Confirm for a return visit to Hurricane Betty's.":bettysExterior.sequenceComplete?"Press Confirm to step inside Hurricane Betty's.":"Press Confirm to examine Hurricane Betty's.";
    else continue;
@@ -3477,6 +3484,185 @@ struct Session {
  bool domainUseHeld{true};
  bool regionalActive() const { return regional.has_value(); }
  // Shared encounter construction (Batch S1): the ONE home for
+
+ // --- Shop interior visit (playtest fix 2026-12-12) ---
+ // Miss Ramen menu layout at the counter: the optional tour beat
+ // first while the tour is incomplete, then order x3, eat x3, step
+ // outside. Ordering is available as soon as the exterior sequence
+ // is done (design default b): the tour is optional and its 50 XP
+ // still pays exactly at tour completion, so XP pacing is unchanged.
+ int missVisitMenuCount() const { return (missInterior.sequenceComplete?0:1)+2*kMissMenuCount+1; }
+ std::string missVisitMenuLabel(int cursor,unsigned presence) const {
+  const int tourItems=missInterior.sequenceComplete?0:1;
+  if(tourItems && cursor==0) {
+   const int beat=std::min(missInterior.interactionsThisVisit+1,MissRamenInterior::stepCount());
+   return "Take the tour with June (beat "+std::to_string(beat)+"/"+std::to_string(MissRamenInterior::stepCount())+", optional)";
+  }
+  const int action=cursor-tourItems;
+  if(action>=0 && action<=MissRamenInterior::missLeaveAction()) {
+   const int labelPlayer=shopVisit.menuPlayer>=0 && shopVisit.menuPlayer<12?shopVisit.menuPlayer:0;
+   int presentCount=0; for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) ++presentCount;
+   const bool claimState=presentCount==1 && (presence&(1u<<static_cast<unsigned>(labelPlayer)))!=0;
+   return MissRamenInterior::missActionLabel(meal.diners[static_cast<std::size_t>(labelPlayer)],action,claimState);
+  }
+  return "No action";
+ }
+ std::string shopVisitText(unsigned presence) const {
+  if(!shopVisit.active) return "";
+  std::string text;
+  if(shopVisit.isMiss()) {
+   text="MISS RAMEN - inside diner #812, 302 Southbridge Street. June is behind the counter.";
+   if(shopVisit.menuOpen) {
+    text+="\nJUNE (the cook): \"Sit down. The board is the menu. Three bowls.\"";
+    for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0 && !companions.isCompanion(static_cast<int>(i))) {
+     const auto& d=meal.diners[i];
+     text+="\n"+playerLabel(i)+" Fullness "+std::to_string(std::clamp(d.fullness,0,kMaxFullness))+" | Tickets "+std::to_string(std::clamp(d.tickets,0,kMaxTickets))+" | Tray "+std::to_string(std::min(kTrayCapacity,d.trayCount()+d.missTrayCount()))+"/"+std::to_string(kTrayCapacity);
+    }
+    text+="\n  > "+missVisitMenuLabel(shopVisit.menuCursor,presence);
+    text+="\nStick up/down: choose. Confirm: order, eat, or tour. Dodge: back from the counter.";
+   } else {
+    bool anyCounter=false;
+    for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0 && !companions.isCompanion(static_cast<int>(i)) && shopVisit.nearCounter(i)) anyCounter=true;
+    text+=anyCounter?"\nPress Confirm at the counter to read the menu and order."
+                     :"\nWalk to the counter to order from June. Walk out the south door to leave.";
+   }
+  }
+  if(!shopVisit.note.empty()) text+="\n"+shopVisit.note;
+  return text;
+ }
+ bool enterMissRamenVisit(int player,unsigned presence) {
+  if(shopVisit.active || player<0 || player>=12 || companions.isCompanion(player)) return false;
+  if(!missRamen.sequenceComplete) return false; // the door opens only after the exterior sequence
+  world.dismountAll(); // scooters park outside, like every interior
+  shopVisit.begin(ShopVisitKind::MissRamen,BossId::Count,true,player,
+                  (presence|companions.mask)&4095u,missVisitMenuCount());
+  ambientText=shopVisitText(presence); ambientTextTicks=240;
+  world.requireRelease();
+  return true;
+ }
+ void leaveShopVisit(unsigned presence,const char* line) {
+  shopVisit.end();
+  ambientText=line; ambientTextTicks=bannerDwellTicks(ambientText,180,longerPrompts);
+  world.requireRelease(); meal.requireRelease();
+  (void)presence;
+ }
+ // One tick inside a shop. Humans walk; companions follow the lead
+ // human in formation and never confirm. The menu cursor is shared
+ // (one menu board); the confirming player's tray/tickets pay.
+ // Returns true when the tick was consumed by the visit.
+ bool stepShopVisit(const std::array<Input,12>& in,unsigned presence) {
+  if(!shopVisit.active) return false;
+  if(shopVisit.ticks<100000) ++shopVisit.ticks;
+  // Lead human for companion formation.
+  int lead=-1;
+  for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0 && !companions.isCompanion(static_cast<int>(i))) { lead=static_cast<int>(i); break; }
+  if(lead<0) { leaveShopVisit(presence,"The shop empties out. You step back outside."); return true; }
+  // Joiners spawn inside at the door, holding nothing.
+  for(unsigned i=0;i<12;i++) {
+   const bool present=(presence&(1u<<i))!=0 || companions.isCompanion(static_cast<int>(i));
+   if(present && (shopVisit.seenMask&(1u<<i))==0 && shopVisit.ticks>1) {
+    shopVisit.x[i]=0.f; shopVisit.z[i]=4.2f;
+    shopVisit.clearSpawn(shopVisit.x[i],shopVisit.z[i]);
+    shopVisit.confirmHeld[i]=shopVisit.dodgeHeld[i]=true; shopVisit.navHeld[i]=false;
+   }
+   if(present) shopVisit.seenMask|=1u<<i;
+  }
+  if(shopVisit.menuOpen) {
+   shopVisit.menuCount=shopVisit.isMiss()?missVisitMenuCount():shopVisit.menuCount;
+   shopVisit.menuCursor=((shopVisit.menuCursor%shopVisit.menuCount)+shopVisit.menuCount)%shopVisit.menuCount;
+   for(unsigned i=0;i<12;i++) {
+    const bool present=(presence&(1u<<i))!=0 && in[i].connected && !companions.isCompanion(static_cast<int>(i));
+    if(!present) { shopVisit.confirmHeld[i]=shopVisit.dodgeHeld[i]=true; shopVisit.navHeld[i]=false; continue; }
+    const bool dodgeEdge=in[i].dodge && !shopVisit.dodgeHeld[i];
+    shopVisit.dodgeHeld[i]=in[i].dodge;
+    if(dodgeEdge) { shopVisit.menuOpen=false; shopVisit.menuPlayer=-1; shopVisit.note.clear(); break; }
+    const float z=Arena::safe(in[i].z);
+    const int dir=z<-.5f?-1:z>.5f?1:0;
+    if(dir!=0 && !shopVisit.navHeld[i]) shopVisit.menuCursor=(shopVisit.menuCursor+dir+shopVisit.menuCount)%shopVisit.menuCount;
+    shopVisit.navHeld[i]=std::abs(z)>.3f;
+    const bool pressed=!in[i].cancel && (in[i].interact || in[i].fire);
+    const bool edge=pressed && !shopVisit.confirmHeld[i];
+    shopVisit.confirmHeld[i]=pressed;
+    if(!edge) continue;
+    if(shopVisit.isMiss()) {
+     const int tourItems=missInterior.sequenceComplete?0:1;
+     const int cursor=shopVisit.menuCursor;
+     if(tourItems && cursor==0) {
+      const bool wasComplete=missInterior.sequenceComplete;
+      missInterior.interact(static_cast<int>(i),world.visits[7],presence);
+      std::string beat=missInterior.text(presence);
+      missInterior.endBeat();
+      if(!wasComplete && missInterior.sequenceComplete) awardXp(presence,kMissRamenErrandXp,false);
+      shopVisit.note=beat+"\nTour beat "+std::to_string(std::min(missInterior.interactionsThisVisit,MissRamenInterior::stepCount()))+" of "+std::to_string(MissRamenInterior::stepCount())+".";
+      if(!wasComplete && missInterior.sequenceComplete)
+       shopVisit.note+="\nErrand complete: the Miss Ramen tour is done. +"+std::to_string(effectiveXpGrant(kMissRamenErrandXp,false))+" XP each.";
+     } else {
+      const int action=cursor-tourItems;
+      if(action==MissRamenInterior::missLeaveAction()) { leaveShopVisit(presence,"You step back outside Miss Ramen onto Southbridge Street."); return true; }
+      if(action>=0 && action<kMissMenuCount)
+       shopVisit.note=MissRamenInterior::missResultText(orderMiss(meal.diners[i],action),action,meal.diners[i]);
+      else if(action>=kMissMenuCount && action<MissRamenInterior::missLeaveAction())
+       shopVisit.note=MissRamenInterior::missResultText(eatMiss(meal.diners[i],action-kMissMenuCount),action-kMissMenuCount,meal.diners[i]);
+     }
+    }
+    break; // one menu action per tick
+   }
+   ambientText=shopVisitText(presence); ambientTextTicks=240;
+   return true;
+  }
+  // Free walking inside. Confirm at the counter opens the menu;
+  // walking out the south door leaves (whole party, like a gate).
+  for(unsigned i=0;i<12;i++) {
+   const bool human=(presence&(1u<<i))!=0 && in[i].connected && !companions.isCompanion(static_cast<int>(i));
+   if(human) {
+    const float prevX=shopVisit.x[i],prevZ=shopVisit.z[i];
+    float mx=Arena::safe(in[i].x),mz=Arena::safe(in[i].z);
+    const float len=std::sqrt(mx*mx+mz*mz);
+    if(len>1.f) { mx/=len; mz/=len; }
+    shopVisit.x[i]+=mx*kWalkSpeedPerTick;
+    shopVisit.z[i]+=mz*kWalkSpeedPerTick;
+    shopVisit.resolveCollision(prevX,prevZ,shopVisit.x[i],shopVisit.z[i],i);
+    const bool pressed=!in[i].cancel && in[i].interact;
+    const bool edge=pressed && !shopVisit.confirmHeld[i];
+    shopVisit.confirmHeld[i]=pressed;
+    shopVisit.dodgeHeld[i]=in[i].dodge;
+    if(edge && shopVisit.nearCounter(i)) {
+     shopVisit.menuOpen=true; shopVisit.menuPlayer=static_cast<int>(i);
+     shopVisit.menuCursor=0; shopVisit.note.clear();
+     shopVisit.confirmHeld.fill(true); shopVisit.navHeld.fill(true); shopVisit.dodgeHeld.fill(true);
+     ambientText=shopVisitText(presence); ambientTextTicks=240;
+     return true;
+    }
+    if(shopVisit.atDoor(i) && shopVisit.ticks>30) {
+     leaveShopVisit(presence,shopVisit.isMiss()?"You step back outside Miss Ramen onto Southbridge Street.":"You step back outside without ordering.");
+     return true;
+    }
+   }
+  }
+  // Companions trail the lead in formation, clear of furniture.
+  int ord=0;
+  for(unsigned c=0;c<12;c++) {
+   if(!companions.isCompanion(static_cast<int>(c))) continue;
+   const float ox=(ord%2==0)?-0.95f:0.95f;
+   const float oz=0.85f+0.5f*static_cast<float>(ord/2);
+   ++ord;
+   float tx=std::clamp(shopVisit.x[static_cast<std::size_t>(lead)]+ox,-kShopVisitHalfWidth,kShopVisitHalfWidth);
+   float tz=std::clamp(shopVisit.z[static_cast<std::size_t>(lead)]+oz,kShopVisitZMin,4.4f);
+   shopVisit.clearSpawn(tx,tz);
+   const float prevX=shopVisit.x[c],prevZ=shopVisit.z[c];
+   const float dx=tx-prevX,dz=tz-prevZ;
+   const float d=std::sqrt(dx*dx+dz*dz);
+   if(!std::isfinite(prevX) || !std::isfinite(prevZ) || d>8.f) { shopVisit.x[c]=tx; shopVisit.z[c]=tz; }
+   else if(d>0.12f) {
+    const float pace=d>1.8f?2.3f:(d>1.0f?1.6f:1.15f);
+    const float spd=std::min(d,kWalkSpeedPerTick*pace);
+    shopVisit.x[c]+=dx/d*spd; shopVisit.z[c]+=dz/d*spd;
+    shopVisit.resolveCollision(prevX,prevZ,shopVisit.x[c],shopVisit.z[c],c);
+   }
+  }
+  ambientText=shopVisitText(presence); ambientTextTicks=240;
+  return true;
+ }
  // building a regional fight. The three campaign starters and the
  // suite entry point differ only in their guards and their
  // post-construction marking, so construction itself (entrance
@@ -4902,6 +5088,8 @@ struct Session {
   CameraPoint points[12]; int count=0;
   if(regional.has_value()) {
    for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) points[count++]={regional->arena().players[i].x,regional->arena().players[i].z};
+  } else if(shopVisit.active) {
+   for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) points[count++]={shopVisit.x[i],shopVisit.z[i]};
   } else if(world.exploring) {
    for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) points[count++]={world.walkers[i].x,world.walkers[i].z};
   } else {
@@ -5218,7 +5406,7 @@ struct Session {
  // and only the stick moved a story choice. The Market story branch (the
  // 2:13 AM shop, the device case) never sets story.active; it is the
  // inline modal marketStoryModalOpen() reports.
- bool choiceModalActive() const { return story.active || marketStoryModalOpen() || chats.active() || customer.open || cat.menuOpen || winter.modalActive() || festival.open() || missInterior.ordering; } // Miss Ramen ordering (0.1.53 hardware finding): the order menu reads nav from the same vertical axis, so it is a choice modal for hat routing; without this term the D-pad hat never folded while ordering and only the stick moved the cursor
+ bool choiceModalActive() const { return story.active || marketStoryModalOpen() || chats.active() || customer.open || cat.menuOpen || winter.modalActive() || festival.open() || missInterior.ordering || shopVisit.menuOpen; } // Miss Ramen ordering (0.1.53 hardware finding): the order menu reads nav from the same vertical axis, so it is a choice modal for hat routing; without this term the D-pad hat never folded while ordering and only the stick moved the cursor
  bool bossFightActive() const {
   if(suite.active) return suiteFightLive(); // S1/S2: priming makes the opening predicate below true on the select/results screens, and exploring stays false in the suite session, so the suite answers from the live fight alone: an encounter, or the Opening kind on the fight screen. Select and results read false.
   // Regional first (Pixel cert D7, 2026-12-07): gate guards and ambushes
@@ -5323,7 +5511,7 @@ struct Session {
  // restaurant interiors (Miss Ramen, Hurricane Betty's) are entered from the
  // world while world.exploring stays true, so outdoors() must exclude them
  // or rain draws inside. (Pixel feedback, 2026-11-08.)
- bool inInterior() const { return (world.exploring && world.area==AreaId::Market) || world.area==AreaId::TechnocopiaLobby || world.area==AreaId::TechnocopiaResearch || missInterior.active || missInterior.ordering || bettysInterior.active; }
+ bool inInterior() const { return shopVisit.active || (world.exploring && world.area==AreaId::Market) || world.area==AreaId::TechnocopiaLobby || world.area==AreaId::TechnocopiaResearch || missInterior.active || missInterior.ordering || bettysInterior.active; }
  bool outdoors() const { return !meal.counterOpen && !fortuneBlocking() && !inInterior() && (opening.stage==OpeningStage::OutsideMarket || world.exploring); }
  Weather localWeather() const { return outdoors()?weather:Weather{}; }
  CatWeather catWeather() const { return localWeather().rainFelt()?CatWeather::Inclement:CatWeather::Calm; }
@@ -5511,7 +5699,7 @@ struct Session {
  // set so a held Collect does not open the counter on arrival.
  // No save-format change: the arrival is ordinary RTWORLD state.
  bool retreatToMarket(unsigned presence) {
-  if(!world.exploring || world.area==AreaId::Market || missInterior.ordering || bettysInterior.active) return false; // Technocopia interiors included: Collect always recovers (playtest 2026-12-08)
+  if(!world.exploring || world.area==AreaId::Market || missInterior.ordering || shopVisit.active || bettysInterior.active) return false; // Technocopia interiors included: Collect always recovers (playtest 2026-12-08)
   if(meal.counterOpen || progress.shopOpen || builder.open || fortuneBlocking() || !counterAllowed() || regional.has_value() || story.active || cat.menuOpen || customer.open || cooking.open || challenge.open || festival.open() || winter.modalActive() || chats.active()) return false;
   if(!world.retreatToMarket(presence)) return false;
   progress.changed(); // the Android autosave trigger: the party's district changed (no new save record)
@@ -6627,7 +6815,7 @@ struct Session {
   // follow defers to a return blend or shake inside followExploration.
   // Reduced motion wins: the follow is gated off here, and update()
   // above already pinned the fixed gameplay frame.
-  if(world.exploring && !regional.has_value() && !cinematicActive() && arena.boss.state!=ramen::BossState::Transition && !reducedMotion) camera.followExploration(world,cameraPresence(in,presence)); // a disconnected walker's stale position must not pull the party camera; a regional fight draws arena coordinates: the exploration pan (the trigger spot) warped every Common arena (Boss playtest 2026-12-08)
+  if(world.exploring && !shopVisit.active && !regional.has_value() && !cinematicActive() && arena.boss.state!=ramen::BossState::Transition && !reducedMotion) camera.followExploration(world,cameraPresence(in,presence)); // a disconnected walker's stale position must not pull the party camera; a regional fight draws arena coordinates: the exploration pan (the trigger spot) warped every Common arena (Boss playtest 2026-12-08)
   weather.step(); // One active fixed tick; opening/dialogue included, Android pause excluded.
   clock.step(); // The world clock advances with gameplay (1 in-game minute per 60 ticks).
   // Profile depth 2: playTicks/sessions producers. A bound slot that
@@ -6745,6 +6933,7 @@ struct Session {
    }
    return;
   }
+  if(shopVisit.active) { stepShopVisit(in,presence); return; }
   if(missInterior.ordering) {
    // Miss Ramen ordering (Day 2 task 8): the ordering menu consumes the
    // frame like the other modals. The menu text rides ambientText so it
@@ -7461,27 +7650,14 @@ struct Session {
     // crossing, a press in the overlap examines the diner instead of
     // dying between the gate rule and the stay block.
     if(world.area==AreaId::SouthbridgeStreet && missRamen.nearDiner(world.walkers,i) && (!world.nearGate(i) || !stayInAreaReason().empty())) {
-     if(missRamen.sequenceComplete && missInterior.sequenceComplete) {
-      missInterior.beginOrder(static_cast<int>(i));
-      ambientText=missInterior.orderText(meal,presence,clock.hour(),weather.rainFelt(),sealCount(bossProgress),bossProgress.susanoDefeated); ambientTextTicks=240;
-     } else if(missRamen.sequenceComplete) {
-      const bool wasComplete=missInterior.sequenceComplete;
-      missInterior.interact(static_cast<int>(i),world.visits[7],presence);
-      // Batch F, leveling option A (Boss decision 2026-11-20): the
-      // errand pays 50 XP on completion, keyed to the already-persisted
-      // monotonic RTMISSIN sequenceComplete flag. The transition test
-      // makes the grant exactly once; saves completed before this build
-      // landed receive no retroactive grant (no migration exists).
-      if(!wasComplete && missInterior.sequenceComplete) awardXp(presence,kMissRamenErrandXp,false);
-      // F5: the tour beat counts, at the routing site only (the beat
-      // texts themselves are unchanged). The count is the per-visit
-      // counter after this press, capped at the step count; leaving
-      // Southbridge Street starts a new visit and restarts it.
-      ambientText=missInterior.text(presence)+"\nTour beat "+std::to_string(std::min(missInterior.interactionsThisVisit,MissRamenInterior::stepCount()))+" of "+std::to_string(MissRamenInterior::stepCount())+". Stay on Southbridge Street until the tour is done; leaving restarts the count.";
-      // Completion feedback (quest/errand depth audit 2026-12-09):
-      // the errand XP grant was silent; name it at the transition.
-      if(!wasComplete && missInterior.sequenceComplete) ambientText+="\nErrand complete: the Miss Ramen tour is done. +"+std::to_string(effectiveXpGrant(kMissRamenErrandXp,false))+" XP each.";
-      ambientTextTicks=bannerDwellTicks(ambientText,240,longerPrompts);
+     if(missRamen.sequenceComplete) {
+      // Playtest fix 2026-12-12: the door is a door. Confirm steps
+      // inside the diner (walkable interior, June behind the
+      // counter); ordering and the optional tour live at the
+      // counter inside, and walking out the south door leaves.
+      // Batch F errand XP is unchanged: 50 XP at tour completion,
+      // granted in stepShopVisit at the same transition.
+      enterMissRamenVisit(static_cast<int>(i),presence);
      } else {
       missRamen.interact(static_cast<int>(i),world.visits[7],presence);
       ambientText=missRamen.text(presence)+"\nExamine "+std::to_string(std::clamp(missRamen.interactionsThisVisit,0,MissRamenExterior::stepCount()))+" of "+std::to_string(MissRamenExterior::stepCount())+". Stay on Southbridge Street until the tour is done; leaving restarts the count."; ambientTextTicks=bannerDwellTicks(ambientText,240,longerPrompts);

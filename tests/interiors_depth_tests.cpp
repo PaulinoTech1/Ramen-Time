@@ -67,10 +67,10 @@ int main() {
   s.missRamen.sequenceComplete=true;
   require(has(s.doorPromptLines(1),"Press Confirm to step inside Miss Ramen."),"miss door prompt names stepping inside once the door stands open");
   s.missInterior.sequenceComplete=true;
-  require(has(s.doorPromptLines(1),"Press Confirm to order at Miss Ramen."),"miss door prompt names ordering after the tour");
-  // The prompt and the press agree: ordering opens.
+  require(has(s.doorPromptLines(1),"Press Confirm to step inside Miss Ramen."),"miss door prompt still names stepping inside after the tour (ordering is at the counter inside)");
+  // The prompt and the press agree: the door opens into the diner.
   pressConfirm(s);
-  require(s.missInterior.ordering,"miss press at the prompted door opens the ordering menu");
+  require(s.shopVisit.active && s.shopVisit.isMiss(),"miss press at the prompted door steps inside the diner");
  }
  // --- Hurricane Betty's door prompt, two states ---
  {
