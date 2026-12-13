@@ -15,6 +15,8 @@
 #include <cstdlib>
 #include <iostream>
 #include "gameplay/models.h"
+#include "gameplay/environment.h"
+#include "gameplay/hunger_mark.h"
 namespace {
 long checks=0;
 void require(bool v,const char* what) { ++checks; if(!v) { std::cerr<<"player_models assertion failed: "<<what<<"\n"; std::exit(1); } }
@@ -305,6 +307,27 @@ int main() {
   p.guarding=true;
   const std::size_t worstGuard=modelVerts(buildPlayerModel(0,p,10,true));
   require(worstGuard==4956 && worstGuard<=5100,"a max-part low-health guarding anime player is 4956 vertices, inside the 5100 budget");
+ }
+ // --- Hunger H mark (hunger indicator, Task 4) ---
+ {
+  const auto h=buildHungerMark(1.f,2.f);
+  require(h.parts.size()==6 && hungerMarkPartCount()==6,"the H mark is a plate plus five segments");
+  float lo=1e9f,hi=-1e9f,minX=1e9f,maxX=-1e9f,minY=1e9f,maxY=-1e9f;
+  for(std::size_t k=0;k<h.parts.size();k++) {
+   const auto& p=h.parts[k];
+   const bool plate=p.r==.12f && p.g==.12f && p.b==.12f, red=p.r==.90f && p.g==.25f && p.b==.20f;
+   require(plate||red,"every H part is the plate or the red segment colour");
+   const auto b=meshBounds(p.mesh);
+   lo=std::min(lo,b.minY); hi=std::max(hi,b.maxY);
+   if(k>0) { minX=std::min(minX,b.minX); maxX=std::max(maxX,b.maxX); minY=std::min(minY,b.minY); maxY=std::max(maxY,b.maxY); }
+  }
+  require(near((minX+maxX)/2,1.f) && near((minY+maxY)/2,2.20f),"the H segments are centred at x=1, y=2.20");
+  require(lo>2.00f,"the H sits above the number plate top");
+  Restaurant r; const auto base=buildCounterModel(r,1).parts.size();
+  r.diners[0].fullness=10;
+  require(buildCounterModel(r,1).parts.size()==base+static_cast<std::size_t>(hungerMarkPartCount()),"a Starving diner adds exactly the H mark parts to the counter");
+  r.diners[0].fullness=40;
+  require(buildCounterModel(r,1).parts.size()==base,"a Peckish diner adds no H mark");
  }
  std::cout<<"player_models tests: "<<checks<<" checks passed\n";
 }

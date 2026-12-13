@@ -80,7 +80,7 @@ public final class HapticDepth5Checks {
   byte[] relayed=TriggerReport.bluetooth(0,TriggerReport.relayRight(msg),TriggerReport.relayLeft(msg));
   check(relayed[13]==0 && relayed[24]==0);
 
-  // Producer census unchanged (depth 4): 31 events, 25
+  // Producer census unchanged (depth 4): 32 events, 26
   // reachable, the same 6 dead pending the snapshot decision.
   EnumSet<Feedback.Event> reachable=EnumSet.noneOf(Feedback.Event.class);
   for(int bit=0;bit<=24;bit++) {
@@ -89,10 +89,11 @@ public final class HapticDepth5Checks {
   }
   reachable.add(Feedback.Event.BossDefeated);
   reachable.add(Feedback.Event.PartyDefeated);
+  reachable.add(Feedback.Event.HungerGrowl); // delivered by its own takeHungerGrowls mask, not the events float
   EnumSet<Feedback.Event> dead=EnumSet.allOf(Feedback.Event.class);
   dead.removeAll(reachable);
-  check(Feedback.Event.values().length==31);
-  check(reachable.size()==25);
+  check(Feedback.Event.values().length==32);
+  check(reachable.size()==26);
   check(dead.equals(EnumSet.of(Feedback.Event.ElectricExplosion,Feedback.Event.FireDamage,
    Feedback.Event.TeleportArrival,Feedback.Event.PlayerGrabbed,
    Feedback.Event.PoisonWarning,Feedback.Event.DomainExpansion)));

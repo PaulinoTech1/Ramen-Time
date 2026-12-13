@@ -73,11 +73,10 @@ int main() {
   Diner m; m.fullness = -50; m.missTray[0] = 1;
   require(eatMiss(m, 0) == MealResult::Ate && m.fullness == 35,
           "eatMiss repairs fullness to valid");
-  Restaurant r; r.diners[0].decayTicks = INT_MAX; r.diners[0].fullness = 40;
-  r.hungerTick(1u);
-  require(r.diners[0].decayTicks >= 0 &&
-          r.diners[0].decayTicks < kHungerDecayTicks,
-          "hunger tick normalizes corrupt decay");
+  Restaurant r; r.diners[0].fullness = 1000;
+  r.encounterEnded(1u);
+  require(r.diners[0].fullness >= 0 && r.diners[0].fullness <= kMaxFullness,
+          "encounter step normalizes corrupt fullness");
  }
  // Nobody-present milestones claim no cap and grant no tickets.
  {

@@ -21,6 +21,7 @@
 #include "gameplay/checkpoint.h"
 #include "gameplay/opening.h"
 #include "gameplay/session.h"
+#include "gameplay/hunger_mark.h" // Starving player: the H over the head (drawn in drawPlayer/vkDrawPlayer)
 #include "gameplay/opening_arena_blocks.h" // composed racks/lanterns + pad outlines, opening fight only (Boss photo 2026-12-10)
 #include "gameplay/gate_arch.h" // stone gate arch material + stay-lock barrier (Boss photos 2026-12-10)
 #include "gameplay/qa_lab.h" // RAMEN QA LAB checks (validation P5): scratch-state replay/codec checks, additive JNI only.
@@ -427,8 +428,9 @@ void drawPlayer(int index,const ramen::Player& player,int ticks,bool showHealth,
  // motion); the cached build sees actorBase, so it must not re-derive.
  const int breathStep=walk&&walk->weight>0.f?0:ramen::breathStepFor(player,ticks,ramen::usesAnimeFigure(index),session.reducedMotion);
  const auto pose=walk?ramen::playerWalkPose(index,*walk,session.reducedMotion):ramen::WalkPose{};
- if(walk&&graphicsMode<2) {drawModel(ramen::posedWalkingPlayer(index,player,pose,ramen::breathLift(breathStep)));return;}
- if(graphicsMode<2) {drawModel(ramen::buildPlayerModel(index,player,ticks,showHealth,bossDefeated,breathStep,false,maxHealth,session.arena.shopBuffKind));return;} // low-detail path: the same builder, drawn per frame
+ const bool hunger=index>=0&&index<12&&session.hungerMarkVisible(unsigned(index)); // H drawn exactly once, after whichever body path runs
+ if(walk&&graphicsMode<2) {drawModel(ramen::posedWalkingPlayer(index,player,pose,ramen::breathLift(breathStep)));if(hunger) drawModel(ramen::buildHungerMark(player.x,player.z));return;}
+ if(graphicsMode<2) {drawModel(ramen::buildPlayerModel(index,player,ticks,showHealth,bossDefeated,breathStep,false,maxHealth,session.arena.shopBuffKind));if(hunger) drawModel(ramen::buildHungerMark(player.x,player.z));return;} // low-detail path: the same builder, drawn per frame
  struct Cached {bool valid{};ramen::ActorKey key{};ramen::Model model;unsigned long long revision{};};
  static std::array<Cached,ramen::kRenderCacheActorSlots> cached;
  auto& entry=cached.at(size_t(index));const auto key=ramen::actorKey(player,showHealth,bossDefeated,breathStep,walk!=nullptr);
@@ -440,6 +442,7 @@ void drawPlayer(int index,const ramen::Player& player,int ticks,bool showHealth,
  const auto bars=walk?std::array<float,3>{pose.leftLift,pose.rightLift,pose.bodyScale}:ramen::actorBarFractions(player,maxHealth,session.arena.shopBuffKind);
  const float swing=walk?pose.swing:session.reducedMotion?0.f:ramen::actorBob(player,ticks);
  flushBoxes();gpu.cached(entry.model,ramen::actorCacheIndex(unsigned(index)),entry.revision,player.x,player.z,swing,player.facingX,player.facingZ,player.health>0,0,bars[0],bars[1],bars[2],ramen::breathLift(breathStep));legacyState();
+ if(hunger) drawModel(ramen::buildHungerMark(player.x,player.z));
 }
 void drawWalker(int index,float x,float z,int ticks,const ramen::WalkCycle& walk) {
  ramen::Player player;
@@ -641,10 +644,12 @@ bool vkDrawResidentNpc(const ramen::NpcMeshCacheEntry& entry,float x,float z,flo
  return true;
 }
 void vkDrawPlayer(int index,const ramen::Player& player,int ticks,bool showHealth,bool bossDefeated,const ramen::WalkCycle* walk,int maxHealth) {
+ const bool hunger=index>=0&&index<12&&session.hungerMarkVisible(unsigned(index));
  const int breathStep=walk&&walk->weight>0.f?0:ramen::breathStepFor(player,ticks,ramen::usesAnimeFigure(index),session.reducedMotion);
  const auto pose=walk?ramen::playerWalkPose(index,*walk,session.reducedMotion):ramen::WalkPose{};
  if(graphicsMode<2) {
   vkModel(walk?ramen::posedWalkingPlayer(index,player,pose,ramen::breathLift(breathStep)):ramen::buildPlayerModel(index,player,session.reducedMotion?0:ticks,showHealth,bossDefeated,breathStep,false,maxHealth,session.arena.shopBuffKind));
+  if(hunger) vkModel(ramen::buildHungerMark(player.x,player.z));
   return;
  }
  const auto bars=walk?std::array<float,3>{pose.leftLift,pose.rightLift,pose.bodyScale}:ramen::actorBarFractions(player,maxHealth,session.arena.shopBuffKind);
@@ -656,6 +661,7 @@ void vkDrawPlayer(int index,const ramen::Player& player,int ticks,bool showHealt
  const unsigned slot=ramen::actorCacheIndex(unsigned(index));
  if(vkRenderer->residentModel(slot,entry.revision,entry.model,ramen::v5::TagSource::ResidentPlayer,player.health>0,ramen::usesAnimeFigure(index))) vkRenderer->drawResident(slot);
  else vkRenderer->model(entry.model,ramen::v5::TagSource::ResidentPlayer,player.health>0,ramen::usesAnimeFigure(index));
+ if(hunger) vkModel(ramen::buildHungerMark(player.x,player.z));
 }
 bool vkDrawResidentChicken(const ramen::GoldenChicken& boss,int targetHealth,int ticks,float hitFlash,int maxHealth,int renderPhase,bool wingsRaised,float yOffset) {
  if(graphicsMode<2 || !ramen::bossResidentEligible(boss,renderPhase)) return false;
@@ -4661,6 +4667,8 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
 // validation in Session::reportVideoEnded (stale/duplicate = no-op);
 // setVideoArmed() arms the phase from asset presence. No snapshot slot,
 // no new event bit, no callback.
+// Hunger growl cues: bits 0-11 = after-fight growls, bits 12-23 = reminder growls; read-and-clear under the session mutex.
+extern "C" JNIEXPORT jint JNICALL Java_com_ramentime_game_controllers_GameActivity_takeHungerGrowls(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); const unsigned packed=(session.hungerGrowlAfterFight&4095u)|((session.hungerGrowlNow&4095u)<<12); session.hungerGrowlAfterFight=0; session.hungerGrowlNow=0; return static_cast<jint>(packed); }
 extern "C" JNIEXPORT jint JNICALL Java_com_ramentime_game_controllers_GameActivity_videoRequest(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); return static_cast<jint>(session.videoPending); }
 extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_videoEnded(JNIEnv*,jobject,jint videoId,jint reason) { std::lock_guard<std::mutex> lock(arenaMutex); session.reportVideoEnded(static_cast<int>(videoId),static_cast<int>(reason)); }
 extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_setVideoArmed(JNIEnv*,jobject,jboolean armed) { std::lock_guard<std::mutex> lock(arenaMutex); session.videoArmed=armed; }

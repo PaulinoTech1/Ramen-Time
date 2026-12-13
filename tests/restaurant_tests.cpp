@@ -104,12 +104,15 @@ int main() {
   require(ramen::validState(a),"hungry fight passes checkpoint validation");
   ramen::Arena copy; require(ramen::loadArenaState(ramen::saveArenaState(a),copy) && copy.players[0].health==90 && copy.players[3].inventory==16,"hungry fight checkpoint roundtrip (RTARENA 3)");
  }
- { // Hunger decay: 1 per 600 active ticks, only present players, floored at 0.
-  ramen::Restaurant r; r.diners[2].fullness=1;
-  for(int t=0;t<ramen::kHungerDecayTicks-1;t++) r.hungerTick(0b0101); require(r.diners[0].fullness==40,"no decay before 600 ticks");
-  r.hungerTick(0b0101); require(r.diners[0].fullness==39 && r.diners[2].fullness==0 && r.diners[1].fullness==40 && r.diners[3].fullness==40,"decay present only");
-  for(int t=0;t<ramen::kHungerDecayTicks*200;t++) r.hungerTick(15); require(r.diners[2].fullness==0 && r.diners[0].fullness==0,"floored at zero");
-  for(const auto& d:r.diners) require(ramen::validDiner(d),"decayed diner valid");
+ { // Per-encounter hunger: -15 per encounter, present only, floored at 0, returns tier drops.
+  ramen::Restaurant r; r.diners[0].fullness=70; r.diners[1].fullness=25; r.diners[2].fullness=10; r.diners[3].fullness=40;
+  const unsigned dropped=r.encounterEnded(0b0111);
+  require(r.diners[0].fullness==55 && r.diners[1].fullness==10 && r.diners[2].fullness==0 && r.diners[3].fullness==40,"-15 to present diners only, floored at 0");
+  require(dropped==0b0011,"tier drops reported: Satisfied->Peckish and Peckish->Starving; Starving->Starving is not a drop");
+  require(r.encounterEnded(0)==0u && r.diners[0].fullness==55,"empty mask changes nothing");
+  require(r.encounterEnded(1u<<12)==0u,"bits past slot 11 ignored");
+  for(const auto& d:r.diners) require(ramen::validDiner(d),"stepped diner valid");
+  ramen::Diner legacy; legacy.decayTicks=599; require(ramen::validDiner(legacy),"old save decayTicks still validates");
  }
  { // Rewards: once per won fight, capped; 1e6 wins never overflow.
   ramen::Restaurant r; r.reward(0b0011); require(r.diners[0].tickets==14 && r.diners[1].tickets==14 && r.diners[2].tickets==8,"win reward to present players");
@@ -134,8 +137,8 @@ int main() {
   for(std::size_t i=0;i<4;i++) require(s.arena.players[i].health==standard.players[i].health-20 && s.arena.players[i].inventory==standard.players[i].inventory,"opening fight ignores hunger (health is 100-20 from the failed Fourth Egg, not hunger)");
   require(!s.openCounter(),"no counter while the fight is active");
   auto in=idle(); in[0].collect=true; tick(s,in); require(!s.meal.counterOpen,"Square during the active fight picks up, never opens the counter");
-  // Active fight drives hunger.
-  const int before=s.meal.diners[1].fullness; for(int t=0;t<ramen::kHungerDecayTicks;t++) { for(auto& p:s.arena.players) p.health=100; tick(s,idle()); } require(s.meal.diners[1].fullness==before-1,"fight ticks decay hunger");
+  // Active fight does not drain hunger.
+  const int before=s.meal.diners[1].fullness; for(int t=0;t<1200;t++) { for(auto& p:s.arena.players) p.health=100; tick(s,idle()); } require(s.meal.diners[1].fullness==before,"fight ticks no longer drain hunger");
  }
  { // Full loop after the fight: win -> reward -> Square opens counter -> order -> eat -> fight again with buff.
   ramen::Session s; finishOpening(s); require(s.opening.fightReady(),"opening done");

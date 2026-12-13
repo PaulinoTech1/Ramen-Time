@@ -16,6 +16,18 @@ public final class HapticRouter {
  public static final int CLUCK_SOUND_BIT=65536;
  /** Living Arena prop bits (gameplay/arena_props.h kEventProp*). */
  public static final int PROP_MOVE_BIT=1<<17, PROP_SLAM_BIT=1<<18, PROP_PIN_BIT=1<<19, PROP_ROLL_BIT=1<<20, PROP_BLAZE_BIT=1<<21, PROP_LAUNCH_BIT=1<<22, PROP_LANDING_BIT=1<<23;
+ /** Hunger growl delivery: its own consume-on-read mask from the native
+  * takeHungerGrowls(), never an events-float bit. Bits 0..11 are the
+  * after-fight growl per player, bits 12..23 the reminder growl. */
+ public static final long GROWL_AFTER_FIGHT_DELAY_MS=1500;
+ public static boolean growlAfterFight(int packed,int player) {
+  if(player<0 || player>=Assignments.LIMIT) return false;
+  return (packed&(1<<player))!=0;
+ }
+ public static boolean growlNow(int packed,int player) {
+  if(player<0 || player>=Assignments.LIMIT) return false;
+  return (packed&(1<<(player+12)))!=0;
+ }
  /** Bit 1<<24: guard halved a direct hit (gameplay/arena_props.h kEventGuardBlock). */
  public static final int GUARD_BLOCK_BIT=1<<24;
  /** Resolve raw arena event bits to the one haptic event for this

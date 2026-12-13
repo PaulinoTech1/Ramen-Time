@@ -34,6 +34,7 @@ public final class HapticPatterns {
    case EggThrow: return new long[]{60};                                            // the throw leaves the hand
    case EggImpact: return new long[]{45,25,70};                                     // crack, then the splat
    case TeleportArrival: return new long[]{35,45,35,45,70};                         // blink, blink, land
+   case HungerGrowl: return new long[]{120,60,40,60,160};                           // a low stomach rumble, soft
    case TeleportHit: return new long[]{40,30,40,30,90};                             // the teleport strike connects
    case ElectricExplosion: return new long[]{50,60,50,60,50};
    case PoisonWarning: return new long[]{60,90,60,90,60};                           // slower triple pulse than the explosion
@@ -72,6 +73,7 @@ public final class HapticPatterns {
    case EggThrow: return new int[]{130};
    case EggImpact: return new int[]{180,0,120};
    case TeleportArrival: return new int[]{90,0,90,0,150};
+   case HungerGrowl: return new int[]{70,0,45,0,85};
    case TeleportHit: return new int[]{220,0,160,0,220};
    case ElectricExplosion: return new int[]{180,0,180,0,180};
    case PoisonWarning: return new int[]{150,0,150,0,150};

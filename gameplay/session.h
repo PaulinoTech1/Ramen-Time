@@ -420,6 +420,33 @@ struct Session {
  // bank to participants, so leaving before the killing blow is not a
  // silent reward loss. Transient, never saved.
  unsigned regionalParticipantMask{};
+ // Hunger (2026-12-12): diners whose tier dropped at the last encounter end,
+ // for the post-fight growl. Transient, never saved.
+ unsigned hungerGrowlAfterFight{};
+ // The H mark for a Starving diner: exploring only, never in a regional fight or cinematic.
+ bool hungerMarkVisible(unsigned i) const {
+  return i<12 && world.exploring && !regional.has_value() && cinematicDef==nullptr && !cinematicActive() && videoPending==0 && !genoScene.active && !domainShowScene.active && tierOf(meal.diners[i].fullness)==HungerTier::Starving;
+ }
+ void endEncounterHunger(unsigned mask) {
+  hungerGrowlAfterFight|=meal.encounterEnded(mask&4095u);
+  // The fight may end beside a guarded gate: latch the reminder so it re-arms only after the player leaves.
+  for(unsigned i=0;i<12;i++) if(mask&(1u<<i)) hungerReminderLatched[i]=true;
+ }
+ // Hunger reminder (2026-12-12): a Starving player gets one growl on arriving
+ // at a boss gate (or on "Challenge again" at the counter). The latch re-arms
+ // when the cue ends; hungerGrowlNow is read and cleared by the host.
+ // Transient, never saved.
+ std::array<bool,12> hungerReminderLatched{};
+ unsigned hungerGrowlNow{};
+ void stepHungerReminders(unsigned presence) {
+  for(unsigned i=0;i<12;i++) {
+   const bool here=(presence&(1u<<i))!=0;
+   const bool cue=here && tierOf(meal.diners[i].fullness)==HungerTier::Starving
+    && ((world.exploring && !regional.has_value() && nearBossGate(i)) || (meal.counterOpen && meal.diners[i].cursor==kActionFightAgain));
+   if(cue && !hungerReminderLatched[i]) hungerGrowlNow|=1u<<i;
+   hungerReminderLatched[i]=cue;
+  }
+ }
  // Co-op party flow (2026-12-09): previous tick's human presence, for
  // join/leave detection. Seeded on the first step so the starting party
  // is never announced as joining. Transient, never saved.
@@ -630,7 +657,7 @@ struct Session {
   if(id==BossId::GoldenChicken && !goldenRematchAvailable(bossProgress)) return false;
   if(id==BossId::SusanoChicken && !bossProgress.susanoDefeated) return false;
   const bool allowSpecial=(id==BossId::GoldenChicken || id==BossId::SusanoChicken);
-  if(!constructEncounter(id,presence,allowSpecial)) return false;
+  if(!constructEncounter(id,presence,allowSpecial,true)) return false;
   activeSparringModifier=(completeGameMode && validBossModifier(bossModifier))?bossModifier:BossModifier::Standard;
   if(activeSparringModifier==BossModifier::ExtraSpicy) {
    regional->arena().modifierDealtPercent=125;
@@ -1894,6 +1921,36 @@ struct Session {
   }
   return text;
  }
+ // Nearest gate within 3.2 units of the player, 0 when none (approach legibility).
+ int gateApproachSide(unsigned i) const {
+  const auto& def=kAreas[static_cast<std::size_t>(world.area)];
+  const auto& p=world.walkers[i];
+  int best=0; float bestD2=3.2f*3.2f;
+  const auto consider=[&](int side,AreaId dest,float gx,float gz) {
+   if(dest==AreaId::Count) return;
+   const float dx=p.x-gx,dz=p.z-gz,d2=dx*dx+dz*dz;
+   if(d2<bestD2) { bestD2=d2; best=side; }
+  };
+  consider(-1,def.west,def.westGateX,0.f);
+  consider(1,def.east,def.eastGateX,0.f);
+  consider(-2,def.south,0.f,def.southGateZ);
+  consider(2,def.north,0.f,def.northGateZ);
+  return best;
+ }
+
+ // True when player i stands at (or approaches) a gate whose guard is alive
+ // on either side: the same cases that print "[LOCKED GATE] Defeat the" and
+ // "A boss waits just inside".
+ bool nearBossGate(unsigned i) const {
+  if(!world.areaValid()) return false;
+  const int nearSide=world.gateSide(i);
+  const int side=nearSide!=0?nearSide:gateApproachSide(i);
+  if(side==0) return false;
+  const auto& def=kAreas[static_cast<std::size_t>(world.area)];
+  const auto dest=side==-1?def.west:side==1?def.east:side==-2?def.south:def.north;
+  if(dest==AreaId::Count) return false;
+  return livingGateGuard(world.area,side,bossProgress)!=BossId::Count || livingGateGuard(dest,-side,bossProgress)!=BossId::Count;
+ }
  std::string gatePromptLines(unsigned presence) const {
   if(!world.areaValid()) return ""; // guidance depth 5: corrupt area, no gate prompt
   std::string out;
@@ -1904,24 +1961,9 @@ struct Session {
   // a shut gate with no explanation. A locked gate (tour stay or
   // living guard) now explains itself on approach, within 3.2 units
   // of the gate centre. Open gates keep the in-disc prompt only.
-  const auto approachSide=[this](unsigned i) {
-   const auto& def=kAreas[static_cast<std::size_t>(world.area)];
-   const auto& p=world.walkers[i];
-   int best=0; float bestD2=3.2f*3.2f;
-   const auto consider=[&](int side,AreaId dest,float gx,float gz) {
-    if(dest==AreaId::Count) return;
-    const float dx=p.x-gx,dz=p.z-gz,d2=dx*dx+dz*dz;
-    if(d2<bestD2) { bestD2=d2; best=side; }
-   };
-   consider(-1,def.west,def.westGateX,0.f);
-   consider(1,def.east,def.eastGateX,0.f);
-   consider(-2,def.south,0.f,def.southGateZ);
-   consider(2,def.north,0.f,def.northGateZ);
-   return best;
-  };
   for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) {
    const int nearSide=world.gateSide(i);
-   const int side=nearSide!=0?nearSide:approachSide(i);
+   const int side=nearSide!=0?nearSide:gateApproachSide(i);
    if(side==0) continue;
    const auto& def=kAreas[static_cast<std::size_t>(world.area)];
    const auto dest=side==-1?def.west:side==1?def.east:side==-2?def.south:def.north;
@@ -3677,7 +3719,7 @@ struct Session {
  // path (startRegionalFight still refuses the Golden Chicken and
  // Susano, pinned by golden_rematch_tests) and true for the
  // rematch, Susano, and suite paths.
- bool constructEncounter(BossId id,unsigned presence,bool allowGoldenAndSusano) {
+ bool constructEncounter(BossId id,unsigned presence,bool allowGoldenAndSusano,bool hungerApplies) {
   activeSparringModifier=BossModifier::Standard; // only startOpenWorldRematch re-latches it
   bossAnnouncedPhase=id==BossId::SusanoChicken?1:(id==BossId::GoldenChicken?1:0); bossAnnouncedEnraged=false;
   regionalCinematicDoneThisFight=false; // re-arm the entrance cinematic where the boss has an intro def; Susano has no intro def, so startRegionalIntro starts nothing for Susano (the suite overrides after construction)
@@ -3709,6 +3751,7 @@ struct Session {
   regional->applyKaedamaHeat(kaedama.tier);
   regional->applyBuilds(arena.build);
   regional->startAtBuildHealth();
+  if(hungerApplies) meal.applyHunger(regional->arena()); // campaign fights start from the party's hunger tier; suite fights never
   // Boss fights are inside ramen shops (Boss 2026-12-08): scooters park
   // outside, like every interior. Without this the party returned from
   // a fight still riding with pre-fight velocity retained (traversal
@@ -3731,7 +3774,7 @@ struct Session {
   if(regional.has_value()) return false;
   if(bossProgress.bosses[static_cast<std::size_t>(id)].defeated) return false;
   clearRegionalWipeRetry(); // A8: a fight starting ends the wipe return
-  if(!constructEncounter(id,presence,false)) return false;
+  if(!constructEncounter(id,presence,false,true)) return false;
   auto& r=bossProgress.bosses[static_cast<std::size_t>(id)];
   r.discovered=true; r.encountered=true;
   resetRegionalParticipationSeen();
@@ -3758,7 +3801,7 @@ struct Session {
   if(regional.has_value() || (presence&4095u)==0u) return false; // no human, no fight
   if(!goldenRematchAvailable(bossProgress)) return false;
   clearRegionalWipeRetry(); // A8: a fight starting ends the wipe return
-  if(!constructEncounter(BossId::GoldenChicken,presence,true)) return false;
+  if(!constructEncounter(BossId::GoldenChicken,presence,true,true)) return false;
   auto& r=bossProgress.bosses[static_cast<std::size_t>(BossId::GoldenChicken)];
   r.discovered=true; r.encountered=true;
   resetRegionalParticipationSeen();
@@ -3784,7 +3827,7 @@ struct Session {
   if(!susanoGateOpen(bossProgress,domain)) return false;
   if(bossProgress.susanoDefeated) return false;
   clearRegionalWipeRetry(); // A8: a fight starting ends the wipe return
-  if(!constructEncounter(BossId::SusanoChicken,presence,true)) return false;
+  if(!constructEncounter(BossId::SusanoChicken,presence,true,true)) return false;
   auto& r=bossProgress.bosses[static_cast<std::size_t>(BossId::SusanoChicken)];
   r.discovered=true; r.encountered=true;
   bossProgress.susanoAttemptCount=std::min(100000,std::clamp(bossProgress.susanoAttemptCount,0,100000)+1);
@@ -3810,7 +3853,7 @@ struct Session {
  // no encounter.
  bool startSuiteEncounter(BossId id,unsigned presence) {
   if(regional.has_value()) return false;
-  if(!constructEncounter(id,presence,true)) return false;
+  if(!constructEncounter(id,presence,true,false)) return false;
   regionalCinematicDoneThisFight=true; // D-S7: no entrance cinematic, no intro QTE; the fight starts immediately
   resetRegionalParticipationSeen();
   forceCloseMap(map);
@@ -4219,6 +4262,7 @@ struct Session {
     ambientText=full;
     ambientTextTicks=320;
    }
+   endEncounterHunger(presence|regionalParticipantMask); // every campaign boss win takes the hunger step (suite returned above)
    regional.reset();
    // D3 (area-access audit): a fight ends back in live exploration
    // with the walkers exactly where the fight started and the gate
@@ -4264,6 +4308,7 @@ struct Session {
    regionalWipeRetry=regional->id();
    regionalWipeRetryArmed=false;
    regionalWipeRetryArea=world.area;
+   endEncounterHunger(presence|regionalParticipantMask); // a wipe takes the hunger step too (suite returned above)
    regional.reset(); world.gateCooldown=30; world.requireRelease();
    ambientText=crewMomentText(CrewMoment::Wipe,companions.mask,progress.defeats);
    ambientTextTicks=ambientText.empty()?0:180;
@@ -6948,6 +6993,7 @@ struct Session {
    return;
   }
   if(regional.has_value()) { stepRegionalFight(in,presence); return; } // a regional boss fight consumes the frame
+  stepHungerReminders(presence); // every exploration and open-counter tick; fights return above
   if(!meal.counterOpen) pressureChallengeClosedAtCounter=false; // leaving the counter re-arms the reopen
   if(pressureChallengePending && meal.counterOpen && !pressureChallengeClosedAtCounter) { challenge.openChallenge(); return; }
   // Feel Alive Batch E: the moves tutorial consumes the frame while
@@ -8309,7 +8355,6 @@ struct Session {
   // must not finish, or be finished by, the Golden Chicken while
   // every human is gone; the fight holds until a player returns.
   if(presence==0u && !suite.active && bossFightActive()) return;
-  const bool active=!fightOver(arena);
   // Charge-stack gate (Batch G): the flag reads the live fight
   // predicate, so the opening walk, the counter, QTE/cinematic freezes
   // (early returns above), and the results screen all read false.
@@ -8341,10 +8386,10 @@ struct Session {
     for(auto& p:arena.players) if(p.connected) p.events|=65536u;
    }
   }
-  if(active) meal.hungerTick(presence);
   const bool secondWindHolding=companions.stepSecondWind(arena,presence);
   const bool openingWon=arena.poltriumphDefeated && arena.boss.phase==3 && arena.targetHealth==0;
   if((!secondWindHolding || openingWon) && progress.observe(arena,companions.effectivePresence(presence))) {
+   if(progress.kind!=RunKind::Opening && !suite.active) endEncounterHunger(presence); // Market rematch end; the scripted opening and suite fights are excluded
    if(progress.result==RunResult::Victory) {
     companions.noteCallout(CompanionState::CrewCallout::Victory);
     // A campaign Market win completes the opening however the fight

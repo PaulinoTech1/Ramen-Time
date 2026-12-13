@@ -174,6 +174,11 @@ public final class HapticRouterChecks {
   check(HapticRouter.shouldPlay(Feedback.Event.BossDefeated,1000,Feedback.Event.BossDefeated,1001));
   check(HapticRouter.shouldPlay(Feedback.Event.PartyDefeated,1000,Feedback.Event.PartyDefeated,1001));
   check(HapticRouter.REPEAT_SUPPRESS_MS>=2*33 && HapticRouter.REPEAT_SUPPRESS_MS<150);
+  // Hunger growl: its own consume-on-read mask, never an events-float bit.
+  check(HapticRouter.growlAfterFight(1<<3,3)); check(!HapticRouter.growlAfterFight(1<<3,2));
+  check(HapticRouter.growlNow(1<<(12+5),5)); check(!HapticRouter.growlNow(1<<5,5));
+  check(HapticRouter.resolve(0)==null);
+  check(HapticRouter.GROWL_AFTER_FIGHT_DELAY_MS==1500);
   System.out.println("HapticRouter checks="+checks+" PASS");
  }
 }

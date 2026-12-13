@@ -20,7 +20,8 @@ inline constexpr int kStartTickets=8;
 inline constexpr int kStartFullness=40;      // Peckish: the next fight is exactly the standard fight
 inline constexpr int kMaxFullness=100;
 inline constexpr int kTooFullToEat=90;       // at Full tier you cannot eat more
-inline constexpr int kHungerDecayTicks=600;  // -1 fullness per 10 s of active fighting
+inline constexpr int kHungerDecayTicks=600;  // legacy: validates old saves' decayTicks; nothing ticks it
+inline constexpr int kHungerPerEncounter=15; // fullness lost by each present diner per boss encounter
 inline constexpr int kWinTickets=6;          // per present player, once per won fight
 inline constexpr int kCounterMinTicks=20;    // held/mashed buttons cannot act the instant the counter opens
 inline constexpr int kCounterDodgeMinTicks=60; // dodge closes the counter only after 1 s; the fuzz loop needs time to order and eat before a random dodge edge closes it
@@ -133,12 +134,14 @@ struct Restaurant {
  void requireRelease() { confirmHeld.fill(true); navHeld.fill(true); navXHeld.fill(true); dodgeHeld.fill(true); }
  void open() { counterOpen=true; openTicks=0; lastActor=-1; seenMask=0; disarmKaedama(); requireRelease(); for(auto& d:diners) { d.cursor=0; d.last=MealResult::None; d.lastItem=-1; } }
  void beginFight() { counterOpen=false; fightRewarded=false; }
- // Called once per active-fight tick (fight not yet won or lost).
- void hungerTick(unsigned presence) {
-  for(unsigned i=0;i<12;i++) { if((presence&(1u<<i))==0) continue; auto& d=diners[i];
-   d.decayTicks=std::clamp(d.decayTicks,0,kHungerDecayTicks-1);
-   d.fullness=std::clamp(d.fullness,0,kMaxFullness);
-   if(++d.decayTicks>=kHungerDecayTicks) { d.decayTicks=0; d.fullness=std::max(0,d.fullness-1); } }
+ // Called once when a boss encounter ends: -15 fullness for each diner in mask (floored at 0).
+ // Returns the mask of diners whose tier dropped.
+ unsigned encounterEnded(unsigned mask) {
+  unsigned dropped=0;
+  for(unsigned i=0;i<12;i++) { if((mask&(1u<<i))==0) continue; auto& d=diners[i];
+   const auto before=tierOf(d.fullness); d.fullness=std::max(0,std::clamp(d.fullness,0,kMaxFullness)-kHungerPerEncounter);
+   if(tierOf(d.fullness)!=before) dropped|=1u<<i; }
+  return dropped;
  }
  // Returns the smallest actual grant among present diners (cap-honest:
  // a diner at kMaxTickets gains 0, and the banner must not claim +6).
