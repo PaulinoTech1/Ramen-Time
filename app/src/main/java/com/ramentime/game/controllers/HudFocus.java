@@ -103,7 +103,11 @@ final class HudFocus {
  static String withDisconnected(String text,String[] identities,int[] devices) {
   String line=disconnectedLine(identities,devices);
   if(line.isEmpty() || text==null) return text;
-  int split=text.indexOf('\n');
+  // XP pop-up marker block stays intact: the disconnected line rides
+  // under the guide title after the block, never inside the card.
+  int from=0;
+  if(text.startsWith("[[XP_POPUP]]")) { int end=text.indexOf("[[/XP_POPUP]]"); if(end>=0) from=end+14; }
+  int split=text.indexOf('\n',from);
   if(split<0) return text.isEmpty()?"\n"+line:text+"\n"+line;
   return text.substring(0,split+1)+line+"\n"+text.substring(split+1);
  }

@@ -3689,6 +3689,7 @@ extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameAct
     if(!counterSig.empty()) text+="\n"+counterSig;
    }
   }
+  text=session.xpPopupText()+text; // XP pop-up marker block, as worldText
  }
  return cachedJString(env,restaurantTextCache,text);
 }
@@ -3831,6 +3832,9 @@ extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameAct
   // plaques, controls) is what the player sees. Derived from live session
   // state by Session::explorationGuideText, the same path host tests cover.
   else text=session.explorationGuideText(static_cast<unsigned>(presence)&ramen::kPresenceMask);
+  // XP pop-up (Boss 2026-12-13): marker block rides the existing
+  // text surface; Java lifts it into the pop-up view. No new JNI.
+  text=session.xpPopupText()+text;
  }
  return cachedJString(env,worldTextCache,text);
 }
@@ -4594,7 +4598,7 @@ extern "C" JNIEXPORT jint JNICALL Java_com_ramentime_game_controllers_GameActivi
 extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_domainActive(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); const ramen::Arena& a=session.regionalActive()?session.regional->arena():arena; return a.domainActive; }
 extern "C" JNIEXPORT jint JNICALL Java_com_ramentime_game_controllers_GameActivity_eggCap(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); const ramen::Arena& a=session.regionalActive()?session.regional->arena():arena; return a.combat?24:8; }
 extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_bowlBuilderText(JNIEnv* env,jobject,jint presence) {
- std::lock_guard<std::mutex> lock(arenaMutex); const auto text=ramen::bowlBuilderText(session.builder,session.levels,session.loadouts,static_cast<unsigned>(presence)&ramen::kPresenceMask,&session.mastery); return env->NewStringUTF(text.c_str());
+ std::lock_guard<std::mutex> lock(arenaMutex); const auto text=session.xpPopupText()+ramen::bowlBuilderText(session.builder,session.levels,session.loadouts,static_cast<unsigned>(presence)&ramen::kPresenceMask,&session.mastery); return env->NewStringUTF(text.c_str());
 }
 // Perfect Pressure challenge (UNVERIFIED on device: JNI methods exist, but
 // no Java call site has run on the Pixel yet; the C++ modal is host-verified).
@@ -4609,7 +4613,7 @@ extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameAct
 // openCooking JNI: the counter step opens it.
 extern "C" JNIEXPORT jint JNICALL Java_com_ramentime_game_controllers_GameActivity_cookingStatus(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); return session.cooking.open?1:0; }
 extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_cookingText(JNIEnv* env,jobject,jint presence) {
- std::lock_guard<std::mutex> lock(arenaMutex); const auto text=ramen::cookingText(session.cooking,static_cast<unsigned>(presence)&ramen::kPresenceMask); return env->NewStringUTF(text.c_str());
+ std::lock_guard<std::mutex> lock(arenaMutex); const auto text=session.xpPopupText()+ramen::cookingText(session.cooking,static_cast<unsigned>(presence)&ramen::kPresenceMask); return env->NewStringUTF(text.c_str());
 }
 extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_beginCookingRestore(JNIEnv*,jobject) {
  std::lock_guard<std::mutex> lock(arenaMutex); session.beginCookingRestore();
