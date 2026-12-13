@@ -35,6 +35,7 @@
 #include "world_clock.h"
 #include "stuggle_brother.h"
 #include "text_presentation.h"
+#include "xp_popup.h"
 #include "turtle_boy.h"
 #include "miss_ramen_exterior.h"
 #include "miss_ramen_interior.h"
@@ -619,7 +620,7 @@ struct Session {
    // actually let through.
    const int nominalXp=res.xpAwarded;
    res.xpAwarded=effectiveXpGrant(nominalXp,false);
-   awardXp(presence,nominalXp,false);
+   awardXp(presence,nominalXp,false,"Counter regular served");
    res.ticketsAwarded=awardPartyTickets(meal,presence,res.ticketsAwarded);
    res.line+=" (+"+std::to_string(res.xpAwarded)+" XP each, "+ticketGrantPhrase(res.ticketsAwarded)+")";
    progress.changed();
@@ -632,7 +633,7 @@ struct Session {
   if(spec.bountyBoss==BossId::Count || spec.bountyBoss!=wonId || kaedama.lastBountyClaimedDay==clock.day) return false;
   kaedama.lastBountyClaimedDay=clock.day;
   const int bountyXp=bossVictoryXp(wonId,kaedama.tier,false);
-  awardXp(presence,bountyXp,false);
+  awardXp(presence,bountyXp,false,"Daily bounty");
   const int bountyGranted=awardPartyTickets(meal,presence,3);
   const auto* def=bossDef(wonId);
   pendingBountyNote="508 Sparring Bounty cleared: "+std::string(def?def->displayName:"Boss")+
@@ -3609,7 +3610,7 @@ struct Session {
   missInterior.sequenceComplete=true;
   missInterior.endBeat();
   if(wasComplete) return;
-  awardXp(presence,kMissRamenErrandXp,false);
+  awardXp(presence,kMissRamenErrandXp,false,"Miss Ramen errand");
   progress.changed();
   shopVisit.note="JUNE (the cook): \"That is the #812. You cooked it, so now you know it.\"\nErrand complete: you cooked the Miss Ramen house bowl. +"+std::to_string(effectiveXpGrant(kMissRamenErrandXp,false))+" XP each.";
  }
@@ -4349,7 +4350,7 @@ struct Session {
      std::string line="Sparring win: +"+std::to_string(grantedTickets)+" tickets each"+ticketCapNote(tickets,grantedTickets)+".";
      if(activeSparringModifier!=BossModifier::Standard && progressionV2Enabled) {
       const int bonusXp=bossVictoryXp(BossId::SusanoChicken,kaedama.tier,false)/4;
-      awardXp(rewardMask,bonusXp,true);
+      awardXp(rewardMask,bonusXp,true,"Chef's Special sparring bonus");
       line+=" Chef's Special bonus: +"+std::to_string(effectiveXpGrant(bonusXp,true))+" XP each.";
      }
      ambientText+="\n"+line;
@@ -4375,7 +4376,7 @@ struct Session {
      if(wasDefeated) sparringLine=victoryTicketsGranted>0?"Sparring win: +"+std::to_string(victoryTicketsGranted)+" tickets each.":"Sparring win: ticket pouch full, no tickets added.";
      if(wasDefeated && activeSparringModifier!=BossModifier::Standard && progressionV2Enabled) {
       const int bonusXp=bossVictoryXp(wonId,kaedama.tier,false)/4;
-      awardXp(presence|regionalParticipantMask,bonusXp,true);
+      awardXp(presence|regionalParticipantMask,bonusXp,true,"Chef's Special sparring bonus");
       sparringLine+=" Chef's Special bonus: +"+std::to_string(effectiveXpGrant(bonusXp,true))+" XP each.";
      }
     }
@@ -4726,6 +4727,12 @@ struct Session {
  std::array<bool,12> antidoteHeld{};
  std::string ambientText{};
  int ambientTextTicks{};
+ // XP pop-up (Boss 2026-12-13): transient celebratory card queue,
+ // tick-animated, never saved or snapshotted. sessionTick is the
+ // deterministic clock its animation reads; it advances once per
+ // Session::step and touches no gameplay state.
+ XpPopupQueue xpPopups{};
+ long long sessionTick{};
  // Post-boss XP feedback (Boss 2026-12-08): the text awardVictoryXp
  // derived for the most recent boss victory (XP gained, level-ups,
  // unlocks). Transient, never saved. The regional banner appends it;
@@ -4786,16 +4793,42 @@ struct Session {
   if(activeShopBuff==ShopBuffKind::BonusXp && activeShopBuffTicks>0) amount=(amount*120+99)/100;
   return isRepeat?std::max(1,amount/2):amount;
  }
- void awardXp(unsigned presence,int amount,bool isRepeat) {
+ void awardXp(unsigned presence,int amount,bool isRepeat,const char* source="") {
   if(amount<=0) return;
+  const int effective=effectiveXpGrant(amount,isRepeat);
   if(activeShopBuff==ShopBuffKind::BonusXp && activeShopBuffTicks>0) amount=(amount*120+99)/100;
+  XpPopup popup;
+  popup.amount=effective;
+  popup.source=source?source:"";
   for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) {
+   if(!popup.recipients.empty()) popup.recipients+=", ";
+   popup.recipients+=playerLabel(i);
    auto& c=levels[i];
-   if(addXp(c,amount,isRepeat)) grantLevelRewards(i,c.level);
+   const int beforeLevel=c.level;
+   const unsigned beforeBowls=loadouts[i].ownedBowls;
+   const unsigned beforeIngredients=loadouts[i].ownedIngredients;
+   const unsigned beforeTechniques=loadouts[i].ownedTechniques;
+   if(addXp(c,amount,isRepeat)) {
+    grantLevelRewards(i,c.level);
+    popup.levelUps.push_back({playerLabel(i),beforeLevel,c.level});
+    // What changed, code-verified only: newly granted unlocks by
+    // name and a crossed level title, derived from the real grant.
+    std::string unlocked;
+    const auto note=[&](const std::string& name){ if(!unlocked.empty()) unlocked+=", "; unlocked+=name; };
+    for(std::size_t t=0;t<kTechniques.size();t++) if((loadouts[i].ownedTechniques&(1u<<t))!=0 && (beforeTechniques&(1u<<t))==0) note(kTechniques[t].name);
+    if(loadouts[i].ownedIngredients!=beforeIngredients) note("new ingredients in the Bowl Builder");
+    if(loadouts[i].ownedBowls!=beforeBowls) note("a new bowl in the Bowl Builder");
+    if(!unlocked.empty()) { if(!popup.detail.empty()) popup.detail+="\n"; popup.detail+=playerLabel(i)+" unlocked: "+unlocked+"."; }
+    if(std::string(levelTitle(c.level))!=levelTitle(beforeLevel)) { if(!popup.detail.empty()) popup.detail+="\n"; popup.detail+=playerLabel(i)+" new title: "+levelTitle(c.level)+"."; }
+   }
   }
   applyBuilds();
   if(presence&4095u) progress.changed(); // XP awards must reach the Android autosave trigger.
+  if(presence&4095u) xpPopups.enqueue(std::move(popup),sessionTick);
  }
+ // The live XP/level-up pop-up marker block for the text surfaces,
+ // empty when no card is showing. Display-only.
+ std::string xpPopupText() { return xpPopupBlock(xpPopups,sessionTick); }
  // A boss win grants 100 XP to each present player; a repeat win against
  // the SAME boss grants half. Repeat is per boss, from the boss record:
  // beating a new boss for the first time always grants the full 100,
@@ -4822,7 +4855,7 @@ struct Session {
    else { c.bossWins=std::min(100000,c.bossWins+1); grantBowl(loadouts[i],"reinforced_street"); }
   }
   const int xp=progressionV2Enabled?bossVictoryXp(id,kaedama.tier,isOpening):100;
-  awardXp(presence,xp,repeat);
+  awardXp(presence,xp,repeat,repeat?"Boss victory (repeat win)":"Boss victory");
   const int gained=effectiveXpGrant(xp,repeat);
   std::string text="Victory: +"+std::to_string(gained)+" XP each";
   if(repeat) text+=" (repeat win, half XP)";
@@ -5148,7 +5181,7 @@ struct Session {
  bool restoreBossProgress(const std::string& text) { BossProgress p; if(!loadBossProgress(text,p)) return false; bossProgress=p; refreshGateGuards(); return true; }
  void beginDomainRestore() { domain=DomainState{}; }
  bool restoreDomain(const std::string& text) { DomainState d; if(!loadDomainState(text,d)) return false; domain=d; return true; }
- bool restoreLevels(const std::string& text) { if(profileGoverned()) return true; std::array<CharacterLevel,12> c; if(!loadLevels(text,c)) return false; if(!noteLegacyRestoreVersion(legacyRecordVersion(text,"RTLEVEL"))) return false; levels=c; applyBuilds(); return true; }
+ bool restoreLevels(const std::string& text) { if(profileGoverned()) return true; std::array<CharacterLevel,12> c; if(!loadLevels(text,c)) return false; if(!noteLegacyRestoreVersion(legacyRecordVersion(text,"RTLEVEL"))) return false; levels=c; xpPopups.clear(); applyBuilds(); return true; }
  // Profiles (expansion Phase C): transactional restore through the
  // store (a corrupt record leaves the store untouched, and a
  // successful restore adopts the restored roster wholesale with the
@@ -6049,7 +6082,7 @@ struct Session {
   } else {
    grantStoryLoadoutRewards(quest);
   }
-  if(progressionV2Enabled) awardXp(presence,kStoryQuestCompletionXp,false);
+  if(progressionV2Enabled) awardXp(presence,kStoryQuestCompletionXp,false,"Story quest complete");
   // Completion feedback (quest/errand depth audit 2026-12-09): the
   // choice grants soy/achievement (storyChoose), loadout parts
   // (grantStoryLoadoutRewards) and XP with no announcement; the
@@ -6565,8 +6598,8 @@ struct Session {
   bool changed=false;
   if(technocopia.calibratedTareDue()) { for(auto& l:loadouts) grantIngredient(l,"calibrated_tare"); technocopia.markCalibratedTareGranted(); changed=true; }
   if(technocopia.precisionTareDue()) { for(auto& l:loadouts) grantIngredient(l,"precision_tare_blueprint"); technocopia.markPrecisionTareGranted(); changed=true; }
-  if(technocopia.overfittedXpDue()) { awardXp(presence,50,false); technocopia.markOverfittedXpGranted(); changed=true; }
-  if(technocopia.ramenExeXpDue()) { awardXp(presence,50,false); for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) { recordFact(npcMemory,MemorySubject::EmbeddedEngineer,NpcFact::HelpedRepair,NpcKnowledgeSource::Direct,static_cast<int>(i),clock.day); } technocopia.markRamenExeXpGranted(); changed=true; }
+  if(technocopia.overfittedXpDue()) { awardXp(presence,50,false,"Technocopia"); technocopia.markOverfittedXpGranted(); changed=true; }
+  if(technocopia.ramenExeXpDue()) { awardXp(presence,50,false,"Technocopia"); for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) { recordFact(npcMemory,MemorySubject::EmbeddedEngineer,NpcFact::HelpedRepair,NpcKnowledgeSource::Direct,static_cast<int>(i),clock.day); } technocopia.markRamenExeXpGranted(); changed=true; }
   if(changed) applyBuilds();
   syncTechnocopiaMemory();
  }
@@ -6601,7 +6634,7 @@ struct Session {
   if(firstForBroth) {
    int xp=kCookingFirstBowlXp;
    if(activeShopBuff==ShopBuffKind::BonusXp && activeShopBuffTicks>0) xp=(xp*120+99)/100; // awardXp applies the shop buff; state the actual grant
-   awardXp(presence,kCookingFirstBowlXp,false);
+   awardXp(presence,kCookingFirstBowlXp,false,"First cook");
    if(!note.empty()) note+=" ";
    note+="First bowl with "+std::string(kIngredients[static_cast<std::size_t>(broth)].name)+": +"+std::to_string(xp)+" XP to each present player.";
    if(completeGameMode) {
@@ -6616,7 +6649,7 @@ struct Session {
   if(completeGameMode && (presence&4095u)!=0u && kaedama.lastDailyBrothDay!=clock.day &&
      id==computeDailySpecial(clock.day,bossProgress).brothId) {
    kaedama.lastDailyBrothDay=clock.day;
-   awardXp(presence,kDailyBrothBonusXp,false);
+   awardXp(presence,kDailyBrothBonusXp,false,"Daily broth bonus");
    progress.changed();
    const std::string daily="Daily Broth Special served: +"+std::to_string(effectiveXpGrant(kDailyBrothBonusXp,false))+" XP each.";
    cookMsg=cookMsg.empty()?daily:cookMsg+" "+daily;
@@ -6694,7 +6727,7 @@ struct Session {
   progress.changed();
   const bool firstSatisfied=verdict.satisfied && customer.orderState!=3;
   if(verdict.satisfied) customer.orderState=3;
-  if(firstSatisfied) awardXp(presence,kCustomerFirstServiceXp,false);
+  if(firstSatisfied) awardXp(presence,kCustomerFirstServiceXp,false,"Mabel's first service");
   // Economy depth 4: only the first satisfied service pays tickets and
   // fullness, like the XP. Repeat bowls still earn her verdict, but
   // cooking the same bowl forever is not a ticket farm.
@@ -6723,6 +6756,7 @@ struct Session {
  }
  void step(const std::array<Input,12>& in,unsigned presence,Profiler* profiler=nullptr) {
   ProfileSpan simulation(profiler,ProfileMetric::CpuSimulation);
+  ++sessionTick; // XP pop-up animation clock (presentation only)
   presence&=4095u;
   lastPresenceMask=presence;
   // Co-op party flow (2026-12-09): presence churn. A pad joining or
@@ -8160,7 +8194,7 @@ struct Session {
        }
        if(shopCooldownTicks[static_cast<std::size_t>(shopIdx)]<=0) {
         const int xp=progressionV2Enabled?(firstTaste?kDistrictShopFirstXp:kDistrictShopRepeatXp):shop->bonusXp;
-        awardXp(presence,xp,false);
+        awardXp(presence,xp,false,firstTaste?"First taste at a district shop":"District shop bowl");
         xpGranted=effectiveXpGrant(xp,false);
         shopCooldownTicks[static_cast<std::size_t>(shopIdx)]=3600; // 1 min cooldown on bonus XP
        } else { auto& cd=shopCooldownTicks[static_cast<std::size_t>(shopIdx)]; cd=std::min(cd,3600); xpCooldownLeft=cd; } // depth 6: corrupt cooldown cannot overflow the banner seconds
@@ -8211,7 +8245,7 @@ struct Session {
       bool newlyFound=false;
       ambientText=wooBoxes.inspect(wb,newlyFound);
       if(newlyFound) {
-       if(progressionV2Enabled) { awardXp(presence,50,false); ambientText+=" (+"+std::to_string(effectiveXpGrant(50,false))+" XP each)"; }
+       if(progressionV2Enabled) { awardXp(presence,50,false,"Woo Box found"); ambientText+=" (+"+std::to_string(effectiveXpGrant(50,false))+" XP each)"; }
        if(completeGameMode) {
         int found=0;
         for(int b=0;b<10;b++) if((wooBoxes.foundMask&(1u<<static_cast<unsigned>(b)))!=0u) ++found;

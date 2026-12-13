@@ -520,6 +520,8 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private native boolean useAntidote(int player);
  private Button qtePrompt,worldPause,textToggle;
  private TextView gateBanner; private String gateBannerShown=""; // locked-gate announcement (GateLockBanner)
+ private TextView xpPopup; // XP pop-up (Boss 2026-12-13): celebratory card lifted from the [[XP_POPUP]] marker block
+ private String lastXpPopup="";
  private String lastQteGlyphKey=""; // QTE glyph identity on the cue; the drawable is rebuilt only when it changes
  private PromptLabels.Glyph lastQteGlyph; // accessibility depth 5: live cue glyph/status, so applyUiScale can resize the cue mid-QTE
  private String lastCueStatus="";
@@ -952,6 +954,12 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    int pad=Math.round(14*d); gateBanner.setPadding(pad,pad,pad,pad); gateBanner.setTextColor(GlassTextStylePolicy.CREAM_ARGB); gateBanner.setTextSize(15); gateBanner.setElevation(Math.round(GlassTextStylePolicy.QTE_ELEVATION_DP*d));
    gateBanner.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE); gateBanner.setVisibility(View.GONE);
    layout.addView(gateBanner,new FrameLayout.LayoutParams(Math.round(380*d),ViewGroup.LayoutParams.WRAP_CONTENT,Gravity.TOP|Gravity.RIGHT)); }
+  // XP pop-up card: framed, star-burst text from native, pop-in scale
+  // for slot-machine energy. Passive: never clickable, never blocks
+  // input, dismisses on its own when the native card expires.
+  xpPopup=new TextView(this);xpPopup.setGravity(Gravity.CENTER);xpPopup.setTextSize(22);xpPopup.setTextColor(0xFFFFE9A8);xpPopup.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);xpPopup.setPadding(Math.round(24*getResources().getDisplayMetrics().density),Math.round(14*getResources().getDisplayMetrics().density),Math.round(24*getResources().getDisplayMetrics().density),Math.round(14*getResources().getDisplayMetrics().density));xpPopup.setElevation(Math.round(12*getResources().getDisplayMetrics().density));xpPopup.setVisibility(View.GONE);xpPopup.setClickable(false);xpPopup.setFocusable(false);
+  { android.graphics.drawable.GradientDrawable xpBg=new android.graphics.drawable.GradientDrawable();xpBg.setColor(0xE61A1408);xpBg.setCornerRadius(18*getResources().getDisplayMetrics().density);xpBg.setStroke(Math.max(2,Math.round(3*getResources().getDisplayMetrics().density)),0xFFFFC94C);xpPopup.setBackground(xpBg); }
+  FrameLayout.LayoutParams xpLayout=new FrameLayout.LayoutParams(-2,-2,Gravity.CENTER_HORIZONTAL|Gravity.TOP);xpLayout.topMargin=Math.round(64*getResources().getDisplayMetrics().density);layout.addView(xpPopup,xpLayout);
   qtePrompt.setOnTouchListener((v,e)->{
    int action=e.getActionMasked();
    boolean down=action==MotionEvent.ACTION_DOWN || action==MotionEvent.ACTION_POINTER_DOWN;
@@ -1163,6 +1171,27 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   touchAimX=touchAimZ=0;
  }
  private void showHud(CharSequence text) {
+  // XP pop-up: lift the native marker block out of the passive panel
+  // into its own card. Text-hide hides it too; pause hides it; the
+  // native queue owns timing, count-up, and expiry (tick-based).
+  { String raw=text.toString();int xpStart=raw.indexOf("[[XP_POPUP]]\n");int xpEnd=xpStart>=0?raw.indexOf("[[/XP_POPUP]]\n",xpStart):-1;
+   String xpCard="";
+   if(xpStart>=0 && xpEnd>x xpStart) { xpCard=raw.substring(xpStart+13,xpEnd).trim();text=raw.substring(0,xpStart)+raw.substring(xpEnd+15); }
+   boolean xpShow=!xpCard.isEmpty() && !paused && !textHidden;
+   if(xpPopup!=null) {
+    if(xpShow) {
+     boolean xpNew=lastXpPopup.isEmpty();
+     boolean xpLevelNew=xpCard.contains("LEVEL UP!") && !lastXpPopup.contains("LEVEL UP!");
+     if(!xpCard.equals(lastXpPopup)) xpPopup.setText(xpCard);
+     xpPopup.setTextSize(xpCard.contains("LEVEL UP!")?26:22);
+     xpPopup.setVisibility(View.VISIBLE);
+     if((xpNew || xpLevelNew) && focused && !videoActive && cues!=null) { if(xpLevelNew && !inWorld) cues.playLevelUp(); else if(xpNew && !xpLevelNew) cues.playPickup(); }
+     if(!reducedMotionUi && (xpNew || xpLevelNew)) { xpPopup.setScaleX(0.6f);xpPopup.setScaleY(0.6f);xpPopup.animate().scaleX(1.15f).scaleY(1.15f).setDuration(180).withEndAction(()->xpPopup.animate().scaleX(1f).scaleY(1f).setDuration(140).start()).start(); }
+     else if(!reducedMotionUi && xpCard.contains("\u2606") && !xpCard.equals(lastXpPopup)) { xpPopup.setScaleX(1.06f);xpPopup.setScaleY(1.06f);xpPopup.animate().scaleX(1f).scaleY(1f).setDuration(120).start(); }
+    } else xpPopup.setVisibility(View.GONE);
+   }
+   lastXpPopup=xpShow?xpCard:"";
+  }
   lastHudSource=text;
   boolean touchMode=MenuControls.touchFallbackActive(controllers.assignments.devices,controllers.assignments.identities,touchPlayer);
   // Touch chrome (Boss play-test 2026-12-13): a joined controller on P1 hides every touch button, the corner Pause and the card's Pause/Resume included.
