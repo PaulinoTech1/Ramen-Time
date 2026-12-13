@@ -48,6 +48,7 @@
 #include "gameplay/boss_model_set.h"
 #include "gameplay/forge_boss_models.h" // Forge boss visuals (visual only; procedural models stay the fallback)
 #include "gameplay/job_pool.h"
+#include "gameplay/player_rebuild.h" // RT-11 (A): parallel resident player rebuild
 #include "gameplay/arena_props_model.h"
 #include "gameplay/scenes/market_scene.h"
 #include "gameplay/scenes/canal_scene.h"
@@ -418,6 +419,20 @@ void drawEggScatter(float progress) {
 #endif
  flushBoxes(); gpu.scatter(progress); legacyState();
 }
+// RT-11 (A): GL player cache lives in ramen::PlayerRebuild (gameplay/player_rebuild.h,
+// host-tested by player_rebuild_parallel). prefetchResidentPlayers() rebuilds stale
+// slots on the JobPool before the player loops; drawPlayer then finds them current.
+static ramen::PlayerRebuild playerRebuild;
+bool parallelPlayers=ramen::rendererSwitch("parallel_players",true); // debug.ramen.parallel_players=0: serial
+void prefetchResidentPlayers(const std::array<ramen::Player,12>& players,int ticks,bool showHealth,bool bossDefeated) {
+ if(graphicsMode<2) return;
+#if defined(RAMEN_BUILD_VULKAN_V5)
+ if(vulkanBackendActive()) return;
+#endif
+ const auto t=ramen::gfxNow();
+ const auto st=playerRebuild.prefetchResident(&jobPool(),parallelPlayers,players,showHealth,bossDefeated,[&](int i,const ramen::Player& p){ return ramen::breathStepFor(p,ticks,ramen::usesAnimeFigure(i),session.reducedMotion); });
+ if(st.rebuilt) ramen::glStats.buildMs+=ramen::gfxNow()-t;
+}
 void drawPlayer(int index,const ramen::Player& player,int ticks,bool showHealth,bool bossDefeated=false,const ramen::WalkCycle* walk=nullptr,int maxHealth=100) {
 #if defined(RAMEN_BUILD_VULKAN_V5)
  if(vulkanBackendActive()) { vkDrawPlayer(index,player,ticks,showHealth,bossDefeated,walk,maxHealth); return; }
@@ -431,9 +446,7 @@ void drawPlayer(int index,const ramen::Player& player,int ticks,bool showHealth,
  const bool hunger=index>=0&&index<12&&session.hungerMarkVisible(unsigned(index)); // H drawn exactly once, after whichever body path runs
  if(walk&&graphicsMode<2) {drawModel(ramen::posedWalkingPlayer(index,player,pose,ramen::breathLift(breathStep)));if(hunger) drawModel(ramen::buildHungerMark(player.x,player.z));return;}
  if(graphicsMode<2) {drawModel(ramen::buildPlayerModel(index,player,ticks,showHealth,bossDefeated,breathStep,false,maxHealth,session.arena.shopBuffKind));if(hunger) drawModel(ramen::buildHungerMark(player.x,player.z));return;} // low-detail path: the same builder, drawn per frame
- struct Cached {bool valid{};ramen::ActorKey key{};ramen::Model model;unsigned long long revision{};};
- static std::array<Cached,ramen::kRenderCacheActorSlots> cached;
- auto& entry=cached.at(size_t(index));const auto key=ramen::actorKey(player,showHealth,bossDefeated,breathStep,walk!=nullptr);
+ auto& entry=playerRebuild.entries.at(size_t(index));const auto key=ramen::actorKey(player,showHealth,bossDefeated,breathStep,walk!=nullptr);
  // Resident build: breath step 0 and full-width bar fills; the
  // breath lift rides its own uniform (upper-body y only, never
  // the limb swing actor.z drives) and the bar fractions ride the
@@ -1198,6 +1211,7 @@ void drawTutorial() {
  if (ramen::encounterUsesFloorEggScatter(ramen::EncounterKind::OpeningTutorial)) drawEggScatter(1);
  drawEggPiles(1);
  constexpr float colors[12][3]={{.2f,.68f,.95f},{1,.52f,.18f},{.7f,.4f,.9f},{.3f,.82f,.5f},{.92f,.92f,.88f},{.05f,.55f,.55f},{.9f,.15f,.2f},{.12f,.42f,.28f},{.62f,.86f,1.f},{.9f,.3f,.6f},{.55f,.38f,.2f},{.6f,.9f,.25f}};
+ prefetchResidentPlayers(arena.players,arena.ticks,true,false);
  for(int i=0;i<12;++i) {
   const auto& p=arena.players[i]; const auto& c=colors[i];
   box(ramen::Arena::pad(i),.03f,ramen::Arena::padZ(i),.85f,.035f,.8f,c[0]*.6f,c[1]*.6f,c[2]*.6f);
@@ -2795,6 +2809,7 @@ void drawRegionalFight() {
  // shadow-map failure left them ungrounded; the blob plane (y .035)
  // sits below every pad top (y .065), same ordering argument as R2.
  const float bx=rf.bossX(),bz=rf.bossZ(),bh=rf.bossHeight();
+  prefetchResidentPlayers(ra.players,ra.ticks,true,rf.bossState()==(int)ramen::BossState::Defeated);
  for(int i=0;i<12;++i) { const auto& p=ra.players[i]; if(p.present) contactShadow(p.x,p.z,.48f,.32f); }
  if(rf.bossHealth()>0 && rf.bossState()!=(int)ramen::BossState::Defeated) contactShadow(bx,bz,1.1f,.7f,.28f/(1.f+bh));
  for(int i=0;i<12;++i) {
@@ -3162,9 +3177,11 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
   // geometry below y .035 inside a later seat's shadow (before: darkened by
   // seat order; now: never). debug.ramen.actorbatch=1 enables this order; the landed default is off (the old order) pending Boss device screenshot approval.
   for(int i=0;i<12;++i) { const auto& c=colors[i]; for (const auto& p : ramen::padOutlineParts(ramen::Arena::pad(i), ramen::Arena::padZ(i), c[0]*.6f, c[1]*.6f, c[2]*.6f)) box(p.x, p.y, p.z, p.hx, p.hy, p.hz, p.r, p.g, p.b); }
+  prefetchResidentPlayers(arena.players,arena.ticks,true,arena.boss.state==ramen::BossState::Defeated);
   for(int i=0;i<12;++i) { const auto& p=arena.players[i]; if(p.present) contactShadow(p.x,p.z,.48f,.32f); }
   for(int i=0;i<12;++i) { const auto& p=arena.players[i]; if(p.present) drawPlayer(i,p,arena.ticks,true,arena.boss.state==ramen::BossState::Defeated,nullptr,arena.build[i].maxHealth); } // M7 (below)
  } else
+ prefetchResidentPlayers(arena.players,arena.ticks,true,arena.boss.state==ramen::BossState::Defeated);
  for(int i=0;i<12;++i) {
   const auto& p=arena.players[i]; const auto& c=colors[i];
   for (const auto& op : ramen::padOutlineParts(ramen::Arena::pad(i), ramen::Arena::padZ(i), c[0]*.6f, c[1]*.6f, c[2]*.6f)) box(op.x, op.y, op.z, op.hx, op.hy, op.hz, op.r, op.g, op.b);
