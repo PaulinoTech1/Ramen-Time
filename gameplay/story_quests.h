@@ -31,6 +31,7 @@
 #include "quests.h"
 #include "restaurant_quest.h"
 #include "soy.h"
+#include "storm_delivery.h"
 namespace ramen {
 enum class StoryTrigger { Counter, Market };
 // Ending codes: 1 Happy, 2 Sad, 3 Ambiguous, 4 Crazy, 5 Romantic.
@@ -257,7 +258,7 @@ inline void storyBranchBlockText(const QuestLog& log,int quest,int clock,int sel
  out+="\n"+storyBranchConsequenceNote(quest);
  out+="\nLeft stick up/down: choose | Cross/R1: decide.";
 }
-inline bool storyModalBranchText(const QuestLog& log,int quest,int clock,const Debate* debate,const RestaurantModal* restaurant,const CompetitionModal* competition,const LateNightModal* lateNight,int minuteOfDay,bool openOnly,int selection,std::string& out,const BrothModal* broth=nullptr) {
+inline bool storyModalBranchText(const QuestLog& log,int quest,int clock,const Debate* debate,const RestaurantModal* restaurant,const CompetitionModal* competition,const LateNightModal* lateNight,int minuteOfDay,bool openOnly,int selection,std::string& out,const StormModal* storm=nullptr,const BrothModal* broth=nullptr) {
  const QuestRecord* rec=questRecord(quest);
  if(rec==nullptr || rec->kind!=QuestKind::Story) return false;
  const int branch=rec->dialogueHooks.branchStage;
@@ -321,6 +322,14 @@ inline bool storyModalBranchText(const QuestLog& log,int quest,int clock,const D
   if(lateNight->stage==LateNightStage::Branch) storyInsertConsequenceNote(out,storyBranchConsequenceNote(quest));
   return true;
  }
+ if(quest==kStormQuest && storm!=nullptr) {
+  if(beatCount<2 || branchDef->optionCount<3) return false;
+  if(openOnly) { if(!storm->open()) return false; }
+  else if(!storm->open() && storm->deferredAt==clock) { out="\n["+title+"] The riders are still out in the storm. Come back on another visit."; return true; }
+  const std::array<const char*,2> b{{beats[0],beats[1]}};
+  out=(openOnly?"":std::string("\n"))+storm->text(b,log);
+  return true;
+ }
  // Generic branches (every other story quest): the same block the full
  // renderer shows, so a pending branch owns the display alone instead of
  // trailing the counter text below the visible scroll, where the player
@@ -347,7 +356,7 @@ inline bool storyModalBranchText(const QuestLog& log,int quest,int clock,const D
 // options with the selection marker and the victory suffix, and the
 // four modal branches render through the shared renderer above.
 // storyText below delegates here, keeping its signature and output.
-inline std::string storyTextFromStages(const QuestLog& log,int clock,StoryTrigger trigger,bool /*raining*/,int selection,const Debate* debate=nullptr,const RestaurantModal* restaurant=nullptr,const CompetitionModal* competition=nullptr,const LateNightModal* lateNight=nullptr,int minuteOfDay=480,const BrothModal* broth=nullptr) {
+inline std::string storyTextFromStages(const QuestLog& log,int clock,StoryTrigger trigger,bool /*raining*/,int selection,const Debate* debate=nullptr,const RestaurantModal* restaurant=nullptr,const CompetitionModal* competition=nullptr,const LateNightModal* lateNight=nullptr,int minuteOfDay=480,const StormModal* storm=nullptr,const BrothModal* broth=nullptr) {
  std::string text;
  for(int quest:kStoryQuestOrder) {
   const QuestRecord* rec=questRecord(quest);
@@ -365,7 +374,7 @@ inline std::string storyTextFromStages(const QuestLog& log,int clock,StoryTrigge
   if(st.lifecycle!=2) continue;
   if(st.atBranch) {
    std::string modal;
-   if(storyModalBranchText(log,quest,clock,debate,restaurant,competition,lateNight,minuteOfDay,false,selection,modal,broth)) { text+=modal; continue; }
+   if(storyModalBranchText(log,quest,clock,debate,restaurant,competition,lateNight,minuteOfDay,false,selection,modal,storm,broth)) { text+=modal; continue; }
    std::string block; storyBranchBlockText(log,quest,clock,selection,block); text+=block;
    continue;
   }
@@ -379,8 +388,8 @@ inline std::string storyTextFromStages(const QuestLog& log,int clock,StoryTrigge
  }
  return text;
 }
-inline std::string storyText(const QuestLog& log,int clock,StoryTrigger trigger,bool /*raining*/,int selection,const Debate* debate=nullptr,const RestaurantModal* restaurant=nullptr,const CompetitionModal* competition=nullptr,const LateNightModal* lateNight=nullptr,int minuteOfDay=480,const BrothModal* broth=nullptr) {
- return storyTextFromStages(log,clock,trigger,false,selection,debate,restaurant,competition,lateNight,minuteOfDay,broth);
+inline std::string storyText(const QuestLog& log,int clock,StoryTrigger trigger,bool /*raining*/,int selection,const Debate* debate=nullptr,const RestaurantModal* restaurant=nullptr,const CompetitionModal* competition=nullptr,const LateNightModal* lateNight=nullptr,int minuteOfDay=480,const StormModal* storm=nullptr,const BrothModal* broth=nullptr) {
+ return storyTextFromStages(log,clock,trigger,false,selection,debate,restaurant,competition,lateNight,minuteOfDay,storm,broth);
 }
 // The open-modal-only entry: the first pending quest's modal text
 // alone, through the single renderer. Empty unless the first pending
@@ -390,11 +399,11 @@ inline std::string storyText(const QuestLog& log,int clock,StoryTrigger trigger,
 // the deleted mirror renderer. Callers that know the branch cursor pass
 // it as selection; the default 0 keeps the older modal-only callers
 // (whose modals carry their own selection) unchanged.
-inline std::string storyModalText(const QuestLog& log,int clock,StoryTrigger trigger,const Debate* debate=nullptr,const RestaurantModal* restaurant=nullptr,const CompetitionModal* competition=nullptr,const LateNightModal* lateNight=nullptr,int minuteOfDay=480,int selection=0,const BrothModal* broth=nullptr) {
+inline std::string storyModalText(const QuestLog& log,int clock,StoryTrigger trigger,const Debate* debate=nullptr,const RestaurantModal* restaurant=nullptr,const CompetitionModal* competition=nullptr,const LateNightModal* lateNight=nullptr,int minuteOfDay=480,int selection=0,const StormModal* storm=nullptr,const BrothModal* broth=nullptr) {
  const int quest=storyPendingQuest(log,clock,trigger);
  if(quest<0) return "";
  std::string out;
- if(!storyModalBranchText(log,quest,clock,debate,restaurant,competition,lateNight,minuteOfDay,true,selection,out,broth)) return "";
+ if(!storyModalBranchText(log,quest,clock,debate,restaurant,competition,lateNight,minuteOfDay,true,selection,out,storm,broth)) return "";
  return out;
 }
 struct StoryQuestRuntime {
@@ -424,6 +433,7 @@ struct StoryQuestRuntime {
  CompetitionModal competition; // quest 23 (the Last Bowl competition) runs its own modal chain
  BrothModal broth; // quest 18 (the Broth Orchestra) runs a rhythm rehearsal at the counter
  LateNightModal lateNight; // quest 13 (the shop at 2:13 AM) runs its own modal chain
+ StormModal storm; // quest 17 (the storm ride) runs its own brief and debrief
  void requireRelease() { confirmHeld.fill(true); navHeld.fill(true); }
 };
 // F1: a Market story branch with no input progress for this many
@@ -569,6 +579,28 @@ inline bool restaurantStep(StoryQuestRuntime& runtime,const std::array<Input,12>
  if(outcome==RestaurantOutcome::Closed) { runtime.lastPending=-1; return false; }
  return true; // Open: the modal consumes the frame
 }
+// Quest 17's branch is the storm ride: the brief offers the run (alone
+// or with the rally), the Session runs the ride in the world, and the
+// debrief resolves the option the ride earned. RunRequested closes the
+// story modal so the Session can close the counter and start the ride.
+// Only a ridden chain reaches storyChoose, and only with the earned
+// option: the ending is never a free menu pick.
+inline bool stormStep(StoryQuestRuntime& runtime,const std::array<Input,12>& in,unsigned presence,QuestLog& log,CampaignProgress& progress,int quest,int clock,bool canLiberate,int hostSlot=-1) {
+ auto& modal=runtime.storm;
+ if(!modal.open() && modal.deferredAt==clock) return false;
+ if(!modal.open()) modal.begin(stormRidden(log)?StormStage::Debrief:StormStage::Brief);
+ const auto outcome=modal.step(in,presence,clock,log,hostSlot);
+ if(outcome==StormOutcome::RunRequested) { runtime.lastPending=-1; return false; }
+ if(outcome==StormOutcome::Resolved) {
+  if(storyChoose(log,progress,quest,modal.option,clock,canLiberate)) {
+   runtime.lastChoiceQuest=quest; runtime.lastChoiceOption=modal.option; runtime.lastChoicePlayer=hostSlot;
+   modal.close(); runtime.lastPending=-1; return true;
+  }
+  return true; // choice failed at branch (should not happen): stay on the modal
+ }
+ if(outcome==StormOutcome::Closed) { runtime.lastPending=-1; return false; }
+ return true; // Open: the modal consumes the frame
+}
 // Quest 6's branch is the debate modal: position, then the evidence that
 // supports it. Only a sound argument reaches storyChoose (which still
 // guards the reward against a second grant). A collapsed argument leaves
@@ -619,6 +651,7 @@ inline bool storyStep(StoryQuestRuntime& runtime,const std::array<Input,12>& in,
  if(quest==6) return debateStep(runtime,in,presence,log,progress,quest,clock,canLiberate,hostSlot);
  if(quest==15) return restaurantStep(runtime,in,presence,log,progress,quest,clock,canLiberate,hostSlot);
  if(quest==23) return competitionStep(runtime,in,presence,log,progress,quest,clock,canLiberate,hostSlot);
+ if(quest==kStormQuest) return stormStep(runtime,in,presence,log,progress,quest,clock,canLiberate,hostSlot);
  if(quest==kBrothQuest) return brothStep(runtime,in,presence,log,progress,quest,clock,canLiberate,hostSlot);
  if(quest==13) return lateNightStep(runtime,in,presence,log,progress,quest,clock,minuteOfDay,canLiberate,hostSlot,trigger==StoryTrigger::Market);
  if(runtime.lastPending!=quest) { runtime.selection=storyFirstSelectableOption(quest,canLiberate); runtime.requireRelease(); runtime.lastPending=quest; runtime.marketIdleTicks=0; runtime.marketOpenTicks=0; }

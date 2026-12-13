@@ -203,7 +203,7 @@ int main() {
   drainUntil(s.quests,s.progress,clock,kBrothQuest);
   s.step(idle(),1); s.step(idle(),1);
   require(s.storyQuests.broth.open() && s.storyQuests.broth.stage==BrothStage::Brief,"the brief opens at the counter");
-  require(has(storyModalText(s.quests,s.story.visits,StoryTrigger::Counter,nullptr,nullptr,nullptr,nullptr,480,0,&s.storyQuests.broth),"Conduct the rehearsal"),"the counter modal shows the brief");
+  require(has(storyModalText(s.quests,s.story.visits,StoryTrigger::Counter,nullptr,nullptr,nullptr,nullptr,480,0,nullptr,&s.storyQuests.broth),"Conduct the rehearsal"),"the counter modal shows the brief");
   s.step(confirmOn(),1);
   require(s.storyQuests.broth.stage==BrothStage::Playing,"conducting starts at the counter");
   int guard=0; bool leftCounter=false;
