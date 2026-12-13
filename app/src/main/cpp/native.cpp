@@ -1854,6 +1854,28 @@ void drawDistrict(unsigned presence) {
         drawNpc(r.x, r.z, r.look, npcTicks);
       }
     }
+    // City Pantry: each vendor's stall is always there (cart, awning
+    // in the vendor's colour, a sign board); the vendor stands beside
+    // it only while open (their hours, or the rain for Hollis), with a
+    // lit lantern on the awning. Closed reads as an empty, unlit stall.
+    for (int pv = 0; pv < ramen::kPantryVendorCount; ++pv) {
+      const auto& v = ramen::kPantryVendors[static_cast<std::size_t>(pv)];
+      if (v.area != world.area) continue;
+      const bool open = session.pantryOpen(pv);
+      const float cx = v.x + 0.85f, cz = v.z;
+      if (!ramen::npcVisible(cx, cz, 1.4f, currentCameraFrame, aspect, marketProjection)) continue;
+      contactShadow(cx, cz, .62f, .40f);
+      box(cx, 0.36f, cz, 0.50f, 0.36f, 0.30f, 0.42f, 0.30f, 0.20f);                 // cart body
+      box(cx - 0.44f, 0.78f, cz - 0.24f, 0.04f, 0.42f, 0.04f, 0.30f, 0.22f, 0.16f); // awning posts
+      box(cx + 0.44f, 0.78f, cz - 0.24f, 0.04f, 0.42f, 0.04f, 0.30f, 0.22f, 0.16f);
+      box(cx, 1.22f, cz, 0.60f, 0.05f, 0.40f, v.stallR, v.stallG, v.stallB);       // awning
+      box(cx, 0.48f, cz + 0.31f, 0.30f, 0.14f, 0.01f, 0.86f, 0.82f, 0.70f);         // sign board
+      if (open) {
+        const float glow = 0.85f + 0.15f * std::sin(static_cast<float>(npcTicks) * 0.08f);
+        box(cx + 0.50f, 1.08f, cz + 0.30f, 0.06f, 0.08f, 0.06f, 0.98f * glow, 0.78f * glow, 0.32f * glow);
+        if (ramen::npcVisible(v.x, v.z, v.look.height, currentCameraFrame, aspect, marketProjection)) drawNpc(v.x, v.z, v.look, npcTicks);
+      }
+    }
     // AAA Slice 3.1 + 3.2: Dusk glowing shop lanterns, diegetic street signs, waving ramen chefs & rising steam puffs
     {
       const int hr = session.clock.hour();
