@@ -1,0 +1,264 @@
+17:20:49 daemon up: external displayId=4 phys=4639601891589404417 port=47233
+17:20:56 pads [1]
+17:20:58 slept 2
+17:20:59 shot a00-lobby.png 73013
+17:21:11 press p1 A
+17:21:13 slept 1.5
+17:21:14 shot a01-after-A.png 74430
+17:21:20 press p1 A
+17:21:21 slept 1.5
+17:21:22 shot a02-continue-dialog.png 82643
+17:21:28 press p1 B
+17:21:29 slept 1.2
+17:21:30 shot a03-after-B.png 74430
+17:21:35 press p1 A
+17:21:36 slept 1.2
+17:21:37 press p1 A
+17:21:38 slept 1.0
+17:21:39 shot a04-first-A-in-dialog.png 82643
+17:21:48 press p1 A
+17:21:51 slept 2.5
+17:21:52 shot a05-second-A.png 82643
+17:21:59 stick p1 0,127 0.25
+17:22:00 slept 0.8
+17:22:01 shot a06-stick-down.png 82802
+17:22:01 press p1 A
+17:22:04 slept 2.5
+17:22:04 shot a07-A-after-stick.png 257933
+17:22:22 stick p1 0,127 0.25
+17:22:23 slept 0.6
+17:22:23 press p1 A
+17:22:25 slept 2.5
+17:22:26 shot b01-market-guide.png 307872
+17:22:39 stick p1 0,40 0.4
+17:22:42 stick p1 -127,0 3.0
+17:22:42 slept 0.3
+17:22:43 shot b02-walk-west.png 398417
+17:22:56 stick p1 0,30 0.3
+17:23:00 stick p1 -127,0 3.5
+17:23:00 slept 0.3
+17:23:01 shot b03-west-gate.png 489802
+17:23:12 press p1 X
+17:23:15 slept 3
+17:23:16 shot c01-market.png 335379
+17:23:30 stick p1 -127,0 3.2
+17:23:31 shot c02-arrive.png 328386
+17:23:31 press p1 B
+17:23:33 stick p1 -127,0 2.0
+17:23:34 shot c03-at-gate-under-banner.png 482259
+17:23:55 press p1 X
+17:23:59 slept 3.5
+17:23:59 shot d01-cull-off-market.png 358997
+17:24:04 press p1 START
+17:24:05 slept 1.2
+17:24:06 shot d02-pause.png 337823
+17:24:14 stick p1 0,127 0.2
+17:24:15 slept 0.35
+17:24:15 stick p1 0,127 0.2
+17:24:15 slept 0.35
+17:24:15 stick p1 0,127 0.2
+17:24:16 slept 0.35
+17:24:16 stick p1 0,127 0.2
+17:24:16 slept 0.35
+17:24:17 stick p1 0,127 0.2
+17:24:17 slept 0.35
+17:24:17 stick p1 0,127 0.2
+17:24:18 slept 0.5
+17:24:19 shot d03-pause-sel.png 338010
+17:24:28 press p1 A
+17:24:30 slept 2.5
+17:24:31 shot d04-after-return.png 340760
+17:24:43 press p1 A
+17:24:46 slept 3
+17:24:47 shot d05-main-menu.png 74430
+17:25:11 press p1 A
+17:25:12 slept 1.2
+17:25:13 press p1 A
+17:25:14 slept 1.5
+17:25:15 stick p1 0,127 0.25
+17:25:15 slept 0.8
+17:25:16 press p1 A
+17:25:22 slept 6
+17:25:23 shot d06-cull-on-market.png 71617
+17:25:32 press p1 A
+17:25:34 slept 1.5
+17:25:34 shot d07-dialog-reopen.png 82802
+17:25:43 press p1 A
+17:25:49 slept 6
+17:25:50 shot d08-cull-on-market.png 291916
+17:25:59 press p1 B
+17:26:00 slept 1.5
+17:26:01 shot d09-cull-on-resumed.png 292652
+17:26:16 stick p1 0,127 1.2
+17:26:16 slept 0.4
+17:26:17 shot d11-cull-on-south.png 276285
+17:26:20 stick p1 0,-127 2.4
+17:26:20 slept 0.4
+17:26:21 shot d12-cull-on-north.png 246952
+17:26:53 press p1 START
+17:26:54 slept 1.2
+17:26:55 stick p1 0,127 0.2
+17:26:55 slept 0.35
+17:26:55 stick p1 0,127 0.2
+17:26:55 slept 0.35
+17:26:56 stick p1 0,127 0.2
+17:26:56 slept 0.35
+17:26:56 stick p1 0,127 0.2
+17:26:57 slept 0.35
+17:26:57 stick p1 0,127 0.2
+17:26:57 slept 0.35
+17:26:57 stick p1 0,127 0.2
+17:26:58 slept 0.5
+17:26:58 press p1 A
+17:26:59 slept 1
+17:27:00 press p1 A
+17:27:03 slept 3
+17:27:03 shot e00-menu.png 74494
+17:27:18 press p1 A
+17:27:20 slept 1.2
+17:27:20 press p1 A
+17:27:22 slept 1.5
+17:27:22 shot e01-first-open.png 82871
+17:27:23 press p1 A
+17:27:24 slept 1.5
+17:27:25 shot e02-first-open-A.png 298560
+17:27:43 slept 2
+17:27:43 press p1 START
+17:27:45 slept 1.2
+17:27:45 stick p1 0,127 0.2
+17:27:45 slept 0.35
+17:27:45 stick p1 0,127 0.2
+17:27:46 slept 0.35
+17:27:46 stick p1 0,127 0.2
+17:27:46 slept 0.35
+17:27:46 stick p1 0,127 0.2
+17:27:47 slept 0.35
+17:27:47 stick p1 0,127 0.2
+17:27:47 slept 0.35
+17:27:48 stick p1 0,127 0.2
+17:27:48 slept 0.5
+17:27:48 press p1 A
+17:27:49 slept 1
+17:27:50 press p1 A
+17:27:53 slept 3
+17:27:54 shot e03-lobby.png 271934
+17:27:56 press p1 A
+17:27:57 slept 1.5
+17:27:58 shot e04-touchmode-open.png 348264
+17:27:58 press p1 A
+17:28:00 slept 1.5
+17:28:01 shot e05-touchmode-A.png 297044
+17:28:01 press p1 A
+17:28:03 slept 1.5
+17:28:04 shot e06-touchmode-A2.png 297374
+17:28:29 press p1 START
+17:28:30 slept 1.2
+17:28:30 stick p1 0,127 0.2
+17:28:30 slept 0.35
+17:28:31 stick p1 0,127 0.2
+17:28:31 slept 0.5
+17:28:32 shot f00-pause-sel.png 312189
+17:28:37 press p1 A
+17:28:38 slept 1.5
+17:28:39 shot f01-journal.png 462831
+17:28:50 press p1 B
+17:28:51 slept 1
+17:28:52 shot f02-paused.png 312189
+17:33:50 stick p1 0,127 0.2
+17:33:51 slept 0.35
+17:33:51 stick p1 0,127 0.2
+17:33:51 slept 0.35
+17:33:51 stick p1 0,127 0.2
+17:33:52 slept 0.35
+17:33:52 stick p1 0,127 0.2
+17:33:52 slept 0.6
+17:33:53 shot g00-sel.png 312111
+17:34:01 press p1 A
+17:34:02 slept 1
+17:34:02 shot g01.png 314868
+17:34:09 press p1 A
+17:34:12 slept 3
+17:34:13 shot g02-lobby.png 74494
+17:34:25 shot g03-after-tap.png 74494
+17:34:32 press p1 A
+17:34:33 slept 1.5
+17:34:34 shot g04-open.png 82720
+17:34:41 press p1 A
+17:34:42 slept 1.5
+17:34:43 shot g05-A1.png 82720
+17:34:44 press p1 A
+17:34:45 slept 1.5
+17:34:46 shot g06-A2.png 82720
+17:34:53 press p1 B
+17:34:55 slept 1.5
+17:34:56 shot g07-B.png 74494
+17:47:53 press p1 A
+17:47:55 slept 1.5
+17:47:55 shot h00-dialog.png 82720
+17:48:00 stick p1 0,127 0.25
+17:48:01 slept 0.8
+17:48:02 shot h01.png 82871
+17:48:07 press p1 A
+17:48:13 slept 6
+17:48:14 shot h02-loaded.png 302242
+17:48:24 press p1 B
+17:48:26 slept 2
+17:48:27 shot h03-off-idle.png 350124
+17:49:12 slept 45
+17:49:13 shot h04-off-idle-end.png 346001
+17:49:39 press p1 START
+17:49:40 slept 1.2
+17:49:40 stick p1 0,127 0.2
+17:49:41 slept 0.35
+17:49:41 stick p1 0,127 0.2
+17:49:41 slept 0.35
+17:49:41 stick p1 0,127 0.2
+17:49:42 slept 0.35
+17:49:42 stick p1 0,127 0.2
+17:49:42 slept 0.35
+17:49:43 stick p1 0,127 0.2
+17:49:43 slept 0.35
+17:49:43 stick p1 0,127 0.2
+17:49:44 slept 0.6
+17:49:45 shot h05.png 312659
+17:49:55 press p1 A
+17:49:56 slept 1
+17:49:57 shot h06.png 315377
+17:50:05 press p1 A
+17:50:08 slept 3
+17:50:09 shot h07-lobby.png 74494
+17:50:17 press p1 A
+17:50:18 slept 1.2
+17:50:19 shot h08-joined.png 74494
+17:50:19 press p1 A
+17:50:21 slept 1.5
+17:50:22 shot h09-dialog.png 82871
+17:50:32 press p1 A
+17:50:38 slept 6
+17:50:39 shot h10-loaded.png 286799
+17:50:45 press p1 B
+17:50:47 slept 2
+17:50:48 shot h11-on-idle.png 262618
+17:51:33 slept 45
+17:51:34 shot h12-on-idle-end.png 346777
+17:51:47 press p1 START
+17:51:48 slept 1.2
+17:51:48 stick p1 0,127 0.2
+17:51:48 slept 0.35
+17:51:49 stick p1 0,127 0.2
+17:51:49 slept 0.35
+17:51:49 stick p1 0,127 0.2
+17:51:49 slept 0.35
+17:51:50 stick p1 0,127 0.2
+17:51:50 slept 0.35
+17:51:50 stick p1 0,127 0.2
+17:51:51 slept 0.35
+17:51:51 stick p1 0,127 0.2
+17:51:51 slept 0.6
+17:51:52 shot h14.png 315643
+17:52:00 press p1 A
+17:52:01 slept 1
+17:52:02 shot h15.png 318156
+17:52:09 press p1 A
+17:52:12 slept 3
+17:52:12 shot h16-lobby.png 74494

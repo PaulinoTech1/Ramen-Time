@@ -1,0 +1,238 @@
+13:54:20 daemon up: external displayId=2 phys=4639601891589404417 port=47233
+13:54:33 pads [1]
+13:54:35 slept 2
+13:54:35 press p1 A
+13:54:37 slept 2
+13:54:40 shot p00-joined.png 555896
+13:55:05 press p1 A
+13:55:07 slept 2
+13:55:08 press p1 A
+13:55:10 slept 2
+13:55:11 shot p01-a.png 545484
+13:55:46 stick p1 60,-127 0.8
+13:55:49 stick p1 0,-127 2.5
+13:55:52 slept 3
+13:55:53 shot p02-walk.png 457931
+13:56:19 stick p1 40,-127 0.5
+13:56:21 stick p1 0,-127 2.0
+13:56:23 slept 2
+13:56:25 shot p03-counter.png 453492
+13:56:49 press p1 A
+13:56:53 slept 4
+13:56:55 shot p04-order.png 469117
+13:57:09 press p1 A
+13:57:12 slept 3
+13:57:13 shot p05.png 469291
+13:57:13 press p1 A
+13:57:16 slept 3
+13:57:18 shot p06.png 475953
+13:57:18 press p1 A
+13:57:21 slept 3
+13:57:22 shot p07.png 460967
+13:57:54 press p1 A
+13:57:57 slept 3
+13:58:00 shot p11.png 461116
+13:58:00 press p1 A
+13:58:03 slept 3
+13:58:04 shot p12.png 471051
+13:58:05 press p1 A
+13:58:08 slept 3
+13:58:10 shot p13.png 461342
+13:58:10 press p1 A
+13:58:13 slept 3
+13:58:15 shot p14.png 461204
+13:58:16 press p1 A
+13:58:19 slept 3
+13:58:20 shot p15.png 464256
+13:58:21 press p1 A
+13:58:24 slept 3
+13:58:25 shot p16.png 501061
+13:58:42 press p1 A
+13:58:45 slept 3
+13:58:46 shot p21.png 394762
+13:58:47 press p1 A
+13:58:50 slept 3
+13:58:51 shot p22.png 398980
+13:58:52 press p1 A
+13:58:55 slept 3
+13:58:56 shot p23.png 398447
+13:58:57 press p1 A
+13:59:00 slept 3
+13:59:01 shot p24.png 310930
+13:59:01 press p1 A
+13:59:04 slept 3
+13:59:06 shot p25.png 300283
+13:59:06 press p1 A
+13:59:09 slept 3
+13:59:11 shot p26.png 323164
+14:08:01 shot q00.png 311066
+14:08:01 map
+14:08:03 slept 2
+14:08:04 shot q01-map.png 265402
+14:08:18 map
+14:08:19 slept 1
+14:08:22 stick p1 -127,0 3.0
+14:08:23 slept 1
+14:08:24 shot q02-west.png 351968
+14:08:41 stick p1 80,100 2.5
+14:08:42 slept 1
+14:08:44 shot q03.png 329293
+14:09:23 stick p1 20,127 2.5
+14:09:25 slept 2
+14:09:26 shot q04.png 312528
+14:09:45 stick p1 0,127 3.0
+14:09:48 slept 3
+14:09:50 shot q05.png 310439
+14:10:11 press p1 A
+14:10:15 slept 4
+14:10:16 shot q06.png 308697
+14:11:19 stick p1 0,-127 0.6
+14:11:20 stick p1 -127,0 0.7
+14:11:22 stick p1 0,127 2.5
+14:11:23 slept 1
+14:11:24 shot q07.png 340493
+14:11:42 stick p1 -127,0 2.0
+14:11:43 slept 1
+14:11:44 shot q08.png 372853
+14:12:19 stick p1 40,-127 0.6
+14:12:20 slept 1
+14:12:20 press p1 A
+14:12:22 slept 2
+14:12:23 shot q09.png 356391
+14:12:39 stick p1 50,-127 1.0
+14:12:40 slept 1
+14:12:41 shot q10.png 343952
+14:12:41 press p1 A
+14:12:43 slept 2
+14:12:44 shot q11.png 301803
+14:12:58 press p1 A
+14:13:00 slept 2.5
+14:13:02 shot r02.png 294966
+14:13:02 press p1 A
+14:13:05 slept 2.5
+14:13:06 shot r03.png 300408
+14:13:06 press p1 A
+14:13:09 slept 2.5
+14:13:10 shot r04.png 303151
+14:13:11 press p1 A
+14:13:13 slept 2.5
+14:13:14 shot r05.png 311182
+14:13:15 press p1 A
+14:13:17 slept 2.5
+14:13:18 shot r06.png 299369
+14:13:19 press p1 A
+14:13:21 slept 2.5
+14:13:23 shot r07.png 304530
+14:13:36 press p1 A
+14:13:38 slept 2.5
+14:13:40 shot s01.png 297208
+14:13:40 press p1 A
+14:13:43 slept 2.5
+14:13:44 shot s02.png 301264
+14:13:44 press p1 A
+14:13:47 slept 2.5
+14:13:48 shot s03.png 308801
+14:13:49 press p1 A
+14:13:51 slept 2.5
+14:13:53 shot s04.png 330746
+14:13:53 press p1 A
+14:13:56 slept 2.5
+14:13:57 shot s05.png 335221
+14:14:28 press p1 B
+14:14:30 slept 2
+14:14:31 shot s06-outside.png 342080
+14:25:55 press p1 X
+14:25:59 slept 4
+14:26:01 shot t10-collect.png 146353
+14:26:28 slept 4
+14:26:29 shot t11.png 146362
+14:26:50 shot t12.png 146362
+14:27:02 press p1 A
+14:27:05 slept 3
+14:27:05 shot t13.png 146350
+14:28:08 shot t14-after-resize.png 146631
+14:28:20 shot t15-max.png 247108
+14:28:37 shot t16-restore.png 496139
+14:30:51 press p1 A
+14:30:54 slept 3
+14:30:55 shot u00.png 499166
+14:31:01 press p1 A
+14:31:04 slept 3
+14:31:05 shot u01.png 341524
+14:31:12 stick p1 0,127 0.25
+14:31:12 slept 0.5
+14:31:13 shot u02-pick.png 341042
+14:31:13 press p1 A
+14:31:15 slept 2
+14:31:16 shot u03.png 386464
+14:31:23 press p1 X
+14:31:26 slept 3
+14:31:28 shot u04-counter.png 658499
+14:31:36 stick p1 127,0 0.25
+14:31:37 slept 0.6
+14:31:38 shot u05-tab2.png 655426
+14:31:38 stick p1 127,0 0.25
+14:31:38 slept 0.6
+14:31:40 shot u06-tab3.png 657989
+14:31:47 stick p1 0,127 0.2
+14:31:47 slept 0.5
+14:31:49 shot u11.png 656534
+14:31:49 stick p1 0,127 0.2
+14:31:49 slept 0.5
+14:31:50 shot u12.png 657853
+14:31:51 stick p1 0,127 0.2
+14:31:51 slept 0.5
+14:31:52 shot u13.png 659050
+14:31:52 stick p1 0,127 0.2
+14:31:53 slept 0.5
+14:31:54 shot u14.png 657999
+14:31:54 stick p1 0,127 0.2
+14:31:55 slept 0.5
+14:31:56 shot u15.png 658519
+14:32:29 press p1 START
+14:32:31 slept 1.5
+14:32:32 shot u20-pause.png 584973
+14:32:33 stick p1 0,127 0.2
+14:32:33 slept 0.5
+14:32:33 stick p1 0,127 0.2
+14:32:34 slept 0.5
+14:32:35 shot u21-sel.png 584536
+14:32:42 press p1 A
+14:32:44 slept 2
+14:32:45 shot u22-builder.png 618664
+14:32:55 stick p1 127,0 0.2
+14:32:56 slept 0.6
+14:32:57 shot u31.png 615123
+14:32:57 stick p1 127,0 0.2
+14:32:58 slept 0.6
+14:32:59 shot u32.png 619233
+14:32:59 stick p1 127,0 0.2
+14:32:59 slept 0.6
+14:33:01 shot u33.png 613442
+14:33:01 stick p1 127,0 0.2
+14:33:01 slept 0.6
+14:33:03 shot u34.png 618671
+14:33:03 stick p1 127,0 0.2
+14:33:03 slept 0.6
+14:33:04 shot u35.png 615133
+14:33:14 stick p1 0,127 0.2
+14:33:14 slept 0.5
+14:33:15 shot u41.png 613835
+14:33:16 stick p1 0,127 0.2
+14:33:16 slept 0.5
+14:33:17 shot u42.png 614406
+14:33:17 stick p1 0,127 0.2
+14:33:18 slept 0.5
+14:33:19 shot u43.png 615133
+14:33:19 stick p1 0,127 0.2
+14:33:20 slept 0.5
+14:33:21 shot u44.png 613835
+14:33:21 stick p1 0,127 0.2
+14:33:22 slept 0.5
+14:33:23 shot u45.png 614406
+14:33:23 stick p1 0,127 0.2
+14:33:23 slept 0.5
+14:33:24 shot u46.png 615133
+14:33:34 press p1 B
+14:33:35 slept 1.5
+14:33:36 shot u50-closed.png 658675
