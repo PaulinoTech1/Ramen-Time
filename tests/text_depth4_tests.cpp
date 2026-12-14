@@ -18,22 +18,22 @@ static void require(bool ok,const char* what) { ++checks; if(!ok) { std::cerr<<"
 using namespace ramen;
 int main() {
  // Corrupt dwell inputs fail closed; authored values unchanged.
- require(bannerDwellTicks("x",10000)==600,"corrupt floor cannot pin past the cap");
- require(bannerDwellTicks("x",10000,true)==900,"longer corrupt floor caps at 900");
- require(bannerDwellTicks("",INT_MAX)==600,"INT_MAX floor saturates, no overflow");
- require(bannerDwellTicks("",INT_MAX,true)==900,"INT_MAX longer floor saturates, no overflow");
+ require(bannerDwellTicks("x",10000)==360,"corrupt floor cannot pin past the cap");
+ require(bannerDwellTicks("x",10000,true)==540,"longer corrupt floor caps at 900");
+ require(bannerDwellTicks("",INT_MAX)==360,"INT_MAX floor saturates, no overflow");
+ require(bannerDwellTicks("",INT_MAX,true)==540,"INT_MAX longer floor saturates, no overflow");
  require(bannerDwellTicks("",-500)==90,"negative floor keeps the glance allowance");
- require(bannerDwellTicks(std::string(100000,'x'),240)==600,"huge text caps");
- require(bannerDwellTicks(std::string(120,'x'),240)==450,"authored budget unchanged");
+ require(bannerDwellTicks(std::string(100000,'x'),240)==360,"huge text caps");
+ require(bannerDwellTicks(std::string(120,'x'),240)==360,"authored budget unchanged");
  require(bannerDwellTicks("Short.",240,true)==360,"longer floor unchanged");
 
  // Lore dwell: Longer prompts reaches the talk banner; off identical.
- require(ajitamaLoreDwellTicks(std::string(200,'x'))==1090,"lore dwell covers full text (90+5/char)");
- require(ajitamaLoreDwellTicks(std::string(200,'x'),false)==1090,"lore longer off byte-identical");
- require(ajitamaLoreDwellTicks(std::string(200,'x'),true)==1635,"lore longer stretches per-char budget");
+ require(ajitamaLoreDwellTicks(std::string(200,'x'))==360,"Phase E2 lore dwell is per page, 6 s ceiling");
+ require(ajitamaLoreDwellTicks(std::string(200,'x'),false)==360,"lore longer off byte-identical");
+ require(ajitamaLoreDwellTicks(std::string(200,'x'),true)==540,"Phase E2 lore longer per-page ceiling 9 s");
  require(ajitamaLoreDwellTicks("hi",true)==360,"lore longer floor");
- require(ajitamaLoreDwellTicks(std::string(100000,'x'),true)==5400,"lore longer corrupt-text saturation");
- require(ajitamaLoreDwellTicks(std::string(100000,'x'))==3600,"lore corrupt-text saturation");
+ require(ajitamaLoreDwellTicks(std::string(100000,'x'),true)==540,"Phase E2 lore longer corrupt text caps per page");
+ require(ajitamaLoreDwellTicks(std::string(100000,'x'))==360,"Phase E2 lore corrupt text caps per page");
  int loreLines=0;
  for(const auto& e:kAjitamaLore) {
   const std::string full=std::string(e.line)+" "+e.settled;

@@ -2002,8 +2002,29 @@ struct Session {
  // walked straight to a locked gate saw no [LOCKED GATE] line and no
  // way home. The banner keeps the locked-gate lines under it; open-gate
  // and other prompts still wait for the guide. Display-only.
+ // Phase E2: post a banner through the priority rule. Equal-or-
+ // higher priority replaces the live banner; lower priority waits
+ // in the single pending slot (newest pending wins) and shows when
+ // the live banner expires. Returns true when shown immediately.
+ bool postBanner(const std::string& text,int ticks,BannerPriority priority) {
+  if(text.empty()) return false;
+  const BannerPriority live=bannerPriorityOf(ambientText);
+  if(ambientText.empty() || bannerShouldReplace(live,ambientTextTicks,priority)) {
+   ambientText=text; ambientTextTicks=ticks; ambientPage=0; ambientPageSource=text;
+   return true;
+  }
+  pendingBannerText=text; pendingBannerTicks=ticks; pendingBannerPriority=priority;
+  return false;
+ }
+ int ambientPageCount() const { return bannerPageCount(ambientText); }
+ bool ambientPaging() const {
+  return ambientTextTicks>0 && ambientPageCount()>1 && ambientPage<ambientPageCount()-1;
+ }
  std::string ambientBannerText(unsigned presence) const {
-  std::string text="WORCESTER\n"+ambientText;
+  // Phase E2: display one page (<=170 chars); ambientText stays the
+  // whole banner so TTS and priority classification read it whole.
+  const int page=(ambientPageSource==ambientText)?ambientPage:0;
+  std::string text="WORCESTER\n"+bannerPage(ambientText,page);
   if(!world.exploring) return text;
   const std::string gates=gatePromptLines(presence);
   std::size_t at=0;
@@ -5020,6 +5041,18 @@ struct Session {
  bool domainShowGranted{};
  std::array<bool,12> antidoteHeld{};
  std::string ambientText{};
+ // Phase E2 banner discipline: paging + priority state, transient,
+ // never saved. ambientPageSource detects a new banner (page resets
+ // to 0); the pending slot holds one lower-priority banner until the
+ // live one expires; voiceHold decouples TTS completion from dwell.
+ int ambientPage{};
+ std::string ambientPageSource;
+ std::array<bool,12> ambientConfirmHeld{};
+ std::string pendingBannerText;
+ int pendingBannerTicks{};
+ BannerPriority pendingBannerPriority{BannerPriority::Low};
+ std::string voiceHoldText;
+ long long voiceHoldUntilTick{};
  std::string npcDialogueBanner;
  std::string npcDialogueSpeech;
  bool npcDialoguePending{};
@@ -5135,7 +5168,12 @@ struct Session {
  }
  // The live XP/level-up pop-up marker block for the text surfaces,
  // empty when no card is showing. Display-only.
- std::string xpPopupText() { return xpPopupBlock(xpPopups,sessionTick); }
+ std::string xpPopupText() {
+  // Phase E2: no pop-up card stacked on a live banner; the queue
+  // defers in step() so the award shows after the banner clears.
+  if(xpPopupSuppressed(!ambientText.empty() && ambientTextTicks>0)) return "";
+  return xpPopupBlock(xpPopups,sessionTick);
+ }
  void dismissXpPopups() { xpPopups.clear(); }
  // A boss win grants 100 XP to each present player; a repeat win against
  // the SAME boss grants half. Repeat is per boss, from the boss record:
@@ -7375,9 +7413,9 @@ struct Session {
    {
     const Arena& calloutArena=regional.has_value()?regional->arena():arena;
     companions.observeCallouts(calloutArena,presence&~companions.mask,inLiveFight);
-    if(ambientText.empty() || ambientTextTicks<=0) {
+    {
      std::string line=companions.takeCallout();
-     if(!line.empty()) { ambientText=line; ambientTextTicks=bannerDwellTicks(line,180,longerPrompts); }
+     if(!line.empty()) postBanner(line,bannerDwellTicks(line,180,longerPrompts),BannerPriority::Low);
     }
    }
   }
@@ -7554,7 +7592,43 @@ struct Session {
   // that never elapsed outside exploration). Suite and video returns
   // above consume no sim ticks, so they stay frozen there by design;
   // tutorial/epilogue keep their own decrement before their returns.
-  if(ambientTextTicks>0 && --ambientTextTicks==0) ambientText.clear();
+  // Phase E2 paging: a multi-page banner is player-paced. Confirm
+  // advances the page (only when the press has no stronger claim:
+  // no gate, boss, shop, or chat target for that player), Dodge
+  // dismisses it, and the timer holds while pages remain so lore
+  // never pins on a 29-44 s dwell nor expires mid-read.
+  if(ambientText!=ambientPageSource) { ambientPageSource=ambientText; ambientPage=0; }
+  if(world.exploring && ambientPaging()) {
+   for(unsigned i=0;i<12;i++) {
+    const bool present=(presence&(1u<<i))!=0 && in[i].connected && !companions.isCompanion(static_cast<int>(i));
+    const bool pressed=present && !in[i].cancel && (in[i].interact || in[i].fire);
+    const bool edge=pressed && !ambientConfirmHeld[i];
+    ambientConfirmHeld[i]=pressed;
+    if(!edge) continue;
+    if(world.nearGate(i) || bossChallengeAt(i)!=BossId::Count || chatBranchId(i)>=0) continue;
+    if(openShopAt(world.area,world.walkers[i].x,world.walkers[i].z,bossProgress)!=nullptr) continue;
+    ++ambientPage;
+    ambientTextTicks=std::max(ambientTextTicks,bannerDwellTicks(ambientText,240,longerPrompts));
+    world.requireRelease();
+    break;
+   }
+   if(ambientTextTicks<60) ambientTextTicks=60; // hold while pages remain
+  } else {
+   for(unsigned i=0;i<12;i++) ambientConfirmHeld[i]=(presence&(1u<<i))!=0 && in[i].connected && !in[i].cancel && (in[i].interact || in[i].fire);
+  }
+  if(ambientTextTicks>0 && --ambientTextTicks==0) {
+   ambientText.clear(); ambientPage=0; ambientPageSource.clear();
+   // Phase E2: the pending lower-priority banner takes the slot.
+   if(!pendingBannerText.empty()) {
+    ambientText=pendingBannerText; ambientTextTicks=pendingBannerTicks;
+    ambientPageSource=ambientText; ambientPage=0;
+    pendingBannerText.clear(); pendingBannerTicks=0;
+   }
+  }
+  // Phase E2: XP pop-ups defer while a banner is live (no stacking,
+  // no lost award: card start ticks shift with the banner).
+  if(!ambientText.empty() && ambientTextTicks>0 && !xpPopups.entries.empty())
+   for(auto& entry:xpPopups.entries) ++entry.startTick;
   // Phase E1 guidance clock: objective or area change reopens the
   // show window; time exploring outside the objective area with the
   // same objective counts toward acknowledgement. Teaching phase
