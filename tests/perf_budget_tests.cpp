@@ -76,7 +76,10 @@ int main() {
   checkModel({"Kelley", 260, 9700}, buildKelleySceneModel());
   checkModel({"Common", 230, 10800}, buildCommonSceneModel());
   checkModel({"Portland", 225, 8100}, buildPortlandSceneModel());
-  checkModel({"Southbridge", 115, 4200}, buildSouthbridgeScene());
+  // Living Worcester PR4 entrance frame at the Miss Ramen trigger
+  // measured 117 parts / 4296 verts; ceiling raised with headroom,
+  // same practice as the Canal facade budget in PR3.
+  checkModel({"Southbridge", 125, 4600}, buildSouthbridgeScene());
   checkModel({"Norwich hi", 190, 6800}, buildNorwichSceneModel(true));
   checkModel({"Norwich lo", 185, 6700}, buildNorwichSceneModel(false));
   checkModel({"Lake wet", 82, 4000}, buildLakeSceneModel(1.f));

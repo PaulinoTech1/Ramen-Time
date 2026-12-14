@@ -113,7 +113,8 @@ int main() {
   const std::string goal=s.explorationGoal();
   require(has(goal,"#812"),"errand guidance names the #812 cook");
   require(!has(goal,"examines"),"errand counter avoids examines jargon");
-  require(has(goal,"of 5"),"errand counter still counts the remaining looks");
+  require(has(goal,"step inside"),"errand guidance sends the party through the diner door");
+  require(!has(goal,"of 5"),"errand guidance has no examine counter (Living Worcester PR4)");
  }
  // 9. Passive archetype: a player who only presses Confirm (the
  //    prompt the footer teaches) advances the arrival story and the

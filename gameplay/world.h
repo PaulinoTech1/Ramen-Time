@@ -369,7 +369,7 @@ struct ChunkDetail { int chunk{-1},count{}; WorldLod lod{WorldLod::Unloaded}; st
 // Hill, Golden rematch, Bancroft miniature), gate plates, and
 // facade rows outside the walk bounds are deliberately not colliders.
 struct PropCollider { AreaId area; float x; float z; float r; const char* name; };
-inline constexpr std::array<PropCollider,169> kPropColliders{{
+inline constexpr std::array<PropCollider,175> kPropColliders{{
  {AreaId::WorcesterCommon,0.f,0.f,1.25f,"Burnside Fountain basin"},
  {AreaId::WorcesterCommon,-6.8f,3.4f,0.5f,"Common tree planter"},
  {AreaId::WorcesterCommon,6.8f,3.4f,0.5f,"Common tree planter"},
@@ -383,6 +383,9 @@ inline constexpr std::array<PropCollider,169> kPropColliders{{
  {AreaId::WorcesterCommon,kGeometryHallX,kGeometryHallZ,0.3f,"geometry hall"},
  {AreaId::WorcesterCommon,kMechanicsHallX,kMechanicsHallZ,0.45f,"Mechanics Hall marker"},
  {AreaId::Canal,kPressureHouseX,kPressureHouseZ,0.45f,"pressure house"},
+ {AreaId::Canal,4.01f,-2.9f,0.25f,"Harding Kettle porch west post"},
+ {AreaId::Canal,5.99f,-2.9f,0.25f,"Harding Kettle porch east post"},
+ {AreaId::Canal,6.45f,-2.9f,0.3f,"Harding Kettle menu board"},
  {AreaId::Canal,kBrothLabX,kBrothLabZ,0.45f,"broth lab"},
  {AreaId::PortlandStreet,kLedgerOfficeX,kLedgerOfficeZ,0.45f,"ledger office"},
  {AreaId::PortlandStreet,kLanternHouseX,kLanternHouseZ,0.45f,"lantern house"},
@@ -391,6 +394,9 @@ inline constexpr std::array<PropCollider,169> kPropColliders{{
  {AreaId::KelleySquare,kPorkHouseX,kPorkHouseZ,0.45f,"pork house"},
  {AreaId::KelleySquare,kLibraryStacksX,kLibraryStacksZ,0.45f,"library stacks"},
  {AreaId::SouthbridgeStreet,kMissRamenX,kMissRamenZ,0.45f,"Miss Ramen diner"},
+ {AreaId::SouthbridgeStreet,-5.95f,-2.9f,0.25f,"Miss Ramen entrance west post"},
+ {AreaId::SouthbridgeStreet,-4.15f,-2.9f,0.2f,"Miss Ramen entrance east post"},
+ {AreaId::SouthbridgeStreet,-3.65f,-2.9f,0.3f,"Miss Ramen menu board"},
  {AreaId::SouthbridgeStreet,kHurricaneBettysX,kHurricaneBettysZ,0.45f,"Hurricane Betty's"},
  {AreaId::SouthbridgeStreet,kTotalityWallX,kTotalityWallZ,0.45f,"Totality wall"},
  {AreaId::SouthbridgeStreet,kChimneyworksX,kChimneyworksZ,0.45f,"chimneyworks"},
