@@ -7,8 +7,11 @@ everyone only sells different types of ramen.
 
 ## Verified real names (web search, 2026-11-07)
 
-All 28 checked names exist in Worcester. The eight storefronts in
-`gameplay/world.h` (`kWorldShops`) are:
+All 28 checked names exist in Worcester. The eight storefronts that
+were in `gameplay/world.h` (`kWorldShops`) were (removed 2026-12-14,
+Living Worcester Phase B PR1: the list was cycled as a false
+"nearest ramen shop" by chunk index, Boss doc section 6; the names
+below are the historical record, not live guide text):
 
 - Market: Worcester Public Ramen Market (160 Green St), Kuru Kuru Ramen
   (160 Green St, inside the market; canon anchor, already sells ramen),

@@ -29,7 +29,9 @@ proof that an artwork still exists unchanged in November 2026.
   and the Artifakt Studios credit corroborated by a 2026 street photo of the
   wall; title, artists and 2017 date per the directive's Artifakt Studios
   reference. The in-game host name check passed in code: George's Coney
-  Ramen is already the established shop name in `kWorldShops`.
+  Ramen is already the established shop name in `kWorldShops`
+  (historical: that list was removed 2026-12-14, Living Worcester
+  Phase B PR1; the host-building name itself is unchanged).
 - **Mooncake** (mooncake): Insane51, 2018, Federal Street side of the Hanover
   Theatre, 2 Southbridge Street. Unplaced until M5 (Hanover Theatre
   geography). LICENSE_PENDING, OpticalViewer. Red/blue anaglyph: the blue lens
