@@ -383,8 +383,8 @@ inline bool storyModalBranchText(const QuestLog& log,int quest,int clock,const D
  // lists a menu the player cannot pick from.
  if(quest==kSitInQuest) {
   if(openOnly) return false;
-  if(sitInSat(log)) out="\n["+title+"] The sit-in is over: "+std::to_string(sitInSaved(log))+" of "+std::to_string(kSitInEggs)+" eggs saved. Press Confirm at the protesters' ring by the Market's south wall to tell them.";
-  else out="\n["+title+"] The protesters are sitting by the Market's south wall, and the chicken has started rolling its eggs toward the restaurant. Press Confirm at their ring to sit with them.";
+  if(sitInSat(log)) out="\n["+title+"] The sit-in is over: "+std::to_string(sitInSaved(log))+" of "+std::to_string(kSitInEggs)+" eggs saved. Press Confirm at the protesters' ring in front of the Market's counter to tell them.";
+  else out="\n["+title+"] The protesters are sitting in front of the Market's counter, and the chicken has started rolling its eggs toward the restaurant. Press Confirm at their ring to sit with them.";
   return true;
  }
  // Generic branches (every other story quest): the same block the full

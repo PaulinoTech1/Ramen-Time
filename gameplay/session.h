@@ -2809,7 +2809,7 @@ struct Session {
  std::string marketSignalLine() const {
   // The sit-in waits at its ring, not on the screen, so its line says where.
   if(!sitIn.active && storyPendingQuest(quests,world.visits[0],StoryTrigger::Market)==kSitInQuest && storySignalFor(StoryTrigger::Market,world.visits[0]).kind==StorySignalKind::Ready)
-   return sitInSat(quests)?"[?] Ready at the Market: tell the sit-in protesters how it went, at their ring by the south wall.":"[?] Ready at the Market: a sit-in by the south wall. Press Confirm at the protesters' ring.";
+   return sitInSat(quests)?"[?] Ready at the Market: tell the sit-in protesters how it went, at their ring in front of the counter.":"[?] Ready at the Market: a sit-in in front of the counter. Press Confirm at the protesters' ring.";
   return storySignalLine(StoryTrigger::Market,world.visits[0]);
  }
  // The sit-in's ring takes Confirm: quest 21 is the pending Market

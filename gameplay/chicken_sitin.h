@@ -1,10 +1,10 @@
 #pragma once
 // The Great Chicken Sit-In (story quest 21), made playable.
-// Protesters sit in a ring by the south wall of the Market, for the
+// Protesters sit in a ring in front of the Market's counter, for the
 // right to four ajitama on one bowl. The chicken sits in the middle,
 // in protest of the protesters, and starts rolling its eggs out of
 // the ring, one at a time, toward the restaurant: the Market counter
-// on the south wall. The protesters cannot break the sit-in to save
+// along the north wall. The protesters cannot break the sit-in to save
 // them. The party can: an egg is caught by running into it once it is
 // past the ring and before it cracks against the counter.
 //
@@ -47,7 +47,7 @@
 #include "world.h"
 namespace ramen {
 inline constexpr int kSitInQuest=21;
-inline constexpr float kSitInX=-0.5f, kSitInZ=-5.6f;  // the chicken, by the Market's south wall
+inline constexpr float kSitInX=-0.5f, kSitInZ=-5.6f;  // the chicken, in front of the Market's counter (the north wall)
 inline constexpr float kSitInRingRadius=0.9f;         // the protesters sit here; eggs start here
 inline constexpr float kSitInCatchFrom=1.4f;          // an egg is catchable once this far out
 inline constexpr float kSitInStepZ=-8.3f;             // the counter's step: an egg that gets here cracks (walkers reach -8.38)

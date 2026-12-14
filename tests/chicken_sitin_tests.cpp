@@ -138,7 +138,7 @@ int main() {
   s.world.walkers[0]={3.f,2.f};
   s.step(idle(),1);
   require(!s.marketStoryModalOpen() && s.marketStoryModalText().empty(),"the sit-in modal does not open by itself");
-  require(has(s.marketSignalLine(),"south wall") && has(s.marketSignalLine(),"ring"),"the Market line says where the sit-in is");
+  require(has(s.marketSignalLine(),"in front of the counter") && has(s.marketSignalLine(),"ring"),"the Market line says where the sit-in is");
   for(int t=0;t<90;t++) { auto in=idle(); in[0].x=-1.f; s.step(in,1); }
   require(s.world.walkers[0].x<1.f,"holding the stick walks the player: the pending branch does not freeze them");
   require(!s.storyQuests.marketWalkedAway && s.storyQuests.marketDeferredQuest!=kSitInQuest,"walking never defers the sit-in");

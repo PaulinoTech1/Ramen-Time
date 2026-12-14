@@ -1963,7 +1963,7 @@ void drawDistrict(unsigned presence) {
       }
     }
     // The Great Chicken Sit-In (chicken_sitin.h): the protesters' ring
-    // by the Market's south wall, with signs on sticks, and the chicken
+    // in front of the Market's counter, with signs on sticks, and the chicken
     // in the middle on its egg. While the eggs roll: a chalk lane for
     // each egg in play, the egg itself (wobbling at the ring edge before
     // it rolls), and a splat at the counter where one cracked. The ending
