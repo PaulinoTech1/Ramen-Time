@@ -20,33 +20,41 @@ enum class AreaId { Market, Canal, KelleySquare, WorcesterCommon, PortlandStreet
 #include "district_look.h"
 enum class WorldLod { Unloaded, Low, Mid, High };
 inline constexpr int kWorldAreas=12,kChunksPerArea=4,kWorldChunks=48,kDetailSlots=2;
-// Outdoor chain (west to east): Norwich Street <-> Worcester Common <->
-// Portland Street <-> Market <-> Canal <-> Kelley Square <-> Southbridge
-// Street <-> Quinsigamond Lake. Each outdoor area has a west and an east gate; an endpoint has
-// AreaId::Count on that side. The Technocopia interiors have no street
+// World grid (RT-13, Boss 2026-12-14: "expand the map to resolve stacked
+// areas"): the ten outdoor districts sit on one flat grid, and every
+// street gate points the way its destination actually lies (kAreaGrid
+// below; world_topology_tests pins it). North is up:
+//
+//            Worcester Common -- Portland St -- Market -- Canal -- Kelley Square
+//                   |                |           |                    |
+//   Elm Park -- Norwich St ---- Southbridge St -- Quinsigamond Lake ----- Shrewsbury St
+//
+// Shrewsbury Street sits under Kelley Square, one empty block east of
+// the lake, so the Lake-Shrewsbury street is the one two-block street.
+// Every gate keeps the side it had before RT-13 (the Market keeps west,
+// east, and south, its north side is the ramen counter); RT-13 only
+// removed the links that could not lie flat (Canal-Norwich, Kelley-
+// Southbridge, Kelley-Common, Common-Elm, Common-Norwich west-east,
+// with Main and Highland Streets) and joined Norwich Street to the
+// Common (Foster Street, north) and to Southbridge Street (east)
+// through gates that already stood there. No boss house moved.
+// Each outdoor area has up to four gates; a missing side is
+// AreaId::Count. The Technocopia interiors have no street
 // gates: the lobby is entered from Portland Street and the research floor
 // is reached by the elevator from the lobby. Norwich Street (Broth
-// Walkers): downtown, west of the Common; Dead City filmed here in May
-// 2024 (8 Norwich Street, Norwich and Foster), so it is the first Broth
-// Walker district. Compressed geography: the real Norwich Street sits
-// near Main Street, here it anchors the west end of the chain.
-// Quinsigamond Lake (Fourteen Seals M2): the east end of the chain, past
-// Southbridge Street. The real lake is four miles long between eastern
-// Worcester and western Shrewsbury, rowed since 1857 with a 2,000-meter
-// course at Regatta Point; here the shallows are the Brine Matriarch's
-// broth-testing platform, a condensed-map stand-in for the lake's western
-// shore.
-// Cross-streets (Historical Worcester M8): the chain is no longer the
-// only way across town. Two north/south links join it into loops, both
-// verified against real Worcester streets (see the link notes on kAreas):
-// Main Street runs from Madison Street at Kelley Square north past the
-// Common (City Hall and the Common sit east of Main between Front and
-// Franklin Streets), and Green Street enters Kelley Square at its north
-// side and runs to Franklin Street, which faces the Common and meets
-// Portland Street (Main and Franklin Streets Historic District). The
-// Green Street link is drawn from Southbridge Street's north edge as a
-// condensed-map shortcut: Green Street proper starts at Kelley Square,
-// one area north of where the game draws it. The north gate is z=-8.78
+// Walkers): downtown; Dead City filmed here in May 2024 (8 Norwich
+// Street, Norwich and Foster), so it is the first Broth Walker district,
+// and Foster Street joins it to the Common. Quinsigamond Lake (Fourteen
+// Seals M2): south of the Market by Shrewsbury Street. The real lake is
+// four miles long between eastern Worcester and western Shrewsbury,
+// rowed since 1857 with a 2,000-meter course at Regatta Point; here the
+// shallows are the Brine Matriarch's broth-testing platform, a
+// condensed-map stand-in for the lake's western shore.
+// Cross-streets: Harding Street is not a gate (the Canal is east of the
+// Market); Green Street and Franklin Street join Portland Street to
+// Southbridge Street, Shrewsbury Street the Market to the lake, Grafton
+// Street Kelley Square to Shrewsbury Street, and Foster Street the
+// Common to Norwich Street. The north gate is z=-8.78
 // and the south gate z=+8.78, both at x=0. West/east gates sit at
 // x=+/-6. gateSide is the 1.45 disc plus a mouth cap from the gate
 // centre to the walk bound, across the arch opening, and it returns
@@ -74,18 +82,73 @@ inline constexpr float kWalkBoundZ=9.28f;
 inline constexpr float kGateMouthHalf=1.80f;
 inline constexpr std::array<AreaDefinition,12> kAreas{{
  {AreaId::Market,"Worcester Public Ramen Market",AreaId::PortlandStreet,AreaId::Canal,-6.f,6.f,AreaId::QuinsigamondLake,AreaId::Count,"Shrewsbury Street",nullptr,8.78f,0.f},
- {AreaId::Canal,"Canal Ramen District - Green / Harding link",AreaId::Market,AreaId::KelleySquare,-6.f,6.f,AreaId::NorwichStreet,AreaId::Count,"Foster Street",nullptr,8.78f,0.f},
- {AreaId::KelleySquare,"Kelley Square - the square, the circle, the negotiations",AreaId::Canal,AreaId::SouthbridgeStreet,-6.f,6.f,AreaId::ShrewsburyStreet,AreaId::WorcesterCommon,"Grafton Street","Main Street",8.78f,-8.78f},
- {AreaId::WorcesterCommon,"Worcester Common - Burnside Fountain and Turtle Boy",AreaId::NorwichStreet,AreaId::PortlandStreet,-6.f,6.f,AreaId::KelleySquare,AreaId::ElmPark,"Main Street","Highland Street",8.78f,-8.78f},
+ {AreaId::Canal,"Canal Ramen District - Green / Harding link",AreaId::Market,AreaId::KelleySquare,-6.f,6.f,AreaId::Count,AreaId::Count,nullptr,nullptr,0.f,0.f},
+ {AreaId::KelleySquare,"Kelley Square - the square, the circle, the negotiations",AreaId::Canal,AreaId::Count,-6.f,0.f,AreaId::ShrewsburyStreet,AreaId::Count,"Grafton Street",nullptr,8.78f,0.f},
+ {AreaId::WorcesterCommon,"Worcester Common - Burnside Fountain and Turtle Boy",AreaId::Count,AreaId::PortlandStreet,0.f,6.f,AreaId::NorwichStreet,AreaId::Count,"Foster Street",nullptr,8.78f,0.f},
  {AreaId::PortlandStreet,"Portland Street - Union Station link, Technocopia",AreaId::WorcesterCommon,AreaId::Market,-6.f,6.f,AreaId::SouthbridgeStreet,AreaId::Count,"Green Street and Franklin Street",nullptr,8.78f,0.f},
  {AreaId::TechnocopiaLobby,"Technocopia Lobby - 44 Portland Street, ground floor",AreaId::Count,AreaId::Count,0.f,0.f,AreaId::Count,AreaId::Count,nullptr,nullptr,0.f,0.f},
  {AreaId::TechnocopiaResearch,"Technocopia Ramen Research - Floor 6",AreaId::Count,AreaId::Count,0.f,0.f,AreaId::Count,AreaId::Count,nullptr,nullptr,0.f,0.f},
- {AreaId::SouthbridgeStreet,"Southbridge Street - Miss Ramen and Hurricane Betty's",AreaId::KelleySquare,AreaId::QuinsigamondLake,-6.f,6.f,AreaId::Count,AreaId::PortlandStreet,nullptr,"Green Street and Franklin Street",0.f,-8.78f},
- {AreaId::NorwichStreet,"Norwich Street - Dead City filming location",AreaId::ElmPark,AreaId::WorcesterCommon,-6.f,6.f,AreaId::Count,AreaId::Canal,nullptr,"Foster Street",0.f,-8.78f},
+ {AreaId::SouthbridgeStreet,"Southbridge Street - Miss Ramen and Hurricane Betty's",AreaId::NorwichStreet,AreaId::QuinsigamondLake,-6.f,6.f,AreaId::Count,AreaId::PortlandStreet,nullptr,"Green Street and Franklin Street",0.f,-8.78f},
+ {AreaId::NorwichStreet,"Norwich Street - Dead City filming location",AreaId::ElmPark,AreaId::SouthbridgeStreet,-6.f,6.f,AreaId::Count,AreaId::WorcesterCommon,nullptr,"Foster Street",0.f,-8.78f},
  {AreaId::QuinsigamondLake,"Quinsigamond Lake - the lake shallows, where the broth is tested",AreaId::SouthbridgeStreet,AreaId::ShrewsburyStreet,-6.f,6.f,AreaId::Count,AreaId::Market,nullptr,"Shrewsbury Street",0.f,-8.78f},
  {AreaId::ShrewsburyStreet,"Shrewsbury Street - Restaurant Row, broth bars and red awnings",AreaId::QuinsigamondLake,AreaId::Count,-6.f,0.f,AreaId::Count,AreaId::KelleySquare,nullptr,"Grafton Street",0.f,-8.78f},
- {AreaId::ElmPark,"Elm Park - 1854 Highland Street ponds and red footbridges",AreaId::Count,AreaId::NorwichStreet,0.f,6.f,AreaId::WorcesterCommon,AreaId::Count,"Highland Street",nullptr,8.78f,0.f}
+ {AreaId::ElmPark,"Elm Park - 1854 Highland Street ponds and red footbridges",AreaId::Count,AreaId::NorwichStreet,0.f,6.f,AreaId::Count,AreaId::Count,nullptr,nullptr,0.f,0.f}
 }};
+// RT-13 world grid: integer block coordinates, x east and z south (the
+// same axes as the area floors). The interiors share Portland Street's
+// block. Not saved: AreaId and every persisted field are unchanged.
+struct AreaGridPos { int x; int z; };
+inline constexpr std::array<AreaGridPos,12> kAreaGrid{{
+ {3,0}, // Market
+ {4,0}, // Canal
+ {5,0}, // Kelley Square
+ {1,0}, // Worcester Common
+ {2,0}, // Portland Street
+ {2,0}, // Technocopia Lobby (inside Portland Street)
+ {2,0}, // Technocopia Research (inside Portland Street)
+ {2,1}, // Southbridge Street
+ {1,1}, // Norwich Street
+ {3,1}, // Quinsigamond Lake
+ {5,1}, // Shrewsbury Street
+ {0,1}, // Elm Park
+}};
+inline constexpr bool areaIsOutdoor(AreaId a) { return a!=AreaId::TechnocopiaLobby && a!=AreaId::TechnocopiaResearch && static_cast<int>(a)>=0 && static_cast<int>(a)<12; }
+// Blocks a street crosses between two linked districts: 1 for
+// neighbouring blocks, 2 for the Lake-Shrewsbury connector street. 0 when the two
+// are not on one row or column.
+inline constexpr int gridStreetBlocks(AreaId a,AreaId b) {
+ const auto& p=kAreaGrid[static_cast<std::size_t>(a)];
+ const auto& q=kAreaGrid[static_cast<std::size_t>(b)];
+ const int dx=q.x-p.x,dz=q.z-p.z;
+ if(dx!=0 && dz!=0) return 0;
+ return (dx<0?-dx:dx)+(dz<0?-dz:dz);
+}
+// Every gate agrees with the grid: a west gate leads to a district on the
+// same row further west, a north gate to one on the same column further
+// north, and so on, with no district standing in the street between; no
+// two outdoor districts share a block.
+inline constexpr bool worldGridConsistent() {
+ for(int i=0;i<12;i++) {
+  const auto a=static_cast<AreaId>(i);
+  if(!areaIsOutdoor(a)) continue;
+  for(int j=i+1;j<12;j++) if(areaIsOutdoor(static_cast<AreaId>(j)) && kAreaGrid[static_cast<std::size_t>(i)].x==kAreaGrid[static_cast<std::size_t>(j)].x && kAreaGrid[static_cast<std::size_t>(i)].z==kAreaGrid[static_cast<std::size_t>(j)].z) return false;
+  const auto& d=kAreas[static_cast<std::size_t>(i)];
+  const AreaId n[4]={d.west,d.east,d.south,d.north};
+  const int sx[4]={-1,1,0,0},sz[4]={0,0,1,-1};
+  for(int k=0;k<4;k++) {
+   if(n[k]==AreaId::Count) continue;
+   if(!areaIsOutdoor(n[k])) return false;
+   const auto& p=kAreaGrid[static_cast<std::size_t>(i)];
+   const auto& q=kAreaGrid[static_cast<std::size_t>(n[k])];
+   const int dx=q.x-p.x,dz=q.z-p.z;
+   const int len=gridStreetBlocks(a,n[k]);
+   if(len<1 || dx!=sx[k]*len || dz!=sz[k]*len) return false;
+   for(int s=1;s<len;s++) for(int o=0;o<12;o++) if(areaIsOutdoor(static_cast<AreaId>(o)) && kAreaGrid[static_cast<std::size_t>(o)].x==p.x+sx[k]*s && kAreaGrid[static_cast<std::size_t>(o)].z==p.z+sz[k]*s) return false;
+  }
+ }
+ return true;
+}
+static_assert(worldGridConsistent(),"RT-13: every street gate must agree with the world grid");
 // World-space offset of a directly adjacent area relative to its neighbour:
 // areas tile edge-to-edge, because the district floor drawDistrict lays
 // down is 16 wide (x) by 21.56 deep (z), in half-extents (8, 10.78). A
@@ -361,7 +424,7 @@ struct ChunkDetail { int chunk{-1},count{}; WorldLod lod{WorldLod::Unloaded}; st
 // Hill, Golden rematch, Bancroft miniature), gate plates, and
 // facade rows outside the walk bounds are deliberately not colliders.
 struct PropCollider { AreaId area; float x; float z; float r; const char* name; };
-inline constexpr std::array<PropCollider,169> kPropColliders{{
+inline constexpr std::array<PropCollider,157> kPropColliders{{
  {AreaId::WorcesterCommon,0.f,0.f,1.25f,"Burnside Fountain basin"},
  {AreaId::WorcesterCommon,-6.8f,3.4f,0.5f,"Common tree planter"},
  {AreaId::WorcesterCommon,6.8f,3.4f,0.5f,"Common tree planter"},
@@ -495,24 +558,14 @@ inline constexpr std::array<PropCollider,169> kPropColliders{{
  {AreaId::Canal,-6.00f,1.35f,0.08f,"gate arch post"},
  {AreaId::Canal,6.00f,-1.35f,0.08f,"gate arch post"},
  {AreaId::Canal,6.00f,1.35f,0.08f,"gate arch post"},
- {AreaId::Canal,-1.35f,8.78f,0.08f,"gate arch post"},
- {AreaId::Canal,1.35f,8.78f,0.08f,"gate arch post"},
  {AreaId::KelleySquare,-6.00f,-1.35f,0.08f,"gate arch post"},
  {AreaId::KelleySquare,-6.00f,1.35f,0.08f,"gate arch post"},
- {AreaId::KelleySquare,6.00f,-1.35f,0.08f,"gate arch post"},
- {AreaId::KelleySquare,6.00f,1.35f,0.08f,"gate arch post"},
  {AreaId::KelleySquare,-1.35f,8.78f,0.08f,"gate arch post"},
  {AreaId::KelleySquare,1.35f,8.78f,0.08f,"gate arch post"},
- {AreaId::KelleySquare,-1.35f,-8.78f,0.08f,"gate arch post"},
- {AreaId::KelleySquare,1.35f,-8.78f,0.08f,"gate arch post"},
- {AreaId::WorcesterCommon,-6.00f,-1.35f,0.08f,"gate arch post"},
- {AreaId::WorcesterCommon,-6.00f,1.35f,0.08f,"gate arch post"},
  {AreaId::WorcesterCommon,6.00f,-1.35f,0.08f,"gate arch post"},
  {AreaId::WorcesterCommon,6.00f,1.35f,0.08f,"gate arch post"},
  {AreaId::WorcesterCommon,-1.35f,8.78f,0.08f,"gate arch post"},
  {AreaId::WorcesterCommon,1.35f,8.78f,0.08f,"gate arch post"},
- {AreaId::WorcesterCommon,-1.35f,-8.78f,0.08f,"gate arch post"},
- {AreaId::WorcesterCommon,1.35f,-8.78f,0.08f,"gate arch post"},
  {AreaId::PortlandStreet,-6.00f,-1.35f,0.08f,"gate arch post"},
  {AreaId::PortlandStreet,-6.00f,1.35f,0.08f,"gate arch post"},
  {AreaId::PortlandStreet,6.00f,-1.35f,0.08f,"gate arch post"},
@@ -543,8 +596,6 @@ inline constexpr std::array<PropCollider,169> kPropColliders{{
  {AreaId::ShrewsburyStreet,1.35f,-8.78f,0.08f,"gate arch post"},
  {AreaId::ElmPark,6.00f,-1.35f,0.08f,"gate arch post"},
  {AreaId::ElmPark,6.00f,1.35f,0.08f,"gate arch post"},
- {AreaId::ElmPark,-1.35f,8.78f,0.08f,"gate arch post"},
- {AreaId::ElmPark,1.35f,8.78f,0.08f,"gate arch post"},
  // PR #57 host-audit additions not already imposed above:
  {AreaId::Canal,-3.0f,2.2f,0.45f,"Copper Spoon table"},
  {AreaId::KelleySquare,-4.25f,0.9f,0.25f,"Kelley planter"},
@@ -1636,7 +1687,7 @@ inline std::string worldText(const DistrictWorld& w,unsigned presence,bool canal
  // the ruling cuts the landmark list, it does not make the schematic
  // every-visit). Gates, POIs, and boss lines below are unaffected.
  if(w.visits[static_cast<std::size_t>(w.area)]<=1)
-  text+="Hand-authored schematic: Green Street link, Harding Street buried Blackstone Canal trace, Kelley Square to the south, Southbridge Street farther south, Quinsigamond Lake to the east.\nCross-streets: Main Street joins Kelley Square to the Common; Green Street and Franklin Street join Southbridge Street to Portland Street.\nNot a navigation map.\nWoostah, the city of 7 Bowls, MA 01610 - every storefront sells ramen. Daily special: call 508-555-RAMN.\n";
+  text+="Hand-authored schematic: Green Street link, Harding Street buried Blackstone Canal trace, north up: the Market to the west, Kelley Square to the east, Quinsigamond Lake and Southbridge Street on the row to the south.\nCross-streets: Foster Street joins the Common to Norwich Street; Green Street and Franklin Street join Southbridge Street to Portland Street.\nNot a navigation map.\nWoostah, the city of 7 Bowls, MA 01610 - every storefront sells ramen. Daily special: call 508-555-RAMN.\n";
  const auto& def=kAreas[static_cast<std::size_t>(w.area)];
  if(w.inTechnocopia()) { text+=areaArrivalLine(w.area,missRamenEnterable,bossDiscovered); text+="\n"; }
  else {

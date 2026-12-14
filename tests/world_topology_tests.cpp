@@ -6,7 +6,7 @@
 //    x>0, south z>0, north z<0), so compass words, labels and geometry agree;
 //  - the gate prompt names the gate's own compass side and the area the
 //    gate actually leads to;
-//  - crossing any of the 30 directed gates lands every party slot at the
+//  - crossing any of the 24 directed gates lands every party slot at the
 //    matching gate on the other side, outside every gate trigger, inside
 //    the walk bounds and not inside a solid prop;
 //  - every area is reachable from the Market (street gates, Technocopia
@@ -15,10 +15,9 @@
 //  - from the Technocopia interiors the direction clause names the same
 //    Portland gate as the guard-aware route from Portland Street, and the
 //    research floor names the elevator down to the lobby.
-// Known, deliberately not asserted: the condensed map is not a single
-// plane (loops such as Elm Park - Norwich - Common - Elm Park do not
-// close geometrically), and the 3D map schematic is a west-to-east strip.
-// Both are decisions for Boss, see the RT-12 report.
+//  - RT-13: every gate agrees with one flat world grid (kAreaGrid), the
+//    route length is the street's block length, and the 3D map schematic
+//    plots the same grid with no overlapping blocks.
 #include <array>
 #include <cmath>
 #include <cstdio>
@@ -124,7 +123,43 @@ int main() {
    }
   }
  }
- require(directed==30,"thirty directed street gates");
+ require(directed==24,"twenty-four directed street gates (RT-13 grid: 12 two-way streets)");
+ // 3b. RT-13 grid (Boss 2026-12-14, "expand the map to resolve stacked
+ // areas"): every gate agrees with one flat world grid. A west gate
+ // leads to a district on the same row further west (east, south and
+ // north likewise), no district stands in the street between, and no
+ // two outdoor districts share a block. The 3D map schematic plots the
+ // same grid, so the map and the gates cannot disagree.
+ require(worldGridConsistent(),"every street gate agrees with the world grid");
+ for(int a=0;a<kWorldAreas;a++) {
+  const auto id=static_cast<AreaId>(a);
+  if(!outdoor(id)) continue;
+  const auto& d=kAreas[static_cast<std::size_t>(a)];
+  const auto& p=kAreaGrid[static_cast<std::size_t>(a)];
+  for(int b=a+1;b<kWorldAreas;b++) if(outdoor(static_cast<AreaId>(b))) require(p.x!=kAreaGrid[static_cast<std::size_t>(b)].x || p.z!=kAreaGrid[static_cast<std::size_t>(b)].z,nm(id)+" and "+nm(static_cast<AreaId>(b))+" sit on different blocks");
+  const AreaId nb[4]={d.west,d.east,d.south,d.north};
+  const int sx[4]={-1,1,0,0},sz[4]={0,0,1,-1};
+  const char* word[4]={"west","east","south","north"};
+  for(int k=0;k<4;k++) {
+   if(nb[k]==AreaId::Count) continue;
+   const auto& q=kAreaGrid[static_cast<std::size_t>(nb[k])];
+   const int len=gridStreetBlocks(id,nb[k]);
+   require(len>=1 && len<=2,nm(id)+" "+word[k]+" street spans one or two blocks");
+   require(q.x-p.x==sx[k]*len && q.z-p.z==sz[k]*len,nm(id)+" "+word[k]+" gate leads "+word[k]+" on the grid to "+nm(nb[k]));
+   float dist=0;
+   require(mapEdge(id,nb[k],dist) && std::fabs(dist-(k<2?kMapEdgeOutdoor:kMapEdgeNorthSouth)*static_cast<float>(len))<1e-3f,nm(id)+" "+word[k]+" route length is its block length");
+   const auto sa=mapSchematicPos(id),sb=mapSchematicPos(nb[k]);
+   if(k==0) require(sb.x<sa.x && std::fabs(sb.z-sa.z)<1e-4f,nm(id)+" west neighbour is drawn west on the 3D map");
+   if(k==1) require(sb.x>sa.x && std::fabs(sb.z-sa.z)<1e-4f,nm(id)+" east neighbour is drawn east on the 3D map");
+   if(k==2) require(sb.z>sa.z && std::fabs(sb.x-sa.x)<1e-4f,nm(id)+" south neighbour is drawn south on the 3D map");
+   if(k==3) require(sb.z<sa.z && std::fabs(sb.x-sa.x)<1e-4f,nm(id)+" north neighbour is drawn north on the 3D map");
+  }
+ }
+ // The schematic blocks never overlap (half-extents 0.68 x 0.72).
+ for(int a=0;a<kWorldAreas;a++) for(int b=a+1;b<kWorldAreas;b++) {
+  const auto pa=mapSchematicPos(static_cast<AreaId>(a)),pb=mapSchematicPos(static_cast<AreaId>(b));
+  require(std::fabs(pa.x-pb.x)>=1.36f || std::fabs(pa.z-pb.z)>=1.44f,"3D map blocks "+nm(static_cast<AreaId>(a))+" and "+nm(static_cast<AreaId>(b))+" do not overlap");
+ }
 
  // 4. Reachability from the Market, including Technocopia.
  {

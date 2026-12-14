@@ -1357,12 +1357,18 @@ void drawCounter(const ramen::Restaurant& r,unsigned presence) {
 }
 }
 namespace {
-void drawMap() { // the world map schematic (M12 + FULL-RUN-1 12-area layout): 10 outdoor districts west-to-east without overlap, plus Technocopia below Portland Street. Layout and marker shapes come from gameplay/world_map.h (map legibility batch), host-tested so no meaning rides on hue alone.
+void drawMap() { // the world map schematic (M12 + RT-13 grid): 10 outdoor districts at their world-grid blocks (north up), plus Technocopia north of Portland Street. Layout and marker shapes come from gameplay/world_map.h (map legibility batch), host-tested so no meaning rides on hue alone.
  const auto& world=session.world; const auto& progress=session.bossProgress;
  box(0,-.22f,.4f,9.2f,.2f,5.6f,.25f,.27f,.29f);
- // Connecting rail linking the 10 outdoor districts west-to-east and the Technocopia spur beneath Portland Street (x=-2.4).
- box(0,.02f,-1.2f,7.2f,.05f,.14f,.42f,.46f,.52f);
- box(-2.4f,.02f,.95f,.12f,.05f,2.15f,.42f,.46f,.52f);
+ // RT-13 grid: west/east streets as solid bars between visited districts
+ // (the Lake-Shrewsbury connector spans the empty block between), and the
+ // Technocopia spur from Portland Street up to the lobby and floor 6.
+ for(const auto& link:ramen::mapWestEastLinks(world.visited)) {
+  const auto a=ramen::mapSchematicPos(link.a), b=ramen::mapSchematicPos(link.b);
+  box((a.x+b.x)*.5f,.02f,a.z,(b.x-a.x)*.5f,.05f,.14f,.42f,.46f,.52f);
+ }
+ { const auto p=ramen::mapSchematicPos(ramen::AreaId::PortlandStreet), r=ramen::mapSchematicPos(ramen::AreaId::TechnocopiaResearch);
+   box(p.x,.02f,(p.z+r.z)*.5f,.12f,.05f,(r.z-p.z)*.5f,.42f,.46f,.52f); } // runs north of Portland Street, where no district stands
  // Cross-streets as dotted links (pattern, not colour, distinguishes
  // them from the solid chain rail), drawn only when both ends are
  // visited, the text map's rule.
