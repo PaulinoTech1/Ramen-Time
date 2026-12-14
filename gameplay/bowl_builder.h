@@ -1,4 +1,5 @@
 #pragma once
+#include "gear_effect.h"
 #include "loadouts.h"
 #include "players.h"
 #include <string>
@@ -157,12 +158,13 @@ struct BowlBuilder {
   return changed;
  }
 };
-inline std::string bowlBuilderText(const BowlBuilder& b,const std::array<CharacterLevel,12>& levels,const std::array<PlayerLoadout,12>& loadouts,unsigned presence,const std::array<TechniqueMastery,12>* mastery=nullptr) {
+inline std::string bowlBuilderText(const BowlBuilder& b,const std::array<CharacterLevel,12>& levels,const std::array<PlayerLoadout,12>& loadouts,unsigned presence,const std::array<TechniqueMastery,12>* mastery=nullptr,unsigned gearWornMask=0,unsigned gearOwnedMask=0) {
  std::string text=b.open?"BOWL BUILDER | Left/Right: section | Up/Down: choose | Confirm: equip/spend point | Circle: close\n":"";
  if(!b.open) return text;
  for(unsigned i=0;i<12;i++) if(presence&(1u<<i)) {
   const auto& l=loadouts[i]; const auto& level=levels[i];
-  const auto build=computePlayerBuild(level,l,mastery?&(*mastery)[i]:nullptr);
+  auto build=computePlayerBuild(level,l,mastery?&(*mastery)[i]:nullptr);
+  applyGearToBuild(build,(gearWornMask&(1u<<i))!=0); // the gear slot (pressure_suit.h), as the arena gets it
   const int sec=builderSection(b.section[i]);
   const char* sectionName=sec==0?"Bowl":sec==1?"Ingredients":sec==2?"Techniques":"Attributes";
   text+=playerLabel(i)+" | "+sectionName+": ";
@@ -220,6 +222,9 @@ inline std::string bowlBuilderText(const BowlBuilder& b,const std::array<Charact
   // Derived combat stats plus the attribute values, so the player can see
   // how much stronger the character becomes and what is left to spend.
   text+="\n"+playerLabel(i)+" | Level "+std::to_string(level.level)+" | Unspent "+std::to_string(attributePoints(level))+" | HP "+std::to_string(build.maxHealth)+" | Egg +"+std::to_string(build.eggDamagePercent-100)+"% | Egg speed +"+std::to_string(build.eggSpeedPercent-100)+"% | Walk +"+std::to_string(build.walkPercent-100)+"% | Dodge cd "+std::to_string(build.dodgeCooldownPercent-100)+"% | Boss dmg "+std::to_string(build.bossDamagePercent-100)+"% | Charge +"+std::to_string(build.chargePercent-100)+"% | Stun "+std::to_string(build.stunPercent-100)+"% | Synergy +"+std::to_string(build.synergyPercent-100)+"%";
+  // The gear slot (pressure_suit.h): shown on the stats line once a
+  // suit is owned, so the numbers above read with their cause.
+  if((gearOwnedMask&(1u<<i))!=0) text+=(gearWornMask&(1u<<i))!=0?" | Gear: pressure suit":" | Gear: suit hung up";
   text+="\n"+playerLabel(i)+" | Attributes: ";
   for(int a=0;a<kAttributeCount;a++) { if(a) text+=", "; text+=std::string(kBuilderAttributeNames[static_cast<std::size_t>(a)])+" "+std::to_string(level.attributes[static_cast<std::size_t>(a)]); }
   if(b.notice[i]==1) text+=" | Equipped";

@@ -186,6 +186,7 @@ inline std::uint32_t replayStateHash(const Session& s) {
  h.addRecord(saveHistoricalMap(s.historicalMap));
  h.addRecord(saveSouthbridgeNpcs(s.southbridgeNpcs));
  h.addRecord(saveHistoricalNpcs(s.historicalNpcs));
+ h.addRecord(saveGear(s.gear));
  h.addRecord(saveConvergence(s.convergence));
  h.addRecord(saveBrothWalkers(s.brothWalkers));
  h.addRecord(saveStuggle(s.stuggle));

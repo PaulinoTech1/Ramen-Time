@@ -87,6 +87,7 @@
 #include "worcester_markers.h"
 #include "wooboxes.h"
 #include "pickup_court.h"
+#include "pressure_suit.h"
 #include "egg_scatter_policy.h"
 #include "boss_arenas.h"
 #include "boss_shops.h"
@@ -426,6 +427,9 @@ struct Session {
  WooBoxState wooBoxes{};
  PickupDrill pickup{}; // Teddy's Pickup: transient drill; the first win's pay lands in the saved owned-ingredient bits
  int pickupTeddyLine{0};
+ GearState gear{}; // the gear slot (pressure_suit.h): scraps, Marguerite, owned and worn suits (RTGEAR 1)
+ GearTest gearTest{}; // the pressure test at Marguerite's bench: transient, never saved
+ int gearLine{0};
  std::array<int,kDistrictShopCount> shopCooldownTicks{};
  // Transient presence mirror for display-only text renderers (never saved).
  unsigned lastPresenceMask{1u};
@@ -1404,6 +1408,8 @@ struct Session {
   if(eggMarch.active) return eggMarchGoal();
   // Teddy's Pickup: the drill owns the guide while Teddy is calling.
   if(pickup.active) return pickupGoalText(pickup);
+  // The pressure test owns the guide while the needle sweeps.
+  if(gearTest.active) return gearTestGoalText(gearTest);
   const auto o=objectiveState();
   // Batch C (R2): the picked quest replaces the campaign line until
   // cleared, except in Recovery, where the errand line wins and the
@@ -3383,6 +3389,14 @@ struct Session {
     appendPlayerLabel(head,i); head+=": ";
     if(pk<kPickupSpotCount) { head+="Press Confirm to take the pass at "; head+=kPickupSpots[static_cast<std::size_t>(pk)].name; head+='.'; }
     else head+=pickupOpen(clock.hour())?"Press Confirm to run Teddy's pickup drill.":"Press Confirm to read the card on the ball rack.";
+   } else if(nearMarguerite(world.area,world.walkers[i].x,world.walkers[i].z)) {
+    // The pressure suit (pressure_suit.h): Marguerite's sewing bench on
+    // floor 6, routed right after Teddy's court.
+    if(!head.empty()) head+="\n";
+    appendPlayerLabel(head,i); head+=": "; appendGearPrompt(head,gear,gearOpen(clock.hour()),gearTest.active,gear.owns(i),gear.wears(i));
+   } else if(const int gs=gearScrapAt(world.area,world.walkers[i].x,world.walkers[i].z); gs>=0 && !gear.scrapFound(gs)) {
+    if(!head.empty()) head+="\n";
+    appendPlayerLabel(head,i); head+=": Press Confirm to pick up "; head+=kGearScraps[static_cast<std::size_t>(gs)].name; head+='.';
    } else if(const int p3=wave3Lore.nearestPlaque(world.area,world.walkers[i].x,world.walkers[i].z); p3>=0) {
     if(!head.empty()) head+="\n";
     appendPlayerLabel(head,i); head+=": Press Confirm to read "; head+=kWave3Plaques[static_cast<std::size_t>(p3)].title; head+='.';
@@ -5076,7 +5090,7 @@ struct Session {
  Cooking cooking{};
  Customer customer{}; // Phase 3: Mabel, the morning regular (RTCUST 1)
  int lastCookedBroth{-1}, lastCookedTare{-1}; // Phase 3: snapshot of the last finished bowl, taken on Completed before grantCookingRewards clears it; the serve path reads it
- void applyBuilds() { for(unsigned i=0;i<12;i++) arena.build[i]=computePlayerBuild(levels[i],loadouts[i],&mastery[i]); }
+ void applyBuilds() { for(unsigned i=0;i<12;i++) { arena.build[i]=computePlayerBuild(levels[i],loadouts[i],&mastery[i]); applyGearToBuild(arena.build[i],gear.wears(i)); } }
  // Drain the arena's accumulated mastery XP grants into this Session's
  // mastery state, then re-apply builds if any tier changed (a tier-up
  // changes combat modifiers immediately).
@@ -5313,6 +5327,9 @@ struct Session {
  void beginSouthbridgeNpcsRestore() { southbridgeNpcs=SouthbridgeNpcs{}; }
  bool restoreSouthbridgeNpcs(const std::string& text) { SouthbridgeNpcs m; if(!loadSouthbridgeNpcs(text,m)) return false; southbridgeNpcs=m; return true; }
  void beginHistoricalNpcsRestore() { historicalNpcs=HistoricalNpcs{}; }
+ // The gear record (RTGEAR 1) changes builds, so both re-apply them.
+ void beginGearRestore() { gear=GearState{}; gearTest=GearTest{}; applyBuilds(); }
+ bool restoreGear(const std::string& text) { GearState g; if(!loadGear(text,g)) return false; gear=g; applyBuilds(); return true; }
  bool restoreHistoricalNpcs(const std::string& text) { HistoricalNpcs m; if(!loadHistoricalNpcs(text,m)) return false; historicalNpcs=m; return true; }
  void beginConvergenceRestore() { convergence=Convergence{}; }
  bool restoreConvergence(const std::string& text) { Convergence c; if(!loadConvergence(text,c)) return false; convergence=c; return true; }
@@ -6314,6 +6331,64 @@ struct Session {
   ambientText+="\n";
   ambientText+=kPickupTeddyLines[static_cast<std::size_t>(pickupTeddyLine%static_cast<int>(kPickupTeddyLines.size()))];
   pickupTeddyLine=(pickupTeddyLine+1)%static_cast<int>(kPickupTeddyLines.size());
+  ambientTextTicks=ajitamaLoreDwellTicks(ambientText,longerPrompts);
+ }
+ // The pressure test: the needle sweeps every exploration tick; leaving
+ // floor 6 ends the test with nothing lost (the suit stays sewn).
+ void stepGearTest() {
+  if(!gearTest.active) return;
+  if(!world.exploring || world.area!=AreaId::TechnocopiaResearch) { gearTest.abandon(); return; }
+  gearTest.tick();
+ }
+ void onGearBenchPress(unsigned i,unsigned presence) {
+  if(gearTest.active) {
+   const auto ev=gearTest.press();
+   if(ev==GearTestEvent::Miss) ambientText=gearTestMissText(gearTest);
+   else if(ev==GearTestEvent::Hit) ambientText=gearTestHitText(gearTest);
+   else if(ev==GearTestEvent::Passed) {
+    const unsigned added=gear.grant(presence);
+    ambientText=kGearPassedText;
+    if(added!=0) {
+     std::string who;
+     for(unsigned p=0;p<12;p++) if((added&(1u<<p))!=0) { if(!who.empty()) who+=", "; appendPlayerLabel(who,p); }
+     ambientText+=" Pressure suit worn: stun taken -20%, +"+std::to_string(kGearMaxHealthBonus)+" max health ("+who+").";
+     applyBuilds();
+    }
+    progress.changed();
+   }
+   ambientTextTicks=ajitamaLoreDwellTicks(ambientText,longerPrompts);
+   return;
+  }
+  if(!gearOpen(clock.hour())) { ambientText=kGearClosedText; ambientTextTicks=ajitamaLoreDwellTicks(ambientText,longerPrompts); return; }
+  if(!gear.met) {
+   gear.met=true;
+   ambientText=kGearMeetText;
+   const auto hints=gearHintText(gear);
+   if(!hints.empty()) ambientText+="\n"+hints;
+   else ambientText+="\nMARGUERITE: You've got all three already? Hand them here.";
+   markNpcDialogue(kGearMeetText);
+   progress.changed();
+  } else if(!gear.sewn) {
+   if(gear.allScraps()) {
+    gear.sewn=true;
+    gearTest.start();
+    ambientText=kGearSewText;
+    progress.changed();
+   } else {
+    ambientText="MARGUERITE: Still short. "+std::to_string(gear.scrapCount())+" of "+std::to_string(kGearScrapCount)+".\n"+gearHintText(gear);
+   }
+  } else if(gear.owns(i)) {
+   gear.toggleWorn(i);
+   ambientText=gear.wears(i)?"MARGUERITE: Zip it all the way up.":"MARGUERITE: Hang it up properly, don't fold it.";
+   ambientText+="\n";
+   ambientText+=kGearAfterLines[static_cast<std::size_t>(gearLine%static_cast<int>(kGearAfterLines.size()))];
+   gearLine=(gearLine+1)%static_cast<int>(kGearAfterLines.size());
+   applyBuilds();
+   progress.changed();
+  } else {
+   gearTest.start();
+   ambientText="MARGUERITE: One more for you, then. Same pattern. Watch the gauge and press in the green.";
+  }
   ambientTextTicks=ajitamaLoreDwellTicks(ambientText,longerPrompts);
  }
  void stepStormRun(unsigned presence) {
@@ -8922,6 +8997,20 @@ struct Session {
       world.requireRelease(); return;
      }
     }
+    // The pressure suit (pressure_suit.h): Marguerite's bench (talk,
+    // the scraps, the pressure test, taking the suit off and on) and the
+    // three scraps lying in the city. After Teddy's court.
+    if(!world.nearGate(i)) {
+     if(nearMarguerite(world.area,world.walkers[i].x,world.walkers[i].z)) { onGearBenchPress(i,presence); world.requireRelease(); return; }
+     const int gs=gearScrapAt(world.area,world.walkers[i].x,world.walkers[i].z);
+     if(gs>=0 && !gear.scrapFound(gs)) {
+      gear.findScrap(gs);
+      ambientText=gearScrapFoundText(gear,gs);
+      ambientTextTicks=ajitamaLoreDwellTicks(ambientText,longerPrompts);
+      progress.changed();
+      world.requireRelease(); return;
+     }
+    }
     // LIVING-WORCESTER-2 Phase 4: Wave 3 verified Worcester plaques & painted WooBoxes
     // (low priority: after gates, bosses, NPCs, and district ramen shops; before Street Pets).
     if(!world.nearGate(i)) {
@@ -9154,6 +9243,7 @@ struct Session {
    stepStormRun(presence);
    stepEggMarch(presence);
    stepPickup(presence);
+   stepGearTest();
    if(world.exploring && world.area==AreaId::Canal) { winter.arrive(world.visits[1]); syncHandBuiltQuestMirrors(); } return;
   }
   // The counter anti-mash clock measures frames spent at the counter, not meal.step calls:
