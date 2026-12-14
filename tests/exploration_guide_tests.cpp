@@ -130,7 +130,7 @@ int main() {
   const auto generic=s.explorationGuideText(1);
   require(generic.find("A ramen shop waits here. Press Confirm to step inside.")!=std::string::npos && generic.find("Kettle Warden")==std::string::npos,"an undiscovered boss prompts generically");
   discover(s,BossId::KettleWarden);
-  require(s.explorationGuideText(1).find("Step inside Harding Street Pressure Kettle. Press Confirm to enter, walk to the counter, and order the Canal Miso-Tonkotsu.")!=std::string::npos,"a discovered boss prompts by name");
+  require(s.explorationGuideText(1).find("Step inside The Harding Kettle. Press Confirm to enter, walk to the counter, and order the Canal Miso-Tonkotsu.")!=std::string::npos,"a discovered boss prompts by name");
  }
  // --- C2: guard prompts stay generic until discovery. ---
  {

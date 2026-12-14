@@ -47,7 +47,7 @@ int main() {
  // --- Helpers: short names, side words, hop sides ---
  {
   require(areaShortName(AreaId::Market)=="Worcester Public Market","short name: Market");
-  require(areaShortName(AreaId::Canal)=="Canal Ramen District","short name: Canal");
+  require(areaShortName(AreaId::Canal)=="Canal District","short name: Canal");
   require(areaShortName(AreaId::KelleySquare)=="Kelley Square","short name: Kelley Square");
   require(areaShortName(AreaId::WorcesterCommon)=="Worcester Common","short name: Common");
   require(areaShortName(AreaId::PortlandStreet)=="Portland Street","short name: Portland Street");
@@ -276,7 +276,7 @@ int main() {
   DistrictWorld c; c.enter(1); c.area=AreaId::Canal; c.visited=0x3FFu;
   BossProgress kp; kp.bosses[static_cast<std::size_t>(BossId::KettleWarden)].discovered=true;
   const std::string canal=mapText(c,kp,AreaId::KelleySquare,nullptr);
-  require(countOf(canal,"Guarded gate:")==1 && has(canal,"Guarded gate: defeat the Kettle Warden first; it guards the east gate in Canal Ramen District."),"map: a single guarded hop annotates once");
+  require(countOf(canal,"Guarded gate:")==1 && has(canal,"Guarded gate: defeat the Kettle Warden first; it guards the east gate in Canal District."),"map: a single guarded hop annotates once");
   // Unvisited destinations keep the no-route line plus the F8 first hop, with no annotation.
   DistrictWorld u; u.enter(1); u.area=AreaId::Market; u.visited=1u;
   const std::string unvisited=mapText(u,fresh,AreaId::NorwichStreet,nullptr);

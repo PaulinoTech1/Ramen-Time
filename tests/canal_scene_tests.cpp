@@ -85,8 +85,8 @@ int main() {
   const std::size_t sceneTris=modelTriangleCount(scene);
   const std::size_t facadeTris=modelTriangleCount(facades);
   const std::size_t microTris=modelTriangleCount(micros);
-  require(sceneTris<kCanalSceneFacadeBudget,"the combined canal scene stays under 3,500 triangles");
-  require(facadeTris<kCanalSceneFacadeBudget,"facades plus storefront plus dressing stay under 3,500 triangles");
+  require(sceneTris<kCanalSceneFacadeBudget,"the combined canal scene stays under the facade budget (3,900 since the PR3 entrance porch)");
+  require(facadeTris<kCanalSceneFacadeBudget,"facades plus storefront plus dressing stay under the facade budget");
   require(microTris<kCanalSceneMicroPropsBudget,"the micro-props stay under 400 triangles");
   require(modelTriangleCount(pressure)>0 && modelTriangleCount(lab)>0,"both boss dressings contribute geometry");
   require(modelVertexCount(scene)<=kKitStaticCacheVertexLimit,"the canal scene fits the static cache vertex limit");
@@ -140,12 +140,48 @@ int main() {
   for(const auto& part:scene.parts) {
    const auto b=meshBounds(part.mesh);
    if(b.maxY<=0.05f) continue; // flat ground dressing: inlay, stains, lid, grates
-   for(const auto& t:triggers)
-    require(boxDist(t[0],t[1],b)>=kCanalSceneTriggerRadius-0.001f,"no above-ground part enters a radius-2 trigger");
+   // Living Worcester PR3 exception, documented in the scene
+   // header: the Harding Kettle entrance porch stands at its own
+   // trigger by design (visible door = interaction zone). Porch
+   // parts are audited separately below for an open approach.
+   const float cx=(b.minX+b.maxX)/2.f,cz=(b.minZ+b.maxZ)/2.f;
+   const bool porch=cx>=3.7f && cx<=6.9f && cz>=-3.3f && cz<=-1.6f;
+   if(!porch) {
+    for(const auto& t:triggers)
+     require(boxDist(t[0],t[1],b)>=kCanalSceneTriggerRadius-0.001f,"no above-ground part enters a radius-2 trigger outside the entrance porch");
+    if(b.maxY>1.f)
+     require(std::min(std::fabs(b.minZ),std::fabs(b.maxZ))>=9.28f-0.001f,"tall parts stay outside the walk bounds outside the entrance porch");
+   }
    for(const auto& g:gates)
     require(boxDist(g[0],g[1],b)>=kCanalSceneGateClearance,"no above-ground part comes within 0.3 of a gate plate");
-   if(b.maxY>1.f)
-    require(std::min(std::fabs(b.minZ),std::fabs(b.maxZ))>=9.28f-0.001f,"tall parts stay outside the walk bounds");
+  }
+  // Entrance contract against actual geometry: porch frame, sign,
+  // kettle silhouette, gauges, and menu board at the trigger; the
+  // approach lane between the posts is open at body height; the
+  // decorative recessed doorway is shuttered.
+  {
+   const auto porch=buildCanalKettleEntranceModel();
+   require(porch.parts.size()>=18,"the kettle entrance porch is built from real geometry");
+   bool mat=false,menu=false,sign=false;
+   for(const auto& part:porch.parts) {
+    const auto b=meshBounds(part.mesh);
+    const float cx=(b.minX+b.maxX)/2.f,cz=(b.minZ+b.maxZ)/2.f;
+    if(b.maxY<=0.05f && near(cx,kPressureHouseX,0.01f) && near(cz,kPressureHouseZ,0.01f)) mat=true;
+    if(cx>6.2f && cz<-2.7f && b.maxY>1.f) menu=true;
+    if(near(cx,5.f,0.01f) && b.minY>2.5f) sign=true;
+    // Open approach: nothing at body height blocks the lane
+    // between the posts south of the lintel line.
+    if(b.maxY>0.05f && b.minY<1.6f)
+     require(!(cx>4.45f && cx<5.55f && cz>-3.1f),"the porch approach lane stays open");
+   }
+   require(mat && menu && sign,"threshold mat, menu board, and sign panel stand at the trigger");
+   int slats=0;
+   for(const auto& part:facades.parts) {
+    const auto b=meshBounds(part.mesh);
+    const float cx=(b.minX+b.maxX)/2.f,cz=(b.minZ+b.maxZ)/2.f;
+    if(near(cx,0.f,0.01f) && cz<-9.9f && cz>-10.2f && (b.maxY-b.minY)<0.2f) ++slats;
+   }
+   require(slats>=5,"the decorative recessed doorway is shuttered, not an entrance");
   }
   const auto bounds=modelBounds(scene);
   require(near(bounds.minZ,-10.63f,0.35f) && near(bounds.maxZ,10.88f,0.35f),"the scene spans both facade planes and no further");

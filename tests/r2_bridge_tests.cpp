@@ -127,7 +127,7 @@ int main() {
   // The legend line carries the token once by design; exactly one
   // marker line carries it besides the legend.
   require(countOccurrences(text," [ACTIVE]")==2,"B-11: map text carries [ACTIVE] on the legend plus exactly one marker");
-  require(has(text,"Route to Canal Ramen District"),"B-11: route block plots the picked area");
+  require(has(text,"Route to Canal District"),"B-11: route block plots the picked area");
   const auto plain=questMapMarkers(in,&h->bossProgress);
   for(const auto& m:plain) require(lacks(m.line," [ACTIVE]"),"B-11: default markers carry no [ACTIVE]");
   const std::string plainText=mapText(h->world,h->bossProgress,h->mapDestinationEffective(),nullptr,&plain);
@@ -175,7 +175,7 @@ int main() {
   require(h->mapDestinationEffective()==AreaId::Canal,"B-14: effective area is the picked target");
   const auto markers=questMapMarkers(inputsOf(*h),&h->bossProgress,h->validatedActiveQuest());
   const std::string text=mapText(h->world,h->bossProgress,h->mapDestinationEffective(),nullptr,&markers);
-  require(has(text,"Route to Canal Ramen District: Worcester Public Market -> Canal Ramen District"),"B-14: route plots Market to Canal");
+  require(has(text,"Route to Canal District: Worcester Public Market -> Canal District"),"B-14: route plots Market to Canal");
  }
  // B-15: Recovery dormancy markers (Finding 2 split). The pick is set
  // during Recovery, so the markers show the remembered pick while

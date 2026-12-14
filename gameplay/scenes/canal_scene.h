@@ -56,7 +56,13 @@
 #include "../material_kit.h"
 namespace ramen {
 // Budget caps from 03-scene-contract.md section 2 (triangles, static).
-inline constexpr std::size_t kCanalSceneFacadeBudget=3500;
+// Living Worcester PR3 raises this from 3,500: the Harding Kettle
+// entrance porch at the functional trigger (section 8.2 entrance
+// contract) plus shuttering the decorative doorway adds about 350
+// triangles of static geometry. The porch is the venue's readable
+// entrance; trimming it to fit the old cap would recreate the
+// invisible-door defect. Static, cached, one model per area.
+inline constexpr std::size_t kCanalSceneFacadeBudget=3900;
 inline constexpr std::size_t kCanalSceneMicroPropsBudget=400;
 inline constexpr std::size_t kCanalSceneMicroPropKinds=8;
 // Facade planes sit outside the walk bounds (walk bounds x +/-7,
@@ -128,6 +134,12 @@ inline Model buildCanalFacadesModel() {
  place(buildBrickFacade(6.5f,3,BrickVariant::Soot,47),3.75f,0,kCanalSceneNorthZ);
  // Service passage doorway, recessed into the gap between the mills.
  place(buildRecessedDoorway(),0,0,-10.18f);
+ // Living Worcester PR3: that recessed doorway is decorative
+ // frontage, not an entrance. Closed shutter slats across it (a
+ // closed shape, not colour) keep it from outranking the
+ // functional Harding Kettle entrance porch at the trigger.
+ for(int s=0;s<5;s++)
+  canalDetail::addBox(m,0,0.35f+0.38f*static_cast<float>(s),-10.02f,0.42f,0.07f,0.03f,kKitSteelBracket,kMatSteel);
  // South storefront variant plus brick flanks, facing the street.
  place(buildBrickFacade(5.f,2,BrickVariant::Patched,59),0,0,kCanalSceneSouthZ,3.14159f);
  place(buildBrickFacade(4.f,2,BrickVariant::AgeLight,71),-4.5f,0,kCanalSceneSouthZ,3.14159f);
@@ -152,6 +164,50 @@ inline Model buildCanalFacadesModel() {
 // (5,-2)): thermally stained vent hood, boiler gauges, jacketed pipes,
 // lockwheel, pressure placard, puddle stains below the drain run. The
 // placard is a blank panel; its wording lives in examine text.
+// Living Worcester PR3: the functional entrance of The Harding
+// Kettle at its real trigger (5,-2), which the east gate guards.
+// An open industrial porch: steel posts, lintel, hanging kettle
+// silhouette sign, gauge dials on the posts, a menu board beside
+// the approach, threshold mat, and steam puffs over the lintel.
+// Long cue: kettle silhouette and steam. Medium: porch frame and
+// sign panel. Short: mat, menu board, and the Confirm prompt at
+// the same spot. The frame is open (visual only, no collision);
+// the approach lane between the posts stays clear. This geometry
+// intentionally sits inside the pressure-house trigger radius:
+// the visible door and the interaction zone are the same place
+// (Boss doc section 8.2), which is the one documented exception
+// to the prop-clearance audit in the tests.
+inline Model buildCanalKettleEntranceModel() {
+ Model m;
+ kitDetail::Adder add{m};
+ for(float px:{4.1f,5.9f}) {
+  add.box(px,1.15f,-2.9f,0.09f,1.15f,0.09f,kKitSteelBracket,kMatSteel); // porch posts
+  add.box(px,1.35f,-2.79f,0.11f,0.11f,0.02f,kKitHistoryPanel); // gauge dial
+  add.box(px,1.35f,-2.76f,0.06f,0.012f,0.01f,kKitBrickSoot); // gauge needle
+  m.parts.push_back(ModelPart{transformMesh(cylinderMesh(0.05f,2.3f,8),px+(px<5.f?-0.22f:0.22f),1.15f,-2.9f,0),
+   kKitIndustryConduit[0],kKitIndustryConduit[1],kKitIndustryConduit[2],kMatSteel.rough,kMatSteel.metal,kMatSteel.tex}); // side pipes
+ }
+ add.box(5.f,2.38f,-2.9f,1.0f,0.10f,0.09f,kKitSteelBracket,kMatSteel); // lintel
+ add.box(5.f,2.72f,-2.9f,0.85f,0.20f,0.04f,kKitSignPlaque); // sign panel
+ // Hanging kettle silhouette under the lintel: body, lid, spout,
+ // handle bar. Shape reads in grayscale; no colour claim.
+ add.box(5.f,1.98f,-2.9f,0.30f,0.24f,0.05f,kKitBrickSoot);
+ add.box(5.f,2.26f,-2.9f,0.16f,0.05f,0.05f,kKitBrickSoot);
+ add.box(5.38f,2.05f,-2.9f,0.12f,0.05f,0.05f,kKitBrickSoot);
+ add.box(5.f,2.16f,-2.9f,0.34f,0.03f,0.03f,kKitSteelBracket,kMatSteel);
+ // Menu board beside the approach, east of the porch.
+ add.box(6.45f,0.75f,-2.9f,0.34f,0.55f,0.04f,kKitMenuBoard);
+ add.box(6.45f,0.95f,-2.85f,0.24f,0.03f,0.02f,kKitHistoryPanel);
+ add.box(6.45f,0.75f,-2.85f,0.24f,0.03f,0.02f,kKitHistoryPanel);
+ add.box(6.45f,0.55f,-2.85f,0.24f,0.03f,0.02f,kKitHistoryPanel);
+ // Threshold mat at the trigger centre, flat paving.
+ add.box(5.f,0.02f,-2.f,0.6f,0.02f,0.35f,kCanalStain);
+ // Steam puffs over the lintel, staggered heights.
+ add.box(4.7f,3.05f,-2.9f,0.16f,0.12f,0.16f,kKitHistoryPanel);
+ add.box(5.05f,3.28f,-2.9f,0.20f,0.14f,0.20f,kKitHistoryPanel);
+ add.box(5.42f,3.02f,-2.9f,0.14f,0.10f,0.14f,kKitHistoryPanel);
+ return m;
+}
 inline Model buildCanalPressureHouseModel() {
  Model m;
  kitDetail::Adder add{m};
@@ -241,7 +297,7 @@ inline Model buildCanalMicroPropsModel() {
 // outside the Market (see the cache scheme in material_kit.h).
 inline Model buildCanalSceneModel() {
  Model m=buildCanalFacadesModel();
- for(const auto& part:{buildCanalPressureHouseModel(),buildCanalBrothLabModel(),buildCanalMicroPropsModel()})
+ for(const auto& part:{buildCanalPressureHouseModel(),buildCanalBrothLabModel(),buildCanalMicroPropsModel(),buildCanalKettleEntranceModel()})
   for(const auto& p:part.parts) m.parts.push_back(p);
  return m;
 }

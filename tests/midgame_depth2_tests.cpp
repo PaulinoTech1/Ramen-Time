@@ -307,7 +307,7 @@ int main() {
     require(s->arena.build[0].maxHealth == 140, "vitality build maxHealth is 140");
     s->world.area = AreaId::Canal;
     s->world.walkers[0].x = 5.f;
-    s->world.walkers[0].z = -2.f;  // Harding Street Pressure Kettle, heal 40
+    s->world.walkers[0].z = -2.f;  // The Harding Kettle, heal 40
     s->arena.players[0].health = 120;
     Inputs idle{}; idle[0].connected = true;
     s->step(idle, 1u);

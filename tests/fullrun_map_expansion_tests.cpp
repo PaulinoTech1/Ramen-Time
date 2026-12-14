@@ -73,7 +73,7 @@ int main() {
     const std::string text = mapText(w, bp);
     const char* order[12] = {"Elm Park -", "Norwich Street -", "Worcester Common -",
                              "Portland Street -", "Worcester Public Market",
-                             "Canal Ramen District -", "Kelley Square -",
+                             "Canal District -", "Kelley Square -",
                              "Southbridge Street -", "Quinsigamond Lake -",
                              "Shrewsbury Street -", "Technocopia Lobby -",
                              "Technocopia Ramen Research -"};
@@ -117,7 +117,7 @@ int main() {
     w.visited = (1u << static_cast<unsigned>(AreaId::Count)) - 1u;
     BossProgress bp;
     const std::string toCanal = mapText(w, bp, AreaId::Canal);
-    require(toCanal.find("Route to Canal Ramen District: Worcester Public Market -> Canal Ramen District | walk 4s | scooter 2s") !=
+    require(toCanal.find("Route to Canal District: Worcester Public Market -> Canal District | walk 4s | scooter 2s") !=
                 std::string::npos,
             "the route line names the destination and the hops");
     require(toCanal.find("walk 4s") != std::string::npos,

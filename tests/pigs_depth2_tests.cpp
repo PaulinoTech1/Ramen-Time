@@ -107,7 +107,7 @@ int main(){
   Session r; r.world.area=AreaId::Canal; r.world.visited=(1u<<12)-1;
   r.bossProgress.bosses[static_cast<std::size_t>(BossId::KettleWarden)].discovered=true;
   const std::string rm=mapText(r.world,r.bossProgress,AreaId::KelleySquare);
-  require(has(rm,"Guarded gate: defeat the Kettle Warden first; it guards the east gate in Canal Ramen District."),
+  require(has(rm,"Guarded gate: defeat the Kettle Warden first; it guards the east gate in Canal District."),
           "regional map annotation byte-identical");
  }
  // 4. Wipe retry: a pig wipe offer names the walk-away.

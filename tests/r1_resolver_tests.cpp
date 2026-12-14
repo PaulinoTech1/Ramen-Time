@@ -222,16 +222,16 @@ int main() {
   require(v.resolved && v.name==areaShortName(area) && v.areaName==v.name && std::string(v.marker)=="[area]" && !v.hasPosition,"place: visited names the area from kAreas, no position");
   require(u.resolved && u.name=="???" && std::string(u.marker)=="[?]" && u.gated,"place: unvisited shows ???");
  }
- // The known Canal disagreement, pinned: the kAreas derivation and
- // the guidance/phrase vocabulary differ for Canal only. The
- // Technocopia areas differ in case only ("Lobby" vs "lobby"), which
- // the case-insensitive check below pins as the full extent of it.
- require(std::string(areaShortName(AreaId::Canal))=="Canal Ramen District" && std::string(guidanceAreaName(AreaId::Canal))=="Canal District" && std::string(areaShortPhrase(AreaId::Canal))=="in the Canal District","canal: the naming disagreement is pinned, not hidden");
+ // Canal naming agreement, pinned (Living Worcester PR3 restored
+ // the real name): kAreas, guidance, and phrase vocabulary all say
+ // "Canal District". The Technocopia areas differ in case only
+ // ("Lobby" vs "lobby"), which the check below pins as the extent.
+ require(std::string(areaShortName(AreaId::Canal))=="Canal District" && std::string(guidanceAreaName(AreaId::Canal))=="Canal District" && std::string(areaShortPhrase(AreaId::Canal))=="in the Canal District","canal: all naming tables agree on Canal District");
  require(std::string(areaShortPhrase(AreaId::TechnocopiaLobby))=="in the Technocopia lobby" && std::string(areaShortPhrase(AreaId::TechnocopiaResearch))=="on the Technocopia research floor","canal: the Technocopia case-only differences are pinned");
  auto lowerOf=[](const std::string& s) { std::string out=s; for(char& c:out) if(c>='A' && c<='Z') c=static_cast<char>(c-'A'+'a'); return out; };
  for(int a=0;a<kWorldAreas;a++) {
   const auto area=static_cast<AreaId>(a);
-  if(area!=AreaId::Canal) require(has(lowerOf(areaShortPhrase(area)),lowerOf(guidanceAreaName(area))),"canal: every other area agrees across the naming tables, ignoring case");
+  require(has(lowerOf(areaShortPhrase(area)),lowerOf(guidanceAreaName(area))),"canal: every area agrees across the naming tables, ignoring case");
  }
  // --- Circle: both refs, visited and unvisited, plus bad refs. ---
  { const QuestTargetContext ctx{&all,nullptr};

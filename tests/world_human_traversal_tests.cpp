@@ -289,7 +289,7 @@ void lockedAreaGuidance() {
   w.visited |= 1u << static_cast<unsigned>(AreaId::Canal);
   const std::string canal = mapText(w, p);
   require(canal.find("Explored: 2/12 areas") != std::string::npos, "two areas explored");
-  require(canal.find("> Canal Ramen District - Green / Harding link (locked: west and east gates)\n") != std::string::npos,
+  require(canal.find("> Canal District - Green / Harding link (locked: west and east gates)\n") != std::string::npos,
           "Canal row: both guarded gates read locked");
   require(canal.find("Kettle Warden") == std::string::npos && canal.find("Tonkotsu") == std::string::npos,
           "undiscovered guards stay unnamed");
@@ -301,7 +301,7 @@ void lockedAreaGuidance() {
   // Beaten: that gate opens and leaves the row; its line drops the clause.
   p.bosses[static_cast<std::size_t>(BossId::KettleWarden)].defeated = true;
   const std::string open = mapText(w, p);
-  require(open.find("> Canal Ramen District - Green / Harding link (locked: west gate)\n") != std::string::npos,
+  require(open.find("> Canal District - Green / Harding link (locked: west gate)\n") != std::string::npos,
           "the beaten guard's gate leaves the row; the other still reads locked");
   require(open.find("Kettle Warden (seal beaten)\n") != std::string::npos, "a beaten guard holds no gate");
   // Portland's west gate has two guards: the gate stays locked until both

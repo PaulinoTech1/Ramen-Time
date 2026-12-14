@@ -1048,7 +1048,7 @@ int main() {
   f.world.walkers[1].x=0.f; f.world.walkers[1].z=-9.28f; // north -> Worcester Common
   auto fgo=idle(); fgo[0].interact=true; f.step(fgo,15);
   require(f.world.area==AreaId::Canal,"the lowest-index press travels the party");
-  require(f.ambientText.find("Canal Ramen District")!=std::string::npos && f.ambientText.find("Worcester Common")==std::string::npos,"the banner names the travelled destination only");
+  require(f.ambientText.find("Canal District")!=std::string::npos && f.ambientText.find("Worcester Common")==std::string::npos,"the banner names the travelled destination only");
   // No travel during a modal: Miss Ramen ordering consumes the frame, so
   // an interact press at the north gate neither travels nor banners.
   HEAP_SESSION(m); exploreIn(m,AreaId::SouthbridgeStreet,15);
@@ -1112,18 +1112,18 @@ int main() {
   s.bossProgress.bosses[static_cast<std::size_t>(BossId::KettleWarden)].discovered=true; // C2
   s.world.walkers[0]={5.f,-2.f}; // pressure house
   require(s.bossSpotAt(0)==BossId::KettleWarden,"the pressure house spot is the Kettle Warden");
-  require(s.explorationGuideText(1).find("P1 (June): Step inside Harding Street Pressure Kettle. Press Confirm to enter, walk to the counter, and order the Canal Miso-Tonkotsu.")!=std::string::npos,"the guide prompts the Kettle Warden at the trigger");
+  require(s.explorationGuideText(1).find("P1 (June): Step inside The Harding Kettle. Press Confirm to enter, walk to the counter, and order the Canal Miso-Tonkotsu.")!=std::string::npos,"the guide prompts the Kettle Warden at the trigger");
   // Boundary: radius 2 counts, 2.01 does not.
   s.world.walkers[0]={7.f,-2.f};
   require(s.bossSpotAt(0)==BossId::KettleWarden,"the trigger boundary counts as inside");
   s.world.walkers[0]={7.01f,-2.f};
   require(s.bossSpotAt(0)==BossId::Count,"one step outside the trigger clears the spot");
-  require(s.explorationGuideText(1).find("Step inside Harding Street Pressure Kettle.")==std::string::npos,"the prompt clears outside the trigger");
+  require(s.explorationGuideText(1).find("Step inside The Harding Kettle.")==std::string::npos,"the prompt clears outside the trigger");
   // A defeated regional gets no prompt; the guide's "quiet now" line stays.
   s.world.walkers[0]={5.f,-2.f};
   s.bossProgress.bosses[static_cast<std::size_t>(BossId::KettleWarden)].defeated=true;
   require(s.bossSpotAt(0)==BossId::KettleWarden,"a defeated boss is still the spot");
-  require(s.explorationGuideText(1).find("Step inside Harding Street Pressure Kettle. Press Confirm to enter, walk to the counter, and order the Canal Miso-Tonkotsu.")==std::string::npos,"a defeated regional gets no challenge prompt");
+  require(s.explorationGuideText(1).find("Step inside The Harding Kettle. Press Confirm to enter, walk to the counter, and order the Canal Miso-Tonkotsu.")==std::string::npos,"a defeated regional gets no challenge prompt");
   require(s.explorationGuideText(1).find("quiet now. The Kettle Warden is beaten")!=std::string::npos,"a defeated regional still shows its quiet line");
   // The press still works while undefeated: interact at the trigger starts the fight.
   HEAP_SESSION(f); exploreIn(f,AreaId::Canal,1);
@@ -1181,8 +1181,8 @@ int main() {
   p.bossProgress.bosses[static_cast<std::size_t>(BossId::KettleWarden)].discovered=true; // C2
   p.world.walkers[0]={5.f,-2.f}; p.world.walkers[1]={5.f,-2.f};
   const auto two=p.explorationGuideText(3);
-  require(two.find("P1 (June): Step inside Harding Street Pressure Kettle. Press Confirm to enter, walk to the counter, and order the Canal Miso-Tonkotsu.")!=std::string::npos && two.find("P2 (Theo): Step inside Harding Street Pressure Kettle. Press Confirm to enter, walk to the counter, and order the Canal Miso-Tonkotsu.")!=std::string::npos,"two present players at one trigger get one line each");
-  require(p.explorationGuideText(1).find("P1 (June): Step inside Harding Street Pressure Kettle. Press Confirm to enter, walk to the counter, and order the Canal Miso-Tonkotsu.")!=std::string::npos && p.explorationGuideText(1).find("P2 (Theo): Step inside Harding Street Pressure Kettle. Press Confirm to enter, walk to the counter, and order the Canal Miso-Tonkotsu.")==std::string::npos,"a player outside presence gets no boss line");
+  require(two.find("P1 (June): Step inside The Harding Kettle. Press Confirm to enter, walk to the counter, and order the Canal Miso-Tonkotsu.")!=std::string::npos && two.find("P2 (Theo): Step inside The Harding Kettle. Press Confirm to enter, walk to the counter, and order the Canal Miso-Tonkotsu.")!=std::string::npos,"two present players at one trigger get one line each");
+  require(p.explorationGuideText(1).find("P1 (June): Step inside The Harding Kettle. Press Confirm to enter, walk to the counter, and order the Canal Miso-Tonkotsu.")!=std::string::npos && p.explorationGuideText(1).find("P2 (Theo): Step inside The Harding Kettle. Press Confirm to enter, walk to the counter, and order the Canal Miso-Tonkotsu.")==std::string::npos,"a player outside presence gets no boss line");
   // The Golden rematch: no prompt before all fourteen seals, "again" after.
   HEAP_SESSION(m); exploreIn(m,AreaId::Market,1);
   m.world.walkers[0]={-5.f,-2.f}; // the rematch spot

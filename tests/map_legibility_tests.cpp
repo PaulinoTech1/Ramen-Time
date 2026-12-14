@@ -130,7 +130,7 @@ int main() {
   require(none.find("Destination:")==std::string::npos,"no destination line when none is set");
   w.visited|=(1u<<static_cast<unsigned>(AreaId::Canal));
   const auto away=mapText(w,p,AreaId::Canal);
-  require(away.find("Route to Canal Ramen District")!=std::string::npos,"a destination elsewhere still routes");
+  require(away.find("Route to Canal District")!=std::string::npos,"a destination elsewhere still routes");
   require(away.find("(you are here)")==std::string::npos,"the here line only fires at the destination");
  }
  // --- Gate links accurate both directions, all pairs; undiscovered

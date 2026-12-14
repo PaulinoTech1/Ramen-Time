@@ -174,7 +174,7 @@ int main() {
   DistrictWorld w; w.area=AreaId::Market; w.visited=(1u<<static_cast<unsigned>(AreaId::Count))-1u;
   BossProgress bp;
   const auto text=mapText(w,bp);
-  const char* order[12]={"Elm Park -","Norwich Street -","Worcester Common -","Portland Street -","Worcester Public Market","Canal Ramen District -","Kelley Square -","Southbridge Street -","Quinsigamond Lake -","Shrewsbury Street -","Technocopia Lobby -","Technocopia Ramen Research -"};
+  const char* order[12]={"Elm Park -","Norwich Street -","Worcester Common -","Portland Street -","Worcester Public Market","Canal District -","Kelley Square -","Southbridge Street -","Quinsigamond Lake -","Shrewsbury Street -","Technocopia Lobby -","Technocopia Ramen Research -"};
   std::size_t at=0;
   for(const auto* name:order) {
    const auto pos=text.find(name,at);
@@ -209,6 +209,21 @@ int main() {
   require(text.find("Worcester Public Ramen Market")==std::string::npos,"no mechanical ramen substitution on the map");
   const auto* v=sliceVenue("kuru_kuru_counter");
   require(v!=nullptr && v->area==AreaId::Market && v->entranceX==kGoldenRematchX && v->entranceZ==kGoldenRematchZ,"slice table entrance is the real counter trigger");
+ }
+ // Living Worcester PR3: Harding Kettle map line, C2 generic
+ // until discovered, named with descriptor after.
+ {
+  DistrictWorld w; w.area=AreaId::Canal; w.visited=(1u<<12)-1u;
+  BossProgress bp;
+  const auto hidden=mapText(w,bp);
+  require(hidden.find("[door] A ramen shop, east side, by the east gate.")!=std::string::npos,"undiscovered kettle maps generic (C2)");
+  require(hidden.find("Harding Kettle")==std::string::npos,"undiscovered kettle name never reaches the map (C2)");
+  bp.bosses[static_cast<std::size_t>(BossId::KettleWarden)].discovered=true;
+  const auto known=mapText(w,bp);
+  require(known.find("[door] The Harding Kettle - Industrial noodle house, Canal District, east side, by the east gate.")!=std::string::npos,"discovered kettle maps named with descriptor and position");
+  require(known.find("Canal District - Green / Harding link")!=std::string::npos,"map row uses restored Canal District name");
+  const auto* v=sliceVenue("harding_kettle");
+  require(v!=nullptr && v->area==AreaId::Canal && v->entranceX==kPressureHouseX && v->entranceZ==kPressureHouseZ && !v->nameAlwaysKnown,"slice table entrance is the real kettle trigger, C2 gated");
  }
  std::cout<<"world map tests: "<<checks<<" checks passed\n";
 }
