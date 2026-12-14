@@ -355,7 +355,7 @@ int main() {
   releaseTick(s,1); press(s,0,1);
   require(s.ambientText==std::string("Ruth: ")+walkupLine(0,1),"the second press rotates to the second line");
   releaseTick(s,1); press(s,0,1);
-  require(s.ambientText==std::string("Ruth: ")+walkupLine(0,2),"the third press rotates to the third line");
+  require(s.ambientText==std::string("Ruth: ")+walkupLine(0,2)+"\n"+worcesterRemarkAt(AreaId::WorcesterCommon,0),"the third press rotates to the third line (with the Common's first lived-in remark)");
   releaseTick(s,1); press(s,0,1);
   require(s.ambientText==std::string("Ruth: ")+walkupLine(0,0)+" "+walkupRecognitionLine(0),"the fourth press cycles back with recognition");
   s.world.walkers[0]={0.f,0.f}; // the statue: far from every speaker
@@ -499,7 +499,7 @@ int main() {
   press(s,0,1);
   require(s.ambientText==std::string("Irene: ")+walkupLiberatedLine(36),"the revisit after both defeats shows the liberation line");
   releaseTick(s,1); press(s,0,1);
-  require(s.ambientText==std::string("Irene: ")+walkupLine(36,2),"the next talk resumes the rotation");
+  require(s.ambientText==std::string("Irene: ")+walkupLine(36,2)+"\n"+worcesterRemarkAt(AreaId::Canal,0),"the next talk resumes the rotation (third counted talk carries the Canal's first remark; the liberation talk is not counted)");
  }
  {
   // Market: Vera shows her rotation until the opening victory.
