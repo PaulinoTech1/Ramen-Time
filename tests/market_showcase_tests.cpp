@@ -343,7 +343,7 @@ int main() {
   const auto b=modelBounds(shell);
   require(b.minX>=-11.f && b.maxX<=11.f,"shell stays inside the hall width");
   require(b.minY>=0.f && b.maxY<=5.6f,"shell stays inside the hall height");
-  require(b.minZ>=-11.58f && b.maxZ<=6.1f,"shell stays inside the hall depth");
+  require(b.minZ>=-11.58f && b.maxZ<=8.6f,"shell stays inside the hall depth (functional front door frame at z 7.8, PR2)");
   const auto pb=modelBounds(props);
   require(pb.minZ>=-9.98f && pb.maxZ<=-8.78f,"counter props stay on the counter");
   require(pb.minY>=1.1f,"counter props sit on the counter top, never on the floor");

@@ -63,7 +63,7 @@ int main(){
   s.ambientText="A claimed line."; s.ambientTextTicks=100; s.showArrivalBanner(1u);
   require(s.ambientText=="A claimed line.","claimed line still wins the travel tick");
   s.world.visits[1]=2; arrive(s);
-  require(has(s.ambientText,"Sign: CANAL RAMEN DISTRICT"),"yielded sign shows on the next arrival");
+  require(has(s.ambientText,"Sign: CANAL DISTRICT"),"yielded sign shows on the next arrival");
  }
  // Long-time districts do not re-read the sign every session.
  {

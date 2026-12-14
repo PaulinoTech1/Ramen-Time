@@ -49,6 +49,7 @@ struct ShopInteriorVisit {
  bool discovered{}; // BossShop C2 gate, latched at entry (default a)
  int enteredBy{-1};
  int ticks{};
+ int lookStep{}; // optional inspection cycle (Miss Ramen tour content), transient
  bool menuOpen{};
  int menuCursor{};
  int menuCount{};
@@ -65,7 +66,7 @@ struct ShopInteriorVisit {
  // slots park at the door so a mid-visit joiner starts inside too.
  void begin(ShopVisitKind k,BossId b,bool disc,int by,unsigned presentMask,int menuItems) {
   active=true; kind=k; boss=b; discovered=disc; enteredBy=by;
-  ticks=0; menuOpen=false; menuCursor=0; menuCount=std::max(1,menuItems);
+  ticks=0; lookStep=0; menuOpen=false; menuCursor=0; menuCount=std::max(1,menuItems);
   menuPlayer=-1; seenMask=0; note.clear();
   walkCycles={};
   confirmHeld.fill(true); navHeld.fill(true); dodgeHeld.fill(true); // entry press must release first
@@ -187,7 +188,23 @@ inline std::array<ShopInteriorBox,kBossShopInteriorCount> shopVisitInteriorBoxes
   return boxes;
  }
  auto boxes=bossShopInterior(BossId::GoldenChicken);
- for(auto& b:boxes) if(b.kind==ShopInteriorKind::Noren) { b.r=0.16f; b.g=0.32f; b.b=0.62f; } // diner blue pillar colour
+ // Living Worcester PR4: Miss Ramen reads as a lunch car, not a
+ // boss arena, inside the shared geometry. Colliding footprints
+ // (counter, tables, ticket machine) keep their x/z so colliders
+ // match the drawing; tables become booth benches by shape,
+ // stools narrow, steam pots shrink to a compact kitchen, the
+ // shelf drops to a pass, lanterns become period globes, noren
+ // takes the diner blue. June, menu, seating, kitchen, and the
+ // south exit stay readable; spawn and exit lanes are untouched.
+ for(auto& b:boxes) switch(b.kind) {
+  case ShopInteriorKind::Noren: b.r=0.16f; b.g=0.32f; b.b=0.62f; b.hx=0.55f; break;
+  case ShopInteriorKind::Table: b.y=0.55f; b.hy=0.55f; b.r=0.16f; b.g=0.35f; b.b=0.55f; break;
+  case ShopInteriorKind::Stool: b.hx=0.22f; b.hz=0.22f; b.r=0.68f; b.g=0.20f; b.b=0.14f; break;
+  case ShopInteriorKind::SteamPot: b.hx=0.3f; b.hy=0.22f; b.hz=0.3f; break;
+  case ShopInteriorKind::Shelf: b.y=1.35f; b.hz=0.18f; break;
+  case ShopInteriorKind::Lantern: b.hx=0.18f; b.hy=0.18f; b.hz=0.18f; b.r=0.95f; b.g=0.90f; b.b=0.78f; break;
+  default: break;
+ }
  return boxes;
 }
 } // namespace ramen

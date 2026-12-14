@@ -63,7 +63,7 @@ int main() {
  {
   HEAP_SESSION(s); exploreIn(s,AreaId::SouthbridgeStreet);
   s.world.walkers[0]={kMissRamenX+1.5f,kMissRamenZ};
-  require(has(s.doorPromptLines(1),"Press Confirm to examine Miss Ramen, the 1948 lunch car."),"miss door prompt names the examine before the tour");
+  require(has(s.doorPromptLines(1),"Press Confirm to step inside Miss Ramen."),"miss door prompt names stepping inside from the first visit (PR4, no examine gate)");
   s.missRamen.sequenceComplete=true;
   require(has(s.doorPromptLines(1),"Press Confirm to step inside Miss Ramen."),"miss door prompt names stepping inside once the door stands open");
   s.missInterior.sequenceComplete=true;

@@ -138,7 +138,8 @@ int main() {
   require(contains(s.ambientText,"One bowl"),"Eddie's one-bowl line is shown");
   // Landmark precedence: Square at each landmark still examines it.
   talkTo(s,-5.f,-2.f);
-  require(s.missRamen.interactionsThisVisit==1,"Square at the diner examines the diner, not June");
+  require(s.shopVisit.active && s.shopVisit.isMiss(),"Confirm at the diner steps inside, not June talk (PR4)");
+  s.leaveShopVisit(15,"You step back outside Miss Ramen onto Southbridge Street.");
   for(int i=0;i<250;i++) s.step(idle(),15);
   talkTo(s,0.f,-2.f);
   require(s.totalityWall.interactionsThisVisit==1,"Square at the wall examines the wall, not Rosa");
@@ -178,13 +179,10 @@ int main() {
   Session s; exploreIn(s,AreaId::SouthbridgeStreet);
   s.clock.minuteOfDay=12*60; s.progress.defeats=1; s.step(idle(),15);
   talkTo(s,-2.5f,-2.f);
-  require(s.ambientText.find("Start with the car outside")!=std::string::npos,"F4: June points at the exterior examines first");
-  s.missRamen.sequenceComplete=true; s.step(idle(),15);
-  talkTo(s,-2.5f,-2.f);
-  require(s.ambientText.find("Tour beats left inside: 5")!=std::string::npos,"F4: June counts the interior beats left");
+  require(s.ambientText.find("Step inside when you're ready")!=std::string::npos,"F4: June invites the party inside to cook (PR4)");
   s.missInterior.sequenceComplete=true; s.step(idle(),15);
   talkTo(s,-2.5f,-2.f);
-  require(s.ambientText.find("Tour's done")!=std::string::npos,"F4: June names the finished tour");
+  require(s.ambientText.find("Errand's done")!=std::string::npos,"F4: June names the finished errand");
  }
  std::cout<<"southbridge-npcs checks="<<checks<<" PASS; 4 locals, evidence chain, RTSBNPC 1 round-trip\n";
  return 0;

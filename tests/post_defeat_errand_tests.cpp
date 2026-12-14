@@ -131,7 +131,7 @@ int main() {
   require(has(s.explorationGoal(),"Take the west gate"),"the Lake beat names the west gate back to Southbridge");
   s.world.area=AreaId::SouthbridgeStreet;
   const auto atShop=s.explorationGoal();
-  require(has(atShop,"west side") && has(atShop,"examine it, step inside, and cook the #812 with June"),"the Southbridge beat tells the player what to do at the diner");
+  require(has(atShop,"west side") && has(atShop,"step inside and cook the #812 with June"),"the Southbridge beat tells the player what to do at the diner");
   s.world.area=AreaId::Canal;
   require(has(s.explorationGoal(),"Press Square (Collect) to return to the Market"),"the Canal beat routes through the Collect retreat, not the guarded west gate");
   s.world.area=AreaId::KelleySquare;
@@ -262,11 +262,8 @@ int main() {
   require(walkTo(-6.f,-0.5f,4000),"the party walks to the diner/gate overlap");
   require(s.missRamen.nearDiner(s.world.walkers,0) && s.world.nearGate(0),"the overlap point is inside both triggers");
   press();
-  require(s.world.area==AreaId::SouthbridgeStreet && s.missRamen.interactionsThisVisit==1,"the overlap press examines during the stay instead of dying");
-  // The diner is a solid prop (c651c69); stand inside its trigger on the side away from the west gate.
-  require(walkTo(kMissRamenX+0.9f,kMissRamenZ,4000),"the party walks to the diner");
-  require(s.missRamen.nearDiner(s.world.walkers,0) && !s.world.nearGate(0),"the diner trigger holds the walker clear of the gate");
-  for(int e=0;e<4;e++) press();
+  require(s.world.area==AreaId::SouthbridgeStreet && s.shopVisit.active && s.shopVisit.isMiss(),"the overlap press steps inside during the stay instead of dying (PR4)");
+  // PR4: the overlap press already stepped inside; cook from here.
   finishDinerTour(s);
   require(s.missRamen.sequenceComplete && s.missInterior.sequenceComplete,"the walked presses cook the #812 with June");
   require(has(s.explorationGoal(),"The errand is done"),"the completed walk names the return");

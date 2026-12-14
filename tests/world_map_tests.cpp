@@ -225,5 +225,15 @@ int main() {
   const auto* v=sliceVenue("harding_kettle");
   require(v!=nullptr && v->area==AreaId::Canal && v->entranceX==kPressureHouseX && v->entranceZ==kPressureHouseZ && !v->nameAlwaysKnown,"slice table entrance is the real kettle trigger, C2 gated");
  }
+ // Living Worcester PR4: Miss Ramen map line (name kept, Boss
+ // keep/rename decision flagged in the PR).
+ {
+  DistrictWorld w; w.area=AreaId::SouthbridgeStreet; w.visited=(1u<<12)-1u;
+  BossProgress bp;
+  const auto text=mapText(w,bp);
+  require(text.find("[door] Miss Ramen - Historic lunch-car diner, 302 Southbridge Street, west side.")!=std::string::npos,"map [door] line names Miss Ramen at its real side");
+  const auto* v=sliceVenue("miss_ramen");
+  require(v!=nullptr && v->area==AreaId::SouthbridgeStreet && v->entranceX==kMissRamenX && v->entranceZ==kMissRamenZ,"slice table entrance is the real diner trigger");
+ }
  std::cout<<"world map tests: "<<checks<<" checks passed\n";
 }

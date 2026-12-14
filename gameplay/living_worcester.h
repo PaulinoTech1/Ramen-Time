@@ -22,7 +22,7 @@ struct SliceVenue {
  BossId boss;            // Count when no boss guards the venue
  bool nameAlwaysKnown;   // false: C2 generic until discovered
 };
-inline constexpr std::array<SliceVenue,2> kSliceVenues{{
+inline constexpr std::array<SliceVenue,3> kSliceVenues{{
  {"kuru_kuru_counter","Kuru Kuru Ramen Counter",
   "Foundational ramen counter",
   AreaId::Market,kGoldenRematchX,kGoldenRematchZ,
@@ -31,6 +31,10 @@ inline constexpr std::array<SliceVenue,2> kSliceVenues{{
   "Industrial noodle house, Canal District",
   AreaId::Canal,kPressureHouseX,kPressureHouseZ,
   "east side, by the east gate",BossId::KettleWarden,false},
+ {"miss_ramen","Miss Ramen",
+  "Historic lunch-car diner, 302 Southbridge Street",
+  AreaId::SouthbridgeStreet,kMissRamenX,kMissRamenZ,
+  "west side",BossId::Count,true},
 }};
 inline const SliceVenue* sliceVenue(const char* id) {
  for(const auto& v:kSliceVenues) {

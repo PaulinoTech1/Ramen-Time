@@ -1459,14 +1459,10 @@ struct Session {
     // tells the player not to abandon the tour mid-way. The "five
     // times outside / five more times inside" prose is subsumed by
     // the counter ("Looks left outside: 5 of 5." fresh).
-    line="Next: "+errandName+" is the lunch car diner on the west side. Press Confirm (X) to examine it, step inside, and cook the #812 with June.";
-    if(!missRamen.sequenceComplete) {
-     const int left=std::max(0,MissRamenExterior::stepCount()-missRamen.interactionsThisVisit);
-     line+=" Looks left outside: "+std::to_string(left)+" of "+std::to_string(MissRamenExterior::stepCount())+".";
-    } else if(!missInterior.sequenceComplete) {
-     const int left=std::max(0,MissRamenInterior::stepCount()-missInterior.interactionsThisVisit);
-     line+=" Tour beats left inside: "+std::to_string(left)+" of "+std::to_string(MissRamenInterior::stepCount())+".";
-    }
+    // Living Worcester PR4: no click-through examine gate. The
+    // diner door admits the party directly; the tour content is
+    // optional inspection inside ("Look around the diner").
+    line="Next: "+errandName+" is the lunch car diner on the west side. Press Confirm (X) to step inside and cook the #812 with June.";
     line+=" Do not leave Southbridge Street until the #812 is cooked.";
    }
    else if(world.area==AreaId::Market || world.area==AreaId::PortlandStreet || world.area==AreaId::QuinsigamondLake) {
@@ -2472,7 +2468,7 @@ struct Session {
    else if(world.area==AreaId::TechnocopiaResearch && world.nearTechnocopiaElevator(i)) line="Press Confirm to ride the elevator to the lobby.";
    else if(nearTechnocopiaBulletin(i)) line="Press Confirm to read the bulletin board.";
    else if(world.area==AreaId::SouthbridgeStreet && missRamen.nearDiner(world.walkers,i) && (!world.nearGate(i) || !stayInAreaReason().empty()))
-    line=missRamen.sequenceComplete?"Press Confirm to step inside Miss Ramen.":"Press Confirm to examine Miss Ramen, the 1948 lunch car.";
+    line="Press Confirm to step inside Miss Ramen."; // Living Worcester PR4: the door is a door, no examine gate
    else if(world.area==AreaId::SouthbridgeStreet && bettysExterior.nearBettys(world.walkers,i) && !world.nearGate(i))
     line=bettysExterior.sequenceComplete&&bettysInterior.sequenceComplete?"Press Confirm for a return visit to Hurricane Betty's.":bettysExterior.sequenceComplete?"Press Confirm to step inside Hurricane Betty's.":"Press Confirm to examine Hurricane Betty's.";
    else continue;
@@ -3759,13 +3755,14 @@ struct Session {
   progress.changed();
   shopVisit.note="JUNE (the cook): \"That is the #812. You cooked it, so now you know it.\"\nErrand complete: you cooked the Miss Ramen house bowl. +"+std::to_string(effectiveXpGrant(kMissRamenErrandXp,false))+" XP each.";
  }
- int missVisitMenuCount() const { return (missInterior.sequenceComplete?0:1)+2*kMissMenuCount+1; }
+ int missVisitMenuCount() const { return (missInterior.sequenceComplete?0:1)+2*kMissMenuCount+2; } // + leave + look around
  std::string missVisitMenuLabel(int cursor,unsigned presence) const {
   const int tourItems=missInterior.sequenceComplete?0:1;
   if(tourItems && cursor==0) {
    return "Cook the #812 with June (the errand)";
   }
   const int action=cursor-tourItems;
+  if(action==MissRamenInterior::missLeaveAction()+1) return "Look around the diner";
   if(action>=0 && action<=MissRamenInterior::missLeaveAction()) {
    const int labelPlayer=shopVisit.menuPlayer>=0 && shopVisit.menuPlayer<12?shopVisit.menuPlayer:0;
    int presentCount=0; for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) ++presentCount;
@@ -3832,7 +3829,12 @@ struct Session {
  }
  bool enterMissRamenVisit(int player,unsigned presence) {
   if(shopVisit.active || player<0 || player>=12 || companions.isCompanion(player)) return false;
-  if(!missRamen.sequenceComplete) return false; // the door opens only after the exterior sequence
+  // Living Worcester PR4: entry is no longer gated on the
+  // five-press exterior examine. First entry marks the door open
+  // (arrival line, district look, historical discovery derive
+  // from it) and awards nothing: errand XP still pays exactly
+  // once, at cooking completion in finishMissRamenErrand.
+  missRamen.sequenceComplete=true;
   world.dismountAll(); // scooters park outside, like every interior
   shopVisit.begin(ShopVisitKind::MissRamen,BossId::Count,true,player,
                   (presence|companions.mask)&4095u,missVisitMenuCount());
@@ -3930,7 +3932,17 @@ struct Session {
       return true;
      } else {
       const int action=cursor-tourItems;
-      if(action==MissRamenInterior::missLeaveAction()) { leaveShopVisit(presence,"You step back outside Miss Ramen onto Southbridge Street."); return true; }
+      if(action==MissRamenInterior::missLeaveAction()+1) {
+       // Optional inspection: the five exterior features and five
+       // interior beats, preserved verbatim as inspectable content
+       // now that they no longer gate the door (PR4). No XP, no
+       // progression state moves.
+       const int step=shopVisit.lookStep%10; ++shopVisit.lookStep;
+       shopVisit.note=step<5
+        ? std::string("Outside: ")+MissRamenExterior::exteriorFeature(step)+"."
+        : std::string("Inside: ")+MissRamenInterior::interiorBeat(step-5)+".";
+      }
+      else if(action==MissRamenInterior::missLeaveAction()) { leaveShopVisit(presence,"You step back outside Miss Ramen onto Southbridge Street."); return true; }
       if(action>=0 && action<kMissMenuCount)
        shopVisit.note=MissRamenInterior::missResultText(orderMiss(meal.diners[i],action),action,meal.diners[i]);
       else if(action>=kMissMenuCount && action<MissRamenInterior::missLeaveAction())
@@ -8250,18 +8262,12 @@ struct Session {
     // crossing, a press in the overlap examines the diner instead of
     // dying between the gate rule and the stay block.
     if(world.area==AreaId::SouthbridgeStreet && missRamen.nearDiner(world.walkers,i) && (!world.nearGate(i) || !stayInAreaReason().empty())) {
-     if(missRamen.sequenceComplete) {
-      // Playtest fix 2026-12-12: the door is a door. Confirm steps
-      // inside the diner (walkable interior, June behind the
-      // counter); ordering and the optional tour live at the
-      // counter inside, and walking out the south door leaves.
-      // Batch F errand XP is unchanged: 50 XP at tour completion,
-      // granted in stepShopVisit at the same transition.
-      enterMissRamenVisit(static_cast<int>(i),presence);
-     } else {
-      missRamen.interact(static_cast<int>(i),world.visits[7],presence);
-      ambientText=missRamen.text(presence)+"\nExamine "+std::to_string(std::clamp(missRamen.interactionsThisVisit,0,MissRamenExterior::stepCount()))+" of "+std::to_string(MissRamenExterior::stepCount())+". Stay on Southbridge Street until the #812 is cooked; leaving restarts the count."; ambientTextTicks=bannerDwellTicks(ambientText,240,longerPrompts);
-     }
+     // Living Worcester PR4: Confirm steps inside directly. The
+     // five exterior features and interior beats survive as
+     // optional inspection ("Look around the diner" at the
+     // counter) and as visible geometry; they no longer gate the
+     // door. Errand XP timing is unchanged (cooking completion).
+     enterMissRamenVisit(static_cast<int>(i),presence);
      world.requireRelease(); return;
     }
     // Totality wall (Art of Worcester M3): Square near the wall examines
@@ -8383,9 +8389,8 @@ struct Session {
       // Counts reuse the guide head's derivation.
       if(nearSb==SouthbridgeNpcId::JuneCook && recoveryObjectiveActive()) {
        std::string juneLine;
-       if(missInterior.sequenceComplete) juneLine="\"Tour's done. Order when you're ready.\"";
-       else if(!missRamen.sequenceComplete) juneLine="\"Start with the car outside. Look it over proper, then step inside.\"";
-       else { const int left=std::max(0,MissRamenInterior::stepCount()-missInterior.interactionsThisVisit); juneLine="\"Tour beats left inside: "+std::to_string(left)+". Keep going.\""; }
+       if(missInterior.sequenceComplete) juneLine="\"Errand's done. Order when you're ready.\"";
+       else juneLine="\"Step inside when you're ready. We'll cook the #812 together.\"";
        ambientText=std::string(southbridgeNpcDef(nearSb).name)+": "+juneLine; markNpcDialogue(ambientText); ambientTextTicks=bannerDwellTicks(ambientText,240,longerPrompts);
        world.requireRelease(); return;
       }

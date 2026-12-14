@@ -25,7 +25,7 @@ int main() {
  require(norwich.find("first historical society in America with a national scope")!=std::string::npos,"AAS guide line states first national scope");
  // Distinctness: Market and Kelley arrivals name their own landmarks.
  const auto market=areaArrivalLine(AreaId::Market,false);
- require(market.find("RAMEN COUNTER")!=std::string::npos,"Market arrival keeps counter direction");
+ require(market.find("Kuru Kuru Ramen Counter")!=std::string::npos,"Market arrival keeps counter direction");
  require(market.find("Smiley")!=std::string::npos,"Market arrival names the Smiley plaque");
  const auto kelley=areaArrivalLine(AreaId::KelleySquare,false);
  require(kelley.find("Stuggle Brother")!=std::string::npos,"Kelley arrival keeps the Stuggle Brother");

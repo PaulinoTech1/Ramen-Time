@@ -276,7 +276,7 @@ int main() {
   require(has(s.explorationGoal(),"Press Square (Collect) to return to the Market"),"guarded-pocket errand line keeps the retreat");
   require(lacks(s.explorationGoal(),"Geno"),"guarded-pocket errand line mentions no name");
   s.world.area=AreaId::SouthbridgeStreet;
-  require(s.explorationGoal()=="Next: Miss Ramen is the lunch car diner on the west side. Press Confirm (X) to examine it, step inside, and cook the #812 with June. Looks left outside: 5 of 5. Do not leave Southbridge Street until the #812 is cooked.","Southbridge objective states the diner action plus the remaining-press counter (wayfinding re-pin: the five-times prose is subsumed by the counter; the do-not-leave clause is kept)");
+  require(s.explorationGoal()=="Next: Miss Ramen is the lunch car diner on the west side. Press Confirm (X) to step inside and cook the #812 with June. Do not leave Southbridge Street until the #812 is cooked.","Southbridge objective states the diner action with no examine counter (PR4; do-not-leave clause kept)");
  }
  {
   HEAP_SESSION(s); exploreIn(s,AreaId::Market,1); s.progress.defeats=1; s.progress.result=RunResult::Defeat;
@@ -340,20 +340,10 @@ int main() {
   require(s.missRamen.nearDiner(s.world.walkers,0) && !s.world.nearGate(0),"the test walker stands at the diner, clear of the gate");
   s.step(idle(),1); // clear the post-enter hold
   auto press=[&]() { auto in=idle(); in[0].interact=true; s.step(in,1); s.step(idle(),1); };
+  // Living Worcester PR4: the first press steps inside; no
+  // examine count gates the door.
   press();
-  require(has(s.ambientText,"Examine 1 of 5. Stay on Southbridge Street until the #812 is cooked; leaving restarts the count."),"first examine counts 1 of 5");
-  press();
-  require(has(s.ambientText,"Examine 2 of 5."),"second examine counts 2 of 5");
-  // Leaving restarts the count: a new visit resets the per-visit counter.
-  s.world.visits[7]=2;
-  press();
-  require(has(s.ambientText,"Examine 1 of 5."),"a new visit restarts the exterior count");
-  for(int i=0;i<4;i++) press();
-  require(has(s.ambientText,"Examine 5 of 5.") && s.missRamen.sequenceComplete,"fifth examine completes the exterior");
-  // Playtest fix 2026-12-12: the next press steps inside the diner;
-  // the tour is a counter menu item inside, counted the same way.
-  press();
-  require(s.shopVisit.active && s.shopVisit.isMiss(),"press after the exterior steps inside Miss Ramen");
+  require(s.shopVisit.active && s.shopVisit.isMiss() && s.missRamen.sequenceComplete,"first press steps inside Miss Ramen (PR4)");
   for(int t=0;t<400 && !s.shopVisit.nearCounter(0);t++) { auto in=idle(); in[0].z=-1.f; in[0].x=std::clamp(-s.shopVisit.x[0],-1.f,1.f); s.step(in,1); }
   require(s.shopVisit.nearCounter(0),"walk to June's counter inside");
   press();
