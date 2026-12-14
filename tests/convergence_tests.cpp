@@ -213,6 +213,8 @@ int main() {
   auto in=idle(); s.step(in,1); // clear the post-enter hold
   s.world.walkers[0]={5.f,-2.f};
   for(int beat=0;beat<7;beat++) {
+   float dx=0,dz=0; Convergence::seatOffset(beat,dx,dz); // Phase E3: offer at the seat
+   s.world.walkers[0]={5.f+dx,-2.f+dz};
    auto press=idle(); press[0].interact=true; s.step(press,1);
    require(s.convergence.stepsDone==beat+1,"Session press completes one bowl");
    require(s.convergence.active,"the beat shows its dialogue");
@@ -239,6 +241,8 @@ int main() {
   auto in=idle(); s.step(in,1); // clear the post-enter hold
   s.world.walkers[0]={5.f,-2.f};
   for(int beat=0;beat<7;beat++) {
+   float dx=0,dz=0; Convergence::seatOffset(beat,dx,dz);
+   s.world.walkers[0]={5.f+dx,-2.f+dz};
    auto press=idle(); press[0].interact=true; s.step(press,1);
    if(beat<6) expireBeat(s,1);
   }
