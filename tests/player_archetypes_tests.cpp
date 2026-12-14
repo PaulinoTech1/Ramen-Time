@@ -16,6 +16,10 @@
 // visibleZones() shapes the renderer draws. Shared policy lives in
 // archetype_policy.h (balance depth 2 extraction, unioned with the
 // evolved zone-reading policy).
+// Boss decision 2026-12-14 17:37 EST: accept all balance re-pins, no
+// tuning. Glassbeak passive solo crew OFF re-measured 26/64 wins
+// (40.6%) after Collect +5; recorded exception below. Report:
+// balance-remeasure-2026-12-14.md.
 #include "archetype_policy.h"
 namespace {
 using namespace ramen;
@@ -260,7 +264,13 @@ int main() {
         // Conductor at range and wins inside the 6-minute budget.
         // Recorded for Boss with the arena solidity dial; band
         // still binds the other 16 regional/pig bosses.
-        require(!pas.win || boss == BossId::RailConductor,
+        // Recorded exceptions: Rail Conductor (arena solidity, above)
+        // and Glassbeak (Boss-accepted re-pin 2026-12-14: passive solo
+        // crew OFF wins 26/64 = 40.6% after Collect +5, still weakest
+        // archetype at 1.9x aggressive win time; no tuning). Band
+        // still binds the other 15 regional/pig bosses.
+        require(!pas.win || boss == BossId::RailConductor ||
+                    boss == BossId::Glassbeak,
                 "balance band: passive solo does not trivialize");
         require(dealtPct(pas) >= 15,
                 "balance band: passive solo deals >= 15%");

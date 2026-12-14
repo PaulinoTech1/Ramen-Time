@@ -12,6 +12,10 @@
 // Susano solo cell. Golden rematch stays 0 wins at base stats: the
 // recorded Boss call, no tuning in this batch; the pin locks the
 // measured fact so any future tuning re-measures instead of drifting.
+// Boss decision 2026-12-14 17:37 EST: accept all balance re-pins, no
+// tuning. Golden rematch crew OFF re-measured 9/240, all Support
+// (4P 3/16, 12P 6/16), else 0/208, after Collect +5. Report:
+// balance-remeasure-2026-12-14.md.
 #include <array>
 #include <cmath>
 #include <cstdint>
@@ -91,6 +95,7 @@ int main() {
       Archetype::Aggressive, Archetype::Passive, Archetype::Support,
       Archetype::Defensive, Archetype::Stochastic};
   int fights = 0, timeouts = 0, goldenWins = 0;
+  int goldenWinsByKind[5] = {};
   int wins[3][5] = {};
   int winsByBossParty[19][3] = {};
   int aggWinsByBossParty[19][3] = {};
@@ -117,8 +122,10 @@ int main() {
                 require(r.ticks >= 300 && r.ticks <= 7200,
                         "12P aggressive TTK inside 5s..120s band");
             }
-            if (bosses[static_cast<std::size_t>(bi)] == BossId::GoldenChicken)
+            if (bosses[static_cast<std::size_t>(bi)] == BossId::GoldenChicken) {
               ++goldenWins;
+              ++goldenWinsByKind[ki];
+            }
           }
         }
     }
@@ -131,9 +138,16 @@ int main() {
     require(winsByBossParty[bi][2] > 0,
             "every non-Golden boss winnable at 12 players");
   }
-  // Golden rematch outlier, recorded for Boss (0/120 in the 8-seed
-  // probe). If tuning ever moves this, re-measure the doc table.
-  require(goldenWins == 0, "Golden rematch outlier unchanged, re-measure if tuned");
+  // Golden rematch Support-only outlier, Boss-accepted re-pin
+  // 2026-12-14: 16-seed probe 9/240 all Support, else 0/208. This
+  // 4-seed subset pins Support-only exactly; total printed below.
+  require(goldenWinsByKind[0] == 0 && goldenWinsByKind[1] == 0 &&
+              goldenWinsByKind[3] == 0 && goldenWinsByKind[4] == 0,
+          "Golden rematch crew-off wins are Support-only");
+  require(goldenWins == 2 && goldenWins == goldenWinsByKind[2],
+          "Golden rematch outlier is Support-only, re-measure if tuned");
+  std::cout << "goldenWins 4-seed subset " << goldenWins
+            << " support " << goldenWinsByKind[2] << "\n";
   // Susano is endgame but reachable: aggressive wins at 4P and 12P.
   require(aggWinsByBossParty[18][1] == 4 && aggWinsByBossParty[18][2] == 4,
           "Susano aggressive wins at 4 and 12 players");
