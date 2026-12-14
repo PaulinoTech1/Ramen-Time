@@ -427,6 +427,8 @@ struct Session {
  PickupDrill pickup{}; // Teddy's Pickup: transient drill; the first win's pay lands in the saved owned-ingredient bits
  int pickupTeddyLine{0};
  SitIn sitIn{}; // The Great Chicken Sit-In: the eggs rolling in the Market (transient; the result lands in quest 21's marks)
+ ChairmanRun chairman{}; // The Alleyway Chairman: the approach with the saucer (transient; the result lands in quest 12's marks)
+ std::array<bool,12> chairmanConfirmHeld{};
  std::array<int,kDistrictShopCount> shopCooldownTicks{};
  // Transient presence mirror for display-only text renderers (never saved).
  unsigned lastPresenceMask{1u};
@@ -1407,6 +1409,8 @@ struct Session {
   if(pickup.active) return pickupGoalText(pickup);
   // The Great Chicken Sit-In: the eggs own the guide while they roll.
   if(sitIn.active) return sitInGoalText(sitIn);
+  // The Alleyway Chairman: the cat owns the guide while you approach.
+  if(chairman.active) return chairmanGoalText(chairman);
   const auto o=objectiveState();
   // Batch C (R2): the picked quest replaces the campaign line until
   // cleared, except in Recovery, where the errand line wins and the
@@ -2810,12 +2814,20 @@ struct Session {
   // The sit-in waits at its ring, not on the screen, so its line says where.
   if(!sitIn.active && storyPendingQuest(quests,world.visits[0],StoryTrigger::Market)==kSitInQuest && storySignalFor(StoryTrigger::Market,world.visits[0]).kind==StorySignalKind::Ready)
    return sitInSat(quests)?"[?] Ready at the Market: tell the sit-in protesters how it went, at their ring in front of the counter.":"[?] Ready at the Market: a sit-in in front of the counter. Press Confirm at the protesters' ring.";
+  // The Chairman waits by the side door; the regulars' crate starts it.
+  if(!chairman.active && storyPendingQuest(quests,world.visits[0],StoryTrigger::Market)==kChairmanQuest && storySignalFor(StoryTrigger::Market,world.visits[0]).kind==StorySignalKind::Ready)
+   return chairmanTried(quests)?"[?] Ready at the Market: tell the regulars at their crate by the west wall how it went with the Chairman.":"[?] Ready at the Market: the Chairman, a cat by the side door. Press Confirm at the regulars' crate by the west wall.";
   return storySignalLine(StoryTrigger::Market,world.visits[0]);
  }
  // The sit-in's ring takes Confirm: quest 21 is the pending Market
  // branch, its modal is closed, and the eggs are not rolling.
  bool sitInRingWaiting() const {
   return world.exploring && world.area==AreaId::Market && !sitIn.active && !storyQuests.sitIn.open() && storyPendingQuest(quests,world.visits[0],StoryTrigger::Market)==kSitInQuest;
+ }
+ // The regulars' crate takes Confirm: quest 12 is the pending Market
+ // branch, its modal is closed, and nobody is approaching the cat.
+ bool chairmanCrateWaiting() const {
+  return world.exploring && world.area==AreaId::Market && !chairman.active && !sitIn.active && !storyQuests.chairman.open() && storyPendingQuest(quests,world.visits[0],StoryTrigger::Market)==kChairmanQuest;
  }
  // The prompt suffix carries the counter signal only: a pending
  // counter choice (the line names the counter, so the player knows
@@ -3401,6 +3413,14 @@ struct Session {
     if(!head.empty()) head+="\n";
     appendPlayerLabel(head,i); head+=": ";
     head+=sitInSat(quests)?"Press Confirm to tell the protesters how the sit-in went.":"Press Confirm to sit in with the protesters.";
+   } else if(chairmanCrateWaiting() && chairmanNearCrate(world.area,world.walkers[i].x,world.walkers[i].z)) {
+    // The Alleyway Chairman: the regulars' crate opens the brief or the debrief.
+    if(!head.empty()) head+="\n";
+    appendPlayerLabel(head,i); head+=": ";
+    head+=chairmanTried(quests)?"Press Confirm to tell the regulars how it went with the Chairman.":"Press Confirm to take a saucer of broth from the regulars.";
+   } else if(chairman.active && !chairman.saucerDown) {
+    const float dx=world.walkers[i].x-chairman.x(),dz=world.walkers[i].z-chairman.z();
+    if(dx*dx+dz*dz<=kChairmanSaucerReach2) { if(!head.empty()) head+="\n"; appendPlayerLabel(head,i); head+=": Press Confirm to set the saucer down."; }
    } else if(const int p3=wave3Lore.nearestPlaque(world.area,world.walkers[i].x,world.walkers[i].z); p3>=0) {
     if(!head.empty()) head+="\n";
     appendPlayerLabel(head,i); head+=": Press Confirm to read "; head+=kWave3Plaques[static_cast<std::size_t>(p3)].title; head+='.';
@@ -6378,6 +6398,47 @@ struct Session {
    ambientTextTicks=bannerDwellTicks(ambientText,300,longerPrompts);
   }
  }
+ // The Alleyway Chairman (alley_chairman.h): the approach's start, tick
+ // and end. Only the outcome reaches the save, through quest 12's marks.
+ void beginChairman() {
+  chairman.start(storyQuests.chairman.attempts,world.walkers);
+  if(storyQuests.chairman.attempts<100000) ++storyQuests.chairman.attempts;
+  storyQuests.chairman.lastWalkedOff=false;
+  chairmanConfirmHeld.fill(true);
+  ambientText="You take the saucer. It is warm and very full. The Chairman is by the side door, watching it. Walk while it watches the door; freeze when its ears twitch.";
+  ambientTextTicks=bannerDwellTicks(ambientText,180,longerPrompts);
+ }
+ void leaveChairman() {
+  chairman.abandon(); storyQuests.chairman.lastWalkedOff=true;
+  ambientText="You left with the saucer. The Chairman watches you go. Press Confirm at the regulars' crate to try again.";
+  ambientTextTicks=bannerDwellTicks(ambientText,240,longerPrompts);
+ }
+ void stepChairman(const std::array<Input,12>& in,unsigned presence) {
+  if(!chairman.active) { chairmanConfirmHeld.fill(true); return; }
+  if(!world.exploring || world.area!=AreaId::Market || regional.has_value()) { leaveChairman(); return; }
+  const unsigned humans=presence&~companions.mask&4095u;
+  unsigned edges=0;
+  for(unsigned i=0;i<12;i++) {
+   const bool down=(humans&(1u<<i))!=0 && in[i].connected && !in[i].cancel && (in[i].interact || in[i].fire);
+   if(down && !chairmanConfirmHeld[i]) edges|=1u<<i;
+   chairmanConfirmHeld[i]=down;
+  }
+  const bool sitting=chairman.phase==ChairmanPhase::Sit;
+  const auto ev=chairman.step(world.walkers,humans,edges);
+  if(ev==ChairmanEvent::Twitch) { ambientText="Its ears twitch."; ambientTextTicks=40; }
+  else if(ev==ChairmanEvent::Look) { ambientText="The Chairman is looking. Nobody moves."; ambientTextTicks=60; }
+  else if(ev==ChairmanEvent::SaucerDown) { ambientText="You set the saucer down. The Chairman turns and looks at you. Hold still."; ambientTextTicks=150; }
+  else if(ev==ChairmanEvent::Flinch) { ambientText=sitting?chairmanSitFlinchLine():chairmanFlinchLine(chairman); ambientTextTicks=bannerDwellTicks(ambientText,150,longerPrompts); }
+  else if(ev==ChairmanEvent::Accepted || ev==ChairmanEvent::Left || ev==ChairmanEvent::Bored) {
+   chairmanRecord(quests,ev==ChairmanEvent::Accepted,chairman.flinches,ev==ChairmanEvent::Bored);
+   chairman.abandon();
+   progress.changed();
+   ambientText=ev==ChairmanEvent::Accepted?"The Chairman drinks. Press Confirm at the regulars' crate to tell them."
+    :ev==ChairmanEvent::Bored?"The Chairman got bored and walked off down the alley. Press Confirm at the regulars' crate to tell them."
+    :"Three flinches. The Chairman is over the fence. Press Confirm at the regulars' crate to tell them.";
+   ambientTextTicks=bannerDwellTicks(ambientText,300,longerPrompts);
+  }
+ }
  void endStormRun() {
   if(stormRun.active) stormRun.abandon();
   const int option=stormRun.outcome();
@@ -6477,12 +6538,14 @@ struct Session {
   if(quest<0) return false;
   if(quest==13) return storyQuests.lateNight.open() || storyQuests.lateNight.deferredAt!=world.visits[0];
   if(quest==kSitInQuest) return storyQuests.sitIn.open() && !sitIn.active;
+  if(quest==kChairmanQuest) return storyQuests.chairman.open() && !chairman.active;
   if(quest==storyQuests.marketDeferredQuest && world.visits[0]==storyQuests.marketDeferredAt) return false;
   return true;
  }
  std::string marketStoryModalText() const {
   if(!marketStoryModalOpen()) return "";
   if(storyPendingQuest(quests,world.visits[0],StoryTrigger::Market)==kSitInQuest) return sitInModalText(quests,storyQuests.sitIn);
+  if(storyPendingQuest(quests,world.visits[0],StoryTrigger::Market)==kChairmanQuest) return chairmanModalText(quests,storyQuests.chairman);
   return storyText(quests,world.visits[0],StoryTrigger::Market,false,storyQuests.selection,&storyQuests.debate,&storyQuests.restaurant,&storyQuests.competition,&storyQuests.lateNight,clock.minuteOfDay);
  }
  // Quest rewards for the Bowl Builder: completing a story quest grants the
@@ -7876,10 +7939,12 @@ struct Session {
    // defer the branch either, so the story sees only live presses.
    std::array<Input,12> storyIn=in;
    for(unsigned i=0;i<12;i++) if(retreatNeedsCollectRelease || collectJoinHeld[i]) storyIn[i].collect=false;
-   if(world.area==AreaId::Market && !sitIn.active && storyPendingQuest(quests,world.visits[0],StoryTrigger::Market)!=-1 && storyStep(storyQuests,storyIn,presence,quests,progress,world.visits[0],StoryTrigger::Market,progress.openingVictory,clock.minuteOfDay,storyHostSlot())) { storyChoiceFight(presence); world.requireRelease(); return; }
+   if(world.area==AreaId::Market && !sitIn.active && !chairman.active && storyPendingQuest(quests,world.visits[0],StoryTrigger::Market)!=-1 && storyStep(storyQuests,storyIn,presence,quests,progress,world.visits[0],StoryTrigger::Market,progress.openingVictory,clock.minuteOfDay,storyHostSlot())) { storyChoiceFight(presence); world.requireRelease(); return; }
    // The Great Chicken Sit-In: the brief or debrief took the sit-in; the
    // eggs start rolling in the Market.
    if(storyQuests.sitIn.startSitIn) { storyQuests.sitIn.startSitIn=false; beginSitIn(); world.requireRelease(); return; }
+   // The Alleyway Chairman: the brief or debrief handed over a saucer.
+   if(storyQuests.chairman.startApproach) { storyQuests.chairman.startApproach=false; beginChairman(); world.requireRelease(); return; }
    // D13: a branch the player walked away from says where it went, so
    // the story never vanishes without a word. The player keeps walking
    // this same tick.
@@ -8983,6 +9048,13 @@ struct Session {
      storyQuests.sitIn.begin(sitInSat(quests)?SitInStage::Debrief:SitInStage::Brief);
      world.requireRelease(); return;
     }
+    // The Alleyway Chairman (alley_chairman.h): Confirm at the regulars'
+    // crate opens the brief, or the debrief once the approach is over.
+    if(!world.nearGate(i) && chairmanCrateWaiting() && chairmanNearCrate(world.area,world.walkers[i].x,world.walkers[i].z)) {
+     if(storyQuests.marketDeferredQuest==kChairmanQuest) storyQuests.marketDeferredQuest=-1;
+     storyQuests.chairman.begin(chairmanTried(quests)?ChairmanStage::Debrief:ChairmanStage::Brief);
+     world.requireRelease(); return;
+    }
     // LIVING-WORCESTER-2 Phase 4: Wave 3 verified Worcester plaques & painted WooBoxes
     // (low priority: after gates, bosses, NPCs, and district ramen shops; before Street Pets).
     if(!world.nearGate(i)) {
@@ -9084,7 +9156,7 @@ struct Session {
    // counter; their press counts after a release.
    for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0 && in[i].connected && !in[i].cancel && in[i].collect && !collectJoinHeld[i]) { if(world.area==AreaId::Market) counter=true; else retreat=true; }
    bool consumed=false;
-   if(counter && !retreatNeedsCollectRelease) { if(stormRun.active) endStormRun(); if(eggMarch.active) finishEggMarch(-1); if(sitIn.active) leaveSitIn(); openCounter(&in,presence); consumed=true; }
+   if(counter && !retreatNeedsCollectRelease) { if(stormRun.active) endStormRun(); if(eggMarch.active) finishEggMarch(-1); if(sitIn.active) leaveSitIn(); if(chairman.active) leaveChairman(); openCounter(&in,presence); consumed=true; }
    else if(retreat) consumed=retreatToMarket(presence);
    if(!consumed) {
     // Day 3 G5: street-gate travel is the only area change world.step()
@@ -9216,6 +9288,7 @@ struct Session {
    stepEggMarch(presence);
    stepPickup(presence);
    stepSitIn(presence);
+   stepChairman(in,presence);
    if(world.exploring && world.area==AreaId::Canal) { winter.arrive(world.visits[1]); syncHandBuiltQuestMirrors(); } return;
   }
   // The counter anti-mash clock measures frames spent at the counter, not meal.step calls:

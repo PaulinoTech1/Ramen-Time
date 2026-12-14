@@ -2036,6 +2036,64 @@ void drawDistrict(unsigned presence) {
         }
       }
     }
+    // The Alleyway Chairman (alley_chairman.h): the cat by the Market's
+    // side door and the regulars' crate by the west wall. During the
+    // approach the cat faces the door while it ignores you, flicks its
+    // ears before it turns, and stares at the nearest player while it
+    // looks; the saucer sits beside it once it is down. The ending
+    // leaves its trace: the cat and its saucer, an empty saucer, or the
+    // cat alone. Everything here is low and walkable.
+    if (world.area == ramen::AreaId::Market) {
+      const auto& run = session.chairman;
+      const auto scene = ramen::chairmanScene(session.quests, world.visits[0], run);
+      if (scene.regulars && ramen::npcVisible(ramen::kChairmanCrateX, ramen::kChairmanCrateZ, 1.2f, currentCameraFrame, aspect, marketProjection)) {
+        const float kx = ramen::kChairmanCrateX, kz = ramen::kChairmanCrateZ;
+        contactShadow(kx, kz, .40f, .30f, .2f);
+        box(kx, 0.20f, kz, 0.30f, 0.20f, 0.22f, 0.56f, 0.42f, 0.26f);                           // the crate
+        box(kx, 0.41f, kz, 0.31f, 0.012f, 0.23f, 0.46f, 0.34f, 0.20f);
+        if (scene.regularsSaucers) for (int k = 0; k < 3; ++k)                                     // a stack of saucers
+          box(kx + 0.08f, 0.43f + 0.018f * static_cast<float>(k), kz - 0.05f, 0.09f, 0.008f, 0.09f, 0.94f, 0.93f, 0.90f);
+        static constexpr float kSeat[2][2] = {{-0.55f, 0.10f}, {0.55f, -0.05f}};
+        static constexpr float kCoat[2][3] = {{0.32f, 0.36f, 0.30f}, {0.52f, 0.24f, 0.18f}};
+        for (int k = 0; k < 2; ++k) {
+          const float px = kx + kSeat[k][0], pz = kz + kSeat[k][1];
+          contactShadow(px, pz, .22f, .18f, .18f);
+          box(px, 0.16f, pz, 0.16f, 0.16f, 0.16f, 0.30f, 0.26f, 0.22f);                         // an upturned bucket
+          box(px, 0.48f, pz, 0.14f, 0.17f, 0.11f, kCoat[k][0], kCoat[k][1], kCoat[k][2]);
+          box(px, 0.73f, pz, 0.08f, 0.08f, 0.08f, k == 0 ? 0.80f : 0.46f, k == 0 ? 0.62f : 0.32f, k == 0 ? 0.48f : 0.22f);
+        }
+      }
+      const auto& spot = ramen::kChairmanSpotDefs[static_cast<std::size_t>(scene.spot)];
+      if ((scene.cat || scene.saucer) && ramen::npcVisible(spot.x, spot.z, 1.0f, currentCameraFrame, aspect, marketProjection)) {
+        if (scene.saucer) {
+          box(spot.x - 0.30f, 0.02f, spot.z - 0.22f, 0.11f, 0.015f, 0.11f, 0.94f, 0.93f, 0.90f);
+          box(spot.x - 0.30f, 0.035f, spot.z - 0.22f, 0.08f, 0.004f, 0.08f, 0.64f, 0.42f, 0.18f); // broth
+        }
+        if (scene.cat) {
+          // Facing: the door (north) while it ignores you, the nearest player while it looks.
+          float fx = 0.f, fz = 1.f;
+          if (run.active && run.watching()) {
+            float best = 1e9f;
+            for (unsigned i = 0; i < 12; ++i) {
+              if ((presence & (1u << i)) == 0) continue;
+              const float dx = world.walkers[i].x - spot.x, dz = world.walkers[i].z - spot.z, d2 = dx * dx + dz * dz;
+              if (d2 < best && d2 > 1e-4f) { best = d2; const float l = std::sqrt(d2); fx = dx / l; fz = dz / l; }
+            }
+          }
+          const bool twitch = run.active && run.phase == ramen::ChairmanPhase::Twitch;
+          const float flick = twitch ? 0.025f * std::sin(static_cast<float>(run.phaseTicks) * 1.3f) : 0.f;
+          const float cx = spot.x, cz = spot.z;
+          contactShadow(cx, cz, .22f, .16f, .2f);
+          box(cx - fx * 0.05f, 0.14f, cz - fz * 0.05f, 0.11f, 0.12f, 0.11f, 0.30f, 0.28f, 0.26f);              // seated body
+          box(cx - fx * 0.17f + fz * 0.10f, 0.05f, cz - fz * 0.17f - fx * 0.10f, 0.04f, 0.03f, 0.10f, 0.30f, 0.28f, 0.26f); // tail around the feet
+          box(cx + fx * 0.06f, 0.33f, cz + fz * 0.06f, 0.08f, 0.07f, 0.08f, 0.33f, 0.31f, 0.29f);              // head
+          box(cx + fx * 0.06f + fz * 0.05f, 0.42f + flick, cz + fz * 0.06f - fx * 0.05f, 0.02f, 0.03f, 0.02f, 0.28f, 0.26f, 0.24f); // ears
+          box(cx + fx * 0.06f - fz * 0.05f, 0.42f - flick, cz + fz * 0.06f + fx * 0.05f, 0.02f, 0.03f, 0.02f, 0.28f, 0.26f, 0.24f);
+          box(cx + fx * 0.135f, 0.34f, cz + fz * 0.135f, 0.05f, 0.012f, 0.012f, 0.86f, 0.78f, 0.20f);         // the eyes
+          box(cx + fx * 0.06f, 0.24f, cz + fz * 0.06f, 0.06f, 0.02f, 0.06f, 0.92f, 0.90f, 0.86f);              // a white bib
+        }
+      }
+    }
     // Teddy's Pickup (pickup_court.h): the Canal court is always
     // painted (baseline, five rings) with a hoop past the north edge and
     // a ball rack at the edge of the court; Teddy stands at the top of
