@@ -140,8 +140,8 @@ int main() {
   require(marketText.find("Cross-streets: Main Street")!=std::string::npos,"the street header names both cross-streets");
   DistrictWorld m; m.enter(15); m.visited|=(1u<<static_cast<unsigned>(AreaId::KelleySquare))|(1u<<static_cast<unsigned>(AreaId::WorcesterCommon));
   BossProgress p; const auto map=mapText(m,p);
-  require(map.find("Cross-street: Main Street to Kelley Square")!=std::string::npos,"the map names the Main Street link from the Common");
-  require(map.find("Cross-street: Main Street to Worcester Common")!=std::string::npos,"the map names the Main Street link from Kelley Square");
+  require(map.find("Cross-street: south on Main Street to Kelley Square")!=std::string::npos,"the map names the Main Street link from the Common");
+  require(map.find("Cross-street: north on Main Street to Worcester Common")!=std::string::npos,"the map names the Main Street link from Kelley Square");
  }
  // --- Session: walking into the north gate travels; a wall press still examines ---
  {

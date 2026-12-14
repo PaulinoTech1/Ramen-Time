@@ -715,8 +715,8 @@ inline std::string mapText(const DistrictWorld& world,const BossProgress& progre
   if(questMarkers!=nullptr) for(const auto& m:*questMarkers) if(m.area==id) { out+="    "; out+=m.line; out+="\n"; }
   if(id==AreaId::NorwichStreet) out+="    Filming location: Dead City (2024).\n";
   // List each cross-street from both visited ends so either district names its exit.
-  if(def.south!=AreaId::Count && (world.visited&(1u<<static_cast<unsigned>(def.south)))) { out+="    Cross-street: "; out+=def.southStreet; out+=" to "; out+=kAreas[static_cast<std::size_t>(def.south)].name; out+=".\n"; }
-  if(def.north!=AreaId::Count && (world.visited&(1u<<static_cast<unsigned>(def.north)))) { out+="    Cross-street: "; out+=def.northStreet; out+=" to "; out+=kAreas[static_cast<std::size_t>(def.north)].name; out+=".\n"; }
+  if(def.south!=AreaId::Count && (world.visited&(1u<<static_cast<unsigned>(def.south)))) { out+="    Cross-street: south on "; out+=def.southStreet; out+=" to "; out+=kAreas[static_cast<std::size_t>(def.south)].name; out+=".\n"; }
+  if(def.north!=AreaId::Count && (world.visited&(1u<<static_cast<unsigned>(def.north)))) { out+="    Cross-street: north on "; out+=def.northStreet; out+=" to "; out+=kAreas[static_cast<std::size_t>(def.north)].name; out+=".\n"; }
  }
  // The Susano line states its state like every boss line: discovered,
  // gate open while the current campaign permits entry, beaten after the fall
