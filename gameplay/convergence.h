@@ -17,6 +17,7 @@
 // once their milestones land, and host-tested now by constructing the
 // completed campaign state, the same way M9's rematch gate is tested.
 #pragma once
+#include <cmath>
 #include "boss_progress.h"
 #include "campaign.h"
 #include "players.h"
@@ -51,6 +52,32 @@ struct Convergence {
    case 6: return "The seventh bowl: The Broth Broker's Broker Seal and The Lantern Fowl's Lantern Seal. Fourteen seals, one bowl, one city. LIMITLESS AJITAMA -- the Domain is awake. Eggs without limit, once a day.";
    default: return ""; // corrupt step never claims the Domain awake
   }
+ }
+ // Phase E3 physical ritual: the disc carries seven visible bowl
+ // seats (material_kit buildConvergenceDisc, same angle/radius;
+ // drift-pinned by living_worcester_phase_e3). Each bowl is offered
+ // standing at its own seat, so the ritual is a walk around the
+ // disc, not seven presses at one spot. Steps/save/XP unchanged.
+ static void seatOffset(int step,float& dx,float& dz) {
+  const float a=static_cast<float>(step)*0.8976f;
+  dx=std::cos(a)*1.0f; dz=std::sin(a)*1.0f;
+ }
+ static const char* seatName(int step) {
+  switch(step) {
+   case 0: return "east";
+   case 1: return "southeast";
+   case 2: return "south";
+   case 3: return "southwest";
+   case 4: return "west";
+   case 5: return "northwest";
+   default: return "north";
+  }
+ }
+ bool nearNextSeat(const std::array<WorldWalker,12>& walkers,unsigned player) const {
+  if(player>=12 || stepsDone<0 || stepsDone>=stepCount()) return false;
+  float dx=0,dz=0; seatOffset(stepsDone,dx,dz);
+  const float px=walkers[player].x-(x+dx),pz=walkers[player].z-(z+dz);
+  return px*px+pz*pz<=0.55f*0.55f;
  }
  bool nearCircle(const std::array<WorldWalker,12>& walkers,unsigned player) const {
   if(player>=12) return false;

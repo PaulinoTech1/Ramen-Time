@@ -247,9 +247,9 @@ int main() {
   HEAP_SESSION(s); exploreIn(s,AreaId::Market,1); s.progress.openingVictory=true;
   grantSeals(s,14); grantGoldenDefeat(s);
   require(s.objectiveState().phase==Session::ObjectivePhase::Convergence,"locked Domain after the rematch is Convergence");
-  require(s.explorationGoal()=="Next: Begin the Ramen Convergence at Worcester Common to wake the Domain. Seven bowls, one press each, at the convergence circle on the east side. Take the west gate.","remote Convergence names purpose, bowls, and circle");
+  require(s.explorationGoal()=="Next: Begin the Ramen Convergence at Worcester Common to wake the Domain. Seven bowls at the seven seats of the convergence disc on the east side. Take the west gate.","remote Convergence names purpose, bowls, and circle");
   s.world.area=AreaId::WorcesterCommon;
-  require(s.explorationGoal()=="Next: Begin the Ramen Convergence here at Worcester Common to wake the Domain. Seven bowls, one press each, at the convergence circle on the east side. Press Confirm at the circle to offer the next bowl.","in-area Convergence names the press");
+  require(s.explorationGoal()=="Next: Begin the Ramen Convergence here at Worcester Common to wake the Domain. Seven bowls at the seven seats of the convergence disc on the east side: walk to each seat and press Confirm to offer its bowl.","in-area Convergence names the press");
  }
  {
   // Early-unlock path: the guide shows no Convergence line anywhere
@@ -430,8 +430,8 @@ int main() {
   s.world.walkers[1].x=5.f; s.world.walkers[1].z=-2.f;
   s.world.walkers[2].x=0.f; s.world.walkers[2].z=0.f;
   const auto lines=s.circlePromptLines(15);
-  require(has(lines,playerLabel(0)+": Press Confirm at the convergence circle to offer Convergence bowl 3 of 7."),"circle prompt names the next bowl for P1");
-  require(has(lines,playerLabel(1)+": Press Confirm at the convergence circle to offer Convergence bowl 3 of 7."),"circle prompt names the next bowl for P2");
+  require(has(lines,playerLabel(0)+": Walk to the south bowl seat on the disc to offer Convergence bowl 3 of 7."),"circle prompt names the next bowl for P1");
+  require(has(lines,playerLabel(1)+": Walk to the south bowl seat on the disc to offer Convergence bowl 3 of 7."),"circle prompt names the next bowl for P2");
   require(lacks(lines,playerLabel(2)),"a player away from the circle reads no prompt");
   require(lacks(lines,"host"),"ungoverned ritual names no host");
   require(has(s.explorationGuideText(15),"offer Convergence bowl 3 of 7"),"circle prompt rides the guide head");
@@ -451,11 +451,11 @@ int main() {
   s.world.walkers[1].x=5.f; s.world.walkers[1].z=-2.f;
   require(s.hostSlot==0,"slot 0 hosts the governed session");
   const auto lines=s.circlePromptLines(3);
-  require(has(lines,playerLabel(0)+": Press Confirm at the convergence circle to offer Convergence bowl 7 of 7. (The host offers the seventh bowl.)"),"host reads the actionable seventh-bowl line + note");
+  require(has(lines,playerLabel(0)+": Walk to the north bowl seat on the disc to offer Convergence bowl 7 of 7. (The host offers the seventh bowl.)"),"host reads the actionable seventh-bowl line + note");
   require(has(lines,playerLabel(1)+": The host offers the seventh bowl."),"non-host reads the host-only note, not an actionable line");
   s.convergence.stepsDone=2;
   const auto early=s.circlePromptLines(3);
-  require(has(early,playerLabel(0)+": Press Confirm") && has(early,playerLabel(1)+": Press Confirm") && lacks(early,"host"),"bowls 1-6 stay a shared ritual when governed");
+  require(has(early,playerLabel(0)+": Walk to the south bowl seat") && has(early,playerLabel(1)+": Walk to the south bowl seat") && lacks(early,"host"),"bowls 1-6 stay a shared ritual when governed");
  }
  {
   // Gate-open choice: offer step for all, accept host-only when
@@ -477,7 +477,7 @@ int main() {
   s.convergence.stepsDone=2;
   const auto lines=s.circlePromptLines(3);
   require(has(lines,playerLabel(0)+": Press Confirm at the convergence circle to face the choice at the secret gate. (The host accepts the choice.)"),"host reads the actionable accept line + note");
-  require(has(lines,playerLabel(1)+": Press Confirm at the convergence circle to offer Convergence bowl 3 of 7."),"blocked non-host reads the ritual line their press would honor");
+  require(has(lines,playerLabel(1)+": Walk to the south bowl seat on the disc to offer Convergence bowl 3 of 7."),"blocked non-host reads the ritual line their press would honor");
   // Ritual complete: the blocked non-host reads the host note.
   s.convergence.complete=true; s.convergence.stepsDone=7;
   require(has(s.circlePromptLines(3),playerLabel(1)+": The host accepts the choice."),"blocked non-host with no ritual reads the host note");

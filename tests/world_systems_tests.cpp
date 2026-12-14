@@ -245,6 +245,7 @@ int main() {
   s.step(idle(),4095);
   for(int beat=0;beat<6;beat++) {
    const unsigned slot=beat%2==0?0u:1u;
+   float dx,dz; Convergence::seatOffset(beat,dx,dz); s.world.walkers[slot]={5.f+dx,-2.f+dz}; // E3: stand at the bowl seat
    s.step(press(slot),4095);
    require(s.convergence.stepsDone==beat+1,"each shared press completes one bowl");
    require(s.convergence.activePlayer==static_cast<int>(slot),"each bowl names its initiating player");
@@ -253,6 +254,7 @@ int main() {
    require(!s.convergence.active,"the beat expires after its dialogue ticks");
   }
   require(s.convergence.nextUnlocks(),"the seventh bowl is the unlock");
+  { float dx,dz; Convergence::seatOffset(6,dx,dz); s.world.walkers[0]={5.f+dx,-2.f+dz}; s.world.walkers[1]={5.f+dx,-2.f+dz}; } // E3: seventh seat
   s.step(press(1),4095);
   require(s.convergence.stepsDone==6 && !s.convergence.complete && !s.domain.domainUnlocked,"a non-host seventh bowl is ignored");
   for(int t=0;t<241;t++) s.step(idle(),4095);
@@ -268,6 +270,7 @@ int main() {
   Session s; exploreIn(s,AreaId::WorcesterCommon); grantSeals(s); grantGolden(s); atCircle(s,1);
   s.step(idle(),4095);
   for(int beat=0;beat<7;beat++) {
+   float dx,dz; Convergence::seatOffset(beat,dx,dz); s.world.walkers[1]={5.f+dx,-2.f+dz}; // E3 seat
    s.step(press(1),4095);
    for(int t=0;t<241;t++) s.step(idle(),4095);
   }

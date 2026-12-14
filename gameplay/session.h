@@ -1589,8 +1589,8 @@ struct Session {
    // F7: the purpose (wake the Domain), the seven-bowl structure, and
    // the circle location, so the ritual is playable from guidance
    // alone. F11: the remote direction rides directionClause.
-   if(o.area==world.area) return "Next: Begin the Ramen Convergence here at Worcester Common to wake the Domain. Seven bowls, one press each, at the convergence circle on the east side. Press Confirm at the circle to offer the next bowl.";
-   std::string line="Next: Begin the Ramen Convergence at Worcester Common to wake the Domain. Seven bowls, one press each, at the convergence circle on the east side.";
+   if(o.area==world.area) return "Next: Begin the Ramen Convergence here at Worcester Common to wake the Domain. Seven bowls at the seven seats of the convergence disc on the east side: walk to each seat and press Confirm to offer its bowl.";
+   std::string line="Next: Begin the Ramen Convergence at Worcester Common to wake the Domain. Seven bowls at the seven seats of the convergence disc on the east side.";
    const auto clause=directionClause(o.area);
    if(!clause.empty()) line+=" "+clause;
    return line;
@@ -2003,8 +2003,29 @@ struct Session {
  // walked straight to a locked gate saw no [LOCKED GATE] line and no
  // way home. The banner keeps the locked-gate lines under it; open-gate
  // and other prompts still wait for the guide. Display-only.
+ // Phase E2: post a banner through the priority rule. Equal-or-
+ // higher priority replaces the live banner; lower priority waits
+ // in the single pending slot (newest pending wins) and shows when
+ // the live banner expires. Returns true when shown immediately.
+ bool postBanner(const std::string& text,int ticks,BannerPriority priority) {
+  if(text.empty()) return false;
+  const BannerPriority live=bannerPriorityOf(ambientText);
+  if(ambientText.empty() || bannerShouldReplace(live,ambientTextTicks,priority)) {
+   ambientText=text; ambientTextTicks=ticks; ambientPage=0; ambientPageSource=text;
+   return true;
+  }
+  pendingBannerText=text; pendingBannerTicks=ticks; pendingBannerPriority=priority;
+  return false;
+ }
+ int ambientPageCount() const { return bannerPageCount(ambientText); }
+ bool ambientPaging() const {
+  return ambientTextTicks>0 && ambientPageCount()>1 && ambientPage<ambientPageCount()-1;
+ }
  std::string ambientBannerText(unsigned presence) const {
-  std::string text="WORCESTER\n"+ambientText;
+  // Phase E2: display one page (<=170 chars); ambientText stays the
+  // whole banner so TTS and priority classification read it whole.
+  const int page=(ambientPageSource==ambientText)?ambientPage:0;
+  std::string text="WORCESTER\n"+bannerPage(ambientText,page);
   if(!world.exploring) return text;
   const std::string gates=gatePromptLines(presence);
   std::size_t at=0;
@@ -2442,7 +2463,12 @@ struct Session {
     line="Press Confirm at the convergence circle to face the choice at the secret gate.";
     if(governed) line+=" (The host accepts the choice.)";
    } else if(convClaimable) {
-    line="Press Confirm at the convergence circle to offer Convergence bowl "+std::to_string(std::min(convergence.stepsDone+1,Convergence::stepCount()))+" of 7.";
+    // Phase E3: the prompt names the seat to stand at; at the seat
+    // it names the press. Shape/text, never color alone.
+    if(convergence.nearNextSeat(world.walkers,i))
+     line="Press Confirm at the "+std::string(Convergence::seatName(convergence.stepsDone))+" seat to offer Convergence bowl "+std::to_string(std::min(convergence.stepsDone+1,Convergence::stepCount()))+" of 7.";
+    else
+     line="Walk to the "+std::string(Convergence::seatName(convergence.stepsDone))+" bowl seat on the disc to offer Convergence bowl "+std::to_string(std::min(convergence.stepsDone+1,Convergence::stepCount()))+" of 7.";
     if(governed && convergence.nextUnlocks()) line+=" (The host offers the seventh bowl.)";
    } else if(gateLive) {
     line="The host accepts the choice.";
@@ -2544,7 +2570,7 @@ struct Session {
   if(area==AreaId::Canal && world.nearBrothLab(i) && !defeated(BossId::TonkotsuTitan)) return true;
   if(area==AreaId::WorcesterCommon && world.nearTruffleHouse(i) && !defeated(BossId::TruffleTyrant)) return true;
   if(area==AreaId::WorcesterCommon && world.nearConvergenceCircle(i) && susanoGateOpen(bossProgress,domain) && !bossProgress.susanoDefeated && (!susanoChoice.active || hostConfirms(static_cast<int>(i)))) return true;
-  if(area==AreaId::WorcesterCommon && world.nearConvergenceCircle(i) && convergenceEarned(bossProgress) && !convergence.complete && (!convergence.nextUnlocks() || hostConfirms(static_cast<int>(i)))) return true;
+  if(area==AreaId::WorcesterCommon && world.nearConvergenceCircle(i) && convergence.nearNextSeat(world.walkers,i) && convergenceEarned(bossProgress) && !convergence.complete && (!convergence.nextUnlocks() || hostConfirms(static_cast<int>(i)))) return true;
   if(area==AreaId::Market && world.nearGoldenRematch(i) && !world.nearGate(i) && goldenRematchAvailable(bossProgress)) return true;
   if(area==AreaId::Market && world.nearMarketFrontDoor(i) && !world.nearGate(i)) return true;
   if(area==AreaId::Market && world.nearGreenHillPark(i) && !world.nearGate(i)) return true;
@@ -5025,6 +5051,18 @@ struct Session {
  bool domainShowGranted{};
  std::array<bool,12> antidoteHeld{};
  std::string ambientText{};
+ // Phase E2 banner discipline: paging + priority state, transient,
+ // never saved. ambientPageSource detects a new banner (page resets
+ // to 0); the pending slot holds one lower-priority banner until the
+ // live one expires; voiceHold decouples TTS completion from dwell.
+ int ambientPage{};
+ std::string ambientPageSource;
+ std::array<bool,12> ambientConfirmHeld{};
+ std::string pendingBannerText;
+ int pendingBannerTicks{};
+ BannerPriority pendingBannerPriority{BannerPriority::Low};
+ std::string voiceHoldText;
+ long long voiceHoldUntilTick{};
  std::string npcDialogueBanner;
  std::string npcDialogueSpeech;
  bool npcDialoguePending{};
@@ -5140,7 +5178,12 @@ struct Session {
  }
  // The live XP/level-up pop-up marker block for the text surfaces,
  // empty when no card is showing. Display-only.
- std::string xpPopupText() { return xpPopupBlock(xpPopups,sessionTick); }
+ std::string xpPopupText() {
+  // Phase E2: no pop-up card stacked on a live banner; the queue
+  // defers in step() so the award shows after the banner clears.
+  if(xpPopupSuppressed(!ambientText.empty() && ambientTextTicks>0)) return "";
+  return xpPopupBlock(xpPopups,sessionTick);
+ }
  void dismissXpPopups() { xpPopups.clear(); }
  // A boss win grants 100 XP to each present player; a repeat win against
  // the SAME boss grants half. Repeat is per boss, from the boss record:
@@ -7387,9 +7430,9 @@ struct Session {
    {
     const Arena& calloutArena=regional.has_value()?regional->arena():arena;
     companions.observeCallouts(calloutArena,presence&~companions.mask,inLiveFight);
-    if(ambientText.empty() || ambientTextTicks<=0) {
+    {
      std::string line=companions.takeCallout();
-     if(!line.empty()) { ambientText=line; ambientTextTicks=bannerDwellTicks(line,180,longerPrompts); }
+     if(!line.empty()) postBanner(line,bannerDwellTicks(line,180,longerPrompts),BannerPriority::Low);
     }
    }
   }
@@ -7566,12 +7609,64 @@ struct Session {
   // that never elapsed outside exploration). Suite and video returns
   // above consume no sim ticks, so they stay frozen there by design;
   // tutorial/epilogue keep their own decrement before their returns.
-  if(ambientTextTicks>0 && --ambientTextTicks==0) ambientText.clear();
+  // Phase E2 paging: a multi-page banner is player-paced. Confirm
+  // advances the page (only when the press has no stronger claim:
+  // no gate, boss, shop, or chat target for that player), Dodge
+  // dismisses it, and the timer holds while pages remain so lore
+  // never pins on a 29-44 s dwell nor expires mid-read.
+  if(ambientText!=ambientPageSource) { ambientPageSource=ambientText; ambientPage=0; }
+  if(world.exploring && ambientPaging()) {
+   for(unsigned i=0;i<12;i++) {
+    const bool present=(presence&(1u<<i))!=0 && in[i].connected && !companions.isCompanion(static_cast<int>(i));
+    const bool pressed=present && !in[i].cancel && (in[i].interact || in[i].fire);
+    const bool edge=pressed && !ambientConfirmHeld[i];
+    ambientConfirmHeld[i]=pressed;
+    if(!edge) continue;
+    // A world claim wins over a page turn: gate, boss, door/landmark,
+    // any talk candidate, and the spot interactions (Sunday Hall,
+    // recipe trace, pantry vendor, pickup court). Paging is for a
+    // press that would otherwise do nothing.
+    if(world.nearGate(i) || bossChallengeAt(i)!=BossId::Count || interactClaimedAboveChats(i)
+       || !talkCandidates(i).empty()
+       || nearestSundayHallSpot(world.area,world.walkers[i].x,world.walkers[i].z,sundayHallOpenNow())>=0
+       || nearestRecipeTrace(quests,world.area,world.walkers[i].x,world.walkers[i].z)>=0
+       || nearestPantryVendor(world.area,world.walkers[i].x,world.walkers[i].z)>=0
+       || nearestPickupSpot(world.area,world.walkers[i].x,world.walkers[i].z,pickup.active)>=0
+       || nearCrazyNpc(world.area,world.walkers[i].x,world.walkers[i].z)) continue; // Anselm pages himself
+    // E3: a Convergence seat press (or secret-gate choice) wins over a page turn.
+    if(world.area==AreaId::WorcesterCommon && world.nearConvergenceCircle(i)
+       && (convergence.nearNextSeat(world.walkers,i) || susanoGateOpen(bossProgress,domain))) continue;
+    if(openShopAt(world.area,world.walkers[i].x,world.walkers[i].z,bossProgress)!=nullptr) continue;
+    ++ambientPage;
+    ambientTextTicks=std::max(ambientTextTicks,bannerDwellTicks(ambientText,240,longerPrompts));
+    world.requireRelease();
+    break;
+   }
+   // Player-paced hold is for talk/lore pages; generic long banners
+   // (victory, arrival) expire on their authored schedule, with
+   // Confirm paging available inside that window.
+   if(bannerPriorityOf(ambientText)==BannerPriority::Talk && ambientTextTicks<60) ambientTextTicks=60;
+  } else {
+   for(unsigned i=0;i<12;i++) ambientConfirmHeld[i]=(presence&(1u<<i))!=0 && in[i].connected && !in[i].cancel && (in[i].interact || in[i].fire);
+  }
+  if(ambientTextTicks>0 && --ambientTextTicks==0) {
+   ambientText.clear(); ambientPage=0; ambientPageSource.clear();
+   // Phase E2: the pending lower-priority banner takes the slot.
+   if(!pendingBannerText.empty()) {
+    ambientText=pendingBannerText; ambientTextTicks=pendingBannerTicks;
+    ambientPageSource=ambientText; ambientPage=0;
+    pendingBannerText.clear(); pendingBannerTicks=0;
+   }
+  }
+  // Phase E2: XP pop-ups defer while a banner is live (no stacking,
+  // no lost award: card start ticks shift with the banner).
+  if(!ambientText.empty() && ambientTextTicks>0 && !xpPopups.entries.empty())
+   for(auto& entry:xpPopups.entries) ++entry.startTick;
   // Phase E1 guidance clock: objective or area change reopens the
   // show window; time exploring outside the objective area with the
   // same objective counts toward acknowledgement. Teaching phase
   // (before seal 1) never fades, so the counters simply stay armed.
-  if(world.exploring && !suite.active) {
+  if(world.exploring && !suite.active && !regional.has_value()) { // not in a fight tick (alloc ceiling)
    const auto o=objectiveState();
    const int key=(static_cast<int>(o.phase)<<16)|(static_cast<int>(o.seal)<<8)|(validatedActiveQuest()+1);
    if(key!=guidanceObjectiveKey) { guidanceObjectiveKey=key; guidanceShowTicksLeft=kGuidanceShowTicks; guidanceIgnoredTicks=0; }
@@ -8333,7 +8428,7 @@ struct Session {
     // the ritual still completes and grants nothing. One of two Domain
     // unlock call sites in the game. Routes after the Susano choice:
     // when the secret gate stands open the choice wins the press.
-    if(world.area==AreaId::WorcesterCommon && world.nearConvergenceCircle(i) && convergenceEarned(bossProgress) && !convergence.complete) {
+    if(world.area==AreaId::WorcesterCommon && world.nearConvergenceCircle(i) && convergence.nearNextSeat(world.walkers,i) && convergenceEarned(bossProgress) && !convergence.complete) {
      // Host authority (Phase F): bowls 1-6 are a shared ritual, but the
      // seventh bowl unlocks the Domain, so when governed only the host
      // slot may offer it. A non-host press is ignored (no consume, no
