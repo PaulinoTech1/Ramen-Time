@@ -80,11 +80,16 @@ inline void forceCloseMap(MapState& m) { m.open=false; m.owner=-1; }
 // gate-to-gate edge. The 13 is the route-time abstraction, not the
 // literal camera gate pitch.
 inline constexpr float kMapEdgeOutdoor=13.f, kMapEdgeInterior=2.f;
+// RT-13 (Boss 2026-12-14, route times by real length): an area floor is
+// 16 wide west-to-east but 21.56 deep north-to-south (world.h tile
+// pitch), so a north/south crossing is 21.56/16 times as long as a
+// west/east one. North/south edges cost 13 * 21.56/16 = 17.5175.
+inline constexpr float kMapEdgeNorthSouth=kMapEdgeOutdoor*21.56f/16.f;
 inline bool mapEdge(AreaId a,AreaId b,float& distance) {
  if(!mapAreaValid(a) || !mapAreaValid(b) || a==b) return false;
  const auto& def=kAreas[static_cast<std::size_t>(a)];
  if(def.west==b || def.east==b) { distance=kMapEdgeOutdoor; return true; }
- if(def.south==b || def.north==b) { distance=kMapEdgeOutdoor; return true; }
+ if(def.south==b || def.north==b) { distance=kMapEdgeNorthSouth; return true; }
  if((a==AreaId::PortlandStreet && b==AreaId::TechnocopiaLobby) || (a==AreaId::TechnocopiaLobby && b==AreaId::PortlandStreet)) { distance=kMapEdgeInterior; return true; }
  if((a==AreaId::TechnocopiaLobby && b==AreaId::TechnocopiaResearch) || (a==AreaId::TechnocopiaResearch && b==AreaId::TechnocopiaLobby)) { distance=kMapEdgeInterior; return true; }
  return false;
@@ -128,24 +133,31 @@ inline std::string areaShortName(AreaId area) {
 // units/tick (2.4/s), a scooter is 0.08 (4.8/s, exactly 2x). The times
 // are the walk the player still has to make; the map never teleports.
 struct MapRoute { std::vector<AreaId> path{}; float distance{}; float walkSeconds{}; float scooterSeconds{}; };
+// RT-13: Dijkstra by distance (was BFS by hop count). With equal edge
+// costs the two agree; with the longer north/south edges the route and
+// its times follow the shortest walk, not the fewest gates. Ties keep
+// the lowest area index, so the result is deterministic.
 inline MapRoute mapRoute(AreaId from,AreaId to,unsigned knownAreas=(1u<<static_cast<unsigned>(AreaId::Count))-1u) {
  MapRoute route;
  if(!mapAreaValid(from) || !mapAreaValid(to)) return route;
  if(from==to) { route.path.push_back(from); return route; }
  std::array<int,kWorldAreas> prev{}; prev.fill(-1);
- std::array<float,kWorldAreas> dist{}; dist.fill(0);
- std::array<AreaId,kWorldAreas> q{}; std::size_t qHead=0,qTail=0;
- q[qTail++]=from; prev[static_cast<std::size_t>(from)]=static_cast<int>(from);
- while(qHead<qTail) {
-  const auto cur=q[qHead++];
+ std::array<float,kWorldAreas> dist{}; dist.fill(std::numeric_limits<float>::infinity());
+ std::array<bool,kWorldAreas> done{}; done.fill(false);
+ dist[static_cast<std::size_t>(from)]=0.f; prev[static_cast<std::size_t>(from)]=static_cast<int>(from);
+ for(;;) {
+  int cur=-1;
+  for(int i=0;i<kWorldAreas;i++) if(!done[static_cast<std::size_t>(i)] && std::isfinite(dist[static_cast<std::size_t>(i)]) && (cur<0 || dist[static_cast<std::size_t>(i)]<dist[static_cast<std::size_t>(cur)])) cur=i;
+  if(cur<0) break;
+  done[static_cast<std::size_t>(cur)]=true;
+  if(cur==static_cast<int>(to)) break;
   for(int i=0;i<kWorldAreas;i++) {
    const auto next=static_cast<AreaId>(i);
    if((knownAreas&(1u<<static_cast<unsigned>(i)))==0) continue;
-   if(prev[static_cast<std::size_t>(next)]>=0) continue;
-   float d=0; if(!mapEdge(cur,next,d)) continue;
-   prev[static_cast<std::size_t>(next)]=static_cast<int>(cur);
-   dist[static_cast<std::size_t>(next)]=dist[static_cast<std::size_t>(cur)]+d;
-   q[qTail++]=next;
+   if(done[static_cast<std::size_t>(i)]) continue;
+   float d=0; if(!mapEdge(static_cast<AreaId>(cur),next,d)) continue;
+   const float nd=dist[static_cast<std::size_t>(cur)]+d;
+   if(nd<dist[static_cast<std::size_t>(i)]) { dist[static_cast<std::size_t>(i)]=nd; prev[static_cast<std::size_t>(i)]=cur; }
   }
  }
  if(prev[static_cast<std::size_t>(to)]<0) return route; // unreachable
@@ -389,28 +401,32 @@ struct ObjectiveRoute {
 // same route as before.
 inline ObjectiveRoute objectiveRoute(AreaId from,AreaId to,const BossProgress& progress,unsigned knownAreas=(1u<<static_cast<unsigned>(AreaId::Count))-1u,AreaId avoidHop=AreaId::Count) {
  ObjectiveRoute route;
+ // RT-13: Dijkstra by distance, like mapRoute, so the objective route
+ // and the map route agree on the shortest walk once north/south
+ // edges are longer than west/east ones.
  auto search=[&](bool allowGuarded)->bool {
   route=ObjectiveRoute{};
   if(!mapAreaValid(from) || !mapAreaValid(to)) return false;
   if(from==to) { route.path.push_back(from); return true; }
   std::array<int,kWorldAreas> prev{}; prev.fill(-1);
-  std::array<float,kWorldAreas> dist{}; dist.fill(0);
-  // Perf depth 2: fixed ring instead of std::queue (deque chunks
-  // allocated per search); at most kWorldAreas areas ever queue.
-  std::array<AreaId,kWorldAreas> q{}; std::size_t qHead=0,qTail=0;
-  q[qTail++]=from; prev[static_cast<std::size_t>(from)]=static_cast<int>(from);
-  while(qHead<qTail) {
-   const auto cur=q[qHead++];
+  std::array<float,kWorldAreas> dist{}; dist.fill(std::numeric_limits<float>::infinity());
+  std::array<bool,kWorldAreas> done{}; done.fill(false);
+  dist[static_cast<std::size_t>(from)]=0.f; prev[static_cast<std::size_t>(from)]=static_cast<int>(from);
+  for(;;) {
+   int cur=-1;
+   for(int i=0;i<kWorldAreas;i++) if(!done[static_cast<std::size_t>(i)] && std::isfinite(dist[static_cast<std::size_t>(i)]) && (cur<0 || dist[static_cast<std::size_t>(i)]<dist[static_cast<std::size_t>(cur)])) cur=i;
+   if(cur<0) break;
+   done[static_cast<std::size_t>(cur)]=true;
+   if(cur==static_cast<int>(to)) break;
    for(int i=0;i<kWorldAreas;i++) {
     const auto next=static_cast<AreaId>(i);
     if((knownAreas&(1u<<static_cast<unsigned>(i)))==0) continue;
-    if(prev[static_cast<std::size_t>(next)]>=0) continue;
-    float d=0; if(!mapEdge(cur,next,d)) continue;
-    if(avoidHop!=AreaId::Count && cur==from && next==avoidHop) continue;
-    if(hopOriginGuard(cur,next,progress)!=BossId::Count && !allowGuarded) continue;
-    prev[static_cast<std::size_t>(next)]=static_cast<int>(cur);
-    dist[static_cast<std::size_t>(next)]=dist[static_cast<std::size_t>(cur)]+d;
-    q[qTail++]=next;
+    if(done[static_cast<std::size_t>(i)]) continue;
+    float d=0; if(!mapEdge(static_cast<AreaId>(cur),next,d)) continue;
+    if(avoidHop!=AreaId::Count && cur==static_cast<int>(from) && next==avoidHop) continue;
+    if(hopOriginGuard(static_cast<AreaId>(cur),next,progress)!=BossId::Count && !allowGuarded) continue;
+    const float nd=dist[static_cast<std::size_t>(cur)]+d;
+    if(nd<dist[static_cast<std::size_t>(i)]) { dist[static_cast<std::size_t>(i)]=nd; prev[static_cast<std::size_t>(i)]=cur; }
    }
   }
   if(prev[static_cast<std::size_t>(to)]<0) return false;

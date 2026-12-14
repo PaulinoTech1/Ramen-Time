@@ -107,22 +107,22 @@ int main() {
  // --- Route planning uses the cross-streets ---
  {
   float e=0;
-  require(mapEdge(AreaId::KelleySquare,AreaId::WorcesterCommon,e) && near(e,13),"Kelley Square and the Common are joined by Main Street (13 units)");
-  require(mapEdge(AreaId::WorcesterCommon,AreaId::KelleySquare,e) && near(e,13),"the Main Street edge is reciprocal");
-  require(mapEdge(AreaId::SouthbridgeStreet,AreaId::PortlandStreet,e) && near(e,13),"Southbridge Street and Portland Street are joined by Green Street and Franklin Street (13 units)");
+  require(mapEdge(AreaId::KelleySquare,AreaId::WorcesterCommon,e) && near(e,kMapEdgeNorthSouth),"Kelley Square and the Common are joined by Main Street (north/south, 17.5 units)");
+  require(mapEdge(AreaId::WorcesterCommon,AreaId::KelleySquare,e) && near(e,kMapEdgeNorthSouth),"the Main Street edge is reciprocal");
+  require(mapEdge(AreaId::SouthbridgeStreet,AreaId::PortlandStreet,e) && near(e,kMapEdgeNorthSouth),"Southbridge Street and Portland Street are joined by Green Street and Franklin Street (13 units)");
   require(!mapEdge(AreaId::Market,AreaId::SouthbridgeStreet,e),"Market and Southbridge Street are still not directly joined");
   const auto s=mapRoute(AreaId::Market,AreaId::SouthbridgeStreet);
   require(s.path.size()==3 && s.path[0]==AreaId::Market && s.path[1]==AreaId::PortlandStreet && s.path[2]==AreaId::SouthbridgeStreet,"the Market-to-Southbridge route now goes via Portland Street, not the long way round");
-  require(near(s.distance,26),"the Market-to-Southbridge route is 26 units via the cross-street");
-  require(near(s.walkSeconds,26/(kWalkSpeedPerTick*60.f),0.01f),"the route ETA uses the configured walking speed");
+  require(near(s.distance,13+kMapEdgeNorthSouth),"the Market-to-Southbridge route is 30.5 units via the cross-street (13 west + 17.5 south, RT-13)");
+  require(near(s.walkSeconds,(13+kMapEdgeNorthSouth)/(kWalkSpeedPerTick*60.f),0.01f),"the route ETA uses the configured walking speed");
   require(near(s.scooterSeconds,s.walkSeconds/2,0.01f),"a scooter halves the Southbridge walk");
   const auto ns=mapRoute(AreaId::NorwichStreet,AreaId::SouthbridgeStreet);
-  require(ns.path.size()==4 && ns.path[1]==AreaId::Canal && ns.path[2]==AreaId::KelleySquare && ns.path[3]==AreaId::SouthbridgeStreet,"the Norwich-to-Southbridge route goes via the Canal and Kelley Square");
-  require(near(ns.distance,39),"the Norwich-to-Southbridge route is 39 units via Foster Street");
+  require(ns.path.size()==4 && ns.path[1]==AreaId::WorcesterCommon && ns.path[2]==AreaId::PortlandStreet && ns.path[3]==AreaId::SouthbridgeStreet,"the Norwich-to-Southbridge route goes via the Common and Portland Street (RT-13: one north/south crossing beats two)");
+  require(near(ns.distance,26+kMapEdgeNorthSouth),"the Norwich-to-Southbridge route is 43.5 units (RT-13: two west/east hops and one north/south crossing)");
   const auto k=mapRoute(AreaId::Market,AreaId::KelleySquare);
   require(k.path.size()==3 && near(k.distance,26),"the Market-to-Kelley route is unchanged at 26 units via the Canal");
   const auto n=mapRoute(AreaId::Market,AreaId::NorwichStreet);
-  require(n.path.size()==3 && n.path[1]==AreaId::Canal && near(n.distance,26),"the Market-to-Norwich route goes through the Canal in 26 units");
+  require(n.path.size()==3 && n.path[1]==AreaId::Canal && near(n.distance,13+kMapEdgeNorthSouth),"the Market-to-Norwich route goes through the Canal in 30.5 units (RT-13)");
  }
  // --- The street text and the map name the cross-streets ---
  {

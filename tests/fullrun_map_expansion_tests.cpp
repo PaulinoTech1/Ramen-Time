@@ -91,9 +91,9 @@ int main() {
     const std::pair<AreaId, float> pinned[12] = {
         {AreaId::Market, 0},          {AreaId::Canal, 13},
         {AreaId::KelleySquare, 26},   {AreaId::PortlandStreet, 13},
-        {AreaId::WorcesterCommon, 26}, {AreaId::NorwichStreet, 26},
-        {AreaId::SouthbridgeStreet, 26}, {AreaId::QuinsigamondLake, 13},
-        {AreaId::ShrewsburyStreet, 26}, {AreaId::ElmPark, 39},
+        {AreaId::WorcesterCommon, 26}, {AreaId::NorwichStreet, 13 + kMapEdgeNorthSouth},
+        {AreaId::SouthbridgeStreet, 13 + kMapEdgeNorthSouth}, {AreaId::QuinsigamondLake, kMapEdgeNorthSouth},
+        {AreaId::ShrewsburyStreet, 13 + kMapEdgeNorthSouth}, {AreaId::ElmPark, 26 + kMapEdgeNorthSouth},
         {AreaId::TechnocopiaLobby, 15}, {AreaId::TechnocopiaResearch, 17},
     };
     for (const auto& [dest, dist] : pinned) {

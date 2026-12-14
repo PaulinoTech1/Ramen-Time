@@ -65,7 +65,7 @@ int main() {
   // An unguarded detour wins outright: Kelley to the Canal no longer
   // uses the Chashu Emperor's west gate at all.
   const auto detour=objectiveRoute(AreaId::KelleySquare,AreaId::Canal,p);
-  require(detour.path.size()==5 && detour.path[1]==AreaId::WorcesterCommon && detour.path[2]==AreaId::ElmPark && detour.path[3]==AreaId::NorwichStreet && !detour.usesGuardedHop,"avoidHop: an unguarded detour beats the guarded direct hop");
+  require(detour.path.size()==5 && detour.path[1]==AreaId::SouthbridgeStreet && detour.path[2]==AreaId::QuinsigamondLake && detour.path[3]==AreaId::Market && !detour.usesGuardedHop,"avoidHop: an unguarded detour beats the guarded direct hop");
  }
  // --- B10: both routes, exact wording, C2 over both guards ---
  {

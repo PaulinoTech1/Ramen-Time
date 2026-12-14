@@ -50,8 +50,8 @@ int main() {
     require(canal.south == AreaId::NorwichStreet && norwich.north == AreaId::Canal, "Foster Street links Canal <-> Norwich Street");
     const auto routeToLake = mapRoute(AreaId::Market, AreaId::QuinsigamondLake);
     require(routeToLake.path.size() == 2, "Market -> Quinsigamond Lake is now a direct 1-hop open link");
-    require(std::abs(routeToLake.walkSeconds - 13.f / 3.6f) < 1e-3f, "mapRoute walkSeconds uses updated 3.6 u/s speed");
-    require(std::abs(routeToLake.scooterSeconds - 13.f / 7.2f) < 1e-3f, "mapRoute scooterSeconds uses updated 7.2 u/s speed");
+    require(std::abs(routeToLake.walkSeconds - kMapEdgeNorthSouth / 3.6f) < 1e-3f, "mapRoute walkSeconds uses updated 3.6 u/s speed over the north/south length");
+    require(std::abs(routeToLake.scooterSeconds - kMapEdgeNorthSouth / 7.2f) < 1e-3f, "mapRoute scooterSeconds uses updated 7.2 u/s speed");
   }
 
   // 3. Widened gate trigger catches off-center players while keeping arrivalFormation clear

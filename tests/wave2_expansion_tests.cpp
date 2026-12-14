@@ -38,17 +38,17 @@ int main() {
     require(r.path.size() == 3 && r.path[0] == AreaId::Market &&
                 r.path[1] == AreaId::Canal && r.path[2] == AreaId::NorwichStreet,
             "Market to Norwich runs via the Canal (Foster Street south link)");
-    require(near(r.distance, 26), "Market to Norwich is 26 units (13 + 13)");
-    require(near(r.walkSeconds, 26 / 3.6f), "walking 26 units takes 26/3.6 seconds");
-    require(near(r.scooterSeconds, 26 / 7.2f), "scooter takes 26/7.2 seconds on the same link");
+    require(near(r.distance, 13 + kMapEdgeNorthSouth), "Market to Norwich is 30.5 units (13 east + 17.5 south)");
+    require(near(r.walkSeconds, (13 + kMapEdgeNorthSouth) / 3.6f), "walking 30.5 units takes 30.5/3.6 seconds");
+    require(near(r.scooterSeconds, (13 + kMapEdgeNorthSouth) / 7.2f), "scooter takes 30.5/7.2 seconds on the same link");
     require(near(r.walkSeconds, 2 * r.scooterSeconds, 0.01f),
             "scooter is exactly 2x walking speed on the Canal link");
     // The two legs separately: Market-Canal and Canal-Norwich are 13 each.
     float d = 0;
     require(mapEdge(AreaId::Market, AreaId::Canal, d) && near(d, 13),
             "Market-Canal leg is 13 units");
-    require(mapEdge(AreaId::Canal, AreaId::NorwichStreet, d) && near(d, 13),
-            "Canal-Norwich leg is 13 units (Foster Street)");
+    require(mapEdge(AreaId::Canal, AreaId::NorwichStreet, d) && near(d, kMapEdgeNorthSouth),
+            "Canal-Norwich leg is 17.5 units (Foster Street, north/south)");
   }
   // --- Scooter timing on that link: ramp-up, cruise, and link time ---
   {

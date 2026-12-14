@@ -34,7 +34,7 @@ int main() {
   require(!mapEdge(AreaId::Market,AreaId::KelleySquare,d),"Market and Kelley Square are not directly joined");
   require(!mapEdge(AreaId::Market,AreaId::Market,d),"an area is not joined to itself");
  }
- // --- Route planning: BFS, walk vs scooter times ---
+ // --- Route planning: shortest walk (RT-13 Dijkstra), walk vs scooter times ---
  {
   const auto r=mapRoute(AreaId::Market,AreaId::KelleySquare);
   require(r.path.size()==3 && r.path[0]==AreaId::Market && r.path[1]==AreaId::Canal && r.path[2]==AreaId::KelleySquare,"the Market-to-Kelley route goes via the Canal");
@@ -52,33 +52,35 @@ int main() {
   // Cross-streets (Historical Worcester M8): Main Street between Kelley
   // Square and the Common, Green Street and Franklin Street between
   // Southbridge Street and Portland Street.
-  require(mapEdge(AreaId::KelleySquare,AreaId::WorcesterCommon,e) && near(e,13),"Kelley Square and the Common are joined by Main Street (13 units)");
-  require(mapEdge(AreaId::SouthbridgeStreet,AreaId::PortlandStreet,e) && near(e,13),"Southbridge Street and Portland Street are joined by Green Street and Franklin Street (13 units)");
+  require(mapEdge(AreaId::KelleySquare,AreaId::WorcesterCommon,e) && near(e,kMapEdgeNorthSouth),"Kelley Square and the Common are joined by Main Street (north/south, 17.5 units)");
+  require(mapEdge(AreaId::SouthbridgeStreet,AreaId::PortlandStreet,e) && near(e,kMapEdgeNorthSouth),"Southbridge Street and Portland Street are joined by Green Street and Franklin Street (north/south, 17.5 units)");
   require(!mapEdge(AreaId::Market,AreaId::SouthbridgeStreet,e),"Market and Southbridge Street are not directly joined");
   const auto s=mapRoute(AreaId::Market,AreaId::SouthbridgeStreet);
   require(s.path.size()==3 && s.path[1]==AreaId::PortlandStreet && s.path[2]==AreaId::SouthbridgeStreet,"the Market-to-Southbridge route goes via Portland Street and the cross-street (M8)");
-  require(near(s.distance,26),"the Market-to-Southbridge route is 26 units");
-  require(near(s.walkSeconds,26/3.6f,0.01f),"walking 26 units takes 26/3.6 seconds");
-  require(near(s.scooterSeconds,26/7.2f,0.01f),"a scooter halves the Southbridge walk");
+  require(near(s.distance,13+kMapEdgeNorthSouth),"the Market-to-Southbridge route is 30.5 units (RT-13: 13 west + 17.5 south)");
+  require(near(s.walkSeconds,(13+kMapEdgeNorthSouth)/3.6f,0.01f),"walking 30.5 units takes 30.5/3.6 seconds");
+  require(near(s.scooterSeconds,(13+kMapEdgeNorthSouth)/7.2f,0.01f),"a scooter halves the Southbridge walk");
   // Norwich Street (Broth Walkers): west of Worcester Common.
   require(mapEdge(AreaId::WorcesterCommon,AreaId::NorwichStreet,e) && near(e,13),"Worcester Common and Norwich Street are joined by an outdoor edge (13 units)");
   require(!mapEdge(AreaId::Market,AreaId::NorwichStreet,e),"Market and Norwich Street are not directly joined");
   const auto n=mapRoute(AreaId::Market,AreaId::NorwichStreet);
   require(n.path.size()==3 && n.path[1]==AreaId::Canal && n.path[2]==AreaId::NorwichStreet,"Market reaches Norwich via the new Canal link");
-  require(near(n.distance,26),"the Market-to-Norwich route is 26 units");
+  require(near(n.distance,13+kMapEdgeNorthSouth),"the Market-to-Norwich route is 30.5 units (RT-13: 13 east + 17.5 south)");
   const auto ns=mapRoute(AreaId::NorwichStreet,AreaId::SouthbridgeStreet);
-  require(ns.path.size()==4 && (ns.path[1]==AreaId::Canal || ns.path[1]==AreaId::WorcesterCommon) && ns.path[2]==AreaId::KelleySquare && ns.path[3]==AreaId::SouthbridgeStreet,"the Norwich-to-Southbridge route goes through Kelley Square");
-  require(near(ns.distance,39),"the Norwich-to-Southbridge route is 39 units");
+  // RT-13: with north/south crossings at their real 17.5, the shortest
+  // walk takes one crossing (Green Street) instead of two via Kelley Square.
+  require(ns.path.size()==4 && ns.path[1]==AreaId::WorcesterCommon && ns.path[2]==AreaId::PortlandStreet && ns.path[3]==AreaId::SouthbridgeStreet,"the Norwich-to-Southbridge route goes through the Common and Portland Street");
+  require(near(ns.distance,26+kMapEdgeNorthSouth),"the Norwich-to-Southbridge route is 43.5 units");
   // Quinsigamond Lake (Fourteen Seals M2): east of Southbridge Street,
   // the east end of the chain.
   require(mapEdge(AreaId::SouthbridgeStreet,AreaId::QuinsigamondLake,e) && near(e,13),"Southbridge Street and Quinsigamond Lake are joined by an outdoor edge (13 units)");
-  require(mapEdge(AreaId::Market,AreaId::QuinsigamondLake,e) && near(e,13),"Market and the lake are directly joined");
+  require(mapEdge(AreaId::Market,AreaId::QuinsigamondLake,e) && near(e,kMapEdgeNorthSouth),"Market and the lake are directly joined (Shrewsbury Street, north/south, 17.5 units)");
   const auto l=mapRoute(AreaId::Market,AreaId::QuinsigamondLake);
   require(l.path.size()==2 && l.path.back()==AreaId::QuinsigamondLake,"Market has a direct route to the lake");
-  require(near(l.distance,13),"the Market-to-lake route is 13 units");
+  require(near(l.distance,kMapEdgeNorthSouth),"the Market-to-lake route is 17.5 units");
   const auto nl=mapRoute(AreaId::NorwichStreet,AreaId::QuinsigamondLake);
   require(nl.path.size()==4 && nl.path[1]==AreaId::Canal && nl.path[2]==AreaId::Market && nl.path.back()==AreaId::QuinsigamondLake,"Norwich reaches the lake via Canal and Market");
-  require(near(nl.distance,39),"the Norwich-to-lake route is 39 units");
+  require(near(nl.distance,13+2*kMapEdgeNorthSouth),"the Norwich-to-lake route is 48 units (two north/south crossings)");
  }
  // --- Destination indices (Operation Big Screen D13 + Wave 2 / FULL-RUN-1):
  // 0..11 are the twelve areas (including Shrewsbury Street 10 and Elm Park 11),
@@ -94,10 +96,10 @@ int main() {
   require(static_cast<int>(AreaId::ShrewsburyStreet)==10,"Shrewsbury Street is area 10");
   require(static_cast<int>(AreaId::ElmPark)==11,"Elm Park is area 11");
   float w2=0;
-  require(mapEdge(AreaId::WorcesterCommon,AreaId::ElmPark,w2) && near(w2,13),"Worcester Common connects north to Elm Park");
+  require(mapEdge(AreaId::WorcesterCommon,AreaId::ElmPark,w2) && near(w2,kMapEdgeNorthSouth),"Worcester Common connects north to Elm Park (north/south, 17.5 units)");
   require(mapEdge(AreaId::NorwichStreet,AreaId::ElmPark,w2) && near(w2,13),"Norwich Street connects west to Elm Park");
   require(mapEdge(AreaId::QuinsigamondLake,AreaId::ShrewsburyStreet,w2) && near(w2,13),"Quinsigamond Lake connects east to Shrewsbury Street");
-  require(mapEdge(AreaId::KelleySquare,AreaId::ShrewsburyStreet,w2) && near(w2,13),"Kelley Square connects south to Shrewsbury Street");
+  require(mapEdge(AreaId::KelleySquare,AreaId::ShrewsburyStreet,w2) && near(w2,kMapEdgeNorthSouth),"Kelley Square connects south to Shrewsbury Street (north/south, 17.5 units)");
   MapState m; m.destination=AreaId::ElmPark;
   require(m.destination==AreaId::ElmPark,"a destination of Elm Park survives as a destination, not a clear");
   m.destination=AreaId::Count;

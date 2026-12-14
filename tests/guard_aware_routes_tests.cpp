@@ -106,7 +106,7 @@ int main() {
    // longer applies to any row: Norwich has three neighbours now.
    std::string southLoop;
    if(g.area==AreaId::PortlandStreet) southLoop="Take the south gate via Green Street and Franklin Street";
-   else if(g.boss==BossId::ChashuEmperor) southLoop="Take the north gate via Main Street";
+   else if(g.boss==BossId::ChashuEmperor) southLoop="Take the east gate"; // RT-13: north/south crossings cost 17.5, so Southbridge, the lake and the Market beat Main Street and two more crossings
    else if(g.boss==BossId::TruffleTyrant) southLoop="Take the north gate via Highland Street";
    const bool bypass=!southLoop.empty();
    HEAP_SESSION(s);

@@ -83,12 +83,14 @@ int main() {
  }
  // --- Long-leg route naming ---
  {
-  // Seal 9 from Elm Park: Elm -> Common -> Kelley -> Southbridge -> Lake.
+  // Seal 9 from Elm Park: Elm -> Common -> Portland -> Southbridge -> Lake
+  // (RT-13: north/south crossings now cost their real length, 17.5
+  // instead of 13, so the route via Portland Street is the shortest).
   HEAP_SESSION(s);
   midgameState(s,8,AreaId::ElmPark,visitedMask({AreaId::Market,AreaId::Canal,AreaId::KelleySquare,AreaId::WorcesterCommon,AreaId::PortlandStreet,AreaId::SouthbridgeStreet,AreaId::NorwichStreet,AreaId::QuinsigamondLake,AreaId::ElmPark}));
   const std::string goal=s.explorationGoal();
   require(has(goal,"Four districts away"),"four-district objective names the route length");
-  require(has(goal,"through Worcester Common, Kelley Square, and Southbridge Street"),"long objective names the visited districts on the way");
+  require(has(goal,"through Worcester Common, Portland Street, and Southbridge Street"),"long objective names the visited districts on the way");
   require(has(goal,"Miss Ramen on Southbridge Street is on the way"),"long objective names the eat/rest stop on the way");
  }
  {

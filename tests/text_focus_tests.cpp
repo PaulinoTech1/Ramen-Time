@@ -192,7 +192,10 @@ int main() {
   // Re-recorded 2026-12-11 (locked-area guidance, Boss request): the map now counts explored areas, marks each
   // visited district's guarded gates "(locked: ...)" and names the gate on each living guard's line; worst case
   // 3699 -> 3948 chars, lines 68 -> 69. The map is a scroll view; the budget moves 3900 -> 4000.
-  require(mc<=4000,"the map stays within 4000 chars (measured 3948)");
+  // RT-13 (Boss 2026-12-14): each cross-street line now says north or south
+  // ("Cross-street: south on ..."); worst case 3948 -> 4066 chars. The map is a
+  // scroll view; the budget moves 4000 -> 4200.
+  require(mc<=4200,"the map stays within 4200 chars (measured 4066)");
   require(mll<=400,"no map line exceeds 400 chars (measured 383)");
  }
  // --- storyModalText: the open modal renders alone (Batch 2) ---
