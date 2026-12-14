@@ -188,7 +188,10 @@ int main() {
   // --- Journey measurement: seals 1-14, pins on the midgame 4-10. ---
   // Expected hops (guard-aware route from the previous venue) and the
   // boss-only level on arrival, measured 2026-12-09 on main b5561e05.
-  const int kExpectedHops[14] = {1, 3, 3, 1, 2, 3, 2, 1, 4, 1, 2, 1, 1, 3};
+  // RT-13 grid re-measure. Seal 2 grew from 3 to 5 hops: the Canal has
+  // no south gate now and the Tonkotsu Titan holds its west gate, so the
+  // leg to Portland runs Kelley - Shrewsbury - Lake - Market - Portland.
+  const int kExpectedHops[14] = {1, 5, 3, 1, 2, 3, 1, 1, 3, 1, 2, 4, 1, 3};
   const int kExpectedLevel[14] = {3, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 10, 10, 11};
   {
     Session s;

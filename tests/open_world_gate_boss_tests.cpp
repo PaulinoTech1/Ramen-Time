@@ -47,7 +47,7 @@ int main() {
     const auto& canal = kAreas[static_cast<std::size_t>(AreaId::Canal)];
     const auto& norwich = kAreas[static_cast<std::size_t>(AreaId::NorwichStreet)];
     require(market.south == AreaId::QuinsigamondLake && lake.north == AreaId::Market, "Shrewsbury Street links Market <-> Quinsigamond Lake");
-    require(canal.south == AreaId::NorwichStreet && norwich.north == AreaId::Canal, "Foster Street links Canal <-> Norwich Street");
+    require(canal.south == AreaId::Count && norwich.north == AreaId::WorcesterCommon && kAreas[static_cast<std::size_t>(AreaId::WorcesterCommon)].south == AreaId::NorwichStreet, "RT-13 grid: Foster Street links the Common <-> Norwich Street; the Canal has no south gate");
     const auto routeToLake = mapRoute(AreaId::Market, AreaId::QuinsigamondLake);
     require(routeToLake.path.size() == 2, "Market -> Quinsigamond Lake is now a direct 1-hop open link");
     require(std::abs(routeToLake.walkSeconds - kMapEdgeNorthSouth / 3.6f) < 1e-3f, "mapRoute walkSeconds uses updated 3.6 u/s speed over the north/south length");
@@ -81,13 +81,13 @@ int main() {
     require(w.area == AreaId::NorwichStreet, "Elm east frame opens onto Norwich Street");
 
     w.enter(1u);
-    w.area = AreaId::ElmPark;
+    w.area = AreaId::KelleySquare; // RT-13 grid: Elm Park has no south gate; Kelley Square's south frame stands in
     w.gateCooldown = 0;
     w.walkers[0] = {1.5f, kWalkBoundZ};
-    require(w.gateSide(0) == -2, "Elm south: the walk edge at the frame is the south gate");
+    require(w.gateSide(0) == -2, "Kelley south: the walk edge at the frame is the south gate");
     require(std::hypot(1.5f, kWalkBoundZ - 8.78f) > kGateTriggerRadius, "the south frame point is outside the disc");
     require(w.travel(0, 1u), "Confirm from the south frame crosses");
-    require(w.area == AreaId::WorcesterCommon, "Elm south frame opens onto the Common");
+    require(w.area == AreaId::ShrewsburyStreet, "Kelley south frame opens onto Shrewsbury Street");
 
     w.enter(1u);
     w.area = AreaId::ElmPark;
@@ -110,7 +110,7 @@ int main() {
     w.area = AreaId::Market;
     w.walkers[0] = {-kWalkBoundX, 1.5f};
     require(w.gateSide(0) == -1, "west frame at the walk edge is the west gate");
-    w.area = AreaId::WorcesterCommon;
+    w.area = AreaId::NorwichStreet; // RT-13 grid: the Common has no north gate
     w.walkers[0] = {1.5f, -kWalkBoundZ};
     require(w.gateSide(0) == 2, "north frame at the walk edge is the north gate");
 
@@ -181,13 +181,14 @@ int main() {
     s.bossProgress.bosses[static_cast<std::size_t>(BossId::Glassbeak)].defeated = true;
     s.gateInteractions = 2;
     s.lastGateAmbushAt = 0;
-    s.world.area = AreaId::Canal;
+    // RT-13 grid: the Canal has no south gate any more, so the open
+    // north/south crossing is the Market-Lake street (Shrewsbury Street).
+    s.world.area = AreaId::Market;
     bool ambushOffered = false;
     for (int attempt = 0; attempt < 6 && !ambushOffered; ++attempt) {
       s.world.gateCooldown = 0;
       s.world.confirmHeld.fill(false);
-      if (s.world.area == AreaId::Canal) s.world.walkers[0] = {0.0f, 8.78f};
-      else if (s.world.area == AreaId::NorwichStreet) s.world.walkers[0] = {0.0f, -8.78f};
+      if (s.world.area == AreaId::QuinsigamondLake) s.world.walkers[0] = {0.0f, -8.78f};
       else s.world.walkers[0] = {0.0f, 8.78f};
       s.step(in, 1u);
       if (s.pendingGateAmbush.has_value()) {
@@ -207,7 +208,7 @@ int main() {
     // Verify Confirm on a pending ambush offer starts the fight!
     s.lastGateAmbushAt = 0;
     s.gateInteractions = 6;
-    s.world.area = AreaId::Canal;
+    s.world.area = AreaId::Market;
     s.world.gateCooldown = 0;
     s.world.confirmHeld.fill(false);
     s.world.walkers[0] = {0.0f, 8.78f};

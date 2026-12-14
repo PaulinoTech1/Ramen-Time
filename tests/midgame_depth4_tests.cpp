@@ -139,7 +139,8 @@ int main() {
   {
     auto s = midgame(5, AreaId::TechnocopiaResearch);  // next: Chalk Comb, Common
     const std::string goal = s->explorationGoal();
-    require(has(goal, "Three districts away, through Southbridge Street and Kelley Square."),
+    // RT-13 grid: Portland - Southbridge - Norwich - Common (Foster Street).
+    require(has(goal, "Three districts away, through Southbridge Street and Norwich Street."),
             "interior leg counts street districts, two-item list without the comma");
   }
   {

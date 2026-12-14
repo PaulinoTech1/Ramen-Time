@@ -66,8 +66,8 @@ int main() {
  // Open-world gates (4607abd): the west endpoint opens to Elm Park and
  // Foster Street crosses north to the Canal.
  require(def.west==AreaId::ElmPark && def.westGateX==-6.f,"the west gate to Elm Park sits at -6");
- require(def.east==AreaId::WorcesterCommon && def.eastGateX==6.f,"the east gate to the Common stays at 6");
- require(def.north==AreaId::Canal && def.northGateZ==-8.78f && def.northStreet!=nullptr && std::string(def.northStreet)=="Foster Street","the Foster Street gate crosses north to the Canal at z=-8.78");
+ require(def.east==AreaId::SouthbridgeStreet && def.eastGateX==6.f,"the east gate stays at 6 (RT-13 grid: to Southbridge Street)");
+ require(def.north==AreaId::WorcesterCommon && def.northGateZ==-8.78f && def.northStreet!=nullptr && std::string(def.northStreet)=="Foster Street","the Foster Street gate crosses north to the Common at z=-8.78 (RT-13 grid)");
  require(def.south==AreaId::Count,"Norwich Street has no south gate");
  DistrictWorld w;
  w.exploring=true; w.area=AreaId::NorwichStreet;

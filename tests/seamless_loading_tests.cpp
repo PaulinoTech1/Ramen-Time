@@ -62,7 +62,7 @@ int main() {
  require(kWorldChunks==48 && kChunksPerArea==4,"forty-eight chunks, four per area (12 areas; stale 40 pin fixed in the 2026-12-08 gate audit)");
  // Adjacent areas tile edge-to-edge on the 16x21.56 district floor
  // (half-extents 8, 10.78, the box drawDistrict lays down).
- require(areaNeighborOffset(AreaId::Market,AreaId::Canal)==std::pair<float,float>{16.f,0.f} && areaNeighborOffset(AreaId::Market,AreaId::PortlandStreet)==std::pair<float,float>{-16.f,0.f} && areaNeighborOffset(AreaId::KelleySquare,AreaId::WorcesterCommon)==std::pair<float,float>{0.f,-21.56f} && areaNeighborOffset(AreaId::WorcesterCommon,AreaId::KelleySquare)==std::pair<float,float>{0.f,21.56f} && areaNeighborOffset(AreaId::Market,AreaId::Market)==std::pair<float,float>{0.f,0.f} && areaNeighborOffset(AreaId::Market,AreaId::KelleySquare)==std::pair<float,float>{0.f,0.f},"neighbour offsets are east/west 16, south/north 21.56, self and non-neighbour zero");
+ require(areaNeighborOffset(AreaId::Market,AreaId::Canal)==std::pair<float,float>{16.f,0.f} && areaNeighborOffset(AreaId::Market,AreaId::PortlandStreet)==std::pair<float,float>{-16.f,0.f} && areaNeighborOffset(AreaId::NorwichStreet,AreaId::WorcesterCommon)==std::pair<float,float>{0.f,-21.56f} && areaNeighborOffset(AreaId::WorcesterCommon,AreaId::NorwichStreet)==std::pair<float,float>{0.f,21.56f} && areaNeighborOffset(AreaId::Market,AreaId::Market)==std::pair<float,float>{0.f,0.f} && areaNeighborOffset(AreaId::Market,AreaId::KelleySquare)==std::pair<float,float>{0.f,0.f},"neighbour offsets are east/west 16, south/north 21.56, self and non-neighbour zero");
  // Permanent seam regression (2026-11-28 walking-seam z-fight): every
  // neighbour floor rect must tile edge-to-edge with the current floor:
  // touching edges allowed, positive-area overlap never, so coplanar
@@ -110,7 +110,7 @@ int main() {
   require(loadedIn(w,AreaId::Market)==4,"the previous area stays loaded while adjacent");
   require(loadedIn(w,AreaId::KelleySquare)==4,"the new eastern neighbour loads");
   require(allUnloaded(w,AreaId::PortlandStreet) && allUnloaded(w,AreaId::WorcesterCommon),"the street two hops west unloads after the crossing");
-  require(loadedIn(w,AreaId::NorwichStreet)==4,"the Canal south neighbour loads");
+  require(allUnloaded(w,AreaId::NorwichStreet),"RT-13 grid: the Canal has no south neighbour, so Norwich Street stays unloaded");
  }
  // LOD assignment is deterministic: same positions, same lod array and
  // same detail slots, across two worlds and across a repeated refresh.

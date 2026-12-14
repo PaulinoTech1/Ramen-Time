@@ -30,6 +30,7 @@ int main() {
   std::set<int> seen;
   for(const auto id:kMapOrder) { require(seen.insert(static_cast<int>(id)).second,"each area appears once in the map order"); }
   for(int i=0;i<9;i++) {
+   if(i==4) continue; // RT-13 grid: kMapOrder[0..4] is the north row, [5..9] the south row
    float d=0;
    require(mapEdge(kMapOrder[i],kMapOrder[i+1],d),"adjacent chain districts are gate neighbours");
    require(mapSchematicPos(kMapOrder[i]).x<mapSchematicPos(kMapOrder[i+1]).x,"schematic x increases west to east along the chain");
@@ -38,8 +39,9 @@ int main() {
   const auto portland=mapSchematicPos(AreaId::PortlandStreet);
   const auto lobby=mapSchematicPos(AreaId::TechnocopiaLobby);
   const auto research=mapSchematicPos(AreaId::TechnocopiaResearch);
-  require(lobby.x==portland.x && research.x==portland.x,"Technocopia sits under Portland Street");
-  require(lobby.z>portland.z && research.z>lobby.z,"lobby then research floor step away from the chain");
+  require(lobby.x==portland.x && research.x==portland.x,"Technocopia sits in Portland Street's column");
+  require(lobby.z<portland.z && research.z<lobby.z,"lobby then research floor step north, away from the grid (RT-13)");
+  require(mapSchematicPos(AreaId::SouthbridgeStreet).z>mapSchematicPos(AreaId::PortlandStreet).z,"RT-13 grid: the 3D map draws the south row south of the north row");
   // No two schematic blocks overlap.
   for(int i=0;i<12;i++) for(int j=i+1;j<12;j++) {
    const auto a=mapSchematicPos(kMapOrder[i]), b=mapSchematicPos(kMapOrder[j]);
@@ -103,7 +105,7 @@ int main() {
  {
   const unsigned all=(1u<<static_cast<unsigned>(AreaId::Count))-1u;
   const auto links=mapCrossStreetLinks(all);
-  require(links.size()==6,"six cross-street links join the chain into loops");
+  require(links.size()==4,"four north/south cross-street links join the two grid rows (RT-13)");
   std::set<std::pair<int,int>> pairs;
   for(const auto& l:links) {
    float d=0;

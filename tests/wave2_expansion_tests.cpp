@@ -32,23 +32,23 @@ bool near(float a, float b, float eps = 0.01f) { return std::fabs(a - b) <= eps;
 bool finite(float v) { return std::isfinite(v); }
 }  // namespace
 int main() {
-  // --- The Canal link: Market -> Norwich is 26 units via the Canal ---
+  // --- RT-13 grid: Market -> Norwich runs west, then south on Foster Street ---
   {
     const auto r = mapRoute(AreaId::Market, AreaId::NorwichStreet);
-    require(r.path.size() == 3 && r.path[0] == AreaId::Market &&
-                r.path[1] == AreaId::Canal && r.path[2] == AreaId::NorwichStreet,
-            "Market to Norwich runs via the Canal (Foster Street south link)");
-    require(near(r.distance, 13 + kMapEdgeNorthSouth), "Market to Norwich is 30.5 units (13 east + 17.5 south)");
-    require(near(r.walkSeconds, (13 + kMapEdgeNorthSouth) / 3.6f), "walking 30.5 units takes 30.5/3.6 seconds");
-    require(near(r.scooterSeconds, (13 + kMapEdgeNorthSouth) / 7.2f), "scooter takes 30.5/7.2 seconds on the same link");
+    require(r.path.size() == 4 && r.path[0] == AreaId::Market && r.path[1] == AreaId::PortlandStreet &&
+                r.path[2] == AreaId::WorcesterCommon && r.path[3] == AreaId::NorwichStreet,
+            "Market to Norwich runs west via Portland Street and the Common (Foster Street south link)");
+    require(near(r.distance, 26 + kMapEdgeNorthSouth), "Market to Norwich is 43.5 units (26 west + 17.5 south)");
+    require(near(r.walkSeconds, (26 + kMapEdgeNorthSouth) / 3.6f), "walking 43.5 units takes 43.5/3.6 seconds");
+    require(near(r.scooterSeconds, (26 + kMapEdgeNorthSouth) / 7.2f), "scooter takes 43.5/7.2 seconds on the same route");
     require(near(r.walkSeconds, 2 * r.scooterSeconds, 0.01f),
             "scooter is exactly 2x walking speed on the Canal link");
     // The two legs separately: Market-Canal and Canal-Norwich are 13 each.
     float d = 0;
     require(mapEdge(AreaId::Market, AreaId::Canal, d) && near(d, 13),
             "Market-Canal leg is 13 units");
-    require(mapEdge(AreaId::Canal, AreaId::NorwichStreet, d) && near(d, kMapEdgeNorthSouth),
-            "Canal-Norwich leg is 17.5 units (Foster Street, north/south)");
+    require(mapEdge(AreaId::WorcesterCommon, AreaId::NorwichStreet, d) && near(d, kMapEdgeNorthSouth),
+            "Common-Norwich leg is 17.5 units (Foster Street, north/south)");
   }
   // --- Scooter timing on that link: ramp-up, cruise, and link time ---
   {

@@ -129,23 +129,23 @@ int main() {
  // --- Cross-street gates: north and south, both links, with Confirm ---
  {
   DistrictWorld w; w.enter(15);
-  walkGate(w,1); walkGate(w,1); walkGate(w,1);
-  require(w.area==AreaId::SouthbridgeStreet,"Market to Southbridge Street via the chain");
+  // RT-13 grid: south to the lake (Shrewsbury Street), then west.
+  walkCrossGate(w,-2); walkGate(w,-1);
+  require(w.area==AreaId::SouthbridgeStreet,"Market to Southbridge Street via the lake");
   walkCrossGate(w,2);
   require(w.area==AreaId::PortlandStreet && w.visits[4]==1,"Southbridge Street north to Portland Street via Green and Franklin, with Confirm");
   require(near(w.walkers[0].z,6.03f),"arrival is inside the Portland south gate, clear of boss discs");
   walkCrossGate(w,-2);
   require(w.area==AreaId::SouthbridgeStreet && w.visits[7]==2,"Portland Street south returns to Southbridge Street, with Confirm");
   require(near(w.walkers[0].z,-6.03f),"arrival is inside the Southbridge north gate, clear of boss discs");
-  walkGate(w,-1); require(w.area==AreaId::KelleySquare,"Southbridge Street west to Kelley Square");
+  // RT-13 grid: Southbridge west is Norwich Street, and Norwich north is
+  // the Common by Foster Street (Kelley-Southbridge and Kelley-Common,
+  // Main Street, are gone).
+  walkGate(w,-1); require(w.area==AreaId::NorwichStreet && w.visits[8]==1,"Southbridge Street west to Norwich Street");
   walkCrossGate(w,2);
-  require(w.area==AreaId::WorcesterCommon && w.visits[3]==1,"Kelley Square north to the Common via Main Street, with Confirm");
+  require(w.area==AreaId::WorcesterCommon && w.visits[3]==1,"Norwich Street north to the Common via Foster Street, with Confirm");
   walkCrossGate(w,-2);
-  // Kelley is visited three times in this block: the chain pass-through,
-  // the Southbridge return, and this Common return. (The S1 worker's
-  // shipped suite pinned 2; that miscount was masked in the integrated
-  // tree by the D2 helper timeout and fails in the stream1 tree too.)
-  require(w.area==AreaId::KelleySquare && w.visits[2]==3,"the Common south returns to Kelley Square via Main Street, with Confirm");
+  require(w.area==AreaId::NorwichStreet && w.visits[8]==2,"the Common south returns to Norwich Street via Foster Street, with Confirm");
   require(saveWorld(w).rfind("RTWORLD 8 ",0)==0,"seamless travel writes the current world format");
  }
  // --- gateCooldown prevents an immediate bounce-back ---

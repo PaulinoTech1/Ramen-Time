@@ -100,11 +100,14 @@ int main() {
   s.world.area=AreaId::Canal;
   require(has(s.explorationGoal(),"Press Square (Collect) to return to the Market"),"the Canal beat routes through the Collect retreat, not the guarded west gate");
   s.world.area=AreaId::KelleySquare;
-  require(has(s.explorationGoal(),"Take the east gate") && lacks(s.explorationGoal(),"Press Square (Collect) to return to the Market"),"the Kelley beat points east to Southbridge, not back through the Market");
+  // RT-13 grid: Kelley has no east gate; the open way to Southbridge is
+  // south by Grafton Street, round by Shrewsbury Street and the lake.
+  require(has(s.explorationGoal(),"Take the south gate via Grafton Street") && lacks(s.explorationGoal(),"Press Square (Collect) to return to the Market"),"the Kelley beat points south by Grafton Street, not back through the Market");
   s.world.area=AreaId::WorcesterCommon;
   require(has(s.explorationGoal(),"Press Square (Collect) to return to the Market"),"the Common beat routes through the Collect retreat: the south gate is guarded");
   s.world.area=AreaId::NorwichStreet;
-  require(has(s.explorationGoal(),"Take the north gate via Foster Street") && lacks(s.explorationGoal(),"Press Square (Collect) to return to the Market"),"the Norwich beat points through the Canal toward Southbridge; the first hop is unguarded");
+  // RT-13 grid: Southbridge Street is Norwich Street's east neighbour.
+  require(has(s.explorationGoal(),"Take the east gate") && lacks(s.explorationGoal(),"Press Square (Collect) to return to the Market"),"the Norwich beat points east to Southbridge; the hop is unguarded");
   s.world.area=AreaId::TechnocopiaLobby;
   require(has(s.explorationGoal(),"Exit to Portland Street, then take the south gate"),"the Technocopia beat names the exit and the south gate");
   s.world.area=AreaId::Market;

@@ -58,7 +58,10 @@ void walkToGate(ramen::DistrictWorld& w,unsigned player=0,int side=1) {
  for(int t=0;t<900;t++) {
   if(w.area!=start) return;
   const auto& def=ramen::kAreas[static_cast<std::size_t>(w.area)];
-  const float gx=side<0?def.westGateX:def.eastGateX;
+  // RT-13 grid: side -2/+2 walks to the south/north gate (the tour now
+  // uses cross-streets where the old chain had west/east links).
+  const float gx=side==-1?def.westGateX:side==1?def.eastGateX:0.f;
+  const float gz=side==-2?def.southGateZ:side==2?def.northGateZ:0.f;
   if(w.gateSide(player)==side && w.gateCooldown==0) return;
   const auto& lead=w.walkers[player];
   // BFS from lead cell to gate cell.
@@ -67,14 +70,14 @@ void walkToGate(ramen::DistrictWorld& w,unsigned player=0,int side=1) {
   auto cellZ=[](int j){ return -9.f+0.5f*static_cast<float>(j); };
   auto nearest=[&](float v,float lo,int n){ return std::clamp(static_cast<int>(std::lround((v-lo)/0.5f)),0,n-1); };
   const int sx=nearest(lead.x,-7.f,NX),sz=nearest(lead.z,-9.f,NZ);
-  const int tx=nearest(gx,-7.f,NX),tz=nearest(0.f,-9.f,NZ);
+  const int tx=nearest(gx,-7.f,NX),tz=nearest(gz,-9.f,NZ);
   int prev[NX*NZ]; for(int i=0;i<NX*NZ;i++) prev[i]=-2;
   int queue[NX*NZ]; int qh=0,qt=0;
   prev[sz*NX+sx]=-1; queue[qt++]=sz*NX+sx;
   const int dirs[4][2]={{1,0},{-1,0},{0,1},{0,-1}};
   while(qh<qt) { const int cur=queue[qh++]; if(cur==tz*NX+tx) break; const int cx=cur%NX,cz=cur/NX;
    for(const auto& d:dirs) { const int nx=cx+d[0],nz=cz+d[1]; if(nx<0||nx>=NX||nz<0||nz>=NZ) continue; const int ni=nz*NX+nx; if(prev[ni]!=-2) continue; if(blocked(cellX(nx),cellZ(nz)) && ni!=tz*NX+tx) continue; prev[ni]=cur; queue[qt++]=ni; } }
-  float wx=gx,wz=0.f;
+  float wx=gx,wz=gz;
   if(prev[tz*NX+tx]!=-2) { int cur=tz*NX+tx; int steps=0; while(prev[cur]!=-1 && prev[cur]!=sz*NX+sx && steps<200) { cur=prev[cur]; steps++; } wx=cellX(cur%NX); wz=cellZ(cur/NX); }
   auto in=idle();
   for(unsigned i=0;i<12;i++) if((15u&(1u<<i))!=0) { const auto& q=w.walkers[i];
@@ -91,7 +94,7 @@ ramen::Narrative completed() { ramen::Narrative n; for(int i=0;i<6;i++) { n.emit
 }
 int main() {
  using namespace ramen;
- require(validWorldDefinitions() && kAreas.size()==12 && kAreas[0].east==AreaId::Canal && kAreas[1].west==AreaId::Market && kAreas[1].east==AreaId::KelleySquare && kAreas[2].west==AreaId::Canal && kAreas[2].east==AreaId::SouthbridgeStreet && kAreas[7].west==AreaId::KelleySquare && kAreas[7].east==AreaId::QuinsigamondLake && kAreas[9].west==AreaId::SouthbridgeStreet && kAreas[9].east==AreaId::ShrewsburyStreet && kAreas[4].west==AreaId::WorcesterCommon && kAreas[3].east==AreaId::PortlandStreet && kAreas[3].west==AreaId::NorwichStreet && kAreas[8].east==AreaId::WorcesterCommon && kAreas[8].west==AreaId::ElmPark && kAreas[5].west==AreaId::Count && kAreas[6].east==AreaId::Count && kAreas[3].south==AreaId::KelleySquare && kAreas[2].north==AreaId::WorcesterCommon && kAreas[7].north==AreaId::PortlandStreet && kAreas[4].south==AreaId::SouthbridgeStreet,"twelve named areas: the outdoor chain is bidirectional and the Technocopia interiors have no street gates");
+ require(validWorldDefinitions() && kAreas.size()==12 && kAreas[0].east==AreaId::Canal && kAreas[1].west==AreaId::Market && kAreas[1].east==AreaId::KelleySquare && kAreas[2].west==AreaId::Canal && kAreas[2].east==AreaId::Count && kAreas[7].west==AreaId::NorwichStreet && kAreas[7].east==AreaId::QuinsigamondLake && kAreas[9].west==AreaId::SouthbridgeStreet && kAreas[9].east==AreaId::ShrewsburyStreet && kAreas[4].west==AreaId::WorcesterCommon && kAreas[3].east==AreaId::PortlandStreet && kAreas[3].west==AreaId::Count && kAreas[8].east==AreaId::SouthbridgeStreet && kAreas[8].west==AreaId::ElmPark && kAreas[5].west==AreaId::Count && kAreas[6].east==AreaId::Count && kAreas[3].south==AreaId::NorwichStreet && kAreas[8].north==AreaId::WorcesterCommon && kAreas[2].north==AreaId::Count && kAreas[7].north==AreaId::PortlandStreet && kAreas[4].south==AreaId::SouthbridgeStreet,"twelve named areas: the RT-13 grid links are bidirectional and the Technocopia interiors have no street gates");
  for(const auto* name:kWorldShops) require(std::string(name).find("Ramen")!=std::string::npos,"all commercial storefronts fictional ramen shops");
  bool bayState=false; for(const auto* name:kWorldShops) if(std::string(name)=="Bay State Ramen and Soup Room") bayState=true;
  require(bayState,"Boss's example shop is on the street");
@@ -163,7 +166,11 @@ int main() {
  // until it is found (eggsFound bit 6).
  require(worldText(w,15).find("Three-decker row")!=std::string::npos,"Kelley Square text names the three-decker row");
  require(worldText(w,15,false,false,false,false,false,false,false,false,false,false,false,false,false,64).find("Three-decker row")==std::string::npos,"a found three-decker row leaves the street text");
- walkToGate(w); cross(w); require(w.area==AreaId::SouthbridgeStreet && w.visited==135 && w.visits[7]==1,"Kelley Square to Southbridge Street with persistent visit");
+ // RT-13 grid: Kelley Square no longer has an east gate; Southbridge
+ // Street is reached south to Shrewsbury Street, then west past the lake.
+ walkToGate(w,0,-2); cross(w); require(w.area==AreaId::ShrewsburyStreet,"Kelley Square south to Shrewsbury Street");
+ walkToGate(w,0,-1); cross(w); require(w.area==AreaId::QuinsigamondLake,"Shrewsbury Street west to the lake");
+ walkToGate(w,0,-1); cross(w); require(w.area==AreaId::SouthbridgeStreet && w.visited==1671 && w.visits[7]==1,"the lake west to Southbridge Street with persistent visit");
  const auto southText=worldText(w,15);
  require(southText.find("Miss Ramen")!=std::string::npos && southText.find("Hurricane Betty's")!=std::string::npos,"Southbridge text names both establishments");
  require(southText.find(kHurricaneBettysSlogan)!=std::string::npos,"the Betty's slogan is exact on the street");
@@ -178,11 +185,10 @@ int main() {
  w.walkers[0]={0,0}; require(!w.nearMissRamen(0) && !w.nearHurricaneBettys(0),"mid-street is neither establishment");
  w.walkers[0]={0.f,-2.f}; require(w.nearTotalityWall(0) && !w.nearMissRamen(0) && !w.nearHurricaneBettys(0),"Totality wall spot is the center");
  w.walkers[0]={0.f,2.f}; require(!w.nearTotalityWall(0),"four units south is not near the wall");
- walkToGate(w,0,-1); cross(w,0); require(w.area==AreaId::KelleySquare,"Southbridge Street returns west to Kelley Square");
- walkToGate(w,0,-1); cross(w,0); require(w.area==AreaId::Canal,"Kelley Square returns west to Canal");
+ walkToGate(w,0,1); cross(w,0); require(w.area==AreaId::QuinsigamondLake,"Southbridge Street returns east to the lake");
  // Norwich Street (Broth Walkers): west of Worcester Common, the west end
  // of the chain. Market -> Portland -> Common -> Norwich, then back east.
- walkToGate(w,0,-1); cross(w,0); require(w.area==AreaId::Market,"Canal returns west to Market");
+ walkToGate(w,0,2); cross(w,0); require(w.area==AreaId::Market,"the lake returns north to Market");
  walkToGate(w,0,-1); cross(w,0); require(w.area==AreaId::PortlandStreet,"Market returns west to Portland Street");
  // Historical Easter eggs (M7): Portland Street names the Salisbury
  // Mansion marker until it is found (eggsFound bit 4).
@@ -268,7 +274,7 @@ int main() {
  w.walkers[0]={0.f,0.f}; require(!w.nearBancroftTower(0),"Turtle Boy at the center is not the tower examine");
  w.walkers[0]={-5.f,-2.f}; require(!w.nearBancroftTower(0),"the Common examine is not the tower examine");
  w.walkers[0]={-5.f,2.f}; require(!w.nearBancroftTower(0),"the truffle house is not the tower examine");
- walkToGate(w,0,-1); cross(w,0); require(w.area==AreaId::NorwichStreet && w.visited==415 && w.visits[8]==1,"Common returns west to Norwich Street with persistent visit");
+ walkToGate(w,0,-2); cross(w,0); require(w.area==AreaId::NorwichStreet && w.visited==1951 && w.visits[8]==1,"Common south to Norwich Street (Foster Street) with persistent visit");
  const auto norwichText=worldText(w,15);
  require(norwichText.find("Norwich Street")!=std::string::npos && norwichText.find("Dead City")!=std::string::npos,"Norwich text names the street and the filming history");
  // American Antiquarian Society (M14): examined from Norwich Street's
@@ -279,7 +285,7 @@ int main() {
  DistrictWorld hallProbe; hallProbe.enter(15); hallProbe.area=AreaId::NorwichStreet;
  hallProbe.walkers[0]={0.f,-2.f}; require(hallProbe.nearAntiquarianSociety(0),"the hall side is the Antiquarian Society examine spot");
  hallProbe.walkers[0]={6.5f,0.f}; require(!hallProbe.nearAntiquarianSociety(0),"the east gate is not the hall examine");
- walkToGate(w); cross(w); require(w.area==AreaId::WorcesterCommon,"Norwich Street returns east to the Common");
+ walkToGate(w,0,2); cross(w); require(w.area==AreaId::WorcesterCommon,"Norwich Street returns north to the Common");
  walkToGate(w); cross(w); require(w.area==AreaId::PortlandStreet,"Common returns east to Portland Street");
  walkToGate(w); cross(w); require(w.area==AreaId::Market,"Portland Street returns east to Market");
  // A v3 record (seven visit counts) migrates: Southbridge starts unvisited.
@@ -464,10 +470,10 @@ int main() {
    require(wnr.gateDestination(0)==AreaId::PortlandStreet,"just inside the trigger shows the destination");
    wnr.walkers[0]={west+kGateTriggerRadius+.01f,0.f};
    require(wnr.gateDestination(0)==AreaId::Count,"one step outside the trigger clears the prompt");
-   // Cross-street gates: Kelley Square north -> Common via Main Street.
-   wnr.area=AreaId::KelleySquare; wnr.refresh(1);
+   // Cross-street gates: Norwich Street north -> Common via Foster Street (RT-13 grid).
+   wnr.area=AreaId::NorwichStreet; wnr.refresh(1);
    wnr.walkers[0]={0.f,-9.28f};
-   require(wnr.gateSide(0)==2 && wnr.gateDestination(0)==AreaId::WorcesterCommon,"the Kelley Square north gate leads to the Common");
+   require(wnr.gateSide(0)==2 && wnr.gateDestination(0)==AreaId::WorcesterCommon,"the Norwich Street north gate leads to the Common");
    require(wnr.gatePrompt(0)=="North gate: ???. Press Confirm to go.","the north-gate prompt hides the unvisited Common behind ???");
    // Interiors have no street gates.
    wnr.area=AreaId::TechnocopiaLobby; wnr.refresh(1);
@@ -630,9 +636,9 @@ int main() {
      require(d2<8.4f || d2>9.6f,"no boss/gate pair sits on the overlap boundary");
     }
    }
-   require(overlapCount==10,"ten boss/gate overlaps exist, Golden included");
+   require(overlapCount==9,"nine boss/gate overlaps exist, Golden included (RT-13 grid: the Common has no west gate, so the truffle house overlaps none)");
    require(goldenOverlapsGate,"the Golden exclusion is meaningful: the rematch disc really overlaps the Market west gate");
-   require(kGateGuards.size()==9,"nine guard entries: ten overlaps minus the Golden exclusion");
+   require(kGateGuards.size()==8,"eight guard entries: nine overlaps minus the Golden exclusion");
    // Portland Street's west gate has exactly two guards; every other
    // guarded gate has exactly one.
    int portlandWest=0;

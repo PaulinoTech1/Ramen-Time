@@ -46,7 +46,9 @@ static int countOf(const std::string& text,const char* needle) {
 static unsigned bit(AreaId a) { return 1u<<static_cast<unsigned>(a); }
 static void b10Board(Session& s) {
  s.world.area=AreaId::Canal;
- s.world.visited=bit(AreaId::Market)|bit(AreaId::Canal)|bit(AreaId::NorwichStreet)|bit(AreaId::WorcesterCommon);
+ // RT-13 grid: the long way runs west and round by the lake and
+ // Shrewsbury Street, so the board knows those districts too.
+ s.world.visited=bit(AreaId::Market)|bit(AreaId::Canal)|bit(AreaId::NorwichStreet)|bit(AreaId::WorcesterCommon)|bit(AreaId::QuinsigamondLake)|bit(AreaId::ShrewsburyStreet)|bit(AreaId::KelleySquare);
  s.progress.openingVictory=true; // NextSeal phase, Kettle Warden next
 }
 int main() {
@@ -56,8 +58,11 @@ int main() {
   const auto direct=objectiveRoute(AreaId::Canal,AreaId::KelleySquare,p);
   require(direct.path.size()==2 && direct.path[0]==AreaId::Canal && direct.path[1]==AreaId::KelleySquare && direct.usesGuardedHop && direct.firstOriginGuard==BossId::KettleWarden,"avoidHop: no exclusion, the direct guarded hop stands when every route is guarded");
   const auto alt=objectiveRoute(AreaId::Canal,AreaId::KelleySquare,p,(1u<<static_cast<unsigned>(AreaId::Count))-1u,AreaId::KelleySquare);
-  require(alt.path.size()==4 && alt.path[0]==AreaId::Canal && alt.path[1]==AreaId::NorwichStreet && alt.path[2]==AreaId::WorcesterCommon && alt.path[3]==AreaId::KelleySquare,"avoidHop: over the full graph the long way runs north via Norwich Street and the Common");
-  require(alt.usesGuardedHop && alt.firstOriginGuard==BossId::Count,"avoidHop: the long way's first hop is open; its guard sits further along");
+  // RT-13 grid: the Canal has no south gate, so the long way leaves by
+  // the west gate (the Tonkotsu Titan) and runs Market - Lake -
+  // Shrewsbury - Kelley; its guard now sits on the first hop.
+  require(alt.path.size()==5 && alt.path[0]==AreaId::Canal && alt.path[1]==AreaId::Market && alt.path[2]==AreaId::QuinsigamondLake && alt.path[3]==AreaId::ShrewsburyStreet && alt.path[4]==AreaId::KelleySquare,"avoidHop: over the full graph the long way runs west and round by the lake and Shrewsbury Street");
+  require(alt.usesGuardedHop && alt.firstOriginGuard==BossId::TonkotsuTitan,"avoidHop: the long way's first hop is the Titan's west gate");
   // The clause routes over known ground only: with Norwich Street
   // unvisited there is no long way to name.
   const unsigned known=bit(AreaId::Market)|bit(AreaId::Canal)|bit(AreaId::WorcesterCommon)|bit(AreaId::KelleySquare);
@@ -65,21 +70,22 @@ int main() {
   // An unguarded detour wins outright: Kelley to the Canal no longer
   // uses the Chashu Emperor's west gate at all.
   const auto detour=objectiveRoute(AreaId::KelleySquare,AreaId::Canal,p);
-  require(detour.path.size()==5 && detour.path[1]==AreaId::SouthbridgeStreet && detour.path[2]==AreaId::QuinsigamondLake && detour.path[3]==AreaId::Market && !detour.usesGuardedHop,"avoidHop: an unguarded detour beats the guarded direct hop");
+  require(detour.path.size()==5 && detour.path[1]==AreaId::ShrewsburyStreet && detour.path[2]==AreaId::QuinsigamondLake && detour.path[3]==AreaId::Market && !detour.usesGuardedHop,"avoidHop: an unguarded detour beats the guarded direct hop");
  }
  // --- B10: both routes, exact wording, C2 over both guards ---
  {
   HEAP_SESSION(s); b10Board(s);
   // Pigs depth 2: the arrival guard here is the Chashu Emperor (pig).
   const std::string warn=". A boss waits just inside; the house challenge is optional, no seal hangs on it. Press Square to return to the Market if you need to leave";
-  const std::string longWay=". Or take the long way: Canal Ramen District -> Norwich Street -> Worcester Common -> Kelley Square.";
-  require(s.firstGateDirection(AreaId::KelleySquare)=="A boss guards the east gate here in Canal Ramen District. Defeat it first, then take the east gate"+warn+longWay+" A boss guards the south gate in Worcester Common","B10: undiscovered guards stay generic on both routes");
-  require(!has(s.firstGateDirection(AreaId::KelleySquare),"Kettle") && !has(s.firstGateDirection(AreaId::KelleySquare),"Chalk Comb"),"B10: no undiscovered guard is named anywhere");
+  const std::string longWay=". Or take the long way: Canal Ramen District -> Worcester Public Ramen Market -> Quinsigamond Lake -> Shrewsbury Street -> Kelley Square.";
+  const std::string pig="; the house challenge is optional, no seal hangs on it";
+  require(s.firstGateDirection(AreaId::KelleySquare)=="A boss guards the east gate here in Canal Ramen District. Defeat it first, then take the east gate"+warn+longWay+" A boss guards the west gate in Canal Ramen District"+pig,"B10: undiscovered guards stay generic on both routes");
+  require(!has(s.firstGateDirection(AreaId::KelleySquare),"Kettle") && !has(s.firstGateDirection(AreaId::KelleySquare),"Titan"),"B10: no undiscovered guard is named anywhere");
   s.bossProgress.bosses[static_cast<std::size_t>(BossId::KettleWarden)].discovered=true;
-  require(s.firstGateDirection(AreaId::KelleySquare)=="Defeat the Kettle Warden, guarding the east gate here in Canal Ramen District, then take the east gate"+warn+longWay+" A boss guards the south gate in Worcester Common","B10: discovering the direct guard names it and leaves the long-way guard generic");
-  s.bossProgress.bosses[static_cast<std::size_t>(BossId::ChalkComb)].discovered=true;
-  require(s.firstGateDirection(AreaId::KelleySquare)=="Defeat the Kettle Warden, guarding the east gate here in Canal Ramen District, then take the east gate"+warn+longWay+" The Chalk Comb guards the south gate in Worcester Common","B10: discovering both guards names both, one per route");
-  require(countOf(s.firstGateDirection(AreaId::KelleySquare),"Kettle Warden")==1 && countOf(s.firstGateDirection(AreaId::KelleySquare),"Chalk Comb")==1,"B10: each guard is named exactly once (D2 held per hop)");
+  require(s.firstGateDirection(AreaId::KelleySquare)=="Defeat the Kettle Warden, guarding the east gate here in Canal Ramen District, then take the east gate"+warn+longWay+" A boss guards the west gate in Canal Ramen District"+pig,"B10: discovering the direct guard names it and leaves the long-way guard generic");
+  s.bossProgress.bosses[static_cast<std::size_t>(BossId::TonkotsuTitan)].discovered=true;
+  require(s.firstGateDirection(AreaId::KelleySquare)=="Defeat the Kettle Warden, guarding the east gate here in Canal Ramen District, then take the east gate"+warn+longWay+" The "+bossShortName(BossId::TonkotsuTitan)+" guards the west gate in Canal Ramen District"+pig,"B10: discovering both guards names both, one per route");
+  require(countOf(s.firstGateDirection(AreaId::KelleySquare),"Kettle Warden")==1 && countOf(s.firstGateDirection(AreaId::KelleySquare),bossShortName(BossId::TonkotsuTitan).c_str())==1,"B10: each guard is named exactly once (D2 held per hop)");
   require(!has(s.explorationGoal(),".."),"B10: the objective line carries no doubled period");
   // Defeating the direct guard restores the plain direction with no
   // long-way clause: the long way is only named while a guard blocks
@@ -121,11 +127,13 @@ int main() {
   s.progress.openingVictory=true;
   for(const auto& def:kBossDefs) if(std::string(def.tier)=="regional" && def.id!=BossId::LatticeBantam) { auto& r=s.bossProgress.bosses[static_cast<std::size_t>(def.id)]; r.defeated=true; r.encountered=true; r.bestPhase=1; }
   require(has(s.explorationGoal(),"Seals 13/14"),"Truffle: thirteen seals");
-  require(has(s.explorationGoal(),"Take the north gate via Highland Street."),"Truffle: the objective detours north through Elm Park");
+  // RT-13 grid: the Common's south gate is Foster Street to Norwich
+  // Street, its Chalk Comb is beaten, and the Truffle guards no gate.
+  require(has(s.explorationGoal(),"Take the south gate via Foster Street."),"Truffle: the objective takes the open south hop to Norwich Street");
   require(!has(s.explorationGoal(),"Truffle") && !has(s.explorationGoal(),"no other way"),"Truffle: the undiscovered Tyrant is never named, and no only-way claim is made");
   require(!has(s.explorationGoal(),".."),"Truffle: the objective line carries no doubled period");
   s.bossProgress.bosses[static_cast<std::size_t>(BossId::TruffleTyrant)].defeated=true;
-  require(has(s.explorationGoal(),"Take the west gate."),"Truffle: defeating the guard restores the direct west gate");
+  require(has(s.explorationGoal(),"Take the south gate via Foster Street."),"Truffle: defeating the Tyrant (no gate on the grid) changes nothing");
  }
  std::cout<<"guard_guidance_both_routes checks="<<checks<<" PASS\n";
  return 0;

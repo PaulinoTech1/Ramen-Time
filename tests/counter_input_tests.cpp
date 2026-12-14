@@ -195,8 +195,8 @@ int main() {
   in[0].connected=false; in[0].dodge=true; s.step(in,1); in[0].dodge=false; s.step(in,1);
   check(s.meal.counterOpen);
  }
- // T3 (L1): a Cross press at the Southbridge west gate travels to Kelley
- // Square instead of opening the Miss Ramen ordering menu.
+ // T3 (L1): a Cross press at the Southbridge west gate travels to Norwich
+ // Street (RT-13 grid; it led to Kelley Square before) instead of opening the Miss Ramen ordering menu.
  {
   Session s; s.opening.stage=OpeningStage::Fight; s.progress.beginRun(RunKind::Opening);
   s.arena=makeOpeningFight(); s.applyBuilds(); s.arena.setPresence(15); s.meal.beginFight();
@@ -206,7 +206,7 @@ int main() {
   s.world.walkers[0].x=-6.f; s.world.walkers[0].z=-.5f;
   check(s.world.nearGate(0) && s.missRamen.nearDiner(s.world.walkers,0)); // (-6,-0.5) is inside both the west gate and the diner trigger
   auto p=rt008Idle(); p[0].interact=true; s.step(p,15);
-  check(!s.missInterior.ordering && s.world.area==AreaId::KelleySquare);
+  check(!s.missInterior.ordering && s.world.area==AreaId::NorwichStreet);
  }
  // T4 (M3): exploration is refused while cooking is open; nothing changes
  // (cooking is not silently closed, which would discard the bowl).

@@ -63,7 +63,7 @@ int main() {
 
  {
   HEAP_SESSION(s); exploreIn(s,AreaId::KelleySquare,1); s.progress.defeats=1; s.progress.result=RunResult::Defeat; s.progress.openingVictory=false;
-  require(has(s.explorationGoal(),"Take the east gate") && lacks(s.explorationGoal(),"Press Square (Collect) to return to the Market"),"a Kelley detour during the errand points east to Southbridge, not back through the Market");
+  require(has(s.explorationGoal(),"Take the south gate") && lacks(s.explorationGoal(),"Press Square (Collect) to return to the Market"),"a Kelley detour during the errand points south toward Southbridge (RT-13 grid: via Shrewsbury Street and the lake), not back through the Market");
  }
 
  {
@@ -151,7 +151,7 @@ int main() {
     require(prevDist<.01f,"audit: glide settles on the party centroid");
    }
   }
-  require(directed==30,"audit: 15 gate pairs, 30 directed crossings covered");
+  require(directed==24,"audit: 12 gate pairs, 24 directed crossings covered (RT-13 grid)");
  }
  // Approach legibility: an open gate names its destination before
  // the trigger disc; a locked gate carries the [LOCKED GATE] marker

@@ -90,10 +90,10 @@ int main() {
   }
   {
     const auto& def=kAreas[static_cast<std::size_t>(AreaId::KelleySquare)];
-    require(def.west==AreaId::Canal && def.east==AreaId::SouthbridgeStreet,"Kelley Square keeps its west and east gates");
-    require(near(def.westGateX,kKelleyWestGateX) && near(def.eastGateX,kKelleyEastGateX),"the west and east gates stay at x +/-6");
-    require(def.north==AreaId::WorcesterCommon && near(def.northGateZ,kKelleyNorthGateZ),"the north gate stays at z=-8.78 to the Common");
-    require(def.northStreet!=nullptr && std::string(def.northStreet)=="Main Street","the north gate stays on Main Street");
+    require(def.west==AreaId::Canal && def.east==AreaId::Count,"Kelley Square keeps its west gate; RT-13 grid: no east gate");
+    require(near(def.westGateX,kKelleyWestGateX),"the west gate stays at x -6");
+    require(def.north==AreaId::Count,"RT-13 grid: no north gate (Main Street is not a gate)");
+    require(def.northStreet==nullptr,"RT-13 grid: no north street name");
     require(def.south==AreaId::ShrewsburyStreet && near(def.southGateZ,kKelleySouthGateZ),"the south gate sits at z=8.78 to Shrewsbury Street");
     require(def.southStreet!=nullptr && std::string(def.southStreet)=="Grafton Street","the south gate is on Grafton Street");
   }
@@ -110,13 +110,13 @@ int main() {
     w.walkers[0]={kKelleyAnaBenX,kKelleyAnaBenZ};
     require(!w.nearPorkHouse(0) && !w.nearLibraryStacks(0),"standing with Ana and Ben is near neither boss trigger");
     w.walkers[0]={kKelleyNorthGateX,kKelleyNorthGateZ};
-    require(w.gateSide(0)==2,"standing at the north gate reads as the north gate");
+    require(w.gateSide(0)==0,"RT-13 grid: the old north gate spot is no gate");
     w.walkers[0]={kKelleySouthGateX,kKelleySouthGateZ};
     require(w.gateSide(0)==-2,"standing at the south gate reads as the south gate");
     w.walkers[0]={kKelleyWestGateX,0.f};
     require(w.gateSide(0)==-1,"standing at the west gate reads as the west gate");
     w.walkers[0]={kKelleyEastGateX,0.f};
-    require(w.gateSide(0)==1,"standing at the east gate reads as the east gate");
+    require(w.gateSide(0)==0,"RT-13 grid: the old east gate spot is no gate");
   }
   // Stuggle Brother waypoints stay outside radius 2 of the origin, per
   // stuggle_brother.h, so his afternoon wander never enters the peanut

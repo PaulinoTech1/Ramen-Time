@@ -41,7 +41,7 @@ int main() {
     const auto r1 = mapRoute(AreaId::QuinsigamondLake, AreaId::ShrewsburyStreet);
     require(r1.path.size() == 2, "Quinsigamond Lake connects directly to Shrewsbury Street");
     const auto r2 = mapRoute(AreaId::WorcesterCommon, AreaId::ElmPark);
-    require(r2.path.size() == 2, "Worcester Common connects directly to Elm Park via Highland Street");
+    require(r2.path.size() == 3 && r2.path[1] == AreaId::NorwichStreet, "RT-13 grid: Worcester Common reaches Elm Park via Norwich Street (Foster Street, then west)");
     DistrictWorld w;
     w.enter(1u);
     w.area = AreaId::ElmPark;

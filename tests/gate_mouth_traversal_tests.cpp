@@ -84,7 +84,7 @@ int main() {
       }
     }
   }
-  require(directed == 30, "30 directed street-gate crossings audited");
+  require(directed == 24, "24 directed street-gate crossings audited (RT-13 grid)");
 
   // Mouth boundary pins: the post-slide resting place (lateral
   // 1.75) at the walk bound is the gate; well outside the frame is

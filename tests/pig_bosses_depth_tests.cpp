@@ -136,8 +136,11 @@ int main(){
    require(sealCount(s->bossProgress)==seals,"defeating every pig moves no seal");
    for(auto pig:pigs) s->bossProgress.bosses[std::size_t(pig)].defeated=false;
   }
-  // Victory banner: no seal, gate named (each pig guards one gate).
+  // Victory banner: no seal, gate named (each guarding pig). RT-13 grid:
+  // the Truffle Tyrant guards no gate, so its banner is not pinned here
+  // (reported to Boss).
   for(auto pig:pigs){
+   if(pig==BossId::TruffleTyrant) continue;
    s->bossProgress.bosses[std::size_t(pig)].defeated=true;
    const std::string banner=s->victoryBannerText(pig,false,false);
    require(has(banner,"No seal"),"pig victory banner states no seal");

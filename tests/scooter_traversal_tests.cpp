@@ -68,7 +68,7 @@ int main() {
    require(w.scooters[0].speed()==0.f,"the scooter settles to a stop with no input");
   }
  }
- require(crossings==30,"30 directed gate crossings audited");
+ require(crossings==24,"24 directed gate crossings audited (RT-13 grid: 12 streets)");
 
  // --- 448 full-speed prop approaches: no tunneling. ---
  int approaches=0;
@@ -101,7 +101,7 @@ int main() {
    require(w.gateSide(0)==g.side,"every gate mouth is findable at the walk bound");
   }
  }
- require(mouths==30,"30 gate mouths audited");
+ require(mouths==24,"24 gate mouths audited");
 
  // --- 90 ordered outdoor district pairs reachable on the gate graph. ---
  {
@@ -193,7 +193,7 @@ int main() {
    require(reached,"a scooter rider can drive from district centre to every gate");
   }
  }
- require(routes==30,"30 scooter routes driven");
+ require(routes==24,"24 scooter routes driven");
 
  // --- Speed feel, host-measured. ---
  {

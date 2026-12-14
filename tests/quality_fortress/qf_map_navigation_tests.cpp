@@ -111,12 +111,12 @@ int main() {
     travelHop(w,AreaId::Canal);
     require(w.area==AreaId::Canal,"first hop lands in the Canal District");
     travelHop(w,AreaId::KelleySquare);
-    travelHop(w,AreaId::SouthbridgeStreet);
+    travelHop(w,AreaId::ShrewsburyStreet); // RT-13 grid: Kelley Square's south gate, then west to the lake
     travelHop(w,AreaId::QuinsigamondLake);
     require(w.area==AreaId::QuinsigamondLake,"the fourth hop lands at Quinsigamond Lake");
     require((w.visited&(1u<<9u))!=0,"the lake is marked visited on arrival");
     require(w.visits[9]==1,"the lake visit count is 1 after the first arrival");
-    require(w.visits[1]>=1 && w.visits[2]>=1 && w.visits[7]>=1,
+    require(w.visits[1]>=1 && w.visits[2]>=1 && w.visits[10]>=1,
       "every area reached by travel counts its visit");
   }
   // Destination-driven routing: the map screen names the route to the lake.

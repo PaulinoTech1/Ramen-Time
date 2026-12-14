@@ -51,7 +51,7 @@ int main(){
  // Neighbour offsets: real neighbours tile, everything else zero.
  {
   require(areaNeighborOffset(AreaId::Market,AreaId::Canal)==std::pair<float,float>{16.f,0.f},"east neighbour +16");
-  require(areaNeighborOffset(AreaId::KelleySquare,AreaId::WorcesterCommon)==std::pair<float,float>{0.f,-21.56f},"north neighbour -21.56");
+  require(areaNeighborOffset(AreaId::NorwichStreet,AreaId::WorcesterCommon)==std::pair<float,float>{0.f,-21.56f},"north neighbour -21.56");
   for(int bad:{12,-1,99}){
    require(areaNeighborOffset(static_cast<AreaId>(bad),AreaId::Market)==std::pair<float,float>{0.f,0.f},"corrupt from offsets zero");
    require(areaNeighborOffset(AreaId::Market,static_cast<AreaId>(bad))==std::pair<float,float>{0.f,0.f},"corrupt to offsets zero");
@@ -124,7 +124,7 @@ int main(){
  }
  // Colliders: 169, all finite, named, in a real area, sane radius.
  {
-  require(kPropColliders.size()==169,"169 prop colliders");
+  require(kPropColliders.size()==157,"157 prop colliders (RT-13 grid: 12 fewer gate arch posts)");
   for(const auto& c:kPropColliders){
    const int a=static_cast<int>(c.area);
    require(a>=0 && a<kWorldAreas && std::isfinite(c.x) && std::isfinite(c.z) && c.r>0.f && c.r<=2.f && c.name && *c.name,"collider finite, named, real area");
@@ -190,7 +190,7 @@ int main(){
     require(reachable([&](float x,float z){ const float dx=x-site.x,dz=z-site.z; return dx*dx+dz*dz<=4.f; }),"every site trigger walk-reachable");
    }
   }
-  require(directed==30,"30 directed crossings walk-audited");
+  require(directed==24,"24 directed crossings walk-audited (RT-13 grid)");
   require(sites==33,"33 sites walk-audited");
  }
  std::cout<<"district_depth6 "<<checks<<" checks pass\n";

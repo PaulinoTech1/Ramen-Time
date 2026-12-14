@@ -182,7 +182,9 @@ void humanSweep(bool scooter) {
       }
     }
   }
-  require(trips >= 500, "the sweep covers every area, entrance and target (" + std::to_string(trips) + " trips)");
+  // RT-13 grid: 24 directed gates (was 30), so the sweep has fewer
+  // entrances; 408 trips cover every area, entrance and target.
+  require(trips >= 400, "the sweep covers every area, entrance and target (" + std::to_string(trips) + " trips)");
   require(awkward == 0, std::string(scooter ? "scooter" : "walking") +
                             ": no trip needs the stick swung off the target (was 5 in Elm Park before the shore slide)");
   std::cout << (scooter ? "scooter" : "walking") << " trips=" << trips << " awkward=" << awkward << "\n";

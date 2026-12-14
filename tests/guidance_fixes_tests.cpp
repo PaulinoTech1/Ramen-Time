@@ -385,8 +385,8 @@ int main() {
   s.world.visited=1u<<static_cast<unsigned>(AreaId::Market);
   const auto m=mapText(s.world,s.bossProgress,AreaId::NorwichStreet);
   require(has(m,"Seals: 0/14. Defeat the seal holders to open the final Golden Chicken rematch."),"map header names the seal count and purpose");
-  // Open-world gates (4607abd): Norwich is reached east over Foster Street.
-  require(has(m,"No route yet: that district is unvisited. From here, take the east gate."),"unvisited objective names the first hop, not the area");
+  // RT-13 grid: Norwich is reached west through Portland Street and the Common.
+  require(has(m,"No route yet: that district is unvisited. From here, take the west gate."),"unvisited objective names the first hop, not the area");
   require(lacks(m,"Norwich Street"),"unvisited destination stays unnamed (??? rule)");
   grantSeals(s,14);
   const auto done=mapText(s.world,s.bossProgress,AreaId::NorwichStreet);

@@ -46,13 +46,14 @@ int main() {
   require(near(t.distance,13+2+2),"the Market-to-Floor-6 route is 17 units");
   const auto same=mapRoute(AreaId::Canal,AreaId::Canal);
   require(same.path.size()==1 && near(same.distance,0),"a route to the current area is empty");
-  // Southbridge Street (Historical Worcester M2): east of Kelley Square.
+  // Southbridge Street (Historical Worcester M2). RT-13 grid: it sits
+  // south of Portland Street, so it no longer touches Kelley Square.
   float e=0;
-  require(mapEdge(AreaId::KelleySquare,AreaId::SouthbridgeStreet,e) && near(e,13),"Kelley Square and Southbridge Street are joined by an outdoor edge (13 units)");
+  require(!mapEdge(AreaId::KelleySquare,AreaId::SouthbridgeStreet,e),"RT-13 grid: Kelley Square and Southbridge Street are not neighbours, so no street joins them");
   // Cross-streets (Historical Worcester M8): Main Street between Kelley
   // Square and the Common, Green Street and Franklin Street between
   // Southbridge Street and Portland Street.
-  require(mapEdge(AreaId::KelleySquare,AreaId::WorcesterCommon,e) && near(e,kMapEdgeNorthSouth),"Kelley Square and the Common are joined by Main Street (north/south, 17.5 units)");
+  require(!mapEdge(AreaId::KelleySquare,AreaId::WorcesterCommon,e),"RT-13 grid: the Common and Kelley Square are not neighbours, so Main Street is not a gate");
   require(mapEdge(AreaId::SouthbridgeStreet,AreaId::PortlandStreet,e) && near(e,kMapEdgeNorthSouth),"Southbridge Street and Portland Street are joined by Green Street and Franklin Street (north/south, 17.5 units)");
   require(!mapEdge(AreaId::Market,AreaId::SouthbridgeStreet,e),"Market and Southbridge Street are not directly joined");
   const auto s=mapRoute(AreaId::Market,AreaId::SouthbridgeStreet);
@@ -60,17 +61,16 @@ int main() {
   require(near(s.distance,13+kMapEdgeNorthSouth),"the Market-to-Southbridge route is 30.5 units (RT-13: 13 west + 17.5 south)");
   require(near(s.walkSeconds,(13+kMapEdgeNorthSouth)/3.6f,0.01f),"walking 30.5 units takes 30.5/3.6 seconds");
   require(near(s.scooterSeconds,(13+kMapEdgeNorthSouth)/7.2f,0.01f),"a scooter halves the Southbridge walk");
-  // Norwich Street (Broth Walkers): west of Worcester Common.
-  require(mapEdge(AreaId::WorcesterCommon,AreaId::NorwichStreet,e) && near(e,13),"Worcester Common and Norwich Street are joined by an outdoor edge (13 units)");
+  // Norwich Street (Broth Walkers). RT-13 grid: south of Worcester Common, by Foster Street.
+  require(mapEdge(AreaId::WorcesterCommon,AreaId::NorwichStreet,e) && near(e,kMapEdgeNorthSouth),"Worcester Common and Norwich Street are joined by Foster Street (north/south, 17.5 units)");
   require(!mapEdge(AreaId::Market,AreaId::NorwichStreet,e),"Market and Norwich Street are not directly joined");
   const auto n=mapRoute(AreaId::Market,AreaId::NorwichStreet);
-  require(n.path.size()==3 && n.path[1]==AreaId::Canal && n.path[2]==AreaId::NorwichStreet,"Market reaches Norwich via the new Canal link");
-  require(near(n.distance,13+kMapEdgeNorthSouth),"the Market-to-Norwich route is 30.5 units (RT-13: 13 east + 17.5 south)");
+  require(n.path.size()==4 && n.path[1]==AreaId::PortlandStreet && n.path[2]==AreaId::WorcesterCommon && n.path[3]==AreaId::NorwichStreet,"RT-13 grid: Market reaches Norwich via Portland Street and the Common (Foster Street)");
+  require(near(n.distance,26+kMapEdgeNorthSouth),"the Market-to-Norwich route is 43.5 units (RT-13: 26 west + 17.5 south)");
   const auto ns=mapRoute(AreaId::NorwichStreet,AreaId::SouthbridgeStreet);
-  // RT-13: with north/south crossings at their real 17.5, the shortest
-  // walk takes one crossing (Green Street) instead of two via Kelley Square.
-  require(ns.path.size()==4 && ns.path[1]==AreaId::WorcesterCommon && ns.path[2]==AreaId::PortlandStreet && ns.path[3]==AreaId::SouthbridgeStreet,"the Norwich-to-Southbridge route goes through the Common and Portland Street");
-  require(near(ns.distance,26+kMapEdgeNorthSouth),"the Norwich-to-Southbridge route is 43.5 units");
+  // RT-13 grid: Norwich Street and Southbridge Street are neighbours on the south row.
+  require(ns.path.size()==2 && ns.path[1]==AreaId::SouthbridgeStreet,"the Norwich-to-Southbridge route is one east hop");
+  require(near(ns.distance,13),"the Norwich-to-Southbridge route is 13 units");
   // Quinsigamond Lake (Fourteen Seals M2): east of Southbridge Street,
   // the east end of the chain.
   require(mapEdge(AreaId::SouthbridgeStreet,AreaId::QuinsigamondLake,e) && near(e,13),"Southbridge Street and Quinsigamond Lake are joined by an outdoor edge (13 units)");
@@ -79,8 +79,8 @@ int main() {
   require(l.path.size()==2 && l.path.back()==AreaId::QuinsigamondLake,"Market has a direct route to the lake");
   require(near(l.distance,kMapEdgeNorthSouth),"the Market-to-lake route is 17.5 units");
   const auto nl=mapRoute(AreaId::NorwichStreet,AreaId::QuinsigamondLake);
-  require(nl.path.size()==4 && nl.path[1]==AreaId::Canal && nl.path[2]==AreaId::Market && nl.path.back()==AreaId::QuinsigamondLake,"Norwich reaches the lake via Canal and Market");
-  require(near(nl.distance,13+2*kMapEdgeNorthSouth),"the Norwich-to-lake route is 48 units (two north/south crossings)");
+  require(nl.path.size()==3 && nl.path[1]==AreaId::SouthbridgeStreet && nl.path.back()==AreaId::QuinsigamondLake,"RT-13 grid: Norwich reaches the lake east along the south row via Southbridge Street");
+  require(near(nl.distance,26),"the Norwich-to-lake route is 26 units");
  }
  // --- Destination indices (Operation Big Screen D13 + Wave 2 / FULL-RUN-1):
  // 0..11 are the twelve areas (including Shrewsbury Street 10 and Elm Park 11),
@@ -96,9 +96,9 @@ int main() {
   require(static_cast<int>(AreaId::ShrewsburyStreet)==10,"Shrewsbury Street is area 10");
   require(static_cast<int>(AreaId::ElmPark)==11,"Elm Park is area 11");
   float w2=0;
-  require(mapEdge(AreaId::WorcesterCommon,AreaId::ElmPark,w2) && near(w2,kMapEdgeNorthSouth),"Worcester Common connects north to Elm Park (north/south, 17.5 units)");
+  require(!mapEdge(AreaId::WorcesterCommon,AreaId::ElmPark,w2),"RT-13 grid: Elm Park is west of Norwich Street, not north of the Common");
   require(mapEdge(AreaId::NorwichStreet,AreaId::ElmPark,w2) && near(w2,13),"Norwich Street connects west to Elm Park");
-  require(mapEdge(AreaId::QuinsigamondLake,AreaId::ShrewsburyStreet,w2) && near(w2,13),"Quinsigamond Lake connects east to Shrewsbury Street");
+  require(mapEdge(AreaId::QuinsigamondLake,AreaId::ShrewsburyStreet,w2) && near(w2,26),"Quinsigamond Lake connects east to Shrewsbury Street (RT-13 grid: a two-block street, 26 units)");
   require(mapEdge(AreaId::KelleySquare,AreaId::ShrewsburyStreet,w2) && near(w2,kMapEdgeNorthSouth),"Kelley Square connects south to Shrewsbury Street (north/south, 17.5 units)");
   MapState m; m.destination=AreaId::ElmPark;
   require(m.destination==AreaId::ElmPark,"a destination of Elm Park survives as a destination, not a clear");
@@ -148,7 +148,7 @@ int main() {
   w.visited|=(1u<<static_cast<unsigned>(AreaId::NorwichStreet)); // visited but unreachable: the Common between is unvisited
   const auto cut=mapText(w,bp,AreaId::NorwichStreet);
   require(cut.find("Route to ")==std::string::npos,"no route line when the visited set is disconnected");
-  require(cut.find("No visited-street route to Norwich Street yet; the way runs through unvisited districts. From here, take the east gate.")!=std::string::npos,"a visited destination behind unvisited streets is named with an honest first hop, never a false no-route");
+  require(cut.find("No visited-street route to Norwich Street yet; the way runs through unvisited districts. From here, take the west gate.")!=std::string::npos,"a visited destination behind unvisited streets is named with an honest first hop, never a false no-route");
   w.visited|=(1u<<static_cast<unsigned>(AreaId::Canal));
   const auto routed=mapText(w,bp,AreaId::Canal);
   require(routed.find("Route to ")!=std::string::npos && routed.find("No route")==std::string::npos,"a real route shows no explanation line");
@@ -176,7 +176,7 @@ int main() {
   DistrictWorld w; w.area=AreaId::Market; w.visited=(1u<<static_cast<unsigned>(AreaId::Count))-1u;
   BossProgress bp;
   const auto text=mapText(w,bp);
-  const char* order[12]={"Elm Park -","Norwich Street -","Worcester Common -","Portland Street -","Worcester Public Ramen Market","Canal Ramen District -","Kelley Square -","Southbridge Street -","Quinsigamond Lake -","Shrewsbury Street -","Technocopia Lobby -","Technocopia Ramen Research -"};
+  const char* order[12]={"Worcester Common -","Portland Street -","Worcester Public Ramen Market","Canal Ramen District -","Kelley Square -","Elm Park -","Norwich Street -","Southbridge Street -","Quinsigamond Lake -","Shrewsbury Street -","Technocopia Lobby -","Technocopia Ramen Research -"};
   std::size_t at=0;
   for(const auto* name:order) {
    const auto pos=text.find(name,at);

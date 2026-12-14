@@ -108,7 +108,7 @@ int main() {
   require(s.bossProgress.bosses[static_cast<std::size_t>(BossId::ChalkComb)].defeated,"victory records the Chalk Comb defeat");
   require(s.world.area==AreaId::WorcesterCommon,"the victory step itself does not travel");
   require(s.world.gateCooldown==30,"the victory tail re-arms the 30-tick gate cooldown");
-  require(holdsWindowThenTravels(s,1,AreaId::WorcesterCommon,AreaId::KelleySquare),"29 idle ticks hold the party; a Confirm press on the 30th travels and re-arms the cooldown");
+  require(holdsWindowThenTravels(s,1,AreaId::WorcesterCommon,AreaId::NorwichStreet),"29 idle ticks hold the party; a Confirm press on the 30th travels and re-arms the cooldown");
  }
  // --- A lens gate: the Kettle Warden at the Canal east gate ---
  {
@@ -280,10 +280,10 @@ int main() {
   require(r.restoreBossProgress(savedBoss),"the post-victory boss record restores");
   require(r.world.gateCooldown==30,"the restored post-victory world is disarmed");
   require((r.world.gateBlockMask&(1u<<2))==0,"the restored south gate is rebuilt open (Chalk beaten)");
-  require((r.world.gateBlockMask&((1u<<0)|(1u<<1)))==((1u<<0)|(1u<<1)),"the restored living guards still hold the east and west gates");
+  require((r.world.gateBlockMask&(1u<<1))==(1u<<1),"the restored living Glassbeak still holds the east gate (RT-13 grid: the Common has no west gate)");
   for(int t=0;t<29;t++) { r.step(idle(),1); require(r.world.area==AreaId::WorcesterCommon,"the restored party holds the window"); }
   { auto go=idle(); go[0].interact=true; r.step(go,1); }
-  require(r.world.area==AreaId::KelleySquare,"the restored party travels on a Confirm press once the window expires");
+  require(r.world.area==AreaId::NorwichStreet,"the restored party travels on a Confirm press once the window expires");
  }
  // --- Disconnect interplay: a disconnected teammate neither triggers
  // travel nor clears the window; reconnecting mid-window keeps the
@@ -308,7 +308,7 @@ int main() {
   for(int t=0;t<18;t++) s.step(idle(),3);
   require(s.world.area==AreaId::WorcesterCommon,"the reconnected party holds the rest of the window");
   { auto go=idle(); go[0].interact=true; s.step(go,3); }
-  require(s.world.area==AreaId::KelleySquare,"the reconnected party travels on a Confirm press once the window expires");
+  require(s.world.area==AreaId::NorwichStreet,"the reconnected party travels on a Confirm press once the window expires");
  }
  // --- The fix delays travel, it never disables it: walking away and
  // back across a freshly opened gate still travels on a Confirm press. ---
@@ -323,7 +323,7 @@ int main() {
   require(s.world.area==AreaId::WorcesterCommon && s.world.gateCooldown==0,"walking away holds the party and the window expires");
   s.world.walkers[0]={0.f,9.28f}; // walk back into the open gate
   { auto go=idle(); go[0].interact=true; s.step(go,1); }
-  require(s.world.area==AreaId::KelleySquare,"pressing Confirm back in an open gate travels");
+  require(s.world.area==AreaId::NorwichStreet,"pressing Confirm back in an open gate travels");
   // Plain world travel is untouched: enter, drain, walk in, press Confirm, travel.
   DistrictWorld w; w.enter(1);
   for(int t=0;t<20;t++) w.step(idle(),1);
