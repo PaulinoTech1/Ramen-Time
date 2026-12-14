@@ -21,6 +21,13 @@ long checks=0;
 void require(bool v,const char* why) { ++checks; if(!v) { std::cerr<<"arena_shop_collision assertion failed: "<<why<<"\n"; std::exit(1); } }
 
 void colliderDerivation() {
+ require(bossShopColliders(BossId::GoldenChicken,true).count==
+         bossShopColliders(BossId::GoldenChicken).count-2,"opening omits exactly two Golden racks from collision");
+ for(std::size_t i=0;i<kBossShopDifferentialCount;++i) {
+  require(bossShopDifferentialVisible(BossId::GoldenChicken,i,true)==(i!=2 && i!=3),
+          "opening leaves only the middle gap in each rack row");
+  require(bossShopDifferentialVisible(BossId::GoldenChicken,i,false),"rematch retains all Golden racks");
+ }
  int totalSolid=0,totalDrawn=0;
  for(int i=0;i<kBossCount;i++) {
   const auto id=static_cast<BossId>(i);

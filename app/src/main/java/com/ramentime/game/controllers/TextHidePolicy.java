@@ -24,6 +24,10 @@ final class TextHidePolicy {
  static boolean hidden(boolean textHidden,boolean paused,boolean mapOpen,boolean menuOpen,String text) {
   return textHidden && !forcedVisible(paused,mapOpen,menuOpen,text);
  }
+ /** A touchpad request persists across gameplay cards. Pause and Map remain available for navigation. */
+ static boolean touchpadHides(boolean hiddenByTouchpad,boolean paused,boolean mapOpen) {
+  return hiddenByTouchpad && !paused && !mapOpen;
+ }
  /** Remediation (51998551 partial Sheet 4): hidden text is fully hidden, so the same verdict removes the HUD subtree from the accessibility tree; every forced-visible surface restores it. */
  static boolean accessibilityHidden(boolean textHidden,boolean paused,boolean mapOpen,boolean menuOpen,String text) {
   return hidden(textHidden,paused,mapOpen,menuOpen,text);
@@ -54,10 +58,9 @@ final class TextHidePolicy {
   * and the click that hides the text reads it aloud first, so the words are heard instead of seen.
   * True when this click should speak: the panel was showing before the click. */
  static boolean touchpadReads(boolean textHiddenBefore) { return !textHiddenBefore; }
- /** True for a game controller's touchpad: Sony (vendor 0x054C) pointer input that is not the pad's
-  * gamepad half. Android reports the DualSense touchpad as its own touchpad/mouse device. */
- static boolean padTouchpad(int vendorId,boolean touchpadOrMouse,boolean gamepad) {
-  return vendorId==0x054C && touchpadOrMouse && !gamepad;
+ /** Android can expose the DualSense touchpad alone or grouped with its gamepad. */
+ static boolean padTouchpad(int vendorId,boolean touchpad,boolean mouse,boolean gamepad) {
+  return vendorId==0x054C && (touchpad || (mouse && !gamepad));
  }
  /** Debounce for one physical click, which can arrive as both a button press and a pointer down. */
  static boolean touchpadClickCounts(long lastMs,long nowMs) { return lastMs<0 || nowMs-lastMs>=300; }

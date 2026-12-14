@@ -146,6 +146,7 @@ struct Arena {
  // arena never ran it. The encounter sets this true; the opening and
  // practice arenas leave it false, so their behavior is unchanged.
  bool allowRevive{};
+ bool regionalBossFight{}; // Regional encounters share Arena movement without the Golden Chicken combat loop.
  // Player-player separation in regional fights (12-player visual fix,
  // device finding 2026-11-24, Kettle Warden at 12 players): the combat
  // arena has always separated players to 0.64 (collision.h), so two
@@ -207,6 +208,7 @@ struct Arena {
  // set only by RegionalBossEncounter, so direct-Arena fixtures, the
  // Golden opening arena, and the host bench are unchanged.
  bool shopCollisionEnabled{};
+ bool openingShopLayout{};
  bool hasShopCollision() const { return combat || shopCollisionEnabled; }
  BossId shopBossId{BossId::GoldenChicken};
  std::array<std::uint64_t,12> chargeStartTick{};
@@ -363,7 +365,7 @@ struct Arena {
    for(int i=0;i<12;++i) {
     auto& p=players[static_cast<std::size_t>(i)];
     if(p.present) {
-     resolveBossShopCollision(shopBossId,shopPrevX[static_cast<std::size_t>(i)],shopPrevZ[static_cast<std::size_t>(i)],p.x,p.z,0.32f,false,static_cast<unsigned>(i));
+     resolveBossShopCollision(shopBossId,shopPrevX[static_cast<std::size_t>(i)],shopPrevZ[static_cast<std::size_t>(i)],p.x,p.z,0.32f,false,static_cast<unsigned>(i),openingShopLayout);
      clampPlayer(p.x,p.z,playerHalfWidth());
     }
    }
@@ -500,16 +502,22 @@ struct Arena {
    p.throwCooldown=std::max(0.f,p.throwCooldown-kStep);
    if(p.refillTicks>0) --p.refillTicks;
    const float dx=p.x-pad(i),dz=p.z-padZ(i);
-   // Egg guarantee (Arena + Boss Combat Milestone Phase 1): in regional
-   // fights the drawn supply piles refill too, not just the invisible
-   // spawn pad. The working set is the piles nearSupply() sees (8, or 12
-   // in a wide arena) plus the player's own pad; the renderer draws
-   // exactly the working piles, so drawn supply == working supply in
-   // every arena. The combat branch is untouched (piles + collect only),
-   // and the regional grant stays +1/s with cap 8, so pacing is unchanged.
-   if(!domainActive && (!combat || (in.collect && !in.cancel)) && (combat?p.refillTicks==0:p.pickupCooldown<=0) && p.inventory<(combat?24:8)
-      && (combat?nearSupply(p.x,p.z):(nearSupply(p.x,p.z)||dx*dx+dz*dz<1.f))) {
-    const int beforePickup=p.inventory; p.inventory=std::min(combat?24:8,p.inventory+(combat?3:1)+build[i].pickupBonus); p.lastPickupDelta=p.inventory-beforePickup; p.lastPickupTick=ticks; p.pickupCooldown=(combat?.25f:1.f)*(build[i].miseEnPlace?.75f:1.f)*(1.f-static_cast<float>(build[i].masteryPickupCooldown)/100.f); p.refillTicks=combat?15:0; p.events|=1; grantMastery(i,kTechMiseEnPlace); grantMastery(i,kTechKaedama);
+   // Collect at a supply pile reloads five base eggs in any boss fight.
+   // Regional fights still allow passive pickup at piles and the player's pad.
+   const bool collect=in.collect && !in.cancel;
+   const bool manualReload=(combat || regionalBossFight) && collect;
+   const int pickupCap=combat?24:8;
+   const bool pickupReady=manualReload?p.refillTicks==0:!combat && p.pickupCooldown<=0;
+   if(!domainActive && p.inventory<pickupCap && pickupReady &&
+      (nearSupply(p.x,p.z) || (!combat && dx*dx+dz*dz<1.f))) {
+    const int beforePickup=p.inventory;
+    p.inventory=std::min(pickupCap,p.inventory+(manualReload?5:1)+build[i].pickupBonus);
+    p.lastPickupDelta=p.inventory-beforePickup;
+    p.lastPickupTick=ticks;
+    p.pickupCooldown=(combat?.25f:1.f)*(build[i].miseEnPlace?.75f:1.f)*(1.f-static_cast<float>(build[i].masteryPickupCooldown)/100.f);
+    if(manualReload) p.refillTicks=15;
+    p.events|=1;
+    grantMastery(i,kTechMiseEnPlace); grantMastery(i,kTechKaedama);
     if(build[i].healOnPickup>0) { const int beforeHeal=p.health; p.health=std::min(build[i].maxHealth,p.health+build[i].healOnPickup); reviveHoldHp[static_cast<std::size_t>(i)]+=std::max(0,p.health-beforeHeal); }
    }
    if((released || (in.fire && !p.charging)) && !in.cancel && !p.guarding && p.dodgeTime<=0 && (p.inventory>0 || domainActive) && p.throwCooldown<=0) for(auto& e:eggs) if(!e.active) { // no egg leaves a guarding hand

@@ -546,22 +546,9 @@ inline std::string voiceAmbientText(const Session& s) {
 // as the source of the dialogue pieces.
 // A speaker line: "NAME: text", where NAME is capitals, spaces, and
 // name punctuation (the ambient-banner convention, see voiceAmbientText).
-inline bool voiceIsSpeakerLine(const std::string& text) {
- const std::size_t colon=text.find(": ");
- if(colon==std::string::npos || colon==0 || colon>40) return false;
- const std::size_t lineEnd=text.find('\n');
- if(lineEnd!=std::string::npos && lineEnd<colon) return false;
- bool letter=false;
- for(std::size_t i=0;i<colon;i++) {
-  const char c=text[i];
-  if(c>='A' && c<='Z') letter=true;
-  else if(c!=' ' && c!='\'' && c!='.' && c!='-' && c!='&') return false;
- }
- return letter;
-}
 inline std::string voiceOpeningDialogue(const MarketOpening& o,unsigned presence=1u,unsigned companions=0u) {
  if(o.arrivalActive() || o.walking() || o.stage==OpeningStage::Entrance || o.stage==OpeningStage::Fight) return "";
- if(o.line<0 || o.line>=kOpeningLineCount) return "";
+ if(!o.dialogueInteracted || o.line<0 || o.line>=kOpeningLineCount) return "";
  const auto& l=kOpeningScript[static_cast<std::size_t>(o.line)];
  const PartyView view=makePartyView(presence,companions);
  std::string out=std::string(l.speaker)+": "+openingLineBody(o.line,o.firstChoice,o.secondChoice,view);
@@ -584,12 +571,13 @@ inline std::string voiceCounterDialogue(const Session& s,unsigned presence) {
  if(s.customer.open) return voiceShapeModalText(customerText(s.customer),false);
  if(s.festival.open()) return "";
  const std::string modal=storyModalText(s.quests,s.story.visits,StoryTrigger::Counter,&s.storyQuests.debate,&s.storyQuests.restaurant,&s.storyQuests.competition,&s.storyQuests.lateNight,s.clock.minuteOfDay,s.storyQuests.selection);
- if(!modal.empty()) return "";
+ if(!modal.empty()) return voiceShapeModalText(modal,false);
  return cookGreeting(s.meal,presence,s.progress.openingVictory,sealCount(s.bossProgress),s.bossProgress.susanoDefeated); // the cook talking; the menu board stays silent
 }
 inline std::string voicePracticeRoosterText(const Session& s,unsigned presence) {
  const auto& tb=s.tutorialBoss;
  if(!tb.active) return "";
+ if(tb.quickSparring) return tb.awaitingConfirm?"Practice Rooster: Spar complete. Press {Confirm} to continue.":"Practice Rooster: Final spar! Dodge the rattle and land your throws. Hold {Charge}, then release for a harder shot.";
  const unsigned humanMask=((presence&~s.companions.mask)&4095u)!=0u?((presence&~s.companions.mask)&4095u):(presence&4095u);
  unsigned pCount=0;
  for(unsigned i=0;i<12;++i) if((humanMask&(1u<<i))!=0) ++pCount;
@@ -669,7 +657,7 @@ inline std::string voiceMovesTutorialText(const Session& s,unsigned presence) {
  if(!credit.empty()) out+=credit+" ";
  out+=body;
  if(t.lesson==TutorialLesson::Move) {
-  out+=" Hold {Guard} and {Explore} anytime to skip a lesson.";
+  if(!t.roosterAfterPractice) out+=" Hold {Guard} and {Explore} anytime to skip a lesson.";
  }
  return out;
 }
@@ -679,18 +667,24 @@ inline std::string speakableText(const Session& s,unsigned presence) {
  if(s.challenge.open || s.cooking.open || s.builder.open || s.progress.shopOpen) return "";
  if(s.fortuneBlocking()) {
   const int page=std::clamp(s.fortune.page,0,2);
+  if(page!=1) return "";
   return kFortuneScene[static_cast<std::size_t>(page)].text;
  }
  if(s.tutorialBoss.active) return voicePracticeRoosterText(s,presence);
  if(s.tutorial.active) return voiceMovesTutorialText(s,presence);
  if(!s.ambientText.empty() && s.ambientTextTicks>0 && s.ambientText.rfind("Practice Rooster:",0)==0) return s.ambientText;
- if(s.domainShowScene.active) return s.ambientText; // Geno, Tenka Manmen no Hasha · Ajitama Musō no Shinsen, talking; the control hint stays silent
+ if(s.world.exploring && s.map.open) return "";
+ if(s.ambientTextTicks>0 && s.ambientText==s.npcDialogueBanner && !s.npcDialogueSpeech.empty()) return s.npcDialogueSpeech;
+ if(s.domainShowScene.active) return "";
  if(s.world.exploring) {
-  if(s.map.open) return "";
-  if(s.genoScene.active) return s.ambientText; // Geno talking; the control hint stays silent
+  if(s.genoScene.active) return s.genoScene.dialogue.empty()?std::string{}:"GENO: "+s.genoScene.dialogue;
   if(s.chats.active()) return voiceChatLine(s.chats);
   if(s.winter.modalActive()) return voiceWinterDialogue(s.winter,s.world);
-  if(!s.ambientText.empty() && s.ambientTextTicks>0 && voiceIsSpeakerLine(s.ambientText)) return s.ambientText;
+  if(s.ambientTextTicks>0 && (s.ambientText.starts_with("STUGGLE BROTHER:") ||
+      (s.ambientText.starts_with("PEDESTRIAN:") && s.ambientText==s.stuggle.currentText()))) return s.ambientText;
+  if(s.shopVisit.isMiss() && s.shopVisit.note.starts_with("JUNE (the cook):"))
+   return s.shopVisit.note.substr(0,s.shopVisit.note.find('\n'));
+  if(s.shopVisit.menuOpen) return s.shopVisitGreeting(presence);
   return "";
  }
  if(s.meal.counterOpen) return voiceCounterDialogue(s,presence);
@@ -704,7 +698,10 @@ inline void announceVoiceFrame(Session& s,unsigned presence) {
    && !s.challenge.open && !s.cooking.open && !s.builder.open
    && !s.progress.shopOpen && !s.tutorial.active && !s.tutorialBoss.active
    && s.marketStoryModalText().empty();
- s.voice.announceFrame(dialogue,showQuest?s.questGuidance():std::string{});
+ const bool freshInteraction=s.npcDialoguePending && !dialogue.empty() && dialogue==s.npcDialogueSpeech;
+ if(freshInteraction) s.voice.announce(dialogue,true);
+ else s.voice.announceFrame(dialogue,showQuest?s.questGuidance():std::string{});
+ s.npcDialoguePending=false;
 }
 inline std::string speakableTextAllSurfaces(const Session& s,unsigned presence) { // pre-2026-11-16 behaviour, kept for the correspondence tests
  presence&=4095u;

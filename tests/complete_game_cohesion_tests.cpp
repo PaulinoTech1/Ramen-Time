@@ -17,12 +17,12 @@ static void testPhase1SnappyOnboardingAndFieldManual() {
  assert(s.tutorialOfferDue());
  in[0].dodge = true;
  s.step(in, 1u);
- // Complete-Game mode launches the snappy Practice Rooster + moving target warm-up!
- assert(s.tutorialBoss.active);
- assert(!s.tutorial.active);
+ // The opening offers the full practice sequence with a moving target.
+ assert(!s.tutorialBoss.active);
+ assert(s.tutorial.active);
  assert(s.arena.targetMoves);
 
- // Full 20-lesson Field Manual remains available on demand
+ // Full 21-lesson Field Manual remains available on demand
  s.startFieldManual(1u);
  assert(!s.tutorialBoss.active);
  assert(s.tutorial.active);

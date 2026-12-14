@@ -48,11 +48,11 @@ int main() {
  }
  // --- Budgets: each facade under 1,200, the lunch car under 800, the scene under 3,000 ---
  {
-  require(car.parts.size()==21,"the lunch car has 21 parts");
-  require(modelTriangleCount(car)==252,"the lunch car has 252 triangles");
+  require(car.parts.size()==28,"the lunch car includes sash windows and a glazed entrance");
+  require(modelTriangleCount(car)==336,"the lunch car has 336 triangles");
   require(modelTriangleCount(car)<=kSouthbridgeLunchCarBudget,"the lunch car is inside its 800-triangle budget");
-  require(miss.parts.size()==36,"the Miss Ramen facade has 36 parts");
-  require(modelTriangleCount(miss)==432,"the Miss Ramen facade has 432 triangles");
+  require(miss.parts.size()==43,"the Miss Ramen facade has 43 parts");
+  require(modelTriangleCount(miss)==516,"the Miss Ramen facade has 516 triangles");
   require(modelTriangleCount(miss)<=kSouthbridgeFacadeBudget,"the Miss Ramen facade is inside its 1,200-triangle budget");
   require(totality.parts.size()==26,"the Totality wall facade has 26 parts");
   require(modelTriangleCount(totality)==316,"the Totality wall facade has 316 triangles");
@@ -61,8 +61,8 @@ int main() {
   require(modelTriangleCount(bettys)==204,"the Hurricane Betty's facade has 204 triangles");
   require(modelTriangleCount(bettys)<=kSouthbridgeFacadeBudget,"the Hurricane Betty's facade is inside its 1,200-triangle budget");
   require(modelTriangleCount(chimney)==132,"the chimneyworks has 132 triangles");
-  require(scene.parts.size()==90,"the full scene has 90 parts");
-  require(modelTriangleCount(scene)==1108,"the full scene has 1,108 triangles");
+  require(scene.parts.size()==97,"the full scene has 97 parts");
+  require(modelTriangleCount(scene)==1192,"the full scene has 1,192 triangles");
   require(modelTriangleCount(scene)<=kSouthbridgeSceneBudget,"the full scene is inside its 3,000-triangle budget");
   require(modelTriangleCount(scene)==modelTriangleCount(miss)+modelTriangleCount(totality)+modelTriangleCount(bettys)+modelTriangleCount(chimney)+24,"the scene total is the facades plus the chimneyworks plus the south parapet");
  }

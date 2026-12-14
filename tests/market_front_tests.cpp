@@ -74,10 +74,9 @@ int main() {
   for(int t=0;t<400 && std::abs(s.marketFront.walk.walkers[0].x)>.2f;t++) { auto in=idle(); in[0].x=s.marketFront.walk.walkers[0].x>0?-1.f:1.f; in[0].z=.3f; s.step(in,1); }
   walkP1(s,0.f,-1.f,400);
   require(!s.marketFront.active,"the lit doorway takes the party inside");
-  require(s.world.exploring && s.world.area==AreaId::Market,"inside is the Market hall, where the errand starts");
-  require(s.world.nearMarketFrontDoor(0) || std::abs(s.world.walkers[0].z-(kMarketFrontDoorZ-1.6f))<.01f,"walking in lands just inside the Green Street doors");
-  require(std::abs(s.world.walkers[0].x-(kMarketFrontDoorX-.9f))<.01f,"the lead walker stands at the doors");
-  require(has(s.explorationGoal(),"Take the west gate"),"the errand route starts from the hall as before");
+  require(s.meal.counterOpen && !s.world.exploring && s.world.area==AreaId::Market,
+          "the market entrance returns to Kuru Kuru Ramen");
+  require(!s.shopVisit.active && !s.regionalActive(),"entering does not open a different shop or start a boss");
  }
 
  // --- The Market front is a place to return to: the Green Street doors in the hall. ---
@@ -86,19 +85,22 @@ int main() {
   // Walk in, then go back out through the Green Street doors.
   for(int t=0;t<400 && std::abs(s.marketFront.walk.walkers[0].x)>.2f;t++) { auto in=idle(); in[0].x=s.marketFront.walk.walkers[0].x>0?-1.f:1.f; in[0].z=.3f; s.step(in,1); }
   walkP1(s,0.f,-1.f,400);
-  require(!s.marketFront.active && s.world.area==AreaId::Market,"inside the hall");
-  s.world.walkers[0].x=kMarketFrontDoorX; s.world.walkers[0].z=kMarketFrontDoorZ;
-  require(s.world.nearMarketFrontDoor(0),"the Green Street doors trigger at their spot");
-  require(std::string(siteLineAt(AreaId::Market,kMarketFrontDoorX,kMarketFrontDoorZ,0u,false)).find("Green Street doors")==0,"the doors read as a site with their own prompt");
-  for(int t=0;t<5;t++) s.step(idle(),1);
-  auto confirm=idle(); confirm[0].interact=true; s.step(confirm,1); s.step(idle(),1);
-  require(s.marketFront.active,"Confirm at the doors steps out to the Market front");
+  require(!s.marketFront.active && s.meal.counterOpen && s.world.area==AreaId::Market,"inside Kuru Kuru Ramen");
+  require(s.beginExploration(1),"can leave Kuru Kuru Ramen");
+  require(s.world.exploring && !s.meal.counterOpen && s.world.area==AreaId::Market && s.marketFront.active,
+          "leaving after entering through Green Street returns directly to the frontage");
   require(!s.marketFront.genoOutside && has(s.marketFrontText(),"go back inside"),"a return visit finds Geno inside and names the way back");
   require(s.marketFront.walk.walkers[0].z>-3.3f && s.marketFront.walk.walkers[0].z<-1.5f,"the party stands just outside the doorway");
-  // Straight back in through the doorway.
-  walkP1(s,0.f,-1.f,200);
-  require(!s.marketFront.active && s.world.area==AreaId::Market,"the doorway walks the party back into the hall");
-  require(std::abs(s.world.walkers[0].z-(kMarketFrontDoorZ-1.6f))<.01f,"back inside at the Green Street doors");
+  // A press beside the door has the same destination as walking through.
+  for(int t=0;t<35;t++) s.step(idle(),1);
+  auto confirm=idle(); confirm[0].interact=true; s.step(confirm,1);
+  require(!s.marketFront.active && s.meal.counterOpen && s.world.area==AreaId::Market,
+          "Confirm at the entrance returns to Kuru Kuru Ramen");
+  require(!s.shopVisit.active && !s.regionalActive(),"neither a shop nor a boss takes the doorway press");
+  require(s.beginExploration(1) && s.marketFront.active,"the facade route works again after Confirm entry");
+  s.marketFront.end();
+  require(s.openCounter(nullptr,1) && s.beginExploration(1) && !s.marketFront.active,
+          "a counter visit from the hall still returns to the hall");
  }
  // --- The doors keep clear of the hall's other spots. ---
  {
@@ -127,6 +129,39 @@ int main() {
    require(!s.marketFront.active && s.world.area==kAreas[static_cast<std::size_t>(AreaId::Market)].east,"the east end is the Market's east gate");
   }
  }
+ // A direct reversal from Portland returns to Green Street outside.
+ for(bool autoCross:{false,true}) {
+  HEAP_SESSION(s); s.marketFrontOnDefeat=true; s.autoCrossOpenStreets=autoCross;
+  startOpening(s); loseUntilLesson(s); dismissLesson(s);
+  walkP1(s,-1.f,0.f,400);
+  require(s.world.area==AreaId::PortlandStreet && !s.shopVisit.active,"west reaches Portland without entering a shop");
+  require(s.districtObjectiveRoute(AreaId::Market).firstOriginGuard==BossId::Count &&
+          s.districtObjectiveRoute(AreaId::Market).path.size()==2,"the route planner shows the direct open return");
+  require(livingGateGuard(AreaId::PortlandStreet,1,s.bossProgress)==BossId::RailConductor,
+          "the normal Rail Conductor gate remains guarded outside recovery");
+  s.bossProgress.bosses[static_cast<std::size_t>(BossId::RailConductor)].discovered=true;
+  const auto map=mapText(s.world,s.bossProgress,AreaId::Market,nullptr,nullptr,0,nullptr,false,s.openRecoveryMarketReturn());
+  require(has(map,"The Rail Conductor (seal challenge)") && !has(map,"The Rail Conductor (seal challenge) - east gate"),
+          "the map keeps the station boss visible without marking the open return as guarded");
+  require(s.world.gateDestination(0)!=AreaId::SouthbridgeStreet,"the west arrival is not in the Southbridge gate");
+
+  for(int i=0;i<20;i++) s.step(idle(),1);
+  for(int i=0;i<250 && s.world.area==AreaId::PortlandStreet;i++) {
+   auto in=idle(); in[0].x=1.f;
+   if(!autoCross && s.world.gateSide(0)==1) in[0].interact=true;
+   s.step(in,1);
+  }
+  require(s.world.area==AreaId::Market && s.marketFront.active && !s.shopVisit.active,
+          "the east return from Portland lands outside the Market");
+  require(!s.marketFront.genoOutside && s.marketFront.walk.walkers[0].x<0.f,
+          "the return arrives at the west end without replaying Geno");
+  auto stopped=idle();
+  for(int i=0;i<30;i++) s.step(stopped,1);
+  require(s.marketFront.active && !s.shopVisit.active,"arrival does not bounce back or enter a diner");
+  walkP1(s,-1.f,0.f,150);
+  require(s.world.area==AreaId::PortlandStreet,"the returned frontage has the same working west exit");
+ }
+
  // --- Leaving the Market by any other path ends the front scene. ---
  {
   HEAP_SESSION(s); s.marketFrontOnDefeat=true; startOpening(s); loseUntilLesson(s); dismissLesson(s);

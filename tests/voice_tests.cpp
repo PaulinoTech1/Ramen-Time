@@ -1247,13 +1247,37 @@ static void testDialogueOnly() {
  s.ambientText="Portland Street\nNext: the errand"; s.ambientTextTicks=240;
  require(speakableText(s,15).empty(),"dialogue only: an arrival banner is silent");
  s.ambientText="CHEF GENO: Bring the bowls back hot.";
- require(speakableText(s,15)==s.ambientText,"dialogue only: a speaker banner speaks");
+ require(speakableText(s,15).empty(),"dialogue only: an unprompted speaker banner stays silent");
+ s.markNpcDialogue(s.ambientText);
+ require(speakableText(s,15)==s.ambientText,"dialogue only: an interacted speaker banner speaks");
+ announceVoiceFrame(s,15);
+ const auto first=s.voice.sequence;
+ announceVoiceFrame(s,15);
+ require(s.voice.sequence==first,"dialogue only: idle frames never repeat the line");
+ s.markNpcDialogue(s.ambientText);
+ announceVoiceFrame(s,15);
+ require(s.voice.sequence==first+1,"dialogue only: another interaction repeats the same line");
+ s.ambientText="STUGGLE BROTHER: \"VIBE CHECK!\"";
+ require(speakableText(s,15)==s.ambientText,"dialogue only: Stuggle Brother speaks without interaction");
  s.ambientTextTicks=0;
  s.chats.turn.active=true; s.chats.speaker=0; s.chats.variant=0;
  require(speakableText(s,15)==std::string(kChatLines[0][0]),"dialogue only: NPC chat speaks");
  s.chats.turn.active=false;
- s.genoScene.active=true; s.genoScene.ticks=0; s.ambientText="GENO: Listen."; s.ambientTextTicks=240;
- require(speakableText(s,15)=="GENO: Listen.","dialogue only: Geno speaks without the control hint");
+ s.openingDefeatGuidance();
+ const std::string lesson=speakableText(s,15);
+ require(lesson.starts_with("GENO: That chicken can wait.") && contains(lesson,"Cook the #812 with June"),
+         "defeat: Geno reads the full errand lesson as soon as the scene begins");
+ require(!contains(lesson,"You're cooked") && !contains(lesson,"Press Confirm"),
+         "defeat: result banners and control instructions stay out of Geno's speech");
+ announceVoiceFrame(s,15);
+ const auto lessonSequence=s.voice.sequence;
+ s.genoScene.armed=true;
+ announceVoiceFrame(s,15);
+ require(s.voice.sequence==lessonSequence,"defeat: the lesson does not repeat when Confirm is enabled");
+ s.missInterior.sequenceComplete=true;
+ s.openingDefeatGuidance();
+ require(contains(speakableText(s,15),"The errand is done.") && !contains(speakableText(s,15),"Cook the #812"),
+         "defeat: Geno reads the appropriate lesson after the errand");
  s.genoScene.active=false;
  s.tutorial.active=true; s.tutorial.lesson=TutorialLesson::Move;
  require(contains(speakableText(s,15),"Coach:") && contains(speakableText(s,15),"Lesson 1 of 21"),"spoken tutorial: the Field Manual speaks out loud via Coach");
@@ -1272,7 +1296,6 @@ static void testDialogueOnly() {
  HEAP_SESSION(f);
  f.opening.stage=OpeningStage::Fight;
  require(speakableText(f,15).empty(),"dialogue only: fights are silent");
- require(voiceIsSpeakerLine("MARA: hi") && voiceIsSpeakerLine("CHEF GENO: hi") && !voiceIsSpeakerLine("Next: go") && !voiceIsSpeakerLine("Portland Street\nNEXT: go"),"speaker lines are capitalised names before a colon on the first line");
 }
 static void testPresenceAndIntegration() {
  HEAP_SESSION(s);

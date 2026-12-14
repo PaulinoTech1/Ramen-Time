@@ -95,6 +95,7 @@ struct RegionalBossEncounter {
  // Kept for tests/fixtures; production uses the table overload above.
  RegionalBossEncounter(BossId bossId,int baseHealth,int perPlayer,unsigned presenceMask=4095,unsigned companionMask=0u) : id(bossId) {
   arena=Arena(false);
+  arena.regionalBossFight=true;
   arena.wideArena=bossId==BossId::GoldenChicken; // Same chicken geometry in its later rematch.
   arena.targetHealth=0; // disable the practice target: eggs must hit the boss
   const unsigned humanMask=(presenceMask&4095u)&~(companionMask&4095u);

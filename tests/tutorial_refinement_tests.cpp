@@ -51,7 +51,13 @@ static void testCompanionIsolationInPracticeRoosterAndFieldManual() {
   Inputs p1Dodge = idle();
   p1Dodge[0].dodge = true;
   s.step(p1Dodge, 1u);
-  require(s.tutorialBoss.active && s.tutorialBoss.step == TutorialStep::MoveAndFace, "P1 fresh Dodge starts Practice Rooster");
+  require(s.tutorial.active && s.tutorial.roosterAfterPractice,"P1 fresh Dodge starts practice including the Rooster");
+  s.tutorial.lesson=TutorialLesson::Done;
+  s.step(idle(),1u);
+  auto confirm=idle(); confirm[0].interact=true;
+  s.step(confirm,1u);
+  require(s.tutorialBoss.active,"confirming the last lesson brings in the Rooster");
+  s.tutorialBoss.start();
  }
 
  // Companions trying to move, throw, dodge, guard, or hold L1+L2 for 180 ticks must NEVER advance or skip!
@@ -92,9 +98,21 @@ static void testPracticeRoosterPacingSpokenStepsAndMultiCharacterAttribution() {
   Inputs acc = idle();
   acc[0].dodge = true;
   s.step(acc, kParty3);
+  s.tutorial.lesson=TutorialLesson::Done;
+  s.step(idle(),kParty3);
+  acc[0].dodge=false; acc[0].interact=true;
+  s.step(acc,kParty3);
   require(s.tutorialBoss.active, "3-player Practice Rooster warm-up active");
+  s.tutorialBoss.start();
  }
 
+ auto acknowledge=[&]() {
+  if(!s.tutorialBoss.awaitingConfirm) std::fprintf(stderr,"Rooster still on step %d\n",static_cast<int>(s.tutorialBoss.step));
+  require(s.tutorialBoss.awaitingConfirm,"completed Rooster action waits for Confirm");
+  s.step(idle(),kParty3);
+  auto confirm=idle(); confirm[0].interact=true;
+  s.step(confirm,kParty3);
+ };
  // Initial spoken step 1:
  const std::string sp1 = speakableText(s, kParty3);
  require(has(sp1, "Practice Rooster:") && has(sp1, "Step 1 of 5"), "Step 1 is spoken out loud");
@@ -113,6 +131,7 @@ static void testPracticeRoosterPacingSpokenStepsAndMultiCharacterAttribution() {
   walk[0].x = 1.0f;
   s.step(walk, kParty3);
  }
+ acknowledge();
  require(s.tutorialBoss.step == TutorialStep::CollectAndThrow, "June completes Step 1");
  const std::string sp2 = speakableText(s, kParty3);
  require(has(sp2, "June (P1) completed Step 1: Move and Face!") && has(sp2, "Step 2 of 5"),
@@ -133,6 +152,7 @@ static void testPracticeRoosterPacingSpokenStepsAndMultiCharacterAttribution() {
  // Step 2 completed by P2 (Theo) landing an actual egg hit:
  s.arena.eggs[0] = {s.tutorialBoss.bossX, s.tutorialBoss.bossZ + 0.3f, 0.f, -14.f, 0.f, 1, true, 12, 0.9f, 0.5f, false, false};
  s.step(idle(), kParty3);
+ acknowledge();
  require(s.tutorialBoss.step == TutorialStep::ReadTelegraph, "Theo's real egg hit completes Step 2");
  const std::string sp3 = speakableText(s, kParty3);
  require(has(sp3, "Theo (P2) completed Step 2: Grab and Throw!") && has(sp3, "Step 3 of 5"),
@@ -151,6 +171,7 @@ static void testPracticeRoosterPacingSpokenStepsAndMultiCharacterAttribution() {
   wrenDodge[2].dodge = true;
   s.step(wrenDodge, kParty3);
  }
+ acknowledge();
  require(s.tutorialBoss.step == TutorialStep::HelpOrRecover, "Wren's dodge during rattle completes Step 3");
  const std::string sp4 = speakableText(s, kParty3);
  require(has(sp4, "Wren (P3) completed Step 3: Dodge the Rattle!") && has(sp4, "Step 4 of 5"),
@@ -162,16 +183,18 @@ static void testPracticeRoosterPacingSpokenStepsAndMultiCharacterAttribution() {
   theoGuard[1].guard = true;
   s.step(theoGuard, kParty3);
  }
+ acknowledge();
  require(s.tutorialBoss.step == TutorialStep::WinAndContinue, "Theo's Guard hold completes Step 4");
  const std::string sp5 = speakableText(s, kParty3);
  require(has(sp5, "Theo (P2) completed Step 4: Brace, Revive and Cure!") && has(sp5, "Step 5 of 5"),
          "Step 5 TTS attributes Theo for Step 4");
 
  // Step 5: P1 (June) finishes the Practice Rooster with real hits -> spoken outro credits June!
- for (int hit = 0; hit < 5 && s.tutorialBoss.active; ++hit) {
+ for (int hit = 0; hit < 5 && s.tutorialBoss.active && !s.tutorialBoss.awaitingConfirm; ++hit) {
   s.arena.eggs[0] = {s.tutorialBoss.bossX, s.tutorialBoss.bossZ + 0.3f, 0.f, -14.f, 0.f, 0, true, 25, 0.9f, 0.5f, true, false};
   s.step(idle(), kParty3);
  }
+ acknowledge();
  require(!s.tutorialBoss.active && s.tutorialBoss.completed, "June defeats Practice Rooster");
  const std::string outroSpoken = speakableText(s, kParty3);
  require(has(outroSpoken, "Practice Rooster: Rattled and roasted by June (P1)!"),
@@ -192,6 +215,8 @@ static void testFieldManualAttributionScoreboardAndNonAccidentalSkip() {
   walk[1].x = 1.0f;
   s.step(walk, kParty2);
  }
+ require(s.tutorial.awaitingConfirm && s.tutorial.lesson==TutorialLesson::Move,"walking waits for confirmation");
+ s.step(idle(),kParty2); auto confirmMove=idle(); confirmMove[1].interact=true; s.step(confirmMove,kParty2);
  require(s.tutorial.lesson == TutorialLesson::Pickup, "Theo walking advances to Pickup");
  require(has(speakableText(s, kParty2), "Theo (P2) completed Lesson 1: Walk!"),
          "Field Manual TTS credits Theo for Lesson 1");
@@ -216,18 +241,18 @@ static void testFieldManualAttributionScoreboardAndNonAccidentalSkip() {
  require(has(hudAfterTheoHit, "Target Scoreboard: P2 (Theo)=1"), "D4 fix: HUD shows Target Scoreboard");
 
  // Trailing R1 (`fire`) on a card lesson NEVER skips the card!
- s.tutorial.lesson = TutorialLesson::ChargeTogether;
+ s.tutorial.lesson = TutorialLesson::TeamPlay;
  s.tutorial.enterLesson(s.arena, kParty2);
  s.step(idle(), kParty2);
  {
   Inputs r1Only = idle();
   r1Only[0].fire = true;
   s.step(r1Only, kParty2);
-  require(s.tutorial.lesson == TutorialLesson::ChargeTogether, "R1 throw never accidentally skips a card lesson");
+  require(s.tutorial.lesson == TutorialLesson::TeamPlay, "R1 throw never accidentally skips a card lesson");
   Inputs confirmPress = idle();
   confirmPress[0].interact = true;
   s.step(confirmPress, kParty2);
-  require(s.tutorial.lesson == TutorialLesson::Guard, "Confirm advances a card lesson cleanly");
+  require(s.tutorial.lesson == TutorialLesson::BossReading, "Confirm advances a card lesson cleanly");
  }
 
  // D7 fix: completeGameMode exploration HUD is a compact actionable card, not a 25-line encyclopedia wall!

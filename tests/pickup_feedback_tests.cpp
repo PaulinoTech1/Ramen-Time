@@ -19,13 +19,13 @@ int main() {
  std::array<ramen::Input,12> in{}; in[0].connected=true; in[0].collect=true;
  std::array<ramen::Input,12> idle{}; idle[0].connected=true;
  std::array<ramen::Input,12> fire{}; fire[0].connected=true; fire[0].fire=true;
- // Combat grant: batch +3, completion bit, delta, freshness, gate.
+ // Combat grant: batch +5, completion bit, delta, freshness, gate.
  ramen::Arena a{true}; a.setPresence(1); a.players[0].inventory=0;
  a.clearEvents(); a.step(in);
- require(a.players[0].inventory==3,"combat pickup grants +3");
+ require(a.players[0].inventory==5,"combat Collect grants five eggs");
  require((a.players[0].events&1)!=0,"combat pickup sets the completion bit");
- require(a.players[0].lastPickupDelta==3,"delta equals the actual grant");
- require(a.freshPickupDelta(0)==3,"fresh delta reads 3 within the window");
+ require(a.players[0].lastPickupDelta==5,"delta equals the actual grant");
+ require(a.freshPickupDelta(0)==5,"fresh delta reads 5 within the window");
  require(a.players[0].refillTicks==15,"combat pickup arms the 15-tick refill gate");
  require(a.freshPickupDelta(1)==0,"a player who never picked up reads 0");
  require(a.freshPickupDelta(-1)==0 && a.freshPickupDelta(12)==0,"out-of-range slots read 0");
@@ -33,7 +33,7 @@ int main() {
  ramen::Arena b{true}; b.setPresence(1); b.players[0].inventory=23;
  b.clearEvents(); b.step(in);
  require(b.players[0].inventory==24,"combat pickup clips at the 24 cap");
- require(b.players[0].lastPickupDelta==1,"clipped delta is the actual 1, not the batch 3");
+ require(b.players[0].lastPickupDelta==1,"clipped delta is the actual 1, instead of the full batch of five");
  require(b.freshPickupDelta(0)==1,"fresh delta reads the clipped 1");
  // Full: no pickup, no bit, no gate, delta untouched.
  ramen::Arena c{true}; c.setPresence(1); c.players[0].inventory=24;
@@ -46,12 +46,12 @@ int main() {
  // gate opens on step 16 (15 ticks later).
  ramen::Arena d{true}; d.setPresence(1); d.players[0].inventory=0;
  d.clearEvents(); d.step(in);
- require(d.players[0].inventory==3 && d.players[0].refillTicks==15,"first grant arms the gate");
+ require(d.players[0].inventory==5 && d.players[0].refillTicks==15,"first grant arms the gate");
  for(int t=0;t<14;t++) { d.clearEvents(); d.step(in); }
- require(d.players[0].inventory==3,"no pickup while refillTicks>0");
+ require(d.players[0].inventory==5,"no pickup while refillTicks>0");
  require(d.players[0].refillTicks==1,"the gate counts down one tick per step");
  d.clearEvents(); d.step(in);
- require(d.players[0].inventory==6,"the next pickup lands the tick the gate opens");
+ require(d.players[0].inventory==10,"the next pickup lands the tick the gate opens");
  require((d.players[0].events&1)!=0,"the second pickup sets the bit");
  // Combat pickup needs collect, no cancel, and a supply pile.
  ramen::Arena e{true}; e.setPresence(1); e.players[0].inventory=0;
@@ -67,12 +67,12 @@ int main() {
  // pickupBonus: the delta is the actual grant, always single-digit.
  ramen::Arena f{true}; f.setPresence(1); f.build[0].pickupBonus=3; f.players[0].inventory=10;
  f.clearEvents(); f.step(in);
- require(f.players[0].inventory==16,"pickupBonus 3 grants 6 in combat");
- require(f.players[0].lastPickupDelta==6,"the delta is the full 6");
+ require(f.players[0].inventory==18,"pickupBonus 3 grants 8 in combat");
+ require(f.players[0].lastPickupDelta==8,"the delta is the full 8");
  ramen::Arena g{true}; g.setPresence(1); g.build[0].pickupBonus=3; g.players[0].inventory=20;
  g.clearEvents(); g.step(in);
  require(g.players[0].inventory==24 && g.players[0].lastPickupDelta==4,"a bonused grant clips at the cap with the actual delta");
- require(g.players[0].lastPickupDelta<=6,"the displayed delta is always a single digit");
+ require(g.players[0].lastPickupDelta<=8,"the displayed delta is always a single digit");
  // Regional pickup: automatic, +1, cap 8, 1s cooldown gate.
  ramen::Arena h; h.setPresence(1); h.players[0].inventory=0;
  h.clearEvents(); h.step(idle);
@@ -116,7 +116,7 @@ int main() {
  std::array<ramen::Input,12> two{}; for(auto& x:two) x.connected=true;
  two[0].collect=true; two[1].collect=true;
  n.clearEvents(); n.step(two);
- require(n.players[0].inventory==3 && n.players[0].lastPickupDelta==3,"player 0 picks up independently");
+ require(n.players[0].inventory==5 && n.players[0].lastPickupDelta==5,"player 0 picks up independently");
  require(n.players[1].inventory==24 && n.players[1].lastPickupDelta==1,"player 1 clips independently");
  require(n.players[2].inventory==12 && n.players[2].lastPickupDelta==0,"a player without the collect input is untouched");
  require(n.players[3].inventory==12 && n.players[3].lastPickupDelta==0,"a second idle player is untouched");
@@ -124,11 +124,11 @@ int main() {
  // Disconnect freezes the pickup state; reconnect resumes the gate.
  ramen::Arena o{true}; o.setPresence(1); o.players[0].inventory=0;
  o.clearEvents(); o.step(in);
- require(o.players[0].inventory==3 && o.players[0].refillTicks==15,"setup grant lands");
+ require(o.players[0].inventory==5 && o.players[0].refillTicks==15,"setup grant lands");
  std::array<ramen::Input,12> disc{};
  o.step(disc);
- require(o.players[0].inventory==3,"disconnect does not touch the inventory");
- require(o.players[0].lastPickupDelta==3,"disconnect does not touch the delta");
+ require(o.players[0].inventory==5,"disconnect does not touch the inventory");
+ require(o.players[0].lastPickupDelta==5,"disconnect does not touch the delta");
  require(o.players[0].refillTicks==15,"the refill gate freezes while disconnected");
  o.step(idle);
  require(o.players[0].refillTicks==14,"the refill gate resumes on reconnect");

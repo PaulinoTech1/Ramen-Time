@@ -82,7 +82,7 @@ void checkEncounterPiles(const char* name, BossId id) {
     REQUIRE(ticksToPickup(e, 1, 120) >= 0);
     REQUIRE(p.inventory > 0);
   }
-  // Regional grant stays +1 per pickup (no egg flood) and caps at 8.
+  // Automatic regional pickup gives one egg; Collect reloads five and respects the cap.
   {
     Enc f(id, 1);
     park(f);
@@ -94,10 +94,16 @@ void checkEncounterPiles(const char* name, BossId id) {
     auto in = connectedInputs(1);
     f.step(in);
     REQUIRE(p.inventory == 1);
+    in[0].collect = true;
+    f.step(in);
+    REQUIRE(p.inventory == 6 && f.arena.freshPickupDelta(0) == 5);
+    f.step(in);
+    REQUIRE(p.inventory == 6);
+    in[0].collect = false;
     for (int t = 0; t < 600; ++t) { f.step(in); f.arena.clearEvents(); }
     REQUIRE(p.inventory == 8);
   }
-  std::printf("egg_guarantee: %s piles+pad refill, +1 grant, cap 8\n", name);
+  std::printf("egg_guarantee: %s piles+pad refill, five-egg Collect, cap 8\n", name);
 }
 
 // Depletion mid-fight: inventory zeroed at an arbitrary position, the
@@ -151,7 +157,7 @@ void checkGeometry() {
 }
 
 void checkOpening() {
-  // Opening leg: piles refill with collect (+3), never without it.
+  // Opening leg: piles refill with collect (+5), never without it.
   Arena a(true);
   a.setPresence(1);
   a.boss.state = BossState::Recovery;
@@ -166,7 +172,7 @@ void checkOpening() {
   REQUIRE(p.inventory == 0);  // no collect, no refill: the opening rule
   in[0].collect = true;
   a.step(in);
-  REQUIRE(p.inventory == 3);
+  REQUIRE(p.inventory == 5 && a.freshPickupDelta(0) == 5);
   std::printf("egg_guarantee: opening piles refill with collect only\n");
 }
 

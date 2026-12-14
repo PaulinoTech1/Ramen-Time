@@ -27,6 +27,7 @@
 // never confirm, order, or leave on their own (PR #27 guard).
 #pragma once
 #include "boss_shops.h"
+#include "walk_cycle.h"
 #include "scooter.h" // kWalkSpeedPerTick: interior walking is street walking
 #include <algorithm>
 #include <array>
@@ -52,6 +53,7 @@ struct ShopInteriorVisit {
  int menuCursor{};
  int menuCount{};
  int menuPlayer{-1}; // who opened the menu; any human may still confirm
+ std::array<WalkCycle,12> walkCycles{};
  std::array<float,12> x{},z{}; // interior positions, arena coordinates
  std::array<bool,12> confirmHeld{},navHeld{},dodgeHeld{};
  unsigned seenMask{}; // slots seen since entry (joiner release rule)
@@ -65,6 +67,7 @@ struct ShopInteriorVisit {
   active=true; kind=k; boss=b; discovered=disc; enteredBy=by;
   ticks=0; menuOpen=false; menuCursor=0; menuCount=std::max(1,menuItems);
   menuPlayer=-1; seenMask=0; note.clear();
+  walkCycles={};
   confirmHeld.fill(true); navHeld.fill(true); dodgeHeld.fill(true); // entry press must release first
   int ord=0;
   for(unsigned i=0;i<12;i++) {

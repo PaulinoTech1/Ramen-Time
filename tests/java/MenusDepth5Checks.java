@@ -36,6 +36,9 @@ public final class MenusDepth5Checks {
   // Navigation model fail-closed edges.
   check(PauseMenu.move(0,0,PauseMenu.BASELINE)==0,"zero direction holds the selection");
   check(PauseMenu.move(99,0,PauseMenu.BASELINE)==0,"zero direction normalizes corrupt selection");
+  int textMenu=PauseMenu.BASELINE|PauseMenu.TOGGLE_TEXT_BIT;
+  check(PauseMenu.move(0,-1,textMenu)==PauseMenu.TOGGLE_TEXT,"D-pad up from Resume reaches the text toggle");
+  check(!PauseMenu.visible(1<<10,PauseMenu.TOGGLE_TEXT),"the counter discovery flag does not control the text toggle");
   check(PauseMenu.entryLabel(99,false,"X").equals(""),"corrupt entry renders nothing");
   check(PauseMenu.entryLabel(-1,true,"X").equals(""),"negative entry renders nothing");
   check(MenuControls.focusedLabel(null,true).equals("> "),"null label keeps focus marker only");

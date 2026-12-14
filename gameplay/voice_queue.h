@@ -101,10 +101,10 @@ struct VoiceQueue {
   text=quest;
   ++sequence;
  }
- void announce(std::string_view current) {
+ void announce(std::string_view current,bool repeat=false) {
   if(current.empty()) { stop(); return; }
-  if(current==tracked) return;
-  text=voiceDeltaText(tracked,std::string(current));
+  if(!repeat && current==tracked) return;
+  text=repeat?std::string(current):voiceDeltaText(tracked,std::string(current));
   tracked=std::string(current);
   ++sequence;
  }

@@ -25,10 +25,12 @@ inline constexpr float kMarketFrontGenoX=2.25f,kMarketFrontGenoZ=-2.75f; // besi
 inline constexpr float kMarketFrontExitX=6.3f,kMarketFrontArchZ=1.f;
 struct MarketFront {
  bool active{};
+ bool counterEnteredFromFront{};
  MarketOpening walk{};
  bool genoOutside{}; // Geno waits by the doors only for the defeat lesson; later visits find him inside
  void begin() {
   active=true;
+  counterEnteredFromFront=false;
   genoOutside=true;
   walk=MarketOpening{};
   walk.stage=OpeningStage::OutsideMarket;
@@ -42,6 +44,15 @@ struct MarketFront {
   genoOutside=false;
   for(unsigned j=0;j<12;j++) walk.walkers[j]={-.9f+.6f*float(j%4),-2.3f+1.2f*float(j/4)};
   walk.doorCooldown=30;
+ }
+ // A return along Green Street arrives at the same end the party left.
+ void beginFromStreet(int side) {
+  begin();
+  genoOutside=false;
+  for(unsigned i=0;i<12;i++) {
+   walk.walkers[i]={side*(kMarketFrontExitX-1.1f-.6f*float(i/4)),
+                    kMarketFrontArchZ-.9f+.6f*float(i%4)};
+  }
  }
  void end() { active=false; }
  // The side a present human is walking out of this tick (-1 west, 1 east), or 0; the slot in player.
@@ -59,6 +70,15 @@ struct MarketFront {
  // through the doorway; the scene is then over.
  bool step(const std::array<Input,12>& in,unsigned presence) {
   if(!active) return false;
+  // Confirm can also open the lit door, only from its approach.
+  if(walk.doorCooldown==0) for(unsigned i=0;i<12;i++) {
+   const auto& p=walk.walkers[i];
+   if((presence&(1u<<i)) && in[i].connected && !in[i].cancel && in[i].interact && !walk.confirmHeld[i]
+      && std::abs(p.x)<1.2f && p.z<=-2.f) {
+    end();
+    return true;
+   }
+  }
   walk.stepWalking(in,presence);
   if(walk.stage==OpeningStage::OutsideMarket) return false;
   active=false;
@@ -66,6 +86,6 @@ struct MarketFront {
  }
 };
 inline constexpr char kMarketFrontHeading[]="WORCESTER PUBLIC MARKET | 160 Green Street";
-inline constexpr char kMarketFrontWalkLine[]="Chef Geno waits by the doors. Walk with the left stick through the lit center doorway to enter the Market.";
-inline constexpr char kMarketFrontReturnLine[]="Green Street, out front of the Market. Walk with the left stick through the lit center doorway to go back inside.";
+inline constexpr char kMarketFrontWalkLine[]="Chef Geno waits by the doors. Walk through the lit center doorway, or press {Confirm} beside it, to return to Kuru Kuru Ramen.";
+inline constexpr char kMarketFrontReturnLine[]="Green Street, out front of the Market. Walk through the lit center doorway, or press {Confirm} beside it, to go back inside Kuru Kuru Ramen.";
 }

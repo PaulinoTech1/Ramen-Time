@@ -23,6 +23,19 @@ public final class PadLabels {
    default: return Family.GENERIC;
   }
  }
+ /** Inline glyphs for Sony face buttons in on-screen instructions. */
+ public static String visualLabel(Family family,int keyCode) {
+  if(family==Family.SONY) {
+   switch(keyCode) {
+    case A: return "✕";
+    case B: return "◯";
+    case X: return "□";
+    case Y: return "△";
+    default: break;
+   }
+  }
+  return label(family,keyCode);
+ }
  /** The printed label for a positional gamepad keycode on this family.
   * Unknown keycodes get a neutral "Button <code>" name, never empty. */
  public static String label(Family family,int keyCode) {

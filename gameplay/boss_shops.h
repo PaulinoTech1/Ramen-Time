@@ -276,6 +276,10 @@ inline std::array<ArenaStructure,kBossShopDifferentialCount> bossShopDifferentia
  }
  return out;
 }
+// The opening layout leaves a gap in each row of three Golden racks.
+inline bool bossShopDifferentialVisible(BossId id,std::size_t index,bool openingLayout) {
+ return !openingLayout || id!=BossId::GoldenChicken || (index!=2 && index!=3);
+}
 // Arena shop prop collision (audit remainder, 2026-12-09): the shop
 // interior and differential props are drawn solid, so they impose
 // physically in the fight. Solidity rule, derived from the drawn
@@ -302,7 +306,7 @@ inline std::array<ArenaStructure,kBossShopDifferentialCount> bossShopDifferentia
 struct ShopPropCollider { float x,z,hx,hz; const char* what; bool blocksBoss; };
 inline constexpr int kBossShopColliderMax=24;
 struct BossShopColliders { std::array<ShopPropCollider,kBossShopColliderMax> props{}; int count{}; };
-inline BossShopColliders bossShopColliders(BossId id) {
+inline BossShopColliders bossShopColliders(BossId id,bool openingLayout=false) {
  BossShopColliders out{};
  auto add=[&](float x,float z,float hx,float hz,const char* what,bool blocksBoss=false) {
   if(out.count<kBossShopColliderMax) out.props[static_cast<std::size_t>(out.count++)]={x,z,hx,hz,what,blocksBoss};
@@ -318,7 +322,10 @@ inline BossShopColliders bossShopColliders(BossId id) {
   }
   if(what) add(b.x,b.z,b.hx,b.hz,what,blocksBoss);
  }
- for(const auto& st:bossShopDifferentialProps(id)) {
+ const auto differential=bossShopDifferentialProps(id);
+ for(std::size_t index=0;index<differential.size();++index) {
+  if(!bossShopDifferentialVisible(id,index,openingLayout)) continue;
+  const auto& st=differential[index];
   if(st.y-st.hy<=0.12f && st.y+st.hy>=0.35f)
    add(st.x,st.z,st.hx,st.hz,bossShopSpec(id).differentialName);
  }
@@ -340,8 +347,8 @@ inline bool insideShopProp(const ShopPropCollider& c,float x,float z,float radiu
 // pinned both player and boss in the balance probe). A mover who
 // started inside a footprint is left alone to walk out. Returns
 // true when a push happened.
-inline bool resolveBossShopCollision(BossId id,float prevX,float prevZ,float& x,float& z,float radius,bool boss=false,unsigned slot=0) {
- const auto colliders=bossShopColliders(id);
+inline bool resolveBossShopCollision(BossId id,float prevX,float prevZ,float& x,float& z,float radius,bool boss=false,unsigned slot=0,bool openingLayout=false) {
+ const auto colliders=bossShopColliders(id,openingLayout);
  const float moveX=x-prevX,moveZ=z-prevZ;
  const float mv=std::sqrt(moveX*moveX+moveZ*moveZ);
  bool pushed=false;

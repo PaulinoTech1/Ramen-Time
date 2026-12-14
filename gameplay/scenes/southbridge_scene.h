@@ -99,7 +99,7 @@ inline constexpr std::array<float,3> kSouthOpaqueGlazing{0.25f,0.23f,0.22f}; // 
 inline constexpr std::array<float,3> kSouthAwningMuted{0.22f,0.28f,0.24f}; // Betty's: generic muted awning
 inline constexpr std::array<float,3> kSouthLampDim{0.60f,0.50f,0.35f}; // Betty's: one dim wall light
 // Compact stainless-sided lunch car (Miss Ramen). Local space, base y=0,
-// front +z, 21 parts, 252 triangles. Rounded roof corners are a stepped
+// front +z. Rounded roof corners are a stepped
 // narrower roof and crown; the riveted edge seam is four small steel
 // boxes along the body top edge; entry steps sit flush at the front.
 inline Model buildSouthbridgeLunchCar() {
@@ -109,8 +109,14 @@ inline Model buildSouthbridgeLunchCar() {
  add.box(0,1.65f,0,1.4f,0.08f,0.55f,kKitSteelBracket,kMatSteel); // roof, narrower than the body
  add.box(0,1.76f,0,1.2f,0.05f,0.45f,kKitStainless,kMatStainless); // roof crown, still narrower
  add.box(0.9f,1.86f,0,0.12f,0.08f,0.12f,kKitSteelBracket,kMatSteel); // roof vent
- for(float x:{-0.95f,0.f,0.95f}) add.box(x,1.1f,0.61f,0.3f,0.3f,0.02f,kKitGlassStorefront,kMatGlass); // strip windows
- for(float x:{-0.475f,0.475f}) add.box(x,1.1f,0.62f,0.04f,0.32f,0.02f,kKitSteelSash,kMatSteel); // mullions
+ add.box(0,0.38f,0.615f,1.5f,0.10f,0.02f,kKitDinerBlue,kMatSteel);
+ for(float x:{-1.13f,-0.66f,0.66f,1.13f}) {
+  add.box(x,1.1f,0.62f,0.22f,0.30f,0.025f,kKitSteelSash,kMatSteel);
+  add.box(x,1.1f,0.65f,0.19f,0.26f,0.012f,kKitGlassStorefront,kMatGlass);
+ }
+ add.box(0,0.78f,0.65f,0.36f,0.68f,0.035f,kKitSteelBracket,kMatSteel); // glazed entrance
+ add.box(0,1.05f,0.69f,0.30f,0.34f,0.015f,kKitGlassStorefront,kMatGlass);
+ add.box(0.25f,0.66f,0.695f,0.022f,0.08f,0.025f,kKitStainless,kMatStainless); // handle
  add.box(-1.45f,0.8f,0.62f,0.06f,0.8f,0.04f,kKitDinerBlue,kMatSteel); // blue corner pillar
  for(int i=0;i<4;i++) add.box(-0.45f+0.3f*static_cast<float>(i),1.52f,0.62f,0.15f,0.03f,0.15f,i%2==0?kKitDinerBlue:kSouthMuralCream,kMatGround); // striped awning
  add.box(0,0.05f,0.68f,0.5f,0.05f,0.1f,kKitIndustryPlate,kMatSteel); // flush entry steps
@@ -118,8 +124,8 @@ inline Model buildSouthbridgeLunchCar() {
  for(float x:{-1.2f,-0.4f,0.4f,1.2f}) add.box(x,1.56f,0.61f,0.05f,0.05f,0.02f,kKitSteelBracket,kMatSteel); // riveted edge seam
  return m;
 }
-// Miss Ramen facade (west). Local space, base y=0, front +z, 36 parts,
-// 432 triangles. Brick piers and header frame the lunch car; a blade
+// Miss Ramen facade (west). Local space, base y=0, front +z.
+// Brick piers and header frame the lunch car; a blade
 // sign, a menu board, a warm lantern, and a threshold mat dress it.
 inline Model buildMissRamenFacade() {
  Model m; kitDetail::Adder add{m};

@@ -90,6 +90,10 @@ public final class HudTextChecks {
   check(HudText.readable("Press {Explore} to leave the market.",touch).equals("Press Explore District to leave the market."),"touch: the explore prompt names the Explore District button");
   check(HudText.readable("Page 1 of 3 - Press X to continue.",touch).equals("Page 1 of 3 - Press Interact to continue."),"touch: the arrival page prompt names Interact");
   check(HudText.readable("New here? Press {Dodge} for moves practice, or press {Confirm} to start lunch.",touch).equals("New here? Press Dodge / Back for moves practice, or press Interact to start lunch."),"touch: the moves-practice offer names the touch buttons");
+  java.util.function.Function<String,String> sonyGlyph=action->PadLabels.visualLabel(PadLabels.Family.SONY,action.equals("Dodge")?97:96);
+  check(HudText.readable("New here? Press {Dodge} for moves practice, or press {Confirm} to start lunch.",sonyGlyph)
+   .equals("New here? Press ◯ for moves practice, or press ✕ to start lunch."),"Sony: the offer draws exactly one glyph per action");
+  check(PadLabels.visualLabel(PadLabels.Family.XBOX,96).equals("A"),"Xbox: the visual button follows the attached pad");
   check(HudText.readable("A boss waits just inside. Press Square to return to the Market if you need to leave.",touch).contains("Press Return to Market to return to the Market"),"touch: the retreat names the Return to Market button");
   check(HudText.readable("A boss waits just inside. Press Square to return to the Market if you need to leave.").contains("Press Square to return to the Market"),"controller: the retreat keeps Square at default bindings");
   check(HudText.readable("Page 1 of 3 - Press X to continue.").equals("Page 1 of 3 - Press X to continue."),"controller: default bindings are unchanged");

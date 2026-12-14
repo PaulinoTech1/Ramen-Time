@@ -15,6 +15,8 @@ final class PauseMenu {
  // (1<<action) check, so the canal flag never surfaces it.
  static final int BACK_TO_SELECT=9;
  static final int BACK_TO_SELECT_BIT=1<<12;
+ static final int TOGGLE_TEXT=10;
+ static final int TOGGLE_TEXT_BIT=1<<13;
  // The Boss Suite pause mask (Batch S1, fork default F1): Resume,
  // Controller Options, and Return to Main Menu always; Restart
  // fight and Back to Boss Select only while a fight is live.
@@ -36,13 +38,13 @@ final class PauseMenu {
  static boolean restartable(boolean inOpening,boolean inCounter,boolean inSoy,boolean inBuilder,boolean inChallenge,boolean inCooking,boolean inWorld,boolean inFortune) {
   return !inOpening && !inCounter && !inSoy && !inBuilder && !inChallenge && !inCooking && !inWorld && !inFortune;
  }
- static final String[] ENTRIES={"Resume","Character","Bowl Builder","Quest Journal","World Map","Settings","Controller Options","Return to Main Menu","Restart fight","Back to Boss Select"};
+ static final String[] ENTRIES={"Resume","Character","Bowl Builder","Quest Journal","World Map","Settings","Controller Options","Return to Main Menu","Restart fight","Back to Boss Select","Hide text"};
  // Menus depth 2: the touch MENU shortcuts in the action bar obey
  // the same visibility mask as the controller list. QA Lab has no
  // pause entry of its own; it rides the Settings entry (5), so the
  // suite mask that hides Settings also closes the touch QA Lab
  // shortcut instead of letting it bypass the suite hiding.
- static final int QA_LAB_TOUCH=10;
+ static final int QA_LAB_TOUCH=11;
  static boolean touchAllowed(int mask,int action) {
   if(action==QA_LAB_TOUCH) return visible(mask,5);
   return visible(mask,action);
@@ -137,6 +139,7 @@ final class PauseMenu {
  static boolean visible(int mask,int action) {
   if(action==RESTART) return (mask&RESTART_BIT)!=0;
   if(action==BACK_TO_SELECT) return (mask&BACK_TO_SELECT_BIT)!=0;
+  if(action==TOGGLE_TEXT) return (mask&TOGGLE_TEXT_BIT)!=0;
   return action>=0 && action<ENTRIES.length && (mask&(1<<action))!=0;
  }
  static int normalize(int action,int mask) { return visible(mask,action)?action:0; }

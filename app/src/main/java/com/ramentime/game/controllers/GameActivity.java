@@ -3,6 +3,7 @@ package com.ramentime.game.controllers;
 import android.app.Activity;
 import android.content.Intent;
 import android.os.Bundle;
+import android.hardware.input.InputManager;
 import android.opengl.*;
 import android.view.*;
 import android.widget.*;
@@ -514,17 +515,29 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private native String bossSuiteText(); // Batch S1: the select list or results card, built native-side from kBossDefs.
  private native String openingText();
  private native boolean practiceRoosterActive();
+ private native boolean openingPracticeActive();
  private native boolean touchCombatActive();
  private native String cinematicText();
+ private native String tutorialCue();
+ private android.widget.LinearLayout tutorialButtons;
+ private String lastTutorialCue="";
  private native String placeText();
  private native boolean useAntidote(int player);
  private Button qtePrompt,worldPause,textToggle;
  private TextView gateBanner; private String gateBannerShown=""; // locked-gate announcement (GateLockBanner)
  private TextView xpPopup; // XP pop-up (Boss 2026-12-13): celebratory card lifted from the [[XP_POPUP]] marker block
  private String lastXpPopup="";
+ private boolean xpDismissPending;
+ private final Set<Long> xpDismissKeys=new HashSet<>();
+ private native void dismissXpPopups();
  private String lastQteGlyphKey=""; // QTE glyph identity on the cue; the drawable is rebuilt only when it changes
  private PromptLabels.Glyph lastQteGlyph; // accessibility depth 5: live cue glyph/status, so applyUiScale can resize the cue mid-QTE
  private String lastCueStatus="";
+ private final InputManager.InputDeviceListener touchpadDevices=new InputManager.InputDeviceListener() {
+  @Override public void onInputDeviceAdded(int id) { updateTouchpadCapture(); }
+  @Override public void onInputDeviceChanged(int id) { updateTouchpadCapture(); }
+  @Override public void onInputDeviceRemoved(int id) { updateTouchpadCapture(); }
+ };
  private long lastTouchpadMs=-1; // controller touchpad click debounce (TextHidePolicy.touchpadClickCounts)
  private boolean textHidden; // TextHidePolicy: Create (or the touch toggle) hides the passive text panel; not saved
  private boolean textToggleOffered; // last showHud offer verdict; the input path gates controller focus on it
@@ -569,6 +582,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private native void setReducedMotion(boolean reduced);
  private native void setAccessibilityOptions(boolean reducedMotion,boolean autoCross,boolean holdToMash,boolean longerPrompts);
  private native boolean regionalActive();
+ private native boolean openingArenaActive();
  private native String regionalBossName();
  private native void setRenderQuality(int quality);
  private native void setUpscaleMode(int mode);
@@ -838,11 +852,25 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   hud=new GameHudView(this);
   hud.pauseAction(this::togglePause);
   hud.menuAction(this::menuTouch);
-  FrameLayout layout=new FrameLayout(this); rootLayout=layout; layout.addView(vulkanSurface!=null?vulkanSurface:surface); hudScroll=new PauseScrollView(this); hudScroll.setBackground(null); hudScroll.setOverScrollMode(View.OVER_SCROLL_NEVER); hudScroll.addView(hud); FrameLayout.LayoutParams hudLayout=new FrameLayout.LayoutParams(-1,-2); layout.addView(hudScroll,hudLayout); pauseFooter=new TextView(this); pauseFooter.setTextSize(14); pauseFooter.setTextColor(GlassTextStylePolicy.CREAM_ARGB); float footerDensity=getResources().getDisplayMetrics().density; pauseFooter.setPadding(Math.round(14*footerDensity),Math.round(8*footerDensity),Math.round(14*footerDensity),Math.round(10*footerDensity)); android.graphics.drawable.GradientDrawable footerPanel=new android.graphics.drawable.GradientDrawable(); pauseFooterPanel=footerPanel; footerPanel.setColor(GlassTextStylePolicy.panelArgb(highContrastUi)); footerPanel.setCornerRadii(new float[]{0,0,0,0,GlassTextStylePolicy.PANEL_CORNER_DP*footerDensity,GlassTextStylePolicy.PANEL_CORNER_DP*footerDensity,GlassTextStylePolicy.PANEL_CORNER_DP*footerDensity,GlassTextStylePolicy.PANEL_CORNER_DP*footerDensity}); pauseFooter.setBackground(footerPanel); pauseFooter.setElevation(GlassTextStylePolicy.PANEL_ELEVATION_DP*footerDensity); pauseFooter.setVisibility(View.GONE); layout.addView(pauseFooter); layout.setOnApplyWindowInsetsListener((v,insets)->{
+  FrameLayout layout=new FrameLayout(this) {
+   @Override public boolean dispatchCapturedPointerEvent(MotionEvent event) {
+    if(fromPadTouchpad(event)) {
+     if(event.getActionMasked()==MotionEvent.ACTION_DOWN) toggleTextHidden(true);
+     return true;
+    }
+    return super.dispatchCapturedPointerEvent(event);
+   }
+  };
+  layout.setFocusableInTouchMode(true);
+  layout.setClipToPadding(false);
+  rootLayout=layout; layout.addView(vulkanSurface!=null?vulkanSurface:surface); hudScroll=new PauseScrollView(this); hudScroll.setBackground(null); hudScroll.setOverScrollMode(View.OVER_SCROLL_NEVER); hudScroll.addView(hud); FrameLayout.LayoutParams hudLayout=new FrameLayout.LayoutParams(-1,-2); layout.addView(hudScroll,hudLayout); pauseFooter=new TextView(this); pauseFooter.setTextSize(14); pauseFooter.setTextColor(GlassTextStylePolicy.CREAM_ARGB); float footerDensity=getResources().getDisplayMetrics().density; pauseFooter.setPadding(Math.round(14*footerDensity),Math.round(8*footerDensity),Math.round(14*footerDensity),Math.round(10*footerDensity)); android.graphics.drawable.GradientDrawable footerPanel=new android.graphics.drawable.GradientDrawable(); pauseFooterPanel=footerPanel; footerPanel.setColor(GlassTextStylePolicy.panelArgb(highContrastUi)); footerPanel.setCornerRadii(new float[]{0,0,0,0,GlassTextStylePolicy.PANEL_CORNER_DP*footerDensity,GlassTextStylePolicy.PANEL_CORNER_DP*footerDensity,GlassTextStylePolicy.PANEL_CORNER_DP*footerDensity,GlassTextStylePolicy.PANEL_CORNER_DP*footerDensity}); pauseFooter.setBackground(footerPanel); pauseFooter.setElevation(GlassTextStylePolicy.PANEL_ELEVATION_DP*footerDensity); pauseFooter.setVisibility(View.GONE); layout.addView(pauseFooter); layout.setOnApplyWindowInsetsListener((v,insets)->{
    if(android.os.Build.VERSION.SDK_INT>=30) { // the camera cutout is always avoided, bars shown or hidden (SafeAreaPolicy)
     android.graphics.Insets bars=insets.getInsets(WindowInsets.Type.systemBars()),cut=insets.getInsets(WindowInsets.Type.displayCutout());
     int[] pad=SafeAreaPolicy.padding(new int[]{bars.left,bars.top,bars.right,bars.bottom},new int[]{cut.left,cut.top,cut.right,cut.bottom});
     v.setPadding(pad[0],pad[1],pad[2],pad[3]);
+    arenaCutoutLeft=Math.max(0,cut.left-bars.left);
+    arenaCutoutRight=Math.max(0,cut.right-bars.right);
+    applyArenaViewport();
     if(android.os.Build.VERSION.SDK_INT>=31 && actionScroll!=null && actionScroll.getChildCount()>0) { // touch bar ends clear the rounded screen corners
      android.view.RoundedCorner bl=insets.getRoundedCorner(android.view.RoundedCorner.POSITION_BOTTOM_LEFT),br=insets.getRoundedCorner(android.view.RoundedCorner.POSITION_BOTTOM_RIGHT);
      View bar=actionScroll.getChildAt(0);
@@ -863,7 +891,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
     return true; }); actions.addView(move);
   }
   practiceGuard=practiceHoldButton("GUARD",false); actions.addView(practiceGuard);
-  practiceSkip=practiceHoldButton("SKIP WARM-UP",true); actions.addView(practiceSkip);
+  practiceSkip=practiceHoldButton("Skip tutorial",true);
   Button restart=new Button(this); restart.setText("RESTART FIGHT"); restart.setFocusable(false); restart.setOnClickListener(v->showRestartDialog()); actions.addView(restart);
   Button collect=new Button(this); collect.setText("PICK UP EGGS"); collect.setFocusable(false); collect.setOnClickListener(v->{ if(!paused && focused && touchSlotAvailable()) { touchPlayer=true; synchronized(inputLock) { collectPending|=1; } publish(); } }); actions.addView(collect);
   Button interact=new Button(this); interact.setText("INTERACT"); interact.setFocusable(false); interact.setOnTouchListener((v,e)->{ int a=e.getActionMasked(); boolean down=a==MotionEvent.ACTION_DOWN || a==MotionEvent.ACTION_POINTER_DOWN,up=a==MotionEvent.ACTION_UP || a==MotionEvent.ACTION_POINTER_UP || a==MotionEvent.ACTION_CANCEL; if(!up && (!touchSlotAvailable() || paused || !focused)) return false; if(!down && !up) return true; if(down) touchPlayer=true; touchInteractPointers=MenuControls.touchPointerCount(touchInteractPointers,down,up,a==MotionEvent.ACTION_CANCEL); synchronized(inputLock) { interacting[0]=touchInteractPointers>0; } publish(); if(up && touchInteractPointers==0) v.performClick(); return true; }); actions.addView(interact);
@@ -911,6 +939,9 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    action.setBackgroundTintList(android.content.res.ColorStateList.valueOf(GlassTextStylePolicy.BUTTON_ARGB)); action.setElevation(Math.round(GlassTextStylePolicy.BUTTON_ELEVATION_DP*getResources().getDisplayMetrics().density));
   }
   FrameLayout.LayoutParams actionLayout=new FrameLayout.LayoutParams(-2,-2,Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL); actionScroll=new HorizontalScrollView(this); actionScroll.addView(actions); layout.addView(actionScroll,actionLayout);
+  FrameLayout.LayoutParams skipPosition=new FrameLayout.LayoutParams(-2,-2,Gravity.BOTTOM|Gravity.END);
+  skipPosition.setMargins(0,0,Math.round(12*getResources().getDisplayMetrics().density),Math.round(56*getResources().getDisplayMetrics().density));
+  layout.addView(practiceSkip,skipPosition);
   worldPause=new Button(this);worldPause.setText("Pause");worldPause.setTextSize(12);worldPause.setFocusable(false);worldPause.setTextColor(GlassTextStylePolicy.CREAM_ARGB);worldPause.setBackgroundTintList(android.content.res.ColorStateList.valueOf(GlassTextStylePolicy.BUTTON_ARGB));worldPause.setElevation(Math.round(GlassTextStylePolicy.BUTTON_ELEVATION_DP*getResources().getDisplayMetrics().density));worldPause.setOnClickListener(v->togglePause());
   FrameLayout.LayoutParams pausePlace=new FrameLayout.LayoutParams(Math.round(80*getResources().getDisplayMetrics().density),Math.round(48*getResources().getDisplayMetrics().density),Gravity.TOP|Gravity.RIGHT);layout.addView(worldPause,pausePlace);
   // TextHidePolicy (Boss device finding 2026-11-16): a touch toggle beside Pause; controller players use Create.
@@ -946,6 +977,12 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   FrameLayout.LayoutParams combatBarPlace=new FrameLayout.LayoutParams(-2,-2,Gravity.TOP|Gravity.RIGHT);
   combatBarPlace.topMargin=Math.round(52*getResources().getDisplayMetrics().density);
   layout.addView(touchCombatBar,combatBarPlace);
+  tutorialButtons=new android.widget.LinearLayout(this);
+  tutorialButtons.setGravity(Gravity.CENTER);
+  tutorialButtons.setVisibility(View.GONE);
+  FrameLayout.LayoutParams tutorialLayout=new FrameLayout.LayoutParams(-2,-2,Gravity.END|Gravity.CENTER_VERTICAL);
+  tutorialLayout.rightMargin=Math.round(24*getResources().getDisplayMetrics().density);
+  layout.addView(tutorialButtons,tutorialLayout);
   qtePrompt=new Button(this);qtePrompt.setAllCaps(false);qtePrompt.setTextSize(30);qtePrompt.setTextColor(GlassTextStylePolicy.QTE_TEXT_ARGB);qtePrompt.setBackgroundTintList(android.content.res.ColorStateList.valueOf(GlassTextStylePolicy.QTE_ARGB));qtePrompt.setElevation(Math.round(GlassTextStylePolicy.QTE_ELEVATION_DP*getResources().getDisplayMetrics().density));qtePrompt.setVisibility(View.GONE);
   FrameLayout.LayoutParams qteLayout=new FrameLayout.LayoutParams(Math.round(350*getResources().getDisplayMetrics().density),Math.round(180*getResources().getDisplayMetrics().density),Gravity.CENTER);layout.addView(qtePrompt,qteLayout);
   // Locked-gate announcement (Boss play-test 2026-12-13): a red-rimmed GATE LOCKED card beside the HUD card, placed and filled by showHud.
@@ -957,7 +994,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   // XP pop-up card: framed, star-burst text from native, pop-in scale
   // for slot-machine energy. Passive: never clickable, never blocks
   // input, dismisses on its own when the native card expires.
-  xpPopup=new TextView(this);xpPopup.setGravity(Gravity.CENTER);xpPopup.setTextSize(22);xpPopup.setTextColor(0xFFFFE9A8);xpPopup.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);xpPopup.setPadding(Math.round(24*getResources().getDisplayMetrics().density),Math.round(14*getResources().getDisplayMetrics().density),Math.round(24*getResources().getDisplayMetrics().density),Math.round(14*getResources().getDisplayMetrics().density));xpPopup.setElevation(Math.round(12*getResources().getDisplayMetrics().density));xpPopup.setVisibility(View.GONE);xpPopup.setClickable(false);xpPopup.setFocusable(false);
+  xpPopup=new TextView(this);xpPopup.setGravity(Gravity.CENTER);xpPopup.setTextSize(22);xpPopup.setTextColor(0xFFFFE9A8);xpPopup.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);xpPopup.setPadding(Math.round(24*getResources().getDisplayMetrics().density),Math.round(14*getResources().getDisplayMetrics().density),Math.round(24*getResources().getDisplayMetrics().density),Math.round(14*getResources().getDisplayMetrics().density));xpPopup.setElevation(Math.round(12*getResources().getDisplayMetrics().density));xpPopup.setVisibility(View.GONE);xpPopup.setFocusable(false);xpPopup.setOnClickListener(v->dismissVisibleXpPopup());
   { android.graphics.drawable.GradientDrawable xpBg=new android.graphics.drawable.GradientDrawable();xpBg.setColor(0xE61A1408);xpBg.setCornerRadius(18*getResources().getDisplayMetrics().density);xpBg.setStroke(Math.max(2,Math.round(3*getResources().getDisplayMetrics().density)),0xFFFFC94C);xpPopup.setBackground(xpBg); }
   FrameLayout.LayoutParams xpLayout=new FrameLayout.LayoutParams(-2,-2,Gravity.CENTER_HORIZONTAL|Gravity.TOP);xpLayout.topMargin=Math.round(64*getResources().getDisplayMetrics().density);layout.addView(xpPopup,xpLayout);
   qtePrompt.setOnTouchListener((v,e)->{
@@ -1005,14 +1042,29 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   installSurfaceTouchListener(surface!=null?surface:vulkanSurface);
   publish();
  }
+ private int arenaCutoutLeft,arenaCutoutRight;
+ private boolean arenaViewportExtended,openingViewportCached;
+ private void applyArenaViewport() {
+  View renderer=vulkanSurface!=null?vulkanSurface:surface;
+  if(renderer==null || !(renderer.getLayoutParams() instanceof FrameLayout.LayoutParams)) return;
+  FrameLayout.LayoutParams params=(FrameLayout.LayoutParams)renderer.getLayoutParams();
+  int left=arenaViewportExtended?-arenaCutoutLeft:0,right=arenaViewportExtended?-arenaCutoutRight:0;
+  if(params.leftMargin==left && params.rightMargin==right) return;
+  params.leftMargin=left;
+  params.rightMargin=right;
+  renderer.setLayoutParams(params);
+ }
  private void immersiveGame() { // desktop windows keep their system bars (D2); phone fullscreen hides them
   if(android.os.Build.VERSION.SDK_INT<30) return;
   WindowInsetsController c=getWindow().getInsetsController(); if(c==null) return;
   if(isInMultiWindowMode()) { c.show(WindowInsets.Type.systemBars()); return; }
   c.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE); c.hide(WindowInsets.Type.systemBars());
  }
- private void toggleTextHidden() {
-  textHidden=!textHidden; textToggleFocused=false; hudDirty=true;
+ private boolean textHiddenByTouchpad;
+ private void toggleTextHidden() { toggleTextHidden(false); }
+ private void toggleTextHidden(boolean touchpad) {
+  textHidden=!textHidden; textHiddenByTouchpad=textHidden && touchpad;
+  textToggleFocused=false; hudDirty=true;
   if(hud!=null) showHud(lastHudSource); // re-apply now; the frame loop refreshes the content next
  }
  // The toggle button's presentation from the offer/focus state (TextHidePolicy): visibility, the
@@ -1176,13 +1228,13 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   // native queue owns timing, count-up, and expiry (tick-based).
   { String raw=text.toString();int xpStart=raw.indexOf("[[XP_POPUP]]\n");int xpEnd=xpStart>=0?raw.indexOf("[[/XP_POPUP]]\n",xpStart):-1;
    String xpCard="";
-   if(xpStart>=0 && xpEnd>x xpStart) { xpCard=raw.substring(xpStart+13,xpEnd).trim();text=raw.substring(0,xpStart)+raw.substring(xpEnd+15); }
-   boolean xpShow=!xpCard.isEmpty() && !paused && !textHidden;
+   if(xpStart>=0 && xpEnd>=xpStart+13) { xpCard=raw.substring(xpStart+13,xpEnd).trim();text=raw.substring(0,xpStart)+raw.substring(xpEnd+14); }
+   boolean xpShow=!xpCard.isEmpty() && !paused && !textHidden && !xpDismissPending;
    if(xpPopup!=null) {
     if(xpShow) {
      boolean xpNew=lastXpPopup.isEmpty();
      boolean xpLevelNew=xpCard.contains("LEVEL UP!") && !lastXpPopup.contains("LEVEL UP!");
-     if(!xpCard.equals(lastXpPopup)) xpPopup.setText(xpCard);
+     if(!xpCard.equals(lastXpPopup)) xpPopup.setText(xpCard+"\n"+(touchFallback()?"Tap to dismiss":"Press "+hudControlName("Confirm")+" to dismiss"));
      xpPopup.setTextSize(xpCard.contains("LEVEL UP!")?26:22);
      xpPopup.setVisibility(View.VISIBLE);
      if((xpNew || xpLevelNew) && focused && !videoActive && cues!=null) { if(xpLevelNew && !inWorld) cues.playLevelUp(); else if(xpNew && !xpLevelNew) cues.playPickup(); }
@@ -1207,8 +1259,10 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   if(antidoteArmedAtMs>0 && MenuControls.antidoteTapArms(antidoteArmedAtMs,armNow)) { antidoteArmedAtMs=0; if(antidoteButton!=null) antidoteButton.setText("Use Antidote"); }
   if(!touchMode && (touchDirectionMask!=0 || touchX!=0 || touchZ!=0 || touchInteractPointers!=0)) { boolean clearInteract=MenuControls.clearTouchInteract(touchMode,touchInteractPointers); touchDirectionMask=0; java.util.Arrays.fill(touchDirectionPointers,0); touchInteractPointers=0; surfaceDragPointer=-1; touchX=touchZ=0; if(clearInteract) interacting[0]=false; publish(); } // a pad taking P1 over never inherits a held touch direction or INTERACT; P1's own held controller Confirm (also interacting[0]) is left alone
   boolean touchPractice=touchMode && !paused && practiceRoosterActive();
+  boolean touchOpeningPractice=touchMode && !paused && openingPracticeActive();
+  boolean showPracticeSkip=touchPractice || touchOpeningPractice;
   boolean touchCombat=touchSlotAvailable() && focused && !paused && !videoActive
-      && qtePrompt.getVisibility()!=View.VISIBLE && !touchPractice
+      && qtePrompt.getVisibility()!=View.VISIBLE
       && touchCombatActive();
   touchCombatBar.setVisibility(touchCombat?View.VISIBLE:View.GONE);
   if(!touchCombat) {
@@ -1219,6 +1273,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    }
    if(released) publish();
   }
+  if(touchOpeningPractice) text=text.toString().replace("Hold {Guard} + {Explore} to skip the tutorial.","Hold Skip tutorial to leave practice.");
   if(touchPractice) {
    text=text.toString().replace("Guard ({Guard})","the on-screen Guard button")
        .replace("Hold {Guard} + {Explore} to skip warm-up","Hold Skip Warm-up to skip")
@@ -1268,7 +1323,8 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   // TextHidePolicy: there is always a way to clear the text; choices (pause, map, menus, conversations) always show.
   boolean textMenuOpen=inCounter || inSoy || inBuilder || inChallenge || inCooking || inFortune || TextHidePolicy.suiteMenuOpen(bossSuite,fightActiveCached);
   // Remediation (51998551 partial Sheet 4): hidden text is fully hidden. While the toggle hides the panel, no touch/locked text is appended into the HUD, the published HUD text is cleared, and the HUD subtree leaves the accessibility tree; pause/map/menu states force visible above, so they restore publication and accessibility.
-  boolean hudHidden=TextHidePolicy.hidden(textHidden,paused,mapIsOpen,textMenuOpen,text.toString());
+  boolean hudHidden=TextHidePolicy.hidden(textHidden,paused,mapIsOpen,textMenuOpen,text.toString())
+    || TextHidePolicy.touchpadHides(textHiddenByTouchpad,paused,mapIsOpen);
   if(hudHidden) hudScroll.setVisibility(View.GONE);
   else if(text.length()>0) {
    long nowMs=android.os.SystemClock.uptimeMillis();
@@ -1343,10 +1399,10 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    // video cues its net change on return instead of vanishing.
    if(focused && !videoActive) { lastPartyJoinedMask=joinedMask; lastPartyDisconnectedMask=disconnectedMask; }
    if(partyCue!=null && focused && !videoActive && cues!=null) { if(partyCue==CueMixer.Kind.PLAYER_DISCONNECT) cues.playPlayerDisconnect(); else if(partyCue==CueMixer.Kind.PLAYER_JOIN) cues.playPlayerJoin(); else cues.playPlayerLeave(); } }
-  hud.setAccessibilityHidden(TextHidePolicy.accessibilityHidden(textHidden,paused,mapIsOpen,textMenuOpen,text.toString()));
-  textToggleOffered=TextHidePolicy.offered(textHidden,paused,mapIsOpen,textMenuOpen,text.toString());
+  hud.setAccessibilityHidden(hudHidden);
+  textToggleOffered=hudHidden || TextHidePolicy.offered(textHidden,paused,mapIsOpen,textMenuOpen,text.toString());
   refreshTextToggle();
-  hud.controlLabels(this::controlName);
+  hud.controlLabels(this::hudControlName);
   if(!hudHidden && touchCombat && liveFight) text=text+"\nTouch: tap the right side to throw. Drag Aim to face your target.";
   if(!hudHidden && HudFocus.touchHintsAllowed(paused,liveFight,touchMode,inWorld,mapIsOpen,text.toString())) { text=text+"\nTouch: tap the right side to throw eggs."; if(lockedSummary!=null) text=text+"\n"+lockedSummary; }
   hud.bossMaximum(fightMaxHealth()); boolean hudChanged=!hud.getText().toString().contentEquals(hudHidden?"":text); if(hudChanged) { hud.setText(hudHidden?"":text); if(liveFight) hudScroll.scrollTo(0,0); }
@@ -1442,8 +1498,10 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    } else lockedSummary=null;
   }
   practiceGuard.setVisibility(touchPractice?View.VISIBLE:View.GONE);
-  practiceSkip.setVisibility(touchPractice?View.VISIBLE:View.GONE);
-  if(!touchPractice) {
+  String skipLabel=touchOpeningPractice?"Hold to skip tutorial":"Hold to skip warm-up";
+  if(!skipLabel.contentEquals(practiceSkip.getText())) practiceSkip.setText(skipLabel);
+  practiceSkip.setVisibility(showPracticeSkip?View.VISIBLE:View.GONE);
+  if(!showPracticeSkip) {
    boolean released;
    synchronized(inputLock) {
     released=touchPracticeGuard || touchPracticeSkip;
@@ -1523,7 +1581,11 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   requestFrame();
  }
  private void togglePause() { paused=!paused; if(!paused) { journalTargets=null; journalCursor=-1; journalTargetsLoaded=false; } restartArmed=false; returnArmed=false; menuNavigation.reset(); menuNavigationX.reset(); lastPauseMoveAt=-1; cancelControls(); if(paused && voice!=null) voice.stop(); if(paused) videoPauseForMenu(); else videoResumeFromMenu(); updateRendering(); }
- private int visiblePauseFeatures() { if(bossSuite) return PauseMenu.suiteMask(fightActiveCached); return (resetRequested?PauseMenu.BASELINE:knownPauseFeatures()) | (restartable()?PauseMenu.RESTART_BIT:0); } // Batch S1: the suite mask is computed in Java from the cached fight flag (fork default F1); Settings and the QA Lab row stay hidden in suite mode.
+ private int visiblePauseFeatures() {
+  int features=bossSuite?PauseMenu.suiteMask(fightActiveCached)
+    :(resetRequested?PauseMenu.BASELINE:knownPauseFeatures()) | (restartable()?PauseMenu.RESTART_BIT:0);
+  return features | PauseMenu.TOGGLE_TEXT_BIT;
+ }
  private boolean restartable() { return !(bossSuite && !fightActiveCached) && PauseMenu.restartable(inOpening,inCounter,inSoy,inBuilder,inChallenge,inCooking,inWorld,inFortune); } // Batch S0, A7: Restart fight is offered while any fight is paused, opening or regional; the predicate lives in PauseMenu so the Java checks pin it. Batch S1: never offered on the suite select/results screens (no fight is live there).
  private void refreshPauseHud() { hudDirty=true; requestFrame(); }
  private void toggleMapFor(int player) {
@@ -1592,7 +1654,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   if(pausePanel==2 && !PauseMenu.visible(known,3)) pausePanel=0;
   if(pausePanel!=2) journalTargetsLoaded=false;
   StringBuilder m=new StringBuilder(touchOnly()?"PAUSE MENU (Up / Down: move | Select: choose | Back: back)\n":"PAUSE MENU (D-pad: move | Press "+buttonLabel(controllers.keyCodeFor(-1,"Confirm"))+": select | "+buttonLabel(controllers.keyCodeFor(-1,"Dodge"))+": back)\n");
-  if(pausePanel==0) for(int i=0;i<PauseMenu.ENTRIES.length;i++) { if(PauseMenu.visible(known,i)) m.append(i==pauseSelection?"> ":"  ").append(PauseMenu.entryLabel(i,i==PauseMenu.RESTART?restartArmed:returnArmed,controlName("Confirm"))).append('\n'); }
+  if(pausePanel==0) for(int i=0;i<PauseMenu.ENTRIES.length;i++) { if(PauseMenu.visible(known,i)) m.append(i==pauseSelection?"> ":"  ").append(i==PauseMenu.TOGGLE_TEXT?TextHidePolicy.toggleLabel(textHidden):PauseMenu.entryLabel(i,i==PauseMenu.RESTART?restartArmed:returnArmed,controlName("Confirm"))).append('\n'); }
   else if(pausePanel==1) m.append(characterText());
   else if(pausePanel==2) { ensureJournalTargets(); m.append(JournalBridgePolicy.markJournalCursor(questJournalText(),journalCursor)); }
   else if(pausePanel==3) m.append(settingsText());
@@ -1639,6 +1701,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    case 7: if(returnArmed) { returnArmed=false; finish(); } else returnArmed=true; break; // two-press arm (menus depth 2); in suite mode finish() runs the exitBossSuite hygiene: Return to Main Menu is Exit Suite there (S1).
    case 8: if(restartArmed) { restartArmed=false; restartPractice(); } else restartArmed=true; break; // Ruling F8: the two-press arm applies in suite mode as well as campaign mode.
    case 9: if(bossSuite) { abandonSuiteFightRequested=true; togglePause(); } break; // S1: Back to Boss Select abandons the live suite fight; the frame loop consumes the flag on the GL thread.
+   case PauseMenu.TOGGLE_TEXT: toggleTextHidden(); togglePause(); break;
   }
   refreshPauseHud();
  }
@@ -1935,12 +1998,27 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  // The controller touchpad (Boss play-test 2026-12-13): a click hides the text panel and reads it aloud
  // in the narrator voice; the next click shows it again. Every touchpad event is consumed so the pad's
  // pointer never taps an on-screen button.
+ private boolean isSonyTouchpad(InputDevice device) {
+  if(device==null) return false;
+  boolean touchpad=device.supportsSource(InputDevice.SOURCE_TOUCHPAD);
+  boolean mouse=device.supportsSource(InputDevice.SOURCE_MOUSE);
+  boolean gamepad=device.supportsSource(InputDevice.SOURCE_GAMEPAD) || device.supportsSource(InputDevice.SOURCE_JOYSTICK);
+  return TextHidePolicy.padTouchpad(device.getVendorId(),touchpad,mouse,gamepad);
+ }
+ private void updateTouchpadCapture() {
+  if(android.os.Build.VERSION.SDK_INT<37 || rootLayout==null) return;
+  boolean capture=false;
+  if(focused) for(int id:InputDevice.getDeviceIds()) {
+   if(isSonyTouchpad(InputDevice.getDevice(id))) { capture=true; break; }
+  }
+  if(capture && !rootLayout.hasPointerCapture()) {
+   if(!rootLayout.hasFocus()) rootLayout.requestFocus();
+   rootLayout.requestPointerCapture(View.POINTER_CAPTURE_MODE_ABSOLUTE);
+  } else if(!capture && rootLayout.hasPointerCapture()) rootLayout.releasePointerCapture();
+ }
  private boolean fromPadTouchpad(MotionEvent e) {
-  InputDevice d=e.getDevice();
-  if(d==null) return false;
-  boolean pointer=d.supportsSource(InputDevice.SOURCE_TOUCHPAD) || d.supportsSource(InputDevice.SOURCE_MOUSE);
-  boolean gamepad=d.supportsSource(InputDevice.SOURCE_GAMEPAD) || d.supportsSource(InputDevice.SOURCE_JOYSTICK);
-  return TextHidePolicy.padTouchpad(d.getVendorId(),pointer,gamepad);
+  return (e.isFromSource(InputDevice.SOURCE_TOUCHPAD) || e.isFromSource(InputDevice.SOURCE_MOUSE))
+    && isSonyTouchpad(e.getDevice());
  }
  private void padTouchpadClicked() {
   long now=android.os.SystemClock.uptimeMillis();
@@ -1992,8 +2070,33 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   if(dir!=0 && dir!=mapHatDir && mapCycle(player,dir)) hudDirty=true;
   mapHatDir=dir;
  }
+ private void dismissVisibleXpPopup() {
+  if(xpPopup==null || xpPopup.getVisibility()!=View.VISIBLE || xpDismissPending) return;
+  xpDismissPending=true;
+  xpPopup.animate().cancel();
+  xpPopup.setVisibility(View.GONE);
+  lastXpPopup="";
+  queueRenderEvent(()->{
+   dismissXpPopups();
+   hudDirty=true;
+   runOnUiThread(()->xpDismissPending=false);
+  });
+ }
+ private boolean xpDismissKey(KeyEvent event) {
+  long key=((long)event.getDeviceId()<<32)|Integer.toUnsignedLong(event.getKeyCode());
+  if(event.getAction()==KeyEvent.ACTION_UP) return xpDismissKeys.remove(key);
+  if(xpDismissKeys.contains(key)) return true;
+  if(event.getAction()!=KeyEvent.ACTION_DOWN || event.getRepeatCount()!=0 || !focused || paused
+     || controllers.binding!=null || controllers.reclaim>=0 || controllers.assignments.slot(event.getDeviceId())<0
+     || xpPopup==null || xpPopup.getVisibility()!=View.VISIBLE
+     || event.getKeyCode()!=controllers.keyCodeFor(event.getDeviceId(),"Confirm")) return false;
+  xpDismissKeys.add(key);
+  dismissVisibleXpPopup();
+  return true;
+ }
  @Override public boolean dispatchKeyEvent(KeyEvent e) {
   if(controllers==null || !Controllers.gamepad(InputDevice.getDevice(e.getDeviceId()))) return super.dispatchKeyEvent(e);
+  if(xpDismissKey(e)) return true;
   // D7: capture the reclaim state BEFORE controllers.key(e): an armed
   // reclaim answers to this press inside key(), and the paused branch
   // below must consume that press instead of also activating a menu row.
@@ -2249,7 +2352,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   if(vulkanSurface!=null && rootLayout!=null) rootLayout.removeView(vulkanSurface);
   vulkanSurface=null;
   surface=new GLSurfaceView(this); surface.setEGLContextClientVersion(3); surface.setRenderer(this); surface.setRenderMode(GLSurfaceView.RENDERMODE_WHEN_DIRTY);
-  if(rootLayout!=null) rootLayout.addView(surface,0);
+  if(rootLayout!=null) { rootLayout.addView(surface,0); applyArenaViewport(); }
   installSurfaceTouchListener(surface); updateRendering(); // Vulkan wiring Batch A fix: the recovered GLES surface must be touch-live and pump-live, not just present
   android.util.Log.i("RamenTime","Renderer: Vulkan unavailable, using the OpenGL path");
   clearVulkanPending(); // no longer rendering with Vulkan; error-reported failures retry Vulkan next launch
@@ -2454,6 +2557,12 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   if(touch!=null) return touch;
   return buttonLabel(controllers.keyCodeFor(-1,"Retreat".equals(action)?"Collect":action));
  }
+ private String hudControlName(String action) {
+  String touch=touchFallback()?HudText.touchLabel(action):null;
+  if(touch!=null) return touch;
+  int key=controllers.keyCodeFor(-1,"Retreat".equals(action)?"Collect":action);
+  return MappingProfile.isBindableKey(key)?PadLabels.visualLabel(controllers.padFamilyForDevice(-1),key):buttonLabel(key);
+ }
  private String buttonLabel(int keycode) {
   // Pad-family naming: prompts name the buttons printed on the first
   // assigned pad (PadLabels); Sony naming is unchanged. Legacy or
@@ -2481,6 +2590,37 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   drawable.setBounds(0,0,size,size);
   qtePrompt.setCompoundDrawablePadding(Math.round(8*getResources().getDisplayMetrics().density));
   qtePrompt.setCompoundDrawables(drawable,null,null,null);
+ }
+ private void updateTutorialButtons(String cue,int device) {
+  tutorialButtons.removeAllViews();
+  tutorialButtons.setVisibility(cue.isEmpty()?View.GONE:View.VISIBLE);
+  if(cue.isEmpty()) return;
+  float density=getResources().getDisplayMetrics().density;
+  int glyphSize=Math.round(80*density*PromptLabels.uiScaleFactor(uiScale));
+  for(String action:cue.split("\\+")) {
+   boolean stick=action.equals("Move") || action.equals("Aim stick");
+   int key=stick?0:controllers.keyCodeFor(device,action);
+   boolean sony=controllers.padFamilyForDevice(device)==PadLabels.Family.SONY;
+   String label=stick?(action.equals("Move")?"Left stick":"Right stick"):buttonLabelFor(device,key);
+   PromptLabels.Glyph glyph=stick
+       ?new PromptLabels.Glyph(PromptLabels.GlyphShape.STICK,"",label,"",false,1)
+       :PromptLabels.glyphFor(action.equals("Charge")?"HOLD, THEN RELEASE!":"PRESS CONFIRM!",key,label,sony);
+   TextView prompt=new TextView(this);
+   prompt.setText(action.equals("Confirm")?"Confirm":action);
+   prompt.setTextColor(GlassTextStylePolicy.QTE_TEXT_ARGB);
+   prompt.setTextSize(15*PromptLabels.uiScaleFactor(uiScale));
+   prompt.setGravity(Gravity.CENTER);
+   prompt.setContentDescription(action+", "+label);
+   prompt.setBackgroundColor(GlassTextStylePolicy.qteArgb(highContrastUi));
+   int padding=Math.round(8*density);
+   prompt.setPadding(padding,padding,padding,padding);
+   QteGlyphDrawable drawable=new QteGlyphDrawable(glyph);
+   drawable.setBounds(0,0,glyphSize,glyphSize);
+   prompt.setCompoundDrawables(null,drawable,null,null);
+   android.widget.LinearLayout.LayoutParams params=new android.widget.LinearLayout.LayoutParams(-2,-2);
+   params.leftMargin=padding;
+   tutorialButtons.addView(prompt,params);
+  }
  }
  private static final class QteGlyphDrawable extends android.graphics.drawable.Drawable {
   private final PromptLabels.Glyph glyph;
@@ -2597,6 +2737,13 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   // Per-frame allocation: cinematicText() returns the same cached String while the text is
   // unchanged (native cachedJString), and the paused flag is compared directly instead of
   // concatenating a "paused:" key every frame.
+  String practiceCue=paused?"":tutorialCue();
+  int tutorialPad=controllers.assignments.devices[0];
+  String tutorialCueKey=practiceCue+"|"+tutorialPad+"|"+uiScale+"|"+highContrastUi;
+  if(!tutorialCueKey.equals(lastTutorialCue)) {
+   lastTutorialCue=tutorialCueKey;
+   runOnUiThread(()->updateTutorialButtons(practiceCue,tutorialPad));
+  }
   String qte=cinematicText();
   if(paused!=lastQtePaused || !qte.equals(lastQte)) {lastQte=qte;lastQtePaused=paused;final String display=qte;runOnUiThread(()->{
    String[] parts=display.split("\n",-1);boolean shown=HudFocus.cueShown(paused,FightHudPolicy.isLiveQtePrompt(display),display);
@@ -2696,6 +2843,11 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  // Join-gate fight signal (Phase E): cached once per frame; the
  // true-to-false edge drains boss-deferred joins on the UI thread.
  boolean fight=bossFightActive();
+ boolean openingViewport=fight && openingArenaActive();
+ if(openingViewportCached!=openingViewport) {
+  openingViewportCached=openingViewport;
+  runOnUiThread(()->{ arenaViewportExtended=openingViewport; applyArenaViewport(); });
+ }
  if(fightActiveCached && !fight) runOnUiThread(()->{ if(controllers!=null) controllers.drainDeferredJoins(); });
  fightActiveCached=fight; controllers.fightActive=fight;
  // DualSense adaptive triggers (Bluetooth relay, else USB-C), live fights only:
@@ -2860,8 +3012,9 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    // Intuitiveness (F5): the walking footer names movement input
    // during unpaused walking too, so declining the tutorial offer
    // never leaves movement unnamed.
-   if(snapshot[126]>=3) text.append("Left stick: walk | Confirm: interact");
-   else if(!walkingScene || paused) text.append(snapshot[126]<1?"Press "+controlName("Confirm")+" or "+controlName("Throw")+" (touch: tap right side): continue | Left stick up/down: choose":snapshot[126]==1?(touchFallback()?"Hold SKIP ARRIVAL to skip the entrance. "+controlName("Confirm")+" still only advances dialogue.":"Hold "+controlName("Charge")+" to skip the entrance (touch: hold SKIP ARRIVAL). Confirm still only advances dialogue."):"");
+   boolean showOpeningFooter=practiceCue.isEmpty() && !FightHudPolicy.isLiveQtePrompt(cine);
+   if(showOpeningFooter && snapshot[126]>=3) text.append("Left stick: walk | Confirm: interact");
+   else if(showOpeningFooter && (!walkingScene || paused)) text.append(snapshot[126]<1?"Press "+controlName("Confirm")+" or "+controlName("Throw")+" (touch: tap right side): continue | Left stick up/down: choose":snapshot[126]==1?(touchFallback()?"Hold SKIP ARRIVAL to skip the entrance. "+controlName("Confirm")+" still only advances dialogue.":"Hold "+controlName("Charge")+" to skip the entrance (touch: hold SKIP ARRIVAL). Confirm still only advances dialogue."):"");
    // Single-surface rule: the opening names disconnected players only; ready players state nothing (the lobby already taught assignments). The token rides under the title line, as in the world branch (DEV-131).
    final String label=profileLabel(HudFocus.withDisconnected(text.toString(),controllers.assignments.identities,controllers.assignments.devices)); runOnUiThread(()->showHud(label));
   }
@@ -3124,9 +3277,17 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   }
   super.finish();
  }
+ @Override protected void onStart() {
+  super.onStart();
+  getSystemService(InputManager.class).registerInputDeviceListener(touchpadDevices,null);
+ }
+ @Override protected void onStop() {
+  getSystemService(InputManager.class).unregisterInputDeviceListener(touchpadDevices);
+  super.onStop();
+ }
  @Override protected void onResume() { super.onResume(); if(vulkanSurface!=null) markVulkanPending(); if(triggers==null) triggers=new DualSenseTriggers(this); triggers.start(); if(power!=null) power.addThermalStatusListener(getMainExecutor(),thermalListener); if(controllers!=null) { controllers.start(); queueRenderEvent(()->{ last=0; accumulator=0; }); if(surface!=null) surface.onResume(); } videoAssertArmed(); videoRestartAfterBackground(); }
  @Override protected void onPause() { clearVulkanPending(); if(triggers!=null) triggers.stop(); videoStopSilent(); framePump=false; qaLabRunner.cancel(); if(telemetryEnabled) telemetryDrainToStore(); Choreographer.getInstance().removeFrameCallback(renderTick); if(power!=null) power.removeThermalStatusListener(thermalListener); if(music!=null) music.active(false); if(voice!=null) voice.stop(); focused=false; if(controllers!=null) { cancelControls(); controllers.close(); if(surface!=null) surface.onPause(); boolean saved=persistFight(); if(!bossSuite) android.widget.Toast.makeText(this,lastSaveRefusal!=null?lastSaveRefusal:(saved?"Saved. "+checkpointLabel():"Save failed; your progress may be lost."),android.widget.Toast.LENGTH_SHORT).show(); /* Suite mode suppresses the toast: the suite deliberately saves nothing, so "Saved." would be a lie. */ } super.onPause(); }
- @Override public void onWindowFocusChanged(boolean focus) { super.onWindowFocusChanged(focus); focused=focus; if(focus) immersiveGame(); if(!focus) videoPauseForMenu(); else if(!paused) videoResumeFromMenu(); if(!focus && controllers!=null) cancelControls(); updateRendering(); }
+ @Override public void onWindowFocusChanged(boolean focus) { super.onWindowFocusChanged(focus); focused=focus; if(!focus) xpDismissKeys.clear(); updateTouchpadCapture(); if(focus) immersiveGame(); if(!focus) videoPauseForMenu(); else if(!paused) videoResumeFromMenu(); if(!focus && controllers!=null) cancelControls(); updateRendering(); }
  @Override protected void onDestroy() { if(triggers!=null) { triggers.shutdown(); triggers=null; } videoStopSilent(); if(npcTpuBrain!=null) { npcTpuBrain.close(); npcTpuBrain=null; } if(music!=null) music.close(); if(cues!=null) cues.close(); if(voice!=null) voice.close(); framePacing.detach(); super.onDestroy(); }
  private static byte[] nonEmpty(byte[] record) { return record!=null && record.length>0?record:null; } // Phase H: a suppressed legacy save (empty array) must not reach the Bundle; null falls back to the stored fossil on restore.
  // Boss Suite (Batch S0, B6 Layer 2): in suite mode the record

@@ -29,11 +29,16 @@ public final class TextHidePolicyChecks {
   check(!TextHidePolicy.createToggles(109,109,true),"Create mapped to an action keeps that action");
   check(!TextHidePolicy.createToggles(96,109,false),"other buttons never toggle the text");
   // The controller touchpad (Boss play-test 2026-12-13): hide reads the text aloud; show is silent.
+  check(TextHidePolicy.touchpadHides(true,false,false),"touchpad can override forced gameplay cards");
+  check(!TextHidePolicy.touchpadHides(true,true,false),"Pause stays accessible after a touchpad hide");
+  check(!TextHidePolicy.touchpadHides(true,false,true),"Map stays visible after a touchpad hide");
   check(TextHidePolicy.touchpadReads(false),"the click that hides the text reads it aloud");
   check(!TextHidePolicy.touchpadReads(true),"the click that shows the text again stays silent");
-  check(TextHidePolicy.padTouchpad(0x054C,true,false),"the DualSense touchpad is recognised");
-  check(!TextHidePolicy.padTouchpad(0x054C,false,true),"the DualSense gamepad half is not the touchpad");
-  check(!TextHidePolicy.padTouchpad(0x046D,true,false),"another vendor's mouse is not a controller touchpad");
+  check(TextHidePolicy.padTouchpad(0x054C,true,false,false),"the DualSense touchpad is recognised");
+  check(!TextHidePolicy.padTouchpad(0x054C,false,false,true),"the DualSense gamepad half is not the touchpad");
+  check(!TextHidePolicy.padTouchpad(0x046D,false,true,false),"another vendor's mouse is not a controller touchpad");
+  check(TextHidePolicy.padTouchpad(0x054C,true,true,true),"the Pixel groups the touchpad with the gamepad");
+  check(TextHidePolicy.padTouchpad(0x054C,false,true,false),"older mouse-only DualSense touchpad is recognized");
   check(TextHidePolicy.touchpadClickCounts(-1,0) && TextHidePolicy.touchpadClickCounts(1000,1300),"a first or spaced click counts");
   check(!TextHidePolicy.touchpadClickCounts(1000,1100),"one physical click arriving twice counts once");
   check(TextHidePolicy.toggleLabel(true).equals("Show text") && TextHidePolicy.toggleLabel(false).equals("Hide text"),"the touch toggle names what it does");

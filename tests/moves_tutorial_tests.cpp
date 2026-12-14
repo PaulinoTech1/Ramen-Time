@@ -12,13 +12,31 @@ static void require(bool ok,const char* what) { checks++; if(!ok) { std::cout<<"
 using namespace ramen;
 using Inputs=std::array<Input,12>;
 static Inputs idle() { Inputs in{}; for(auto& i:in) i.connected=true; return in; }
+// Walkthrough tests acknowledge completed actions between lesson checks.
+static void performAndAcknowledge(Session& s,const Inputs& in,unsigned presence) {
+ s.step(in,presence);
+ if(!s.tutorial.awaitingConfirm) return;
+ auto confirm=idle();
+ for(unsigned i=0;i<12;i++) confirm[i].connected=in[i].connected;
+ s.step(confirm,presence);
+ for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0 && confirm[i].connected) {
+  confirm[i].interact=true;
+  s.step(confirm,presence);
+  break;
+ }
+}
+static void acknowledge(MovesTutorial& tutorial,Arena& arena,unsigned presence) {
+ tutorial.step(idle(),presence,arena);
+ auto in=idle(); in[std::countr_zero(presence)].interact=true;
+ tutorial.step(in,presence,arena);
+}
 static bool contains(const std::string& text,const char* needle) { return text.find(needle)!=std::string::npos; }
 static Session freshGame() { Session s; s.opening=MarketOpening::newGame(); return s; }
 // Accept the offer with a fresh Dodge edge (release tick first).
 static void acceptOffer(Session& s,unsigned presence) {
- s.step(idle(),presence);
+ performAndAcknowledge(s,idle(),presence);
  auto in=idle(); in[0].dodge=true;
- s.step(in,presence);
+ performAndAcknowledge(s,in,presence);
  require(s.tutorial.active,"a fresh Dodge edge accepts the offer");
 }
 // Steer player 0 toward (tx,tz) until within range, or the cap.
@@ -29,22 +47,22 @@ static void steerTo(Session& s,float tx,float tz,unsigned presence,int cap=600) 
   if(dx*dx+dz*dz<.09f) return;
   const float len=std::sqrt(dx*dx+dz*dz);
   auto in=idle(); in[0].x=dx/len; in[0].z=dz/len;
-  s.step(in,presence);
+  performAndAcknowledge(s,in,presence);
  }
 }
 // Skip the current lesson deliberately: Dodge, Confirm, and R1 Throw never skip a live lesson.
 // A card advances on a fresh Confirm (`interact`) edge; a live lesson skips on a fresh
 // dual-shoulder Guard + Explore/Aim (`guard && aimHold`) hold of kTutorialSkipHoldTicks.
 static void skipLesson(Session& s,unsigned presence) {
- s.step(idle(),presence);
+ performAndAcknowledge(s,idle(),presence);
  if(s.tutorial.cardLesson()) {
   auto in=idle(); in[0].interact=true;
-  s.step(in,presence);
+  performAndAcknowledge(s,in,presence);
  } else {
   auto in=idle(); in[0].guard=true; in[0].aimHold=true;
-  for(int t=0;t<kTutorialSkipHoldTicks+5;t++) s.step(in,presence);
+  for(int t=0;t<kTutorialSkipHoldTicks+5;t++) performAndAcknowledge(s,in,presence);
  }
- s.step(idle(),presence);
+ performAndAcknowledge(s,idle(),presence);
 }
 // Device-faithful frame: native.cpp clears dodge/fire/cancel/collect
 // after the first step of each frame, so a Java one-shot Dodge pulse
@@ -52,48 +70,129 @@ static void skipLesson(Session& s,unsigned presence) {
 // one-shot persists on the Java side and lands on the next stepped
 // frame). Tutorial-entry investigation, 2026-11-15.
 static void frame(Session& s,Inputs in,unsigned presence,int steps) {
- for(int t=0;t<steps;t++) { s.step(in,presence); for(auto& i:in) { i.fire=false; i.dodge=false; i.cancel=false; i.collect=false; } }
+ for(int t=0;t<steps;t++) { performAndAcknowledge(s,in,presence); for(auto& i:in) { i.fire=false; i.dodge=false; i.cancel=false; i.collect=false; } }
 }
 // Drive a fresh session to the Charge lesson, the way the walkthrough
 // does. The session arrives in the Charge lesson on the tick the Dodge
 // lesson completes, with dodgeHeld set by requireRelease.
 static void driveToCharge(Session& s) {
  acceptOffer(s,1);
- for(int t=0;t<60 && s.tutorial.lesson==TutorialLesson::Move;t++) { auto in=idle(); in[0].x=1; s.step(in,1); }
+ for(int t=0;t<60 && s.tutorial.lesson==TutorialLesson::Move;t++) { auto in=idle(); in[0].x=1; performAndAcknowledge(s,in,1); }
  steerTo(s,Arena::pad(0),Arena::padZ(0),1);
- for(int t=0;t<150 && s.tutorial.lesson==TutorialLesson::Pickup;t++) { auto in=idle(); in[0].collect=true; s.step(in,1); }
- for(int t=0;t<10 && s.tutorial.lesson==TutorialLesson::Aim;t++) { auto in=idle(); in[0].aimX=1; s.step(in,1); }
- { auto in=idle(); in[0].lockToggle=true; s.step(in,1); }
- for(int t=0;t<10 && s.tutorial.lesson==TutorialLesson::Throw;t++) { auto in=idle(); in[0].fire=true; s.step(in,1); }
+ for(int t=0;t<150 && s.tutorial.lesson==TutorialLesson::Pickup;t++) { auto in=idle(); in[0].collect=true; performAndAcknowledge(s,in,1); }
+ for(int t=0;t<10 && s.tutorial.lesson==TutorialLesson::Aim;t++) { auto in=idle(); in[0].aimX=1; performAndAcknowledge(s,in,1); }
+ { auto in=idle(); in[0].lockToggle=true; performAndAcknowledge(s,in,1); }
+ for(int t=0;t<10 && s.tutorial.lesson==TutorialLesson::Throw;t++) { auto in=idle(); in[0].fire=true; performAndAcknowledge(s,in,1); }
  steerTo(s,0,2,1);
- { auto in=idle(); in[0].aimX=0; in[0].aimZ=-1; in[0].fire=true; s.step(in,1); }
- for(int t=0;t<180 && s.tutorial.lesson==TutorialLesson::HitTarget;t++) s.step(idle(),1);
- s.step(idle(),1);
- { auto in=idle(); in[0].dodge=true; s.step(in,1); }
+ { auto in=idle(); in[0].aimX=0; in[0].aimZ=-1; in[0].fire=true; performAndAcknowledge(s,in,1); }
+ for(int t=0;t<180 && s.tutorial.lesson==TutorialLesson::HitTarget;t++) performAndAcknowledge(s,idle(),1);
+ performAndAcknowledge(s,idle(),1);
+ { auto in=idle(); in[0].dodge=true; performAndAcknowledge(s,in,1); }
 }
 // Continue from the Charge lesson to the Poison lesson, holding Confirm
 // from the Revive lesson onward without ever releasing it, the way a
 // player who revives and cures by holding Confirm arrives at Poison.
 static void driveToPoisonHoldingConfirm(Session& s) {
  driveToCharge(s);
- for(int t=0;t<70;t++) { auto in=idle(); in[0].charge=true; s.step(in,1); }
- for(int t=0;t<10 && s.tutorial.lesson==TutorialLesson::Charge;t++) s.step(idle(),1);
- s.step(idle(),1);
- { auto in=idle(); in[0].interact=true; s.step(in,1); }
- for(int t=0;t<40 && s.tutorial.lesson==TutorialLesson::Guard;t++) { auto in=idle(); in[0].guard=true; s.step(in,1); }
- for(int t=0;t<150 && s.tutorial.lesson==TutorialLesson::Revive;t++) { auto in=idle(); in[0].interact=true; s.step(in,1); }
- for(int t=0;t<150 && s.tutorial.lesson==TutorialLesson::Cure;t++) { auto in=idle(); in[0].interact=true; s.step(in,1); }
+ for(int t=0;t<70;t++) { auto in=idle(); in[0].charge=true; performAndAcknowledge(s,in,1); }
+ for(int t=0;t<10 && s.tutorial.lesson==TutorialLesson::Charge;t++) performAndAcknowledge(s,idle(),1);
+ skipLesson(s,1);
+ for(int t=0;t<40 && s.tutorial.lesson==TutorialLesson::Guard;t++) { auto in=idle(); in[0].guard=true; performAndAcknowledge(s,in,1); }
+ for(auto lesson:{TutorialLesson::Revive,TutorialLesson::Cure}) {
+  require(s.tutorial.lesson==lesson,"the solo bot enters each recovery lesson");
+  auto in=idle(); in[0].interact=true;
+  for(int t=0;t<90;t++) s.step(in,1);
+  require(s.tutorial.awaitingConfirm,"a completed recovery waits for acknowledgement");
+  s.step(idle(),1);
+  s.step(in,1);
+ }
 }
 int main() {
+ // The campaign keeps hands-on drills and one explicit acknowledgement per drill.
+ {
+  Session s=freshGame(); s.setCompleteGameMode(true); acceptOffer(s,1);
+  require(s.tutorial.roosterAfterPractice && contains(s.fieldManualHudText(1),"Lesson 1 of 8"),"opening uses eight hands-on drills");
+  for(auto lesson:kOpeningPracticeLessons) {
+   require(s.tutorial.lesson==lesson,"short opening uses the expected lesson order");
+   if(lesson==TutorialLesson::Done) break;
+   s.tutorial.advance(s.arena,1);
+  }
+  s.step(idle(),1);
+  auto confirm=idle(); confirm[0].interact=true;
+  s.step(confirm,1);
+  require(s.tutorialBoss.active && s.tutorialBoss.step==TutorialStep::WinAndContinue,
+          "opening enters the final Rooster spar without repeating basics");
+  auto chord=idle(); chord[0].guard=chord[0].aimHold=true;
+  s.step(idle(),1);
+  for(int tick=0;tick<kPracticeRoosterQuickExitTicks;tick++) s.step(chord,1);
+  require(!s.tutorialBoss.active && s.tutorialBoss.skipped,"one hold leaves the final spar");
+  s.tutorialBoss.start();
+  s.tutorialBoss.quickSparring=true;
+  s.tutorialBoss.step=TutorialStep::WinAndContinue;
+  for(int hit=0;hit<3;hit++) {
+   s.arena.eggs[0]={s.tutorialBoss.bossX,s.tutorialBoss.bossZ+.3f,0.f,-14.f,0.f,0,true,30,.9f,.5f,true,false};
+   s.step(idle(),1);
+  }
+  require(s.tutorialBoss.awaitingConfirm && s.tutorialBoss.bossHp==0,"the final spar waits for acknowledgement after the winning hit");
+  s.step(idle(),1);
+  s.step(confirm,1);
+  require(!s.tutorialBoss.active && s.tutorialBoss.completed && !s.progress.openingVictory,
+          "acknowledgement returns to lunch without awarding campaign victory");
+ }
+ {
+  Session s=freshGame(); s.setCompleteGameMode(true); acceptOffer(s,1);
+  auto walk=idle(); walk[0].x=1;
+  for(int tick=0;tick<60 && !s.tutorial.awaitingConfirm;tick++) s.step(walk,1);
+  require(s.tutorial.awaitingConfirm && s.tutorial.lesson==TutorialLesson::Move,"completion still waits for the player");
+  auto chord=idle(); chord[0].guard=chord[0].aimHold=true;
+  s.step(idle(),1);
+  for(int tick=1;tick<kOpeningPracticeExitTicks;tick++) s.step(chord,1);
+  require(s.tutorial.active,"a short hold cannot leave the tutorial");
+  s.step(chord,1);
+  require(!s.tutorial.active && !s.tutorialBoss.active && s.opening.arrivalActive(),
+          "one deliberate hold exits the entire opening tutorial even at acknowledgement");
+  s.startFieldManual(1);
+  require(contains(s.fieldManualHudText(1),"Lesson 1 of 21"),"Settings still opens the full Field Manual");
+ }
+ // Sparse slots and disconnects must never leave a phantom body.
+ {
+  Arena a(false); MovesTutorial t; t.begin(0x21,a,false);
+  t.lesson=TutorialLesson::Revive; t.enterLesson(a,0x21);
+  require(t.partnerSlot==0 && a.players[0].health==0 && !a.players[1].present,
+          "revive targets a real slot in a sparse party");
+  auto in=idle(); in[0].connected=false;
+  t.step(in,0x21,a);
+  require(!a.players[0].present && a.players[0].health>0 && t.practiceBot>=0,
+          "disconnect clears the body and introduces the solo bot");
+  t.step(idle(),0x21,a);
+  require(!t.cardLesson() && t.partnerSlot==0,"reconnecting restores live practice");
+ }
+ // A solo or unstacked release cannot complete co-op charge.
+ {
+  Arena a(false); MovesTutorial t; t.begin(3,a,false);
+  t.lesson=TutorialLesson::ChargeTogether; t.enterLesson(a,3);
+  a.players[0].x=0; a.players[1].x=.5f; a.players[0].z=a.players[1].z=2;
+  auto in=idle(); in[0].charge=true;
+  for(int tick=0;tick<65;tick++) t.step(in,3,a);
+  for(int tick=0;tick<15;tick++) t.step(idle(),3,a);
+  require(t.lesson==TutorialLesson::ChargeTogether,"solo charged shot does not pass co-op practice");
+  in[1].charge=true;
+  for(int tick=0;tick<65;tick++) t.step(in,3,a);
+  require(chargeStackGroups(a).groupSize[0]==2,"connected players enter a real charge stack");
+  t.step(idle(),3,a);
+  require(t.awaitingConfirm && t.lesson==TutorialLesson::ChargeTogether,"a stacked shot waits for Confirm");
+  acknowledge(t,a,3);
+  require(t.lesson==TutorialLesson::Guard && !a.stackEnabled,"a stacked full charge passes and disables practice stacking");
+ }
  // --- The offer: due on arrival page 0, accepts on a fresh Dodge edge ---
  {
   Session s=freshGame();
   require(s.tutorialOfferDue(),"the offer is due on arrival page 0");
   require(!s.tutorial.active,"the tutorial starts inactive");
-  s.step(idle(),1);
+  performAndAcknowledge(s,idle(),1);
   require(s.tutorialOfferDue(),"idling keeps the offer due");
   auto in=idle(); in[0].dodge=true;
-  s.step(in,1);
+  performAndAcknowledge(s,in,1);
   require(s.tutorial.active && s.tutorial.lesson==TutorialLesson::Move,"a fresh Dodge edge starts the tutorial at the Move lesson");
   require(s.tutorial.decided,"accepting decides the offer");
   require(!s.arena.combat && s.arena.targetHealth==100 && s.arena.allowRevive,"the tutorial uses a non-combat practice arena with revive enabled");
@@ -105,10 +204,10 @@ int main() {
  {
   Session s=freshGame();
   auto held=idle(); held[0].dodge=true;
-  for(int t=0;t<30;t++) s.step(held,1);
+  for(int t=0;t<30;t++) performAndAcknowledge(s,held,1);
   require(!s.tutorial.active,"a held Dodge never accepts the offer");
-  s.step(idle(),1);
-  s.step(held,1);
+  performAndAcknowledge(s,idle(),1);
+  performAndAcknowledge(s,held,1);
   require(s.tutorial.active,"release plus a fresh press accepts");
  }
  // --- H-FH-1: Confirm falls through to the page turn, but the offer is
@@ -116,9 +215,9 @@ int main() {
  // page 0 no longer ends the offer silently for the session. ---
  {
   Session s=freshGame();
-  for(int t=0;t<95;t++) s.step(idle(),1); // the read gate opens
+  for(int t=0;t<95;t++) performAndAcknowledge(s,idle(),1); // the read gate opens
   auto in=idle(); in[0].interact=true;
-  s.step(in,1);
+  performAndAcknowledge(s,in,1);
   require(s.opening.arrivalPage==1,"Confirm turns the arrival page");
   require(!s.tutorial.active && s.tutorialOfferDue(),"H-FH-1: turning the page re-offers the tutorial without starting it");
  }
@@ -167,73 +266,74 @@ int main() {
  }
  // --- The prompt names the button that works ---
  {
-  require(contains(tutorialOfferLine(),"Press {Dodge} (Circle) for moves practice"),"the offer names the Dodge button for entry");
-  require(contains(tutorialOfferLine(),"{Confirm} (X) to start lunch"),"the offer names Confirm for declining");
+  require(contains(tutorialOfferLine(),"Press {Dodge} for moves practice"),"the offer names the Dodge button for entry");
+  require(contains(tutorialOfferLine(),"{Confirm} to start lunch"),"the offer names Confirm for declining");
  }
  // --- The full lesson walkthrough, solo, through real Session transitions ---
  {
   Session s=freshGame();
   acceptOffer(s,1);
   // Move: walk.
-  for(int t=0;t<60 && s.tutorial.lesson==TutorialLesson::Move;t++) { auto in=idle(); in[0].x=1; s.step(in,1); }
+  for(int t=0;t<60 && s.tutorial.lesson==TutorialLesson::Move;t++) { auto in=idle(); in[0].x=1; performAndAcknowledge(s,in,1); }
   require(s.tutorial.lesson==TutorialLesson::Pickup,"walking completes the Move lesson, and the egg refill comes next");
   require(s.arena.players[0].inventory==0,"the Pickup lesson starts with empty hands");
   // Pickup: steer back to the pad, press Collect, wait for the reload.
   steerTo(s,Arena::pad(0),Arena::padZ(0),1);
-  for(int t=0;t<150 && s.tutorial.lesson==TutorialLesson::Pickup;t++) { auto in=idle(); in[0].collect=true; s.step(in,1); }
+  for(int t=0;t<150 && s.tutorial.lesson==TutorialLesson::Pickup;t++) { auto in=idle(); in[0].collect=true; performAndAcknowledge(s,in,1); }
   require(s.tutorial.lesson==TutorialLesson::Aim,"pressing Collect at the pile completes the Pickup lesson");
   require(s.arena.players[0].inventory>0,"the player leaves the Pickup lesson holding eggs");
   // Aim: aim the right stick.
-  for(int t=0;t<10 && s.tutorial.lesson==TutorialLesson::Aim;t++) { auto in=idle(); in[0].aimX=1; s.step(in,1); }
+  for(int t=0;t<10 && s.tutorial.lesson==TutorialLesson::Aim;t++) { auto in=idle(); in[0].aimX=1; performAndAcknowledge(s,in,1); }
   require(s.tutorial.lesson==TutorialLesson::LockOn,"aiming completes the Aim lesson");
   // Lock-on: the lesson publishes the practice target as the fight
   // target; one R3 press locks on and completes the lesson, and the
   // facing snaps toward the target (0,-2).
   require(s.arena.fightTargetValid && s.arena.fightTargetX==0 && s.arena.fightTargetZ==-2,"the Lock-on lesson publishes the practice target as the fight target");
-  { auto in=idle(); in[0].lockToggle=true; s.step(in,1); }
+  { auto in=idle(); in[0].lockToggle=true; performAndAcknowledge(s,in,1); }
   require(s.tutorial.lesson==TutorialLesson::Throw,"pressing R3 locks on and completes the Lock-on lesson");
   require(!s.arena.fightTargetValid,"leaving the Lock-on lesson clears the fight target");
   { const auto& p=s.arena.players[0]; const float dx=0-p.x,dz=-2-p.z,dl=std::sqrt(dx*dx+dz*dz); require(dl>0.05f && (p.facingX*dx+p.facingZ*dz)/dl>0.99f,"the lock snaps facing toward the practice target"); }
   // Throw: one egg.
-  for(int t=0;t<10 && s.tutorial.lesson==TutorialLesson::Throw;t++) { auto in=idle(); in[0].fire=true; s.step(in,1); }
+  for(int t=0;t<10 && s.tutorial.lesson==TutorialLesson::Throw;t++) { auto in=idle(); in[0].fire=true; performAndAcknowledge(s,in,1); }
   require(s.tutorial.lesson==TutorialLesson::HitTarget,"throwing completes the Throw lesson");
   // Hit the target: steer to (0,2), aim downrange, fire, wait for the egg.
   steerTo(s,0,2,1);
-  { auto in=idle(); in[0].aimX=0; in[0].aimZ=-1; in[0].fire=true; s.step(in,1); }
-  for(int t=0;t<180 && s.tutorial.lesson==TutorialLesson::HitTarget;t++) s.step(idle(),1);
+  { auto in=idle(); in[0].aimX=0; in[0].aimZ=-1; in[0].fire=true; performAndAcknowledge(s,in,1); }
+  for(int t=0;t<180 && s.tutorial.lesson==TutorialLesson::HitTarget;t++) performAndAcknowledge(s,idle(),1);
   require(s.tutorial.lesson==TutorialLesson::Dodge,"hitting the target completes the HitTarget lesson");
   require(s.arena.targetHealth==100,"the target resets for the next lesson");
   // Dodge: one dodge.
-  s.step(idle(),1);
-  { auto in=idle(); in[0].dodge=true; s.step(in,1); }
+  performAndAcknowledge(s,idle(),1);
+  { auto in=idle(); in[0].dodge=true; performAndAcknowledge(s,in,1); }
   require(s.tutorial.lesson==TutorialLesson::Charge,"dodging completes the Dodge lesson (it does not skip it)");
   // Charge: hold to full, release, watch for the charged egg.
-  for(int t=0;t<70;t++) { auto in=idle(); in[0].charge=true; s.step(in,1); }
+  for(int t=0;t<70;t++) { auto in=idle(); in[0].charge=true; performAndAcknowledge(s,in,1); }
   require(s.tutorial.chargeReadySeen,"holding Charge reaches full charge");
-  for(int t=0;t<10 && s.tutorial.lesson==TutorialLesson::Charge;t++) s.step(idle(),1);
+  for(int t=0;t<10 && s.tutorial.lesson==TutorialLesson::Charge;t++) performAndAcknowledge(s,idle(),1);
   require(s.tutorial.lesson==TutorialLesson::ChargeTogether,"releasing a full charge completes the Charge lesson");
-  // Charge together: a words-only card; Confirm continues to Guard.
-  s.step(idle(),1);
-  { auto in=idle(); in[0].interact=true; s.step(in,1); }
-  require(s.tutorial.lesson==TutorialLesson::Guard,"Confirm continues past the Charge together card");
+  require(s.tutorial.practiceBot>=0,"a bot joins solo charge practice");
+  for(int t=0;t<70;t++) { auto in=idle(); in[0].charge=true; performAndAcknowledge(s,in,1); }
+  performAndAcknowledge(s,idle(),1);
+  require(s.tutorial.lesson==TutorialLesson::Guard,"the player's stacked shot completes solo charge practice");
   // Guard: hold Guard for half a second.
-  for(int t=0;t<40 && s.tutorial.lesson==TutorialLesson::Guard;t++) { auto in=idle(); in[0].guard=true; s.step(in,1); }
+  for(int t=0;t<40 && s.tutorial.lesson==TutorialLesson::Guard;t++) { auto in=idle(); in[0].guard=true; performAndAcknowledge(s,in,1); }
   require(s.tutorial.lesson==TutorialLesson::Revive,"holding Guard completes the Guard lesson");
-  // Revive: hold Confirm beside the downed partner, standing still.
-  require(s.tutorial.partnerSlot==1,"the training partner is the lowest unoccupied slot");
-  require(s.arena.players[1].present && s.arena.players[1].health==0,"the partner is present and downed");
-  for(int t=0;t<150 && s.tutorial.lesson==TutorialLesson::Revive;t++) { auto in=idle(); in[0].interact=true; s.step(in,1); }
-  require(s.tutorial.lesson==TutorialLesson::Cure,"holding Confirm revives the partner");
-  // Cure: hold Confirm beside the poisoned partner.
-  require(s.arena.players[1].poisonDoses==1 && s.arena.players[1].health>0,"the partner is poisoned for the Cure lesson");
-  for(int t=0;t<150 && s.tutorial.lesson==TutorialLesson::Cure;t++) { auto in=idle(); in[0].interact=true; s.step(in,1); }
-  require(s.tutorial.lesson==TutorialLesson::Poison,"holding Confirm cures the partner");
-  require(s.tutorial.partnerSlot<0 && !s.arena.players[1].present,"the partner is restored when the lessons end");
+  for(auto lesson:{TutorialLesson::Revive,TutorialLesson::Cure}) {
+   require(s.tutorial.lesson==lesson && s.tutorial.partnerSlot==s.tutorial.practiceBot && s.tutorial.practiceBot>=0,
+           "the solo bot plays the recovery target");
+   auto in=idle(); in[0].interact=true;
+   for(int tick=0;tick<95;tick++) s.step(in,1);
+   require(s.tutorial.awaitingConfirm && s.tutorial.lesson==lesson,"held Confirm cannot advance the completed lesson");
+   s.step(idle(),1);
+   s.step(in,1);
+  }
+  require(s.tutorial.lesson==TutorialLesson::Poison && !s.arena.players[1].present,
+          "fresh Confirm advances and removes the bot");
   // Poison: the player is poisoned on entry; Guard+Interact cures.
   require(s.arena.players[0].poisonDoses==1,"the Poison lesson poisons the player on entry");
   const int antidotesBefore=s.meal.diners[0].antidotes;
-  s.step(idle(),1); // release first: a pre-held combo must not complete the lesson
-  { auto in=idle(); in[0].guard=true; in[0].interact=true; s.step(in,1); }
+  performAndAcknowledge(s,idle(),1); // release first: a pre-held combo must not complete the lesson
+  { auto in=idle(); in[0].guard=true; in[0].interact=true; performAndAcknowledge(s,in,1); }
   require(s.tutorial.lesson==TutorialLesson::TeamPlay,"Guard+Interact cures the practice poison and completes the Poison lesson");
   require(s.arena.players[0].poisonDoses==0,"the practice cure clears the doses");
   require(s.meal.diners[0].antidotes==antidotesBefore,"the practice cure consumes no antidote");
@@ -241,8 +341,8 @@ int main() {
   const TutorialLesson cards[7]={TutorialLesson::TeamPlay,TutorialLesson::BossReading,TutorialLesson::Hunger,TutorialLesson::Builder,TutorialLesson::Cooking,TutorialLesson::SoyCard,TutorialLesson::VisitClock};
   for(int c=0;c<7;c++) {
    require(s.tutorial.lesson==cards[c],"the card lessons run in order");
-   s.step(idle(),1);
-   { auto in=idle(); in[0].interact=true; s.step(in,1); }
+   performAndAcknowledge(s,idle(),1);
+   { auto in=idle(); in[0].interact=true; performAndAcknowledge(s,in,1); }
   }
   require(s.tutorial.lesson==TutorialLesson::Qte,"Confirm advances the last card to the QTE lesson");
   // QTE: answer both group prompts with fresh pulsed edges.
@@ -253,13 +353,13 @@ int main() {
     if(q.activePrompt().action==QteAction::Dodge) in[0].dodge=true;
     else if(q.activePrompt().action==QteAction::Confirm) in[0].interact=true;
    }
-   s.step(in,1);
+   performAndAcknowledge(s,in,1);
   }
   require(s.tutorial.lesson==TutorialLesson::Done,"answering both prompts completes the QTE lesson");
   require(s.tutorial.qteRan && s.tutorial.qteSucceeded,"both practice prompts were answered clean");
   // Completion card: Confirm ends the tutorial; the opening resumes untouched.
-  s.step(idle(),1);
-  { auto in=idle(); in[0].interact=true; s.step(in,1); }
+  performAndAcknowledge(s,idle(),1);
+  { auto in=idle(); in[0].interact=true; performAndAcknowledge(s,in,1); }
   require(!s.tutorial.active && s.tutorial.decided,"Confirm on the completion card ends the tutorial");
   require(s.opening.stage==OpeningStage::OutsideMarket && s.opening.arrivalPage==0,"the opening is exactly where the tutorial found it");
   require(!s.tutorialOfferDue(),"the tutorial never re-offers after completion");
@@ -279,8 +379,8 @@ int main() {
   require(s.tutorial.lesson==TutorialLesson::Pickup,"a deliberate Confirm hold skips the Move lesson");
   skipLesson(s,1); skipLesson(s,1); skipLesson(s,1); skipLesson(s,1); skipLesson(s,1);
   require(s.tutorial.lesson==TutorialLesson::Dodge,"skips walk the lesson list");
-  s.step(idle(),1);
-  { auto in=idle(); in[0].dodge=true; s.step(in,1); }
+  performAndAcknowledge(s,idle(),1);
+  { auto in=idle(); in[0].dodge=true; performAndAcknowledge(s,in,1); }
   require(s.tutorial.lesson==TutorialLesson::Charge,"Dodge on the Dodge lesson completes it through the taught action");
   skipLesson(s,1); skipLesson(s,1); skipLesson(s,1); skipLesson(s,1); skipLesson(s,1); skipLesson(s,1); skipLesson(s,1); skipLesson(s,1); skipLesson(s,1); skipLesson(s,1); skipLesson(s,1);
   require(s.tutorial.lesson==TutorialLesson::SoyCard,"skips reach the soy card");
@@ -289,7 +389,7 @@ int main() {
   skipLesson(s,1);
   require(s.tutorial.lesson==TutorialLesson::Qte,"Confirm advances the visit-clock card");
   // The QTE lesson ignores Dodge mashing and completes on timeout.
-  for(int t=0;t<600 && s.tutorial.lesson==TutorialLesson::Qte;t++) { auto in=idle(); in[0].dodge=(t%2==0); s.step(in,1); }
+  for(int t=0;t<600 && s.tutorial.lesson==TutorialLesson::Qte;t++) { auto in=idle(); in[0].dodge=(t%2==0); performAndAcknowledge(s,in,1); }
   require(s.tutorial.lesson==TutorialLesson::Done,"the QTE lesson completes on timeout even with Dodge mashing");
   require(s.tutorial.qteRan,"the timed-out QTE ran to completion");
  }
@@ -298,45 +398,45 @@ int main() {
   Session s=freshGame();
   acceptOffer(s,1);
   // Twenty fresh Dodge pulses on the Move lesson: still Move.
-  for(int p=0;p<20;p++) { auto in=idle(); in[0].dodge=true; s.step(in,1); s.step(idle(),1); }
+  for(int p=0;p<20;p++) { auto in=idle(); in[0].dodge=true; performAndAcknowledge(s,in,1); performAndAcknowledge(s,idle(),1); }
   require(s.tutorial.lesson==TutorialLesson::Move,"Circle mashing does not advance the Move lesson");
   // Mixed adversarial input on Pickup: Dodge pulses plus Fire pulses
   // (no eggs to throw) never advance it either.
   skipLesson(s,1);
   require(s.tutorial.lesson==TutorialLesson::Pickup,"the deliberate hold reaches Pickup");
-  for(int p=0;p<20;p++) { auto in=idle(); in[0].dodge=true; in[0].fire=true; s.step(in,1); s.step(idle(),1); }
+  for(int p=0;p<20;p++) { auto in=idle(); in[0].dodge=true; in[0].fire=true; performAndAcknowledge(s,in,1); performAndAcknowledge(s,idle(),1); }
   require(s.tutorial.lesson==TutorialLesson::Pickup,"mixed Dodge and Fire mashing does not advance the Pickup lesson");
   // Dodge pulses on a card lesson do not advance it; a Confirm edge does.
   skipLesson(s,1); skipLesson(s,1); skipLesson(s,1); skipLesson(s,1); skipLesson(s,1); skipLesson(s,1); // Pickup, Aim, LockOn, Throw, HitTarget, Dodge
   require(s.tutorial.lesson==TutorialLesson::Charge,"holds walk to the Charge lesson");
   skipLesson(s,1);
-  require(s.tutorial.lesson==TutorialLesson::ChargeTogether,"the hold reaches the Charge together card");
-  for(int p=0;p<20;p++) { auto in=idle(); in[0].dodge=true; s.step(in,1); s.step(idle(),1); }
-  require(s.tutorial.lesson==TutorialLesson::ChargeTogether,"Circle mashing does not advance a card lesson");
-  s.step(idle(),1);
-  { auto in=idle(); in[0].interact=true; s.step(in,1); }
-  require(s.tutorial.lesson==TutorialLesson::Guard,"a Confirm edge advances the card");
+  require(s.tutorial.lesson==TutorialLesson::ChargeTogether,"the hold reaches the shared-charge lesson");
+  for(int p=0;p<20;p++) { auto in=idle(); in[0].dodge=true; performAndAcknowledge(s,in,1); performAndAcknowledge(s,idle(),1); }
+  require(s.tutorial.lesson==TutorialLesson::ChargeTogether,"Circle mashing does not advance shared charge");
+  performAndAcknowledge(s,idle(),1);
+  { auto in=idle(); in[0].interact=true; performAndAcknowledge(s,in,1); }
+  require(s.tutorial.lesson==TutorialLesson::ChargeTogether,"Confirm does not advance unfinished shared charge");
  }
  // --- Rework regression: the deliberate skip needs a fresh L1+L2 hold (Confirm hold never skips!) ---
  {
   Session s=freshGame();
   acceptOffer(s,1);
-  s.step(idle(),1);
+  performAndAcknowledge(s,idle(),1);
   auto confirmHold=idle(); confirmHold[0].interact=true;
-  for(int t=0;t<200;t++) s.step(confirmHold,1);
+  for(int t=0;t<200;t++) performAndAcknowledge(s,confirmHold,1);
   require(s.tutorial.lesson==TutorialLesson::Move,"holding Confirm never accidentally skips a live lesson");
-  s.step(idle(),1);
+  performAndAcknowledge(s,idle(),1);
   auto held=idle(); held[0].guard=true; held[0].aimHold=true;
-  for(int t=0;t<kTutorialSkipHoldTicks-1;t++) s.step(held,1);
+  for(int t=0;t<kTutorialSkipHoldTicks-1;t++) performAndAcknowledge(s,held,1);
   require(s.tutorial.lesson==TutorialLesson::Move,"89 held ticks do not skip");
-  s.step(held,1);
+  performAndAcknowledge(s,held,1);
   require(s.tutorial.lesson==TutorialLesson::Pickup,"the 90th held tick skips");
   // A hold carried into the lesson (no fresh edge) never skips, even
   // held far past the threshold: the press above is still down.
-  for(int t=0;t<240;t++) s.step(held,1);
+  for(int t=0;t<240;t++) performAndAcknowledge(s,held,1);
   require(s.tutorial.lesson==TutorialLesson::Pickup,"a carried L1+L2 hold never skips");
-  s.step(idle(),1);
-  for(int t=0;t<kTutorialSkipHoldTicks;t++) s.step(held,1);
+  performAndAcknowledge(s,idle(),1);
+  for(int t=0;t<kTutorialSkipHoldTicks;t++) performAndAcknowledge(s,held,1);
   require(s.tutorial.lesson==TutorialLesson::Aim,"release plus a fresh L1+L2 hold skips");
  }
  // --- An empty hand is topped up outside the Pickup lesson (play-test 2026-11-16) ---
@@ -346,7 +446,7 @@ int main() {
   for(int i=0;i<5;i++) skipLesson(s,1); // Move, Pickup, Aim, LockOn, Throw
   require(s.tutorial.lesson==TutorialLesson::HitTarget,"skips reach the HitTarget lesson");
   s.arena.players[0].inventory=0; // every egg missed
-  s.step(idle(),1);
+  performAndAcknowledge(s,idle(),1);
   require(s.arena.players[0].inventory>=4,"HitTarget refills an empty hand so the player can keep throwing"); // the top-up grants 4; standing on the pad, the arena refill may add one more
  }
  // --- Stuck holds name their recovery (DEV-131/DEV-138 batch, hardware Test 04) ---
@@ -362,14 +462,14 @@ int main() {
   // Circle re-dodges when the cooldown expires, latching
   // chargeBlocked while R2 is still held. (Dodge no longer skips, so
   // the lesson stays on Charge either way; the latch is the pin.)
-  for(int t=0;t<130;t++) { auto in=idle(); in[0].charge=true; in[0].dodge=true; s.step(in,1); }
+  for(int t=0;t<130;t++) { auto in=idle(); in[0].charge=true; in[0].dodge=true; performAndAcknowledge(s,in,1); }
   require(s.tutorial.lesson==TutorialLesson::Charge,"a held R2 across a dodge does not complete or skip the Charge lesson");
   require(!s.tutorial.chargeReadySeen && s.arena.players[0].chargeTicks==0 && s.arena.players[0].chargeBlocked,"a held R2 across a dodge never charges");
   require(s.tutorial.chargeStuckSeen && contains(tutorialText(s.tutorial),"release {Charge} and hold it again"),"the Charge lesson names the release-and-hold-again recovery while the hold is stuck");
-  s.step(idle(),1);
-  for(int t=0;t<70;t++) { auto in=idle(); in[0].charge=true; s.step(in,1); }
+  performAndAcknowledge(s,idle(),1);
+  for(int t=0;t<70;t++) { auto in=idle(); in[0].charge=true; performAndAcknowledge(s,in,1); }
   require(s.tutorial.chargeReadySeen,"releasing and holding Charge fresh reaches full charge");
-  for(int t=0;t<10 && s.tutorial.lesson==TutorialLesson::Charge;t++) s.step(idle(),1);
+  for(int t=0;t<10 && s.tutorial.lesson==TutorialLesson::Charge;t++) performAndAcknowledge(s,idle(),1);
   require(s.tutorial.lesson==TutorialLesson::ChargeTogether,"releasing a full charge completes the Charge lesson");
  }
  // Poison: carrying the Confirm hold out of Cure (which is completed by
@@ -382,12 +482,12 @@ int main() {
   driveToPoisonHoldingConfirm(s);
   require(s.tutorial.lesson==TutorialLesson::Poison,"the drive reaches the Poison lesson with Confirm still held");
   require(s.arena.players[0].poisonDoses==1,"the Poison lesson poisons the player on entry");
-  for(int t=0;t<30;t++) { auto in=idle(); in[0].guard=true; in[0].interact=true; s.step(in,1); }
+  for(int t=0;t<30;t++) { auto in=idle(); in[0].guard=true; in[0].interact=true; performAndAcknowledge(s,in,1); }
   require(s.tutorial.lesson==TutorialLesson::Poison,"a carried Guard+Confirm hold does not cure the practice poison");
   require(s.arena.players[0].poisonDoses==1,"the carried hold leaves the doses in place");
   require(s.tutorial.antidoteStuckSeen && contains(tutorialText(s.tutorial),"release {Guard} and {Confirm}, then hold them together again"),"the Poison lesson names the release-and-press-again recovery while the hold is stuck");
-  s.step(idle(),1);
-  { auto in=idle(); in[0].guard=true; in[0].interact=true; s.step(in,1); }
+  performAndAcknowledge(s,idle(),1);
+  { auto in=idle(); in[0].guard=true; in[0].interact=true; performAndAcknowledge(s,in,1); }
   require(s.tutorial.lesson==TutorialLesson::TeamPlay,"a fresh Guard+Confirm press cures the practice poison");
   require(s.arena.players[0].poisonDoses==0,"the fresh cure clears the doses");
  }
@@ -396,44 +496,47 @@ int main() {
   Session s=freshGame();
   acceptOffer(s,3);
   auto gone=idle(); gone[0].connected=false; gone[0].cancel=true;
-  for(int t=0;t<10;t++) s.step(gone,3); // P1 gone before the lesson starts
-  for(int t=0;t<60 && s.tutorial.lesson==TutorialLesson::Move;t++) { auto in=idle(); in[0].connected=false; in[0].cancel=true; in[1].x=1; s.step(in,3); }
+  for(int t=0;t<10;t++) performAndAcknowledge(s,gone,3); // P1 gone before the lesson starts
+  for(int t=0;t<60 && s.tutorial.lesson==TutorialLesson::Move;t++) { auto in=idle(); in[0].connected=false; in[0].cancel=true; in[1].x=1; performAndAcknowledge(s,in,3); }
   require(s.tutorial.lesson==TutorialLesson::Pickup,"a second player advances the lesson after the first disconnects");
-  { s.step(idle(),3); auto in=idle(); in[1].guard=true; in[1].aimHold=true; for(int t=0;t<kTutorialSkipHoldTicks;t++) s.step(in,3); s.step(idle(),3); }
+  { performAndAcknowledge(s,idle(),3); auto in=idle(); in[1].guard=true; in[1].aimHold=true; for(int t=0;t<kTutorialSkipHoldTicks;t++) performAndAcknowledge(s,in,3); performAndAcknowledge(s,idle(),3); }
   require(s.tutorial.lesson==TutorialLesson::Aim,"the second player can skip the Pickup lesson with a deliberate hold");
   // Everyone disconnects: no progress, no crash; reconnecting resumes.
   auto allGone=idle(); for(auto& i:allGone) { i.connected=false; i.cancel=true; }
-  for(int t=0;t<30;t++) s.step(allGone,3);
+  for(int t=0;t<30;t++) performAndAcknowledge(s,allGone,3);
   require(s.tutorial.active && s.tutorial.lesson==TutorialLesson::Aim,"an all-disconnect freeze changes nothing");
-  for(int t=0;t<10 && s.tutorial.lesson==TutorialLesson::Aim;t++) { auto in=idle(); in[1].aimX=1; s.step(in,3); }
+  for(int t=0;t<10 && s.tutorial.lesson==TutorialLesson::Aim;t++) { auto in=idle(); in[1].aimX=1; performAndAcknowledge(s,in,3); }
   require(s.tutorial.lesson==TutorialLesson::LockOn,"reconnecting resumes the tutorial at the Lock-on lesson");
-  { auto in=idle(); in[1].lockToggle=true; s.step(in,3); }
+  { auto in=idle(); in[1].lockToggle=true; performAndAcknowledge(s,in,3); }
   require(s.tutorial.lesson==TutorialLesson::Throw,"an R3 press completes the Lock-on lesson");
  }
- // --- A full party turns the partner lessons into cards ---
+ // --- Every connected player gets a turn in a full party. ---
  {
   Session s=freshGame();
   acceptOffer(s,4095);
-  for(int i=0;i<10;i++) skipLesson(s,4095); // Move..Guard
-  require(s.tutorial.lesson==TutorialLesson::Revive,"skips reach the Revive lesson");
-  require(s.tutorial.partnerSlot<0,"a full party has no spare training partner");
-  require(contains(tutorialText(s.tutorial),"words only"),"the full-party Revive lesson says it is words only");
-  s.step(idle(),4095);
-  { auto in=idle(); in[0].interact=true; s.step(in,4095); }
-  require(s.tutorial.lesson==TutorialLesson::Cure,"Confirm advances the Revive card");
-  s.step(idle(),4095);
-  { auto in=idle(); in[0].interact=true; s.step(in,4095); }
-  require(s.tutorial.lesson==TutorialLesson::Poison,"Confirm advances the Cure card");
+  for(int i=0;i<10;i++) skipLesson(s,4095);
+  for(auto lesson:{TutorialLesson::Revive,TutorialLesson::Cure}) {
+   for(int target=0;target<12;target++) {
+    require(s.tutorial.lesson==lesson && s.tutorial.partnerSlot==target && !s.tutorial.cardLesson(),
+            "each connected slot takes a practical turn");
+    int fallen=0;
+    for(const auto& player:s.arena.players) if(player.present && player.health==0) ++fallen;
+    require(fallen==(lesson==TutorialLesson::Revive?1:0),"only the current revive target is down");
+    auto in=idle(); in[target==0?1:0].interact=true;
+    for(int tick=0;tick<90;tick++) performAndAcknowledge(s,in,4095);
+   }
+  }
+  require(s.tutorial.lesson==TutorialLesson::Poison,"all partner turns lead to self-cure");
   // The Poison lesson is live even with a full party: every present
   // player is poisoned, and Guard+Interact cures the presser.
   require(s.arena.players[0].poisonDoses==1 && s.arena.players[11].poisonDoses==1,"the full-party Poison lesson poisons every present player");
-  s.step(idle(),4095);
-  { auto in=idle(); in[0].guard=true; in[0].interact=true; s.step(in,4095); }
+  performAndAcknowledge(s,idle(),4095);
+  { auto in=idle(); in[0].guard=true; in[0].interact=true; performAndAcknowledge(s,in,4095); }
   require(s.tutorial.lesson==TutorialLesson::TeamPlay,"Guard+Interact completes the full-party Poison lesson");
   // The card run to the soy card: TeamPlay, BossReading, Hunger, Builder, Cooking.
   for(int c=0;c<5;c++) {
-   s.step(idle(),4095);
-   { auto in=idle(); in[0].interact=true; s.step(in,4095); }
+   performAndAcknowledge(s,idle(),4095);
+   { auto in=idle(); in[0].interact=true; performAndAcknowledge(s,in,4095); }
   }
   require(s.tutorial.lesson==TutorialLesson::SoyCard,"Confirm advances the card run to the soy card");
  }
@@ -441,7 +544,7 @@ int main() {
  {
   Session s=freshGame();
   acceptOffer(s,1);
-  for(int t=0;t<60 && s.tutorial.lesson==TutorialLesson::Move;t++) { auto in=idle(); in[0].x=1; s.step(in,1); }
+  for(int t=0;t<60 && s.tutorial.lesson==TutorialLesson::Move;t++) { auto in=idle(); in[0].x=1; performAndAcknowledge(s,in,1); }
   require(s.tutorial.lesson==TutorialLesson::Pickup,"the tutorial advanced before the save");
   const auto savedOpening=saveOpeningState(s.opening);
   Session restored;
@@ -456,13 +559,13 @@ int main() {
   Session s=freshGame();
   acceptOffer(s,1);
   for(int i=0;i<20;i++) skipLesson(s,1); // Move..VisitClock
-  for(int t=0;t<600 && s.tutorial.lesson==TutorialLesson::Qte;t++) s.step(idle(),1); // timeout
-  s.step(idle(),1);
-  { auto in=idle(); in[0].interact=true; s.step(in,1); }
+  for(int t=0;t<600 && s.tutorial.lesson==TutorialLesson::Qte;t++) performAndAcknowledge(s,idle(),1); // timeout
+  performAndAcknowledge(s,idle(),1);
+  { auto in=idle(); in[0].interact=true; performAndAcknowledge(s,in,1); }
   require(!s.tutorial.active,"the tutorial is done");
   require(!s.arena.combat,"the practice arena is still live before the handoff");
   s.opening.stage=OpeningStage::Entrance; s.opening.entranceTicks=kOpeningEntranceTicks-1; s.cinematicDoneThisEntrance=true;
-  s.step(idle(),1);
+  performAndAcknowledge(s,idle(),1);
   require(s.arena.combat && s.arena.finalPhase==3,"the opening handoff replaces the practice arena with the real fight");
   require(s.progress.kind==RunKind::Opening,"the handoff starts the opening run");
  }
@@ -479,7 +582,7 @@ int main() {
   const auto offer=tutorialOfferLine();
   require(contains(offer,"{Dodge}") && contains(offer,"{Confirm}"),"the offer line names both bindings as tokens");
   for(int i=0;i<20;i++) skipLesson(s,1);
-  for(int t=0;t<600 && s.tutorial.lesson==TutorialLesson::Qte;t++) s.step(idle(),1);
+  for(int t=0;t<600 && s.tutorial.lesson==TutorialLesson::Qte;t++) performAndAcknowledge(s,idle(),1);
   const auto done=tutorialText(s.tutorial);
   require(contains(done,"{Map}") && contains(done,"{Explore}") && contains(done,"{Pause}"),"the completion card explains the map, explore, and pause bindings");
   require(contains(done,"scooter"),"the completion card mentions the scooter");
@@ -528,7 +631,7 @@ int main() {
    const auto text=tutorialText(t);
    require(contains(text,"stand touching") && contains(text,"half a second") && contains(text,"stand still"),"teach: the stack card states touching, timing, and stillness");
    require(contains(text,"three") && contains(text,"1.5"),"teach: the stack card states the three-max and the 1.5x");
-   require(contains(text,"words only") && contains(text,"second charger"),"teach: the stack card says it is words only");
+   require(contains(text,"Press {Confirm}"),"teach: the solo stack card offers a second-player option");
   }
   // Co-op text (fix batch 2026-12-10, item 4): the stack card names
   // the seed window and the still rule exactly (the window runs from
@@ -691,6 +794,7 @@ int main() {
    t.lesson=TutorialLesson::LockOn; t.enterLesson(arena,1);
    require(arena.fightTargetValid,"lock-on: the lesson publishes the fight target on entry");
    { auto in=idle(); in[0].lockToggle=true; t.step(in,1,arena); }
+   acknowledge(t,arena,1);
    require(t.lesson==TutorialLesson::Throw,"lock-on: R3 completes the lesson");
    require(!arena.fightTargetValid,"lock-on: leaving clears the fight target");
    // The timers run at the arena level on a fresh lock: publish, lock, idle.
@@ -734,6 +838,7 @@ int main() {
    require(t.lesson==TutorialLesson::Poison,"poison: Interact alone does not cure");
    t.step(idle(),1,arena); // release
    { auto in=idle(); in[0].guard=true; in[0].interact=true; t.step(in,1,arena); }
+   acknowledge(t,arena,1);
    require(t.lesson==TutorialLesson::TeamPlay,"poison: a fresh Guard+Interact edge cures and completes");
    require(arena.players[0].poisonDoses==0,"poison: the edge clears the doses");
    // A combo held from before entry never fires (release required).
@@ -760,11 +865,12 @@ int main() {
    std::array<ThrownEggDraw,64> draws{};
    require(thrownEggDraws(arena,draws)==0,"rework: no eggs in flight before the throw");
    { auto in=idle(); in[0].aimX=0; in[0].aimZ=-1; in[0].fire=true; t.step(in,1,arena); }
-   require(t.lesson==TutorialLesson::HitTarget,"rework: the throw completes the Throw lesson");
+   require(t.awaitingConfirm && t.lesson==TutorialLesson::Throw,"rework: the throw waits for acknowledgement");
    const int n=thrownEggDraws(arena,draws);
    require(n==1,"rework: the thrown egg is in the draw list");
    require(draws[0].y>0.15f && draws[0].y<3.f && std::isfinite(draws[0].x) && std::isfinite(draws[0].z),"rework: the drawn egg is in flight above the floor");
-   for(int i=0;i<180;i++) t.step(idle(),1,arena);
+   for(int i=0;i<180;i++) { t.step(idle(),1,arena); if(t.awaitingConfirm) acknowledge(t,arena,1); }
+   acknowledge(t,arena,1);
    require(thrownEggDraws(arena,draws)==0,"rework: a spent egg leaves the draw list");
   }
   // Button visuals: every lesson maps to a button; every button
@@ -799,7 +905,7 @@ int main() {
   // Environment: each lesson names what is actually in the practice
   // scene (market hall, stalls, piles, pads, target, partner).
   {
-   const char* env[21]={"market hall practice space","stack of eggs by your colored pad","practice target stands ahead","bar sits above it","cross the practice space","bar above it empties","open floor","practice target ahead","neither is in this practice space","target ahead does not attack","down on the floor beside you","stands poisoned beside you","practice only","No party is in this practice space","No boss is here","no food in this practice space","Builder is not in this practice space","no pot in this practice space","No soy case stands in this practice space","still in the practice space","big button picture above the practice target"};
+   const char* env[21]={"market hall practice space","stack of eggs by your colored pad","practice target stands ahead","bar sits above it","cross the practice space","bar above it empties","open floor","practice target ahead","Press {Confirm}","target ahead does not attack","down on the floor","A connected player is poisoned","practice only","use in fights and districts","No boss is here","no food in this practice space","Builder is not in this practice space","no pot in this practice space","No soy case stands in this practice space","still in the practice space","big button picture above the practice target"};
    const TutorialLesson order[21]={TutorialLesson::Move,TutorialLesson::Pickup,TutorialLesson::Aim,TutorialLesson::LockOn,TutorialLesson::Throw,TutorialLesson::HitTarget,TutorialLesson::Dodge,TutorialLesson::Charge,TutorialLesson::ChargeTogether,TutorialLesson::Guard,TutorialLesson::Revive,TutorialLesson::Cure,TutorialLesson::Poison,TutorialLesson::TeamPlay,TutorialLesson::BossReading,TutorialLesson::Hunger,TutorialLesson::Builder,TutorialLesson::Cooking,TutorialLesson::SoyCard,TutorialLesson::VisitClock,TutorialLesson::Qte};
    for(int i=0;i<21;i++) { MovesTutorial t; t.lesson=order[i]; t.partnerSlot=1; require(contains(tutorialText(t),env[i]),"rework: the lesson names its live environment"); }
    MovesTutorial move; move.lesson=TutorialLesson::Move;

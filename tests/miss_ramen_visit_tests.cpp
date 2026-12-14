@@ -13,7 +13,7 @@
 #include <iostream>
 #include <memory>
 #include <string>
-#include "gameplay/session.h"
+#include "gameplay/voice_text.h"
 #define HEAP_SESSION(name) auto name##Storage=std::make_unique<Session>(); Session& name=*name##Storage
 static int checks{};
 static void require(bool ok,const char* what) { ++checks; if(!ok) { std::cerr<<"FAIL: "<<what<<"\n"; std::exit(1); } }
@@ -77,6 +77,7 @@ int main() {
   require(s.world.walkers[0].x==streetX && s.world.walkers[0].z==streetZ,"street walker untouched while inside (save loads on street)");
   require(s.shopVisit.z[0]>3.f && s.shopVisit.z[0]<kShopVisitDoorZ,"spawn just inside the south door");
   require(has(s.ambientText,"June is behind the counter"),"June behind the counter on entry");
+  require(speakableText(s,1).empty(),"walking into the diner does not speak June?s greeting");
   require(has(s.ambientText,"Walk to the counter"),"entry prompt teaches walk-to-counter");
   const auto boxes=shopVisitInteriorBoxes(s.shopVisit);
   bool counter=false,menu=false,stool=false,keeper=false;
@@ -96,6 +97,10 @@ int main() {
   HEAP_SESSION(s); exploreIn(s); press(s);
   walkToCounter(s);
   require(s.shopVisit.nearCounter(0),"player walks from door to counter");
+  require(s.shopVisit.walkCycles[0].weight>0.f && s.shopVisit.walkCycles[0].facingZ<0.f,"steps indoors drive the walking pose");
+  const float stoppedPhase=s.shopVisit.walkCycles[0].phase;
+  for(int tick=0;tick<6;tick++) s.step(idle(),1);
+  require(s.shopVisit.walkCycles[0].weight==0.f && s.shopVisit.walkCycles[0].phase==stoppedPhase,"standing still settles the pose without advancing the stride");
   walk(s,0.f,-1.f,120);
   require(s.shopVisit.z[0]>-4.2f,"counter collision keeps the player out of the kitchen");
   walk(s,-1.f,0.f,300);
@@ -111,6 +116,11 @@ int main() {
   require(s.shopVisit.menuOpen,"Confirm at the counter opens the menu cursor");
   require(has(s.ambientText,"Cook the #812 with June"),"tour offered as an optional menu item");
   require(has(s.ambientText,"JUNE"),"June speaks at the counter");
+  announceVoiceFrame(s,1);
+  require(s.voice.text==s.shopVisitGreeting(1),"Confirm at the counter reads June?s greeting without the menu");
+  const auto greetingSequence=s.voice.sequence;
+  announceVoiceFrame(s,1);
+  require(s.voice.sequence==greetingSequence,"idle frames do not repeat June?s greeting");
   const int tickets0=s.meal.diners[0].tickets;
   navTo(s,1); // order #812 (tour item is cursor 0)
   require(has(s.ambientText,"Order"),"cursor label names the order action");
@@ -186,6 +196,7 @@ int main() {
   for(int t=0;t<120;t++) s.step(idle(),1);
   const float dx=s.shopVisit.x[comp]-s.shopVisit.x[0],dz=s.shopVisit.z[comp]-s.shopVisit.z[0];
   require(dx*dx+dz*dz<9.f,"companion follows to the counter area");
+  require(s.shopVisit.walkCycles[comp].phase!=0.f,"crew movement advances the indoor stride");
   // Companion-slot Confirm/Dodge input never opens or leaves.
   auto in=idle(); in[comp].interact=true; s.step(in,1); s.step(idle(),1);
   require(s.shopVisit.active && !s.shopVisit.menuOpen,"companion Confirm never opens the menu");

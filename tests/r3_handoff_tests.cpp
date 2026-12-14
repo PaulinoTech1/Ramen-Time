@@ -538,7 +538,10 @@ int main() {
   // with idle inputs and watch health stay full.
   HEAP_SESSION(p); p.tutorial.begin(1,p.arena);
   p.tutorial.lesson=TutorialLesson::Qte; p.tutorial.enterLesson(p.arena,1);
-  int qt2=0; for(;qt2<2000 && p.tutorial.lesson!=TutorialLesson::Done;qt2++) p.tutorial.step(idle(),1,p.arena);
+  int qt2=0; for(;qt2<2000 && !p.tutorial.awaitingConfirm;qt2++) p.tutorial.step(idle(),1,p.arena);
+  p.tutorial.step(idle(),1,p.arena);
+  auto confirmTutorial=idle(); confirmTutorial[0].interact=true;
+  p.tutorial.step(confirmTutorial,1,p.arena);
   require(p.tutorial.qteRan && !p.tutorial.qteSucceeded,"qte: idle practice misses every prompt");
   require(p.arena.players[0].health==100,"qte: practice misses cost nothing");
  }

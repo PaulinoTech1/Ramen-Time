@@ -1,11 +1,17 @@
 #pragma once
 #include "arena.h"
+#include <string>
+#include <utility>
 namespace ramen {
 // Transient: an unacknowledged defeat restarts this scene after Continue.
 struct GenoScene {
+ std::string dialogue;
  bool active{},armed{}; int ticks{},neutralTicks{}; std::array<bool,12> confirmHeld{};
  bool shownBefore{}; // A22: the full lesson plays once per session; repeats skip the forced wait (the 30-tick neutral gate still applies, so a held button cannot mash through). Transient: no save record, so a Continue replays the full lesson once.
- void begin() { active=true;armed=false;ticks=shownBefore?360:0;neutralTicks=0;confirmHeld.fill(true); }
+ void begin(std::string line={}) {
+  dialogue=std::move(line);
+  active=true;armed=false;ticks=shownBefore?360:0;neutralTicks=0;confirmHeld.fill(true);
+ }
  bool step(const std::array<Input,12>& input,unsigned presence) {
   if(!active)return false;
   if(ticks<360)++ticks;

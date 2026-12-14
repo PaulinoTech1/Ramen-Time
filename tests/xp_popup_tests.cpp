@@ -86,6 +86,21 @@ int main() {
   require(total==200,"cap folding loses no XP");
   require(q.entries.size()<=kXpPopupQueueCap,"queue bounded");
  }
+ // Dismissing the presentation clears the backlog without undoing XP or level-ups.
+ {
+  HEAP_SESSION(s);
+  s.levels[0].level=4; s.levels[0].xp=390;
+  s.awardXp(1u,25,false,"First cook");
+  s.awardXp(1u,30,false,"Errand");
+  require(s.xpPopups.entries.size()==2,"a second reward is queued behind the level-up");
+  const auto xp=s.levels[0].xp;
+  const auto level=s.levels[0].level;
+  s.dismissXpPopups();
+  require(s.xpPopupText().empty() && s.xpPopups.entries.empty(),"dismissal clears the current and queued cards");
+  require(s.levels[0].xp==xp && s.levels[0].level==level,"dismissal preserves both XP and the level earned");
+  s.awardXp(1u,10,false,"New quest");
+  require(has(s.xpPopupText(),"New quest"),"the next award after dismissal still gets a card");
+ }
  // Session path: awardXp queues source/recipients; amounts unchanged.
  {
   HEAP_SESSION(s);

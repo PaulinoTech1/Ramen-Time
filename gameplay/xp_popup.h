@@ -29,9 +29,9 @@ namespace ramen {
 // and renders it as a separate pop-up view, stripping it from the
 // passive panel. No new JNI or snapshot field.
 inline constexpr int kXpPopupCountTicks=60;    // 1 s count-up
-inline constexpr int kXpPopupDwellTicks=240;   // 4 s on screen
+inline constexpr int kXpPopupDwellTicks=150;   // 2.5 s on screen
 inline constexpr int kLevelPopupCountTicks=90; // 1.5 s climb
-inline constexpr int kLevelPopupDwellTicks=420;// 7 s payoff hold
+inline constexpr int kLevelPopupDwellTicks=240;// 4 s on screen
 inline constexpr std::size_t kXpPopupQueueCap=8;
 struct XpPopupLevelUp { std::string label; int fromLevel{1}; int toLevel{1}; };
 struct XpPopup {

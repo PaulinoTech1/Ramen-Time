@@ -71,6 +71,15 @@ int main() {
     std::array<Input, 12> in{};
     in[0].connected = true;
 
+    auto acknowledge=[&]() {
+      require(s.tutorialBoss.awaitingConfirm,"completed Rooster action waits for Confirm");
+      std::array<Input,12> confirm{};
+      confirm[0].connected=true;
+      s.tutorialBoss.tick(confirm,1u,s.arena);
+      confirm[0].interact=true;
+      return s.tutorialBoss.tick(confirm,1u,s.arena);
+    };
+
     // Step 1: Move and face (requires real movement distance + dwell gate, never 1-tick drift)
     in[0].x = 0.9f;
     s.tutorialBoss.tick(in, 1u, s.arena);
@@ -78,6 +87,7 @@ int main() {
     for (int t = 0; t < 40 && s.tutorialBoss.step == TutorialStep::MoveAndFace; ++t) {
       s.tutorialBoss.tick(in, 1u, s.arena);
     }
+    acknowledge();
     require(s.tutorialBoss.step == TutorialStep::CollectAndThrow, "sustained walking advances tutorial to CollectAndThrow");
     require(s.tutorialBoss.lastStepActor == 0, "Step 1 attributes P1 (June)");
 
@@ -88,12 +98,14 @@ int main() {
     in[0].fire = false;
     s.arena.eggs[0] = {s.tutorialBoss.bossX, s.tutorialBoss.bossZ + 0.35f, 0.f, -12.f, 0.f, 0, true, 10, 0.9f, 0.5f, false, false};
     s.tutorialBoss.tick(in, 1u, s.arena);
+    acknowledge();
     require(s.tutorialBoss.step == TutorialStep::ReadTelegraph, "landing an egg hit advances tutorial to ReadTelegraph");
 
     // Step 3: Read telegraph (requires real dodge during rattle window, never auto-completes on timeout)
     for (int t = 0; t < 16; ++t) s.tutorialBoss.tick(in, 1u, s.arena);
     in[0].dodge = true;
     s.tutorialBoss.tick(in, 1u, s.arena);
+    acknowledge();
     require(s.tutorialBoss.step == TutorialStep::HelpOrRecover, "dodging rattle telegraph advances tutorial to HelpOrRecover");
 
     // Step 4: Help or self-recover (hold Guard in solo)
@@ -103,6 +115,7 @@ int main() {
     for (int t = 0; t < 25 && s.tutorialBoss.step == TutorialStep::HelpOrRecover; ++t) {
       s.tutorialBoss.tick(in, 1u, s.arena);
     }
+    acknowledge();
     require(s.tutorialBoss.step == TutorialStep::WinAndContinue, "holding Guard advances solo tutorial to WinAndContinue");
 
     // Step 5: Finish Practice Rooster with real egg hits (missed R1 presses deal 0 damage)
@@ -113,10 +126,11 @@ int main() {
     require(s.tutorialBoss.bossHp == hpBeforeMiss, "missed throws subtract zero HP in WinAndContinue");
     in[0].fire = false;
     bool finished = false;
-    for (int hit = 0; hit < 6 && !finished; ++hit) {
+    for (int hit = 0; hit < 6 && !s.tutorialBoss.awaitingConfirm; ++hit) {
       s.arena.eggs[0] = {s.tutorialBoss.bossX, s.tutorialBoss.bossZ + 0.35f, 0.f, -12.f, 0.f, 0, true, 20, 0.9f, 0.5f, true, false};
       finished = s.tutorialBoss.tick(in, 1u, s.arena);
     }
+    finished=acknowledge();
     require(finished && s.tutorialBoss.completed && !s.tutorialBoss.active, "defeating Practice Rooster completes tutorial");
     require(!s.progress.openingVictory && sealCount(s.bossProgress) == 0,
             "tutorial completion stays strictly separate from Golden Chicken victory and regional seals");

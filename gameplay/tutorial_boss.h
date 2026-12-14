@@ -28,10 +28,14 @@ enum class TutorialStep : int {
 inline constexpr int kPracticeRoosterMaxHp = 180;
 inline constexpr int kPracticeRoosterTelegraphTicks = 75;
 inline constexpr int kPracticeRoosterRecoveryTicks = 45;
+inline constexpr int kPracticeRoosterQuickExitTicks = 30;
 inline constexpr int kPracticeRoosterSkipHoldTicks = 90; // 1.5s deliberate L1 + L2 hold
 inline constexpr int kPracticeRoosterMinStepTicks = 35;  // anti-chain dwell gate between steps
 struct PracticeRoosterTutorial {
  bool active{};
+ bool awaitingConfirm{}, quickSparring{};
+ TutorialStep pendingStep{TutorialStep::MoveAndFace};
+ std::array<bool,12> confirmHeld{};
  bool completed{};
  bool skipped{};
  TutorialStep step{TutorialStep::MoveAndFace};
@@ -97,6 +101,7 @@ struct PracticeRoosterTutorial {
  }
  void start() {
   active = true;
+  awaitingConfirm=false; quickSparring=false; confirmHeld.fill(true);
   completed = false;
   skipped = false;
   step = TutorialStep::MoveAndFace;
@@ -168,6 +173,8 @@ struct PracticeRoosterTutorial {
  }
  std::string promptText(unsigned presenceCount) const {
   if (!active) return "";
+  if(awaitingConfirm) return std::string(stepShortName(lastCompletedStep))+" complete. Press {Confirm} to continue.";
+  if(quickSparring) return "PRACTICE ROOSTER - Final spar\nWatch the rattle, dodge the marked area, and land your throws. Hold {Charge}, then release for a harder shot.\nHold {Guard} + {Explore} to skip the tutorial.";
   std::string out;
   if (lastStepCreditTicks > 0) {
    const std::string credit = stepAttributionLine();
@@ -187,15 +194,47 @@ struct PracticeRoosterTutorial {
   lastCompletedStep = static_cast<int>(completedStep);
   lastStepActor = (actorSlot >= 0 && actorSlot < 12) ? actorSlot : 0;
   lastStepCreditTicks = 210;
-  step = nextStep;
-  stepTicks = 0;
-  requireStepRelease(&currentIn);
+  pendingStep=nextStep;
+  awaitingConfirm=true;
+  for(unsigned i=0;i<12;i++) confirmHeld[i]=currentIn[i].interact;
  }
  // Advances one 60Hz tick; `presence` must be human players only (never NPC companions).
  // Returns true on the exact tick the tutorial completes or is deliberately skipped.
  bool tick(const std::array<Input,12>& in, unsigned presence, Arena& arena) {
   if (!active) return false;
   presence &= 4095u;
+  bool skipComboEdge=false,skipComboAny=false;
+  for(unsigned i=0;i<12;i++) {
+   const bool down=(presence&(1u<<i))!=0 && in[i].connected && !in[i].cancel && in[i].guard && in[i].aimHold;
+   skipComboEdge|=down && !skipComboHeld[i];
+   skipComboAny|=down;
+   skipComboHeld[i]=down;
+  }
+  if(skipComboEdge) { skipFresh=true; skipHoldTicks=0; }
+  if(!skipComboAny) { skipFresh=false; skipHoldTicks=0; }
+  if(skipFresh && skipComboAny && ++skipHoldTicks>=(quickSparring?kPracticeRoosterQuickExitTicks:kPracticeRoosterSkipHoldTicks)) {
+   skip();
+   return true;
+  }
+  if(awaitingConfirm) {
+   bool acknowledge=false;
+   for(unsigned i=0;i<12;i++) {
+    if((presence&(1u<<i))==0 || !in[i].connected || in[i].cancel) { confirmHeld[i]=true; continue; }
+    acknowledge|=in[i].interact && !confirmHeld[i];
+    confirmHeld[i]=in[i].interact;
+   }
+   if(!acknowledge) return false;
+   awaitingConfirm=false;
+   step=pendingStep;
+   stepTicks=0;
+   requireStepRelease(&in);
+   if(step==TutorialStep::Complete) {
+    active=false;
+    completed=true;
+    return true;
+   }
+   return false;
+  }
   ++ticks;
   ++stepTicks;
   if (lastHitTicks > 0) --lastHitTicks;
@@ -237,8 +276,7 @@ struct PracticeRoosterTutorial {
   int moveActor = -1;
   int dodgeEdgeActor = -1;
   int guardReadyActor = -1;
-  bool skipComboEdge = false;
-  bool skipComboAny = false;
+
 
   for (unsigned i = 0; i < 12; ++i) {
    const bool activePlayer = (presence & (1u << i)) != 0 && in[i].connected && !in[i].cancel;
@@ -275,25 +313,7 @@ struct PracticeRoosterTutorial {
     if (++guardHoldTicks[i] >= 20 && guardReadyActor < 0) guardReadyActor = static_cast<int>(i);
    }
 
-   // Deliberate skip combo: Guard (L1) + Explore/Aim (L2) held together after a fresh edge.
-   const bool comboDown = in[i].guard && in[i].aimHold;
-   if (comboDown && !skipComboHeld[i]) skipComboEdge = true;
-   skipComboHeld[i] = comboDown;
-   skipComboAny = skipComboAny || comboDown;
-  }
 
-  if (skipComboEdge) {
-   skipFresh = true;
-   skipHoldTicks = 0;
-  }
-  if (skipFresh && skipComboAny) {
-   if (++skipHoldTicks >= kPracticeRoosterSkipHoldTicks) {
-    skip();
-    return true;
-   }
-  } else if (!skipComboAny) {
-   skipHoldTicks = 0;
-   skipFresh = false;
   }
 
   // Gentle swaying patrol & broad telegraphed rattle wind-up
@@ -350,13 +370,7 @@ struct PracticeRoosterTutorial {
    if (eggHit) {
     bossHp = std::max(0, bossHp - (eggHitCharged ? 75 : 45));
     if (bossHp == 0) {
-     lastCompletedStep = static_cast<int>(TutorialStep::WinAndContinue);
-     lastStepActor = (eggHitOwner >= 0) ? eggHitOwner : std::max(0, firstPresent);
-     lastStepCreditTicks = 240;
-     active = false;
-     completed = true;
-     step = TutorialStep::Complete;
-     return true;
+     recordStepCompletion(TutorialStep::WinAndContinue,eggHitOwner>=0?eggHitOwner:firstPresent,TutorialStep::Complete,in);
     }
    }
   }

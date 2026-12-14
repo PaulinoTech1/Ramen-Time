@@ -151,6 +151,7 @@ jstring cachedJString(JNIEnv* env,CachedJString& cache,const std::string& text) 
  cache.global=static_cast<jstring>(env->NewGlobalRef(fresh)); cache.text=text;
  return fresh;
 }
+CachedJString tutorialCueCache;
 CachedJString cinematicTextCache;
 CachedJString openingTextCache;
 CachedJString worldTextCache;
@@ -1220,6 +1221,7 @@ void drawTutorial() {
   contactShadow(p.x,p.z,.48f,.32f);
   drawPlayer(i,p,arena.ticks,true,false,nullptr,arena.build[i].maxHealth);
  }
+ drawChargeStacks(arena);
  // AAA Wave 2 Slice 6: moving practice target at live (arena.targetX, arena.targetZ),
  // or Ajitama Accuracy Challenge target when session.targetChallenge.active.
  const bool chalActive = session.targetChallenge.active;
@@ -1250,20 +1252,7 @@ void drawTutorial() {
  box(px,2.1f,tz,2.f,.08f,.1f,.12f,.12f,.12f);
  if(frac>0) box(px-(1.f-frac),2.1f,tz,2.f*frac,.08f,.1f, hitCol ? hitCol[0] : .2f, hitCol ? hitCol[1] : .8f, hitCol ? hitCol[2] : .3f);
  drawThrownEggs(arena); // thrown eggs are visible in flight here, through the shared draw
- // The large button picture for the current lesson (Boss 2026-11-24):
- // a 1.7-unit glyph above the practice target, animated by the lesson
- // tick; static under reduced motion. Cached when button & tick match.
- {
-  const auto btn=ramen::tutorialButtonFor(session.tutorial);
-  const int animTick=session.reducedMotion?0:session.tutorial.lessonTicks;
-  static int cachedBtn=-1, cachedTick=-1;
-  static ramen::Model cachedBtnModel;
-  if(cachedBtn!=static_cast<int>(btn) || cachedTick!=animTick) {
-   cachedBtnModel=ramen::buildTutorialButtonModel(btn,animTick,0.f,3.05f,-3.2f);
-   cachedBtn=static_cast<int>(btn); cachedTick=animTick;
-  }
-  drawModel(cachedBtnModel);
- }
+
 }
 void drawMarketArrival() {
  static const auto exterior=ramen::buildMarketArrivalModel();
@@ -2782,7 +2771,10 @@ void drawBossArenaVenue(ramen::BossId id, bool opening = false) {
  // the same bounding boxes. Collision derives from the spec boxes,
  // never from this draw, so it is untouched. The Golden rematch
  // keeps the solid gold racks.
- for (const auto& st : ramen::bossShopDifferentialProps(id)) {
+ const auto differential=ramen::bossShopDifferentialProps(id);
+ for (std::size_t index=0;index<differential.size();++index) {
+  if (!ramen::bossShopDifferentialVisible(id,index,opening && session.openingArenaLayout())) continue;
+  const auto& st=differential[index];
   if (opening && id == ramen::BossId::GoldenChicken && nearF(st.hx, 0.4f) && nearF(st.hy, 0.75f) &&
       nearF(st.hz, 0.4f) && nearF(st.r, spec.trimR) && nearF(st.g, spec.trimG) && nearF(st.b, spec.trimB)) {
    for (const auto& p : ramen::composedRackParts(st.x, st.z))
@@ -2858,8 +2850,25 @@ void drawTutorialBoss(unsigned presence) {
 void drawShopVisit(unsigned presence) {
  const auto& v = session.shopVisit;
  const int npcTicks = session.clock.minuteOfDay * 60 + session.clock.tickInMinute;
- box(0.f, -.04f, 0.2f, 7.4f, .04f, 5.6f, .42f, .34f, .26f); // shop floor
- box(0.f, 1.6f, -6.0f, 7.4f, 1.6f, .12f, .30f, .24f, .20f); // north wall behind counter
+ const bool diner=v.isMiss();
+ if(diner) {
+  // Cream and charcoal tile, blue wainscoting and glazed back panels
+  // carry the exterior lunch car's style through to the counter.
+  box(0.f,-.04f,.2f,7.4f,.04f,5.6f,.82f,.78f,.69f);
+  for(int row=0;row<6;++row) for(int column=row%2;column<8;column+=2)
+   box(-6.475f+1.85f*column,.003f,-4.467f+1.867f*row,.92f,.003f,.93f,.28f,.31f,.33f);
+  box(0.f,1.6f,-6.0f,7.4f,1.6f,.12f,.86f,.81f,.70f);
+  box(0.f,.58f,-5.85f,7.35f,.58f,.035f,.12f,.30f,.52f);
+  box(0.f,1.18f,-5.8f,7.35f,.035f,.035f,.63f,.67f,.68f);
+  for(float x:{-5.65f,5.65f}) {
+   box(x,1.9f,-5.83f,1.15f,.56f,.045f,.54f,.60f,.62f);
+   box(x,1.9f,-5.77f,1.06f,.47f,.025f,.34f,.55f,.63f);
+   box(x,1.9f,-5.73f,.035f,.48f,.03f,.72f,.75f,.74f);
+  }
+ } else {
+  box(0.f,-.04f,.2f,7.4f,.04f,5.6f,.42f,.34f,.26f);
+  box(0.f,1.6f,-6.0f,7.4f,1.6f,.12f,.30f,.24f,.20f);
+ }
  box(-7.2f, 1.2f, 0.2f, .12f, 1.2f, 5.6f, .34f, .27f, .22f); // west wall
  box(7.2f, 1.2f, 0.2f, .12f, 1.2f, 5.6f, .34f, .27f, .22f); // east wall
  box(-4.4f, 1.2f, 5.5f, 2.8f, 1.2f, .12f, .34f, .27f, .22f); // south wall, west of door
@@ -2876,7 +2885,16 @@ void drawShopVisit(unsigned presence) {
    }
    continue;
   }
-  box(b.x, b.y, b.z, b.hx, b.hy, b.hz, b.r, b.g, b.b);
+  if(diner && (b.kind==ramen::ShopInteriorKind::Counter || b.kind==ramen::ShopInteriorKind::Table)) {
+   box(b.x,b.y,b.z,b.hx,b.hy,b.hz,.16f,.35f,.55f);
+   box(b.x,b.y+b.hy-.025f,b.z,b.hx,.025f,b.hz,.78f,.80f,.77f);
+   if(b.kind==ramen::ShopInteriorKind::Counter)
+    for(float x:{-2.55f,0.f,2.55f}) box(x,1.13f,-4.43f,.22f,.035f,.16f,.93f,.87f,.73f);
+  } else if(diner && b.kind==ramen::ShopInteriorKind::Stool) {
+   box(b.x,.14f,b.z,.10f,.14f,.10f,.51f,.55f,.57f);
+   box(b.x,.43f,b.z,.22f,.035f,.22f,.64f,.68f,.68f);
+   box(b.x,.52f,b.z,.27f,.065f,.27f,.68f,.20f,.14f);
+  } else box(b.x,b.y,b.z,b.hx,b.hy,b.hz,b.r,b.g,b.b);
   if (b.kind == ramen::ShopInteriorKind::SteamPot)
    for (int w = 0; w < 2; w++) {
     const float rise = 0.25f * float((npcTicks / 12 + w * 2) % 4);
@@ -2891,7 +2909,7 @@ void drawShopVisit(unsigned presence) {
   contactShadow(v.x[i], v.z[i], .31f, .24f, .22f);
  for (int i = 0; i < 12; i++) if ((presence & (1u << i)) != 0)
   drawWalker(i, v.x[static_cast<std::size_t>(i)], v.z[static_cast<std::size_t>(i)], npcTicks,
-             session.world.walkCycles[static_cast<std::size_t>(i)]);
+             v.walkCycles[static_cast<std::size_t>(i)]);
 }
 void drawRegionalFight() {
  const auto& rf=*session.regional;
@@ -3613,10 +3631,15 @@ extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameAc
  std::lock_guard<std::mutex> lock(arenaMutex);
  return session.tutorialBoss.active;
 }
+extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_openingPracticeActive(JNIEnv*,jobject) {
+ std::lock_guard<std::mutex> lock(arenaMutex);
+ return (session.tutorial.active && session.tutorial.roosterAfterPractice) ||
+        (session.tutorialBoss.active && session.tutorialBoss.quickSparring);
+}
 extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_touchCombatActive(JNIEnv*,jobject) {
  std::lock_guard<std::mutex> lock(arenaMutex);
  return !session.cinematicActive() && !session.tutorial.qteVisible()
-     && (session.bossFightActive() || session.tutorial.active);
+     && (session.bossFightActive() || session.tutorial.active || session.tutorialBoss.active);
 }
 // Phase 8 opening persistence/HUD. A separate RTOPEN record keeps the RTARENA 2 fight checkpoint unchanged.
 extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_openingText(JNIEnv* env,jobject) {
@@ -3638,6 +3661,37 @@ extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameAct
  return cachedJString(env,openingTextCache,text);
 }
 // Cinematic QTE prompt for the HUD (Section 4): TITLE / ACTION / SECONDS, or empty when no prompt is visible.
+extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_tutorialCue(JNIEnv* env,jobject) {
+ const char* cue="";
+ std::lock_guard<std::mutex> lock(arenaMutex);
+ if(session.tutorial.active && !session.tutorial.qteVisible()) {
+  using Button=ramen::TutorialButton;
+  switch(ramen::tutorialButtonFor(session.tutorial)) {
+   case Button::LeftStick: cue="Move"; break;
+   case Button::RightStick: cue="Aim stick"; break;
+   case Button::Collect: cue="Collect"; break;
+   case Button::LockOn: cue="Lock on"; break;
+   case Button::Throw: cue=session.tutorial.roosterAfterPractice && session.tutorial.lesson==ramen::TutorialLesson::HitTarget?"Aim stick+Throw":"Throw"; break;
+   case Button::Dodge: cue="Dodge"; break;
+   case Button::Charge: cue="Charge"; break;
+   case Button::Guard: cue="Guard"; break;
+   case Button::Confirm: cue="Confirm"; break;
+   case Button::GuardConfirm: cue="Guard+Confirm"; break;
+   case Button::None: break;
+  }
+ } else if(session.tutorialBoss.active) {
+  if(session.tutorialBoss.awaitingConfirm) cue="Confirm";
+  else switch(session.tutorialBoss.step) {
+   case ramen::TutorialStep::MoveAndFace: cue="Move+Aim stick"; break;
+   case ramen::TutorialStep::CollectAndThrow: cue="Collect+Throw"; break;
+   case ramen::TutorialStep::ReadTelegraph: cue="Dodge"; break;
+   case ramen::TutorialStep::HelpOrRecover: cue="Guard"; break;
+   case ramen::TutorialStep::WinAndContinue: cue=session.tutorialBoss.quickSparring?"Dodge+Throw+Charge":"Throw+Charge"; break;
+   case ramen::TutorialStep::Complete: break;
+  }
+ }
+ return cachedJString(env,tutorialCueCache,cue);
+}
 extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_cinematicText(JNIEnv* env,jobject) {
  std::string text; { std::lock_guard<std::mutex> lock(arenaMutex); const unsigned pm=session.lastPresenceMask; if(session.domainShowScene.active) {if(session.domainShowScene.armed)text=ramen::genoSceneHeader(true)+"\nPRESS CONFIRM!";} else if(session.genoScene.active) {if(session.genoScene.armed)text=ramen::genoSceneHeader(false)+"\nPRESS CONFIRM!";} else if(session.transitionCutscene.inBeats()) text=ramen::transitionBeatDisplay(session.transitionCutscene); else if(session.cinematicActive() && session.cinematicDef!=nullptr) text=ramen::cinematicDisplay(session.cinematic,*session.cinematicDef,pm); else if(session.tutorial.qteVisible()) text=ramen::cinematicDisplay(session.tutorial.qte,ramen::MovesTutorial::practiceDef(),pm); else if(arena.boss.state==ramen::BossState::Transition) { if(arena.boss.transitionTo==2) text="PHOENIX FLOWER"; else if(arena.boss.transitionTo==3) text="POLTRIUMPH"; } }
  return cachedJString(env,cinematicTextCache,text);
@@ -3703,7 +3757,7 @@ extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameAc
 // the call is byte-identical.
 // NEEDS ANDROID BUILD + DEVICE CHECK (native.cpp is not host-compiled):
 // IMPLEMENTED_UNVERIFIED until a PC/Android build compiles this call site.
-extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_mapText(JNIEnv* env,jobject) { std::string text; { std::lock_guard<std::mutex> lock(arenaMutex); const ramen::QuestDerivationInputs in{session.quests,session.story,session.hospital,session.fortune,session.winter,session.world}; const auto markers=ramen::questMapMarkers(in,&session.bossProgress,session.validatedActiveQuest(),session.recoveryObjectiveActive()?session.objectiveState().area:ramen::AreaId::Count,session.recoveryObjectiveShort()); text=ramen::mapText(session.world,session.bossProgress,session.mapDestinationEffective(),&session.historicalMap,&markers,session.kaedama.tier,ramen::kaedamaHeatTitle(session.kaedama.tier),ramen::susanoGateOpen(session.bossProgress,session.domain)); } return env->NewStringUTF(text.c_str()); }
+extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_mapText(JNIEnv* env,jobject) { std::string text; { std::lock_guard<std::mutex> lock(arenaMutex); const ramen::QuestDerivationInputs in{session.quests,session.story,session.hospital,session.fortune,session.winter,session.world}; const auto markers=ramen::questMapMarkers(in,&session.bossProgress,session.validatedActiveQuest(),session.recoveryObjectiveActive()?session.objectiveState().area:ramen::AreaId::Count,session.recoveryObjectiveShort()); text=ramen::mapText(session.world,session.bossProgress,session.mapDestinationEffective(),&session.historicalMap,&markers,session.kaedama.tier,ramen::kaedamaHeatTitle(session.kaedama.tier),ramen::susanoGateOpen(session.bossProgress,session.domain),session.openRecoveryMarketReturn()); } return env->NewStringUTF(text.c_str()); }
 // Day 3 G3: the objective area for Java's map cursor, so D-pad cycling
 // starts from the plotted objective instead of from nothing. -1 when
 // there is no objective (fresh game, campaign complete). The C++
@@ -3947,6 +4001,10 @@ extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameAc
  std::string text(static_cast<std::size_t>(size),'\0'); env->GetByteArrayRegion(data,0,size,reinterpret_cast<jbyte*>(text.data()));
  if(env->ExceptionCheck()) return false;
  std::lock_guard<std::mutex> lock(arenaMutex); return ramen::loadWeather(text,session.weather);
+}
+extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_dismissXpPopups(JNIEnv*,jobject) {
+ std::lock_guard<std::mutex> lock(arenaMutex);
+ session.dismissXpPopups();
 }
 extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_beginExploration(JNIEnv*,jobject,jint presence) {
  std::lock_guard<std::mutex> lock(arenaMutex); return session.beginExploration(static_cast<unsigned>(presence)&ramen::kPresenceMask);
@@ -4512,6 +4570,10 @@ extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_Contro
 // Boss-fight gate (expansion Phase E): the Java join-deferral gate
 // reads this once per frame (cached) and defers new joins while true.
 extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_choiceModalActive(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); return session.choiceModalActive(); } // Session 0.1.51 finding 1: additive JNI, the 156/139 frame contract is untouched
+extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_openingArenaActive(JNIEnv*,jobject) {
+ std::lock_guard<std::mutex> lock(arenaMutex);
+ return session.openingArenaLayout() && !session.regionalActive() && session.bossFightActive();
+}
 extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_bossFightActive(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); return session.bossFightActive(); }
 // Living Worcester / boss records (RTCLOCK, RTSTUGGLE, RTTURTLE, RTMISSRAMEN, RTMISSIN, RTNPC,
 // RTTECHNO, RTBOSS, RTDOMAIN). Independent bounded records; an older save

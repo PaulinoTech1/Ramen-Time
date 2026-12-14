@@ -330,7 +330,9 @@ inline constexpr std::array<GateGuard,9> kGateGuards{{
 }};
 // The first living guard of a gate, in table order. Returns Count when
 // the gate has no guard or every guard is beaten.
-inline BossId livingGateGuard(AreaId area,int side,const BossProgress& progress) {
+inline bool isPortlandMarketReturn(AreaId area,int side) { return area==AreaId::PortlandStreet && side==1; }
+inline BossId livingGateGuard(AreaId area,int side,const BossProgress& progress,bool openRecoveryReturn=false) {
+ if(openRecoveryReturn && isPortlandMarketReturn(area,side)) return BossId::Count;
  for(const auto& g:kGateGuards) if(g.area==area && g.side==side && !progress.bosses[static_cast<std::size_t>(g.boss)].defeated) return g.boss;
  return BossId::Count;
 }
@@ -349,13 +351,13 @@ inline constexpr int kWayfindingArrowSealLimit=kSealCount; // Keep the 3D ground
 inline constexpr float kWayfindingArrowHideRange=0.9f;
 // Origin-side and arrival-side living guards for one map hop. A
 // Technocopia link has no street gate and therefore no guard.
-inline BossId hopOriginGuard(AreaId from,AreaId to,const BossProgress& progress) {
+inline BossId hopOriginGuard(AreaId from,AreaId to,const BossProgress& progress,bool openRecoveryReturn=false) {
  const int side=mapHopSide(from,to);
- return side==0?BossId::Count:livingGateGuard(from,side,progress);
+ return side==0?BossId::Count:livingGateGuard(from,side,progress,openRecoveryReturn);
 }
-inline BossId hopArrivalGuard(AreaId from,AreaId to,const BossProgress& progress) {
+inline BossId hopArrivalGuard(AreaId from,AreaId to,const BossProgress& progress,bool openRecoveryReturn=false) {
  const int side=mapHopSide(from,to);
- return side==0?BossId::Count:livingGateGuard(to,-side,progress);
+ return side==0?BossId::Count:livingGateGuard(to,-side,progress,openRecoveryReturn);
 }
 // Guard-aware route toward the current objective. Prefers a walkable
 // path that does not pass through a shut origin-side boss gate.
@@ -387,7 +389,7 @@ struct ObjectiveRoute {
 // itself, which the route may still reach by the long way round.
 // Default Count means no exclusion: every existing caller reads the
 // same route as before.
-inline ObjectiveRoute objectiveRoute(AreaId from,AreaId to,const BossProgress& progress,unsigned knownAreas=(1u<<static_cast<unsigned>(AreaId::Count))-1u,AreaId avoidHop=AreaId::Count) {
+inline ObjectiveRoute objectiveRoute(AreaId from,AreaId to,const BossProgress& progress,unsigned knownAreas=(1u<<static_cast<unsigned>(AreaId::Count))-1u,AreaId avoidHop=AreaId::Count,bool openRecoveryReturn=false) {
  ObjectiveRoute route;
  auto search=[&](bool allowGuarded)->bool {
   route=ObjectiveRoute{};
@@ -407,7 +409,7 @@ inline ObjectiveRoute objectiveRoute(AreaId from,AreaId to,const BossProgress& p
     if(prev[static_cast<std::size_t>(next)]>=0) continue;
     float d=0; if(!mapEdge(cur,next,d)) continue;
     if(avoidHop!=AreaId::Count && cur==from && next==avoidHop) continue;
-    if(hopOriginGuard(cur,next,progress)!=BossId::Count && !allowGuarded) continue;
+    if(hopOriginGuard(cur,next,progress,openRecoveryReturn)!=BossId::Count && !allowGuarded) continue;
     prev[static_cast<std::size_t>(next)]=static_cast<int>(cur);
     dist[static_cast<std::size_t>(next)]=dist[static_cast<std::size_t>(cur)]+d;
     q[qTail++]=next;
@@ -427,11 +429,11 @@ inline ObjectiveRoute objectiveRoute(AreaId from,AreaId to,const BossProgress& p
  };
  if(!search(false)) search(true);
  if(route.path.size()>=2) {
-  route.firstOriginGuard=hopOriginGuard(route.path[0],route.path[1],progress);
-  route.firstArrivalGuard=hopArrivalGuard(route.path[0],route.path[1],progress);
+  route.firstOriginGuard=hopOriginGuard(route.path[0],route.path[1],progress,openRecoveryReturn);
+  route.firstArrivalGuard=hopArrivalGuard(route.path[0],route.path[1],progress,openRecoveryReturn);
   route.usesGuardedHop=false;
   for(std::size_t i=0;i+1<route.path.size();i++)
-   if(hopOriginGuard(route.path[i],route.path[i+1],progress)!=BossId::Count)
+   if(hopOriginGuard(route.path[i],route.path[i+1],progress,openRecoveryReturn)!=BossId::Count)
     route.usesGuardedHop=true;
  }
  return route;
@@ -455,7 +457,7 @@ struct AreaLock {
  AreaId gateArea{AreaId::Count}; // district that gate stands in
  int side{}; // gateSide code of that gate in gateArea
 };
-inline AreaLock areaLock(AreaId from,AreaId target,const BossProgress& progress) {
+inline AreaLock areaLock(AreaId from,AreaId target,const BossProgress& progress,bool openRecoveryReturn=false) {
  AreaLock out;
  if(!mapAreaValid(from) || !mapAreaValid(target) || from==target) return out;
  constexpr int kUnreached=1<<20;
@@ -476,7 +478,7 @@ inline AreaLock areaLock(AreaId from,AreaId target,const BossProgress& progress)
   for(int i=0;i<kWorldAreas;i++) {
    float d=0.f;
    if(done[static_cast<std::size_t>(i)] || !mapEdge(static_cast<AreaId>(cur),static_cast<AreaId>(i),d)) continue;
-   const int step=hopOriginGuard(static_cast<AreaId>(cur),static_cast<AreaId>(i),progress)!=BossId::Count?1:0;
+   const int step=hopOriginGuard(static_cast<AreaId>(cur),static_cast<AreaId>(i),progress,openRecoveryReturn)!=BossId::Count?1:0;
    if(cost[static_cast<std::size_t>(cur)]+step<cost[static_cast<std::size_t>(i)]) {
     cost[static_cast<std::size_t>(i)]=cost[static_cast<std::size_t>(cur)]+step;
     prev[static_cast<std::size_t>(i)]=cur;
@@ -490,7 +492,7 @@ inline AreaLock areaLock(AreaId from,AreaId target,const BossProgress& progress)
  int at=static_cast<int>(target);
  while(prev[static_cast<std::size_t>(at)]>=0) {
   const int p=prev[static_cast<std::size_t>(at)];
-  const auto guard=hopOriginGuard(static_cast<AreaId>(p),static_cast<AreaId>(at),progress);
+  const auto guard=hopOriginGuard(static_cast<AreaId>(p),static_cast<AreaId>(at),progress,openRecoveryReturn);
   if(guard!=BossId::Count) {
    out.guard=guard; out.gateArea=static_cast<AreaId>(p);
    out.side=mapHopSide(static_cast<AreaId>(p),static_cast<AreaId>(at));
@@ -608,7 +610,7 @@ inline std::vector<MapCrossLink> mapCrossStreetLinks(unsigned visited) {
 // passed, render under their areas after the boss lines; markers for
 // unvisited areas never print, because the area loop skips unvisited
 // areas before reaching them.
-inline std::string mapText(const DistrictWorld& world,const BossProgress& progress,AreaId destination=AreaId::Count,const HistoricalMap* hist=nullptr,const std::vector<MapQuestMarker>* questMarkers=nullptr,int kaedamaTier=0,const char* kaedamaTitle=nullptr,bool susanoGateAvailable=false) {
+inline std::string mapText(const DistrictWorld& world,const BossProgress& progress,AreaId destination=AreaId::Count,const HistoricalMap* hist=nullptr,const std::vector<MapQuestMarker>* questMarkers=nullptr,int kaedamaTier=0,const char* kaedamaTitle=nullptr,bool susanoGateAvailable=false,bool openRecoveryReturn=false) {
  // Guidance depth 5: a corrupt destination is no destination; the
  // route section indexed the area table and shifted the visited
  // mask with it.
@@ -661,7 +663,7 @@ inline std::string mapText(const DistrictWorld& world,const BossProgress& progre
   else {
    // Locked rows say so and name what opens them (areaLock): an
    // unvisited row the party can already walk to stays "unvisited".
-   const auto lock=areaLock(world.area,id,progress);
+   const auto lock=areaLock(world.area,id,progress,openRecoveryReturn);
    if(lock.locked) { out+="??? (locked: "; out+=areaLockReason(lock,progress,world.visited); out+=")"; }
    else out+="??? (unvisited)";
   }
@@ -681,7 +683,7 @@ inline std::string mapText(const DistrictWorld& world,const BossProgress& progre
    int sides[4]={}; int n=0;
    for(const int side:{-1,1,-2,2}) {
     const auto dest=side==-1?def.west:side==1?def.east:side==-2?def.south:def.north;
-    if(dest!=AreaId::Count && livingGateGuard(id,side,progress)!=BossId::Count) sides[n++]=side;
+    if(dest!=AreaId::Count && livingGateGuard(id,side,progress,openRecoveryReturn)!=BossId::Count) sides[n++]=side;
    }
    if(n>0) {
     out+=" (locked: ";
@@ -709,7 +711,7 @@ inline std::string mapText(const DistrictWorld& world,const BossProgress& progre
    // Locked gates (Boss 2026-12-11): a living guard names the gate it
    // holds shut, so the row's "locked" suffix reads with its key. After
    // the bracket, so the kind/state bracket reads exactly as before.
-   if(!rec.defeated) for(const auto& g:kGateGuards) if(g.boss==bid) { out+=" - "; out+=gateSideWord(g.side); out+=" gate"; }
+   if(!rec.defeated) for(const auto& g:kGateGuards) if(g.boss==bid && !(openRecoveryReturn && isPortlandMarketReturn(g.area,g.side))) { out+=" - "; out+=gateSideWord(g.side); out+=" gate"; }
    out+="\n";
   }
   if(questMarkers!=nullptr) for(const auto& m:*questMarkers) if(m.area==id) { out+="    "; out+=m.line; out+="\n"; }
@@ -733,13 +735,13 @@ inline std::string mapText(const DistrictWorld& world,const BossProgress& progre
  if(mapAreaValid(destination) && destination==world.area)
   { out+="Destination: "; out+=areaShortNameView(destination); out+=" (you are here).\n"; }
  if(mapAreaValid(destination) && mapAreaValid(world.area) && destination!=world.area) {
-  const auto route=objectiveRoute(world.area,destination,progress,world.visited);
+  const auto route=objectiveRoute(world.area,destination,progress,world.visited,AreaId::Count,openRecoveryReturn);
   if(!route.path.empty()) {
    out+="Route to "; out+=areaShortNameView(destination); out+=": ";
    for(std::size_t i=0;i<route.path.size();i++) { if(i>0) out+=" -> "; out+=areaShortNameView(route.path[i]); }
    out+=std::string(" | walk ") + std::to_string(static_cast<int>(std::round(route.walkSeconds))) + "s | scooter " + std::to_string(static_cast<int>(std::round(route.scooterSeconds))) + "s\n";
    // Explain when allowing unvisited streets changes the first hop.
-   const auto guideRoute=objectiveRoute(world.area,destination,progress);
+   const auto guideRoute=objectiveRoute(world.area,destination,progress,(1u<<kWorldAreas)-1u,AreaId::Count,openRecoveryReturn);
    if(route.path.size()>=2 && guideRoute.path.size()>=2 && route.path[1]!=guideRoute.path[1]) {
     const int side=mapHopSide(world.area,guideRoute.path[1]);
     if(side!=0) out+="The route above uses visited districts. A route allowing unvisited districts starts at the "+std::string(gateSideWord(side))+" gate.\n";
@@ -755,7 +757,7 @@ inline std::string mapText(const DistrictWorld& world,const BossProgress& progre
    // annotation ever reveals a second guard (D2 stays held). One line
    // per guarded hop keeps every line inside the map line cap.
    for(std::size_t i=0;i+1<route.path.size();i++) {
-    const auto guard=hopOriginGuard(route.path[i],route.path[i+1],progress);
+    const auto guard=hopOriginGuard(route.path[i],route.path[i+1],progress,openRecoveryReturn);
     if(guard==BossId::Count) continue;
     const int side=mapHopSide(route.path[i],route.path[i+1]);
     out+="Guarded gate: ";

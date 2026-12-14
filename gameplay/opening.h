@@ -72,6 +72,7 @@ struct MarketOpening {
  }
 
  OpeningStage stage{OpeningStage::Dialogue};
+ bool dialogueInteracted{};
  int line{},selection{},firstChoice{-1},secondChoice{-1},ajitama{},lineTicks{},entranceTicks{};
  bool dialogueConfirmQueued{}; // a Confirm during the line read gate is remembered, like the arrival A23 queue. Transient, never saved.
  std::array<bool,12> confirmHeld{},navHeld{};
@@ -129,7 +130,7 @@ struct MarketOpening {
     for(unsigned j=0;j<12;j++) walkers[j]={-.9f+.6f*float(j%4),entering?3.5f-1.2f*float(j/4):-2.3f+1.2f*float(j/4)};
     walkCycles={}; doorCooldown=30; requireRelease(); return; // one whole-party transition per tick
    }
-   if(edge && nearCounter(i)) { stage=OpeningStage::Dialogue; lineTicks=0; requireRelease(); return; }
+   if(edge && nearCounter(i)) { stage=OpeningStage::Dialogue; dialogueInteracted=true; lineTicks=0; requireRelease(); return; }
   }
  }
  bool skipEntrance() { if(stage!=OpeningStage::Entrance) return false; entranceTicks=kOpeningEntranceTicks-1; requireRelease(); return true; }
@@ -183,7 +184,10 @@ struct MarketOpening {
   // same-tick nav+confirm at a choice moves only, so one player's
   // stick cannot scroll an answer under another player's Confirm;
   // a fresh press answers the shown choice.
-  if(confirm && !(current.choices>0 && nav!=0)) dialogueConfirmQueued=true;
+  if(confirm && !(current.choices>0 && nav!=0)) {
+   if(!dialogueInteracted) { dialogueInteracted=true; return false; }
+   dialogueConfirmQueued=true;
+  }
   if(!dialogueConfirmQueued || lineTicks<kOpeningMinLineTicks) return false;
   dialogueConfirmQueued=false;
   if(line==kOpeningFirstChoiceLine) firstChoice=selection;

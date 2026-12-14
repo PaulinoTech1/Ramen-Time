@@ -129,15 +129,27 @@ static void testRecoveryAndFirstSealGuidance() {
 
 static void testDrivenPaths() {
  const unsigned P = 1u;
- // Warm-up accepted: guidance-following policy completes all 5 steps.
+ // The opening offers the full tutorial; the separate Rooster scenario still runs.
  {
   auto storage = freshSession(); Session& s = *storage;
   s.step(idle(), P);
   press(s, P, 1); // Dodge accepts the offer
-  require(s.tutorialBoss.active, "warm-up starts on Dodge");
+  require(s.tutorial.active && !s.tutorialBoss.active, "Dodge starts the full tutorial");
+  s.tutorial.lesson=TutorialLesson::Done;
+  s.step(idle(),P);
+  press(s,P,0);
+  require(s.tutorialBoss.active && s.tutorialBoss.quickSparring && s.tutorialBoss.step==TutorialStep::WinAndContinue,
+          "confirming the finished short tutorial starts the final spar directly");
+  s.tutorialBoss.start(); // The full Rooster sequence remains available from the sparring mat.
+  auto acknowledge=[&]() {
+   require(s.tutorialBoss.awaitingConfirm,"the Rooster waits for acknowledgement");
+   s.step(idle(),P);
+   press(s,P,0);
+  };
   for (int t = 0; t < 120 && s.tutorialBoss.step == TutorialStep::MoveAndFace; ++t) {
    Inputs in = idle(); in[0].x = 1.f; s.step(in, P);
   }
+  acknowledge();
   require(s.tutorialBoss.step == TutorialStep::CollectAndThrow, "step 1 completable by walking");
   for (int t = 0; t < 900 && s.tutorialBoss.step == TutorialStep::CollectAndThrow; ++t) {
    Inputs in = idle(); auto& pl = s.arena.players[0];
@@ -146,23 +158,27 @@ static void testDrivenPaths() {
    in[0].aimX = dx / l; in[0].aimZ = dz / l; in[0].collect = true; in[0].fire = (t % 20 == 0);
    s.step(in, P);
   }
+  acknowledge();
   require(s.tutorialBoss.step == TutorialStep::ReadTelegraph, "step 2 completable by collect/aim/throw");
   for (int t = 0; t < 900 && s.tutorialBoss.step == TutorialStep::ReadTelegraph; ++t) {
    Inputs in = idle(); if (s.tutorialBoss.telegraphTicks > 0 && (t % 2 == 0)) in[0].dodge = true;
    s.step(in, P);
   }
+  acknowledge();
   require(s.tutorialBoss.step == TutorialStep::HelpOrRecover, "step 3 completable by dodging the rattle");
   for (int t = 0; t < 300 && s.tutorialBoss.step == TutorialStep::HelpOrRecover; ++t) {
    Inputs in = idle(); in[0].guard = true; s.step(in, P);
   }
+  acknowledge();
   require(s.tutorialBoss.step == TutorialStep::WinAndContinue, "step 4 completable by guarding");
-  for (int t = 0; t < 3000 && s.tutorialBoss.active; ++t) {
+  for (int t = 0; t < 3000 && s.tutorialBoss.active && !s.tutorialBoss.awaitingConfirm; ++t) {
    Inputs in = idle(); auto& pl = s.arena.players[0];
    float dx = s.tutorialBoss.bossX - pl.x, dz = s.tutorialBoss.bossZ - pl.z;
    float l = std::sqrt(dx * dx + dz * dz); if (l < .01f) l = 1;
    in[0].aimX = dx / l; in[0].aimZ = dz / l; in[0].collect = true; in[0].fire = (t % 20 == 0);
    s.step(in, P);
   }
+  acknowledge();
   require(!s.tutorialBoss.active && s.tutorialBoss.completed, "warm-up completable end to end");
   require(s.opening.arrivalActive(), "warm-up returns to the arrival story");
  }
