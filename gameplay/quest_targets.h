@@ -17,11 +17,10 @@
 // key); guidanceAreaName supplies the F2 district dedup rule for
 // boss targets without a venue; areaShortName (the kAreas derivation)
 // names Place targets; areaShortPhrase supplies the prepositional
-// place clauses. The known Canal disagreement is carried, not hidden:
-// areaShortName says "Canal Ramen District" while guidanceAreaName
-// and areaShortPhrase say "Canal District". The resolver does not
-// invent a fifth name; the disagreement is now visible in this one
-// file, and the resolver tests pin the exact Canal pair.
+// place clauses. Canal naming was reconciled in Living Worcester
+// PR3: areaShortName, guidanceAreaName, and areaShortPhrase all say
+// "Canal District" (the real name restored, descriptor separate).
+// The resolver tests pin the agreement.
 //
 // Gating rules, pinned by tests/r1_resolver_tests.cpp:
 // - BossGate: the boss name shows only once discovered (Susano: the

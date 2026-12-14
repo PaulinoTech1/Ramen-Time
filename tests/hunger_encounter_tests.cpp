@@ -133,9 +133,9 @@ int main() {
    auto m=std::make_unique<ramen::Session>(); exploreIn(*m,ramen::AreaId::Market,1); m->progress.defeats=1; m->progress.result=ramen::RunResult::Defeat; m->progress.openingVictory=false; m->progress.genoGreeted=true; m->world.visited=0xFFFF; m->refreshGateGuards();
    const auto& market=ramen::kAreas[static_cast<std::size_t>(ramen::AreaId::Market)];
    m->world.walkers[0]={market.eastGateX-2.5f,0.f};
-   requireText(m->gatePromptLines(1),"P1 (June) NEAR GATE - East gate: Canal Ramen District ahead. A boss waits just inside. The house challenge is optional; no seal hangs on it. Press Square to return to the Market if you need to leave.","prompt: Market approach");
+   requireText(m->gatePromptLines(1),"P1 (June) NEAR GATE - East gate: Canal District ahead. A boss waits just inside. The house challenge is optional; no seal hangs on it. Press Square to return to the Market if you need to leave.","prompt: Market approach");
    m->world.walkers[0]={market.eastGateX,0.f};
-   requireText(m->gatePromptLines(1),"P1 (June) AT GATE - East gate: Canal Ramen District. Press Confirm to go. A boss waits just inside. The house challenge is optional; no seal hangs on it. Press Square to return to the Market if you need to leave.","prompt: Market in disc"); }
+   requireText(m->gatePromptLines(1),"P1 (June) AT GATE - East gate: Canal District. Press Confirm to go. A boss waits just inside. The house challenge is optional; no seal hangs on it. Press Square to return to the Market if you need to leave.","prompt: Market in disc"); }
   { // Task 3: one growl on arriving at a guarded gate, re-armed by leaving
    auto s=std::make_unique<ramen::Session>(); guardedPortland(*s); s->meal.diners[0].fullness=10;
    const auto& portland=ramen::kAreas[static_cast<std::size_t>(ramen::AreaId::PortlandStreet)];

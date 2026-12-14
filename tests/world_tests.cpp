@@ -389,7 +389,7 @@ int main() {
   // Area change: the guide follows the player and drops Market-only lines.
   snr.world.area=AreaId::Canal; snr.world.refresh(1);
   const auto canal=snr.explorationGuideText(1);
-  require(canal.find("Canal Ramen District")!=std::string::npos,"the guide follows the player to the Canal");
+  require(canal.find("Canal District")!=std::string::npos,"the guide follows the player to the Canal");
   require(canal.find("Broth Broker")==std::string::npos,"the Canal guide drops the Market-only Broker line");
   require(canal.find("Pressure house (east): the Kettle Warden enforces the three-ajitama rule here. Step inside its ramen shop and press Confirm to step inside, walk to the counter, and order.")!=std::string::npos,"the Canal guide offers the Warden challenge");
   require(canal.find("Blackstone Canal marker")!=std::string::npos,"the Canal guide names the unread canal marker");
@@ -828,7 +828,7 @@ int main() {
    require(vguide.find("WALKING | Worcester Public Market")!=std::string::npos,"the guide keeps its area detail below the objective");
    // Standing in the target area names the fight, not a gate.
    v.world.area=AreaId::Canal; v.world.refresh(1);
-   require(v.explorationGoal().find("The Kettle Warden holds a seal at the pressure house, here in the Canal District. Seals 0/14. Walk to the pressure house, step inside Harding Street Pressure Kettle, and press Confirm (X) to step inside, walk to the counter, and order the Canal Miso-Tonkotsu.")!=std::string::npos,"the objective names the venue and the walk when the player stands in its area");
+   require(v.explorationGoal().find("The Kettle Warden holds a seal at the pressure house, here in the Canal District. Seals 0/14. Walk to the pressure house, step inside The Harding Kettle, and press Confirm (X) to step inside, walk to the counter, and order the Canal Miso-Tonkotsu.")!=std::string::npos,"the objective names the venue and the walk when the player stands in its area");
    // Out of order: defeating the last seal first does not move the objective.
    HEAP_SESSION(o); o.world.enter(1); o.progress.openingVictory=true;
    o.bossProgress.bosses[static_cast<std::size_t>(BossId::KettleWarden)].discovered=true; // C2
@@ -904,7 +904,7 @@ int main() {
    HEAP_SESSION(q); q.world.enter(1); q.progress.openingVictory=true;
    q.world.visited|=(1u<<static_cast<unsigned>(AreaId::Canal));
    const auto routed=mapText(q.world,q.bossProgress,q.mapDestinationEffective());
-   require(routed.find("Route to Canal Ramen District")!=std::string::npos,"the map routes to a visited objective area");
+   require(routed.find("Route to Canal District")!=std::string::npos,"the map routes to a visited objective area");
    HEAP_SESSION(q2); q2.world.enter(1); q2.progress.openingVictory=true;
    const auto unrouted=mapText(q2.world,q2.bossProgress,q2.mapDestinationEffective());
    require(unrouted.find("Route to")==std::string::npos,"the map shows no route to an unvisited objective area");

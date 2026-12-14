@@ -189,9 +189,10 @@ inline std::string firstHopGateText(AreaId from,AreaId target) {
 // do not fit a one-line objective. These are the bare names the
 // objective lines already used as literals. Named guidanceAreaName,
 // not areaShortName: the D1 areaShortName derives from kAreas and
-// disagrees here (Canal is "Canal Ramen District" there, "Canal
-// District" here, matching the district strings this compares
-// against), so the two derivations stay separate on purpose.
+// used to disagree for Canal; Living Worcester PR3 restored the
+// real "Canal District" in kAreas, so the derivations now agree
+// there too. They stay separate because objective lines want the
+// bare name without the kAreas subtitle.
 inline const char* guidanceAreaName(AreaId id) {
  switch(id) {
   case AreaId::Market: return "the Market";

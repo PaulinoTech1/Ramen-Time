@@ -39,7 +39,7 @@ struct BossShopSpec {
  ShopDifferentialPattern pattern;
 };
 inline constexpr std::array<BossShopSpec,kBossCount> kBossShopSpecs{{
- {BossId::KettleWarden,"Harding Street Pressure Kettle","Chef Marco","Canal Miso-Tonkotsu",
+ {BossId::KettleWarden,"The Harding Kettle","Chef Marco","Canal Miso-Tonkotsu",
   "Menu: Canal Miso-Tonkotsu. Four ajitama available. Pressure fines waived for the brave.",
   "Sit anywhere the steam lets you. Mind the valves, they mind you back.",
   "Pressure gauges tick over the counter like slow metronomes, and every stool faces the big kettle.",

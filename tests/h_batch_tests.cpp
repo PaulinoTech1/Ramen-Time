@@ -121,7 +121,7 @@ int main() {
    require(lacks(g,"East gate (right, stone arch): Canal"),"D7-4: the unvisited east gate never names its destination");
    const auto visited=guide(AreaId::Market,areaBit(AreaId::Market)|areaBit(AreaId::PortlandStreet)|areaBit(AreaId::Canal));
    require(has(visited,"West gate (left, stone arch): Portland Street - Union Station link, Technocopia.\n"),"D7-4: a visited destination is named");
-   require(has(visited,"East gate (right, stone arch): Canal Ramen District - Green / Harding link.\n"),"D7-4: a visited east destination is named");
+   require(has(visited,"East gate (right, stone arch): Canal District - Green / Harding link.\n"),"D7-4: a visited east destination is named");
    const auto south=guide(AreaId::PortlandStreet,areaBit(AreaId::PortlandStreet));
    require(has(south,"South gate (bottom, stone arch): ??? via Green Street and Franklin Street.\n"),"D7-4: the unvisited south gate names ??? but keeps its street");
    require(lacks(south,"South gate (bottom, stone arch): Southbridge Street"),"D7-4: the unvisited south gate never names its destination");

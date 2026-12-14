@@ -131,7 +131,7 @@ int main() {
   c->arena.players[0].health=20;
   const std::string cGuide=c->explorationGuideText(1);
   require(has(cGuide,"low on health")&&has(cGuide,"Market"),"low hp: shut-shop area routes to the Market counter");
-  require(!has(cGuide,"Harding Street Pressure Kettle"),"low hp: a shut shop is never named as the heal");
+  require(!has(cGuide,"The Harding Kettle"),"low hp: a shut shop is never named as the heal");
  }
  std::cout<<"guidance_depth2: "<<checks<<" checks passed\n";
  return 0;

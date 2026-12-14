@@ -130,7 +130,7 @@ int main() {
   s->world.walkers[0] = {kPressureHouseX, kPressureHouseZ};
   require(s->rematchableBossAt(0) == BossId::KettleWarden, "defeated Kettle Warden is rematchable at venue");
   const std::string guide = s->explorationGuideText(1u);
-  require(guide.find("Harding Street Pressure Kettle") != std::string::npos && guide.find("Hold Guard + Confirm to sparring-rematch Kettle Warden") != std::string::npos,
+  require(guide.find("The Harding Kettle") != std::string::npos && guide.find("Hold Guard + Confirm to sparring-rematch Kettle Warden") != std::string::npos,
           "liberated venue shows both ramen shop and Guard+Confirm sparring prompt");
   std::array<Input, 12> in{};
   in[0].connected = true;

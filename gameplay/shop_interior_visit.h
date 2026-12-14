@@ -159,7 +159,33 @@ struct ShopInteriorVisit {
 // figure by native (June at Miss Ramen, the chef at a boss shop; a
 // generic unnamed figure while the boss is undiscovered, C2).
 inline std::array<ShopInteriorBox,kBossShopInteriorCount> shopVisitInteriorBoxes(const ShopInteriorVisit& v) {
- if(v.kind==ShopVisitKind::BossShop && bossDef(v.boss)!=nullptr) return bossShopInterior(v.boss);
+ if(v.kind==ShopVisitKind::BossShop && bossDef(v.boss)!=nullptr) {
+  auto boxes=bossShopInterior(v.boss);
+  // Living Worcester PR3: The Harding Kettle reads as an industrial
+  // noodle house inside the shared geometry. Only non-colliding
+  // dressing moves (counter/tables/ticket machine footprints and
+  // the fight colliders are untouched): oversized stock vessels
+  // behind the counter, a low pipe shelf, gauge panels where the
+  // lanterns hang, steel-slat noren, heavy stools. Marco, the
+  // counter, the menu board, seating, kitchen, and south exit
+  // stay readable in their shared places.
+  if(v.boss==BossId::KettleWarden) {
+   for(auto& b:boxes) switch(b.kind) {
+    case ShopInteriorKind::SteamPot:
+     b.x*=1.9f; b.y=1.0f; b.z=-5.25f; b.hx=0.62f; b.hy=0.55f; b.hz=0.5f; break;
+    case ShopInteriorKind::Shelf:
+     b.y=2.05f; b.hy=0.09f; b.hz=0.3f; b.r=0.34f; b.g=0.36f; b.b=0.38f; break;
+    case ShopInteriorKind::Lantern:
+     b.y=1.85f; b.hx=0.3f; b.hy=0.3f; b.hz=0.08f; b.r=0.82f; b.g=0.80f; b.b=0.72f; break;
+    case ShopInteriorKind::Noren:
+     b.hx=0.42f; b.hy=0.85f; b.r=0.36f; b.g=0.38f; b.b=0.40f; break;
+    case ShopInteriorKind::Stool:
+     b.hx=0.34f; b.hz=0.34f; b.r=0.30f; b.g=0.28f; b.b=0.26f; break;
+    default: break;
+   }
+  }
+  return boxes;
+ }
  auto boxes=bossShopInterior(BossId::GoldenChicken);
  for(auto& b:boxes) if(b.kind==ShopInteriorKind::Noren) { b.r=0.16f; b.g=0.32f; b.b=0.62f; } // diner blue pillar colour
  return boxes;

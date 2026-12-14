@@ -135,7 +135,7 @@ int main() {
   float sx=0,sz=0; bossSpotPosition(BossId::KettleWarden,sx,sz);
   const float dx=s.world.walkers[0].x-sx,dz=s.world.walkers[0].z-sz;
   require(std::sqrt(dx*dx+dz*dz)>2.0f,"party stands outside the order trigger");
-  require(has(s.checkpointLabel(),"Harding Street Pressure Kettle"),"checkpoint label names the shop");
+  require(has(s.checkpointLabel(),"The Harding Kettle"),"checkpoint label names the shop");
  }
  // 6. Migration: a legacy bundle (no RTSLOT) gains slot metadata
  //    derived from its RTBOSS record, every legacy record preserved

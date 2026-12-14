@@ -163,6 +163,35 @@ int main() {
   require(has(bossShopOrderAcceptedLine(BossId::Glassbeak,true),"Shell Shock"),"accepted order carries the Shell Shock weight");
   require(!has(bossShopOrderAcceptedLine(BossId::Glassbeak,false),"Shell Shock"),"accepted order claims no Shell Shock before the loss");
  }
+ // Living Worcester PR3: The Harding Kettle name agreement and C2.
+ {
+  const auto& spec=bossShopSpec(BossId::KettleWarden);
+  require(std::string(spec.shopName)=="The Harding Kettle","boss shop spec names The Harding Kettle");
+  require(has(bossShopPromptLine(BossId::KettleWarden,true),"Step inside The Harding Kettle"),"discovered prompt names The Harding Kettle");
+  const std::string hidden=bossShopPromptLine(BossId::KettleWarden,false);
+  require(!has(hidden,"Harding") && !has(hidden,"Marco") && !has(hidden,"Canal Miso"),"undiscovered prompt leaks no name, chef, or bowl (C2)");
+  bool district=false;
+  for(const auto& shop:kDistrictRamenShops) if(shop.requiredBoss==BossId::KettleWarden) {
+   district=true;
+   require(std::string(shop.shopName)=="The Harding Kettle","liberated district shop agrees on the name");
+   require(has(districtShopPrompt(shop),"Press Confirm to eat at The Harding Kettle"),"liberated eat prompt names The Harding Kettle");
+  }
+  require(district,"the Canal district shop exists");
+  // Interior arrangement differs from the shared Golden geometry
+  // while counter/shopkeeper stay in their readable places.
+  ShopInteriorVisit v; v.kind=ShopVisitKind::BossShop; v.boss=BossId::KettleWarden; v.active=true;
+  const auto kettle=shopVisitInteriorBoxes(v);
+  const auto golden=bossShopInterior(BossId::GoldenChicken);
+  int differ=0; bool keeper=false,counter=false,bigVessel=false;
+  for(std::size_t i=0;i<kettle.size();i++) {
+   const auto& a=kettle[i]; const auto& b=golden[i];
+   if(a.x!=b.x||a.y!=b.y||a.z!=b.z||a.hx!=b.hx||a.hy!=b.hy) ++differ;
+   keeper|=a.kind==ShopInteriorKind::Shopkeeper && a.z<-4.6f;
+   counter|=a.kind==ShopInteriorKind::Counter && a.x==b.x && a.z==b.z;
+   bigVessel|=a.kind==ShopInteriorKind::SteamPot && a.hx>0.6f;
+  }
+  require(differ>=8 && keeper && counter && bigVessel,"kettle interior: industrial arrangement, Marco and counter readable");
+ }
  std::cout<<"boss_shops: "<<checks<<" checks passed\n";
  return 0;
 }

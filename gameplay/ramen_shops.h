@@ -30,7 +30,7 @@ inline constexpr std::array<DistrictRamenShop,kDistrictShopCount> kDistrictRamen
   "Chef Elena: Welcome to Shrewsbury Street! Here's a steaming Golden Tare Exchange Bowl, on the house for Worcester's finest.",
   35, 15},
  {AreaId::Canal, 5.f, -2.f, BossId::KettleWarden,
-  "Harding Street Pressure Kettle", "Chef Marco", "Canal Miso-Tonkotsu",
+  "The Harding Kettle", "Chef Marco", "Canal Miso-Tonkotsu",
   "Chef Marco: Four ajitama, zero pressure fines! Sit down and enjoy the Canal District's richest Miso-Tonkotsu.",
   40, 15},
  {AreaId::PortlandStreet, -5.f, 2.f, BossId::CensusHen,

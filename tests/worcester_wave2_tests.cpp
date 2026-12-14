@@ -114,7 +114,7 @@ int main() {
     Session s;
     exploreIn(s, AreaId::Canal);
     s.bossProgress.bosses[static_cast<std::size_t>(BossId::KettleWarden)].defeated = true;
-    s.world.walkers[0] = {5.f, -2.f}; // Liberated Pressure House -> Harding Street Pressure Kettle
+    s.world.walkers[0] = {5.f, -2.f}; // Liberated Pressure House -> The Harding Kettle
     s.arena.players[0].health = 50;
     std::array<Input, 12> in{};
     in[0].connected = true;
