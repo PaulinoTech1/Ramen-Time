@@ -173,7 +173,7 @@ inline constexpr std::array<BossArenaSpec,kBossCount> kBossArenaSpecs{{
       { -4.8f,0.55f,-1.0f, 0.55f,0.55f,0.85f,0.44f,0.54f,0.58f, true},
       {  4.8f,0.55f,-1.0f, 0.55f,0.55f,0.85f,0.44f,0.54f,0.58f, true},
       {  0.0f,0.03f, 1.6f, 4.40f,0.03f,0.24f,0.84f,0.86f,0.78f, true}}}},
- {BossId::TruffleTyrant,"Luxury Truffle Tasting Room",ArenaShape::TastingCorridors,
+ {BossId::TruffleTyrant,"The Gilded Ladle",ArenaShape::TastingCorridors,
   0.26f,0.20f,0.24f, 0.82f,0.68f,0.38f, 0.72f,0.34f,0.64f,
   "cue_cloche_lift","Formal tasting center ringed by service corridors and plating stations.",
   4,{{{  0.0f,0.03f, 0.0f, 2.80f,0.03f,2.00f,0.42f,0.24f,0.30f, true},

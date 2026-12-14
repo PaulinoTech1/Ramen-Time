@@ -1,6 +1,6 @@
 // TOTALITY WALL (Art of Worcester M3). The Southbridge art environment:
 // the Totality mural on the exterior side wall of George's Coney Island
-// (in-game: George's Coney Ramen), 158 Southbridge Street. An environmental
+// (in-game: George's Coney Counter), 158 Southbridge Street. An environmental
 // interaction, not an enemy, not a boss, not required for the campaign:
 // Square near the wall examines it, one verified fact per press during a
 // visit. No reward, no achievement, no quest. Every fact below is verified
@@ -16,7 +16,7 @@
 #include "world.h"
 namespace ramen {
 struct TotalityWall {
- // The wall stands on the side wall of George's Coney Ramen, center of
+ // The wall stands on the side wall of George's Coney Counter, center of
  // the street's north side, clear of Miss Ramen (west) and Betty's (east).
  float x{kTotalityWallX},z{kTotalityWallZ};
  int interactionsThisVisit{};
@@ -72,14 +72,14 @@ struct TotalityWall {
   const bool multiplayer=(presence&~ (1u<<static_cast<unsigned>(activePlayer)))!=0;
   const std::string second=companionLabel(presence,activePlayer);
   switch(step) {
-   case 0: return p+": \"Faces. Geometry for skin, and every one of them is looking at the street.\"\nGeometric faces cover the side wall of George's Coney Ramen, flat color and hard edges, bigger than the shop's sign.";
+   case 0: return p+": \"Faces. Geometry for skin, and every one of them is looking at the street.\"\nGeometric faces cover the side wall of George's Coney Counter, flat color and hard edges, bigger than the shop's sign.";
    case 1: return p+": \"The detail is surreal. Nothing here is quite a face and quite not.\"\nSurreal detail crowds the edges of the faces: eyes where a wall should have none, a mouth under an eyebrow. It rewards standing still.";
    case 2:
     if(multiplayer) return p+": \"Two names on the plaque. Kai Griffiths and Ryan Gardell.\"\n"+second+": \"A wall with a byline. The city signs its murals.\"";
     return p+": \"Two names on the plaque. Kai Griffiths and Ryan Gardell.\"\n(The plaque is small, bolted low, easy to miss if you never stop walking.)";
    case 3: return p+": \"2017. Artifakt Studios.\"\nThe plaque dates the wall to 2017 and credits Artifakt Studios. Nine years on, and the wall is still here.";
    default: {
-    const std::string base=p+": \"158 Southbridge Street. George's Coney Island.\"\nThe wall belongs to the building: the side wall of George's Coney Island, in-game George's Coney Ramen. The mural is a landmark now, and the street walks past it every day.";
+    const std::string base=p+": \"158 Southbridge Street. George's Coney Island.\"\nThe wall belongs to the building: the side wall of George's Coney Island, in-game George's Coney Counter. The mural is a landmark now, and the street walks past it every day.";
     return multiplayer?base+"\n"+second+": \"Same wall next time. It is not going anywhere.\"":base+"\n(The mural is not going anywhere.)";
    }
   }

@@ -12,7 +12,7 @@ bool contains(const std::string& text,const char* needle) { return text.find(nee
 int main() {
  using namespace ramen;
  TotalityWall m;
- require(m.x==kTotalityWallX && m.z==kTotalityWallZ,"the wall stands on George's Coney Ramen, center of Southbridge Street (0,-2)");
+ require(m.x==kTotalityWallX && m.z==kTotalityWallZ,"the wall stands on George's Coney Counter, center of Southbridge Street (0,-2)");
  require(TotalityWall::stepCount()==5,"five wall beats, one per press");
  require(validTotalityWall(m),"the default wall state is valid");
  // The beats are the faces, the surreal detail, the artists, the year and studio, the address.

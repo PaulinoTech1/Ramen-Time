@@ -55,8 +55,8 @@ struct RegionalShopUnlock {
 inline constexpr std::array<RegionalShopUnlock, kDistrictShopCount> kRegionalShopUnlocks{{
  {"thin_alkaline_noodles", "Thin Alkaline Noodles", 2},   // 0: Shrewsbury Exchange
  {"tonkotsu_broth",        "Tonkotsu Broth",        2},   // 1: Canal Pressure Kettle
- {"menma",                 "Menma",                 2},   // 2: Union Express (Portland)
- {"shio_tare",             "Shio Tare",             2},   // 3: Burnside Heritage (Common)
+ {"menma",                 "Menma",                 2},   // 2: Ledger & Ladle (Portland)
+ {"shio_tare",             "Shio Tare",             2},   // 3: The Conservatory (Common)
  {"black_garlic_mayu",     "Black Garlic Mayu",     2},   // 4: Peanut Roundabout (Kelley Sq)
  {"chili_oil",             "Chili Oil",             2},   // 5: Vernon Hill Wok-Hei (Southbridge)
  {"sesame_oil",            "Sesame Oil",            2},   // 6: Dead City Midnight (Norwich)
@@ -64,7 +64,7 @@ inline constexpr std::array<RegionalShopUnlock, kDistrictShopCount> kRegionalSho
  {"thick_wavy_noodles",    "Thick Wavy Noodles",    2},   // 8: Restaurant Row Tasting Hall
  {"vegetable_broth",       "Vegetable Broth",       2},   // 9: Elm Park Bridge Noodle Cart
  {"paitan_broth",          "Paitan Broth",          2},   // 10: Underground Broth Laboratory (Tonkotsu Titan)
- {"wood_ear",              "Wood Ear Mushrooms",    2},   // 11: Luxury Truffle Tasting Room (Truffle Tyrant)
+ {"wood_ear",              "Wood Ear Mushrooms",    2},   // 11: The Gilded Ladle (Truffle Tyrant)
 }};
 
 // Returns the smallest amount any present player actually received, so

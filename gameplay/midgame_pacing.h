@@ -75,7 +75,7 @@ inline std::string routeStopClause(const std::vector<AreaId>& path,unsigned visi
   if(path[i]==AreaId::Market)
    return " The Market counter is on the way: rest, eat, and spend tickets there before the next seal.";
   if(path[i]==AreaId::ElmPark)
-   return " The Highland Footbridge Ramen Kiosk in Elm Park is on the way: eat and recover there before the next seal.";
+   return " The Footbridge in Elm Park is on the way: eat and recover there before the next seal.";
  }
  return "";
 }

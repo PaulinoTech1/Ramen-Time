@@ -101,7 +101,7 @@ int main() {
   s.world.walkers[0]={kGlassGardenX,kGlassGardenZ};
   const float streetX=s.world.walkers[0].x,streetZ=s.world.walkers[0].z;
   const std::string prompt=s.bossPromptLines(1);
-  require(has(prompt,"Glass Garden Ramen Conservatory") && has(prompt,"walk to the counter"),"prompt names shop and walk-to-counter order");
+  require(has(prompt,"The Conservatory") && has(prompt,"walk to the counter"),"prompt names shop and walk-to-counter order");
   require(!has(prompt,"twice"),"prompt no longer teaches press-twice");
   press(s);
   require(s.shopVisit.active && s.shopVisit.isBoss() && s.shopVisit.boss==BossId::Glassbeak,"first Confirm steps inside the boss shop");

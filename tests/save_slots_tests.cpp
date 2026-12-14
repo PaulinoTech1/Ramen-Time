@@ -207,7 +207,7 @@ int main() {
   full.checkpointBoss=static_cast<int>(BossId::Glassbeak);
   const std::string label=slotLabel(full);
   require(has(label,"Slot 1")&&has(label,"Seals 3/14"),"occupied slot label seals");
-  require(has(label,"Glass Garden Ramen Conservatory"),"occupied slot label checkpoint shop");
+  require(has(label,"The Conservatory"),"occupied slot label checkpoint shop");
  }
  std::cout<<"save_slots: "<<checks<<" checks passed\n";
  return 0;

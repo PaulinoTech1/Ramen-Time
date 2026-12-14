@@ -1108,7 +1108,7 @@ int main() {
   o.bossProgress.bosses[static_cast<std::size_t>(BossId::Bellringer)].discovered=true; // C2
   o.world.walkers[0]={-4.f,9.28f}; // inside the bell tower disc only, from the south walk edge
   require(o.bossSpotAt(0)==BossId::Bellringer,"the bell tower disc names the Bellringer");
-  require(o.explorationGuideText(1).find("Step inside Bell Chamber Ramen Counter.")!=std::string::npos,"the bell tower prompt names the Bellringer");
+  require(o.explorationGuideText(1).find("Step inside The Bell Chamber.")!=std::string::npos,"the bell tower prompt names the Bellringer");
   o.world.walkers[0]={-5.f,2.f}; // the truffle house alone
   require(o.bossSpotAt(0)==BossId::TruffleTyrant,"the truffle house disc names the Truffle Tyrant");
   { const float bdx=kBellTowerX-kTruffleHouseX,bdz=kBellTowerZ-kTruffleHouseZ;
@@ -1126,7 +1126,7 @@ int main() {
   r.bossProgress.bosses[static_cast<std::size_t>(BossId::RailConductor)].discovered=true; // C2
   r.world.walkers[0]={5.9f,0.5f}; // inside the platform disc and the east gate trigger
   require(r.bossSpotAt(0)==BossId::RailConductor,"the rail platform edge inside a gate is the Rail Conductor spot");
-  require(r.explorationGuideText(1).find("Step inside Union Express Ramen Counter.")!=std::string::npos,"the lens prompts the Rail Conductor, not travel");
+  require(r.explorationGuideText(1).find("Step inside Track Two.")!=std::string::npos,"the lens prompts the Rail Conductor, not travel");
   r.world.walkers[0]={5.f,2.f}; // the platform centre, clear of the gate
   require(r.bossSpotAt(0)==BossId::RailConductor,"the platform centre is the Rail Conductor");
   // The Common south gate sits inside the geometry hall trigger: a press
@@ -1139,7 +1139,7 @@ int main() {
   g.step(idle(),1);
   require(g.bossSpotAt(0)==BossId::ChalkComb,"the south gate stands inside the geometry hall trigger");
   const auto gg=g.explorationGuideText(1);
-  require(gg.find("Step inside Geometry Hall Ramen Lecture.")<gg.find("AT GATE"),"the boss prompt precedes the gate prompt in the overlap");
+  require(gg.find("Step inside The Proof Kitchen.")<gg.find("AT GATE"),"the boss prompt precedes the gate prompt in the overlap");
   require(gg.find("AT GATE - The Chalk Comb guards the south gate to ???")!=std::string::npos,"the gate prompt names the guard and hides the unvisited destination below the boss prompt");
   // Two present players at one trigger get one line each; a player
   // outside presence gets no line.

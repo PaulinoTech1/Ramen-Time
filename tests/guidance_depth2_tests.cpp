@@ -123,7 +123,7 @@ int main() {
   h->arena.players[0].health=20;
   const std::string guide=h->explorationGuideText(1);
   require(has(guide,"low on health"),"low hp: guide states the state");
-  require(has(guide,"Highland Footbridge Ramen Kiosk"),"low hp: guide names the open shop here");
+  require(has(guide,"The Footbridge"),"low hp: guide names the open shop here");
   h->arena.players[0].health=100;
   require(!has(h->explorationGuideText(1),"low on health"),"low hp: line clears at full health");
   auto c=phaseSession(2);

@@ -194,7 +194,7 @@ int main() {
                 row->healAmount == 50,
             "Restaurant Row serves from arrival and heals 50");
     const auto* kiosk = openShopAt(AreaId::ElmPark, 0.f, -2.5f, fresh);
-    require(kiosk != nullptr && std::string(kiosk->shopName) == "Highland Footbridge Ramen Kiosk",
+    require(kiosk != nullptr && std::string(kiosk->shopName) == "The Footbridge",
             "the Elm Park kiosk serves from arrival");
   }
   // --- Boss dialogue: distinct lines per boss, speaker prefixes ---

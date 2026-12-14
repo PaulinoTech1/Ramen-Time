@@ -63,7 +63,7 @@ inline constexpr std::array<HistoricalLandmark, kWave3LandmarkCount> kWave3Landm
  {"polar_seltzer_1882", "Worcester 1882 Seltzer & Rooftop Polar Bear Tradition", "508 Skyline Bear Plaque",
   "Interstate 290 corridor, Worcester, Massachusetts", "late_19th_century",
   "Carbonated beverage bottling took root in Worcester in 1882; generations of travelers passing along Interstate 290 have looked up for Worcester's giant inflatable rooftop polar bear mascot waving over the highway.",
-  {"condensed placement in the Canal District near Polar Ramen Park", "in-game skyline parody bear waves a ramen ladle"}, 2,
+  {"condensed placement in the Canal District near Polar Park", "in-game skyline parody bear waves a ramen ladle"}, 2,
   HistoricalVerification::SourceVerified,
   "Worcester Historical Museum; Wikipedia (Polar Beverages). Verified 2026-12-07."},
 }};

@@ -31,7 +31,7 @@ struct PublicArtwork {
 inline constexpr PublicArtwork kPublicArtworks[] = {
  {"totality_coney", "Totality", {"Kai Griffiths", "Ryan Gardell", nullptr}, 2, 2017,
   "158 Southbridge Street, Worcester, Massachusetts",
-  "George's Coney Island (in-game: George's Coney Ramen)",
+  "George's Coney Island (in-game: George's Coney Counter)",
   AreaId::SouthbridgeStreet, ArtCategory::Mural, ArtAssetStatus::LicensePending, ArtInteraction::Inspect, ArtHistoricalStatus::CurrentlyVerified,
   "Geometric faces and surreal detail on the exterior side wall. Location and the Artifakt Studios credit are corroborated by a 2026 street photo of the wall; title, artists and 2017 date are per the directive's Artifakt Studios reference. No reproduction permission; placeholder art only until licensed."},
  {"mooncake", "Mooncake", {"Insane51", nullptr, nullptr}, 1, 2018,

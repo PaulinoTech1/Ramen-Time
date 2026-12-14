@@ -714,18 +714,31 @@ inline std::string mapText(const DistrictWorld& world,const BossProgress& progre
    // holds shut, so the row's "locked" suffix reads with its key. After
    // the bracket, so the kind/state bracket reads exactly as before.
    if(!rec.defeated) for(const auto& g:kGateGuards) if(g.boss==bid && !(openRecoveryReturn && isPortlandMarketReturn(g.area,g.side))) { out+=" - "; out+=gateSideWord(g.side); out+=" gate"; }
+   // Living Worcester Phase C: the venue's [door] marker rides the
+   // discovered boss line (environmental position; the venue name
+   // itself rides the prompt and guide),
+   // so every venue is marked at its real place without growing
+   // the map by a line per venue (text-dominance budget).
+   if(const auto* v=venueForBoss(bid)) { out+=" [door] "; out+=v->mapWhere; out+="."; }
    out+="\n";
   }
   if(questMarkers!=nullptr) for(const auto& m:*questMarkers) if(m.area==id) { out+="    "; out+=m.line; out+="\n"; }
-  // Living Worcester slice venues: a [door] line at the venue's real
-  // environmental position in its district (shape plus text, never
-  // colour alone). Undiscovered boss venues stay generic (C2).
-  for(const auto& v:kSliceVenues) if(v.area==id) {
-   const bool known=v.nameAlwaysKnown || v.boss==BossId::Count ||
-    progress.bosses[static_cast<std::size_t>(v.boss)].discovered ||
-    progress.bosses[static_cast<std::size_t>(v.boss)].defeated;
+  // Living Worcester venue registry (Phase C): [door] lines for
+  // the venues no boss line carries: non-boss restaurants, the
+  // always-known home counter while the Golden Chicken is
+  // undiscovered, and undiscovered boss venues in the district
+  // the party stands in (generic, C2: the entrance is visible
+  // here, the name is not). Discovered boss venues carry their
+  // [door] marker on the boss line above. Shape plus text, never
+  // colour alone; the hidden counter never prints here.
+  for(const auto& v:kVenueRegistry) if(v.area==id) {
+   const bool bossKnown=v.boss!=BossId::Count &&
+    (progress.bosses[static_cast<std::size_t>(v.boss)].discovered ||
+     progress.bosses[static_cast<std::size_t>(v.boss)].defeated);
+   if(bossKnown) continue; // [door] marker rides the boss line
+   if(v.boss!=BossId::Count && !v.nameAlwaysKnown && id!=world.area) continue;
    out+="    [door] ";
-   if(known) { out+=v.name; out+=" - "; out+=v.descriptor; }
+   if(v.nameAlwaysKnown || v.boss==BossId::Count) { out+=v.name; out+=" - "; out+=v.descriptor; }
    else out+="A ramen shop";
    out+=", "; out+=v.mapWhere; out+=".\n";
   }
