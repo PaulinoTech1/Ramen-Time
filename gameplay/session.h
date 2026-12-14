@@ -35,6 +35,7 @@
 #include "world_clock.h"
 #include "stuggle_brother.h"
 #include "text_presentation.h"
+#include "guidance_policy.h"
 #include "xp_popup.h"
 #include "turtle_boy.h"
 #include "miss_ramen_exterior.h"
@@ -1771,6 +1772,11 @@ struct Session {
   if(chats.active() || winter.modalActive() || fortuneBlocking() || story.active) return false;
   if(missInterior.ordering) return false;
   if(sealCount(bossProgress)>=kWayfindingArrowSealLimit && !stormRun.active && !eggMarch.active) return false; // the storm ride and the march always get their arrow
+  // Phase E1: after the teaching phase (seal 1) the arrow fades with
+  // the Quest line and returns on recall, area entry, or objective
+  // change. The storm ride and egg march keep their arrow always.
+  if(!stormRun.active && !eggMarch.active
+     && !guidanceVisible(sealCount(bossProgress),guidanceShowTicksLeft,guidanceIgnoredTicks)) return false;
   return true;
  }
  // The next hop or in-area objective spot, in the current area
@@ -3049,12 +3055,71 @@ struct Session {
   if(cut) goal+=" More steps: Pause > Quest Journal.";
   return goal;
  }
+ // Phase E1 acknowledgement lines: ignored guidance is acknowledged
+ // in different words, never repeated verbatim forever. Stage 1
+ // names the place; stage 2 names the street/gate direction toward
+ // it (landmarks and streets, never coordinates). Both name the
+ // recall press. C2: the place is the objective area name, which the
+ // objective line already shows; no undiscovered boss is named.
+ std::string guidanceAckLine(int stage) const {
+  const AreaId target=objectiveState().area;
+  const std::string place=(target!=AreaId::Count && world.areaValid())
+   ? std::string(areaShortName(target)) : std::string("the next stop");
+  if(stage==1)
+   return "Quest: Still there when you want it: "+place+". Press {Explore} for directions.";
+  const std::string dir=target==AreaId::Count?std::string{}:directionClause(target);
+  return "Quest: No rush. "+(dir.empty()?std::string("The way runs toward ")+place+".":dir+" Toward "+place+".")
+   +" Press {Explore} anytime.";
+ }
  std::string questGuidance() const {
   if(!world.exploring || suite.active || (!campaignJournalActive() && validatedActiveQuest()<0)) return "";
   if(shopVisit.active && shopVisit.isMiss() && recoveryObjectiveActive() && !missInterior.sequenceComplete)
    return "Quest: Cook the #812 at Miss Ramen. Go to June's counter and choose Cook the #812 with June.";
+  // Phase E1: after seal 1 the Quest line fades outside its show
+  // window; acknowledgement windows replace it with shorter lines.
+  const int seals=sealCount(bossProgress);
+  if(!guidanceTeachingPhase(seals) && guidanceShowTicksLeft<=0) {
+   const int stage=guidanceAckStage(guidanceIgnoredTicks);
+   if(stage==1 || stage==2) return guidanceAckLine(stage);
+   return "";
+  }
   auto goal=compactQuestStep(explorationGoal());
   return goal.empty()?std::string{}:"Quest: "+goal;
+ }
+ // Phase E1 one-home rule: the full objective (the six-step Recovery
+ // list) lives in the Quest Journal only. The pause place line and
+ // the arrival banner carry the current step, like the Quest line.
+ std::string placeObjectiveText() const {
+  const auto goal=compactQuestStep(explorationGoal());
+  return goal.empty()?std::string{}:"Next: "+goal;
+ }
+ // Phase E1 collapsed standing guide: current step, nearest prompt,
+ // clock chip, inside the text budget. Recall (Explore) expands the
+ // full guide for the show window; map and journal stay complete.
+ std::string collapsedGuideText(unsigned presence) const {
+  std::string out;
+  const auto wipe=regionalWipeRetryLine(presence);
+  if(!wipe.empty()) out=guidanceBudgetTrim(wipe,kCurrentStepBudget);
+  else {
+   const auto quest=questGuidance();
+   if(!quest.empty()) out=guidanceBudgetTrim(quest,kCurrentStepBudget);
+  }
+  std::string prompt;
+  const auto bosses=bossPromptLines(presence);
+  if(!bosses.empty()) prompt=guidanceFirstPromptLine(bosses);
+  if(prompt.empty()) { const auto gates=gatePromptLines(presence); if(!gates.empty()) prompt=guidanceFirstPromptLine(gates); }
+  if(prompt.empty()) { const auto heal=healGuidanceLine(presence); if(!heal.empty()) prompt=guidanceFirstPromptLine(heal); }
+  if(prompt.empty()) { const auto talk=npcPromptLines(presence); if(!talk.empty()) prompt=guidanceFirstPromptLine(talk); }
+  if(!prompt.empty()) { if(!out.empty()) out+='\n'; out+=prompt; }
+  if(!out.empty()) out+='\n';
+  out+=clockText(clock);
+  if(outdoors()) { out+=" | "; appendWeatherShortText(out,weather); }
+  out+="\n{Explore}: directions";
+  return guidanceBudgetTrim(out,kCollapsedGuideBudget);
+ }
+ bool guidanceCollapsed() const {
+  return world.exploring && !suite.active && !shopVisit.active
+   && !guidanceTeachingPhase(sealCount(bossProgress)) && guidanceShowTicksLeft<=0;
  }
  std::string explorationGuideText(unsigned presence,bool separateQuest=false) const {
   const auto defeated=[this](BossId id) { return bossProgress.bosses[static_cast<std::size_t>(id)].defeated; };
@@ -3102,6 +3167,10 @@ struct Session {
   // head is never empty, and the Batch E suite (r3_handoff_tests)
   // pins the new shape instead.
   if(!world.exploring) return guide;
+  // Phase E1: after the teaching phase, outside the show/recall
+  // window the standing guide is the collapsed card, not the full
+  // 1,300-1,700 char composition. The full guide returns on recall.
+  if(guidanceCollapsed()) return collapsedGuideText(presence);
   // Day 3 G6: the gate prompt rides the top of the guide, after the
   // objective line, so a player standing at a gate reads it without
   // scrolling to the per-player status list at the end. It appears the
@@ -3126,6 +3195,12 @@ struct Session {
   if(!quest.empty()) {
    if(!head.empty()) head+='\n';
    head+=quest;
+  } else if(goal.find(" 2) ")!=std::string::npos) {
+   // Phase E1: a long objective (the 782-char six-step Recovery
+   // list) heads the guide as its current step only, whichever
+   // surface asked; the full list lives in the Quest Journal.
+   if(!head.empty()) head+='\n';
+   head+="Quest: "+compactQuestStep(goal);
   } else if(!goal.empty()) {
    if(!head.empty()) head+="\n";
    std::size_t at=0;
@@ -3460,7 +3535,9 @@ struct Session {
   // Prefer the current objective direction on arrival, even when this
   // area is only a hop toward it. The generic area line (Portland's
   // Technocopia entrance) must not hide the next gate for four seconds.
-  line=explorationGoal();
+  // Phase E1/E2: the arrival banner carries the current step, not
+  // the full objective paragraph; the journal keeps the full text.
+  line=placeObjectiveText();
   if(line.empty()) line=areaArrivalLine(world.area,missRamen.sequenceComplete,discoveredBossMask());
   const auto ev=evaluateLivingEvent(world.area,clock.minuteOfDay,weather.rainFelt());
   if(ev.active) line+=std::string("\n[")+ev.title+"] "+ev.description;
@@ -3506,6 +3583,15 @@ struct Session {
  // progress.defeats at set time (the defeat generation).
  int activeQuestPick{-1};
  int activeQuestDefeatsSeen{0};
+ // Phase E1 guidance on demand (guidance_policy.h): transient, never
+ // saved, exactly like MapState and the active-quest pick. The show
+ // window counts down while exploring after seal 1; the ignored
+ // counter drives the acknowledgement windows. A Continue starts a
+ // fresh window, which is the documented cost of no new save record.
+ int guidanceShowTicksLeft{kGuidanceShowTicks};
+ int guidanceIgnoredTicks{};
+ int guidanceObjectiveKey{-1};
+ int guidanceAreaSeen{-1};
  // Day 3 G9/G10: session-local first-time hint state. Transient, never
  // saved: the scooter hint shows until a player first mounts this
  // session, the map hint until the map is first opened this session.
@@ -6097,6 +6183,10 @@ struct Session {
  // line (grant vs reprise) and is the only record of this run's grant.
  void applyDomainShowGrant() { domainShowGranted=unlockDomain(domain); }
  bool beginExploration(unsigned presence) { if(tutorial.active || tutorialBoss.active || targetChallenge.active || progress.shopOpen || builder.open || fortuneBlocking() || !counterAllowed() || story.active || cat.menuOpen || customer.open || cooking.open || challenge.open || festival.open() || winter.modalActive() || chats.active() || counterStoryWaiting()) return false; progress.retryArmed=false; clearRegionalWipeRetry(); // A28/A8: leaving the post-fight screen disarms the retry; leaving for exploration ends the wipe return
+  // Phase E1 recall: Explore while already exploring was a no-op;
+  // it now recalls guidance (Quest line, arrow, expanded guide) for
+  // the show window and acknowledges the objective afresh.
+  if(world.exploring) { guidanceShowTicksLeft=kGuidanceShowTicks; guidanceIgnoredTicks=0; }
   if(!world.exploring) {
    const bool returnToFront=meal.counterOpen && marketFront.counterEnteredFromFront;
    marketFront.counterEnteredFromFront=false;
@@ -7465,6 +7555,20 @@ struct Session {
   // above consume no sim ticks, so they stay frozen there by design;
   // tutorial/epilogue keep their own decrement before their returns.
   if(ambientTextTicks>0 && --ambientTextTicks==0) ambientText.clear();
+  // Phase E1 guidance clock: objective or area change reopens the
+  // show window; time exploring outside the objective area with the
+  // same objective counts toward acknowledgement. Teaching phase
+  // (before seal 1) never fades, so the counters simply stay armed.
+  if(world.exploring && !suite.active) {
+   const auto o=objectiveState();
+   const int key=(static_cast<int>(o.phase)<<16)|(static_cast<int>(o.seal)<<8)|(validatedActiveQuest()+1);
+   if(key!=guidanceObjectiveKey) { guidanceObjectiveKey=key; guidanceShowTicksLeft=kGuidanceShowTicks; guidanceIgnoredTicks=0; }
+   if(static_cast<int>(world.area)!=guidanceAreaSeen) { guidanceAreaSeen=static_cast<int>(world.area); guidanceShowTicksLeft=kGuidanceShowTicks; }
+   if(guidanceShowTicksLeft>0) --guidanceShowTicksLeft;
+   if(!guidanceTeachingPhase(sealCount(bossProgress)) && o.area!=AreaId::Count && world.area!=o.area) {
+    if(guidanceIgnoredTicks<kGuidanceAck2Ticks+kGuidanceAckShowTicks) ++guidanceIgnoredTicks;
+   } else if(o.area!=AreaId::Count && world.area==o.area) guidanceIgnoredTicks=0;
+  }
   if(pendingBossChallengeTicks>0 && --pendingBossChallengeTicks==0) { pendingBossChallenge.reset(); pendingBossChallengeBy=-1; }
   for(auto& cd:shopCooldownTicks) if(cd>0) --cd;
   syncDomainDay(domain,clock); // The Domain day follows the WorldClock (Susano M8): a new day restores the charge when unlocked.

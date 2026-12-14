@@ -4172,7 +4172,7 @@ extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameAct
 extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_placeText(JNIEnv* env,jobject) {
  std::lock_guard<std::mutex> lock(arenaMutex);
  const char* name=session.world.exploring?ramen::kAreas[static_cast<std::size_t>(session.world.area)].name:"Worcester Public Market";
- const auto goal=session.explorationGoal();const auto text=std::string(name)+(goal.empty()?"":"\n\n"+goal);
+ const auto goal=session.placeObjectiveText();const auto text=std::string(name)+(goal.empty()?"":"\n\n"+goal); // Phase E1: pause header carries the current step; the full objective lives in the Quest Journal
  return env->NewStringUTF(text.c_str());
 }
 extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_useAntidote(JNIEnv*,jobject,jint player) {
