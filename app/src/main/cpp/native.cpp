@@ -1962,6 +1962,80 @@ void drawDistrict(unsigned presence) {
         }
       }
     }
+    // The Great Chicken Sit-In (chicken_sitin.h): the protesters' ring
+    // by the Market's south wall, with signs on sticks, and the chicken
+    // in the middle on its egg. While the eggs roll: a chalk lane for
+    // each egg in play, the egg itself (wobbling at the ring edge before
+    // it rolls), and a splat at the counter where one cracked. The ending
+    // leaves its trace: the chicken alone, or a bigger crowd and more
+    // chickens. Everything here is low and walkable.
+    if (world.area == ramen::AreaId::Market) {
+      const auto& sit = session.sitIn;
+      const auto scene = ramen::sitInScene(session.quests, world.visits[0], sit.active);
+      const float cx = ramen::kSitInX, cz = ramen::kSitInZ;
+      if ((scene.protesters || scene.chickens > 0) && ramen::npcVisible(cx, cz, 1.4f, currentCameraFrame, aspect, marketProjection)) {
+        if (scene.protesters) {
+          static constexpr float kShirts[5][3] = {{0.78f, 0.24f, 0.20f}, {0.20f, 0.42f, 0.70f}, {0.90f, 0.70f, 0.18f}, {0.22f, 0.56f, 0.32f}, {0.56f, 0.30f, 0.62f}};
+          static constexpr float kSkins[4][3] = {{0.86f, 0.68f, 0.52f}, {0.55f, 0.38f, 0.26f}, {0.36f, 0.24f, 0.16f}, {0.92f, 0.78f, 0.64f}};
+          const int seats = scene.extraCrowd ? 10 : 6;
+          const float ring = scene.extraCrowd ? 1.35f : ramen::kSitInRingRadius;
+          for (int k = 0; k < seats; ++k) {
+            const float a = 6.2831853f * (static_cast<float>(k) + 0.5f) / static_cast<float>(seats) + 0.3f;
+            const float px = cx + std::cos(a) * ring, pz = cz + std::sin(a) * ring;
+            const auto& sh = kShirts[k % 5];
+            const auto& sk = kSkins[k % 4];
+            contactShadow(px, pz, .24f, .20f, .18f);
+            box(px, 0.10f, pz, 0.17f, 0.10f, 0.15f, 0.22f, 0.22f, 0.26f);                       // crossed legs
+            box(px, 0.34f, pz, 0.13f, 0.15f, 0.10f, sh[0], sh[1], sh[2]);                       // torso
+            box(px, 0.58f, pz, 0.08f, 0.08f, 0.08f, sk[0], sk[1], sk[2]);                       // head
+            if (k % 2 == 0) {                                                                   // a sign on a stick
+              const float sx = px + std::cos(a) * 0.20f, sz = pz + std::sin(a) * 0.20f;
+              box(sx, 0.62f, sz, 0.02f, 0.32f, 0.02f, 0.52f, 0.38f, 0.22f);
+              box(sx, 1.02f, sz, 0.26f, 0.14f, 0.02f, 0.95f, 0.94f, 0.88f);
+              box(sx, 1.07f, sz - 0.021f, 0.20f, 0.025f, 0.004f, sh[0] * 0.6f, sh[1] * 0.6f, sh[2] * 0.6f);
+              box(sx - 0.04f, 0.99f, sz - 0.021f, 0.15f, 0.020f, 0.004f, 0.20f, 0.20f, 0.22f);
+            }
+          }
+        }
+        // Which way the chicken faces: at the egg it is about to roll.
+        float fx = 1.f, fz = 0.f;
+        if (sit.active) for (const auto& e : sit.eggs) if (e.state == ramen::SitInEggState::Wobble) { fx = e.dirX; fz = e.dirZ; break; }
+        for (int c = 0; c < scene.chickens; ++c) {
+          const float a = 1.1f + 2.0943951f * static_cast<float>(c);
+          const float hx = c == 0 ? cx : cx + std::cos(a) * 2.0f;
+          const float hz = c == 0 ? cz : cz + std::sin(a) * 1.6f;
+          const float bob = 0.015f * std::sin(static_cast<float>(npcTicks) * 0.11f + static_cast<float>(c));
+          contactShadow(hx, hz, .22f, .16f, .2f);
+          box(hx - fx * 0.04f, 0.22f + bob, hz - fz * 0.04f, 0.16f, 0.13f, 0.13f, 0.95f, 0.93f, 0.86f); // body
+          box(hx - fx * 0.18f, 0.30f + bob, hz - fz * 0.18f, 0.05f, 0.09f, 0.09f, 0.90f, 0.88f, 0.80f); // tail
+          box(hx + fx * 0.13f, 0.42f + bob, hz + fz * 0.13f, 0.07f, 0.08f, 0.07f, 0.95f, 0.93f, 0.86f); // head
+          box(hx + fx * 0.13f, 0.52f + bob, hz + fz * 0.13f, 0.04f, 0.03f, 0.04f, 0.86f, 0.16f, 0.14f); // comb
+          box(hx + fx * 0.21f, 0.41f + bob, hz + fz * 0.21f, 0.03f, 0.02f, 0.03f, 0.96f, 0.62f, 0.14f); // beak
+          box(hx, 0.05f, hz - 0.05f, 0.015f, 0.05f, 0.015f, 0.96f, 0.62f, 0.14f);
+          box(hx, 0.05f, hz + 0.05f, 0.015f, 0.05f, 0.015f, 0.96f, 0.62f, 0.14f);
+          if (!sit.active) box(hx - 0.10f, 0.06f, hz + 0.15f, 0.05f, 0.06f, 0.05f, 0.96f, 0.92f, 0.82f); // the egg nobody can place
+        }
+      }
+      if (sit.active) {
+        for (const auto& e : sit.eggs) {
+          if (e.state == ramen::SitInEggState::Waiting || e.state == ramen::SitInEggState::Caught) continue;
+          if (e.state == ramen::SitInEggState::Cracked) {
+            const float ex = e.x(), ez = e.z();
+            box(ex, 0.012f, ez, 0.15f, 0.006f, 0.10f, 0.96f, 0.80f, 0.22f);
+            box(ex + 0.10f, 0.02f, ez + 0.06f, 0.04f, 0.015f, 0.03f, 0.96f, 0.93f, 0.84f);
+            box(ex - 0.09f, 0.02f, ez - 0.05f, 0.03f, 0.015f, 0.04f, 0.96f, 0.93f, 0.84f);
+            continue;
+          }
+          for (float d = ramen::kSitInCatchFrom; d < e.length; d += 0.35f)                   // the chalk lane
+            box(cx + e.dirX * d, 0.012f, cz + e.dirZ * d, 0.05f, 0.006f, 0.05f, 0.92f, 0.92f, 0.86f);
+          box(cx + e.dirX * e.length, 0.014f, cz + e.dirZ * e.length, 0.12f, 0.008f, 0.12f, 0.86f, 0.30f, 0.22f); // where it cracks
+          const float wob = e.state == ramen::SitInEggState::Wobble ? 0.035f * std::sin(static_cast<float>(sit.ticks) * 0.7f) : 0.f;
+          const float ex = e.x() + e.dirZ * wob, ez = e.z() - e.dirX * wob;
+          contactShadow(ex, ez, .08f, .07f, .2f);
+          box(ex, 0.07f, ez, 0.055f, 0.07f, 0.055f, 0.97f, 0.94f, 0.84f);
+        }
+      }
+    }
     // Teddy's Pickup (pickup_court.h): the Canal court is always
     // painted (baseline, five rings) with a hoop past the north edge and
     // a ball rack at the edge of the court; Teddy stands at the top of

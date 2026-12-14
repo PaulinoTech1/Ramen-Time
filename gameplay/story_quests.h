@@ -37,6 +37,7 @@
 #include "stolen_broth_case.h"
 #include "unclaimed_bowl.h"
 #include "noodle_samples.h"
+#include "chicken_sitin.h"
 namespace ramen {
 enum class StoryTrigger { Counter, Market };
 // Ending codes: 1 Happy, 2 Sad, 3 Ambiguous, 4 Crazy, 5 Romantic.
@@ -376,6 +377,16 @@ inline bool storyModalBranchText(const QuestLog& log,int quest,int clock,const D
   out=(openOnly?"":std::string("\n"))+noodle->text(b,log);
   return true;
  }
+ // Quest 21 (the sit-in) opens only on Confirm at the protesters'
+ // ring, and the Session renders its modal (sitInModalText). Here it
+ // only says where the ring is, so a concatenated Market text never
+ // lists a menu the player cannot pick from.
+ if(quest==kSitInQuest) {
+  if(openOnly) return false;
+  if(sitInSat(log)) out="\n["+title+"] The sit-in is over: "+std::to_string(sitInSaved(log))+" of "+std::to_string(kSitInEggs)+" eggs saved. Press Confirm at the protesters' ring by the Market's south wall to tell them.";
+  else out="\n["+title+"] The protesters are sitting by the Market's south wall, and the chicken has started rolling its eggs toward the restaurant. Press Confirm at their ring to sit with them.";
+  return true;
+ }
  // Generic branches (every other story quest): the same block the full
  // renderer shows, so a pending branch owns the display alone instead of
  // trailing the counter text below the visible scroll, where the player
@@ -485,6 +496,7 @@ struct StoryQuestRuntime {
  NoodleModal noodle; // quest 5 (the last noodle) runs its own brief and debrief; the samples come from the pantry vendors
  BowlModal bowl; // quest 22 (the ramen that never arrived) runs its own brief and debrief; the trail is in the world
  BrothCaseModal brothCase; // quest 8 (the stolen broth) runs its own brief and lab-bench debrief; the evidence is in the world
+ SitInModal sitIn; // quest 21 (the sit-in) opens on Confirm at the ring; the eggs roll in the Market
  void requireRelease() { confirmHeld.fill(true); navHeld.fill(true); }
 };
 // F1: a Market story branch with no input progress for this many
@@ -674,6 +686,35 @@ inline bool eggStep(StoryQuestRuntime& runtime,const std::array<Input,12>& in,un
  if(outcome==EggOutcome::Closed) { runtime.lastPending=-1; return false; }
  return true; // Open: the modal consumes the frame
 }
+// Quest 21's branch is the sit-in: Confirm at the protesters' ring
+// opens the brief (Session), the Session runs the eggs in the Market,
+// and the debrief resolves the option the eggs earned. A closed modal
+// never consumes the frame: the pending branch waits at the ring and
+// never takes the stick from a walking player.
+inline bool sitInStep(StoryQuestRuntime& runtime,const std::array<Input,12>& in,unsigned presence,QuestLog& log,CampaignProgress& progress,int quest,int clock,bool canLiberate,int hostSlot=-1) {
+ auto& modal=runtime.sitIn;
+ if(!modal.open()) { runtime.lastPending=-1; runtime.marketWalkTicks=0; return false; }
+ const auto outcome=modal.step(in,presence,log,hostSlot);
+ if(outcome==SitInOutcome::SitRequested) { runtime.lastPending=-1; return false; }
+ if(outcome==SitInOutcome::Resolved) {
+  if(storyChoose(log,progress,quest,modal.option,clock,canLiberate)) {
+   runtime.lastChoiceQuest=quest; runtime.lastChoiceOption=modal.option; runtime.lastChoicePlayer=hostSlot;
+   modal.close(); runtime.lastPending=-1; return true;
+  }
+  return true; // choice refused (should not happen): stay on the modal
+ }
+ if(outcome==SitInOutcome::Closed) { runtime.lastPending=-1; return false; }
+ return true; // Open: the modal consumes the frame
+}
+inline std::string sitInModalText(const QuestLog& log,const SitInModal& modal) {
+ const QuestRecord* rec=questRecord(kSitInQuest);
+ std::array<const char*,2> beats{{"",""}}; int n=0;
+ if(rec!=nullptr) for(int s=0;s<rec->stageCount && n<2;s++) {
+  const QuestStageDef* stage=questStage(*rec,s);
+  if(stage!=nullptr && stage->advanceKind==StageAdvance::Visit && stage->text[0]!=0) beats[static_cast<std::size_t>(n++)]=stage->text;
+ }
+ return modal.text(beats,log);
+}
 // Quest 20's branch is the search for the recipe: the brief starts it,
 // the traces are found in the world, and the debrief resolves the
 // option the traces earned. Only the debrief reaches storyChoose: the
@@ -785,6 +826,8 @@ inline bool storyStep(StoryQuestRuntime& runtime,const std::array<Input,12>& in,
  // F1: a Market branch deferred this visit stays deferred until the
  // next visit; the quest stays pending and re-opens then.
  if(trigger==StoryTrigger::Market && quest==runtime.marketDeferredQuest && clock==runtime.marketDeferredAt) return false;
+ // The sit-in opens on Confirm at the ring, so walking never defers it.
+ if(quest==kSitInQuest) return sitInStep(runtime,in,presence,log,progress,quest,clock,canLiberate,hostSlot);
  // D13: walking away from any Market branch, the modal chains
  // included, defers it for this visit. The chains close their modal
  // so the next visit re-opens at the chain step, as their own Not now

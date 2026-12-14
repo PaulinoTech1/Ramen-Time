@@ -253,11 +253,11 @@ inline constexpr std::array<QuestStageDef,kQuestStageCount> kQuestStages{{
 {"Beat 2", "She reconstructs it from taste, from habit, from the way her hands remember the work. The new version is close. It is not the same.", "", kNoTarget, "", StageAdvance::Visit, 28, 0, 0},
 {"The branch", "", "", kNoTarget, "", StageAdvance::Choice, 3, 51, 3},
 {"Result", "", "", kNoTarget, "", StageAdvance::Choice, 0, 51, 3},
-// Quest 21 The Great Chicken Sit-In: stages 100..103, options 54..56
+// Quest 21 The Great Chicken Sit-In: stages 100..103, options 54..56; branch advanceParam 3 is the sit-in step mask, result advanceParam 12 is the earned-option mask (chicken_sitin.h)
 {"Beat 1", "A group is sitting outside a restaurant, peacefully, in protest of the chicken. They have signs. The signs say, in several languages, that four ajitama is a human right.", "", kNoTarget, "", StageAdvance::Visit, 4, 0, 0},
 {"Beat 2", "The chicken has arrived. It is sitting outside the restaurant too, peacefully, in protest of the protesters. It has an egg. Nobody knows whose side the egg is on.", "", kNoTarget, "", StageAdvance::Visit, 5, 0, 0},
-{"The branch", "", "", kNoTarget, "", StageAdvance::Choice, 0, 54, 3},
-{"Result", "", "", kNoTarget, "", StageAdvance::Choice, 0, 54, 3},
+{"The branch", "", "", kNoTarget, "", StageAdvance::Choice, 3, 54, 3},
+{"Result", "", "", kNoTarget, "", StageAdvance::Choice, 12, 54, 3},
 // Quest 22 The Ramen That Never Arrived: stages 104..107, options 57..59
 {"Beat 1", "An employee of a ramen shop has taken an order from a customer who never arrived. The bowl is on the counter, getting cold.", "", kNoTarget, "", StageAdvance::Visit, 27, 0, 0},
 {"Beat 2", "The employee does not throw it away. She waits. The bowl is for someone, and someone is, somewhere, on their way.", "", kNoTarget, "", StageAdvance::Visit, 28, 0, 0},
@@ -388,7 +388,7 @@ inline constexpr std::array<QuestRecord,kQuestCount> kQuestRecords{{
  {"broth_orchestra",QuestKind::Story,QuestDriver::QuestLog,"The Broth Orchestra","A music student is composing for an orchestra of pots. The first rehearsal is a disaster, and she is delighted.",kQuestCrazy|kQuestHappy,QuestLength::Medium,"{target} is composing for pots. Hear the rehearsal and decide what the performance becomes.",87,4,{TargetKind::Npc,4,-1,0,"The music student"},-1,QuestReward{static_cast<int>(Soy::Resonant),-1,-1,-1,-1,-1},{{TargetKind::Npc,4,-1,0,"The music student"},2,3,kNoTarget},QuestTrigger::Counter,QuestClock::CounterVisits,""},
  {"fourth_chair",QuestKind::Story,QuestDriver::QuestLog,"The Fourth Chair","Four friends meet at the counter; today there are three, and the fourth chair is empty. They order four bowls anyway.",kQuestRomantic|kQuestSad|kQuestAmbiguous,QuestLength::Long,"{target} have met for years. Sit with the empty chair and follow the story through.",91,5,{TargetKind::Npc,4,-1,0,"The four friends"},-1,QuestReward{-1,7,-1,-1,-1,-1},{{TargetKind::Npc,4,-1,0,"The four friends"},3,4,kNoTarget},QuestTrigger::Counter,QuestClock::CounterVisits,""},
  {"recipe_gone",QuestKind::Story,QuestDriver::QuestLog,"The Recipe of Someone Who Is Gone","A chef has lost a recipe, not misplaced it. She rebuilds it from taste and habit, and the new version is close but not the same.",kQuestSad|kQuestHappy,QuestLength::Medium,"{target} has lost a recipe. Find what the dish left in the city; what you bring back decides what survives.",96,4,{TargetKind::Npc,4,-1,0,"The chef"},-1,kNoReward,{{TargetKind::Npc,4,-1,0,"The chef"},2,3,kNoTarget},QuestTrigger::Counter,QuestClock::CounterVisits,""},
- {"chicken_sitin",QuestKind::Story,QuestDriver::QuestLog,"The Great Chicken Sit-In","Protesters sit outside a restaurant for the right to four ajitama on one bowl. Then a chicken arrives and sits down too.",kQuestCrazy,QuestLength::Medium,"{target} sit outside the restaurant. Hear the signs, watch the chicken, and decide what happens next.",100,4,{TargetKind::Npc,4,-1,0,"The protesters"},-1,QuestReward{static_cast<int>(Soy::Shellguard),-1,-1,-1,-1,-1},{{TargetKind::Npc,4,-1,0,"The protesters"},2,3,kNoTarget},QuestTrigger::Market,QuestClock::MarketVisits,""},
+ {"chicken_sitin",QuestKind::Story,QuestDriver::QuestLog,"The Great Chicken Sit-In","Protesters sit outside a restaurant for the right to four ajitama on one bowl. Then a chicken arrives and sits down too.",kQuestCrazy,QuestLength::Medium,"{target} sit by the Market's south wall. Sit with them and save the chicken's eggs before they crack against the counter.",100,4,{TargetKind::Npc,4,-1,0,"The protesters"},-1,QuestReward{static_cast<int>(Soy::Shellguard),-1,-1,-1,-1,-1},{{TargetKind::Npc,4,-1,0,"The protesters"},2,3,kNoTarget},QuestTrigger::Market,QuestClock::MarketVisits,""},
  {"ramen_never_arrived",QuestKind::Story,QuestDriver::QuestLog,"The Ramen That Never Arrived","An employee holds a bowl for a customer who never arrived. She waits, because the bowl is for someone.",kQuestAmbiguous|kQuestSad,QuestLength::Medium,"{target} holds a bowl for ticket 31. Follow the customer's evening through the city.",104,4,{TargetKind::Npc,4,-1,0,"The employee"},-1,kNoReward,{{TargetKind::Npc,4,-1,0,"The employee"},2,3,kNoTarget},QuestTrigger::Counter,QuestClock::CounterVisits,""},
  {"last_bowl",QuestKind::Story,QuestDriver::QuestLog,"The Last Bowl of Worcester","An elderly chef announces a competition for the last bowl of Worcester. The judges are everyone who has ever cooked ramen in this city.",kQuestHappy|kQuestCrazy,QuestLength::Long,"{target} has announced the last bowl of Worcester. Register, cook an entry, and see the judging.",108,6,{TargetKind::Npc,4,-1,0,"The elderly chef"},-1,QuestReward{static_cast<int>(Soy::Harmony),-1,5,-1,-1,-1},{{TargetKind::Npc,4,-1,0,"The elderly chef"},4,5,kNoTarget},QuestTrigger::Counter,QuestClock::CounterVisits,""},
 }};
@@ -491,12 +491,13 @@ inline bool validQuestRecords() {
     // R1 M5 step 4: the chain quests carry their marks encoding in
     // the Choice advanceParams (branch 3, result 0 or 4); every other
     // Choice stage carries 0. The validator pins the values exactly.
-    // Quests 11 (the march, fourth_egg_march.h) and 17 (the storm ride,
-    // storm_delivery.h) carry the step mask 3 on their branch and the
-    // earned-option mask 12 on their result.
-    const bool chainBranch=(i==5 || i==8 || i==11 || i==13 || i==15 || i==17 || i==20 || i==22 || i==23) && s==hooks.branchStage;
+    // Quests 11 (the march, fourth_egg_march.h), 17 (the storm ride,
+    // storm_delivery.h) and 21 (the sit-in, chicken_sitin.h) carry the
+    // step mask 3 on their branch and the earned-option mask 12 on
+    // their result.
+    const bool chainBranch=(i==5 || i==8 || i==11 || i==13 || i==15 || i==17 || i==20 || i==21 || i==22 || i==23) && s==hooks.branchStage;
     const bool chainResult=(i==15 || i==23) && s==hooks.resultStage;
-    const bool earnedResult=(i==11 || i==17) && s==hooks.resultStage;
+    const bool earnedResult=(i==11 || i==17 || i==21) && s==hooks.resultStage;
     if(chainBranch) { if(stage.advanceParam!=3) return false; }
     else if(chainResult) { if(stage.advanceParam!=4) return false; }
     else if(earnedResult) { if(stage.advanceParam!=12) return false; }
