@@ -1944,6 +1944,49 @@ void drawDistrict(unsigned presence) {
         }
       }
     }
+    // Teddy's Pickup (pickup_court.h): the Canal court is always
+    // painted (baseline, five rings) with a hoop past the north edge and
+    // a ball rack at the edge of the court; Teddy stands at the top of
+    // the key 5 to 10 PM.
+    // While he calls, the called ring is lit so the target reads at a
+    // glance, not only from the banner. Flat paint and overhead hoop:
+    // nothing here blocks the walk.
+    if (world.area == ramen::AreaId::Canal) {
+      const auto& court = session.pickup;
+      const int called = court.active ? court.target() : -1;
+      const float pulse = 0.80f + 0.20f * std::sin(static_cast<float>(npcTicks) * 0.25f);
+      box(-3.2f, 0.004f, -8.92f, 2.20f, 0.004f, 0.03f, 0.88f, 0.86f, 0.80f);           // baseline
+      box(-3.2f, 0.004f, -8.10f, 0.50f, 0.004f, 0.82f, 0.46f, 0.20f, 0.18f);           // painted lane
+      for (int r = 0; r < ramen::kPickupSpotCount; ++r) {
+        const auto& ring = ramen::kPickupSpots[static_cast<std::size_t>(r)];
+        const bool lit = r == called;
+        const float cr = lit ? 0.98f * pulse : 0.86f, cg = lit ? 0.70f * pulse : 0.84f, cb = lit ? 0.22f * pulse : 0.78f;
+        const float y = lit ? 0.008f : 0.006f, half = 0.40f, line = 0.035f;
+        box(ring.x, y, ring.z - half, half, 0.004f, line, cr, cg, cb);
+        box(ring.x, y, ring.z + half, half, 0.004f, line, cr, cg, cb);
+        box(ring.x - half, y, ring.z, line, 0.004f, half, cr, cg, cb);
+        box(ring.x + half, y, ring.z, line, 0.004f, half, cr, cg, cb);
+      }
+      if (ramen::npcVisible(-3.2f, -9.6f, 3.2f, currentCameraFrame, aspect, marketProjection)) {
+        box(-3.2f, 1.50f, -9.80f, 0.06f, 1.50f, 0.06f, 0.30f, 0.32f, 0.34f);          // pole
+        box(-3.2f, 2.78f, -9.62f, 0.50f, 0.32f, 0.03f, 0.86f, 0.86f, 0.84f);          // backboard
+        box(-3.2f, 2.70f, -9.59f, 0.16f, 0.12f, 0.005f, 0.70f, 0.22f, 0.18f);         // backboard square
+        box(-3.2f, 2.44f, -9.40f, 0.20f, 0.015f, 0.17f, 0.92f, 0.42f, 0.14f);         // rim
+        box(-3.2f, 2.30f, -9.40f, 0.14f, 0.12f, 0.12f, 0.88f, 0.88f, 0.86f);          // net
+      }
+      const float rx = -2.10f, rz = -5.50f;
+      if (ramen::npcVisible(rx, rz, 1.2f, currentCameraFrame, aspect, marketProjection)) {
+        contactShadow(rx, rz, 0.34f, 0.22f);
+        box(rx, 0.30f, rz, 0.30f, 0.02f, 0.16f, 0.34f, 0.36f, 0.38f);                 // rack shelf
+        box(rx - 0.28f, 0.22f, rz, 0.02f, 0.22f, 0.14f, 0.34f, 0.36f, 0.38f);
+        box(rx + 0.28f, 0.22f, rz, 0.02f, 0.22f, 0.14f, 0.34f, 0.36f, 0.38f);
+        for (int b = 0; b < 3; ++b) box(rx - 0.16f + 0.16f * static_cast<float>(b), 0.40f, rz, 0.07f, 0.07f, 0.07f, 0.84f, 0.40f, 0.14f); // balls
+        box(rx + 0.10f, 0.52f, rz + 0.17f, 0.12f, 0.08f, 0.004f, 0.92f, 0.90f, 0.82f);  // taped card
+      }
+      if (ramen::pickupOpen(session.clock.hour()) &&
+          ramen::npcVisible(ramen::kPickupTeddyX - 0.55f, ramen::kPickupTeddyZ, ramen::kPickupTeddyLook.height, currentCameraFrame, aspect, marketProjection))
+        drawNpc(ramen::kPickupTeddyX - 0.55f, ramen::kPickupTeddyZ, ramen::kPickupTeddyLook, npcTicks);
+    }
     // The Stolen Broth (stolen_broth_case.h): while the case is open,
     // the rival's cart, the supplier's crates and the bench box stand in
     // their districts until taken. The cart and the dock show a lit

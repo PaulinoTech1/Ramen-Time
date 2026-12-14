@@ -84,6 +84,7 @@
 #include "worcester_wave3_lore.h"
 #include "worcester_markers.h"
 #include "wooboxes.h"
+#include "pickup_court.h"
 #include "egg_scatter_policy.h"
 #include "boss_arenas.h"
 #include "boss_shops.h"
@@ -421,6 +422,8 @@ struct Session {
  SundayHallState sundayHall{}; // The Sunday Hall: transient hunt; the pay lands in the saved owned-ingredient bits
  Wave3LoreState wave3Lore{};
  WooBoxState wooBoxes{};
+ PickupDrill pickup{}; // Teddy's Pickup: transient drill; the first win's pay lands in the saved owned-ingredient bits
+ int pickupTeddyLine{0};
  std::array<int,kDistrictShopCount> shopCooldownTicks{};
  // Transient presence mirror for display-only text renderers (never saved).
  unsigned lastPresenceMask{1u};
@@ -1397,6 +1400,8 @@ struct Session {
   if(stormRun.active) return stormRunGoal();
   // Fourth Egg Syndrome: the march owns the guide while it is out.
   if(eggMarch.active) return eggMarchGoal();
+  // Teddy's Pickup: the drill owns the guide while Teddy is calling.
+  if(pickup.active) return pickupGoalText(pickup);
   const auto o=objectiveState();
   // Batch C (R2): the picked quest replaces the campaign line until
   // cleared, except in Recovery, where the errand line wins and the
@@ -3295,6 +3300,13 @@ struct Session {
     if(!head.empty()) head+="\n";
     appendPlayerLabel(head,i); head+=": "; appendPantryPrompt(head,pv,pantryOpen(pv));
     if(noodleSampleForVendor(quests,pv)>=0) head+=" The student wants a sample.";
+   } else if(const int pk=nearestPickupSpot(world.area,world.walkers[i].x,world.walkers[i].z,pickup.active); pk>=0) {
+    // Teddy's Pickup: Teddy, or a painted ring while he calls, routed
+    // right after the pantry carts.
+    if(!head.empty()) head+="\n";
+    appendPlayerLabel(head,i); head+=": ";
+    if(pk<kPickupSpotCount) { head+="Press Confirm to take the pass at "; head+=kPickupSpots[static_cast<std::size_t>(pk)].name; head+='.'; }
+    else head+=pickupOpen(clock.hour())?"Press Confirm to run Teddy's pickup drill.":"Press Confirm to read the card on the ball rack.";
    } else if(const int p3=wave3Lore.nearestPlaque(world.area,world.walkers[i].x,world.walkers[i].z); p3>=0) {
     if(!head.empty()) head+="\n";
     appendPlayerLabel(head,i); head+=": Press Confirm to read "; head+=kWave3Plaques[static_cast<std::size_t>(p3)].title; head+='.';
@@ -6171,6 +6183,39 @@ struct Session {
   ambientText=std::string("The riders hand you three bowls. They go cold in ")+stormClock(stormRun.secondsLeft())+". "+(stormRun.rally?"Rally the neighbors at the loading dock first.":"Mount your scooter (Dodge) outside and ride.");
   ambientTextTicks=bannerDwellTicks(ambientText,240,longerPrompts);
  }
+ // Teddy's Pickup: the window runs down every exploration tick; leaving
+ // the Canal (or the street) ends the drill with nothing recorded.
+ void stepPickup(unsigned presence) {
+  if(!pickup.active) return;
+  if(!world.exploring || world.area!=AreaId::Canal) { pickup.abandon(); return; }
+  onPickupEvent(pickup.tick(),presence);
+ }
+ void onPickupEvent(PickupEvent ev,unsigned presence) {
+  if(ev==PickupEvent::None) return;
+  if(ev==PickupEvent::Caught || ev==PickupEvent::Missed) {
+   ambientText=std::string(ev==PickupEvent::Caught?"Caught it. ":"Missed. ")+pickupCallText(pickup);
+   ambientTextTicks=pickup.ticksLeft;
+   return;
+  }
+  // Finished: the score, and on a win the footwork for whoever lacks it.
+  ambientText=pickupResultText(pickup);
+  if(pickup.won()) {
+   std::string paid;
+   for(unsigned p=0;p<12;p++) {
+    if((presence&(1u<<p))==0) continue;
+    const int idx=ingredientIndex(kPickupRewardIngredient);
+    if(idx<0 || (loadouts[p].ownedIngredients&(1u<<static_cast<unsigned>(idx)))!=0) continue;
+    grantIngredient(loadouts[p],kPickupRewardIngredient);
+    if(!paid.empty()) paid+=", ";
+    appendPlayerLabel(paid,p);
+   }
+   if(!paid.empty()) { ambientText+=" Teddy's footwork: Chicken Fat Oil, -10% dodge cooldown ("+paid+")."; applyBuilds(); progress.changed(); }
+  }
+  ambientText+="\n";
+  ambientText+=kPickupTeddyLines[static_cast<std::size_t>(pickupTeddyLine%static_cast<int>(kPickupTeddyLines.size()))];
+  pickupTeddyLine=(pickupTeddyLine+1)%static_cast<int>(kPickupTeddyLines.size());
+  ambientTextTicks=ajitamaLoreDwellTicks(ambientText,longerPrompts);
+ }
  void stepStormRun(unsigned presence) {
   if(!stormRun.active || !world.exploring) return;
   const auto ev=stormRun.step(world.area,world.walkers,presence&~companions.mask&4095u);
@@ -8734,6 +8779,32 @@ struct Session {
       world.requireRelease(); return;
      }
     }
+    // Teddy's Pickup (pickup_court.h): Teddy starts the drill in his
+    // hours; while he calls, a press in a painted ring takes the pass
+    // (the called ring catches, any other misses). After the pantry.
+    if(!world.nearGate(i)) {
+     const int pk=nearestPickupSpot(world.area,world.walkers[i].x,world.walkers[i].z,pickup.active);
+     if(pk>=0) {
+      bool anyRiding=false;
+      for(unsigned p=0;p<12;p++) if((presence&(1u<<p))!=0 && world.scooters[p].riding) anyRiding=true;
+      if(pk<kPickupSpotCount) {
+       if(world.scooters[i].riding) { ambientText="TEDDY: Feet only. Off the scooter."; ambientTextTicks=120; }
+       else onPickupEvent(pickup.take(pk),presence);
+      } else if(!pickupOpen(clock.hour())) {
+       ambientText=kPickupClosedText;
+       ambientTextTicks=ajitamaLoreDwellTicks(ambientText,longerPrompts);
+      } else if(anyRiding) {
+       ambientText="TEDDY: Nobody rolls onto my court. Park the scooters and come back on your feet.";
+       ambientTextTicks=ajitamaLoreDwellTicks(ambientText,longerPrompts);
+      } else {
+       pickup.start(static_cast<unsigned>(clock.day)*1440u+static_cast<unsigned>(clock.minuteOfDay));
+       ambientText=std::string(kPickupStartText)+"\n"+pickupCallText(pickup);
+       ambientTextTicks=std::max(pickup.ticksLeft,ajitamaLoreDwellTicks(ambientText,longerPrompts));
+       markNpcDialogue(kPickupStartText);
+      }
+      world.requireRelease(); return;
+     }
+    }
     // LIVING-WORCESTER-2 Phase 4: Wave 3 verified Worcester plaques & painted WooBoxes
     // (low priority: after gates, bosses, NPCs, and district ramen shops; before Street Pets).
     if(!world.nearGate(i)) {
@@ -8965,6 +9036,7 @@ struct Session {
    }
    stepStormRun(presence);
    stepEggMarch(presence);
+   stepPickup(presence);
    if(world.exploring && world.area==AreaId::Canal) { winter.arrive(world.visits[1]); syncHandBuiltQuestMirrors(); } return;
   }
   // The counter anti-mash clock measures frames spent at the counter, not meal.step calls:
