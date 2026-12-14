@@ -3281,7 +3281,7 @@ struct Session {
     appendPlayerLabel(head,i); head+=": Press Confirm to inspect WooBox \""; head+=kWooBoxes[static_cast<std::size_t>(wb)].title; head+="\" ("; if((wooBoxes.foundMask&(1u<<static_cast<unsigned>(wb)))!=0) head+="already found, "; head+=std::to_string(wooBoxes.foundCount()); head+="/10).";
    } else if(const int wm=nearestWorcesterMarker(world.area,world.walkers[i].x,world.walkers[i].z); wm>=0) {
     if(!head.empty()) head+="\n";
-    appendPlayerLabel(head,i); head+=": "; head+=worcesterMarkerPrompt(wm);
+    appendPlayerLabel(head,i); head+=": "; appendWorcesterMarkerPrompt(head,wm);
    } else if(completeGameMode && nearAjitamaBooth(world.area,world.walkers[i].x,world.walkers[i].z)) {
     if(!head.empty()) head+="\n";
     appendPlayerLabel(head,i); head+=": Press Confirm for the 30s Ajitama Toss Challenge (earn Noodle Tickets & Golden Crown!).";

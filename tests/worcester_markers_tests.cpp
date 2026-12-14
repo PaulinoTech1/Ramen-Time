@@ -85,6 +85,7 @@ int main() {
   require(std::hypot(s.world.walkers[0].x-m.x,s.world.walkers[0].z-m.z)<0.05f,std::string("the read spot is walkable floor: ")+m.id);
   const std::string guide=s.explorationGuideText(1);
   require(guide.find(worcesterMarkerPrompt(i))!=std::string::npos,std::string("the guide prompts the marker: ")+m.id+" got: "+guide);
+  { std::string appended; appendWorcesterMarkerPrompt(appended,i); require(appended==worcesterMarkerPrompt(i),std::string("the in-place prompt matches: ")+m.id); }
   const auto xpBefore=s.levels[0].xp;
   press(s,0,1);
   require(s.ambientText==worcesterMarkerText(i),std::string("Confirm reads the marker: ")+m.id);

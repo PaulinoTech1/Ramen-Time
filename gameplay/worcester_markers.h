@@ -130,6 +130,15 @@ inline std::string worcesterMarkerPrompt(int index) {
  return std::string(m.kind == WorcesterMarkerKind::Quiet ? "Press Confirm to stop at " : "Press Confirm to read ") + m.title + ".";
 }
 
+// The guide line, appended in place: the guide is rebuilt every frame
+// and holds an allocation ceiling (perf_depth4), so no temporaries.
+inline void appendWorcesterMarkerPrompt(std::string& out, int index) {
+ if (index < 0 || index >= kWorcesterMarkerCount) return;
+ const auto& m = kWorcesterMarkers[static_cast<std::size_t>(index)];
+ out += m.kind == WorcesterMarkerKind::Quiet ? "Press Confirm to stop at " : "Press Confirm to read ";
+ out += m.title; out += '.';
+}
+
 inline std::string worcesterMarkerText(int index) {
  if (index < 0 || index >= kWorcesterMarkerCount) return {};
  const auto& m = kWorcesterMarkers[static_cast<std::size_t>(index)];
