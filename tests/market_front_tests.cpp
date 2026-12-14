@@ -110,6 +110,15 @@ int main() {
   require(siteReachable(gx,gz),"the doors are inside the walkable hall");
  }
 
+ // Living Worcester PR2: the functional front door prompts before
+ // activation, naming the venue, with the glyph-mapped Confirm
+ // wording (HudText turns "Press Confirm" into the pad's own cap).
+ {
+  HEAP_SESSION(s); s.world.enter(1); s.world.walkers[0]={kMarketFrontDoorX,kMarketFrontDoorZ};
+  require(has(s.doorPromptLines(1),"Press Confirm to step out to Green Street, in front of the Worcester Public Market."),"front door prompt names the Market before the press");
+  s.world.walkers[0]={0.f,0.f};
+  require(!has(s.doorPromptLines(1),"Green Street"),"no front door prompt away from the door");
+ }
  // --- Green Street reaches the rest of Worcester: west to Portland Street, east to the Canal. ---
  {
   HEAP_SESSION(s); s.marketFrontOnDefeat=true; startOpening(s); loseUntilLesson(s); dismissLesson(s);

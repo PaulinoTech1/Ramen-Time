@@ -175,7 +175,7 @@ int main() {
   require(h->mapDestinationEffective()==AreaId::Canal,"B-14: effective area is the picked target");
   const auto markers=questMapMarkers(inputsOf(*h),&h->bossProgress,h->validatedActiveQuest());
   const std::string text=mapText(h->world,h->bossProgress,h->mapDestinationEffective(),nullptr,&markers);
-  require(has(text,"Route to Canal Ramen District: Worcester Public Ramen Market -> Canal Ramen District"),"B-14: route plots Market to Canal");
+  require(has(text,"Route to Canal Ramen District: Worcester Public Market -> Canal Ramen District"),"B-14: route plots Market to Canal");
  }
  // B-15: Recovery dormancy markers (Finding 2 split). The pick is set
  // during Recovery, so the markers show the remembered pick while

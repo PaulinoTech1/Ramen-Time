@@ -108,7 +108,7 @@ int main() {
   DistrictWorld w; w.enter(15); w.area=AreaId::Market; // Market visited by default
   BossProgress p;
   const auto fresh=mapText(w,p);
-  require(fresh.find("Worcester Public Ramen Market")!=std::string::npos,"a visited area shows its name");
+  require(fresh.find("Worcester Public Market")!=std::string::npos,"a visited area shows its name");
   require(fresh.find("??? (unvisited)")!=std::string::npos,"an unvisited area hides its name");
   require(fresh.find("Kettle Warden")==std::string::npos,"an undiscovered boss is hidden entirely (the map never leaks that one is there)");
   require(fresh.find("Susano")==std::string::npos,"Susano is hidden until legitimately discovered");
@@ -174,7 +174,7 @@ int main() {
   DistrictWorld w; w.area=AreaId::Market; w.visited=(1u<<static_cast<unsigned>(AreaId::Count))-1u;
   BossProgress bp;
   const auto text=mapText(w,bp);
-  const char* order[12]={"Elm Park -","Norwich Street -","Worcester Common -","Portland Street -","Worcester Public Ramen Market","Canal Ramen District -","Kelley Square -","Southbridge Street -","Quinsigamond Lake -","Shrewsbury Street -","Technocopia Lobby -","Technocopia Ramen Research -"};
+  const char* order[12]={"Elm Park -","Norwich Street -","Worcester Common -","Portland Street -","Worcester Public Market","Canal Ramen District -","Kelley Square -","Southbridge Street -","Quinsigamond Lake -","Shrewsbury Street -","Technocopia Lobby -","Technocopia Ramen Research -"};
   std::size_t at=0;
   for(const auto* name:order) {
    const auto pos=text.find(name,at);
@@ -195,6 +195,20 @@ int main() {
   require(closeMap(m,11) && !m.open,"the new owner closes it");
   require(!closeMap(m,11),"closing an already-closed map fails");
   require(!openMap(m,-1) && !openMap(m,12),"no player outside 0..11 opens the map");
+ }
+ // Living Worcester PR2: the map points at the real slice venue
+ // with a [door] shape-plus-text line naming name, descriptor,
+ // and environmental position; the district row uses the restored
+ // real name.
+ {
+  DistrictWorld w; w.area=AreaId::Market; w.visited=(1u<<12)-1u;
+  BossProgress bp;
+  const auto text=mapText(w,bp);
+  require(text.find("[door] Kuru Kuru Ramen Counter - Foundational ramen counter, centre stall, north wall.")!=std::string::npos,"map [door] line names Kuru Kuru at its real stall");
+  require(text.find("Worcester Public Market - Green Street food hall")!=std::string::npos,"map row uses the restored Market name with descriptor subtitle");
+  require(text.find("Worcester Public Ramen Market")==std::string::npos,"no mechanical ramen substitution on the map");
+  const auto* v=sliceVenue("kuru_kuru_counter");
+  require(v!=nullptr && v->area==AreaId::Market && v->entranceX==kGoldenRematchX && v->entranceZ==kGoldenRematchZ,"slice table entrance is the real counter trigger");
  }
  std::cout<<"world map tests: "<<checks<<" checks passed\n";
 }

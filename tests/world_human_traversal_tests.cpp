@@ -282,7 +282,7 @@ void lockedAreaGuidance() {
   require(fresh.find("Explored: 1/12 areas; ??? rows are still to find.\n") != std::string::npos,
           "fresh map counts the explored areas and says ??? rows are still to find");
   require(fresh.find("(locked:") == std::string::npos, "the Market has no shut gate, so the fresh map marks none");
-  require(fresh.find("> Worcester Public Ramen Market\n") != std::string::npos, "the Market row is unchanged");
+  require(fresh.find("> Worcester Public Market - Green Street food hall\n") != std::string::npos, "the Market row is unchanged");
   // Canal visited, guards undiscovered: the row names both shut gates;
   // no boss is named (C2).
   w.area = AreaId::Canal;

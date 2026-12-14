@@ -21,9 +21,9 @@ int main() {
  // D19: the header follows the lead present player's mode.
  {
   DistrictWorld w; w.enter(1);
-  require(contains(worldText(w,1),"WALKING | Worcester Public Ramen Market"),"walking: the header says WALKING");
+  require(contains(worldText(w,1),"WALKING | Worcester Public Market"),"walking: the header says WALKING");
   w.scooters[0].riding=true;
-  require(contains(worldText(w,1),"RIDING | Worcester Public Ramen Market"),"riding: the header says RIDING");
+  require(contains(worldText(w,1),"RIDING | Worcester Public Market"),"riding: the header says RIDING");
   require(!contains(worldText(w,1),"WALKING |"),"riding: the header no longer says WALKING");
   w.enter(3); w.scooters[0].riding=false; w.scooters[1].riding=true;
   require(contains(worldText(w,3),"WALKING |"),"co-op: the header follows P1, the lead player");

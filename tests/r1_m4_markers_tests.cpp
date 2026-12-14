@@ -219,7 +219,7 @@ int main() {
  { HEAP_SESSION(s); setStage(s.quests,0,2);
    const QuestDerivationInputs in{s.quests,s.story,s.hospital,s.fortune,s.winter,s.world};
    const auto markers=questMapMarkers(in,&s.bossProgress);
-   require(mapText(s.world,s.bossProgress,AreaId::Count,nullptr,&markers)=="WORLD MAP (no fast travel; walk or scooter)\nSeals: 0/14. Defeat the seal holders to open the final Golden Chicken rematch.\nExplored: 1/12 areas; ??? rows are still to find.\nLegend: > you are here. (destination) mark. [ACTIVE] pick.\nBosses: (seal) counts to 14; (optional) no seal; (rematch) final.\nSchematic: cube you; frame destination; spike challenge; slab beaten; post site.\nOwner D-pad left/right: pick visited destination. Owner Map/Dodge: close.\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n> Worcester Public Ramen Market\n    [place] Solo Bowl: Kuru Kuru counter is where the two-bowl order repeats. Keep coming back and watch what changes.\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n","m4 map: one added marker line under the Market, everything else identical");
+   require(mapText(s.world,s.bossProgress,AreaId::Count,nullptr,&markers)=="WORLD MAP (no fast travel; walk or scooter)\nSeals: 0/14. Defeat the seal holders to open the final Golden Chicken rematch.\nExplored: 1/12 areas; ??? rows are still to find.\nLegend: > you are here. (destination) mark. [ACTIVE] pick. [door] restaurant entrance.\nBosses: (seal) counts to 14; (optional) no seal; (rematch) final.\nSchematic: cube you; frame destination; spike challenge; slab beaten; post site.\nOwner D-pad left/right: pick visited destination. Owner Map/Dodge: close.\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n> Worcester Public Market - Green Street food hall\n    [place] Solo Bowl: Kuru Kuru counter is where the two-bowl order repeats. Keep coming back and watch what changes.\n    [door] Kuru Kuru Ramen Counter - Foundational ramen counter, centre stall, north wall.\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n","m4 map: one added marker line under the Market, everything else identical");
  }
  { DistrictWorld w; w.visited=0x3FFu; w.area=AreaId::Canal; BossProgress p;
    auto setBoss=[&](BossId id,bool discovered,bool defeated) { auto& r=p.bosses[static_cast<std::size_t>(id)]; r.discovered=discovered; if(defeated) { r.encountered=true; r.defeated=true; r.bestPhase=1; } };
@@ -231,7 +231,7 @@ int main() {
    const std::string with=mapText(w,p,AreaId::Count,nullptr,&markers);
    const std::string without=mapText(w,p);
    std::string filtered;
-   for(const auto& line:linesOf(with)) if(line.rfind("    [",0)!=0) { filtered+=line; filtered+="\n"; }
+   for(const auto& line:linesOf(with)) if(line.rfind("    [",0)!=0 || line.rfind("    [door]",0)==0) { filtered+=line; filtered+="\n"; }
    require(filtered==without,"m4 map: markers are purely additive; boss lines and layout unchanged");
    require(has(with,"The Kettle Warden (seal beaten)") && has(with,"The Census Hen (seal challenge) - west gate") && has(with,"The Golden Chicken (rematch; opens at 14 seals)"),"m4 map: boss lines intact beside markers");
    require(has(with,"[place] Solo Bowl:") && has(with,"[place] Two Bowls in Winter:") && has(with,"[person] The Topology of Rain:"),"m4 map: all three markers present");

@@ -118,7 +118,7 @@ int main() {
   const auto withMap=mapText(w,p,AreaId::Count,&m);
   require(contains(withMap,"HISTORICAL MAP, 1 / 18 discovered"),"the world map with a HistoricalMap carries the historical section");
   require(contains(withMap,"Smiley face plaque"),"the section names the discovered site");
-  require(contains(withMap,"Worcester Public Ramen Market"),"the area listing is unchanged by the section");
+  require(contains(withMap,"Worcester Public Market"),"the area listing is unchanged by the section");
  }
  // --- Save/load: RTHISTMAP 1 round-trips and rejects corruption ---
  {

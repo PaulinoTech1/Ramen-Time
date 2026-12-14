@@ -119,7 +119,7 @@ inline constexpr std::array<MarketFlatDressing,9> kMarketSceneFlatDressing{{
  {0.f,-9.48f,1.5f,0.35f}, // stall threshold strip
  {4.f,-9.48f,1.5f,0.35f}, // stall threshold strip
  {8.f,-9.48f,1.5f,0.35f}, // stall threshold strip
- {6.f,-9.18f,1.2f,0.6f}, // rubber entrance mat at the north doorway
+ {-4.f,7.8f,1.2f,0.6f}, // rubber entrance mat at the functional Green Street front door
 }};
 inline constexpr float kMarketSceneFlatHeight=0.02f;
 // Hall shell and stalls as one cached static model. World space, base
@@ -196,6 +196,15 @@ inline Model buildMarketSceneModel() {
  // 2026-11-15: the stall plaque alone is not visible enough, and
  // the logo belongs at the front of the Market). Gated like the
  // stall plaque; a failed gate omits it and the brick face stays bare.
+ // Living Worcester PR2: the north-wall doorway is decorative
+ // frontage, not an entrance. Closed shutter slats across its
+ // glass (shape, not colour) say so; the functional Green Street
+ // front door at (-4,7.8) below carries the open frame, mat, and
+ // prompt. A decorative door must never be more door-like than
+ // the door that works (Boss doc section 8.1).
+ for(int s=0;s<5;s++)
+  add.box(6.f,0.35f+0.38f*static_cast<float>(s),-11.08f,0.72f,0.07f,0.03f,kKitSteelBracket,kMatSteel); // shutter slat
+ add.box(6.f,1.05f,-11.06f,0.08f,1.05f,0.03f,kKitSteelBracket,kMatSteel); // shutter centre bar
  const auto frontPlaque=buildKuruKuruFrontPlaque();
  if(showcaseValid(frontPlaque,kShowcaseLogoPlaqueBudget)) {
   for(const auto& p:frontPlaque.parts) m.parts.push_back(p);
@@ -233,8 +242,8 @@ inline Model buildMarketSceneModel() {
  add.box(-5.5f,0.02f,1.0f,1.1f,0.02f,0.8f,kMarketLightPool);
  add.box(-1.0f,0.02f,-1.0f,1.1f,0.02f,0.8f,kMarketLightPool);
  add.box(5.5f,0.02f,-1.0f,1.1f,0.02f,0.8f,kMarketLightPool);
- // Rubber entrance mat at the north doorway (flat, height 0.02).
- add.box(6.f,0.02f,-9.18f,1.2f,0.02f,0.6f,kMarketEntranceMat);
+ // Rubber entrance mat at the functional front door (flat, 0.02).
+ add.box(-4.f,0.02f,7.8f,1.2f,0.02f,0.6f,kMarketEntranceMat);
  // Five visibly separate counter bays: coloured fascia band proud of
  // each stall front, side posts, and a flat threshold strip.
  for(int i=0;i<5;i++) {
@@ -251,6 +260,38 @@ inline Model buildMarketSceneModel() {
    for(const auto& p:valance.parts) m.parts.push_back(p);
   }
  }
+ // Living Worcester PR2: multi-establishment hall, honest states.
+ // The four decorative stalls are shuttered (horizontal slats, a
+ // closed shape); the centre stall is the open Kuru Kuru counter
+ // with a hanging sign panel and menu rails, so functional and
+ // decorative frontage differ by shape and text, never colour
+ // alone. Decorative stalls get no prompt and no threshold claim.
+ for(int i=0;i<5;i++) {
+  const float x=kMarketSceneStallX[static_cast<std::size_t>(i)];
+  if(i==2) {
+   add.box(x,1.55f,-9.82f,1.1f,0.28f,0.04f,kKitMarketYellow); // centre sign panel
+   add.box(x,1.55f,-9.77f,0.8f,0.05f,0.02f,kKitSignBacking); // sign bar, abstract
+   add.box(x-0.9f,0.95f,-9.80f,0.35f,0.04f,0.03f,kKitMenuBoard); // menu rail left
+   add.box(x+0.9f,0.95f,-9.80f,0.35f,0.04f,0.03f,kKitMenuBoard); // menu rail right
+  } else {
+   for(int s=0;s<4;s++)
+    add.box(x,0.30f+0.30f*static_cast<float>(s),-9.80f,1.45f,0.06f,0.03f,kKitSteelBracket,kMatSteel); // shutter slat
+  }
+ }
+ // The functional Green Street front door at (-4,7.8): open
+ // doorframe, lintel sign panel, threshold mat (flat dressing
+ // above), and a menu board beside it. The visible door, the
+ // approach, the Confirm prompt, and the exterior return all
+ // describe this one spot (entrance contract, section 8.2).
+ for(float px:{-4.85f,-3.15f})
+  add.box(px,1.1f,7.8f,0.09f,1.1f,0.09f,kKitMarketWood,kMatWood); // door posts
+ add.box(-4.f,2.28f,7.8f,0.95f,0.10f,0.09f,kKitMarketWood,kMatWood); // lintel
+ add.box(-4.f,2.55f,7.8f,0.85f,0.16f,0.04f,kKitMarketYellow); // sign panel
+ add.box(-4.f,2.55f,7.85f,0.6f,0.04f,0.02f,kKitSignBacking); // sign bar, abstract
+ add.box(-2.55f,0.75f,7.8f,0.34f,0.55f,0.04f,kKitMenuBoard); // menu board
+ add.box(-2.55f,0.95f,7.85f,0.24f,0.03f,0.02f,kKitHistoryPanel); // menu bars
+ add.box(-2.55f,0.75f,7.85f,0.24f,0.03f,0.02f,kKitHistoryPanel);
+ add.box(-2.55f,0.55f,7.85f,0.24f,0.03f,0.02f,kKitHistoryPanel);
  // Planters with greenery (market-05.jpg gray planters) and bollards.
  // Stage D sculpts the planters into granite urns; the box + cone
  // below is the verbatim legacy fallback.

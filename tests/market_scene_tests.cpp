@@ -64,7 +64,7 @@ int main() {
  const auto bounds=modelBounds(shell);
  require(bounds.minX>=-11.f && bounds.maxX<=11.f,"shell stays inside the hall width");
  require(bounds.minY>=0.f && bounds.maxY<=5.6f,"shell stays inside the hall height");
- require(bounds.minZ>=-11.58f && bounds.maxZ<=6.1f,"shell stays inside the hall depth (north wall panel sits 0.8 past the floor edge at -10.78, like the existing back wall)");
+ require(bounds.minZ>=-11.58f && bounds.maxZ<=8.6f,"shell stays inside the hall depth (north wall panel past the floor edge; functional front door frame at z 7.8)");
  // --- Five stalls, distinct identities, frozen positions ---
  require(kMarketSceneStallCount==5,"the 5 stalls stay");
  require(near(kMarketSceneStallX[0],-8.f) && near(kMarketSceneStallX[1],-4.f) && near(kMarketSceneStallX[2],0.f) && near(kMarketSceneStallX[3],4.f) && near(kMarketSceneStallX[4],8.f),"stall x positions are -8, -4, 0, 4, 8 as in buildMarketHallModel");
@@ -146,6 +146,36 @@ int main() {
    require(matchedParts(dress,composed)==81,"all 81 detail parts persist in the composed Market in every replay state");
    require(matchedParts(shell,composed)==shell.parts.size(),"the scene shell persists alongside the hall layers in every replay state");
   }
+ }
+ // Living Worcester PR2 entrance contract, against actual scene
+ // data: a doorframe stands at the functional front-door trigger
+ // (-4,7.8), shutter slats close the decorative north doorway and
+ // the four decorative stalls, and the centre stall carries the
+ // open sign/menu shape instead. Shape, not colour.
+ {
+  auto partsNear=[&](float x,float z,float r) {
+   int n=0;
+   for(const auto& part:shell.parts) {
+    const auto pb=meshBounds(part.mesh);
+    const float cx=(pb.minX+pb.maxX)/2.f,cz=(pb.minZ+pb.maxZ)/2.f;
+    if(std::fabs(cx-x)<=r && std::fabs(cz-z)<=r) ++n;
+   }
+   return n;
+  };
+  require(partsNear(kMarketFrontDoorX,kMarketFrontDoorZ,1.6f)>=6,"a visible doorframe, sign, and menu board stand at the functional front-door trigger");
+  require(partsNear(6.f,-11.08f,0.4f)>=5,"the decorative north doorway is shuttered, not an entrance");
+  for(int i=0;i<5;i++) {
+   const float x=kMarketSceneStallX[static_cast<std::size_t>(i)];
+   if(i==2) require(partsNear(x,-9.82f,1.2f)>=3,"the centre Kuru Kuru stall carries the open sign and menu rails");
+   else require(partsNear(x,-9.80f,1.6f)>=4,"each decorative stall is shuttered");
+  }
+  // The mat sits at the functional door, not the decorative one.
+  bool matAtDoor=false,matAtDecorative=false;
+  for(const auto& flat:kMarketSceneFlatDressing) {
+   if(near(flat.x,kMarketFrontDoorX) && near(flat.z,kMarketFrontDoorZ)) matAtDoor=true;
+   if(near(flat.x,6.f) && flat.z<-9.f) matAtDecorative=true;
+  }
+  require(matAtDoor && !matAtDecorative,"the entrance mat marks the functional door only");
  }
  std::cout<<"market-scene: all "<<checks<<" checks passed (shell "<<shellTris<<" tris, props "<<propsTris<<" tris)\n";
  return 0;

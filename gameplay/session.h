@@ -2465,7 +2465,8 @@ struct Session {
   for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) {
    if(bossSpotClaimsPress(i)) continue;
    std::string line;
-   if(world.area==AreaId::PortlandStreet && world.nearTechnocopiaEntrance(i)) line="Press Confirm to enter Technocopia.";
+   if(world.area==AreaId::Market && world.nearMarketFrontDoor(i) && !world.nearGate(i)) line="Press Confirm to step out to Green Street, in front of the Worcester Public Market.";
+   else if(world.area==AreaId::PortlandStreet && world.nearTechnocopiaEntrance(i)) line="Press Confirm to enter Technocopia.";
    else if(world.area==AreaId::TechnocopiaLobby && world.nearTechnocopiaExit(i)) line="Press Confirm to leave Technocopia.";
    else if(world.area==AreaId::TechnocopiaLobby && world.nearTechnocopiaElevator(i)) line="Press Confirm to ride the elevator to floor 6.";
    else if(world.area==AreaId::TechnocopiaResearch && world.nearTechnocopiaElevator(i)) line="Press Confirm to ride the elevator to the lobby.";
@@ -5694,7 +5695,7 @@ struct Session {
  }
  std::string checkpointLabel() const {
   const int boss=checkpointBossFor(bossProgress);
-  if(boss<0) return "Checkpoint: Worcester Public Ramen Market (start)";
+  if(boss<0) return "Checkpoint: Worcester Public Market (start)";
   return std::string("Checkpoint: ")+bossShopSpec(static_cast<BossId>(boss)).shopName;
  }
  // Continue placement: party at the checkpoint shop, exploring,

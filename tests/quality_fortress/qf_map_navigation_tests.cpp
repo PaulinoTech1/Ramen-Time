@@ -78,7 +78,7 @@ int main() {
     const std::string text=mapText(w,progress,AreaId::QuinsigamondLake);
     require(text.find("Route to Quinsigamond Lake")!=std::string::npos,
       "the map shows a route to the lake destination from the Market");
-    require(text.find("Route to Quinsigamond Lake: Worcester Public Ramen Market -> Quinsigamond Lake |")!=std::string::npos,
+    require(text.find("Route to Quinsigamond Lake: Worcester Public Market -> Quinsigamond Lake |")!=std::string::npos,
       "the lake route names the direct hop from the Market");
   }
   // The lake-shallows trigger starts the Brine Matriarch fight.

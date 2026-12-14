@@ -47,7 +47,7 @@ int main(){
  {
   HEAP_SESSION(s); exploreIn(s,AreaId::Market); s.world.visits[0]=2;
   arrive(s);
-  require(has(s.ambientText,"Sign: WORCESTER PUBLIC RAMEN MARKET"),"Market sign shows on first return");
+  require(has(s.ambientText,"Sign: WORCESTER PUBLIC MARKET - 160 Green Street"),"Market sign shows on first return");
   require(has(s.ambientText,"number one, bar none"),"Market landmark names Kuru Kuru number one");
   require(s.ambientTextTicks==bannerDwellTicks(s.ambientText,420),"detail banner dwell follows reading budget");
   require(s.ambientTextTicks>420,"detail banner outlasts the old fixed 420");

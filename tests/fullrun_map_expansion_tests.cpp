@@ -72,7 +72,7 @@ int main() {
     BossProgress bp;
     const std::string text = mapText(w, bp);
     const char* order[12] = {"Elm Park -", "Norwich Street -", "Worcester Common -",
-                             "Portland Street -", "Worcester Public Ramen Market",
+                             "Portland Street -", "Worcester Public Market",
                              "Canal Ramen District -", "Kelley Square -",
                              "Southbridge Street -", "Quinsigamond Lake -",
                              "Shrewsbury Street -", "Technocopia Lobby -",
@@ -117,7 +117,7 @@ int main() {
     w.visited = (1u << static_cast<unsigned>(AreaId::Count)) - 1u;
     BossProgress bp;
     const std::string toCanal = mapText(w, bp, AreaId::Canal);
-    require(toCanal.find("Route to Canal Ramen District: Worcester Public Ramen Market -> Canal Ramen District | walk 4s | scooter 2s") !=
+    require(toCanal.find("Route to Canal Ramen District: Worcester Public Market -> Canal Ramen District | walk 4s | scooter 2s") !=
                 std::string::npos,
             "the route line names the destination and the hops");
     require(toCanal.find("walk 4s") != std::string::npos,
@@ -125,7 +125,7 @@ int main() {
     require(toCanal.find("scooter 2s") != std::string::npos,
             "the 13-unit scooter ride reads 2s (13/7.2 rounds to 2)");
     const std::string toResearch = mapText(w, bp, AreaId::TechnocopiaResearch);
-    require(toResearch.find("Route to Technocopia Ramen Research: Worcester Public Ramen Market -> Portland Street -> Technocopia Lobby -> Technocopia Ramen Research") != std::string::npos,
+    require(toResearch.find("Route to Technocopia Ramen Research: Worcester Public Market -> Portland Street -> Technocopia Lobby -> Technocopia Ramen Research") != std::string::npos,
             "the route line reaches the research floor");
     require(toResearch.find("walk 5s") != std::string::npos,
             "the 17-unit walk reads 5s (17/3.6 rounds to 5)");

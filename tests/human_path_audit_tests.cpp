@@ -648,7 +648,7 @@ bool follow(Follower& f) {
    for (int t = 0; t < 600 && s.ambientTextTicks > 0 && !f.modalOpen(); ++t) f.idle();
    if (f.modalOpen()) continue;
    // Complete-game mode (the phone) says it in the objective line instead of the legend.
-   if (!has(f.screen(), "Square / RAMEN COUNTER") && !has(f.screen(), "Press Square (Collect) to open the ramen counter")) { f.issue("the objective names the ramen counter but no on-screen line says how to open it"); return false; }
+   if (!has(f.screen(), "press Collect to open the counter") && !has(f.screen(), "Press Square (Collect) to open the ramen counter")) { f.issue("the objective names the ramen counter but no on-screen line says how to open it"); return false; }
    if (!has(goal, "Square")) { f.issue("the counter objective omits the Square control"); return false; }
    f.press(&Input::collect);
    continue;

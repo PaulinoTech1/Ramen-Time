@@ -67,7 +67,7 @@ int main(){
  }
  {
   DistrictWorld w; w.enter(1);
-  require(worldText(w,1).find("WALKING | Worcester Public Ramen Market")!=std::string::npos,"Market guide names the district");
+  require(worldText(w,1).find("WALKING | Worcester Public Market")!=std::string::npos,"Market guide names the district");
  }
  // Corrupt cooldowns clamp, never overflow, never pin forever.
  {

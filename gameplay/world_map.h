@@ -15,6 +15,7 @@
 #include "boss_registry.h"
 #include "historical_map.h"
 #include "world.h"
+#include "living_worcester.h"
 namespace ramen {
 // The map's single-interaction-owner rule (co-op): one player opens the
 // map and owns it; only the owner's Map press (or Dodge) closes it.
@@ -645,7 +646,7 @@ inline std::string mapText(const DistrictWorld& world,const BossProgress& progre
  // marker needs colour or prior knowledge to read. Boss kinds are
  // named in the boss lines below; the legend states what they mean
  // for planning (seal progress vs optional vs the final rematch).
- out+="Legend: > you are here. (destination) mark. [ACTIVE] pick.\n";
+ out+="Legend: > you are here. (destination) mark. [ACTIVE] pick. [door] restaurant entrance.\n";
  out+="Bosses: (seal) counts to 14; (optional) no seal; (rematch) final.\n";
  out+="Schematic: cube you; frame destination; spike challenge; slab beaten; post site.\n";
  // Only the map owner's pad cycles or closes (single-interaction-owner
@@ -715,6 +716,18 @@ inline std::string mapText(const DistrictWorld& world,const BossProgress& progre
    out+="\n";
   }
   if(questMarkers!=nullptr) for(const auto& m:*questMarkers) if(m.area==id) { out+="    "; out+=m.line; out+="\n"; }
+  // Living Worcester slice venues: a [door] line at the venue's real
+  // environmental position in its district (shape plus text, never
+  // colour alone). Undiscovered boss venues stay generic (C2).
+  for(const auto& v:kSliceVenues) if(v.area==id) {
+   const bool known=v.nameAlwaysKnown || v.boss==BossId::Count ||
+    progress.bosses[static_cast<std::size_t>(v.boss)].discovered ||
+    progress.bosses[static_cast<std::size_t>(v.boss)].defeated;
+   out+="    [door] ";
+   if(known) { out+=v.name; out+=" - "; out+=v.descriptor; }
+   else out+="A ramen shop";
+   out+=", "; out+=v.mapWhere; out+=".\n";
+  }
   if(id==AreaId::NorwichStreet) out+="    Filming location: Dead City (2024).\n";
   // List each cross-street from both visited ends so either district names its exit.
   if(def.south!=AreaId::Count && (world.visited&(1u<<static_cast<unsigned>(def.south)))) { out+="    Cross-street: "; out+=def.southStreet; out+=" to "; out+=kAreas[static_cast<std::size_t>(def.south)].name; out+=".\n"; }

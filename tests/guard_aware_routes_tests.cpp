@@ -46,7 +46,7 @@ static void defeatAllRegionals(BossProgress& p) {
 int main() {
  // --- Helpers: short names, side words, hop sides ---
  {
-  require(areaShortName(AreaId::Market)=="Worcester Public Ramen Market","short name: Market");
+  require(areaShortName(AreaId::Market)=="Worcester Public Market","short name: Market");
   require(areaShortName(AreaId::Canal)=="Canal Ramen District","short name: Canal");
   require(areaShortName(AreaId::KelleySquare)=="Kelley Square","short name: Kelley Square");
   require(areaShortName(AreaId::WorcesterCommon)=="Worcester Common","short name: Common");
@@ -251,7 +251,7 @@ int main() {
   DistrictWorld w; w.enter(1); w.area=AreaId::WorcesterCommon; w.visited=0xFFFu;
   BossProgress bp;
   const std::string text=mapText(w,bp,AreaId::Market,nullptr);
-  require(has(text,"Route to Worcester Public Ramen Market: Worcester Common -> Portland Street -> Worcester Public Ramen Market"),"map: the route line plots the path in short names");
+  require(has(text,"Route to Worcester Public Market: Worcester Common -> Portland Street -> Worcester Public Market"),"map: the route line plots the path in short names");
   require(countOf(text,"Guarded gate:")==2,"map: both guarded hops on the Common-Market route are annotated");
   require(has(text,"Guarded gate: defeat the boss guarding the east gate in Worcester Common first."),"map: the Common hop is generic while undiscovered");
   require(has(text,"Guarded gate: defeat the boss guarding the east gate in Portland Street first."),"map: the Portland hop is generic while undiscovered");

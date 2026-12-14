@@ -124,7 +124,7 @@ int main() {
   DistrictWorld w; w.enter(15); w.area=AreaId::Market;
   BossProgress p;
   const auto here=mapText(w,p,AreaId::Market);
-  require(here.find("Destination: Worcester Public Ramen Market (you are here).")!=std::string::npos,"a destination at the current area is stated, not silent");
+  require(here.find("Destination: Worcester Public Market (you are here).")!=std::string::npos,"a destination at the current area is stated, not silent");
   require(here.find("Route to")==std::string::npos,"no route line when the destination is here");
   const auto none=mapText(w,p);
   require(none.find("Destination:")==std::string::npos,"no destination line when none is set");

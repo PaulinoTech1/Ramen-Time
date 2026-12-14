@@ -35,8 +35,8 @@ struct DistrictIdentity {
  const char* rain;
 };
 inline constexpr std::array<DistrictIdentity,12> kDistrictIdentities{{
- {AreaId::Market,"Worcester Public Ramen Market","the Market",
-  "WORCESTER PUBLIC RAMEN MARKET - Portland Street west, Canal District east",
+ {AreaId::Market,"Worcester Public Market","the Market",
+  "WORCESTER PUBLIC MARKET - 160 Green Street, Portland Street west, Canal District east",
   "the Kuru Kuru Ramen Counter, first shop in the city and number one, bar none",
   "market regulars doing the counter circuit",25,1.0f,
   "Market shutters rattle up and the first broth of the day perfumes the hall.",
