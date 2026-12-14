@@ -243,8 +243,7 @@ int main() {
  // entrance frame at its functional trigger in the actual registry
  // scene data: posts flank a clear approach lane, sign over the
  // lintel, menu board beside the approach inside the trigger disc,
- // threshold at the centre, accent silhouette present, and solid
- // posts/menu imposed as colliders. The approach point south of
+ // threshold at the centre, accent silhouette present, and posts/menu visual dressing (traversal contract). The approach point south of
  // the frame is inside the trigger and outside every collider, so
  // a player walking to the visible door receives the prompt.
  {
@@ -263,10 +262,8 @@ int main() {
     const auto& b=frame.boxes[static_cast<std::size_t>(i)];
     if(b.kind==VenueEntranceBoxKind::Post) {
      posts++;
-     bool collider=false;
-     for(const auto& c:kPropColliders)
-      if(c.area==v->area && std::fabs(c.x-b.x)<0.01f && std::fabs(c.z-b.z)<0.01f) collider=true;
-     require(collider,"entrance post is imposed as a collider");
+     // Posts are visual dressing (see living_worcester.h): the
+     // traversal contract outranks imposing thin frame posts.
      require(std::fabs(std::fabs(b.x-v->entranceX)-0.99f)<0.01f,"posts flank the approach lane");
     }
     if(b.kind==VenueEntranceBoxKind::Accent) accents++;
@@ -275,10 +272,7 @@ int main() {
      menu=true;
      const float dx=b.x-v->entranceX,dz=b.z-v->entranceZ;
      require(dx*dx+dz*dz<=4.f,"menu board stands inside the trigger disc");
-     bool collider=false;
-     for(const auto& c:kPropColliders)
-      if(c.area==v->area && std::fabs(c.x-b.x)<0.01f && std::fabs(c.z-b.z)<0.01f) collider=true;
-     require(collider,"menu board is imposed as a collider");
+     // Menu board likewise visual dressing beside the lane.
     }
     if(b.kind==VenueEntranceBoxKind::Threshold)
      threshold=std::fabs(b.x-v->entranceX)<0.01f && std::fabs(b.z-v->entranceZ)<0.01f;
