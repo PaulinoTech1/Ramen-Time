@@ -2013,6 +2013,19 @@ void drawDistrict(unsigned presence) {
       box(pq.x, 0.36f, pq.z, 0.07f, 0.36f, 0.07f, 0.24f, 0.22f, 0.20f); // bronze post
       box(pq.x, 0.76f, pq.z, 0.24f, 0.14f, 0.05f, 0.82f, 0.68f, 0.36f); // heritage plaque
     }
+    // Lived-in Worcester markers (worcester_markers.h): the art sits on
+    // the walk bound (no collider needed); the read spot is a flat stone
+    // set into the pavement, granite for a quiet place, bronze for a sign.
+    for (const auto& wm : ramen::kWorcesterMarkers) {
+      if (wm.area != world.area) continue;
+      const auto art = ramen::markerArtBoxes(wm);
+      for (int b = 0; b < art.count; ++b) {
+        const auto& q = art.boxes[static_cast<std::size_t>(b)];
+        box(q.x, q.y, q.z, q.hx, q.hy, q.hz, q.r, q.g, q.b);
+      }
+      const bool quietPlace = wm.kind == ramen::WorcesterMarkerKind::Quiet;
+      box(wm.x, 0.015f, wm.z, 0.30f, 0.015f, 0.30f, quietPlace ? 0.22f : 0.66f, quietPlace ? 0.22f : 0.50f, quietPlace ? 0.24f : 0.26f);
+    }
     // Neighborhood Worcester cats & dogs with walking paws, wagging tails, and petting hearts!
     for (int pi = 0; pi < session.streetPets.petCount(); pi++) {
       const auto& p = session.streetPets.pets[static_cast<std::size_t>(pi)];

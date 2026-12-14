@@ -80,6 +80,7 @@
 #include "city_pantry.h"
 #include "living_chatter.h"
 #include "worcester_wave3_lore.h"
+#include "worcester_markers.h"
 #include "wooboxes.h"
 #include "egg_scatter_policy.h"
 #include "boss_arenas.h"
@@ -3278,6 +3279,9 @@ struct Session {
    } else if(const int wb=wooBoxes.nearestWooBox(world.area,world.walkers[i].x,world.walkers[i].z); wb>=0) {
     if(!head.empty()) head+="\n";
     appendPlayerLabel(head,i); head+=": Press Confirm to inspect WooBox \""; head+=kWooBoxes[static_cast<std::size_t>(wb)].title; head+="\" ("; if((wooBoxes.foundMask&(1u<<static_cast<unsigned>(wb)))!=0) head+="already found, "; head+=std::to_string(wooBoxes.foundCount()); head+="/10).";
+   } else if(const int wm=nearestWorcesterMarker(world.area,world.walkers[i].x,world.walkers[i].z); wm>=0) {
+    if(!head.empty()) head+="\n";
+    appendPlayerLabel(head,i); head+=": "; head+=worcesterMarkerPrompt(wm);
    } else if(completeGameMode && nearAjitamaBooth(world.area,world.walkers[i].x,world.walkers[i].z)) {
     if(!head.empty()) head+="\n";
     appendPlayerLabel(head,i); head+=": Press Confirm for the 30s Ajitama Toss Challenge (earn Noodle Tickets & Golden Crown!).";
@@ -8638,6 +8642,15 @@ struct Session {
       }
       // Text depth 4: dwell after the XP/milestone appends, not before.
       ambientTextTicks=bannerDwellTicks(ambientText,300,longerPrompts);
+      world.requireRelease(); return;
+     }
+     // Lived-in Worcester markers (worcester_markers.h): a picture or a
+     // quiet place on the district edge. Reading gives nothing and
+     // saves nothing; a quiet place is only a place to stop.
+     const int wm=nearestWorcesterMarker(world.area,world.walkers[i].x,world.walkers[i].z);
+     if(wm>=0) {
+      ambientText=worcesterMarkerText(wm);
+      ambientTextTicks=ajitamaLoreDwellTicks(ambientText,longerPrompts);
       world.requireRelease(); return;
      }
     }
