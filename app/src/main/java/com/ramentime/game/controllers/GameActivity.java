@@ -1176,7 +1176,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   // native queue owns timing, count-up, and expiry (tick-based).
   { String raw=text.toString();int xpStart=raw.indexOf("[[XP_POPUP]]\n");int xpEnd=xpStart>=0?raw.indexOf("[[/XP_POPUP]]\n",xpStart):-1;
    String xpCard="";
-   if(xpStart>=0 && xpEnd>x xpStart) { xpCard=raw.substring(xpStart+13,xpEnd).trim();text=raw.substring(0,xpStart)+raw.substring(xpEnd+15); }
+   if(xpStart>=0 && xpEnd>xpStart) { xpCard=raw.substring(xpStart+13,xpEnd).trim();text=raw.substring(0,xpStart)+raw.substring(xpEnd+15); }
    boolean xpShow=!xpCard.isEmpty() && !paused && !textHidden;
    if(xpPopup!=null) {
     if(xpShow) {
