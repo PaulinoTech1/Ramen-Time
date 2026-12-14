@@ -1288,13 +1288,13 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    String menu=pauseMenuText(); int heading=menu.indexOf('\n');
    // Footer hints are chrome, not scrollable content: they ride the pinned footer view below the ScrollView (PauseScrollPolicy.footerPinned), never the scrolling body, so they stay on glass even when the menu content is taller than the viewport. The panel-2 quest line rides with them; save notices stay in the scrolling body (single-surface rule: they live on the pause menu only).
    pauseFooterText=touchMode?"Up / Down: choose | Select: choose it | Back: back\nWorld Map button: world map | Dodge / Back in the world: scooter (2x speed)"
-    :pausePanel==1?"D-pad: scroll\n"+controlName("Dodge")+": back"
-    :pausePanel==3?"D-pad: choose. "+"Press "+controlName("Confirm")+" to change\n"+controlName("Dodge")+": back"
-    :"D-pad: choose. "+"Press "+controlName("Confirm")+" to select\n"+controlName("Dodge")+": back\nMap button: world map | Dodge in the world: scooter (2x speed)";
+    :pausePanel==1?"D-pad: scroll\n"+glyphName("Dodge")+": back"
+    :pausePanel==3?"D-pad: choose. "+"Press "+glyphName("Confirm")+" to change\n"+glyphName("Dodge")+": back"
+    :"D-pad: choose. "+"Press "+glyphName("Confirm")+" to select\n"+glyphName("Dodge")+": back\nMap button: world map | Dodge in the world: scooter (2x speed)";
    if(pausePanel==2) pauseFooterText=touchMode
        ?"Up / Down: choose a quest | Set / clear: toggle guidance | Show on map: open route"
-       :pauseFooterText+"\nD-pad: choose quest | "+controlName("Confirm")
-        +": set/clear active | "+controlName("Map")+": open map";
+       :pauseFooterText+"\nD-pad: choose quest | "+glyphName("Confirm")
+        +": set/clear active | "+glyphName("Map")+": open map";
    String batteries=controllerBatteryLine();
    text="Paused\n"+placeText()+"\n"+pauseWeather+(batteries.isEmpty()?"":"\n"+batteries)+"\n\n"+(heading>=0?menu.substring(heading+1):menu);
    // Single-surface rule (text-bombardment milestone): save notices live on the pause menu only, never appended to a gameplay surface.
@@ -1402,7 +1402,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   hud.setAccessibilityHidden(hudHidden);
   textToggleOffered=hudHidden || TextHidePolicy.offered(textHidden,paused,mapIsOpen,textMenuOpen,text.toString());
   refreshTextToggle();
-  hud.controlLabels(this::hudControlName);
+  hud.controlLabels(this::glyphName);
   if(!hudHidden && touchCombat && liveFight) text=text+"\nTouch: tap the right side to throw. Drag Aim to face your target.";
   if(!hudHidden && HudFocus.touchHintsAllowed(paused,liveFight,touchMode,inWorld,mapIsOpen,text.toString())) { text=text+"\nTouch: tap the right side to throw eggs."; if(lockedSummary!=null) text=text+"\n"+lockedSummary; }
   hud.bossMaximum(fightMaxHealth()); boolean hudChanged=!hud.getText().toString().contentEquals(hudHidden?"":text); if(hudChanged) { hud.setText(hudHidden?"":text); if(liveFight) hudScroll.scrollTo(0,0); }
@@ -1415,7 +1415,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   // Pinned footer (Large UI FAIL 2): text and visibility follow the pause state; the height is measured below so the scroll area can give up exactly its strip.
   if(pauseFooter!=null) {
    boolean showFooter=PauseScrollPolicy.footerPinned(paused);
-   if(showFooter && pauseFooterText!=null && !pauseFooter.getText().toString().contentEquals(pauseFooterText)) pauseFooter.setText(pauseFooterText);
+   if(showFooter && pauseFooterText!=null && !pauseFooter.getText().toString().contentEquals(ButtonGlyphs.plain(pauseFooterText))) pauseFooter.setText(ButtonGlyphSpan.apply(pauseFooterText));
    pauseFooter.setVisibility(showFooter?View.VISIBLE:View.GONE);
   }
   if(PauseScrollPolicy.shouldReveal(paused,hudChanged,pauseScrollReset) || PauseScrollPolicy.shouldRevealMenu(hud.hasSelection(),hudChanged)) hud.revealSelection(hudScroll);
@@ -1653,8 +1653,8 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   int known=visiblePauseFeatures(); pauseSelection=PauseMenu.normalize(pauseSelection,known);
   if(pausePanel==2 && !PauseMenu.visible(known,3)) pausePanel=0;
   if(pausePanel!=2) journalTargetsLoaded=false;
-  StringBuilder m=new StringBuilder(touchOnly()?"PAUSE MENU (Up / Down: move | Select: choose | Back: back)\n":"PAUSE MENU (D-pad: move | Press "+buttonLabel(controllers.keyCodeFor(-1,"Confirm"))+": select | "+buttonLabel(controllers.keyCodeFor(-1,"Dodge"))+": back)\n");
-  if(pausePanel==0) for(int i=0;i<PauseMenu.ENTRIES.length;i++) { if(PauseMenu.visible(known,i)) m.append(i==pauseSelection?"> ":"  ").append(i==PauseMenu.TOGGLE_TEXT?TextHidePolicy.toggleLabel(textHidden):PauseMenu.entryLabel(i,i==PauseMenu.RESTART?restartArmed:returnArmed,controlName("Confirm"))).append('\n'); }
+  StringBuilder m=new StringBuilder(touchOnly()?"PAUSE MENU (Up / Down: move | Select: choose | Back: back)\n":"PAUSE MENU (D-pad: move | Press "+glyphName("Confirm")+": select | "+glyphName("Dodge")+": back)\n");
+  if(pausePanel==0) for(int i=0;i<PauseMenu.ENTRIES.length;i++) { if(PauseMenu.visible(known,i)) m.append(i==pauseSelection?"> ":"  ").append(i==PauseMenu.TOGGLE_TEXT?TextHidePolicy.toggleLabel(textHidden):PauseMenu.entryLabel(i,i==PauseMenu.RESTART?restartArmed:returnArmed,glyphName("Confirm"))).append('\n'); }
   else if(pausePanel==1) m.append(characterText());
   else if(pausePanel==2) { ensureJournalTargets(); m.append(JournalBridgePolicy.markJournalCursor(questJournalText(),journalCursor)); }
   else if(pausePanel==3) m.append(settingsText());
@@ -1718,11 +1718,11 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private String controllerPanelText() {
   int[] slots=controllerReclaimSlots(); int rows=slots.length+1;
   if(controllersSelection>=rows) controllersSelection=rows-1; if(controllersSelection<0) controllersSelection=0;
-  StringBuilder m=new StringBuilder(touchOnly()?"CONTROLLER OPTIONS (Up / Down: move | Select: choose | Back: back)\n":"CONTROLLER OPTIONS (D-pad: move | Press "+controlName("Confirm")+": select | "+controlName("Dodge")+": back)\n");
-  for(String action:MappingProfile.ACTIONS) m.append(action).append(": ").append(buttonLabel(controllers.keyCodeFor(-1,action))).append('\n');
+  StringBuilder m=new StringBuilder(touchOnly()?"CONTROLLER OPTIONS (Up / Down: move | Select: choose | Back: back)\n":"CONTROLLER OPTIONS (D-pad: move | Press "+glyphName("Confirm")+": select | "+glyphName("Dodge")+": back)\n");
+  for(String action:MappingProfile.ACTIONS) m.append(action).append(": ").append(glyphKey(controllers.keyCodeFor(-1,action))).append('\n');
   m.append("Rebind from the controller lobby (main menu).\n");
   if(slots.length==0) m.append("   No disconnected reserved slots.\n");
-  for(int r=0;r<slots.length;r++) m.append(r==controllersSelection?">> ":"   ").append("P").append(slots[r]+1).append(" RECLAIM: then press ").append(buttonLabel(controllers.keyCodeFor(-1,"Confirm"))).append(" on matching controller\n");
+  for(int r=0;r<slots.length;r++) m.append(r==controllersSelection?">> ":"   ").append("P").append(slots[r]+1).append(" RECLAIM: then press ").append(glyphName("Confirm")).append(" on matching controller\n");
   m.append(slots.length==controllersSelection?">> ":"   ").append("Open controller lobby\n");
   m.append(controllers.notice).append('\n');
   return m.toString();
@@ -1811,7 +1811,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private void cycleUiScale(int direction) { uiScale=PauseMenu.cycleValue(uiScale,direction,3); saveDisplaySettings(); applyUiScale(); hudDirty=true; }
  private void cycleRenderQuality(int direction) { renderQuality=PauseMenu.cycleValue(renderQuality,direction,3); saveDisplaySettings(); setRenderQuality(renderQuality); hudDirty=true; }
  private String settingsText() {
-  StringBuilder s=new StringBuilder(touchOnly()?"SETTINGS (Up / Down: move | Select: change | Back: back)\n":"SETTINGS (D-pad up/down: move | Left/Right or Press "+buttonLabel(controllers.keyCodeFor(-1,"Confirm"))+": change | "+buttonLabel(controllers.keyCodeFor(-1,"Dodge"))+": back)\n");
+  StringBuilder s=new StringBuilder(touchOnly()?"SETTINGS (Up / Down: move | Select: change | Back: back)\n":"SETTINGS (D-pad up/down: move | Left/Right or Press "+glyphName("Confirm")+": change | "+glyphName("Dodge")+": back)\n");
   s.append(settingsSelection==0?">> ":"   ").append("UI Scale: ").append(uiScale==0?"Small":uiScale==2?"Large":"Normal").append('\n');
   s.append(settingsSelection==1?">> ":"   ").append("Render Quality: ").append(renderQuality==0?"Performance":renderQuality==2?"Automatic":"Balanced").append('\n');
   s.append(settingsSelection==2?">> ":"   ").append("Reduced motion: ").append(controllers.reducedMotion?"ON":"OFF").append('\n');
@@ -1833,7 +1833,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   if(settingsSelection==6) s.append("   Informational only: Confirm changes nothing here.\n   Use Android Quick Settings > Screen cast. It mirrors the\n   whole screen, not just the game, and shares notifications.\n   App-only casting (Ramen Time Cast) is not built yet.\n");
   if(settingsSelection>=7 && settingsSelection<=9 && voice==null) s.append("   Voice is unavailable on this device; Confirm\n   changes nothing on this row.\n");
   if(settingsSelection==7 && music!=null && music.muted()) s.append("   Music is muted, and the reading voice honors the music mute.\n");
-  if(settingsSelection==8 && voice!=null) s.append(VoicePolicy.voiceStyleActs(voice.voiceCount(),voice.ready())?"   Picks the highest-quality local neural voice on this device.\n   "+(touchOnly()?"Select cycles":"Press "+buttonLabel(controllers.keyCodeFor(-1,"Confirm"))+" to cycle")+" through installed natural voices.\n":"   Only one usable voice is installed on this device,\n   so there is nothing to cycle through.\n");
+  if(settingsSelection==8 && voice!=null) s.append(VoicePolicy.voiceStyleActs(voice.voiceCount(),voice.ready())?"   Picks the highest-quality local neural voice on this device.\n   "+(touchOnly()?"Select cycles":"Press "+glyphName("Confirm")+" to cycle")+" through installed natural voices.\n":"   Only one usable voice is installed on this device,\n   so there is nothing to cycle through.\n");
   if(settingsSelection==9) s.append("   Gives NPCs, ramen chefs, and bosses their own distinct voices.\n");
   if(settingsSelection==10) s.append("   Records frame and thermal summaries on this device only.\n   Nothing leaves the device.\n");
   if(settingsSelection==11) s.append("   One-tap checks that run only when you tap them.\n   Nothing runs on its own; your save is never touched.\n");
@@ -1849,7 +1849,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  // filename prefix); retrieval is Boss's explicit adb pull.
  private String qaLabText() {
   qaLabSelection=PauseMenu.clampCursor(qaLabSelection,4);
-  StringBuilder s=new StringBuilder(touchOnly()?"RAMEN QA LAB (Up / Down: move | Select: run | Back: back)\n":"RAMEN QA LAB (D-pad: move | Press "+buttonLabel(controllers.keyCodeFor(-1,"Confirm"))+": run | "+buttonLabel(controllers.keyCodeFor(-1,"Dodge"))+": back)\n");
+  StringBuilder s=new StringBuilder(touchOnly()?"RAMEN QA LAB (Up / Down: move | Select: run | Back: back)\n":"RAMEN QA LAB (D-pad: move | Press "+glyphName("Confirm")+": run | "+glyphName("Dodge")+": back)\n");
   boolean running=qaLabRunner.isRunning();
   for(int i=0;i<3;i++) {
    String value=running && QaLabPolicy.CHECKS[i].equals(qaLabRunner.runningCheck())?"RUNNING...":qaLabRunner.lastOutcome(QaLabPolicy.CHECKS[i]);
@@ -2563,6 +2563,24 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   int key=controllers.keyCodeFor(-1,"Retreat".equals(action)?"Collect":action);
   return MappingProfile.isBindableKey(key)?PadLabels.visualLabel(controllers.padFamilyForDevice(-1),key):buttonLabel(key);
  }
+ /** The HUD's name for an action's button: a marked run (ButtonGlyphs) that the
+  * HUD draws as a button symbol, labelled with the printed name, for the pad
+  * family of the first assigned pad. A live touch fallback keeps the on-screen
+  * button word (those buttons are labelled with words), and a binding that is
+  * not a pad button keeps its key name as plain text. Voice keeps controlName. */
+ private String glyphName(String action) {
+  String touch=touchFallback()?HudText.touchLabel(action):null;
+  if(touch!=null) return touch;
+  int keycode=controllers.keyCodeFor(-1,"Retreat".equals(action)?"Collect":action);
+  String label=buttonLabel(keycode);
+  if(!MappingProfile.isBindableKey(keycode)) return label;
+  return ButtonGlyphs.mark(keycode,controllers.padFamilyForDevice(-1)==PadLabels.Family.SONY,label);
+ }
+ /** A binding's button as a HUD symbol run (controller options list). */
+ private String glyphKey(int keycode) {
+  String label=buttonLabel(keycode);
+  return MappingProfile.isBindableKey(keycode)?ButtonGlyphs.mark(keycode,controllers.padFamilyForDevice(-1)==PadLabels.Family.SONY,label):label;
+ }
  private String buttonLabel(int keycode) {
   // Pad-family naming: prompts name the buttons printed on the first
   // assigned pad (PadLabels); Sony naming is unchanged. Legacy or
@@ -2586,7 +2604,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   lastQteGlyphKey=key;
   if(glyph==null) { qtePrompt.setCompoundDrawables(null,null,null,null); return; }
   int size=Math.round(PromptLabels.glyphSizeDp(uiScale)*getResources().getDisplayMetrics().density);
-  QteGlyphDrawable drawable=new QteGlyphDrawable(glyph);
+  ButtonCapDrawable drawable=new ButtonCapDrawable(glyph);
   drawable.setBounds(0,0,size,size);
   qtePrompt.setCompoundDrawablePadding(Math.round(8*getResources().getDisplayMetrics().density));
   qtePrompt.setCompoundDrawables(drawable,null,null,null);
@@ -2614,91 +2632,13 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    prompt.setBackgroundColor(GlassTextStylePolicy.qteArgb(highContrastUi));
    int padding=Math.round(8*density);
    prompt.setPadding(padding,padding,padding,padding);
-   QteGlyphDrawable drawable=new QteGlyphDrawable(glyph);
+   ButtonCapDrawable drawable=new ButtonCapDrawable(glyph);
    drawable.setBounds(0,0,glyphSize,glyphSize);
    prompt.setCompoundDrawables(null,drawable,null,null);
    android.widget.LinearLayout.LayoutParams params=new android.widget.LinearLayout.LayoutParams(-2,-2);
    params.leftMargin=padding;
    tutorialButtons.addView(prompt,params);
   }
- }
- private static final class QteGlyphDrawable extends android.graphics.drawable.Drawable {
-  private final PromptLabels.Glyph glyph;
-  private final android.graphics.Paint stroke=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-  private final android.graphics.Paint fill=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-  private final android.graphics.Paint text=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-  QteGlyphDrawable(PromptLabels.Glyph glyph) {
-   this.glyph=glyph;
-   stroke.setStyle(android.graphics.Paint.Style.STROKE); stroke.setColor(GlassTextStylePolicy.QTE_TEXT_ARGB); stroke.setStrokeCap(android.graphics.Paint.Cap.ROUND); stroke.setStrokeJoin(android.graphics.Paint.Join.ROUND);
-   fill.setStyle(android.graphics.Paint.Style.FILL); fill.setColor(0x40ffffff);
-   text.setColor(GlassTextStylePolicy.QTE_TEXT_ARGB); text.setTextAlign(android.graphics.Paint.Align.CENTER); text.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-  }
-  @Override public void draw(android.graphics.Canvas canvas) {
-   android.graphics.Rect b=getBounds();
-   float w=b.width(),h=b.height(),cx=b.left+w/2f,cy=b.top+h/2f,u=Math.min(w,h);
-   stroke.setStrokeWidth(Math.max(2f,u*0.055f));
-   android.graphics.RectF cap=new android.graphics.RectF(b.left+u*0.06f,b.top+u*0.06f,b.right-u*0.06f,b.bottom-u*0.06f);
-   switch(glyph.shape) {
-    case FACE_CIRCLE: canvas.drawOval(cap,fill); canvas.drawOval(cap,stroke); faceSymbol(canvas,cx,cy,u); break;
-    case STICK: canvas.drawOval(cap,fill); canvas.drawOval(cap,stroke); stickSymbol(canvas,cx,cy,u); break;
-    case SHOULDER: shoulder(canvas,cap,u,false); break;
-    case TRIGGER: shoulder(canvas,cap,u,true); break;
-    case PILL: { android.graphics.RectF pill=new android.graphics.RectF(cap.left,cy-u*0.20f,cap.right,cy+u*0.20f); canvas.drawRoundRect(pill,u*0.20f,u*0.20f,fill); canvas.drawRoundRect(pill,u*0.20f,u*0.20f,stroke); capText(canvas,cx,cy,u*0.30f); break; }
-    case DPAD: dpad(canvas,cx,cy,u); break;
-    default: canvas.drawRoundRect(cap,u*0.16f,u*0.16f,fill); canvas.drawRoundRect(cap,u*0.16f,u*0.16f,stroke); capText(canvas,cx,cy,u*0.34f); break;
-   }
-   if(glyph.holdRelease) { // down chevron then up chevron at the cap foot: press, then let go
-    float y=b.bottom-u*0.10f;
-    canvas.drawLine(cx-u*0.18f,y-u*0.08f,cx-u*0.09f,y,stroke); canvas.drawLine(cx-u*0.09f,y,cx,y-u*0.08f,stroke);
-    canvas.drawLine(cx+u*0.02f,y,cx+u*0.11f,y-u*0.08f,stroke); canvas.drawLine(cx+u*0.11f,y-u*0.08f,cx+u*0.20f,y,stroke);
-   }
-   if(glyph.repeat>1) { // repeat dots: the same press, again
-    float y=b.top+u*0.10f;
-    for(int i=0;i<glyph.repeat;i++) canvas.drawCircle(cx+(i-(glyph.repeat-1)/2f)*u*0.16f,y,u*0.035f,text);
-   }
-  }
-  private void faceSymbol(android.graphics.Canvas canvas,float cx,float cy,float u) {
-   float r=u*0.24f;
-   if(glyph.symbol.equals("×")) { canvas.drawLine(cx-r,cy-r,cx+r,cy+r,stroke); canvas.drawLine(cx-r,cy+r,cx+r,cy-r,stroke); }
-   else if(glyph.symbol.equals("○")) canvas.drawCircle(cx,cy,r,stroke);
-   else if(glyph.symbol.equals("□")) canvas.drawRect(cx-r,cy-r,cx+r,cy+r,stroke);
-   else if(glyph.symbol.equals("△")) { android.graphics.Path tri=new android.graphics.Path(); tri.moveTo(cx,cy-r); tri.lineTo(cx+r,cy+r*0.8f); tri.lineTo(cx-r,cy+r*0.8f); tri.close(); canvas.drawPath(tri,stroke); }
-   else capText(canvas,cx,cy,u*0.34f);
-  }
-  private void stickSymbol(android.graphics.Canvas canvas,float cx,float cy,float u) {
-   if(glyph.symbol.equals("◀") || glyph.symbol.equals("▶")) {
-    float dir=glyph.symbol.equals("◀")?-1f:1f;
-    android.graphics.Path arrow=new android.graphics.Path();
-    arrow.moveTo(cx+dir*u*0.24f,cy); arrow.lineTo(cx-dir*u*0.16f,cy-u*0.20f); arrow.lineTo(cx-dir*u*0.16f,cy+u*0.20f); arrow.close();
-    canvas.drawPath(arrow,text);
-   } else { canvas.drawCircle(cx,cy,u*0.24f,stroke); canvas.drawCircle(cx,cy,u*0.07f,text); }
-  }
-  private void shoulder(android.graphics.Canvas canvas,android.graphics.RectF cap,float u,boolean trigger) {
-   android.graphics.RectF body=new android.graphics.RectF(cap.left,cap.top+u*0.14f,cap.right,cap.bottom-(trigger?u*0.20f:u*0.26f));
-   canvas.drawRoundRect(body,u*0.14f,u*0.14f,fill); canvas.drawRoundRect(body,u*0.14f,u*0.14f,stroke);
-   capText(canvas,(body.left+body.right)/2f,(body.top+body.bottom)/2f,u*0.30f);
-   float side=glyph.label.startsWith("L")?-1f:1f; // notch ticks on the button's own side, as in the tutorial model
-   int ticks=trigger?2:1;
-   for(int i=0;i<ticks;i++) { float x=(body.left+body.right)/2f+side*(u*0.30f-i*u*0.16f); canvas.drawLine(x,body.bottom+u*0.05f,x,body.bottom+u*0.16f,stroke); }
-  }
-  private void dpad(android.graphics.Canvas canvas,float cx,float cy,float u) {
-   float arm=u*0.15f,reach=u*0.40f;
-   android.graphics.Path plus=new android.graphics.Path();
-   plus.moveTo(cx-arm,cy-reach); plus.lineTo(cx+arm,cy-reach); plus.lineTo(cx+arm,cy-arm); plus.lineTo(cx+reach,cy-arm);
-   plus.lineTo(cx+reach,cy+arm); plus.lineTo(cx+arm,cy+arm); plus.lineTo(cx+arm,cy+reach); plus.lineTo(cx-arm,cy+reach);
-   plus.lineTo(cx-arm,cy+arm); plus.lineTo(cx-reach,cy+arm); plus.lineTo(cx-reach,cy-arm); plus.lineTo(cx-arm,cy-arm); plus.close();
-   canvas.drawPath(plus,fill); canvas.drawPath(plus,stroke);
-   float dx=glyph.symbol.equals("◀")?-1f:glyph.symbol.equals("▶")?1f:0f,dy=glyph.symbol.equals("▲")?-1f:glyph.symbol.equals("▼")?1f:0f;
-   canvas.drawCircle(cx+dx*u*0.24f,cy+dy*u*0.24f,u*0.06f,text);
-  }
-  private void capText(android.graphics.Canvas canvas,float cx,float cy,float size) {
-   text.setTextSize(size);
-   android.graphics.Paint.FontMetrics fm=text.getFontMetrics();
-   canvas.drawText(glyph.label,cx,cy-(fm.ascent+fm.descent)/2f,text);
-  }
-  @Override public void setAlpha(int alpha) { stroke.setAlpha(alpha); fill.setAlpha(alpha); text.setAlpha(alpha); }
-  @Override public void setColorFilter(android.graphics.ColorFilter colorFilter) { stroke.setColorFilter(colorFilter); fill.setColorFilter(colorFilter); text.setColorFilter(colorFilter); }
-  @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
  }
  private String cineHud(String raw) {
   if(FightHudPolicy.isBeatSkipText(raw)) return FightHudPolicy.beatTitle(raw); // beats display: the title reads, the skip token never displays (Batch P2, A10); the fight branch composes the skip line separately
@@ -2981,7 +2921,10 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    // the WORLD MAP button instead of a controller keycode.
    // Phase F: "Press Confirm" here stays global on purpose: guide text is untargeted (any player may press). Targeted QTE prompts resolve per-player in cineHud.
    boolean noController=true; for(int id:controllers.assignments.devices) noController&=id<0;
-   final String worldContent=worldText(mask).replace("Press Confirm","Press "+controlName("Confirm")).replace("Press Collect","Press "+controlName("Collect")).replace("Press Map",noController?"Tap WORLD MAP":"Press "+controlName("Map"));
+   // "Press Confirm (X)" / "Press Collect" / "Press Map" now resolve inside
+   // HudText.readable as tokens, so the button shows once as its symbol;
+   // replacing here first printed "Press X (X)" (2026-12-14).
+   final String worldContent=noController?worldText(mask).replace("Press Map","Tap WORLD MAP"):worldText(mask);
    genoSceneShown=worldContent.startsWith(HudFocus.GENO_LESSON_HEADER);
    // DEV-131: the disconnected token rides directly under the guide's
    // title line (HudFocus.withDisconnected), derived from the slot
@@ -2996,25 +2939,26 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    final String counterContent=restaurantText(mask);
    StringBuilder text=new StringBuilder("RAMEN TIME | "+MenuControls.counterTitle(counterPanel,paused)+"\n").append(weatherText()).append('\n').append(counterContent).append('\n');
    if(counterPanel==1) text.append("D-pad / left stick: choose | Confirm: select | Use Challenge the Golden Chicken again to fight.");
-   else if(counterPanel>=2 && counterPanel<=4) text.append("D-pad / left stick: choose | Confirm: select | "+controlName("Dodge")+" or Back to counter: close this panel.");
+   else if(counterPanel>=2 && counterPanel<=4) text.append("D-pad / left stick: choose | Confirm: select | "+glyphName("Dodge")+" or Back to counter: close this panel.");
    else text.append("D-pad / left stick: choose | Confirm: continue");
    String exploreReason=exploreRefusalText();
    if(exploreRefused && !exploreReason.isEmpty()) text.append("\n").append(exploreReason);
-   else if(exploreReason.isEmpty()) text.append("\nPress "+controlName("Explore")+" to leave the market.");
+   else if(exploreReason.isEmpty()) text.append("\nPress "+glyphName("Explore")+" to leave the market.");
    if(catRefused) text.append("\nCat interaction needs an open counter, the stray to have arrived, and customer dialogue closed.");
    if(counterWasRefused) { String reason=counterRefusalText(); if(!reason.isEmpty()) text.append("\n").append(reason); }
    final String label=profileLabel(HudFocus.withDisconnected(text.toString(),controllers.assignments.identities,controllers.assignments.devices)); runOnUiThread(()->{ boolean changed=!counterContent.equals(lastCounterContent); if(!hud.getText().toString().equals(label)) { showHud(label); if(changed) hudScroll.scrollTo(0,0); } if(textCueEdges.updateCounter(counterContent,CueMixer.gameplayCueAudible(focused,paused,videoActive)) && cues!=null) cues.playSlurp(); lastCounterContent=counterContent; }); // audio-depth-6: slurp edge evaluated every counter frame, so a held inaudible eat cues on return even when the label never changes again
   }
   else if(!inFortune && !inWorld && !inCounter && inOpening && (hudDirty || ++frames%10==0)) {
    hudDirty=false;
-   StringBuilder text=new StringBuilder("RAMEN TIME | WORCESTER PUBLIC MARKET"+(paused?" | PAUSED - Press "+controlName("Confirm")+" to resume / "+controlName("Dodge")+" controllers":"")+"\n").append(openingText()).append('\n');
+   final String openingShown=openingText();
+   StringBuilder text=new StringBuilder("RAMEN TIME | WORCESTER PUBLIC MARKET"+(paused?" | PAUSED - Press "+glyphName("Confirm")+" to resume / "+glyphName("Dodge")+" controllers":"")+"\n").append(openingShown).append('\n');
    String cine=cinematicText(); if(!cine.isEmpty() && !FightHudPolicy.isLiveQtePrompt(cine)) text.append(cineHud(cine)).append('\n'); // single-surface rule: the central cue carries a live prompt (including tutorial practice), so the body never duplicates it; unlike the fight branch there is no live-fight gate because the cue shows for any live prompt
    // Intuitiveness (F5): the walking footer names movement input
    // during unpaused walking too, so declining the tutorial offer
    // never leaves movement unnamed.
    boolean showOpeningFooter=practiceCue.isEmpty() && !FightHudPolicy.isLiveQtePrompt(cine);
    if(showOpeningFooter && snapshot[126]>=3) text.append("Left stick: walk | Confirm: interact");
-   else if(showOpeningFooter && (!walkingScene || paused)) text.append(snapshot[126]<1?"Press "+controlName("Confirm")+" or "+controlName("Throw")+" (touch: tap right side): continue | Left stick up/down: choose":snapshot[126]==1?(touchFallback()?"Hold SKIP ARRIVAL to skip the entrance. "+controlName("Confirm")+" still only advances dialogue.":"Hold "+controlName("Charge")+" to skip the entrance (touch: hold SKIP ARRIVAL). Confirm still only advances dialogue."):"");
+   else if(showOpeningFooter && (!walkingScene || paused)) text.append(snapshot[126]<1?(HudText.openingNamesContinue(openingShown)?"Left stick up/down: choose":"Press "+glyphName("Confirm")+" or "+glyphName("Throw")+" (touch: tap right side): continue | Left stick up/down: choose"):snapshot[126]==1?(touchFallback()?"Hold SKIP ARRIVAL to skip the entrance. "+glyphName("Confirm")+" still only advances dialogue.":"Hold "+glyphName("Charge")+" to skip the entrance (touch: hold SKIP ARRIVAL). Confirm still only advances dialogue."):"");
    // Single-surface rule: the opening names disconnected players only; ready players state nothing (the lobby already taught assignments). The token rides under the title line, as in the world branch (DEV-131).
    final String label=profileLabel(HudFocus.withDisconnected(text.toString(),controllers.assignments.identities,controllers.assignments.devices)); runOnUiThread(()->showHud(label));
   }
@@ -3032,7 +2976,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    // suffix moving to the phase line; the phase and skip lines are
    // the only additions. The revive prompt loses its leading blank
    // line (it is no longer last) and gains a trailing newline.
-   StringBuilder boss=new StringBuilder("RAMEN TIME | "+(paused?"PAUSED - Press "+controlName("Confirm")+" to resume":(regional?bossName+" HP ":snapshot[124]>=3?"POLTRIUMPH - PHASE III HP ":snapshot[124]>=2?"PHOENIX FLOWER - PHASE II HP ":"THE GOLDEN CHICKEN - PHASE I HP ")+(int)snapshot[120])+(!paused && FightHudPolicy.enraged(regional,bossName,(int)snapshot[120],fightMaxHealth(),(int)snapshot[124])?" ENRAGED":"")+(bossSuite && !paused && fightActiveCached?" | "+FightHudPolicy.suiteTime((int)snapshot[121]):"")+"\n");
+   StringBuilder boss=new StringBuilder("RAMEN TIME | "+(paused?"PAUSED - Press "+glyphName("Confirm")+" to resume":(regional?bossName+" HP ":snapshot[124]>=3?"POLTRIUMPH - PHASE III HP ":snapshot[124]>=2?"PHOENIX FLOWER - PHASE II HP ":"THE GOLDEN CHICKEN - PHASE I HP ")+(int)snapshot[120])+(!paused && FightHudPolicy.enraged(regional,bossName,(int)snapshot[120],fightMaxHealth(),(int)snapshot[124])?" ENRAGED":"")+(bossSuite && !paused && fightActiveCached?" | "+FightHudPolicy.suiteTime((int)snapshot[121]):"")+"\n");
    if(snapshot[125]==1 || snapshot[125]==2) {
     String result=progressText(mask); int firstLine=result.indexOf('\n');
     boss.setLength(0);
@@ -3050,7 +2994,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    // the player's own Explore binding (FightHudPolicy rule 8). The
    // beats title rides the transient section below; the token never
    // displays (cineHud strips it).
-   if(FightHudPolicy.isBeatSkipText(cine)) prompts.append(FightHudPolicy.skipLine(controlName("Explore"))).append('\n');
+   if(FightHudPolicy.isBeatSkipText(cine)) prompts.append(FightHudPolicy.skipLine(glyphName("Explore"))).append('\n');
    int crewMask=companionMask();
    int displayMask=mask | crewMask;
    boolean humanDown=false,anyDown=false;
@@ -3059,9 +3003,9 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
     if((mask&(1<<p))!=0 && snapshot[p*10+3]<=0) humanDown=true;
    }
    if(humanDown && crewMask!=0) prompts.append("Your crew is coming to revive you!\n");
-   else if(anyDown && Integer.bitCount(displayMask)>1) prompts.append("Hold "+controlName("Confirm")+" near a downed teammate to revive.\n");
-   if(paused) prompts.append("Move: left stick | Aim: right stick | "+controlName("Throw")+" throw | "+controlName("Dodge")+" dodge | Hold/release "+controlName("Charge")+" charge | "+controlName("Collect")+" pickup at piles | "+controlName("Guard")+" guard | Hold "+controlName("Guard")+" + Press "+controlName("Confirm")+": Antidote | "+controlName("Soy sauce")+" soy sauces | "+controlName("Explore")+" explore\n");
-   if(!regional && (snapshot[125]==1 || snapshot[125]==2)) prompts.append(controlName("Explore")+" (Explore binding) / EXPLORE DISTRICT: walk Market and Canal District.\n");
+   else if(anyDown && Integer.bitCount(displayMask)>1) prompts.append("Hold "+glyphName("Confirm")+" near a downed teammate to revive.\n");
+   if(paused) prompts.append("Move: left stick | Aim: right stick | "+glyphName("Throw")+" throw | "+glyphName("Dodge")+" dodge | Hold/release "+glyphName("Charge")+" charge | "+glyphName("Collect")+" pickup at piles | "+glyphName("Guard")+" guard | Hold "+glyphName("Guard")+" + Press "+glyphName("Confirm")+": Antidote | "+glyphName("Soy sauce")+" soy sauces | "+glyphName("Explore")+" explore\n");
+   if(!regional && (snapshot[125]==1 || snapshot[125]==2)) prompts.append(glyphName("Explore")+" (Explore binding) / EXPLORE DISTRICT: walk Market and Canal District.\n");
    // HUD reformat: a live fight shows one compact party line (P-number
    // + HP or flag per present player) instead of a row per player, so
    // the party block is gone and the block lands well under the 40%

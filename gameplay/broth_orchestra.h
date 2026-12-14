@@ -63,7 +63,7 @@ inline const char* brothPotName(BrothPot p) {
  return "?";
 }
 inline const char* brothPotButton(BrothPot p) {
- switch(p) { case BrothPot::Left: return "stick left"; case BrothPot::Right: return "stick right"; case BrothPot::Lid: return "Cross/R1"; case BrothPot::Ladle: return "Circle"; }
+ switch(p) { case BrothPot::Left: return "stick left"; case BrothPot::Right: return "stick right"; case BrothPot::Lid: return "{Confirm} / {Throw}"; case BrothPot::Ladle: return "{Dodge}"; } // tokens: the HUD draws the pad's own buttons (2026-12-14)
  return "?";
 }
 // The tick each note sounds on, counted from the start of the count-in.

@@ -39,7 +39,7 @@ int main() {
  }
  // 2. The practice offer names the Dodge shape, so a player who has
  //    never seen the mapping can find the button.
- require(has(tutorialOfferLine(),"Circle"),"practice offer names the Circle shape for Dodge");
+ require(has(tutorialOfferLine(),"{Dodge}"),"practice offer names the Dodge button as its token (drawn as the pad's own symbol)");
  require(has(tutorialOfferLine(),"moves practice"),"practice offer still offers moves practice");
  // 3. Outside the Market, movement is taught before it is required:
  //    a player who skipped practice reads how to walk.

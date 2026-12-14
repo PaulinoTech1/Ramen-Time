@@ -36,7 +36,7 @@ public final class HudTextChecks {
   check(HudText.readable("Triangle (Soy sauce binding) / EXPLORE DISTRICT: walk.",labels).equals("Start (Soy sauce binding) / EXPLORE DISTRICT: walk."),"remapped Soy renders");
   check(HudText.readable("Cross: retry | Square: ramen counter | L2: explore",labels).equals("Press R3: retry  \u00b7  R2: ramen counter  \u00b7  Select: explore"),"remapped result footer renders");
   check(HudText.readable("Dodge/Circle: mount or dismount your scooter.",labels).equals("Dodge/L3: mount or dismount your scooter."),"remapped Dodge renders after the action name");
-  check(HudText.readable("Confirm or Circle: back to the counter.",labels).equals("Confirm or L3: back to the counter."),"remapped Dodge renders in the choice line");
+  check(HudText.readable("Confirm or Circle: back to the counter.",labels).equals("R3 or L3: back to the counter."),"remapped Confirm and Dodge render as buttons in the choice line");
   check(HudText.readable("Square still observes customer afterward.",labels).equals("R2 still observes customer afterward."),"remapped Collect renders in the cat footer");
   check(HudText.readable("Square or CANAL MOMENT nearby: observe.",labels).equals("R2 or CANAL MOMENT nearby: observe."),"remapped Collect renders in the chat line");
   check(HudText.readable("Kelley Square - the square, the circle, the negotiations",labels).equals("Kelley Square - the square, the circle, the negotiations"),"place and flavor wording is never rewritten");
@@ -117,7 +117,7 @@ public final class HudTextChecks {
   check(HudText.readable("A {Nonsense} token and a { brace").equals("A {Nonsense} token and a { brace"),"unknown tokens and stray braces pass through");
   check(HudText.readable("Press Square (Collect) to return to the Market.",touch).equals("Press Return to Market to return to the Market."),"touch: the (Collect) retreat line names the Return to Market button");
   check(HudText.readable("Press Square (Collect) to return to the Market.",xbox).equals("Press X to return to the Market."),"Xbox: the (Collect) retreat line names X");
-  check(HudText.readable("hold Guard (L1) + Confirm",touch).equals("hold Guard + Confirm"),"touch: a label that repeats its action collapses");
+  check(HudText.readable("hold Guard (L1) + Confirm",touch).equals("hold Guard + Interact"),"touch: the combo names both on-screen buttons (2026-12-14: Confirm is the Interact button)");
   // Text depth 2: a long head line is body text, not a title; the
   // title keeps only its short label and nothing is truncated.
   String longHead="Next: Return to the Worcester Public Market, step inside the Kuru Kuru Ramen Counter, and order again.\nWALKING | Portland Street";

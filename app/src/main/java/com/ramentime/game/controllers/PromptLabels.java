@@ -108,6 +108,9 @@ final class PromptLabels {
    default: return null;
   }
  }
+ /** The cap for an inline HUD button symbol (ButtonGlyphs): the same shape and symbol a QTE
+  * prompt draws for that keycode, without an instruction word. */
+ static Glyph capGlyph(int keyCode,String label,boolean shapeSymbols) { return buttonGlyph(keyCode,label,"",false,1,shapeSymbols); }
  private static Glyph buttonGlyph(int keyCode,String label,String instruction,boolean holdRelease,int repeat,boolean shapeSymbols) {
   String safeLabel=label==null||label.isBlank()?"Button":label;
   switch(keyCode) {
