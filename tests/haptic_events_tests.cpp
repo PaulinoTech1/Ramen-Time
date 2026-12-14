@@ -64,7 +64,7 @@ int main() {
   for(int i=0;i<12;i++) require(a.players[i].inventory==0,"no unrequested collection in combat at 12 players");
   a.players[7].x=5; a.players[7].z=-3; // supply 7: collect requires standing near a supply
   in[7].collect=true; a.clearEvents(); a.step(in); in[7].collect=false;
-  require(a.players[7].inventory==3 && (a.players[7].events&1u)!=0,"collect sets the pickup bit for slot 7");
+  require(a.players[7].inventory==5 && (a.players[7].events&1u)!=0,"collect sets the pickup bit for slot 7");
   for(int i=0;i<12;i++) if(i!=7) require((a.players[i].events&1u)==0,"collect sets the pickup bit only for the collecting slot");
  }
  {

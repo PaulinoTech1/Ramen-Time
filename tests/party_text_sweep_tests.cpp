@@ -323,8 +323,8 @@ int main() {
   mt.begin(1u, a);
   for (int l = 0; l <= kTutorialLessonCount; ++l) {
    mt.lesson = static_cast<TutorialLesson>(l);
-   if (mt.lesson == TutorialLesson::Revive) mt.setupPartner(a, 1u, true);
-   else if (mt.lesson == TutorialLesson::Cure) mt.setupPartner(a, 1u, false);
+   if (mt.lesson == TutorialLesson::Revive) mt.setupPartner(a, 1u); // lesson==Revive sets partner downed
+   else if (mt.lesson == TutorialLesson::Cure) mt.setupPartner(a, 1u); // lesson==Cure sets partner poisoned
    else mt.clearPartner(a);
    sw.verifySolo("moves_tutorial[" + std::to_string(l) + "]", tutorialText(mt, 1u, false));
   }

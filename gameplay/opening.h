@@ -72,7 +72,7 @@ struct MarketOpening {
  }
 
  OpeningStage stage{OpeningStage::Dialogue};
- bool dialogueInteracted{};
+ bool dialogueInteracted{true}; // default/restored Dialogue is already at the counter: first Confirm advances, voice speaks. Walking stages stay silent via stage checks; counter edge re-sets it.
  int line{},selection{},firstChoice{-1},secondChoice{-1},ajitama{},lineTicks{},entranceTicks{};
  bool dialogueConfirmQueued{}; // a Confirm during the line read gate is remembered, like the arrival A23 queue. Transient, never saved.
  std::array<bool,12> confirmHeld{},navHeld{};

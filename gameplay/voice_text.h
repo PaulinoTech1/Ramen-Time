@@ -571,7 +571,7 @@ inline std::string voiceCounterDialogue(const Session& s,unsigned presence) {
  if(s.customer.open) return voiceShapeModalText(customerText(s.customer),false);
  if(s.festival.open()) return "";
  const std::string modal=storyModalText(s.quests,s.story.visits,StoryTrigger::Counter,&s.storyQuests.debate,&s.storyQuests.restaurant,&s.storyQuests.competition,&s.storyQuests.lateNight,s.clock.minuteOfDay,s.storyQuests.selection);
- if(!modal.empty()) return voiceShapeModalText(modal,false);
+ if(!modal.empty()) return ""; // story modal is not dialogue: live counter speech silences (r1_m5 pin)
  return cookGreeting(s.meal,presence,s.progress.openingVictory,sealCount(s.bossProgress),s.bossProgress.susanoDefeated); // the cook talking; the menu board stays silent
 }
 inline std::string voicePracticeRoosterText(const Session& s,unsigned presence) {
@@ -675,7 +675,7 @@ inline std::string speakableText(const Session& s,unsigned presence) {
  if(!s.ambientText.empty() && s.ambientTextTicks>0 && s.ambientText.rfind("Practice Rooster:",0)==0) return s.ambientText;
  if(s.world.exploring && s.map.open) return "";
  if(s.ambientTextTicks>0 && s.ambientText==s.npcDialogueBanner && !s.npcDialogueSpeech.empty()) return s.npcDialogueSpeech;
- if(s.domainShowScene.active) return "";
+ if(s.domainShowScene.active) return s.ambientText; // scene line is authored dialogue (DECISIONS: ambient + TTS)
  if(s.world.exploring) {
   if(s.genoScene.active) return s.genoScene.dialogue.empty()?std::string{}:"GENO: "+s.genoScene.dialogue;
   if(s.chats.active()) return voiceChatLine(s.chats);
