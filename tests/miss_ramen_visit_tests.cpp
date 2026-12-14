@@ -203,13 +203,37 @@ int main() {
   auto dg=idle(); dg[comp].dodge=true; s.step(dg,1); s.step(idle(),1);
   require(s.shopVisit.active,"companion Dodge never leaves");
  }
- // 7. Exterior gate: no entry before the exterior sequence; examines
- //    still run on the street.
+ // 7. Living Worcester PR4: no exterior gate. A fresh save steps
+ //    straight inside; entry awards no XP, marks the door open,
+ //    and the tour content survives as optional inspection.
  {
   HEAP_SESSION(s); exploreIn(s);
   s.missRamen.sequenceComplete=false;
+  require(has(s.doorPromptLines(1),"Press Confirm to step inside Miss Ramen."),"fresh prompt names stepping inside, not examining");
   press(s);
-  require(!s.shopVisit.active && s.missRamen.interactionsThisVisit==1,"before the exterior sequence, Confirm examines outside");
+  require(s.shopVisit.active && s.shopVisit.isMiss(),"Confirm enters directly with no examine sequence");
+  require(s.missRamen.sequenceComplete && !s.missInterior.sequenceComplete && s.levels[0].xp==0,"entry marks the door open, errand untouched, no XP");
+  walkToCounter(s); press(s);
+  require(s.shopVisit.menuOpen,"counter menu opens on first visit");
+  navTo(s,s.missVisitMenuCount()-1);
+  require(has(s.ambientText,"Look around the diner"),"look-around inspection is on the menu");
+  press(s);
+  require(has(s.shopVisit.note,"1948 Worcester Lunch Car Company diner #812"),"first look preserves the first exterior feature");
+  press(s);
+  require(has(s.shopVisit.note,"blue pillar") && s.levels[0].xp==0 && !s.missInterior.sequenceComplete,"inspection cycles content, moves no progression");
+  // Interior arrangement differs from the shared boss geometry
+  // while June and the counter stay readable.
+  const auto boxes=shopVisitInteriorBoxes(s.shopVisit);
+  const auto golden=bossShopInterior(BossId::GoldenChicken);
+  int differ=0; bool keeper=false,counter=false,booth=false;
+  for(std::size_t i=0;i<boxes.size();i++) {
+   const auto& a=boxes[i]; const auto& b=golden[i];
+   if(a.x!=b.x||a.y!=b.y||a.z!=b.z||a.hx!=b.hx||a.hy!=b.hy) ++differ;
+   keeper|=a.kind==ShopInteriorKind::Shopkeeper && a.z<-4.6f;
+   counter|=a.kind==ShopInteriorKind::Counter && a.x==b.x && a.z==b.z;
+   booth|=a.kind==ShopInteriorKind::Table && a.hy>b.hy && a.x==b.x && a.z==b.z;
+  }
+  require(differ>=8 && keeper && counter && booth,"lunch-car interior: booths and compact kitchen, June and counter readable");
  }
  std::cout<<"miss_ramen_visit: "<<checks<<" checks passed\n";
  return 0;

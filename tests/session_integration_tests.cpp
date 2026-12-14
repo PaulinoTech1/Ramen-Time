@@ -119,51 +119,16 @@ int main() {
   require(s.turtle.interactionsThisVisit==2,"a second examine continues the sequence");
   require(s.ambientText.find("Still a pretty nice turtle")!=std::string::npos,"the second Turtle Boy line is shown");
  }
- // --- Miss Ramen exterior examines on Southbridge Street ---
+ // --- Miss Ramen direct entry on Southbridge Street (PR4) ---
  {
   HEAP_SESSION(s); exploreIn(s,AreaId::SouthbridgeStreet);
   auto in=idle(); s.step(in,15); // clear the post-enter input hold
   s.world.walkers[0].x=-5.f; s.world.walkers[0].z=-2.f; // stand at the diner
-  auto talk=idle(); talk[0].interact=true; s.step(talk,15);
-  require(s.missRamen.interactionsThisVisit==1,"examining Miss Ramen registers an interaction");
-  require(s.ambientText.find("1948")!=std::string::npos,"the first Miss Ramen line names 1948");
-  require(s.ambientText.find("Square to enter")==std::string::npos,"the exterior never promises entry");
-  // A second examine (after the first interaction finishes and the button
-  // is released) continues the sequence to the blue pillar.
-  for(int i=0;i<250;i++) s.step(idle(),15); // let the first interaction finish
-  auto talk2=idle(); talk2[0].interact=true; s.step(talk2,15);
-  require(s.missRamen.interactionsThisVisit==2,"a second examine continues the sequence");
-  require(s.ambientText.find("blue pillar")!=std::string::npos,"the second Miss Ramen line names the blue pillar");
-  // Standing at Hurricane Betty's does not examine the diner.
-  for(int i=0;i<250;i++) s.step(idle(),15);
-  s.world.walkers[0].x=5.f; s.world.walkers[0].z=-2.f;
-  auto talk3=idle(); talk3[0].interact=true; s.step(talk3,15);
-  require(s.missRamen.interactionsThisVisit==2,"examining from Betty's side does not advance the diner sequence");
- }
- // --- Miss Ramen interior: the open door admits the party (M4) ---
- {
-  HEAP_SESSION(s); exploreIn(s,AreaId::SouthbridgeStreet);
-  auto in=idle(); s.step(in,15); // clear the post-enter input hold
-  s.world.walkers[0].x=-5.f; s.world.walkers[0].z=-2.f; // stand at the diner
-  // Before the exterior sequence is complete, Square examines, not enters.
-  auto talk=idle(); talk[0].interact=true; s.step(talk,15);
-  require(s.missRamen.interactionsThisVisit==1 && s.missInterior.interactionsThisVisit==0,"an unfinished exterior examines instead of entering");
-  require(s.ambientText.find("1948")!=std::string::npos,"the first press still shows the exterior");
-  // Finish the exterior sequence (four more examines).
-  for(int e=0;e<4;e++) {
-   for(int i=0;i<250;i++) s.step(idle(),15);
-   auto t=idle(); t[0].interact=true; s.step(t,15);
-  }
-  require(s.missRamen.sequenceComplete,"five examines complete the exterior sequence");
-  // The next Square press steps inside the diner (playtest fix
-  // 2026-12-12): a walkable interior, June behind the counter.
-  for(int i=0;i<250;i++) s.step(idle(),15);
-  auto enter=idle(); enter[0].interact=true; s.step(enter,15); s.step(idle(),15);
-  require(s.shopVisit.active && s.shopVisit.isMiss(),"entering Miss Ramen steps inside the diner");
-  require(s.missInterior.interactionsThisVisit==0,"entering alone takes no tour beat");
-  require(s.missRamen.interactionsThisVisit==5,"entering does not advance the exterior sequence");
+  auto talk=idle(); talk[0].interact=true; s.step(talk,15); s.step(idle(),15);
+  require(s.shopVisit.active && s.shopVisit.isMiss(),"Confirm at the diner steps inside directly (PR4, no examine gate)");
+  require(s.missRamen.sequenceComplete && s.missInterior.interactionsThisVisit==0,"entry marks the door open and takes no tour beat");
   require(s.ambientText.find("June is behind the counter")!=std::string::npos,"entry names June behind the counter");
-  // Walk to the counter, open the menu, take tour beat 1.
+  // Walk to the counter, open the menu, first item cooks.
   for(int t=0;t<400 && !s.shopVisit.nearCounter(0);t++) {
    auto in2=idle(); in2[0].z=-1.f; in2[0].x=std::clamp(-s.shopVisit.x[0],-1.f,1.f); s.step(in2,15);
   }
@@ -336,7 +301,7 @@ int main() {
   s.world.walkers[0].x=-5.f; s.world.walkers[0].z=-2.f;
   auto diner=idle(); diner[0].interact=true; s.step(diner,15);
   require(s.totalityWall.interactionsThisVisit==2,"examining from the diner does not advance the wall sequence");
-  require(s.missRamen.interactionsThisVisit==1,"the diner press examines the exterior");
+  require(s.shopVisit.active && s.shopVisit.isMiss(),"the diner press steps inside (PR4)");
  }
  // --- Worcester Common: the city's oldest public green (Historical M9) ---
  {
@@ -607,6 +572,7 @@ int main() {
   s.world.walkers[0].x=-5.f; s.world.walkers[0].z=-2.f;
   auto talk3=idle(); talk3[0].interact=true; s.step(talk3,15);
   require(s.bettysExterior.interactionsThisVisit==2,"examining from the diner does not advance the Betty's sequence");
+  s.leaveShopVisit(15,"You step back outside Miss Ramen onto Southbridge Street."); // PR4 diner press entered
   // Back at Betty's: finish the exterior sequence (three more examines).
   for(int i=0;i<250;i++) s.step(idle(),15);
   s.world.walkers[0].x=5.f; s.world.walkers[0].z=-2.f;

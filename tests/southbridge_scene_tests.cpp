@@ -61,10 +61,10 @@ int main() {
   require(modelTriangleCount(bettys)==204,"the Hurricane Betty's facade has 204 triangles");
   require(modelTriangleCount(bettys)<=kSouthbridgeFacadeBudget,"the Hurricane Betty's facade is inside its 1,200-triangle budget");
   require(modelTriangleCount(chimney)==132,"the chimneyworks has 132 triangles");
-  require(scene.parts.size()==97,"the full scene has 97 parts");
-  require(modelTriangleCount(scene)==1192,"the full scene has 1,192 triangles");
+  require(scene.parts.size()==117,"the full scene has 117 parts (97 facade/dressing + 20 PR4 entrance)");
+  require(modelTriangleCount(scene)==1432,"the full scene has 1,432 triangles (1,192 + 240 PR4 entrance)");
   require(modelTriangleCount(scene)<=kSouthbridgeSceneBudget,"the full scene is inside its 3,000-triangle budget");
-  require(modelTriangleCount(scene)==modelTriangleCount(miss)+modelTriangleCount(totality)+modelTriangleCount(bettys)+modelTriangleCount(chimney)+24,"the scene total is the facades plus the chimneyworks plus the south parapet");
+  require(modelTriangleCount(scene)==modelTriangleCount(miss)+modelTriangleCount(totality)+modelTriangleCount(bettys)+modelTriangleCount(chimney)+264,"the scene total is the facades plus chimneyworks, parapet, and PR4 entrance");
  }
  // --- The three facades are visually distinct: distinct bounds and palettes ---
  {
@@ -117,9 +117,15 @@ int main() {
    {-0.8f,0.8f,def.northGateZ-0.5f,def.northGateZ+0.5f}};
   for(const auto& part:scene.parts) {
    const auto b=meshBounds(part.mesh);
-   for(const auto& t:triggers) {
+   // Living Worcester PR4 exception, documented in the scene
+   // header: the diner entrance frame stands at its own trigger
+   // by design (visible door = interaction zone). Gate-plate
+   // clearance below still applies to every part.
+   const float cx=(b.minX+b.maxX)/2.f,cz=(b.minZ+b.maxZ)/2.f;
+   const bool entrance=cx>=-6.3f && cx<=-3.4f && cz>=-3.2f && cz<=-1.6f;
+   if(!entrance) for(const auto& t:triggers) {
     const float d=distToRect(t[0],t[1],b.minX,b.maxX,b.minZ,b.maxZ);
-    require(d>=2.0f,"no scene part sits inside a radius-2 trigger");
+    require(d>=2.0f,"no scene part sits inside a radius-2 trigger outside the diner entrance");
    }
    for(const auto& p:plates) {
     // Distance between two rectangles: zero when they overlap.
@@ -129,6 +135,23 @@ int main() {
     require(gap>=0.3f,"no scene part sits within 0.3 of a gate plate");
    }
   }
+ }
+ // Entrance contract against actual geometry (PR4).
+ {
+  const auto entrance=buildMissRamenEntrance();
+  require(entrance.parts.size()==20,"the diner entrance is built from real geometry");
+  bool mat=false,menu=false,sign=false; int tabs=0;
+  for(const auto& part:entrance.parts) {
+   const auto b=meshBounds(part.mesh);
+   const float cx=(b.minX+b.maxX)/2.f,cz=(b.minZ+b.maxZ)/2.f;
+   if(b.maxY<=0.05f && near(cx,kMissRamenX,0.01f) && near(cz,kMissRamenZ,0.01f)) mat=true;
+   if(cx>-3.9f && b.maxY>1.f) menu=true;
+   if(near(cx,-5.f,0.01f) && b.minY>2.4f) sign=true;
+   if(cz>-2.85f && cz<-2.6f && b.minY>1.9f && b.maxY<2.2f) ++tabs;
+   if(b.maxY>0.15f && b.minY<1.6f)
+    require(!(cx>-5.5f && cx<-4.5f && cz>-3.1f && cz<-2.2f),"the diner approach lane stays open");
+  }
+  require(mat && menu && sign && tabs==6,"mat, menu board, #812 sign, and striped awning tabs stand at the trigger");
  }
  std::cout<<"southbridge scene tests: "<<checks<<" checks passed\n";
 }

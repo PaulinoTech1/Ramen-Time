@@ -202,6 +202,37 @@ inline Model buildSouthbridgeChimneyworks() {
  for(const auto& p:transformModel(buildVent(),0.9f,0,0.1f,0).parts) m.parts.push_back(p); // vent hood
  return m;
 }
+// Living Worcester PR4: the functional diner entrance at the real
+// trigger (-5,-2). The lunch-car facade sits 8 units north outside
+// the walk bounds; this open entrance frame is where the prompt,
+// the Confirm press, and the return all happen. Cream posts, blue
+// pillar, striped awning tabs (alternating shape), #812 sign panel
+// with three bars, menu board, entry steps, threshold mat. Long
+// cue: striped awning and sign. Medium: cream/blue frame. Short:
+// steps, mat, menu board, prompt. Shape and text, never colour
+// alone. Visual only, no collision; approach lane stays open.
+// This geometry intentionally sits inside the diner trigger
+// radius (visible door = interaction zone, Boss doc section 8.2),
+// the one documented exception to the clearance audit.
+inline Model buildMissRamenEntrance() {
+ Model m; kitDetail::Adder add{m};
+ for(float px:{-5.85f,-4.15f})
+  add.box(px,1.1f,-2.9f,0.09f,1.1f,0.09f,kKitDinerCream); // cream posts
+ add.box(-6.05f,1.1f,-2.9f,0.07f,1.1f,0.07f,kKitDinerBlue,kMatSteel); // blue pillar
+ add.box(-5.f,2.28f,-2.9f,0.95f,0.10f,0.09f,kKitDinerCream); // lintel
+ for(int i=0;i<6;i++) // striped awning tabs
+  add.box(-5.75f+0.3f*static_cast<float>(i),2.05f,-2.72f,0.15f,0.05f,0.18f,i%2==0?kKitDinerBlue:kSouthMuralCream,kMatGround);
+ add.box(-5.f,2.58f,-2.9f,0.7f,0.18f,0.04f,kKitSignPlaque); // #812 sign panel
+ for(int i=0;i<3;i++)
+  add.box(-5.3f+0.3f*static_cast<float>(i),2.58f,-2.85f,0.09f,0.11f,0.02f,kKitBrickSoot); // three bars: 812
+ add.box(-3.65f,0.75f,-2.9f,0.34f,0.55f,0.04f,kKitMenuBoard); // menu board
+ add.box(-3.65f,0.95f,-2.85f,0.24f,0.03f,0.02f,kKitHistoryPanel);
+ add.box(-3.65f,0.75f,-2.85f,0.24f,0.03f,0.02f,kKitHistoryPanel);
+ add.box(-3.65f,0.55f,-2.85f,0.24f,0.03f,0.02f,kKitHistoryPanel);
+ add.box(-5.f,0.05f,-2.55f,0.55f,0.05f,0.14f,kKitIndustryPlate,kMatSteel); // entry step
+ add.box(-5.f,0.02f,-2.f,0.6f,0.02f,0.35f,kKitGroundAsphalt); // threshold mat at trigger
+ return m;
+}
 // The full Southbridge Street scene, in world space for
 // AreaId::SouthbridgeStreet. 90 parts, 1,108 triangles, inside the
 // 3,000-triangle budget. One combined static model per area, per the
@@ -212,6 +243,7 @@ inline Model buildSouthbridgeScene() {
   for(const auto& p:transformModel(part,x,y,z,rotY).parts) m.parts.push_back(p);
  };
  place(buildMissRamenFacade(),kSouthbridgeMissX,0,kSouthbridgeMissZ);
+ for(const auto& p:buildMissRamenEntrance().parts) m.parts.push_back(p); // PR4 entrance at the trigger
  place(buildTotalityWallFacade(),kSouthbridgeTotalityX,0,kSouthbridgeTotalityZ);
  place(buildHurricaneBettysFacade(),kSouthbridgeBettysX,0,kSouthbridgeBettysZ);
  place(buildSouthbridgeChimneyworks(),kSouthbridgeChimneyX,0,kSouthbridgeChimneyZ,3.14159f);
