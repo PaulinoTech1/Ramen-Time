@@ -272,7 +272,12 @@ inline constexpr float kOrchardX=3.f,kOrchardZ=-3.f;
 inline constexpr float kChimneyworksX=0.f,kChimneyworksZ=3.f;
 // The Bellringer's Holy Cross bell tower: Worcester Common (-4,9.98),
 // toward the College of the Holy Cross.
-inline constexpr float kBellTowerX=-4.f,kBellTowerZ=9.98f;
+// Living Worcester Phase D: the Bell Chamber trigger centre moves
+// inside the walk bounds (was z 9.98, centre unreachable, approach
+// tolerance asymmetric; accessibility register FAIL). The disc
+// still clears the Proof Kitchen disc (4.02 apart) and the south
+// gate (4.0 apart); no gate guard changes.
+inline constexpr float kBellTowerX=-4.f,kBellTowerZ=8.9f;
 // The Archivist Chick's downtown library stacks: Kelley Square (3,-3),
 // toward the downtown library.
 inline constexpr float kLibraryStacksX=3.f,kLibraryStacksZ=-3.f;
@@ -369,7 +374,7 @@ struct ChunkDetail { int chunk{-1},count{}; WorldLod lod{WorldLod::Unloaded}; st
 // Hill, Golden rematch, Bancroft miniature), gate plates, and
 // facade rows outside the walk bounds are deliberately not colliders.
 struct PropCollider { AreaId area; float x; float z; float r; const char* name; };
-inline constexpr std::array<PropCollider,175> kPropColliders{{
+inline constexpr std::array<PropCollider,196> kPropColliders{{
  {AreaId::WorcesterCommon,0.f,0.f,1.25f,"Burnside Fountain basin"},
  {AreaId::WorcesterCommon,-6.8f,3.4f,0.5f,"Common tree planter"},
  {AreaId::WorcesterCommon,6.8f,3.4f,0.5f,"Common tree planter"},
@@ -577,8 +582,33 @@ inline constexpr std::array<PropCollider,175> kPropColliders{{
  {AreaId::QuinsigamondLake,-3.1f,8.8f,0.55f,"Lake shoreline rocks"},
  {AreaId::QuinsigamondLake,3.2f,4.2f,0.45f,"brine shack counter"},
  {AreaId::ElmPark,0.f,-3.5f,0.45f,"snowfield kiosk counter"},
- {AreaId::WorcesterCommon,-4.f,9.98f,0.45f,"bell tower counter"},
+ {AreaId::WorcesterCommon,kBellTowerX,kBellTowerZ,0.45f,"bell tower counter"},
  {AreaId::Market,-5.f,-2.f,0.45f,"Golden rematch counter"},
+ // Living Worcester Phase D1 entrance frames (Portland Street and
+ // Worcester Common): posts and menu boards at the functional
+ // triggers, imposed like the Harding Kettle porch. The approach
+ // lane between the posts stays clear.
+ {AreaId::PortlandStreet,-5.99f,1.1f,0.25f,"Ledger & Ladle entrance west post"},
+ {AreaId::PortlandStreet,-4.01f,1.1f,0.25f,"Ledger & Ladle entrance east post"},
+ {AreaId::PortlandStreet,-3.55f,1.1f,0.3f,"Ledger & Ladle menu board"},
+ {AreaId::PortlandStreet,4.01f,1.1f,0.25f,"Track Two entrance west post"},
+ {AreaId::PortlandStreet,5.99f,1.1f,0.25f,"Track Two entrance east post"},
+ {AreaId::PortlandStreet,6.45f,1.1f,0.3f,"Track Two menu board"},
+ {AreaId::PortlandStreet,-5.99f,-2.9f,0.25f,"Lantern House entrance west post"},
+ {AreaId::PortlandStreet,-4.01f,-2.9f,0.25f,"Lantern House entrance east post"},
+ {AreaId::PortlandStreet,-3.55f,-2.9f,0.3f,"Lantern House menu board"},
+ {AreaId::WorcesterCommon,4.01f,1.1f,0.25f,"Conservatory entrance west post"},
+ {AreaId::WorcesterCommon,5.99f,1.1f,0.25f,"Conservatory entrance east post"},
+ {AreaId::WorcesterCommon,6.45f,1.1f,0.3f,"Conservatory menu board"},
+ {AreaId::WorcesterCommon,-0.99f,7.58f,0.25f,"Proof Kitchen entrance west post"},
+ {AreaId::WorcesterCommon,0.99f,7.58f,0.25f,"Proof Kitchen entrance east post"},
+ {AreaId::WorcesterCommon,1.45f,7.58f,0.3f,"Proof Kitchen menu board"},
+ {AreaId::WorcesterCommon,-4.99f,8.0f,0.25f,"Bell Chamber entrance west post"},
+ {AreaId::WorcesterCommon,-3.01f,8.0f,0.25f,"Bell Chamber entrance east post"},
+ {AreaId::WorcesterCommon,-2.55f,8.0f,0.3f,"Bell Chamber menu board"},
+ {AreaId::WorcesterCommon,-5.99f,1.1f,0.25f,"Gilded Ladle entrance west post"},
+ {AreaId::WorcesterCommon,-4.01f,1.1f,0.25f,"Gilded Ladle entrance east post"},
+ {AreaId::WorcesterCommon,-3.55f,1.1f,0.3f,"Gilded Ladle menu board"},
 }};
 // Push a walker out of every solid prop in the area. Returns true if
 // any push happened. A walker exactly at a prop centre is pushed

@@ -210,7 +210,7 @@ inline Model buildCommonPathsMonumentsTreesModel() {
  add.mesh(transformMesh(cylinderMesh(0.8f,0.04f,12),kElmParkX,0.02f,kElmParkZ,0),kCommonSnow[0],kCommonSnow[1],kCommonSnow[2],kMatGround);
  add.mesh(transformMesh(sphereMesh(0.25f,4,6),-0.3f,0.25f,kElmParkZ,0),kCommonSnowMound[0],kCommonSnowMound[1],kCommonSnowMound[2],kMatGround);
  add.mesh(transformMesh(sphereMesh(0.25f,4,6),0.3f,0.25f,kElmParkZ,0),kCommonSnowMound[0],kCommonSnowMound[1],kCommonSnowMound[2],kMatGround);
- // --- Bellringer bell tower at (-4,9.98), beyond the south edge ---
+ // --- Bellringer bell tower at the Bell Chamber trigger (-4,8.9) ---
  add.box(kBellTowerX,0.075f,kBellTowerZ,0.35f,0.075f,0.35f,kKitHistoryPedestal,kMatStone);
  add.box(kBellTowerX,1.0f,kBellTowerZ,0.25f,0.8f,0.25f,kKitBrickAgeDark,kMatBrick);
  add.mesh(transformMesh(coneMesh(0.45f,0.5f,8),kBellTowerX,2.05f,kBellTowerZ,0),kKitSteelSash[0],kKitSteelSash[1],kKitSteelSash[2],kMatSteel);
