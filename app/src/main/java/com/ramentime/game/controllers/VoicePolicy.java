@@ -168,7 +168,8 @@ final class VoicePolicy {
   * modified; this shapes a copy for the ear only. */
  static String clean(String text) {
   if(text==null) return "";
-  String out=text;
+  // Button symbols are drawn over their label text; the ear gets the label.
+  String out=ButtonGlyphs.plain(text);
   out=out.replaceAll("\\[(SHOUT|EXCITED|WHISPER|LAUGH|THOUGHTFUL|NEUTRAL)\\] ?","");
   out=out.replaceAll(" #[0-9A-Fa-f]{6}","");
   out=out.replaceAll("(?m)^[>\\u203A] ","").replaceAll("(?m)^  ","");

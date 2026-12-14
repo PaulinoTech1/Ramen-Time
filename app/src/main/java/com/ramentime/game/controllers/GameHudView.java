@@ -170,6 +170,7 @@ final class GameHudView extends LinearLayout {
  /** The card's touch Pause/Resume button; hidden while a controller drives P1 (MenuControls.touchChromeShown). */
  void pauseButton(boolean shown) { int v=shown?VISIBLE:GONE; if(pauseControl.getVisibility()!=v) pauseControl.setVisibility(v); }
  CharSequence getText() { return source; }
+ private static boolean hasGlyphSpans(CharSequence text) { return text instanceof Spanned && ((Spanned)text).getSpans(0,text.length(),ButtonGlyphSpan.class).length>0; }
  private android.view.ViewTreeObserver.OnGlobalLayoutListener revealListener;
  /** Cancels a pending reveal (N-3): the caller calls this when the scroll was just reset to the top, so a listener registered by an earlier frame cannot fire after the reset and scroll the freshly opened panel back down to its selection. */
  void cancelReveal() {
@@ -252,7 +253,7 @@ final class GameHudView extends LinearLayout {
     String row=hasStats
         ?stats.group(1)+(combat||crowded?"   \u00b7   ":"\n")+stats.group(3)+" HP   \u00b7   "+stats.group(4)+" eggs"+render(stats.group(5))
         :render(line);
-    if(!android.text.TextUtils.equals(player.getText(),row)) player.setText(row);
+    if(!android.text.TextUtils.equals(player.getText().toString(),ButtonGlyphs.plain(row)) || ButtonGlyphs.hasMarker(row)!=hasGlyphSpans(player.getText())) player.setText(ButtonGlyphSpan.apply(row));
    } else {
     if(content.length()>0) content.append('\n');
     content.append(render(line));
@@ -260,7 +261,9 @@ final class GameHudView extends LinearLayout {
   }
   for(int i=partyRow;i<party.getChildCount();i++) party.getChildAt(i).setVisibility(GONE);
   selectionStart=-1; selectionEnd=-1;
-  SpannableStringBuilder styled=new SpannableStringBuilder(content.toString().trim());
+  // Button symbols (2026-12-14): marked button labels become drawn caps;
+  // every offset below is on the plain text, labels included.
+  SpannableStringBuilder styled=ButtonGlyphSpan.apply(content.toString().trim());
   int[] cursorSpan=HudText.changedSelectionSpan(prevStyled,styled.toString());
   if(cursorSpan!=null) { selectionStart=cursorSpan[0]; selectionEnd=cursorSpan[1]; }
   prevStyled=styled.toString();

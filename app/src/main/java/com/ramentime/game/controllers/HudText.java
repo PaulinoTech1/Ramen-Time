@@ -107,6 +107,7 @@ final class HudText {
    case "Map": return "Button 1";
    case "Charge": return "R2";
    case "Retreat": return "Square"; // Collect outside the Market (C9-1 safe return)
+   case "Lock on": return "R3";
    default: return action;
   }
  }
@@ -133,7 +134,52 @@ final class HudText {
    default: return null;
   }
  }
- private static final String[] TOKEN_ACTIONS={"Confirm","Dodge","Collect","Soy sauce","Throw","Guard","Explore","Map","Pause","Charge","Retreat"};
+ private static final String[] TOKEN_ACTIONS={"Confirm","Dodge","Collect","Soy sauce","Throw","Guard","Explore","Map","Pause","Charge","Retreat","Lock on"};
+ // Button symbols (2026-12-14): every authored phrase that names a button
+ // becomes an {Action} token, so the HUD can draw the pad's own button for
+ // it. Runs before the A18/D16 phrase rules, longest phrase first. The
+ // "Action (PlayStation label)" pairs collapse to the token alone: with a
+ // drawn button beside it the old form read "Press Confirm (X)" and, where
+ // a token sat next to its own label, "press X (X) to start lunch".
+ private static final String[][] BUTTON_PHRASES={
+  {"Press Square (Collect) to return to the Market","Press {Retreat} to return to the Market"},
+  {"Press Square to return to the Market","Press {Retreat} to return to the Market"},
+  {"anywhere else, Square returns you to the Market","anywhere else, {Retreat} returns you to the Market"},
+  {"press it again there","press {Collect} again there"},
+  {"then press Square again","then press {Collect} again"},
+  {"Hold Guard (L1) + Confirm (X)","Hold {Guard} + {Confirm}"},
+  {"hold Guard (L1) + Confirm","hold {Guard} + {Confirm}"},
+  {"hold Guard + Confirm","hold {Guard} + {Confirm}"},
+  {"Confirm or Circle:","{Confirm} or {Dodge}:"},
+  {"Lid: Cross/R1","Lid: {Confirm} / {Throw}"},{"Ladle: Circle","Ladle: {Dodge}"},
+  {"Collect: stop","{Collect}: stop"},
+  {"Square picks them up, R1 throws, Circle dodges, hold R2 to charge, L1 guards","{Collect} picks them up, {Throw} throws, {Dodge} dodges, hold {Charge} to charge, {Guard} guards"},
+  {"Square picks up eggs, R1 throws, Circle dodges, hold R2 to charge, L1 guards","{Collect} picks up eggs, {Throw} throws, {Dodge} dodges, hold {Charge} to charge, {Guard} guards"},
+  {"Press R3 to","Press {Lock on} to"},{"R3 arms","{Lock on} arms"},{"[R3: ","[{Lock on}: "},
+  {"Press Confirm","Press {Confirm}"},{"press Confirm","press {Confirm}"},{"Hold Confirm","Hold {Confirm}"},
+  {"Press Collect","Press {Collect}"},{"Press Map","Press {Map}"},
+ };
+ // "Confirm:" as a key hint ("Confirm: next | Circle: leave") at the start
+ // of a line, after a hint separator, or after a sentence. "PRESS CONFIRM!"
+ // (the QTE cue) is uppercase and never matches.
+ private static final java.util.regex.Pattern CONFIRM_HINT=java.util.regex.Pattern.compile("(^|\\| |\\n|\\. )Confirm:");
+ // A token followed by its own PlayStation label in parentheses.
+ private static final java.util.regex.Pattern TOKEN_LABEL=java.util.regex.Pattern.compile("(\\{(?:Confirm|Dodge|Collect|Soy sauce|Throw|Guard|Explore|Map|Pause|Charge|Retreat|Lock on)\\}) \\((?:X|Cross|Circle|Square|Triangle|R1|R2|R3|L1|L2|L3|Options)\\)");
+ // "Press Confirm (X)" names one button twice once X is a symbol; after a
+ // press verb the bracketed label collapses into the token. A legend with
+ // no verb ("Guard (L1), Charge (R2)") keeps the action word and gets the
+ // symbol in its brackets (the legacy rules below).
+ private static final java.util.regex.Pattern VERB_LABEL=java.util.regex.Pattern.compile("(?<![A-Za-z])(Press|press|Hold|hold|Tap|tap|\\+) (?:(Confirm|Guard|Dodge|Collect|Throw|Charge) \\((?:X|Cross|Circle|Square|R1|R2|L1)\\)|Square \\((Collect)\\))");
+ static String buttonPhrases(String line) {
+  String out=line;
+  for(String[] rule:BUTTON_PHRASES) if(out.contains(rule[0])) out=out.replace(rule[0],rule[1]);
+  // After the table, so its longer phrases (the Market retreat, the
+  // Guard + Confirm combos) win.
+  java.util.regex.Matcher verb=VERB_LABEL.matcher(out);
+  if(verb.find()) { StringBuffer b=new StringBuffer(); do verb.appendReplacement(b,verb.group(1)+" {"+(verb.group(2)!=null?verb.group(2):verb.group(3))+"}"); while(verb.find()); verb.appendTail(b); out=b.toString(); }
+  out=TOKEN_LABEL.matcher(out).replaceAll("$1");
+  return CONFIRM_HINT.matcher(out).replaceAll("$1{Confirm}:");
+ }
  // One left-to-right pass: a resolved label is never scanned again, so a
  // label that happens to spell another token's text stays as it is.
  private static String resolveTokens(String text,java.util.function.Function<String,String> labels) {
@@ -152,6 +198,14 @@ final class HudText {
    out.append(c); ++i;
   }
   return out.toString();
+ }
+ /** True when the opening's own text already names the press that moves it
+  * on (the arrival footer, the moves-practice offer, an answer prompt). The
+  * activity's generic "Press X or R1: continue" footer then stays off, so
+  * the first screen never names the same button twice (2026-12-14). */
+ static boolean openingNamesContinue(String opening) {
+  if(opening==null) return false;
+  return opening.contains("Press Confirm") || opening.contains("press Confirm") || opening.contains("{Confirm}");
  }
  static String readable(String line) { return readable(line,HudText::defaultLabel); }
  static String readable(String line,java.util.function.Function<String,String> labels) {
@@ -184,7 +238,7 @@ final class HudText {
   // so non-Sony pads read PlayStation names there. The retreat line
   // with "(Collect)" names the Retreat button (touch: Return to Market),
   // and a label that repeats its action ("Guard (Guard)") collapses.
-  String tokens=line.replace("Cross/R1","Press {Confirm} / {Throw}").replace("Cross to","Press {Confirm} to").replace("Cross:","Press {Confirm}:").replace("Cross or","Press {Confirm} or").replace("Circle:","{Dodge}:").replace("Square picks","{Collect} picks").replace("Square or CANAL MOMENT","{Collect} or CANAL MOMENT").replace("Square (or RAMEN COUNTER again):","{Collect} (or RAMEN COUNTER again):").replace("Square / RAMEN COUNTER:","{Collect} / RAMEN COUNTER:").replace("Square still observes","{Collect} still observes").replace("Square: ramen counter","{Collect}: ramen counter").replace("Press Square (Collect) to return to the Market","Press {Retreat} to return to the Market").replace("Press Square to return to the Market","Press {Retreat} to return to the Market").replace("Press X to","Press {Confirm} to").replace("Triangle (Soy sauce binding)","{Soy sauce} (Soy sauce binding)").replace("L2: explore","{Explore}: explore")
+  String tokens=buttonPhrases(line).replace("Cross/R1","Press {Confirm} / {Throw}").replace("Cross to","Press {Confirm} to").replace("Cross:","Press {Confirm}:").replace("Cross or","Press {Confirm} or").replace("Circle:","{Dodge}:").replace("Square picks","{Collect} picks").replace("Square or CANAL MOMENT","{Collect} or CANAL MOMENT").replace("Square (or RAMEN COUNTER again):","{Collect} (or RAMEN COUNTER again):").replace("Square / RAMEN COUNTER:","{Collect} / RAMEN COUNTER:").replace("Square still observes","{Collect} still observes").replace("Square: ramen counter","{Collect}: ramen counter").replace("Press Square (Collect) to return to the Market","Press {Retreat} to return to the Market").replace("Press Square to return to the Market","Press {Retreat} to return to the Market").replace("Press X to","Press {Confirm} to").replace("Triangle (Soy sauce binding)","{Soy sauce} (Soy sauce binding)").replace("L2: explore","{Explore}: explore")
    .replace("Confirm (X)","Confirm ({Confirm})").replace("Square (Collect)","{Collect} (Collect)").replace("Collect (Square)","Collect ({Collect})").replace("Dodge (Circle)","Dodge ({Dodge})").replace("Guard (L1)","Guard ({Guard})").replace("Aim (L2)","Aim ({Explore})").replace("Throw (R1)","Throw ({Throw})").replace("Charge (R2)","Charge ({Charge})")
    .replaceAll(" #[0-9A-Fa-f]{6}","");
   return resolveTokens(tokens,labels)

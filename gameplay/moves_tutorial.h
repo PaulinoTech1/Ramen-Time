@@ -550,6 +550,6 @@ inline std::string tutorialText(const MovesTutorial& t,unsigned presence=1u,bool
 }
 // The offer line, appended to the arrival page text while the offer is due.
 inline std::string tutorialOfferLine() {
- return "\n\nNew here? Press {Dodge} (Circle) for moves practice, or press {Confirm} (X) to start lunch.";
+ return "\n\nNew here? Press {Dodge} for moves practice, or press {Confirm} to start lunch."; // tokens only: "{Confirm} (X)" read "press X (X)" (2026-12-14)
 }
 }

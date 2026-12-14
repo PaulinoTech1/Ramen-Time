@@ -403,7 +403,10 @@ public final class ControllerActivity extends Activity {
   }
   if(partyRosterText!=null) partyRosterText.setText("12-Player Roster:\n"+fullSlots.toString());
   String title=LobbyRows.partyHeading(joined,crewEnabled,secondWindEnabled);
-  String confirmName=PadLabels.label(controllers.padFamily(),controllers.keyCodeFor(-1,"Confirm")); heading.setText(title+"  ·  Press "+confirmName+" on any controller to join (up to 12)\nD-pad: navigate  ·  "+confirmName+": select  ·  "+PadLabels.label(controllers.padFamily(),controllers.keyCodeFor(-1,"Pause"))+": start"+activeSlots.toString());
+  PadLabels.Family fam=controllers.padFamily(); int confirmKey=controllers.keyCodeFor(-1,"Confirm"), pauseKey=controllers.keyCodeFor(-1,"Pause");
+  String confirmName=ButtonGlyphs.mark(confirmKey,fam==PadLabels.Family.SONY,PadLabels.label(fam,confirmKey)); // drawn as the pad's own button symbol (2026-12-14)
+  String pauseName=ButtonGlyphs.mark(pauseKey,fam==PadLabels.Family.SONY,PadLabels.label(fam,pauseKey));
+  heading.setText(ButtonGlyphSpan.apply(title+"  ·  Press "+confirmName+" on any controller to join (up to 12)\nD-pad: navigate  ·  "+confirmName+": select  ·  "+pauseName+": start"+activeSlots.toString()));
   UsbManager usb=getSystemService(UsbManager.class);
   StringBuilder list=new StringBuilder(LobbyRows.inventoryHeader(controllers.connected.size(),controllers.registry.size(),ControllerRegistry.CAPACITY,Assignments.LIMIT)+"\n");
   for(InputDevice d:controllers.connected.values()) {
