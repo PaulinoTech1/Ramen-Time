@@ -1588,8 +1588,8 @@ struct Session {
    // F7: the purpose (wake the Domain), the seven-bowl structure, and
    // the circle location, so the ritual is playable from guidance
    // alone. F11: the remote direction rides directionClause.
-   if(o.area==world.area) return "Next: Begin the Ramen Convergence here at Worcester Common to wake the Domain. Seven bowls, one press each, at the convergence circle on the east side. Press Confirm at the circle to offer the next bowl.";
-   std::string line="Next: Begin the Ramen Convergence at Worcester Common to wake the Domain. Seven bowls, one press each, at the convergence circle on the east side.";
+   if(o.area==world.area) return "Next: Begin the Ramen Convergence here at Worcester Common to wake the Domain. Seven bowls at the seven seats of the convergence disc on the east side: walk to each seat and press Confirm to offer its bowl.";
+   std::string line="Next: Begin the Ramen Convergence at Worcester Common to wake the Domain. Seven bowls at the seven seats of the convergence disc on the east side.";
    const auto clause=directionClause(o.area);
    if(!clause.empty()) line+=" "+clause;
    return line;
@@ -2462,7 +2462,12 @@ struct Session {
     line="Press Confirm at the convergence circle to face the choice at the secret gate.";
     if(governed) line+=" (The host accepts the choice.)";
    } else if(convClaimable) {
-    line="Press Confirm at the convergence circle to offer Convergence bowl "+std::to_string(std::min(convergence.stepsDone+1,Convergence::stepCount()))+" of 7.";
+    // Phase E3: the prompt names the seat to stand at; at the seat
+    // it names the press. Shape/text, never color alone.
+    if(convergence.nearNextSeat(world.walkers,i))
+     line="Press Confirm at the "+std::string(Convergence::seatName(convergence.stepsDone))+" seat to offer Convergence bowl "+std::to_string(std::min(convergence.stepsDone+1,Convergence::stepCount()))+" of 7.";
+    else
+     line="Walk to the "+std::string(Convergence::seatName(convergence.stepsDone))+" bowl seat on the disc to offer Convergence bowl "+std::to_string(std::min(convergence.stepsDone+1,Convergence::stepCount()))+" of 7.";
     if(governed && convergence.nextUnlocks()) line+=" (The host offers the seventh bowl.)";
    } else if(gateLive) {
     line="The host accepts the choice.";
@@ -2564,7 +2569,7 @@ struct Session {
   if(area==AreaId::Canal && world.nearBrothLab(i) && !defeated(BossId::TonkotsuTitan)) return true;
   if(area==AreaId::WorcesterCommon && world.nearTruffleHouse(i) && !defeated(BossId::TruffleTyrant)) return true;
   if(area==AreaId::WorcesterCommon && world.nearConvergenceCircle(i) && susanoGateOpen(bossProgress,domain) && !bossProgress.susanoDefeated && (!susanoChoice.active || hostConfirms(static_cast<int>(i)))) return true;
-  if(area==AreaId::WorcesterCommon && world.nearConvergenceCircle(i) && convergenceEarned(bossProgress) && !convergence.complete && (!convergence.nextUnlocks() || hostConfirms(static_cast<int>(i)))) return true;
+  if(area==AreaId::WorcesterCommon && world.nearConvergenceCircle(i) && convergence.nearNextSeat(world.walkers,i) && convergenceEarned(bossProgress) && !convergence.complete && (!convergence.nextUnlocks() || hostConfirms(static_cast<int>(i)))) return true;
   if(area==AreaId::Market && world.nearGoldenRematch(i) && !world.nearGate(i) && goldenRematchAvailable(bossProgress)) return true;
   if(area==AreaId::Market && world.nearMarketFrontDoor(i) && !world.nearGate(i)) return true;
   if(area==AreaId::Market && world.nearGreenHillPark(i) && !world.nearGate(i)) return true;
@@ -7606,13 +7611,19 @@ struct Session {
     ambientConfirmHeld[i]=pressed;
     if(!edge) continue;
     if(world.nearGate(i) || bossChallengeAt(i)!=BossId::Count || chatBranchId(i)>=0) continue;
+    // E3: a Convergence seat press (or secret-gate choice) wins over a page turn.
+    if(world.area==AreaId::WorcesterCommon && world.nearConvergenceCircle(i)
+       && (convergence.nearNextSeat(world.walkers,i) || susanoGateOpen(bossProgress,domain))) continue;
     if(openShopAt(world.area,world.walkers[i].x,world.walkers[i].z,bossProgress)!=nullptr) continue;
     ++ambientPage;
     ambientTextTicks=std::max(ambientTextTicks,bannerDwellTicks(ambientText,240,longerPrompts));
     world.requireRelease();
     break;
    }
-   if(ambientTextTicks<60) ambientTextTicks=60; // hold while pages remain
+   // Player-paced hold is for talk/lore pages; generic long banners
+   // (victory, arrival) expire on their authored schedule, with
+   // Confirm paging available inside that window.
+   if(bannerPriorityOf(ambientText)==BannerPriority::Talk && ambientTextTicks<60) ambientTextTicks=60;
   } else {
    for(unsigned i=0;i<12;i++) ambientConfirmHeld[i]=(presence&(1u<<i))!=0 && in[i].connected && !in[i].cancel && (in[i].interact || in[i].fire);
   }
@@ -8395,7 +8406,7 @@ struct Session {
     // the ritual still completes and grants nothing. One of two Domain
     // unlock call sites in the game. Routes after the Susano choice:
     // when the secret gate stands open the choice wins the press.
-    if(world.area==AreaId::WorcesterCommon && world.nearConvergenceCircle(i) && convergenceEarned(bossProgress) && !convergence.complete) {
+    if(world.area==AreaId::WorcesterCommon && world.nearConvergenceCircle(i) && convergence.nearNextSeat(world.walkers,i) && convergenceEarned(bossProgress) && !convergence.complete) {
      // Host authority (Phase F): bowls 1-6 are a shared ritual, but the
      // seventh bowl unlocks the Domain, so when governed only the host
      // slot may offer it. A non-host press is ignored (no consume, no

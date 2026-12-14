@@ -850,7 +850,7 @@ int main() {
    // Rematch beaten, Domain locked: the Convergence at the Common.
    { auto& gld=r.bossProgress.bosses[static_cast<std::size_t>(BossId::GoldenChicken)]; gld.defeated=true; gld.encountered=true; gld.bestPhase=3; }
    r.world.area=AreaId::Market; r.world.refresh(1);
-   require(r.explorationGoal().find("Begin the Ramen Convergence at Worcester Common to wake the Domain. Seven bowls, one press each, at the convergence circle on the east side.")!=std::string::npos,"a beaten Golden Chicken opens the Convergence objective");
+   require(r.explorationGoal().find("Begin the Ramen Convergence at Worcester Common to wake the Domain. Seven bowls at the seven seats of the convergence disc on the east side.")!=std::string::npos,"a beaten Golden Chicken opens the Convergence objective");
    require(r.explorationGoal().find("Take the west gate")!=std::string::npos,"the Convergence points west from the Market through Portland Street");
    require(r.objectiveArea()==AreaId::WorcesterCommon,"the Convergence objective area is the Common");
    // Domain unlocked but the charge not yet spent on the final Golden:
