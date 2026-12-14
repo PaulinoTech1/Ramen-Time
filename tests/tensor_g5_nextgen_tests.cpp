@@ -625,7 +625,7 @@ void testFrontier10NumericalHostility() {
   }
   std::uint64_t digest = a.ticks + static_cast<std::uint64_t>(a.targetHealth);
   for (const auto& p : a.players) if (p.present) digest += static_cast<std::uint64_t>(p.health + p.inventory);
-  CHECK(digest == 3084ull);
+  CHECK(digest == 3044ull); // Collect +5 reload, Boss-acked checksum 2749 (was 3084 at +3)
 
   std::cout << "  [PASS] Frontier 10 (Numerical Hostility & FPCR Audit): FPCR=";
   if (hasFpcr) {

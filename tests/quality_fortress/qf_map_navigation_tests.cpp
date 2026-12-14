@@ -89,9 +89,11 @@ int main() {
     require(s.world.nearLakeShallows(0),"the walker stands in the shallows");
     auto press=idle(); press[0].interact=true;
     s.step(press,1);
-    require(!s.regionalActive() && s.pendingBossChallenge==BossId::BrineMatriarch,
-      "the first Square in the shallows only arms the challenge");
-    s.step(idle(),1); s.step(press,1); // the second, deliberate press starts it
+    require(!s.regionalActive() && s.shopVisit.active,
+      "the first Square in the shallows steps inside, no fight");
+    s.step(idle(),1);
+    s.shopVisit.x[0]=0.f; s.shopVisit.z[0]=kShopVisitCounterZ;
+    s.step(press,1); s.step(idle(),1); s.step(press,1); // counter menu, order the bowl
     require(s.regionalActive() && s.regional->id()==BossId::BrineMatriarch,
       "Square in the shallows starts the Brine Matriarch fight");
     require(s.bossProgress.bosses[static_cast<std::size_t>(BossId::BrineMatriarch)].discovered,

@@ -44,24 +44,29 @@ int main() {
   require(std::abs(p.x-kTechnocopiaEntranceX)<3.f && p.z<0.f,"exit spawns by the Technocopia door, not the rail platform");
   require(!w3.nearRailPlatform(0),"exit spawn is outside the Rail Conductor trigger");
  }
- // 2+5a. Boss challenge is deliberate: first Confirm warns, second starts.
+ // 2+5a. Boss challenge is deliberate (interior flow 2026-12-12):
+ // first Confirm steps inside, ordering at the counter starts.
  // Rail Conductor (pet-the-cat accident) and Chalk Comb (too easy to start).
  {
   HEAP_SESSION(s); exploreIn(s,AreaId::PortlandStreet);
   s.world.walkers[0]={kRailPlatformX,kRailPlatformZ};
   pressInteract(s);
-  require(!s.regionalActive(),"first Confirm at the rail platform does not start the fight");
-  require(has(s.ambientText,"again"),"first Confirm explains the second press");
-  releaseInteract(s); pressInteract(s);
-  require(s.regionalActive(),"second Confirm starts the Rail Conductor fight");
+  require(!s.regionalActive() && s.shopVisit.active,"first Confirm at the rail platform steps inside, no fight");
+  require(has(s.ambientText,"counter"),"entry explains the counter order");
+  releaseInteract(s);
+  s.shopVisit.x[0]=0.f; s.shopVisit.z[0]=kShopVisitCounterZ;
+  pressInteract(s); releaseInteract(s); pressInteract(s);
+  require(s.regionalActive(),"ordering at the counter starts the Rail Conductor fight");
  }
  {
   HEAP_SESSION(s); exploreIn(s,AreaId::WorcesterCommon);
   s.world.walkers[0]={kGeometryHallX,kGeometryHallZ};
   pressInteract(s);
-  require(!s.regionalActive(),"first Confirm at the geometry hall does not start the Chalk Comb");
-  releaseInteract(s); pressInteract(s);
-  require(s.regionalActive(),"second Confirm starts the Chalk Comb fight");
+  require(!s.regionalActive() && s.shopVisit.active,"first Confirm at the geometry hall steps inside, no Chalk Comb");
+  releaseInteract(s);
+  s.shopVisit.x[0]=0.f; s.shopVisit.z[0]=kShopVisitCounterZ;
+  pressInteract(s); releaseInteract(s); pressInteract(s);
+  require(s.regionalActive(),"ordering at the counter starts the Chalk Comb fight");
  }
  // 3. Facade door reads as a door: a tall ground-level door slab at the
  // centre bay, distinct from the window rhythm.
@@ -125,6 +130,15 @@ int main() {
     // the straight line must not cross a neighbouring prop either
     bool clear=true; for(int s=1;s<10;s++) { const float f=static_cast<float>(s)/10.f; if(blocked(c.area,sx+(gx-sx)*f,sz+(gz-sz)*f,&c)) clear=false; }
     if(!clear) continue;
+    // A sealed facade cluster (Miss Ramen diner + entrance posts +
+    // menu board, Living Worcester) has no walker-width gap between
+    // discs: heading through the building is a correct block, not a
+    // single-prop pin. The sweep pins single props; facade
+    // traversability around the ends is covered by human_path_audit.
+    bool sealedCluster=false;
+    for(const auto& o:kPropColliders) if(&o!=&c && o.area==c.area &&
+      std::hypot(c.x-o.x,c.z-o.z)<c.r+o.r+0.64f) sealedCluster=true;
+    if(sealedCluster) continue;
     DistrictWorld w; w.enter(1); w.area=c.area; w.gateCooldown=0; w.walkers[0]={sx,sz};
     for(int t=0;t<400 && std::hypot(w.walkers[0].x-gx,w.walkers[0].z-gz)>0.3f;t++) {
      auto in=idle(); const float dx=gx-w.walkers[0].x,dz=gz-w.walkers[0].z,n=std::hypot(dx,dz);

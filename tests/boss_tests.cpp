@@ -38,7 +38,7 @@ int main() {
  for(int t=0;t<80;t++) ammo.step(refill);
  for(int i=0;i<4;i++) check(ammo.players[static_cast<std::size_t>(i)].inventory==24); // refill needs a supply pile: only the 4 present players stand on piles
  ammo.players[0].x=-5; ammo.players[0].z=0; ammo.players[0].inventory=0; ammo.players[0].pickupCooldown=0;
- ammo.step(refill); check(ammo.players[0].inventory==3);
+ ammo.step(refill); check(ammo.players[0].inventory==5); // Collect reload +5 (Boss-acked checksum 2749)
  ammo.players[0].x=5; ammo.players[0].z=-3; ammo.players[0].inventory=23; ammo.players[0].pickupCooldown=0; ammo.players[0].refillTicks=0;
  ammo.step(refill); check(ammo.players[0].inventory==24);
  ramen::GoldenChicken flying; float startX=flying.x;

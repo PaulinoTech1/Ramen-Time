@@ -1736,7 +1736,7 @@ inline std::string worldText(const DistrictWorld& w,unsigned presence,bool canal
   if(w.area==AreaId::Market) { text+=areaArrivalLine(w.area,missRamenEnterable,bossDiscovered); text+="\n"; }
   if(w.area==AreaId::Market) {
    if(goldenDefeated) text+="The Golden Chicken is beaten, but it returns for a rematch. Step inside the Kuru Kuru Ramen Counter and press Confirm to step inside, walk to the counter, and order The Four-Ajitama Bowl again.\n";
-   else if(goldenRematchAvailable) text+="The Golden Chicken has returned to the Market. All fourteen seals are collected. Step inside the Kuru Kuru Ramen Counter and press Confirm to step inside, walk to the counter, and order The Four-Ajitama Bowl for the final rematch.\n";
+   else if(goldenRematchAvailable) text+="The Golden Chicken has returned to the Market.\nAll fourteen seals are collected.\nStep inside the Kuru Kuru Ramen Counter and press Confirm to step inside, walk to the counter, and order The Four-Ajitama Bowl for the final rematch.\n";
    text+="Green Hill Park (east): Worcester's largest park, almost 500 acres, Green family estate since 1754. Press Confirm to examine it.\n";
    // Historical Easter eggs (M7): bitmask follows kHistoricalEasterEggs
    // order (see gameplay/historical_easter_eggs.h): bit 0 smiley, 1 valentines.

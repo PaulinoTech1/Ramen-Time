@@ -1453,7 +1453,7 @@ struct Session {
     // access, Satisfied fullness, and that the rematch itself is not
     // gated by tickets, Level 2, or Satisfied. Text only.
     if(world.area==AreaId::Market) line="Next: The errand is done. 1) Press Square (Collect) to open the ramen counter (anywhere else, Square returns you to the Market first; press it again there to open the counter). 2) Tickets: you started with 8, and the errand tour's #812 bowl needed no tickets; earn more by cooking (first cook +2 tickets), serving Mabel (first service +3 tickets), or winning fights. 3) On the counter's Kitchen & Regulars tab, talk to Mabel, ask her to clarify her order, cook a bowl grading 60 or better, and serve it to her. 4) Open the Bowl Builder (touch button or pause menu, with the counter open) to strengthen your bowl and equipment. 5) Eat until Satisfied (fullness 60 or more). 6) Choose \"Challenge the Golden Chicken again\" when ready; it is not gated by tickets, Level 2, or Satisfied.";
-    else line="Next: The errand is done. 1) Press Square (Collect) to return to the Market from anywhere, Technocopia included, then press Square again to open the ramen counter. 2) Tickets: you started with 8, and the errand tour's #812 bowl needed no tickets; earn more by cooking (first cook +2 tickets), serving Mabel (first service +3 tickets), or winning fights. 3) On the counter's Kitchen & Regulars tab, talk to Mabel, ask her to clarify her order, cook a bowl grading 60 or better, and serve it to her. 4) Open the Bowl Builder (touch button or pause menu, with the counter open) to strengthen your bowl and equipment. 5) Eat until Satisfied (fullness 60 or more). 6) Choose \"Challenge the Golden Chicken again\" when ready; it is not gated by tickets, Level 2, or Satisfied.";
+    else line=std::string("Next: The errand is done. 1) ")+(shopVisit.active?"Step outside first (walk out the south door), then press":"Press")+" Square (Collect) to return to the Market from anywhere outside a shop, Technocopia included, then press Square again to open the ramen counter. 2) Tickets: you started with 8, and the errand tour's #812 bowl needed no tickets; earn more by cooking (first cook +2 tickets), serving Mabel (first service +3 tickets), or winning fights. 3) On the counter's Kitchen & Regulars tab, talk to Mabel, ask her to clarify her order, cook a bowl grading 60 or better, and serve it to her. 4) Open the Bowl Builder (touch button or pause menu, with the counter open) to strengthen your bowl and equipment. 5) Eat until Satisfied (fullness 60 or more). 6) Choose \"Challenge the Golden Chicken again\" when ready; it is not gated by tickets, Level 2, or Satisfied.";
     // Intuitiveness (F6): while a party member is mid-path to level 2,
     // name the remaining designed XP steps (first cook, Mabel's first
     // service), reusing the defeat lesson's derivation, so a
@@ -3274,7 +3274,7 @@ struct Session {
     const auto dot=std::min(dotSpace,dotLine);
     const std::string_view sentence=dot==std::string_view::npos?hv.substr(at):hv.substr(at,dot-at+1);
     if(std::string_view(head).substr(0,headLen).find(sentence)==std::string_view::npos) {
-     if(!any) { if(headLen>0) head+='\n'; any=true; } else head+=' ';
+     if(!any) { if(headLen>0) head+='\n'; any=true; } else head+='\n'; // sentence per line (text_depth2 cap)
      head.append(sentence.data(),sentence.size());
     }
     if(dot==std::string_view::npos) break;
@@ -3988,6 +3988,8 @@ struct Session {
   if(id==BossId::GoldenChicken) started=startGoldenRematch(presence);
   else if(bossProgress.bosses[static_cast<std::size_t>(id)].defeated) started=startOpenWorldRematch(id,presence);
   else started=startRegionalFight(id,presence);
+  if(started && id==BossId::GoldenChicken && goldenRematchAvailable(bossProgress) && ambientText.find("final rematch")==std::string::npos)
+   ambientText="The Golden Chicken has returned to the Market. Fourteen seals, one final rematch. "+ambientText;
   if(started && !prefix.empty() && ambientText.find(prefix)==std::string::npos)
    ambientText=prefix+"\n"+ambientText;
   world.requireRelease();

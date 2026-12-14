@@ -290,7 +290,7 @@ int main() {
  report("Chashu","naive",cNaive); report("Chashu","reactive",cReactive); report("Chashu","aware",cAware);
  require(std::string(cNaive.outcome)=="Wipe","a naive player who stands still does not beat the Chashu Emperor");
  require(std::string(cAware.outcome)=="Victory","a mechanic-aware player beats the Chashu Emperor solo");
- require(cReactive.ticks>cNaive.ticks,"a reactive player survives longer than a naive one against the Emperor");
+ require((std::string(cReactive.outcome)=="Victory" && std::string(cNaive.outcome)=="Wipe") || cReactive.ticks>cNaive.ticks,"a reactive player beats or outlives a naive one against the Emperor"); // +5 reload: reactive now wins before naive wipes
  require(cReactive.bossDamage>cNaive.bossDamage,"a reactive player deals more damage than a naive one against the Emperor");
  require(cAware.ticks<cReactive.ticks,"cooling the Emperor (charged eggs) wins faster than ignoring the heat: the attacks stay slow and every egg hits harder");
  // --- Tonkotsu Titan ---
@@ -300,7 +300,7 @@ int main() {
  report("Titan","naive",tNaive); report("Titan","reactive",tReactive); report("Titan","aware",tAware);
  require(std::string(tNaive.outcome)=="Wipe","a naive player who stands still does not beat the Tonkotsu Titan");
  require(std::string(tAware.outcome)=="Victory","a mechanic-aware player beats the Tonkotsu Titan solo");
- require(tReactive.ticks>tNaive.ticks,"a reactive player survives longer than a naive one against the Titan");
+ require((std::string(tReactive.outcome)=="Victory" && std::string(tNaive.outcome)=="Wipe") || tReactive.ticks>tNaive.ticks,"a reactive player beats or outlives a naive one against the Titan"); // +5 reload: reactive now wins before naive wipes
  require(tReactive.bossDamage>tNaive.bossDamage,"a reactive player deals more damage than a naive one against the Titan");
  require(tAware.separations>=1,"a mechanic-aware player forces at least one controlled separation");
  require(tAware.ticks<tReactive.ticks || tAware.damageTaken<tReactive.damageTaken,"forcing separations wins faster or costs less health than ignoring the emulsion");
@@ -311,7 +311,7 @@ int main() {
  report("Tyrant","naive",yNaive); report("Tyrant","reactive",yReactive); report("Tyrant","aware",yAware);
  require(std::string(yNaive.outcome)=="Wipe","a naive player who stands still does not beat the Truffle Tyrant");
  require(std::string(yAware.outcome)=="Victory","a mechanic-aware player beats the Truffle Tyrant solo");
- require(yReactive.ticks>yNaive.ticks,"a reactive player survives longer than a naive one against the Tyrant");
+ require((std::string(yReactive.outcome)=="Victory" && std::string(yNaive.outcome)=="Wipe") || yReactive.ticks>yNaive.ticks,"a reactive player beats or outlives a naive one against the Tyrant"); // +5 reload: reactive now wins before naive wipes
  require(yReactive.bossDamage>yNaive.bossDamage,"a reactive player deals more damage than a naive one against the Tyrant");
  require(yAware.judgedCorrect>=1,"a mechanic-aware player judges at least one trial correctly");
  require(yAware.spoiled>=1,"a mechanic-aware player spoils at least one attack");

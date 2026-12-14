@@ -34,12 +34,16 @@ static void pressInteract(Session& s) {
  auto in=idle(); in[0].interact=true; s.step(in,1);
  s.step(idle(),1); // release, so the next press is a fresh edge
 }
-// Order the Kettle Warden's bowl: two Confirm presses at the
-// pressure house, the deliberate two-press flow.
+// Order the Kettle Warden's bowl (boss-shop interior flow,
+// 2026-12-12): Confirm steps inside, walk to the counter, menu,
+// order the signature bowl. Counter position is fixture-placed;
+// walkable route is proven in boss_shop_visit.
 static void orderKettle(Session& s) {
  s.world.walkers[0]={kPressureHouseX,kPressureHouseZ};
- pressInteract(s); // arm: read the menu
- pressInteract(s); // confirm: the fight begins
+ pressInteract(s); // step inside, no fight
+ s.shopVisit.x[0]=0.f; s.shopVisit.z[0]=kShopVisitCounterZ;
+ pressInteract(s); // counter menu
+ pressInteract(s); // order: the fight begins
 }
 int main() {
  // Canon pins.
@@ -83,7 +87,9 @@ int main() {
   s.progress.defeats=1;
   for(int i=0;i<kSealCount;++i) s.bossProgress.bosses[static_cast<std::size_t>(i)].defeated=true;
   s.world.walkers[0].x=-5.f; s.world.walkers[0].z=-2.f;
-  pressInteract(s); pressInteract(s);
+  pressInteract(s); // step inside Kuru Kuru
+  s.shopVisit.x[0]=0.f; s.shopVisit.z[0]=kShopVisitCounterZ;
+  pressInteract(s); pressInteract(s); // counter menu, order
   require(s.regionalActive(),"the Market interaction starts the final Golden rematch");
   require(has(s.ambientText,"final rematch"),"Market rematch context survives");
   require(has(s.ambientText,"sets down") && has(s.ambientText,"Shell Shock"),

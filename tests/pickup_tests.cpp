@@ -10,13 +10,13 @@ int main() {
  for(const auto& p:a.players) require(p.inventory==0); // No unrequested collection in combat.
  for(int slot=0;slot<4;slot++) {
   in[slot].collect=true; a.clearEvents(); a.step(in); in[slot].collect=false;
-  require(a.players[slot].inventory==3 && (a.players[slot].events&1)!=0);
-  require(a.players[slot].lastPickupDelta==3 && a.freshPickupDelta(slot)==3); // Batch B/A8: the full +3 is recorded while fresh.
+  require(a.players[slot].inventory==5 && (a.players[slot].events&1)!=0);
+  require(a.players[slot].lastPickupDelta==5 && a.freshPickupDelta(slot)==5); // Batch B/A8: the full +5 (Boss-acked checksum 2749) is recorded while fresh.
   for(int other=0;other<4;other++) if(other!=slot) require((a.players[other].events&1)==0);
  }
  a.players[0].refillTicks=0; a.players[0].inventory=23; in[0].collect=true;
  a.step(in); require(a.players[0].inventory==24);
- require(a.players[0].lastPickupDelta==1 && a.freshPickupDelta(0)==1); // Batch B/A8: the cap clips +3 to +1, and the recorded delta is the actual +1.
+ require(a.players[0].lastPickupDelta==1 && a.freshPickupDelta(0)==1); // Batch B/A8: the cap clips +5 to +1, and the recorded delta is the actual +1.
  a.players[0].inventory=0; a.step(in); require(a.players[0].inventory==0); // Shared cooldown.
  in[0].collect=false; for(int t=0;t<16;t++) a.step(in);
  a.players[0].x=0; a.players[0].z=0; in[0].collect=true; a.step(in); require(a.players[0].inventory==0);
@@ -26,11 +26,11 @@ int main() {
  in[0].cancel=false; a.players[0].stunTicks=1; a.step(in); require(a.players[0].inventory==0);
  a.players[0].health=0; a.step(in); require(a.players[0].inventory==0);
  a.players[0].health=100; a.players[0].refillTicks=0; in[0].fire=true;
- a.clearEvents(); a.step(in); require(a.players[0].inventory==2 && (a.players[0].events&3)==3);
+ a.clearEvents(); a.step(in); require(a.players[0].inventory==4 && (a.players[0].events&3)==3);
  // Supply boundary and all eight locations.
  for(int supply=0;supply<8;supply++) {
   auto& p=a.players[0]; p.x=ramen::Arena::supplyX(supply); p.z=ramen::Arena::supplyZ(supply); p.refillTicks=0; p.inventory=0;
-  in[0].fire=false; a.step(in); require(p.inventory==3);
+  in[0].fire=false; a.step(in); require(p.inventory==5);
  }
  // Batch B/A8: the display window is 60 ticks; the record persists after it expires.
  {

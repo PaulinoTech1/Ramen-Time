@@ -65,14 +65,18 @@ int main() {
    HEAP_SESSION(s);
    exploreIn(s,static_cast<AreaId>(a));
    setupPhase(s,phase);
-   s.world.scooters[0].riding=true;
+   s.world.scooters[0].owned=true; s.world.scooters[0].riding=true; // depth6: unowned ride is corrupt, no pointer
    const std::string goal=s.explorationGoal();
    require(!goal.empty(),"guide goal never empty");
    require(s.mapDestinationEffective()==s.objectiveArea(),"map destination agrees with objective area");
    const std::string scooter=s.scooterObjectiveLine(15);
    if(has(goal,"Press Square (Collect) to return to the Market")) {
-    require(!has(scooter,"gate"),"scooter pointer does not contradict Collect guidance");
-    require(has(scooter,"Collect"),"scooter pointer names the Collect return the guide names");
+    if(s.world.inTechnocopia()) {
+     require(scooter.empty(),"scooters stay outside Technocopia: no indoor scooter pointer");
+    } else {
+     require(!has(scooter,"gate"),"scooter pointer does not contradict Collect guidance");
+     require(has(scooter,"Collect"),"scooter pointer names the Collect return the guide names");
+    }
    }
    // Arrow waypoint, when present outdoors, sits on a gate side or
    // an in-area spot: never NaN, never outside the area bounds.

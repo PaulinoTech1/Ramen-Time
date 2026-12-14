@@ -137,7 +137,13 @@ int main() {
   in[0].guard = true;
   in[0].interact = true;
   s->step(in, 1u);
-  require(s->regional.has_value() && s->regional->id() == BossId::KettleWarden, "Guard+Confirm launches open-world sparring rematch");
+  require(s->shopVisit.active && !s->regionalActive(), "Guard+Confirm steps inside for sparring, no instant fight");
+  in[0].guard = false; in[0].interact = false; s->step(in, 1u);
+  s->shopVisit.x[0] = 0.f; s->shopVisit.z[0] = kShopVisitCounterZ;
+  in[0].interact = true; s->step(in, 1u); // counter menu
+  in[0].interact = false; s->step(in, 1u);
+  in[0].interact = true; s->step(in, 1u); // order
+  require(s->regional.has_value() && s->regional->id() == BossId::KettleWarden, "ordering launches open-world sparring rematch");
  }
 
  std::cout << "kaedama_and_dailies_tests: " << gChecks << " checks PASS\n";
