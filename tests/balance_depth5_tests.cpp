@@ -14,6 +14,10 @@
 // correction: Golden rematch 0/120 is a crew-off homogeneous-cell
 // fact, not a game fact. With the default crew, aggressive solo
 // wins 2/8 and stochastic 3/8; a mixed 12P party wins 1/8.
+// Boss decision 2026-12-14 17:37 EST: accept all balance re-pins, no
+// tuning. Passive crew grid re-measured 141/152 (281/304 extended),
+// Golden 7/8 (13/16 extended) after Collect +5. Report:
+// balance-remeasure-2026-12-14.md.
 #include <array>
 #include <cmath>
 #include <cstdint>
@@ -217,10 +221,13 @@ int main() {
   // a revive, and the crew reaches a player downed behind shop
   // furniture or past the boss body, so the passive human is picked
   // back up instead of staying down. Timeouts unchanged at 3.
-  require(crewSolo[1].wins == 138 && crewSolo[1].timeouts == 3,
+  // Boss-accepted re-pin 2026-12-14 (Collect +5): 138 -> 141 wins,
+  // Golden 3 -> 7 of 8; extended 16-seed grid 281/304, Golden 13/16.
+  // Grid total inside noise, Golden shift real; no tuning.
+  require(crewSolo[1].wins == 141 && crewSolo[1].timeouts == 3,
           "passive crew stall cell unchanged, re-measure if cap moves");
-  require(crewSolo[1].winsByBoss[17] == 3,
-          "Golden falls three times to default-crew solo passive");
+  require(crewSolo[1].winsByBoss[17] == 7,
+          "Golden falls seven times to default-crew solo passive");
   // Tonkotsu crew drag: aggressive crew wins all 8 probe seeds but
   // the longest win runs 25,580 ticks (7.1 minutes) against a 27s
   // median at 4P. Pin the drag so a fix re-measures it.
