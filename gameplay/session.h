@@ -78,6 +78,7 @@
 #include "street_pets.h"
 #include "wave2_residents.h"
 #include "city_pantry.h"
+#include "sunday_hall.h"
 #include "living_chatter.h"
 #include "worcester_wave3_lore.h"
 #include "wooboxes.h"
@@ -415,6 +416,7 @@ struct Session {
  StreetPets streetPets{};
  Wave2ResidentsState wave2Residents{};
  CityPantryState cityPantry{}; // City Pantry: transient line rotation only; gifts land in the saved owned-ingredient bits
+ SundayHallState sundayHall{}; // The Sunday Hall: transient hunt; the pay lands in the saved owned-ingredient bits
  Wave3LoreState wave3Lore{};
  WooBoxState wooBoxes{};
  std::array<int,kDistrictShopCount> shopCooldownTicks{};
@@ -2669,6 +2671,9 @@ struct Session {
  // selection line instead.
  // City Pantry: a vendor is open by their hour window or, for the
  // rain vendor, while the rain is felt outdoors.
+ // The Sunday Hall (sunday_hall.h): open on world days 7, 14, 21...
+ // from 9 AM to 4 PM.
+ bool sundayHallOpenNow() const { return sundayHallOpen(clock.day,clock.hour()); }
  bool pantryOpen(int vendor) const {
   if(vendor<0 || vendor>=kPantryVendorCount) return false;
   return pantryVendorOpen(kPantryVendors[static_cast<std::size_t>(vendor)],clock.hour(),localWeather().rainFelt());
@@ -3266,6 +3271,11 @@ struct Session {
     // right before the pantry, so the prompt sits at the same place.
     if(!head.empty()) head+="\n";
     appendPlayerLabel(head,i); head+=": "; head+=recipeTracePrompt(rt);
+   } else if(const int sh=nearestSundayHallSpot(world.area,world.walkers[i].x,world.walkers[i].z,sundayHallOpenNow()); sh>=0) {
+    // The Sunday Hall: Mo's table and the junk boxes, routed with the
+    // quest objects, right before the pantry.
+    if(!head.empty()) head+="\n";
+    appendPlayerLabel(head,i); head+=": "; appendSundayHallPrompt(head,sh,sundayHallOpenNow());
    } else if(const int pv=nearestPantryVendor(world.area,world.walkers[i].x,world.walkers[i].z); pv>=0) {
     // City Pantry: routed right after the residents and before the
     // plaques, so the prompt sits at the same place in this chain.
@@ -8579,6 +8589,54 @@ struct Session {
       ambientText=recipeTraceFoundText(quests,rt);
       ambientTextTicks=ajitamaLoreDwellTicks(ambientText,longerPrompts);
       progress.changed();
+      world.requireRelease(); return;
+     }
+    }
+    // The Sunday Hall (sunday_hall.h): Mo's buyers want a piece of old
+    // Worcester described by its history; dig through the boxes, bring
+    // it back, three a Sunday, and Mo pays in kind. Closed, Mo's board
+    // says which day is the next Sunday. Before the pantry.
+    if(!world.nearGate(i)) {
+     const bool hallOpen=sundayHallOpenNow();
+     const int sh=nearestSundayHallSpot(world.area,world.walkers[i].x,world.walkers[i].z,hallOpen);
+     if(sh>=0) {
+      if(!hallOpen) {
+       ambientText=sundayHallClosedText(clock.day,clock.hour());
+      } else {
+       sundayHall.syncDay(clock.day);
+       if(sh<kSundayHallBoxCount) {
+        ambientText=sundayHall.digBox(sh);
+       } else {
+        const int asked=sundayHall.request();
+        switch(sundayHall.talkMo()) {
+         case SundayHallState::MoResult::Ask:
+         case SundayHallState::MoResult::Repeat:
+          ambientText=sundayHallAskText(asked,sundayHall.finds); break;
+         case SundayHallState::MoResult::Delivered: {
+          ambientText=sundayHallDeliveredText(asked);
+          if(sundayHall.finds<kSundayHallFinds) { ambientText+="\n"; ambientText+=sundayHallAskText(sundayHall.request(),sundayHall.finds); sundayHall.asked=true; break; }
+          sundayHall.paid=true;
+          std::string paid;
+          for(unsigned p=0;p<12;p++) {
+           if((presence&(1u<<p))==0) continue;
+           const int ing=sundayHallPayIngredient(loadouts[p]);
+           if(ing<0) continue;
+           loadouts[p].ownedIngredients|=1u<<static_cast<unsigned>(ing);
+           if(!paid.empty()) paid+=", ";
+           appendPlayerLabel(paid,p); paid+=": "; paid+=kIngredients[static_cast<std::size_t>(ing)].name;
+          }
+          ambientText+="\nMO: Three for three. My buyers pay me, I pay you, in kind.";
+          if(!paid.empty()) { ambientText+=" ("; ambientText+=paid; ambientText+=")"; applyBuilds(); progress.changed(); }
+          else ambientText+=" You've got every noodle and broth I could trade for, so take this: a fold chart, folds drawn like a map. Don't ask me of what.";
+          break;
+         }
+         case SundayHallState::MoResult::Done:
+          ambientText="MO: That's my three buyers. Come back next Sunday, the boxes turn over."; break;
+        }
+        markNpcDialogue(ambientText);
+       }
+      }
+      ambientTextTicks=ajitamaLoreDwellTicks(ambientText,longerPrompts);
       world.requireRelease(); return;
      }
     }

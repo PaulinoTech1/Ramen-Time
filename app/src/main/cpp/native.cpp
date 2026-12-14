@@ -1865,6 +1865,41 @@ void drawDistrict(unsigned presence) {
         if (ramen::npcVisible(v.x, v.z, v.look.height, currentCameraFrame, aspect, marketProjection)) drawNpc(v.x, v.z, v.look, npcTicks);
       }
     }
+    // The Sunday Hall (sunday_hall.h): Mo's folding table and sandwich
+    // board are always on the sidewalk; on a Sunday from 9 to 4 Mo
+    // stands behind the table, a string of bulbs is lit, and the five
+    // junk boxes sit out on blankets. Low dressing, walk-through like
+    // the pantry carts.
+    if (world.area == ramen::AreaId::SouthbridgeStreet) {
+      const bool hallOpen = session.sundayHallOpenNow();
+      const float mx = ramen::kSundayHallMoX, mz = ramen::kSundayHallMoZ - 0.55f;
+      if (ramen::npcVisible(mx, mz, 1.6f, currentCameraFrame, aspect, marketProjection)) {
+        contactShadow(mx, mz, .60f, .34f);
+        box(mx, 0.70f, mz, 0.62f, 0.03f, 0.30f, 0.62f, 0.56f, 0.46f);                 // folding table top
+        box(mx - 0.54f, 0.34f, mz, 0.03f, 0.34f, 0.26f, 0.30f, 0.30f, 0.32f);         // table legs
+        box(mx + 0.54f, 0.34f, mz, 0.03f, 0.34f, 0.26f, 0.30f, 0.30f, 0.32f);
+        box(mx + 0.86f, 0.42f, mz + 0.62f, 0.24f, 0.42f, 0.04f, 0.18f, 0.20f, 0.20f);  // sandwich board (chalk)
+        box(mx + 0.86f, 0.56f, mz + 0.67f, 0.18f, 0.20f, 0.005f, 0.86f, 0.86f, 0.80f); // chalk lettering
+        if (hallOpen) {
+          const float glow = 0.85f + 0.15f * std::sin(static_cast<float>(npcTicks) * 0.06f);
+          for (int bl = 0; bl < 5; ++bl) box(mx - 0.60f + 0.30f * static_cast<float>(bl), 1.55f, mz - 0.20f, 0.04f, 0.05f, 0.04f, 0.98f * glow, 0.86f * glow, 0.50f * glow); // bulbs
+          box(mx, 1.60f, mz - 0.20f, 0.66f, 0.01f, 0.01f, 0.16f, 0.16f, 0.16f);        // bulb wire
+          box(mx - 0.30f, 0.78f, mz, 0.08f, 0.05f, 0.08f, 0.74f, 0.62f, 0.30f);        // brass on the table
+          box(mx + 0.22f, 0.80f, mz, 0.12f, 0.07f, 0.06f, 0.34f, 0.52f, 0.56f);        // a tin box
+          if (ramen::npcVisible(ramen::kSundayHallMoX, ramen::kSundayHallMoZ, ramen::kSundayHallMoLook.height, currentCameraFrame, aspect, marketProjection))
+            drawNpc(ramen::kSundayHallMoX, ramen::kSundayHallMoZ - 0.95f, ramen::kSundayHallMoLook, npcTicks);
+        }
+      }
+      if (hallOpen) {
+        for (const auto& hb : ramen::kSundayHallBoxes) {
+          if (!ramen::npcVisible(hb.x, hb.z, 0.6f, currentCameraFrame, aspect, marketProjection)) continue;
+          box(hb.x, 0.012f, hb.z, 0.46f, 0.012f, 0.36f, 0.56f, 0.20f, 0.18f);         // blanket
+          box(hb.x - 0.12f, 0.14f, hb.z - 0.06f, 0.22f, 0.14f, 0.16f, hb.r, hb.g, hb.b); // the box
+          box(hb.x + 0.24f, 0.05f, hb.z + 0.14f, 0.08f, 0.04f, 0.06f, 0.82f, 0.78f, 0.60f); // spilled junk
+          box(hb.x + 0.18f, 0.04f, hb.z - 0.16f, 0.05f, 0.03f, 0.10f, 0.50f, 0.56f, 0.62f);
+        }
+      }
+    }
     // The Ramen That Never Arrived (unclaimed_bowl.h): only the next
     // sighting on the courier's trail stands in the world, with a lit
     // lamp in its hours.
