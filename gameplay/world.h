@@ -1604,7 +1604,7 @@ inline bool validWorld(const DistrictWorld& w) {
 // other first line is unconditional. Returns "" only for AreaId::Count.
 inline std::string areaArrivalLine(AreaId area,bool missRamenEnterable,unsigned bossDiscovered=0) {
  switch(area) {
-  case AreaId::Market: return "Worcester Public Market, the Green Street food hall. Kuru Kuru Ramen Counter is the centre stall, first shop in the city; press Collect to open the counter. The other stalls are shuttered. The Smiley face and valentine plaques stand here; Worcester labels everything.";
+  case AreaId::Market: return "Worcester Public Market, Green Street food hall. Kuru Kuru Ramen Counter is the centre stall, first shop in the city; press Collect to open the counter. Other stalls shuttered. Smiley face here.";
   case AreaId::Canal: return "Blue paving marks the BURIED canal, not an existing open waterway. Return to Market for food/customer/cat.";
   case AreaId::PortlandStreet: return "Technocopia entrance (44 Portland Street): Press Confirm at the building to enter the lobby.";
   case AreaId::KelleySquare: return "Kelley Square: the square, the circle, the negotiations. A three-decker row marker stands here. The Stuggle Brother wanders here on afternoons. Listen for the shout.";
