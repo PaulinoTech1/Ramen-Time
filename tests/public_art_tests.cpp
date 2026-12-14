@@ -17,8 +17,10 @@ int main() {
  require(t->assetStatus==ArtAssetStatus::LicensePending,"Totality is LICENSE_PENDING, not a claimed reproduction");
  require(t->interaction==ArtInteraction::Inspect,"Totality interaction is inspect");
  require(std::string(t->hostBuilding).find("George's Coney Ramen")!=std::string::npos,"in-game host uses the established George's Coney Ramen name");
- bool coneyInShops=false; for(const auto& s : kWorldShops) if(std::string(s)=="George's Coney Ramen") coneyInShops=true;
- require(coneyInShops,"George's Coney Ramen is already the established world shop name (Part IV.5 naming check)");
+ // Living Worcester PR1: George's Coney Ramen remains the Totality
+ // wall's host-building name (asserted above); it is no longer
+ // presented as a nearby shop by the removed kWorldShops cycle.
+ require(std::string(t->hostBuilding).find("Coney")!=std::string::npos,"Totality host building keeps its established name");
  require(std::string(artAssetStatusName(t->assetStatus))=="LICENSE_PENDING","status name is LICENSE_PENDING");
  const auto* m=artworkById("mooncake");
  require(m!=nullptr,"Mooncake is registered");

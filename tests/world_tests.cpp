@@ -92,9 +92,30 @@ ramen::Narrative completed() { ramen::Narrative n; for(int i=0;i<6;i++) { n.emit
 int main() {
  using namespace ramen;
  require(validWorldDefinitions() && kAreas.size()==12 && kAreas[0].east==AreaId::Canal && kAreas[1].west==AreaId::Market && kAreas[1].east==AreaId::KelleySquare && kAreas[2].west==AreaId::Canal && kAreas[2].east==AreaId::SouthbridgeStreet && kAreas[7].west==AreaId::KelleySquare && kAreas[7].east==AreaId::QuinsigamondLake && kAreas[9].west==AreaId::SouthbridgeStreet && kAreas[9].east==AreaId::ShrewsburyStreet && kAreas[4].west==AreaId::WorcesterCommon && kAreas[3].east==AreaId::PortlandStreet && kAreas[3].west==AreaId::NorwichStreet && kAreas[8].east==AreaId::WorcesterCommon && kAreas[8].west==AreaId::ElmPark && kAreas[5].west==AreaId::Count && kAreas[6].east==AreaId::Count && kAreas[3].south==AreaId::KelleySquare && kAreas[2].north==AreaId::WorcesterCommon && kAreas[7].north==AreaId::PortlandStreet && kAreas[4].south==AreaId::SouthbridgeStreet,"twelve named areas: the outdoor chain is bidirectional and the Technocopia interiors have no street gates");
- for(const auto* name:kWorldShops) require(std::string(name).find("Ramen")!=std::string::npos,"all commercial storefronts fictional ramen shops");
- bool bayState=false; for(const auto* name:kWorldShops) if(std::string(name)=="Bay State Ramen and Soup Room") bayState=true;
- require(bayState,"Boss's example shop is on the street");
+ // Living Worcester section 26 test replacement. Original assertion:
+ // every kWorldShops name contains "Ramen", plus Bay State present.
+ // History: the 2026-11-07 flavor pass renamed real Worcester
+ // businesses to sell ramen and cycled the list as the guide's
+ // "nearest ramen shop" by chunk index. Superseded by Boss doc
+ // sections 4 and 6 (2026-12-14): a name containing the product
+ // proves nothing, five of the eight names had no venue, and the
+ // chunk cycle presented them as spatial fact. Replacement: the
+ // guide text of every area, in both footer forms, contains no
+ // nearest-shop claim and none of the five venue-less names. This
+ // protects the semantic property (the guide never invents a
+ // nearby restaurant) instead of the spelling property.
+ {
+  const char* venueLess[]={"BirchTree Ramen Broth Company","Bay State Ramen and Soup Room",
+   "Armsby Ramen Abbey","Polar Ramen Park","Union Ramen Station"};
+  for(int a=0;a<kWorldAreas;a++) for(unsigned presence:{1u,15u}) {
+   DistrictWorld guide; guide.enter(15); guide.area=static_cast<AreaId>(a);
+   guide.visited=4095u; guide.visits.fill(2); guide.refresh();
+   const std::string text=worldText(guide,presence);
+   require(text.find("Nearest ramen shop")==std::string::npos,"guide never claims a nearest ramen shop");
+   for(const char* name:venueLess)
+    require(text.find(name)==std::string::npos,"guide never names a venue-less shop as nearby");
+  }
+ }
  DistrictWorld probe; probe.enter(15); const auto probeText=worldText(probe,15);
  require(probeText.find("Woostah")!=std::string::npos && probeText.find("508")!=std::string::npos,"district signage names Woostah and the 508");
  // Historical Easter eggs (M7): the Market names its two plaques until

@@ -113,12 +113,15 @@ inline std::pair<float,float> areaNeighborOffset(AreaId from,AreaId to) {
  return {0.f,0.f};
 }
 #include "area_edges.h" // edge representation + deep-water rects (inside namespace ramen)
-inline constexpr std::array<const char*,8> kWorldShops{{
- "Worcester Public Ramen Market","Kuru Kuru Ramen","BirchTree Ramen Broth Company","George's Coney Ramen",
- "Bay State Ramen and Soup Room","Armsby Ramen Abbey","Polar Ramen Park","Union Ramen Station"
-}}; // Real Worcester businesses and places, renamed to sell ramen (Bay State Brewery Tap and Room
-// becomes Bay State Ramen and Soup Room; Kuru Kuru and Chashu already sell ramen). No real
-// hours, prices, or menus. Flying Rhino (closed) and O'Connor's (closure unconfirmed) are left out.
+// Living Worcester Phase B PR1 (Boss doc section 6): the old
+// kWorldShops cycle is removed. It presented eight names as the
+// "nearest ramen shop" by rendering-chunk index (chunk % 8); five
+// of the eight had no enterable venue anywhere, so the guide could
+// name a shop that did not exist in the player's district, or at
+// all. A misleading information system is worse than none: the
+// guide now names only venues the area text itself establishes,
+// and a true nearest-venue line can return with the Phase C
+// registry. No per-frame pathfinding is introduced.
 // The Kettle Warden's pressure house (Susano M4): east side of the Canal
 // District. Square here challenges the Warden; the fight is the route to
 // the Canal restaurant's liberation.
@@ -1697,11 +1700,10 @@ inline std::string worldText(const DistrictWorld& w,unsigned presence,bool canal
  // Interiors depth 2026-12-09: Technocopia has no street gates and
  // scooters stay outside, so the footer teaches doors and the
  // elevator there instead of gate crossings.
- if(w.inTechnocopia()) text+="Left stick / lower-left touch: walk. Doors and the elevator open with Confirm. Scooters stay outside.\nPress Map to see the world map (no fast travel; walk or scooter).\nDetail: two detail slots follow the two closest chunks; adjacent areas stay loaded.\nNearest ramen shop: ";
+ if(w.inTechnocopia()) text+="Left stick / lower-left touch: walk. Doors and the elevator open with Confirm. Scooters stay outside.\nPress Map to see the world map (no fast travel; walk or scooter).\nDetail: two detail slots follow the two closest chunks; adjacent areas stay loaded.";
  else text+=presentCount<=1
-  ?"Left stick / lower-left touch: walk. Stand at a gate and press Confirm to cross.\nDodge/Circle: mount or dismount your scooter (2x walking speed, outdoors only; no cars in Worcester).\nPress Map to see the world map (no fast travel; walk or scooter).\nDetail: two detail slots follow the two closest chunks; adjacent areas stay loaded.\nNearest ramen shop: "
-  :"Left stick / lower-left touch: walk. Stand at a gate and press Confirm to move the whole party.\nDodge/Circle: mount or dismount your scooter (2x walking speed, outdoors only; no cars in Worcester).\nPress Map to see the world map (no fast travel; walk or scooter).\nDetail: two detail slots follow the two closest chunks; adjacent areas stay loaded.\nNearest ramen shop: ";
- for(const auto& slot:w.details) if(slot.lod==WorldLod::High && slot.chunk>=0 && slot.chunk<kWorldChunks) text+=kWorldShops[static_cast<std::size_t>(slot.chunk%8)]; // the 8 shops cycle across the 40 chunks; Market/Canal keep their original mapping. (A pre-existing latent OOB: chunk ids run to 39 but the shop list has 8 entries. It only fired once a worldText call happened outside Market/Canal, which Historical Worcester M2 did first.)
+  ?"Left stick / lower-left touch: walk. Stand at a gate and press Confirm to cross.\nDodge/Circle: mount or dismount your scooter (2x walking speed, outdoors only; no cars in Worcester).\nPress Map to see the world map (no fast travel; walk or scooter).\nDetail: two detail slots follow the two closest chunks; adjacent areas stay loaded."
+  :"Left stick / lower-left touch: walk. Stand at a gate and press Confirm to move the whole party.\nDodge/Circle: mount or dismount your scooter (2x walking speed, outdoors only; no cars in Worcester).\nPress Map to see the world map (no fast travel; walk or scooter).\nDetail: two detail slots follow the two closest chunks; adjacent areas stay loaded.";
  for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) { text+="\n"; w.appendGateLine(text,i); }
  return text;
 }
