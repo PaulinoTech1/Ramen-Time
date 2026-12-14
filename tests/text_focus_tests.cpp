@@ -188,11 +188,15 @@ int main() {
    for(auto& b:s.bossProgress.bosses) { b.discovered=true; }
    measureBounds(mapText(s.world,s.bossProgress,d==kWorldAreas?AreaId::Count:static_cast<AreaId>(d),&s.historicalMap),ml,mc,mll);
   }
-  require(ml<=75,"the map stays within 75 lines (69 + 3 slice [door] lines, PR2-PR4)");
+  require(ml<=75,"the map stays within 75 lines (72 measured, Phase C door markers)");
   // Re-recorded 2026-12-11 (locked-area guidance, Boss request): the map now counts explored areas, marks each
   // visited district's guarded gates "(locked: ...)" and names the gate on each living guard's line; worst case
   // 3699 -> 3948 chars, lines 68 -> 69. The map is a scroll view; the budget moves 3900 -> 4000.
-  require(mc<=4400,"the map stays within 4400 chars (3948 + 3 slice [door] lines, PR2-PR4)");
+  // Living Worcester Phase C: every discovered boss line carries its
+  // venue [door] position and the non-boss venues carry [door] lines;
+  // worst case measured 4890 chars / 72 lines. The map is a scroll
+  // view; the char budget moves 4400 -> 5000, line budget unchanged.
+  require(mc<=5000,"the map stays within 5000 chars (4890 measured, Phase C door markers)");
   require(mll<=400,"no map line exceeds 400 chars (measured 383)");
  }
  // --- storyModalText: the open modal renders alone (Batch 2) ---

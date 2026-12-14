@@ -220,7 +220,7 @@ int main() {
   require(hidden.find("Harding Kettle")==std::string::npos,"undiscovered kettle name never reaches the map (C2)");
   bp.bosses[static_cast<std::size_t>(BossId::KettleWarden)].discovered=true;
   const auto known=mapText(w,bp);
-  require(known.find("[door] The Harding Kettle - Industrial noodle house, Canal District, east side, by the east gate.")!=std::string::npos,"discovered kettle maps named with descriptor and position");
+  require(known.find("[door] east side, by the east gate.")!=std::string::npos,"discovered kettle maps named with door position on the boss line");
   require(known.find("Canal District - Green / Harding link")!=std::string::npos,"map row uses restored Canal District name");
   const auto* v=sliceVenue("harding_kettle");
   require(v!=nullptr && v->area==AreaId::Canal && v->entranceX==kPressureHouseX && v->entranceZ==kPressureHouseZ && !v->nameAlwaysKnown,"slice table entrance is the real kettle trigger, C2 gated");
