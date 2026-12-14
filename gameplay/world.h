@@ -374,7 +374,7 @@ struct ChunkDetail { int chunk{-1},count{}; WorldLod lod{WorldLod::Unloaded}; st
 // Hill, Golden rematch, Bancroft miniature), gate plates, and
 // facade rows outside the walk bounds are deliberately not colliders.
 struct PropCollider { AreaId area; float x; float z; float r; const char* name; };
-inline constexpr std::array<PropCollider,196> kPropColliders{{
+inline constexpr std::array<PropCollider,226> kPropColliders{{
  {AreaId::WorcesterCommon,0.f,0.f,1.25f,"Burnside Fountain basin"},
  {AreaId::WorcesterCommon,-6.8f,3.4f,0.5f,"Common tree planter"},
  {AreaId::WorcesterCommon,6.8f,3.4f,0.5f,"Common tree planter"},
@@ -609,6 +609,39 @@ inline constexpr std::array<PropCollider,196> kPropColliders{{
  {AreaId::WorcesterCommon,-5.99f,1.1f,0.25f,"Gilded Ladle entrance west post"},
  {AreaId::WorcesterCommon,-4.01f,1.1f,0.25f,"Gilded Ladle entrance east post"},
  {AreaId::WorcesterCommon,-3.55f,1.1f,0.3f,"Gilded Ladle menu board"},
+ // Living Worcester Phase D2 entrance frames (citywide remainder):
+ // posts and menu boards at the functional triggers, imposed like
+ // the Harding Kettle porch; approach lanes stay clear.
+ {AreaId::Canal,-5.99f,-2.90f,0.25f,"Vessel Nine entrance west post"},
+ {AreaId::Canal,-4.01f,-2.90f,0.25f,"Vessel Nine entrance east post"},
+ {AreaId::Canal,-3.55f,-2.90f,0.3f,"Vessel Nine menu board"},
+ {AreaId::KelleySquare,-5.99f,-2.90f,0.25f,"The Peanut entrance west post"},
+ {AreaId::KelleySquare,-4.01f,-2.90f,0.25f,"The Peanut entrance east post"},
+ {AreaId::KelleySquare,-3.55f,-2.90f,0.3f,"The Peanut menu board"},
+ {AreaId::KelleySquare,2.01f,-3.90f,0.25f,"The Reading Room entrance west post"},
+ {AreaId::KelleySquare,3.99f,-3.90f,0.25f,"The Reading Room entrance east post"},
+ {AreaId::KelleySquare,4.45f,-3.90f,0.3f,"The Reading Room menu board"},
+ {AreaId::NorwichStreet,2.01f,2.10f,0.25f,"Dead City Midnight Broth Stand entrance west post"},
+ {AreaId::NorwichStreet,3.99f,2.10f,0.25f,"Dead City Midnight Broth Stand entrance east post"},
+ {AreaId::NorwichStreet,4.45f,2.10f,0.3f,"Dead City Midnight Broth Stand menu board"},
+ {AreaId::SouthbridgeStreet,-0.99f,2.10f,0.25f,"Vernon Hill Wok-Hei entrance west post"},
+ {AreaId::SouthbridgeStreet,0.99f,2.10f,0.25f,"Vernon Hill Wok-Hei entrance east post"},
+ {AreaId::SouthbridgeStreet,1.45f,2.10f,0.3f,"Vernon Hill Wok-Hei menu board"},
+ {AreaId::QuinsigamondLake,2.21f,3.30f,0.25f,"Regatta Point Brine Shack entrance west post"},
+ {AreaId::QuinsigamondLake,4.19f,3.30f,0.25f,"Regatta Point Brine Shack entrance east post"},
+ {AreaId::QuinsigamondLake,4.65f,3.30f,0.3f,"Regatta Point Brine Shack menu board"},
+ {AreaId::QuinsigamondLake,2.01f,-3.90f,0.25f,"The Orchard Shed entrance west post"},
+ {AreaId::QuinsigamondLake,3.99f,-3.90f,0.25f,"The Orchard Shed entrance east post"},
+ {AreaId::QuinsigamondLake,4.45f,-3.90f,0.3f,"The Orchard Shed menu board"},
+ {AreaId::ElmPark,-0.99f,-4.40f,0.25f,"The Footbridge entrance west post"},
+ {AreaId::ElmPark,0.99f,-4.40f,0.25f,"The Footbridge entrance east post"},
+ {AreaId::ElmPark,1.45f,-4.40f,0.3f,"The Footbridge menu board"},
+ {AreaId::ShrewsburyStreet,4.01f,2.10f,0.25f,"Shrewsbury Exchange Noodle Bar entrance west post"},
+ {AreaId::ShrewsburyStreet,5.99f,2.10f,0.25f,"Shrewsbury Exchange Noodle Bar entrance east post"},
+ {AreaId::ShrewsburyStreet,6.45f,2.10f,0.3f,"Shrewsbury Exchange Noodle Bar menu board"},
+ {AreaId::ShrewsburyStreet,-0.99f,-3.40f,0.25f,"Restaurant Row Tasting Hall entrance west post"},
+ {AreaId::ShrewsburyStreet,0.99f,-3.40f,0.25f,"Restaurant Row Tasting Hall entrance east post"},
+ {AreaId::ShrewsburyStreet,1.45f,-3.40f,0.3f,"Restaurant Row Tasting Hall menu board"},
 }};
 // Push a walker out of every solid prop in the area. Returns true if
 // any push happened. A walker exactly at a prop centre is pushed
