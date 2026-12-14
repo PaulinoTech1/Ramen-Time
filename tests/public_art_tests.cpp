@@ -16,8 +16,8 @@ int main() {
  require(t->gameArea==AreaId::SouthbridgeStreet,"Totality is placed on Southbridge Street");
  require(t->assetStatus==ArtAssetStatus::LicensePending,"Totality is LICENSE_PENDING, not a claimed reproduction");
  require(t->interaction==ArtInteraction::Inspect,"Totality interaction is inspect");
- require(std::string(t->hostBuilding).find("George's Coney Ramen")!=std::string::npos,"in-game host uses the established George's Coney Ramen name");
- // Living Worcester PR1: George's Coney Ramen remains the Totality
+ require(std::string(t->hostBuilding).find("George's Coney Counter")!=std::string::npos,"in-game host uses the established George's Coney Counter name");
+ // Living Worcester PR1: George's Coney Counter remains the Totality
  // wall's host-building name (asserted above); it is no longer
  // presented as a nearby shop by the removed kWorldShops cycle.
  require(std::string(t->hostBuilding).find("Coney")!=std::string::npos,"Totality host building keeps its established name");

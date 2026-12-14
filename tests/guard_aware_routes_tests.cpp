@@ -52,7 +52,7 @@ int main() {
   require(areaShortName(AreaId::WorcesterCommon)=="Worcester Common","short name: Common");
   require(areaShortName(AreaId::PortlandStreet)=="Portland Street","short name: Portland Street");
   require(areaShortName(AreaId::TechnocopiaLobby)=="Technocopia Lobby","short name: lobby");
-  require(areaShortName(AreaId::TechnocopiaResearch)=="Technocopia Ramen Research","short name: research floor");
+  require(areaShortName(AreaId::TechnocopiaResearch)=="Technocopia Research","short name: research floor");
   require(areaShortName(AreaId::SouthbridgeStreet)=="Southbridge Street","short name: Southbridge Street");
   require(areaShortName(AreaId::NorwichStreet)=="Norwich Street","short name: Norwich Street");
   require(areaShortName(AreaId::QuinsigamondLake)=="Quinsigamond Lake","short name: lake");

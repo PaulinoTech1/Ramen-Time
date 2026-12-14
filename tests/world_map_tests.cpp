@@ -174,7 +174,7 @@ int main() {
   DistrictWorld w; w.area=AreaId::Market; w.visited=(1u<<static_cast<unsigned>(AreaId::Count))-1u;
   BossProgress bp;
   const auto text=mapText(w,bp);
-  const char* order[12]={"Elm Park -","Norwich Street -","Worcester Common -","Portland Street -","Worcester Public Market","Canal District -","Kelley Square -","Southbridge Street -","Quinsigamond Lake -","Shrewsbury Street -","Technocopia Lobby -","Technocopia Ramen Research -"};
+  const char* order[12]={"Elm Park -","Norwich Street -","Worcester Common -","Portland Street -","Worcester Public Market","Canal District -","Kelley Square -","Southbridge Street -","Quinsigamond Lake -","Shrewsbury Street -","Technocopia Lobby -","Technocopia Research -"};
   std::size_t at=0;
   for(const auto* name:order) {
    const auto pos=text.find(name,at);

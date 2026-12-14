@@ -717,10 +717,12 @@ inline std::string mapText(const DistrictWorld& world,const BossProgress& progre
    out+="\n";
   }
   if(questMarkers!=nullptr) for(const auto& m:*questMarkers) if(m.area==id) { out+="    "; out+=m.line; out+="\n"; }
-  // Living Worcester slice venues: a [door] line at the venue's real
-  // environmental position in its district (shape plus text, never
-  // colour alone). Undiscovered boss venues stay generic (C2).
-  for(const auto& v:kSliceVenues) if(v.area==id) {
+  // Living Worcester venue registry (Phase C): a [door] line at
+  // every venue's real environmental position in its district
+  // (shape plus text, never colour alone). Undiscovered boss
+  // venues stay generic (C2); the hidden counter has no district
+  // row and never prints here.
+  for(const auto& v:kVenueRegistry) if(v.area==id) {
    const bool known=v.nameAlwaysKnown || v.boss==BossId::Count ||
     progress.bosses[static_cast<std::size_t>(v.boss)].discovered ||
     progress.bosses[static_cast<std::size_t>(v.boss)].defeated;

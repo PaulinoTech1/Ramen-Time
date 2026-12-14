@@ -54,7 +54,7 @@ int main() {
     s->arena.players[0].health = 45;  // 45/100: below half
     require(has(s->healGuidanceLine(1), "low on health"),
             "45/100 heal line speaks");
-    require(has(s->healGuidanceLine(1), "Highland Footbridge Ramen Kiosk"),
+    require(has(s->healGuidanceLine(1), "The Footbridge"),
             "45/100 heal line names the open kiosk");
     s->arena.players[0].health = 50;  // exactly half: not below
     require(s->healGuidanceLine(1).empty(), "50/100 heal line silent");
@@ -76,7 +76,7 @@ int main() {
     auto s = midgame(6, AreaId::NorwichStreet, all);
     s->arena.players[0].health = 20;
     const std::string line = s->healGuidanceLine(1);
-    require(has(line, "Highland Footbridge Ramen Kiosk"),
+    require(has(line, "The Footbridge"),
             "Norwich heal line names the Elm Park kiosk");
     require(has(line, "Elm Park"), "Norwich heal line names Elm Park");
     require(!has(line, "Collect"), "Norwich heal line drops Collect");
@@ -126,7 +126,7 @@ int main() {
     // Seal 7: Common -> Elm Park -> Norwich.
     auto t = midgame(6, AreaId::WorcesterCommon, all);
     const std::string tgoal = t->explorationGoal();
-    require(has(tgoal, "Highland Footbridge Ramen Kiosk"),
+    require(has(tgoal, "The Footbridge"),
             "seal 7 goal names the Elm Park kiosk stop");
     require(has(tgoal, "on the way"), "seal 7 goal marks the stop");
     // Unvisited intermediate: no stop advertised.

@@ -34,19 +34,19 @@ inline constexpr std::array<DistrictRamenShop,kDistrictShopCount> kDistrictRamen
   "Chef Marco: Four ajitama, zero pressure fines! Sit down and enjoy the Canal District's richest Miso-Tonkotsu.",
   40, 15},
  {AreaId::PortlandStreet, -5.f, 2.f, BossId::CensusHen,
-  "Union Express Ramen Counter", "Chef Priya", "Commuter Shoyu Express",
+  "Ledger & Ladle", "Chef Priya", "Commuter Shoyu Express",
   "Chef Priya: Hot off the Union Station line: crisp bamboo shoots and clear shoyu broth to keep you moving!",
   35, 15},
  {AreaId::WorcesterCommon, 5.f, 2.f, BossId::Glassbeak,
-  "Burnside Heritage Broth House", "Chef Hannah", "1669 Common Shio Classic",
+  "The Conservatory", "Chef Hannah", "1669 Common Shio Classic",
   "Chef Hannah: Sunlight through the glass garden and a crystal-clear Shio bowl, pure Worcester Common comfort.",
   40, 15},
  {AreaId::KelleySquare, -5.f, -2.f, BossId::ChashuEmperor,
-  "Peanut Roundabout Chashu Kitchen", "Chef Sal", "Seven-Way Garlic Chashu",
+  "The Peanut", "Chef Sal", "Seven-Way Garlic Chashu",
   "Chef Sal: Navigating Kelley Square builds an appetite! Thick-cut braised chashu and roasted garlic oil coming right up.",
   45, 20},
  {AreaId::SouthbridgeStreet, 0.f, 3.f, BossId::ChimneyRooster,
-  "Vernon Hill Wok-Hei Ramen", "Chef Rosa", "Smoked Tare Char-Bowl",
+  "Vernon Hill Wok-Hei", "Chef Rosa", "Smoked Tare Char-Bowl",
   "Chef Rosa: The flue is clear and the broth is singing! Try our smoky roasted-scallion tare bowl.",
   40, 15},
  {AreaId::NorwichStreet, 3.f, 3.f, BossId::LatticeBantam,
@@ -62,7 +62,7 @@ inline constexpr std::array<DistrictRamenShop,kDistrictShopCount> kDistrictRamen
   "Chef Nino: Welcome to Shrewsbury Street, Worcester's Restaurant Row! Sample our three-broth tasting flight!",
   50, 20},
  {AreaId::ElmPark, 0.f, -2.5f, BossId::Count,
-  "Highland Footbridge Ramen Kiosk", "Chef Mei", "1854 Park Yuzu-Shio",
+  "The Footbridge", "Chef Mei", "1854 Park Yuzu-Shio",
   "Chef Mei: Take a breather by the red footbridge! Bright yuzu-shio ramen tastes best in the Elm Park breeze.",
   45, 15},
  // Optional pig venues (pig-bosses depth, 2026-12-09): the Chashu
@@ -72,11 +72,11 @@ inline constexpr std::array<DistrictRamenShop,kDistrictShopCount> kDistrictRamen
  // end so existing shop indices (tasted mask, buff table, unlock
  // table) keep their meaning in old saves.
  {AreaId::Canal, kBrothLabX, kBrothLabZ, BossId::TonkotsuTitan,
-  "Underground Broth Laboratory Ramen", "Chef Ingrid", "Titan Paitan, Vessel Nine",
+  "Vessel Nine", "Chef Ingrid", "Titan Paitan, Vessel Nine",
   "Chef Ingrid: The vessels hold steady now. Vessel Nine, emulsified under laboratory conditions, served without incident.",
   45, 20},
  {AreaId::WorcesterCommon, kTruffleHouseX, kTruffleHouseZ, BossId::TruffleTyrant,
-  "Luxury Truffle Tasting Room", "Chef Auguste", "Truffle Mayu, Critic's Portion",
+  "The Gilded Ladle", "Chef Auguste", "Truffle Mayu, Critic's Portion",
   "Chef Auguste: The court is adjourned and the table is yours. One bowl, judged kindly this time.",
   45, 20},
 }};
@@ -101,7 +101,7 @@ inline std::string districtShopChefLine(int shopIdx,int hour,bool raining) {
  if(shopIdx<0 || shopIdx>=kDistrictShopCount) return "";
  const bool night=hour>=22 || hour<6;
  switch(shopIdx) {
-  case 3: // Chef Hannah, Burnside Heritage Broth House
+  case 3: // Chef Hannah, The Conservatory
    if(raining) return "Chef Hannah: Rain on the glass garden roof, and a crystal-clear Shio bowl inside. Pure Worcester Common comfort.";
    if(night) return "Chef Hannah: Lamplight through the glass garden and a crystal-clear Shio bowl. Pure Worcester Common comfort.";
    break;
@@ -112,7 +112,7 @@ inline std::string districtShopChefLine(int shopIdx,int hour,bool raining) {
    if(raining) return "Chef Lin: Rain over Lake Quinsigamond, hot broth under the shack roof. Sea-salt and crisp scallions for the whole crew.";
    if(night) return "Chef Lin: The lake is dark and quiet. Sea-salt broth and crisp scallions for the whole crew.";
    break;
-  case 9: // Chef Mei, Highland Footbridge Ramen Kiosk
+  case 9: // Chef Mei, The Footbridge
    if(raining) return "Chef Mei: Shelter by the red footbridge a minute. Bright yuzu-shio ramen tastes best out of the rain.";
    if(night) return "Chef Mei: Quiet by the red footbridge tonight. Bright yuzu-shio ramen, best eaten warm.";
    break;
@@ -125,7 +125,7 @@ enum class ShopBuffKind : int { None=0, DodgeSnap=1, ChargedThrow=2, ReviveSpeed
 inline constexpr int kShopBuffDurationTicks = 18000; // 5 minutes at 60 Hz
 inline ShopBuffKind shopBuffFor(int shopIdx) {
  switch (shopIdx) {
-  case 2: return ShopBuffKind::DodgeSnap;    // Union Express Shoyu: +15% dodge recovery & walk snap
+  case 2: return ShopBuffKind::DodgeSnap;    // Ledger & Ladle shoyu: +15% dodge recovery & walk snap
   case 4: return ShopBuffKind::ChargedThrow; // Kelley Square Garlic Chashu: +15% charged throw damage
   case 9: return ShopBuffKind::ReviveSpeed;  // Elm Park Yuzu-Shio: +20% revive & self-recovery speed
   case 8: return ShopBuffKind::BonusXp;      // Shrewsbury Truffle-Shoyu Flight: +20% XP gain

@@ -76,7 +76,7 @@ int main() {
                              "Canal District -", "Kelley Square -",
                              "Southbridge Street -", "Quinsigamond Lake -",
                              "Shrewsbury Street -", "Technocopia Lobby -",
-                             "Technocopia Ramen Research -"};
+                             "Technocopia Research -"};
     std::size_t at = 0;
     for (const auto* name : order) {
       const auto pos = text.find(name, at);
@@ -125,7 +125,7 @@ int main() {
     require(toCanal.find("scooter 2s") != std::string::npos,
             "the 13-unit scooter ride reads 2s (13/7.2 rounds to 2)");
     const std::string toResearch = mapText(w, bp, AreaId::TechnocopiaResearch);
-    require(toResearch.find("Route to Technocopia Ramen Research: Worcester Public Market -> Portland Street -> Technocopia Lobby -> Technocopia Ramen Research") != std::string::npos,
+    require(toResearch.find("Route to Technocopia Research: Worcester Public Market -> Portland Street -> Technocopia Lobby -> Technocopia Research") != std::string::npos,
             "the route line reaches the research floor");
     require(toResearch.find("walk 5s") != std::string::npos,
             "the 17-unit walk reads 5s (17/3.6 rounds to 5)");

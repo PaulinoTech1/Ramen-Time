@@ -95,7 +95,7 @@ int main() {
   s.bossProgress.bosses[static_cast<std::size_t>(BossId::Glassbeak)].discovered=true;
   s.world.walkers[0]={kGlassGardenX,kGlassGardenZ};
   const std::string prompt=s.bossPromptLines(1);
-  require(has(prompt,"Glass Garden Ramen Conservatory"),"prompt names the ramen shop");
+  require(has(prompt,"The Conservatory"),"prompt names the ramen shop");
   require(has(prompt,"order the 1669 Common Shio Classic"),"prompt names the bowl to order");
   press(s,0);
   require(!s.regionalActive(),"first Confirm (step inside, read menu) does not start the fight");
@@ -137,7 +137,7 @@ int main() {
   HEAP_SESSION(s); exploreIn(s,AreaId::WorcesterCommon);
   s.bossProgress.bosses[static_cast<std::size_t>(BossId::TruffleTyrant)].discovered=true;
   s.world.walkers[0]={kTruffleHouseX,kTruffleHouseZ};
-  require(has(s.bossPromptLines(1),"Luxury Truffle Tasting Room"),"Truffle prompt names its tasting room shop");
+  require(has(s.bossPromptLines(1),"The Gilded Ladle"),"Truffle prompt names its tasting room shop");
   press(s,0); require(!s.regionalActive() && s.shopVisit.active,"Truffle first press steps inside");
   orderAtCounter(s);
   require(s.regionalActive()&&s.regional->id()==BossId::TruffleTyrant,"Truffle order confirmation starts the fight");
@@ -146,7 +146,7 @@ int main() {
   HEAP_SESSION(s); exploreIn(s,AreaId::PortlandStreet);
   s.bossProgress.bosses[static_cast<std::size_t>(BossId::RailConductor)].discovered=true;
   s.world.walkers[0]={kRailPlatformX,kRailPlatformZ};
-  require(has(s.bossPromptLines(1),"Union Express Ramen Counter"),"Rail prompt names its station ramen counter");
+  require(has(s.bossPromptLines(1),"Track Two"),"Rail prompt names its station ramen counter");
   press(s,0); require(!s.regionalActive() && s.shopVisit.active,"Rail first press steps inside");
   orderAtCounter(s);
   require(s.regionalActive()&&s.regional->id()==BossId::RailConductor,"Rail order confirmation starts the fight");
@@ -191,6 +191,51 @@ int main() {
    bigVessel|=a.kind==ShopInteriorKind::SteamPot && a.hx>0.6f;
   }
   require(differ>=8 && keeper && counter && bigVessel,"kettle interior: industrial arrangement, Marco and counter readable");
+ }
+
+ // Living Worcester Phase C: the venue identity registry is the
+ // single home for venue names. Every boss venue's registry name
+ // equals its boss-shop name and (where one exists) its liberated
+ // district-shop name, so Priya/Hannah/Dev cannot rename on
+ // liberation and no two venues share a name (the Union Express
+ // collision). Entrance centres are the real boss triggers, and
+ // district-shop indices are the existing save indices, unmoved.
+ {
+  require(kVenueRegistry.size()==22,"registry covers 19 boss venues plus Miss Ramen, Betty's, and the Tasting Hall");
+  std::set<std::string> names,ids;
+  for(const auto& v:kVenueRegistry) {
+   require(names.insert(v.name).second,"no two venues share a player-facing name");
+   require(ids.insert(v.id).second,"venue ids are unique");
+   require(v.descriptor && v.descriptor[0] && v.mapWhere && v.mapWhere[0],"every venue carries a separate descriptor and map position");
+   if(v.boss!=BossId::Count) {
+    require(std::string(bossShopSpec(v.boss).shopName)==v.name,"boss-shop name equals registry name");
+    require(venueForBoss(v.boss)==&v,"boss lookup returns its venue");
+    float sx=0,sz=0;
+    if(bossSpotPosition(v.boss,sx,sz)) {
+     require(v.entranceX==sx && v.entranceZ==sz,"registry entrance is the real boss trigger");
+     require(v.area==bossMapArea(v.boss),"registry district is the boss map district");
+    } else {
+     require(v.boss==BossId::SusanoChicken && v.area==AreaId::Count,"only the hidden counter has no street entrance");
+    }
+   }
+   if(v.districtShop>=0) {
+    const auto& shop=kDistrictRamenShops[static_cast<std::size_t>(v.districtShop)];
+    require(std::string(shop.shopName)==v.name,"liberated district-shop name equals registry name");
+    require(shop.area==v.area,"district shop stands in the registry district");
+    require(venueForDistrictShop(v.districtShop)==&v,"district-shop lookup returns its venue");
+    if(v.boss!=BossId::Count) require(shop.requiredBoss==v.boss || shop.requiredBoss==BossId::Count,"district shop liberation boss is the venue boss, or always open at the boss venue (Footbridge)");
+   }
+  }
+  for(int b=0;b<kBossCount;b++) require(venueForBoss(static_cast<BossId>(b))!=nullptr,"every boss has exactly one venue");
+  for(int i=0;i<kDistrictShopCount;i++) require(venueForDistrictShop(i)!=nullptr,"every district shop belongs to a venue");
+  // Save compatibility pins: district-shop order is the tasted-mask
+  // order in old saves; Phase C renames strings only.
+  require(kDistrictShopCount==12,"district shop count unchanged");
+  require(kDistrictRamenShops[2].requiredBoss==BossId::CensusHen && std::string(kDistrictRamenShops[2].shopName)=="Ledger & Ladle","Priya keeps Ledger & Ladle after liberation, index 2 unmoved");
+  require(kDistrictRamenShops[3].requiredBoss==BossId::Glassbeak && std::string(kDistrictRamenShops[3].shopName)=="The Conservatory","Hannah keeps The Conservatory after liberation, index 3 unmoved");
+  require(kDistrictRamenShops[6].requiredBoss==BossId::LatticeBantam && std::string(kDistrictRamenShops[6].shopName)=="Dead City Midnight Broth Stand","Dev keeps the Dead City stand name, index 6 unmoved");
+  require(std::string(bossShopSpec(BossId::LatticeBantam).signatureBowl)==std::string(kDistrictRamenShops[6].signatureBowl),"Dev serves one bowl in both states");
+  require(std::string(bossShopSpec(BossId::RailConductor).shopName)=="Track Two","the rail venue alone owns Track Two");
  }
  std::cout<<"boss_shops: "<<checks<<" checks passed\n";
  return 0;

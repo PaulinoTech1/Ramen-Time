@@ -52,7 +52,7 @@ inline constexpr std::array<CounterRegularDef, kCounterRegularCount> kCounterReg
   "PROF. KLEIN: Remarkable harmony. No analysis required, just a genuinely great bowl.",
   "PROF. KLEIN: Interesting attempt, though a truly harmonious pairing scoring 80+ would prove the thesis."},
  {"rico_neon", "Rico", "Southbridge Street neon crew", "tonkotsu_broth", "shoyu_tare", 70, 115, 3,
-  "RICO: Been fixing neon bulbs down by George's Coney Ramen all night. Gimme hot Tonkotsu and Shoyu, no scorch!",
+  "RICO: Been fixing neon bulbs down by George's Coney Counter all night. Gimme hot Tonkotsu and Shoyu, no scorch!",
   "RICO: Bright as the Southbridge tower at midnight! Appreciate you.",
   "RICO: Almost! Bring me Tonkotsu and Shoyu cooked clean next time."},
 }};

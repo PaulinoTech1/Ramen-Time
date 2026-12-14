@@ -168,7 +168,7 @@ int main() {
   HEAP_SESSION(s); exploreIn(s,AreaId::WorcesterCommon,1); s.progress.openingVictory=true;
   for(auto id:{BossId::KettleWarden,BossId::CensusHen,BossId::Glassbeak,BossId::RailConductor,BossId::BrineMatriarch}) defeatRecord(s,id);
   s.bossProgress.bosses[static_cast<std::size_t>(BossId::ChalkComb)].discovered=true;
-  require(s.explorationGoal()=="Next: The Chalk Comb holds a seal at the geometry hall, here on Worcester Common. Seals 5/14. Walk to the geometry hall, step inside Geometry Hall Ramen Lecture, and press Confirm (X) to step inside, walk to the counter, and order the Axiom Chalk-Dusted Shoyu.","in-area seal names the venue and the walk");
+  require(s.explorationGoal()=="Next: The Chalk Comb holds a seal at the geometry hall, here on Worcester Common. Seals 5/14. Walk to the geometry hall, step inside The Proof Kitchen, and press Confirm (X) to step inside, walk to the counter, and order the Axiom Chalk-Dusted Shoyu.","in-area seal names the venue and the walk");
   s.bossProgress.bosses[static_cast<std::size_t>(BossId::ChalkComb)].discovered=false;
   const auto hidden=s.explorationGoal();
   require(has(hidden,"A seal holder waits at the geometry hall, here on Worcester Common. Seals 5/14."),"undiscovered in-area seal names the venue only");
