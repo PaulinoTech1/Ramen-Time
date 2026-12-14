@@ -1806,11 +1806,10 @@ void drawDistrict(unsigned presence) {
     // threshold, family accent) from the venue registry, drawn for
     // every venue without a scene-modelled entrance. Shape and
     // position, never colour alone; the building is visible before
-    // discovery, only the name is spoiler-gated (C2). D1 covers
-    // Portland Street and Worcester Common; D2 extends citywide.
-    // NOT host-compiled: NEEDS ANDROID BUILD + DEVICE CHECK.
-    if (world.area == ramen::AreaId::PortlandStreet ||
-        world.area == ramen::AreaId::WorcesterCommon) {
+    // discovery, only the name is spoiler-gated (C2). Citywide
+    // since Phase D2. NOT host-compiled: NEEDS ANDROID BUILD +
+    // DEVICE CHECK.
+    {
       for (const auto& v : ramen::kVenueRegistry) {
         if (v.area != world.area) continue;
         const auto frame = ramen::venueEntranceBoxes(v);

@@ -238,8 +238,8 @@ int main() {
   require(std::string(bossShopSpec(BossId::RailConductor).shopName)=="Track Two","the rail venue alone owns Track Two");
  }
 
- // Living Worcester Phase D1 discoverability (Portland Street and
- // Worcester Common): every venue in the group has a visible
+ // Living Worcester Phase D discoverability (D1 Portland/Common,
+ // D2 citywide): every frame venue has a visible
  // entrance frame at its functional trigger in the actual registry
  // scene data: posts flank a clear approach lane, sign over the
  // lintel, menu board beside the approach inside the trigger disc,
@@ -249,10 +249,13 @@ int main() {
  // a player walking to the visible door receives the prompt.
  {
   const char* d1[]={"ledger_and_ladle","track_two","the_lantern_house",
-   "the_conservatory","the_proof_kitchen","the_bell_chamber","the_gilded_ladle"};
+   "the_conservatory","the_proof_kitchen","the_bell_chamber","the_gilded_ladle",
+   "vessel_nine","the_peanut","the_reading_room","dead_city_midnight_broth_stand",
+   "vernon_hill_wok_hei","regatta_point_brine_shack","the_orchard_shed",
+   "the_footbridge","shrewsbury_exchange_noodle_bar","restaurant_row_tasting_hall"};
   for(const char* id:d1) {
    const auto* v=venueById(id);
-   require(v!=nullptr,"D1 venue in registry");
+   require(v!=nullptr,"frame venue in registry");
    const auto frame=venueEntranceBoxes(*v);
    require(frame.count>=9,"entrance frame carries posts, lintel, sign, menu, threshold, accent");
    int posts=0,accents=0; bool sign=false,menu=false,threshold=false;
@@ -281,15 +284,24 @@ int main() {
      threshold=std::fabs(b.x-v->entranceX)<0.01f && std::fabs(b.z-v->entranceZ)<0.01f;
    }
    require(posts==2 && accents>=1 && sign && menu && threshold,"door, sign, menu, threshold, and accent all present");
-   // Approach: stand south of the frame on the lane centreline.
-   const float ax=v->entranceX,az=v->entranceZ+0.9f;
-   const float dx=ax-v->entranceX,dz=az-v->entranceZ;
-   require(dx*dx+dz*dz<=4.f,"approach point is inside the interaction disc");
-   for(const auto& c:kPropColliders) if(c.area==v->area) {
-    const float cx=ax-c.x,cz=az-c.z,rr=c.r+0.32f;
-    require(cx*cx+cz*cz>rr*rr,"approach lane is clear of colliders");
+   // Approach: at least one standable point inside the disc on
+   // the lane centreline or its shoulders (counter venues like
+   // the Footbridge kiosk and Tasting Hall are approached from
+   // the side of their own counter).
+   bool approach=false;
+   for(float off:{0.9f,-0.9f}) for(float side:{0.f,0.8f,-0.8f}) {
+    const float ax=v->entranceX+side,az=v->entranceZ+off;
+    bool clear=true;
+    for(const auto& c:kPropColliders) if(c.area==v->area) {
+     const float cx=ax-c.x,cz=az-c.z,rr=c.r+0.32f;
+     if(cx*cx+cz*cz<=rr*rr) clear=false;
+    }
+    if(clear) approach=true;
    }
-   // Interior identity differs from the shared Golden geometry.
+   require(approach,"a clear approach point exists inside the interaction disc");
+   // Interior identity differs from the shared Golden geometry
+   // (boss venues; the Tasting Hall is an open eat counter).
+   if(v->boss==BossId::Count) continue;
    ShopInteriorVisit visit; visit.kind=ShopVisitKind::BossShop; visit.boss=v->boss; visit.active=true;
    const auto boxes=shopVisitInteriorBoxes(visit);
    const auto golden=bossShopInterior(BossId::GoldenChicken);
