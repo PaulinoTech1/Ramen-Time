@@ -264,7 +264,7 @@ int main() {
    require(has(surface,"EXPLORE DISTRICT"),"H-F13: the post-Leave surface names the Explore action");
    require(s.beginExploration(1),"H-F13: Explore is available after Leave");
    require(s.world.exploring,"H-F13: Explore re-enters the world");
-   require(has(s.explorationGuideText(1),"Worcester Public Ramen Market"),"H-F13: the guide returns after Explore"); }
+   require(has(s.explorationGuideText(1),"Worcester Public Market"),"H-F13: the guide returns after Explore"); }
  { HEAP_SESSION(s); // defeat leg: Leave re-enters exploration by itself
    startOpening(s); loseFight(s);
    require(s.progress.result==RunResult::Defeat,"H-F13: the opening fight is lost");

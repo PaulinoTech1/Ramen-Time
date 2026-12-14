@@ -166,7 +166,7 @@ inline std::string slotLabel(const SaveSlotMeta& meta) {
  if(meta.checkpointBoss>=0 && meta.checkpointBoss<kBossCount &&
     meta.checkpointBoss!=static_cast<int>(BossId::SusanoChicken))
   s<<bossShopSpec(static_cast<BossId>(meta.checkpointBoss)).shopName;
- else s<<"Worcester Public Ramen Market (start)";
+ else s<<"Worcester Public Market (start)";
  return s.str();
 }
 // A slot bundle is the campaign record set for one slot, keyed by

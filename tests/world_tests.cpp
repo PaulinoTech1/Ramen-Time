@@ -123,7 +123,7 @@ int main() {
  require(probeText.find("Smiley plaque")!=std::string::npos && probeText.find("Valentine plaque")!=std::string::npos,"Market text names the smiley and valentine plaques");
  const auto marketEggsFound=worldText(probe,15,false,false,false,false,false,false,false,false,false,false,false,false,false,3);
  require(marketEggsFound.find("Smiley plaque")==std::string::npos && marketEggsFound.find("in the field guide")!=std::string::npos,"found plaques leave the street text");
- require(probeText.find("Worcester Public Ramen Market")!=std::string::npos,"Market area carries its ramen name");
+ require(probeText.find("Worcester Public Market")!=std::string::npos,"Market area carries its ramen name");
  require(probeText.find("city of 7 Bowls")!=std::string::npos,"Woostah is the city of 7 Bowls, not Seven Hills");
  // Green Hill Park (M14): examined from the Market's center-east,
  // clear of Mara, Okafor, Silas, the Golden rematch, and both plaques.
@@ -374,11 +374,11 @@ int main() {
   require(market=="Next: Order at the counter.\nPress Confirm (X) to continue.\n"+snr.hintLines()+"\n"+clockText(snr.clock)+"\n"+worldText(snr.world,1),"a fresh session's guide is the opening line plus the hints plus the clock line plus the default world text");
   snr.scooterMountedThisSession=true; snr.mapOpenedThisSession=true;
   require(snr.explorationGuideText(1)=="Next: Order at the counter.\nPress Confirm (X) to continue.\n"+clockText(snr.clock)+"\n"+worldText(snr.world,1),"with both hints cleared the guide is the opening line plus the clock line plus the default world text");
-  require(market.find("WALKING | Worcester Public Ramen Market")!=std::string::npos,"the guide names the area");
+  require(market.find("WALKING | Worcester Public Market")!=std::string::npos,"the guide names the area");
   require(market.find("East gate (right, stone arch): ???.")!=std::string::npos,"D7-4: the guide names ??? for the unvisited east gate destination");
   require(market.find("press Confirm to step inside, walk to the counter, and order")==std::string::npos,"a fresh guide names no undiscovered boss challenge (C2)");
   require(market.find("Square to challenge")==std::string::npos && market.find("Square to examine")==std::string::npos && market.find("Square to read")==std::string::npos,"no guide challenge/examine/read line still names Square");
-  require(market.find("Square / RAMEN COUNTER: return to restaurant.")!=std::string::npos,"the counter line keeps its correct Collect name");
+  require(market.find("Kuru Kuru Ramen Counter is the centre stall")!=std::string::npos && market.find("press Collect to open the counter")!=std::string::npos,"the arrival line names the venue and the Collect press");
   require(market.find("Smiley plaque (center)")!=std::string::npos && market.find("Valentine plaque (east)")!=std::string::npos,"the guide names both unread plaques");
   require(market.find("quiet now")==std::string::npos,"nothing is quiet before any victory");
   require(market.find(" walking")!=std::string::npos && market.find("AT GATE")==std::string::npos,"the guide shows the walker away from any gate");
@@ -497,7 +497,7 @@ int main() {
    // player>=12 is never a gate.
    require(wnr.gateDestination(12)==AreaId::Count && wnr.gatePrompt(12).empty() && wnr.gateLine(12).empty(),"player 12 is never at a gate");
    // areaArrivalLine: one line per area, and the Miss Ramen door flips Southbridge.
-   require(areaArrivalLine(AreaId::Market,false).find("RAMEN COUNTER")!=std::string::npos,"the Market arrival line names the counter");
+   require(areaArrivalLine(AreaId::Market,false).find("Kuru Kuru Ramen Counter")!=std::string::npos,"the Market arrival line names the counter");
    require(areaArrivalLine(AreaId::Canal,false).find("BURIED canal")!=std::string::npos,"the Canal arrival line names the buried canal");
    require(areaArrivalLine(AreaId::PortlandStreet,false).find("Technocopia entrance")!=std::string::npos,"the Portland arrival line names the Technocopia entrance");
    require(areaArrivalLine(AreaId::KelleySquare,false).find("Stuggle Brother")!=std::string::npos,"the Kelley arrival line names the Stuggle Brother");
@@ -825,7 +825,7 @@ int main() {
    const auto vguide=v.explorationGuideText(1);
    // Guide head is sentence-per-line: the objective sentences lead.
    require(vguide.rfind("Next: The Kettle Warden holds a seal in Canal District.\nSeals 0/14.\n",0)==0,"the objective sentences are the first lines of the in-world guide");
-   require(vguide.find("WALKING | Worcester Public Ramen Market")!=std::string::npos,"the guide keeps its area detail below the objective");
+   require(vguide.find("WALKING | Worcester Public Market")!=std::string::npos,"the guide keeps its area detail below the objective");
    // Standing in the target area names the fight, not a gate.
    v.world.area=AreaId::Canal; v.world.refresh(1);
    require(v.explorationGoal().find("The Kettle Warden holds a seal at the pressure house, here in the Canal District. Seals 0/14. Walk to the pressure house, step inside Harding Street Pressure Kettle, and press Confirm (X) to step inside, walk to the counter, and order the Canal Miso-Tonkotsu.")!=std::string::npos,"the objective names the venue and the walk when the player stands in its area");

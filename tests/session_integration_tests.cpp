@@ -1006,7 +1006,7 @@ int main() {
   s.world.walkers[0].x=6.5f; s.world.walkers[0].z=0.f; // Portland east gate -> Market
   auto back=idle(); back[0].interact=true; s.step(back,1);
   require(s.world.area==AreaId::Market,"the party travels back to the Market");
-  require(s.ambientText.find("Worcester Public Ramen Market")!=std::string::npos && s.ambientText.find("Sign: WORCESTER PUBLIC RAMEN MARKET")!=std::string::npos && s.ambientTextTicks==600,"the first return reads the Market sign once (district depth 4)");
+  require(s.ambientText.find("Worcester Public Market")!=std::string::npos && s.ambientText.find("Sign: WORCESTER PUBLIC MARKET - 160 Green Street")!=std::string::npos && s.ambientTextTicks==600,"the first return reads the Market sign once (district depth 4)");
   // The banner does not persist across a save/reload: it is transient
   // feedback, not state. A fresh session loading the record gets the area
   // and the guide, but no banner.
@@ -1014,7 +1014,7 @@ int main() {
   HEAP_SESSION(r); exploreIn(r,AreaId::Market,1);
   require(r.restoreWorldState(saved) && r.world.area==AreaId::Market,"the Market record restores into a fresh session");
   require(r.ambientText.empty() && r.ambientTextTicks==0,"no banner survives a load");
-  require(r.explorationGuideText(1).find("Worcester Public Ramen Market")!=std::string::npos,"the guide names the loaded area");
+  require(r.explorationGuideText(1).find("Worcester Public Market")!=std::string::npos,"the guide names the loaded area");
   // A transient line showing on the travel tick owns it: the banner yields
   // instead of overwriting an encounter or dialogue line.
   HEAP_SESSION(t); exploreIn(t,AreaId::Market,1);

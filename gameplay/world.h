@@ -73,7 +73,7 @@ inline constexpr float kWalkBoundZ=9.28f;
 // nothing.
 inline constexpr float kGateMouthHalf=1.80f;
 inline constexpr std::array<AreaDefinition,12> kAreas{{
- {AreaId::Market,"Worcester Public Ramen Market",AreaId::PortlandStreet,AreaId::Canal,-6.f,6.f,AreaId::QuinsigamondLake,AreaId::Count,"Shrewsbury Street",nullptr,8.78f,0.f},
+ {AreaId::Market,"Worcester Public Market - Green Street food hall",AreaId::PortlandStreet,AreaId::Canal,-6.f,6.f,AreaId::QuinsigamondLake,AreaId::Count,"Shrewsbury Street",nullptr,8.78f,0.f},
  {AreaId::Canal,"Canal Ramen District - Green / Harding link",AreaId::Market,AreaId::KelleySquare,-6.f,6.f,AreaId::NorwichStreet,AreaId::Count,"Foster Street",nullptr,8.78f,0.f},
  {AreaId::KelleySquare,"Kelley Square - the square, the circle, the negotiations",AreaId::Canal,AreaId::SouthbridgeStreet,-6.f,6.f,AreaId::ShrewsburyStreet,AreaId::WorcesterCommon,"Grafton Street","Main Street",8.78f,-8.78f},
  {AreaId::WorcesterCommon,"Worcester Common - Burnside Fountain and Turtle Boy",AreaId::NorwichStreet,AreaId::PortlandStreet,-6.f,6.f,AreaId::KelleySquare,AreaId::ElmPark,"Main Street","Highland Street",8.78f,-8.78f},
@@ -1604,7 +1604,7 @@ inline bool validWorld(const DistrictWorld& w) {
 // other first line is unconditional. Returns "" only for AreaId::Count.
 inline std::string areaArrivalLine(AreaId area,bool missRamenEnterable,unsigned bossDiscovered=0) {
  switch(area) {
-  case AreaId::Market: return "Square / RAMEN COUNTER: return to restaurant. The Smiley face and valentine plaques stand here; Worcester labels everything.";
+  case AreaId::Market: return "Worcester Public Market, the Green Street food hall. Kuru Kuru Ramen Counter is the centre stall, first shop in the city; press Collect to open the counter. The other stalls are shuttered. The Smiley face and valentine plaques stand here; Worcester labels everything.";
   case AreaId::Canal: return "Blue paving marks the BURIED canal, not an existing open waterway. Return to Market for food/customer/cat.";
   case AreaId::PortlandStreet: return "Technocopia entrance (44 Portland Street): Press Confirm at the building to enter the lobby.";
   case AreaId::KelleySquare: return "Kelley Square: the square, the circle, the negotiations. A three-decker row marker stands here. The Stuggle Brother wanders here on afternoons. Listen for the shout.";
