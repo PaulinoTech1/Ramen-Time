@@ -60,6 +60,7 @@
 #include "walkup_speakers.h"
 #include "npc_conditions.h"
 #include "ajitama_lore.h"
+#include "crazy_npc_monologue.h"
 #include "npc_separation.h"
 #include "npc_selection.h"
 #include "voice_queue.h"
@@ -2707,6 +2708,20 @@ struct Session {
  // One prompt line per present player whose Confirm press would talk
  // to a walk-up speaker, naming the speaker. Same per-player prefix
  // style as npcPromptLines; the line rotates nothing, the talk does.
+ // Crazy NPC prompt: one line per present player at Anselm Crowe's
+ // spot whose Confirm press would start/advance the rant.
+ std::string crazyNpcPromptLines(unsigned presence) const {
+  std::string out;
+  for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0 && !world.nearGate(i) &&
+      nearCrazyNpc(world.area,world.walkers[i].x,world.walkers[i].z)) {
+   if(!out.empty()) out+='\n';
+   appendPlayerLabel(out,i);
+   out+=crazyNpc.active() && crazyNpc.owner==static_cast<int>(i)
+     ?": Press Confirm for the next page of Professor Anselm Crowe's rant, or Dodge to walk away."
+     :": Press Confirm to talk to Professor Anselm Crowe. He has opinions. Loud ones.";
+  }
+  return out;
+ }
  std::string walkupPromptLines(unsigned presence) const {
   std::string out;
   for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) {
@@ -3341,6 +3356,8 @@ struct Session {
   // they read after the NPC and chat lines).
   const auto walkupsPrompt=walkupPromptLines(presence);
   if(!walkupsPrompt.empty()) { if(!head.empty()) head+="\n"; head+=walkupsPrompt; }
+  const auto crazyPrompt=crazyNpcPromptLines(presence);
+  if(!crazyPrompt.empty()) { if(!head.empty()) head+="\n"; head+=crazyPrompt; }
   // Day 3 G9/G10: the first-time hints sit after the action prompts, so
   // they never push the objective or a live prompt out of the first
   // lines, and before the area detail, so a new player reads them
@@ -4881,6 +4898,10 @@ struct Session {
  std::string npcDialogueBanner;
  std::string npcDialogueSpeech;
  bool npcDialoguePending{};
+ // Crazy NPC monologue (Boss 2026-12-14): Professor Anselm Crowe's
+ // paged rant state. Transient, never saved; see
+ // gameplay/crazy_npc_monologue.h.
+ CrazyNpcMonologue crazyNpc{};
  // Called by interaction handlers after they publish a character's line.
  void markNpcDialogue(std::string line) {
   npcDialogueBanner=ambientText;
@@ -7755,6 +7776,22 @@ struct Session {
    pendingBossChallengeFresh=false; // an arm from an earlier tick may now be completed
    if(world.area!=npcSelectionArea) { npcSelections={}; npcSelectionArea=world.area; }
    for(unsigned i=0;i<12;i++) if(npcCycleEdge[i]!=0) cycleTalkSelection(i,npcCycleEdge[i]);
+   // Crazy NPC monologue upkeep: Dodge, walking away, leaving the
+   // area, or a disconnect ends the rant cleanly and stops its
+   // speech; nothing about it is saved.
+   if(crazyNpc.active()) {
+    const int owner=crazyNpc.owner;
+    const bool ownerHere=owner>=0 && owner<12 && (presence&(1u<<static_cast<unsigned>(owner)))!=0
+      && in[static_cast<unsigned>(owner)].connected
+      && nearCrazyNpc(world.area,world.walkers[static_cast<unsigned>(owner)].x,world.walkers[static_cast<unsigned>(owner)].z);
+    const bool dodgeEdge=ownerHere && in[static_cast<unsigned>(owner)].dodge && !crazyNpc.dodgeHeld;
+    if(ownerHere) crazyNpc.dodgeHeld=in[static_cast<unsigned>(owner)].dodge;
+    if(!ownerHere || dodgeEdge) {
+     crazyNpc.dismiss(); crazyNpc.dodgeHeld=false;
+     if(ambientText.rfind("[!] ANSELM CROWE",0)==0) { ambientText.clear(); ambientTextTicks=0; }
+     voice.stop();
+    }
+   }
    // Interaction routing (interact button, edge-triggered via the world's
    // confirmHeld): Turtle Boy first, then the nearest present NPC, then
    // the Stuggle Brother. A handled interaction consumes the frame so the
@@ -8409,6 +8446,23 @@ struct Session {
      ambientText=withAjitamaLore(withNpcConditionCoda(displayName+": "+(tpuLine!=nullptr?std::string(tpuLine):baseLine),NpcCodaKind::Roster,static_cast<int>(near),npcCondition()),AjitamaSpeakerKind::Roster,static_cast<int>(near)); markNpcDialogue(ambientText); ambientTextTicks=ajitamaLoreDwellTicks(ambientText,longerPrompts);
      world.requireRelease(); return;
      }
+    }
+    // Crazy NPC monologue (Boss 2026-12-14): Confirm at Professor
+    // Anselm Crowe's Canal spot starts his verbatim rant, page by
+    // page; each further Confirm advances, the press past the last
+    // page ends it, and talking again restarts it. Player-initiated
+    // and repeatable, never forced, no save state. Routes after
+    // roster talk and before walk-ups; his spot overlaps no other
+    // trigger, so the press is unambiguous.
+    if(!world.nearGate(i) && nearCrazyNpc(world.area,world.walkers[i].x,world.walkers[i].z)) {
+     if(crazyNpc.advance(static_cast<int>(i))<0) {
+      ambientText.clear(); ambientTextTicks=0; voice.stop();
+     } else {
+      ambientText=crazyNpc.bannerText();
+      markNpcDialogue(crazyNpc.speechText());
+      ambientTextTicks=ajitamaLoreDwellTicks(crazyNpc.pageText(),longerPrompts);
+     }
+     world.requireRelease(); return;
     }
     // Feel Alive A11: walk-up speakers. Square near a speaker talks
     // to them: one rotating line per press, "Name: line", 240 ticks,

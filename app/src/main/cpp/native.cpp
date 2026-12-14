@@ -69,6 +69,7 @@
 #include "gameplay/boss_arenas.h"
 #include "gameplay/boss_shops.h"
 #include "gameplay/walkup_speakers.h"
+#include "gameplay/crazy_npc_monologue.h"
 #include "gameplay/pause_menu.h"
 #include "gameplay/quest_markers.h" // R1 M4: quest marker lines for the map text JNI below
 #include "gameplay/telegraph_ring.h"
@@ -1463,6 +1464,15 @@ void drawDistrict(unsigned presence) {
       // Culling tests the separation-offset draw position, never the
       // authored spot: offsets reach 0.5, past both cull margins.
       if (ramen::npcVisible(dx, dz, look.height, currentCameraFrame, aspect, marketProjection)) drawNpc(dx, dz, look, npcTicks);
+    }
+    // Crazy NPC (Boss 2026-12-14): Professor Anselm Crowe stands on
+    // the Canal south walk, hooded, notebook in hand, visibly a
+    // person to talk to before he is a rant to hear.
+    if (world.area == ramen::kCrazyNpcArea) {
+      const ramen::NpcLook crowe{0.32f,0.30f,0.38f, 0.75f,0.70f,0.62f, 0.85f,0.85f,0.85f, 1.02f,0.f,
+        ramen::NpcHeadwear::Hood,ramen::NpcFront::Scarf,ramen::NpcBack::Notebook};
+      if (ramen::npcVisible(ramen::kCrazyNpcX, ramen::kCrazyNpcZ, crowe.height, currentCameraFrame, aspect, marketProjection))
+        drawNpc(ramen::kCrazyNpcX, ramen::kCrazyNpcZ, crowe, npcTicks);
     }
   };
   const bool technocopia = world.area == ramen::AreaId::TechnocopiaLobby ||
