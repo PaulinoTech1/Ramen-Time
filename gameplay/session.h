@@ -82,6 +82,7 @@
 #include "city_pantry.h"
 #include "sunday_hall.h"
 #include "living_chatter.h"
+#include "worcester_remarks.h"
 #include "worcester_wave3_lore.h"
 #include "worcester_markers.h"
 #include "wooboxes.h"
@@ -3691,6 +3692,8 @@ struct Session {
  // never saved; see gameplay/walkup_speakers.h. No schedule, no
  // memory, no save record.
  WalkupState walkups{};
+ // Lived-in Worcester asides (worcester_remarks.h): transient, never saved.
+ WorcesterRemarkState worcesterRemarks{};
  // City-life pedestrians (visual ambience only): transient crowd rebuilt
  // from (area, day), never saved; see gameplay/pedestrians.h.
  PedestrianCrowd pedestrians{};
@@ -5374,6 +5377,13 @@ struct Session {
  // talk line, derived from live weather and clock. See
  // gameplay/npc_conditions.h.
  NpcCondition npcCondition() const { return npcConditionNow(weather.rainFelt(),clock.hour()); }
+ // Every third rotating talk in a district carries one Worcester aside
+ // (worcester_remarks.h). Authored one-shots (liberation, recognition,
+ // settled, quest overrides, guidance) never call this.
+ std::string withWorcesterRemark(std::string text,AreaId area) {
+  if(const char* remark=worcesterRemarks.onTalk(area)) { text+="\n"; text+=remark; }
+  return text;
+ }
  std::string withAjitamaLore(std::string text,AjitamaSpeakerKind kind,int key) const {
   const std::string lore=ajitamaLoreLine(kind,key,progress.defeats>0,sealCount(bossProgress),bossProgress.susanoDefeated);
   if(!lore.empty()) { text+="\n"; text+=lore; }
@@ -8561,6 +8571,7 @@ struct Session {
       // history remark when they know something about this street.
       std::string talkText=std::string(southbridgeNpcDef(nearSb).name)+": "+southbridgeNpcs.talk(nearSb);
       if(const char* remark=historicalNpcs.remarkFor(nearSb,historicalMap)) { talkText+="\n"; talkText+=remark; }
+      else talkText=withWorcesterRemark(talkText,world.area);
       ambientText=withAjitamaLore(withNpcConditionCoda(talkText,NpcCodaKind::Southbridge,static_cast<int>(nearSb),npcCondition()),AjitamaSpeakerKind::Southbridge,static_cast<int>(nearSb)); markNpcDialogue(ambientText); ambientTextTicks=ajitamaLoreDwellTicks(ambientText,longerPrompts);
       world.requireRelease(); return;
      }
@@ -8612,7 +8623,8 @@ struct Session {
      const bool recognitionTalk=npcs.recognitionDue(near);
      const std::string baseLine=npcs.talk(near);
      const char* tpuLine=recognitionTalk?nullptr:npcTpu.consumeDialogueLine(npcBrainSlotForRoster(near),areaLiberatedForBrain(world.area),npcTpu.lastPollMs,static_cast<int>(partyView(presence).total()));
-     ambientText=withAjitamaLore(withNpcConditionCoda(displayName+": "+(tpuLine!=nullptr?std::string(tpuLine):baseLine),NpcCodaKind::Roster,static_cast<int>(near),npcCondition()),AjitamaSpeakerKind::Roster,static_cast<int>(near)); markNpcDialogue(ambientText); ambientTextTicks=ajitamaLoreDwellTicks(ambientText,longerPrompts);
+     const std::string rosterLine=withNpcConditionCoda(displayName+": "+(tpuLine!=nullptr?std::string(tpuLine):baseLine),NpcCodaKind::Roster,static_cast<int>(near),npcCondition());
+     ambientText=withAjitamaLore(recognitionTalk?rosterLine:withWorcesterRemark(rosterLine,world.area),AjitamaSpeakerKind::Roster,static_cast<int>(near)); markNpcDialogue(ambientText); ambientTextTicks=ajitamaLoreDwellTicks(ambientText,longerPrompts);
      world.requireRelease(); return;
      }
     }
@@ -8668,7 +8680,7 @@ struct Session {
      const bool recognitionTalk=!firstLib && walkups.recognitionDue(speaker);
      const std::string baseLine=walkups.talk(speaker,areaLib);
      const char* tpuLine=(firstLib||recognitionTalk)?nullptr:npcTpu.consumeDialogueLine(npcBrainSlotForWalkup(speaker),areaLib,npcTpu.lastPollMs,static_cast<int>(partyView(presence).total()));
-     ambientText=withAjitamaLore(firstLib?std::string(walkupName(speaker))+": "+baseLine:withNpcConditionCoda(std::string(walkupName(speaker))+": "+(tpuLine!=nullptr?std::string(tpuLine):baseLine),NpcCodaKind::Walkup,speaker,npcCondition()),AjitamaSpeakerKind::Walkup,speaker); markNpcDialogue(ambientText); ambientTextTicks=ajitamaLoreDwellTicks(ambientText,longerPrompts);
+     ambientText=withAjitamaLore(firstLib?std::string(walkupName(speaker))+": "+baseLine:(recognitionTalk?withNpcConditionCoda(std::string(walkupName(speaker))+": "+(tpuLine!=nullptr?std::string(tpuLine):baseLine),NpcCodaKind::Walkup,speaker,npcCondition()):withWorcesterRemark(withNpcConditionCoda(std::string(walkupName(speaker))+": "+(tpuLine!=nullptr?std::string(tpuLine):baseLine),NpcCodaKind::Walkup,speaker,npcCondition()),world.area)),AjitamaSpeakerKind::Walkup,speaker); markNpcDialogue(ambientText); ambientTextTicks=ajitamaLoreDwellTicks(ambientText,longerPrompts);
      world.requireRelease(); return;
     }
     if(world.area==AreaId::KelleySquare && stuggle.present && stuggle.nearestPlayerDistance(world.walkers,presence)<=2.f) {
@@ -8751,6 +8763,7 @@ struct Session {
       const bool settledTalk=bossProgress.susanoDefeated && !wave2Residents.settledTold[static_cast<std::size_t>(w2)];
       std::string residentLine=wave2Residents.talk(w2,liberated,bossProgress.susanoDefeated);
       if(!firstLib) residentLine=withNpcConditionCoda(residentLine,NpcCodaKind::Wave2,w2,npcCondition());
+      if(!firstLib && !settledTalk) residentLine=withWorcesterRemark(residentLine,world.area);
       // Depth pass 4: the settled line IS the lore settled coda for
       // the four lore residents; appending lore on that talk printed
       // the same coda twice under the full war line.
