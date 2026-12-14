@@ -1,6 +1,6 @@
 // District depth pass 6: gates, connectors, landmarks, colliders,
 // walkability. Audited denominator: 12 districts, 30 directed gate
-// crossings, 33 walk-to sites, 175 prop colliders, BFS walkability
+// crossings, 33 walk-to sites, 196 prop colliders, BFS walkability
 // of every area (0.2 grid, colliders + deep water + Market counter
 // as blockers, seeded from spawn/arrival/interior formations).
 // Found: a slot joining at a gate holding Confirm crossed it unread
@@ -122,9 +122,9 @@ int main(){
   require(named==12,"12 district identities");
   require(districtIdentity(AreaId::Count)==nullptr,"Count has no identity");
  }
- // Colliders: 175, all finite, named, in a real area, sane radius.
+ // Colliders: 196 (175 + 21 Phase D1 entrance posts/menus), all finite, named, in a real area, sane radius.
  {
-  require(kPropColliders.size()==175,"175 prop colliders");
+  require(kPropColliders.size()==196,"196 prop colliders");
   for(const auto& c:kPropColliders){
    const int a=static_cast<int>(c.area);
    require(a>=0 && a<kWorldAreas && std::isfinite(c.x) && std::isfinite(c.z) && c.r>0.f && c.r<=2.f && c.name && *c.name,"collider finite, named, real area");

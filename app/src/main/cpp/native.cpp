@@ -1801,6 +1801,25 @@ void drawDistrict(unsigned presence) {
         box(sx + px, 1.1f, sz + pz, .05f, .55f, .05f, .25f, .16f, .1f); // awning posts
       box(sx, 1.7f, sz, .62f, .05f, .62f, .72f, .22f, .16f); // awning
     }
+    // Living Worcester Phase D entrance frames: the visible door at
+    // the functional trigger (posts, lintel, sign, menu board,
+    // threshold, family accent) from the venue registry, drawn for
+    // every venue without a scene-modelled entrance. Shape and
+    // position, never colour alone; the building is visible before
+    // discovery, only the name is spoiler-gated (C2). D1 covers
+    // Portland Street and Worcester Common; D2 extends citywide.
+    // NOT host-compiled: NEEDS ANDROID BUILD + DEVICE CHECK.
+    if (world.area == ramen::AreaId::PortlandStreet ||
+        world.area == ramen::AreaId::WorcesterCommon) {
+      for (const auto& v : ramen::kVenueRegistry) {
+        if (v.area != world.area) continue;
+        const auto frame = ramen::venueEntranceBoxes(v);
+        for (int i = 0; i < frame.count; i++) {
+          const auto& b = frame.boxes[static_cast<std::size_t>(i)];
+          box(b.x, b.y, b.z, b.hx, b.hy, b.hz, b.r, b.g, b.b);
+        }
+      }
+    }
     for (int bidx = 0; bidx < ramen::kBossCount; bidx++) {
       const auto bid = static_cast<ramen::BossId>(bidx);
       const auto spotArea = bid == ramen::BossId::GoldenChicken ? ramen::AreaId::Market : ramen::bossMapArea(bid);

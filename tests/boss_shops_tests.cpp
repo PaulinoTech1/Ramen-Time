@@ -237,6 +237,72 @@ int main() {
   require(std::string(bossShopSpec(BossId::LatticeBantam).signatureBowl)==std::string(kDistrictRamenShops[6].signatureBowl),"Dev serves one bowl in both states");
   require(std::string(bossShopSpec(BossId::RailConductor).shopName)=="Track Two","the rail venue alone owns Track Two");
  }
+
+ // Living Worcester Phase D1 discoverability (Portland Street and
+ // Worcester Common): every venue in the group has a visible
+ // entrance frame at its functional trigger in the actual registry
+ // scene data: posts flank a clear approach lane, sign over the
+ // lintel, menu board beside the approach inside the trigger disc,
+ // threshold at the centre, accent silhouette present, and solid
+ // posts/menu imposed as colliders. The approach point south of
+ // the frame is inside the trigger and outside every collider, so
+ // a player walking to the visible door receives the prompt.
+ {
+  const char* d1[]={"ledger_and_ladle","track_two","the_lantern_house",
+   "the_conservatory","the_proof_kitchen","the_bell_chamber","the_gilded_ladle"};
+  for(const char* id:d1) {
+   const auto* v=venueById(id);
+   require(v!=nullptr,"D1 venue in registry");
+   const auto frame=venueEntranceBoxes(*v);
+   require(frame.count>=9,"entrance frame carries posts, lintel, sign, menu, threshold, accent");
+   int posts=0,accents=0; bool sign=false,menu=false,threshold=false;
+   for(int i=0;i<frame.count;i++) {
+    const auto& b=frame.boxes[static_cast<std::size_t>(i)];
+    if(b.kind==VenueEntranceBoxKind::Post) {
+     posts++;
+     bool collider=false;
+     for(const auto& c:kPropColliders)
+      if(c.area==v->area && std::fabs(c.x-b.x)<0.01f && std::fabs(c.z-b.z)<0.01f) collider=true;
+     require(collider,"entrance post is imposed as a collider");
+     require(std::fabs(std::fabs(b.x-v->entranceX)-0.99f)<0.01f,"posts flank the approach lane");
+    }
+    if(b.kind==VenueEntranceBoxKind::Accent) accents++;
+    if(b.kind==VenueEntranceBoxKind::Sign) sign=b.y>2.3f;
+    if(b.kind==VenueEntranceBoxKind::MenuBoard && b.hy>0.2f) {
+     menu=true;
+     const float dx=b.x-v->entranceX,dz=b.z-v->entranceZ;
+     require(dx*dx+dz*dz<=4.f,"menu board stands inside the trigger disc");
+     bool collider=false;
+     for(const auto& c:kPropColliders)
+      if(c.area==v->area && std::fabs(c.x-b.x)<0.01f && std::fabs(c.z-b.z)<0.01f) collider=true;
+     require(collider,"menu board is imposed as a collider");
+    }
+    if(b.kind==VenueEntranceBoxKind::Threshold)
+     threshold=std::fabs(b.x-v->entranceX)<0.01f && std::fabs(b.z-v->entranceZ)<0.01f;
+   }
+   require(posts==2 && accents>=1 && sign && menu && threshold,"door, sign, menu, threshold, and accent all present");
+   // Approach: stand south of the frame on the lane centreline.
+   const float ax=v->entranceX,az=v->entranceZ+0.9f;
+   const float dx=ax-v->entranceX,dz=az-v->entranceZ;
+   require(dx*dx+dz*dz<=4.f,"approach point is inside the interaction disc");
+   for(const auto& c:kPropColliders) if(c.area==v->area) {
+    const float cx=ax-c.x,cz=az-c.z,rr=c.r+0.32f;
+    require(cx*cx+cz*cz>rr*rr,"approach lane is clear of colliders");
+   }
+   // Interior identity differs from the shared Golden geometry.
+   ShopInteriorVisit visit; visit.kind=ShopVisitKind::BossShop; visit.boss=v->boss; visit.active=true;
+   const auto boxes=shopVisitInteriorBoxes(visit);
+   const auto golden=bossShopInterior(BossId::GoldenChicken);
+   int differ=0;
+   for(std::size_t i=0;i<boxes.size();i++)
+    if(boxes[i].x!=golden[i].x||boxes[i].y!=golden[i].y||boxes[i].z!=golden[i].z||
+       boxes[i].hx!=golden[i].hx||boxes[i].hy!=golden[i].hy||boxes[i].hz!=golden[i].hz) differ++;
+   require(differ>=3,"interior dressing differs by venue family");
+  }
+  const auto* bell=venueById("the_bell_chamber");
+  require(bell && std::fabs(bell->entranceX)<=kWalkBoundX && std::fabs(bell->entranceZ)<=kWalkBoundZ,
+   "Bell Chamber trigger centre is standable inside the walk bounds");
+ }
  std::cout<<"boss_shops: "<<checks<<" checks passed\n";
  return 0;
 }

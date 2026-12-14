@@ -110,7 +110,7 @@ int main() {
  // --- The moved points sit where the layout put them, and stay reachable ---
  {
   require(near(kTechnocopiaEntranceX,2.f) && near(kTechnocopiaEntranceZ,-9.98f),"the Technocopia entrance stoop sits at (2,-9.98)");
-  require(near(kBellTowerX,-4.f) && near(kBellTowerZ,9.98f),"the bell tower sits at (-4,9.98)");
+  require(near(kBellTowerX,-4.f) && near(kBellTowerZ,8.9f),"the bell chamber trigger centre sits inside the walk bounds at (-4,8.9), Phase D");
   require(near(kGeometryHallX,0.f) && near(kGeometryHallZ,8.48f),"the geometry hall sits at (0,8.48)");
   // Each moved point's radius-2 trigger disc still reaches walkable ground.
   require(distToWalkRect(kTechnocopiaEntranceX,kTechnocopiaEntranceZ)<2.f,"the Technocopia entrance is reachable from the walk rect");
