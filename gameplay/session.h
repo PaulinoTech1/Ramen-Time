@@ -7610,7 +7610,17 @@ struct Session {
     const bool edge=pressed && !ambientConfirmHeld[i];
     ambientConfirmHeld[i]=pressed;
     if(!edge) continue;
-    if(world.nearGate(i) || bossChallengeAt(i)!=BossId::Count || chatBranchId(i)>=0) continue;
+    // A world claim wins over a page turn: gate, boss, door/landmark,
+    // any talk candidate, and the spot interactions (Sunday Hall,
+    // recipe trace, pantry vendor, pickup court). Paging is for a
+    // press that would otherwise do nothing.
+    if(world.nearGate(i) || bossChallengeAt(i)!=BossId::Count || interactClaimedAboveChats(i)
+       || !talkCandidates(i).empty()
+       || nearestSundayHallSpot(world.area,world.walkers[i].x,world.walkers[i].z,sundayHallOpenNow())>=0
+       || nearestRecipeTrace(quests,world.area,world.walkers[i].x,world.walkers[i].z)>=0
+       || nearestPantryVendor(world.area,world.walkers[i].x,world.walkers[i].z)>=0
+       || nearestPickupSpot(world.area,world.walkers[i].x,world.walkers[i].z,pickup.active)>=0
+       || nearCrazyNpc(world.area,world.walkers[i].x,world.walkers[i].z)) continue; // Anselm pages himself
     // E3: a Convergence seat press (or secret-gate choice) wins over a page turn.
     if(world.area==AreaId::WorcesterCommon && world.nearConvergenceCircle(i)
        && (convergence.nearNextSeat(world.walkers,i) || susanoGateOpen(bossProgress,domain))) continue;
@@ -7644,7 +7654,7 @@ struct Session {
   // show window; time exploring outside the objective area with the
   // same objective counts toward acknowledgement. Teaching phase
   // (before seal 1) never fades, so the counters simply stay armed.
-  if(world.exploring && !suite.active) {
+  if(world.exploring && !suite.active && !regional.has_value()) { // not in a fight tick (alloc ceiling)
    const auto o=objectiveState();
    const int key=(static_cast<int>(o.phase)<<16)|(static_cast<int>(o.seal)<<8)|(validatedActiveQuest()+1);
    if(key!=guidanceObjectiveKey) { guidanceObjectiveKey=key; guidanceShowTicksLeft=kGuidanceShowTicks; guidanceIgnoredTicks=0; }

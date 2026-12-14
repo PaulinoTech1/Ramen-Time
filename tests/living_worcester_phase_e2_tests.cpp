@@ -55,7 +55,7 @@ int main() {
  // Lore paging: Confirm advances, timer holds, display <=170.
  {
   HEAP_SESSION(s); exploreIn(s,AreaId::Market);
-  s.world.walkers[0]={0.f,0.f};
+  s.world.walkers[0]={0.f,7.f}; // unclaimed spot: paging press
   s.ambientText=lore; s.ambientTextTicks=ajitamaLoreDwellTicks(lore);
   s.ambientPageSource=lore; s.ambientPage=0;
   require(s.ambientPaging(),"lore banner paging");

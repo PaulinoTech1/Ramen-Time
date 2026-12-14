@@ -50,7 +50,7 @@ int main(){
   require(has(s.ambientText,"Sign: WORCESTER PUBLIC MARKET - 160 Green Street"),"Market sign shows on first return");
   require(has(s.ambientText,"number one, bar none"),"Market landmark names Kuru Kuru number one");
   require(s.ambientTextTicks==bannerDwellTicks(s.ambientText,420),"detail banner dwell follows reading budget");
-  require(s.ambientTextTicks>420,"detail banner outlasts the old fixed 420");
+  require(s.ambientTextTicks<=360,"detail banner inside the E2 6s ceiling (was >420)");
   arrive(s);
   require(!has(s.ambientText,"Sign:"),"sign shows once per session");
   require(s.ambientTextTicks==240,"repeat arrival keeps the authored 240");
