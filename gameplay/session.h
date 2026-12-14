@@ -1233,9 +1233,50 @@ struct Session {
  std::string directionClause(AreaId target) const {
   if(target==world.area) return "";
   if(world.inTechnocopia()) {
-   auto dir=firstHopGateText(AreaId::PortlandStreet,target);
-   if(dir.empty()) return "Exit to Portland Street.";
+   // RT-12 travel consistency (Grok Bot, 2026-12-14): the Portland
+   // hop used the guard-blind mapRoute (firstHopGateText), so while
+   // the Rail Conductor, Census Hen or Lantern Fowl still lived the
+   // line sent the player out to a guarded east or west gate, while
+   // the route planner went round by the south gate. Use the same
+   // guard-aware direction the outdoor guide uses, computed as if
+   // standing on Portland Street.
+   // Computed as if standing on Portland Street, without touching
+   // world.area (this method is const): the guard-aware route from
+   // Portland, and its first gate named the way firstGateDirection
+   // names it.
+   std::string dir;
+   {
+    const auto route=objectiveRoute(AreaId::PortlandStreet,target,bossProgress);
+    if(target!=AreaId::PortlandStreet && route.path.size()>=2) {
+     const auto next=route.path[1];
+     const auto& def=kAreas[static_cast<std::size_t>(AreaId::PortlandStreet)];
+     int side=0; const char* via="";
+     if(next==def.east) side=1;
+     else if(next==def.west) side=-1;
+     else if(next==def.south) { side=-2; via=def.southStreet?def.southStreet:""; }
+     else if(next==def.north) { side=2; via=def.northStreet?def.northStreet:""; }
+     if(side!=0) {
+      const char* sideWord=gateSideWord(side);
+      std::string take="take the "; take+=sideWord; take+=" gate"; if(via[0]!=0) { take+=" via "; take+=via; }
+      const std::string arrivalWarn=(route.path.size()==2 && route.firstArrivalGuard!=BossId::Count)?std::string(". A boss waits just inside")+(bossIsOptionalPig(route.firstArrivalGuard)?"; the house challenge is optional, no seal hangs on it":""):std::string();
+      const auto guard=livingGateGuard(AreaId::PortlandStreet,side,bossProgress);
+      if(guard==BossId::Count) { dir="Take the "; dir+=sideWord; dir+=" gate"; if(via[0]!=0) { dir+=" via "; dir+=via; } dir+=arrivalWarn; }
+      else {
+       if(bossProgress.bosses[static_cast<std::size_t>(guard)].discovered) { dir="Defeat the "; dir+=bossShortNameView(guard); dir+=", guarding the "; }
+       else dir="A boss guards the ";
+       dir+=sideWord; dir+=" gate here in "; dir+=areaShortNameView(AreaId::PortlandStreet);
+       dir+=bossProgress.bosses[static_cast<std::size_t>(guard)].discovered?", then ":". Defeat it first, then ";
+       dir+=take;
+       if(bossIsOptionalPig(guard)) dir+="; the house challenge is optional, no seal hangs on it";
+       dir+=arrivalWarn;
+      }
+     }
+    }
+   }
+   if(dir.empty() && world.area==AreaId::TechnocopiaResearch && target==AreaId::TechnocopiaLobby) return "Take the elevator down to the lobby.";
+   if(dir.empty()) return world.area==AreaId::TechnocopiaResearch?"Take the elevator down to the lobby. Exit to Portland Street.":"Exit to Portland Street.";
    if(dir[0]>='A' && dir[0]<='Z') dir[0]=static_cast<char>(dir[0]-'A'+'a');
+   if(world.area==AreaId::TechnocopiaResearch) return "Take the elevator down to the lobby. Exit to Portland Street, then "+dir+".";
    return "Exit to Portland Street, then "+dir+".";
   }
   auto dir=firstGateDirection(target);

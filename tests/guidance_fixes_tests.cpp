@@ -200,7 +200,11 @@ int main() {
   // the bare Travel fallback with the exit step, never ". .".
   HEAP_SESSION(s); exploreIn(s,AreaId::TechnocopiaLobby,1); s.progress.openingVictory=true;
   const auto goal=s.explorationGoal();
-  require(has(goal,"Exit to Portland Street, then take the east gate."),"Technocopia NextSeal names the exit step");
+  // RT-12 (Grok Bot, 2026-12-14): the first seal is the Kettle Warden in the
+   // Canal District; while Portland's Rail Conductor still guards the east
+   // gate the guard-aware route leaves Portland by the south gate, so the
+   // interior line now names that gate instead of the guarded east gate.
+   require(has(goal,"Exit to Portland Street, then take the south gate via Green Street and Franklin Street."),"Technocopia NextSeal names the exit step");
   require(lacks(goal,". ."),"Technocopia NextSeal has no empty direction");
  }
  // --- DomainCharge (F1) + early-unlock note (F7). ---
