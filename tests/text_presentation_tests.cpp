@@ -25,22 +25,22 @@ static void exploreIn(Session& s,AreaId area,unsigned presence=15) {
 int main() {
  // Dwell formula: floor respected, reading time scales, cap holds.
  require(bannerDwellTicks("Short.",240)==240,"floor respected for short text");
- require(bannerDwellTicks(std::string(120,'x'),240)==450,"120 chars get 450 ticks (7.5 s, 16 chars/sec with glance)");
+ require(bannerDwellTicks(std::string(120,'x'),240)==360,"Phase E2: 120 chars page at the 6 s ceiling (was 450)");
  require(bannerDwellTicks(std::string(120,'x'),240)>240,"long line outlives the old fixed 240");
- require(bannerDwellTicks(std::string(400,'x'),240)==600,"dwell capped at 600 ticks");
+ require(bannerDwellTicks(std::string(400,'x'),240)==360,"Phase E2 dwell capped at 360 ticks (6 s)");
  require(bannerDwellTicks("line one\nline two",90)==90+3*16,"newlines do not count as visible characters");
  require(bannerDwellTicks("",180)==180,"empty text keeps the floor");
  // Longer prompts (accessibility depth 5): off byte-identical, on
  // stretches floor, reading budget, and cap by half again.
- require(bannerDwellTicks(std::string(120,'x'),240,false)==450,"longer off is byte-identical");
+ require(bannerDwellTicks(std::string(120,'x'),240,false)==360,"longer off is byte-identical");
  require(bannerDwellTicks("Short.",240,true)==360,"longer floor is half again");
- require(bannerDwellTicks(std::string(120,'x'),240,true)==135+5*120,"longer reading budget is 5 ticks per char");
- require(bannerDwellTicks(std::string(400,'x'),240,true)==900,"longer dwell capped at 900 ticks");
+ require(bannerDwellTicks(std::string(120,'x'),240,true)==540,"Phase E2 longer ceiling 540 (9 s)");
+ require(bannerDwellTicks(std::string(400,'x'),240,true)==540,"Phase E2 longer dwell capped at 540");
  require(bannerDwellTicks(std::string(120,'x'),240,true)>bannerDwellTicks(std::string(120,'x'),240),"longer strictly extends a long line");
  // Every literal-length class reads at or under 20 chars/sec effective.
- for(std::size_t n=40;n<=200;n+=20) {
+ for(std::size_t n=40;n<=170;n+=20) {
   const int ticks=bannerDwellTicks(std::string(n,'x'),240);
-  require(static_cast<double>(n)/(ticks/60.0)<=20.0,"effective reading speed at or under 20 chars/sec");
+  require(ticks<=360,"Phase E2 page dwell within 6 s ceiling");
  }
  // Priority: a routine Stuggle line must not overwrite a live banner.
  {

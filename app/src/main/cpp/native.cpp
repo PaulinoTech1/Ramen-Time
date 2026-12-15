@@ -1492,6 +1492,41 @@ void drawDistrict(unsigned presence) {
     driveTransitionPrefetch(presence);
     drawAreaScene(presence);
     drawWalkups();
+    // The pressure suit (pressure_suit.h): Marguerite's sewing bench in
+    // the back-left corner of floor 6. The bench and the treadle machine
+    // are always there; Marguerite sits at it 6 to 11 PM. During the
+    // pressure test a gauge stands on the bench: a dark dial strip, the
+    // green band for the current hold and the needle, driven by the same
+    // needle function the press reads, so what you see is what counts.
+    if (world.area == ramen::AreaId::TechnocopiaResearch &&
+        ramen::npcVisible(ramen::kGearBenchX, ramen::kGearBenchZ, 1.4f, currentCameraFrame, aspect, marketProjection)) {
+      const float bx = ramen::kGearBenchX, bz = ramen::kGearBenchZ;
+      contactShadow(bx, bz, 0.52f, 0.30f);
+      box(bx, 0.72f, bz, 0.50f, 0.03f, 0.28f, 0.58f, 0.44f, 0.30f);                    // bench top
+      box(bx - 0.44f, 0.36f, bz, 0.03f, 0.36f, 0.24f, 0.40f, 0.30f, 0.20f);            // legs
+      box(bx + 0.44f, 0.36f, bz, 0.03f, 0.36f, 0.24f, 0.40f, 0.30f, 0.20f);
+      box(bx, 0.10f, bz - 0.10f, 0.24f, 0.02f, 0.10f, 0.22f, 0.22f, 0.24f);            // treadle
+      box(bx - 0.12f, 0.86f, bz, 0.18f, 0.11f, 0.08f, 0.12f, 0.12f, 0.13f);            // machine body
+      box(bx - 0.26f, 0.96f, bz, 0.04f, 0.08f, 0.08f, 0.12f, 0.12f, 0.13f);            // machine arm
+      box(bx + 0.26f, 0.76f, bz + 0.06f, 0.12f, 0.02f, 0.12f, 0.70f, 0.66f, 0.56f);    // folded cloth
+      if (session.gear.sewn) box(bx + 0.26f, 0.80f, bz + 0.06f, 0.10f, 0.02f, 0.10f, 0.42f, 0.46f, 0.36f); // a suit, folded
+      if (session.gearTest.active) {
+        const auto band = session.gearTest.band();
+        const float gx = bx + 0.10f, gy = 1.14f, gz = bz - 0.16f, half = 0.42f;
+        const auto at = [&](int v) { return gx - half + 2.f * half * static_cast<float>(v) / 100.f; };
+        box(gx, gy - 0.20f, gz, 0.02f, 0.20f, 0.02f, 0.30f, 0.30f, 0.32f);              // gauge post
+        box(gx, gy, gz, half + 0.03f, 0.07f, 0.012f, 0.10f, 0.10f, 0.11f);             // dial strip
+        box((at(band.lo) + at(band.hi)) * 0.5f, gy, gz - 0.014f, (at(band.hi) - at(band.lo)) * 0.5f, 0.06f, 0.004f, 0.26f, 0.80f, 0.36f); // green
+        box(at(session.gearTest.needle()), gy, gz - 0.022f, 0.012f, 0.085f, 0.004f, 0.96f, 0.30f, 0.22f); // needle
+        for (int h = 0; h < ramen::kGearTestHits; ++h)                                    // holds so far
+          box(gx - 0.10f + 0.10f * static_cast<float>(h), gy + 0.13f, gz, 0.03f, 0.03f, 0.01f,
+              h < session.gearTest.hits ? 0.26f : 0.30f, h < session.gearTest.hits ? 0.80f : 0.30f, h < session.gearTest.hits ? 0.36f : 0.32f);
+      }
+      if (ramen::gearOpen(session.clock.hour()))
+        drawNpc(ramen::kGearMargueriteX - 0.30f, ramen::kGearMargueriteZ + 0.10f, ramen::kGearMargueriteLook, npcTicks);
+      else
+        box(bx - 0.12f, 0.90f, bz, 0.22f, 0.16f, 0.12f, 0.76f, 0.74f, 0.70f);           // dust cover
+    }
     for(unsigned i=0;i<12;i++) if(presence&(1u<<i)) {
       contactShadow(world.walkers[i].x,world.walkers[i].z,.31f,.24f,.22f);
     }
@@ -2078,6 +2113,26 @@ void drawDistrict(unsigned presence) {
       if (ramen::pickupOpen(session.clock.hour()) &&
           ramen::npcVisible(ramen::kPickupTeddyX - 0.55f, ramen::kPickupTeddyZ, ramen::kPickupTeddyLook.height, currentCameraFrame, aspect, marketProjection))
         drawNpc(ramen::kPickupTeddyX - 0.55f, ramen::kPickupTeddyZ, ramen::kPickupTeddyLook, npcTicks);
+    }
+    // The pressure suit's scraps (pressure_suit.h): small, odd things on
+    // the ground until a press picks them up. Each sits on a pale patch
+    // so it reads as something to look at, not as scenery.
+    for (int g = 0; g < ramen::kGearScrapCount; ++g) {
+      const auto& scrap = ramen::kGearScraps[static_cast<std::size_t>(g)];
+      if (scrap.area != world.area || session.gear.scrapFound(g)) continue;
+      if (!ramen::npcVisible(scrap.x, scrap.z, 0.6f, currentCameraFrame, aspect, marketProjection)) continue;
+      contactShadow(scrap.x, scrap.z, 0.26f, 0.20f);
+      const float glint = 0.88f + 0.12f * std::sin(static_cast<float>(npcTicks) * 0.07f + static_cast<float>(g));
+      if (g == 0) {        // the football bladder, split
+        box(scrap.x, 0.07f, scrap.z, 0.16f, 0.06f, 0.10f, 0.52f * glint, 0.30f * glint, 0.18f * glint);
+        box(scrap.x + 0.02f, 0.13f, scrap.z, 0.10f, 0.006f, 0.012f, 0.86f, 0.80f, 0.70f); // the split seam
+      } else if (g == 1) { // the donation bin with the girdle over its lip
+        box(scrap.x, 0.40f, scrap.z - 0.18f, 0.26f, 0.40f, 0.16f, 0.30f, 0.44f, 0.36f);
+        box(scrap.x, 0.70f, scrap.z - 0.02f, 0.16f, 0.10f, 0.03f, 0.86f * glint, 0.70f * glint, 0.62f * glint);
+      } else {             // the tailor's scrap box, a brass zipper on top
+        box(scrap.x, 0.16f, scrap.z, 0.22f, 0.16f, 0.16f, 0.62f, 0.50f, 0.34f);
+        box(scrap.x, 0.33f, scrap.z, 0.18f, 0.008f, 0.018f, 0.92f * glint, 0.74f * glint, 0.30f * glint);
+      }
     }
     // The Stolen Broth (stolen_broth_case.h): while the case is open,
     // the rival's cart, the supplier's crates and the bench box stand in
@@ -4908,6 +4963,14 @@ extern "C" JNIEXPORT jbyteArray JNICALL Java_com_ramentime_game_controllers_Game
 extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_restoreHistoricalNpcs(JNIEnv* env,jobject,jbyteArray data) {
  if(!data || env->GetArrayLength(data)>2048) return false; std::string text(static_cast<std::size_t>(env->GetArrayLength(data)),'\0'); env->GetByteArrayRegion(data,0,static_cast<jsize>(text.size()),reinterpret_cast<jbyte*>(text.data())); if(env->ExceptionCheck()) return false; std::lock_guard<std::mutex> lock(arenaMutex); return session.restoreHistoricalNpcs(text);
 }
+// The gear slot (pressure_suit.h): RTGEAR 1, mirrored on historicalNpcs.
+extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_beginGearRestore(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); session.beginGearRestore(); }
+extern "C" JNIEXPORT jbyteArray JNICALL Java_com_ramentime_game_controllers_GameActivity_saveGear(JNIEnv* env,jobject) {
+ std::lock_guard<std::mutex> lock(arenaMutex); const auto text=ramen::saveGear(session.gear); auto data=env->NewByteArray(static_cast<jsize>(text.size())); if(data) env->SetByteArrayRegion(data,0,static_cast<jsize>(text.size()),reinterpret_cast<const jbyte*>(text.data())); return data;
+}
+extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_restoreGear(JNIEnv* env,jobject,jbyteArray data) {
+ if(!data || env->GetArrayLength(data)>2048) return false; std::string text(static_cast<std::size_t>(env->GetArrayLength(data)),'\0'); env->GetByteArrayRegion(data,0,static_cast<jsize>(text.size()),reinterpret_cast<jbyte*>(text.data())); if(env->ExceptionCheck()) return false; std::lock_guard<std::mutex> lock(arenaMutex); return session.restoreGear(text);
+}
 extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_beginConvergenceRestore(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); session.beginConvergenceRestore(); }
 extern "C" JNIEXPORT jbyteArray JNICALL Java_com_ramentime_game_controllers_GameActivity_saveConvergence(JNIEnv* env,jobject) {
  std::lock_guard<std::mutex> lock(arenaMutex); const auto text=ramen::saveConvergence(session.convergence); auto data=env->NewByteArray(static_cast<jsize>(text.size())); if(data) env->SetByteArrayRegion(data,0,static_cast<jsize>(text.size()),reinterpret_cast<const jbyte*>(text.data())); return data;
@@ -5025,7 +5088,7 @@ extern "C" JNIEXPORT jint JNICALL Java_com_ramentime_game_controllers_GameActivi
 extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_domainActive(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); const ramen::Arena& a=session.regionalActive()?session.regional->arena():arena; return a.domainActive; }
 extern "C" JNIEXPORT jint JNICALL Java_com_ramentime_game_controllers_GameActivity_eggCap(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); const ramen::Arena& a=session.regionalActive()?session.regional->arena():arena; return a.combat?24:8; }
 extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_bowlBuilderText(JNIEnv* env,jobject,jint presence) {
- std::lock_guard<std::mutex> lock(arenaMutex); const auto text=session.xpPopupText()+ramen::bowlBuilderText(session.builder,session.levels,session.loadouts,static_cast<unsigned>(presence)&ramen::kPresenceMask,&session.mastery); return env->NewStringUTF(text.c_str());
+ std::lock_guard<std::mutex> lock(arenaMutex); const auto text=session.xpPopupText()+ramen::bowlBuilderText(session.builder,session.levels,session.loadouts,static_cast<unsigned>(presence)&ramen::kPresenceMask,&session.mastery,session.gear.wornMask,session.gear.ownedMask); return env->NewStringUTF(text.c_str());
 }
 // Perfect Pressure challenge (UNVERIFIED on device: JNI methods exist, but
 // no Java call site has run on the Pixel yet; the C++ modal is host-verified).

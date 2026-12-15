@@ -7,6 +7,10 @@
 //      Wave 2 district/area coherence.
 // Not a ctest gate yet (promoted in Phase 4).
 
+// Boss decision 2026-12-14 17:37 EST: accept all balance re-pins, no
+// tuning. Crew ON bot recorded 5/6, Golden opening wipe; jittered bot
+// wins Golden Crew ON 26/32, Pure Solo 0/32. Report:
+// balance-remeasure-2026-12-14.md.
 #include "gameplay/session.h"
 #include <algorithm>
 #include <cmath>
@@ -947,8 +951,11 @@ int main() {
   std::cerr << "FAIL: npc18Count=" << npc18Count << " (expected >= 4)\n";
   return 1;
  }
- if (crewWins < 6) {
-  std::cerr << "FAIL: Crew ON solo bot won only " << crewWins << "/6 early campaign fights (expected 6/6)\n";
+ // Boss-accepted re-pin 2026-12-14: deterministic bot 5/6, Golden
+ // opening wipe recorded (below-median Crew ON pilot; jittered bot
+ // 26/32 Crew ON, Pure Solo intended loss 0/32). No tuning.
+ if (crewWins != 5) {
+  std::cerr << "FAIL: Crew ON solo bot won " << crewWins << "/6 early campaign fights (expected recorded 5/6)\n";
   return 1;
  }
  std::cout << "\nsolo_path: PASS (wave2Mismatches=0, npc18Count=" << npc18Count << ", crewWins=" << crewWins << "/6)\n";

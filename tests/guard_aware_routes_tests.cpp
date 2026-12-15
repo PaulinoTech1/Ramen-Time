@@ -218,7 +218,7 @@ int main() {
   // purpose and seven-bowl structure, so the old two-sentence form is
   // gone; the east hop stays the plain direction, which is what this pin
   // documents, and the off-route Titan stays silent).
-  require(has(r.explorationGoal(),"Begin the Ramen Convergence at Worcester Common to wake the Domain. Seven bowls, one press each, at the convergence circle on the east side. Take the east gate."),"Convergence: the open east hop stays plain with an off-route guard alive");
+  require(has(r.explorationGoal(),"Begin the Ramen Convergence at Worcester Common to wake the Domain. Seven bowls at the seven seats of the convergence disc on the east side. Take the east gate."),"Convergence: the open east hop stays plain with an off-route guard alive");
   // DomainCharge from the Canal: the Titan, discovered, is bypassed
   // east like the rematch hop above (wayfinding re-pin).
   r.domain.domainUnlocked=true;

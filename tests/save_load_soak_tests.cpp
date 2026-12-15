@@ -75,6 +75,7 @@ std::vector<Rec> records(const Session& s) {
  add(v,"historicalMap",s.historicalMap,saveHistoricalMap,loadHistoricalMap);
  add(v,"southbridgeNpcs",s.southbridgeNpcs,saveSouthbridgeNpcs,loadSouthbridgeNpcs);
  add(v,"historicalNpcs",s.historicalNpcs,saveHistoricalNpcs,loadHistoricalNpcs);
+ add(v,"gear",s.gear,saveGear,loadGear);
  add(v,"convergence",s.convergence,saveConvergence,loadConvergence);
  add(v,"brothWalkers",s.brothWalkers,saveBrothWalkers,loadBrothWalkers);
  add(v,"stuggle",s.stuggle,saveStuggle,loadStuggle);

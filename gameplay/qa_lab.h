@@ -188,6 +188,7 @@ inline bool qaCodecRoundTripSession(const Session& src, Session& dst, std::strin
  one("historicalMap", src.historicalMap, dst.historicalMap, saveHistoricalMap, loadHistoricalMap);
  one("southbridgeNpcs", src.southbridgeNpcs, dst.southbridgeNpcs, saveSouthbridgeNpcs, loadSouthbridgeNpcs);
  one("historicalNpcs", src.historicalNpcs, dst.historicalNpcs, saveHistoricalNpcs, loadHistoricalNpcs);
+ one("gear", src.gear, dst.gear, saveGear, loadGear);
  one("convergence", src.convergence, dst.convergence, saveConvergence, loadConvergence);
  one("brothWalkers", src.brothWalkers, dst.brothWalkers, saveBrothWalkers, loadBrothWalkers);
  one("stuggle", src.stuggle, dst.stuggle, saveStuggle, loadStuggle);

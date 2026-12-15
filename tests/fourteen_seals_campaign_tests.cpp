@@ -144,8 +144,9 @@ int main() {
   s.world.area=AreaId::WorcesterCommon;
   s.world.walkers[0].x=5; s.world.walkers[0].z=-2; // the convergence circle, east side of the Common
   for(int bowl=0;bowl<Convergence::stepCount();bowl++) {
+   float dx,dz; Convergence::seatOffset(bowl,dx,dz); s.world.walkers[0].x=5+dx; s.world.walkers[0].z=-2+dz; // E3: stand at the bowl seat
    require(!s.convergence.complete,"the Convergence is not complete before the seventh bowl");
-   pressSquare(s,1);
+   pressSquareOnce(s,1); // E3: one press at the seat offers the bowl
    require(s.convergence.stepsDone==bowl+1,std::string("bowl ").append(std::to_string(bowl+1)).append(" of seven rests in the Convergence").c_str());
    // Each bowl shows its dialogue for 240 ticks; the next press needs
    // the interaction to clear first.

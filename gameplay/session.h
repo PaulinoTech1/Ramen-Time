@@ -87,6 +87,7 @@
 #include "worcester_markers.h"
 #include "wooboxes.h"
 #include "pickup_court.h"
+#include "pressure_suit.h"
 #include "egg_scatter_policy.h"
 #include "boss_arenas.h"
 #include "boss_shops.h"
@@ -427,6 +428,9 @@ struct Session {
  PickupDrill pickup{}; // Teddy's Pickup: transient drill; the first win's pay lands in the saved owned-ingredient bits
  int pickupTeddyLine{0};
  SitIn sitIn{}; // The Great Chicken Sit-In: the eggs rolling in the Market (transient; the result lands in quest 21's marks)
+ GearState gear{}; // the gear slot (pressure_suit.h): scraps, Marguerite, owned and worn suits (RTGEAR 1)
+ GearTest gearTest{}; // the pressure test at Marguerite's bench: transient, never saved
+ int gearLine{0};
  std::array<int,kDistrictShopCount> shopCooldownTicks{};
  // Transient presence mirror for display-only text renderers (never saved).
  unsigned lastPresenceMask{1u};
@@ -1407,6 +1411,8 @@ struct Session {
   if(pickup.active) return pickupGoalText(pickup);
   // The Great Chicken Sit-In: the eggs own the guide while they roll.
   if(sitIn.active) return sitInGoalText(sitIn);
+  // The pressure test owns the guide while the needle sweeps.
+  if(gearTest.active) return gearTestGoalText(gearTest);
   const auto o=objectiveState();
   // Batch C (R2): the picked quest replaces the campaign line until
   // cleared, except in Recovery, where the errand line wins and the
@@ -1456,7 +1462,7 @@ struct Session {
     // access, Satisfied fullness, and that the rematch itself is not
     // gated by tickets, Level 2, or Satisfied. Text only.
     if(world.area==AreaId::Market) line="Next: The errand is done. 1) Press Square (Collect) to open the ramen counter (anywhere else, Square returns you to the Market first; press it again there to open the counter). 2) Tickets: you started with 8, and the errand tour's #812 bowl needed no tickets; earn more by cooking (first cook +2 tickets), serving Mabel (first service +3 tickets), or winning fights. 3) On the counter's Kitchen & Regulars tab, talk to Mabel, ask her to clarify her order, cook a bowl grading 60 or better, and serve it to her. 4) Open the Bowl Builder (touch button or pause menu, with the counter open) to strengthen your bowl and equipment. 5) Eat until Satisfied (fullness 60 or more). 6) Choose \"Challenge the Golden Chicken again\" when ready; it is not gated by tickets, Level 2, or Satisfied.";
-    else line="Next: The errand is done. 1) Press Square (Collect) to return to the Market from anywhere, Technocopia included, then press Square again to open the ramen counter. 2) Tickets: you started with 8, and the errand tour's #812 bowl needed no tickets; earn more by cooking (first cook +2 tickets), serving Mabel (first service +3 tickets), or winning fights. 3) On the counter's Kitchen & Regulars tab, talk to Mabel, ask her to clarify her order, cook a bowl grading 60 or better, and serve it to her. 4) Open the Bowl Builder (touch button or pause menu, with the counter open) to strengthen your bowl and equipment. 5) Eat until Satisfied (fullness 60 or more). 6) Choose \"Challenge the Golden Chicken again\" when ready; it is not gated by tickets, Level 2, or Satisfied.";
+    else line=std::string("Next: The errand is done. 1) ")+(shopVisit.active?"Step outside first (walk out the south door), then press":"Press")+" Square (Collect) to return to the Market from anywhere outside a shop, Technocopia included, then press Square again to open the ramen counter. 2) Tickets: you started with 8, and the errand tour's #812 bowl needed no tickets; earn more by cooking (first cook +2 tickets), serving Mabel (first service +3 tickets), or winning fights. 3) On the counter's Kitchen & Regulars tab, talk to Mabel, ask her to clarify her order, cook a bowl grading 60 or better, and serve it to her. 4) Open the Bowl Builder (touch button or pause menu, with the counter open) to strengthen your bowl and equipment. 5) Eat until Satisfied (fullness 60 or more). 6) Choose \"Challenge the Golden Chicken again\" when ready; it is not gated by tickets, Level 2, or Satisfied.";
     // Intuitiveness (F6): while a party member is mid-path to level 2,
     // name the remaining designed XP steps (first cook, Mabel's first
     // service), reusing the defeat lesson's derivation, so a
@@ -1592,8 +1598,8 @@ struct Session {
    // F7: the purpose (wake the Domain), the seven-bowl structure, and
    // the circle location, so the ritual is playable from guidance
    // alone. F11: the remote direction rides directionClause.
-   if(o.area==world.area) return "Next: Begin the Ramen Convergence here at Worcester Common to wake the Domain. Seven bowls, one press each, at the convergence circle on the east side. Press Confirm at the circle to offer the next bowl.";
-   std::string line="Next: Begin the Ramen Convergence at Worcester Common to wake the Domain. Seven bowls, one press each, at the convergence circle on the east side.";
+   if(o.area==world.area) return "Next: Begin the Ramen Convergence here at Worcester Common to wake the Domain. Seven bowls at the seven seats of the convergence disc on the east side: walk to each seat and press Confirm to offer its bowl.";
+   std::string line="Next: Begin the Ramen Convergence at Worcester Common to wake the Domain. Seven bowls at the seven seats of the convergence disc on the east side.";
    const auto clause=directionClause(o.area);
    if(!clause.empty()) line+=" "+clause;
    return line;
@@ -2006,8 +2012,29 @@ struct Session {
  // walked straight to a locked gate saw no [LOCKED GATE] line and no
  // way home. The banner keeps the locked-gate lines under it; open-gate
  // and other prompts still wait for the guide. Display-only.
+ // Phase E2: post a banner through the priority rule. Equal-or-
+ // higher priority replaces the live banner; lower priority waits
+ // in the single pending slot (newest pending wins) and shows when
+ // the live banner expires. Returns true when shown immediately.
+ bool postBanner(const std::string& text,int ticks,BannerPriority priority) {
+  if(text.empty()) return false;
+  const BannerPriority live=bannerPriorityOf(ambientText);
+  if(ambientText.empty() || bannerShouldReplace(live,ambientTextTicks,priority)) {
+   ambientText=text; ambientTextTicks=ticks; ambientPage=0; ambientPageSource=text;
+   return true;
+  }
+  pendingBannerText=text; pendingBannerTicks=ticks; pendingBannerPriority=priority;
+  return false;
+ }
+ int ambientPageCount() const { return bannerPageCount(ambientText); }
+ bool ambientPaging() const {
+  return ambientTextTicks>0 && ambientPageCount()>1 && ambientPage<ambientPageCount()-1;
+ }
  std::string ambientBannerText(unsigned presence) const {
-  std::string text="WORCESTER\n"+ambientText;
+  // Phase E2: display one page (<=170 chars); ambientText stays the
+  // whole banner so TTS and priority classification read it whole.
+  const int page=(ambientPageSource==ambientText)?ambientPage:0;
+  std::string text="WORCESTER\n"+bannerPage(ambientText,page);
   if(!world.exploring) return text;
   const std::string gates=gatePromptLines(presence);
   std::size_t at=0;
@@ -2445,7 +2472,12 @@ struct Session {
     line="Press Confirm at the convergence circle to face the choice at the secret gate.";
     if(governed) line+=" (The host accepts the choice.)";
    } else if(convClaimable) {
-    line="Press Confirm at the convergence circle to offer Convergence bowl "+std::to_string(std::min(convergence.stepsDone+1,Convergence::stepCount()))+" of 7.";
+    // Phase E3: the prompt names the seat to stand at; at the seat
+    // it names the press. Shape/text, never color alone.
+    if(convergence.nearNextSeat(world.walkers,i))
+     line="Press Confirm at the "+std::string(Convergence::seatName(convergence.stepsDone))+" seat to offer Convergence bowl "+std::to_string(std::min(convergence.stepsDone+1,Convergence::stepCount()))+" of 7.";
+    else
+     line="Walk to the "+std::string(Convergence::seatName(convergence.stepsDone))+" bowl seat on the disc to offer Convergence bowl "+std::to_string(std::min(convergence.stepsDone+1,Convergence::stepCount()))+" of 7.";
     if(governed && convergence.nextUnlocks()) line+=" (The host offers the seventh bowl.)";
    } else if(gateLive) {
     line="The host accepts the choice.";
@@ -2547,7 +2579,7 @@ struct Session {
   if(area==AreaId::Canal && world.nearBrothLab(i) && !defeated(BossId::TonkotsuTitan)) return true;
   if(area==AreaId::WorcesterCommon && world.nearTruffleHouse(i) && !defeated(BossId::TruffleTyrant)) return true;
   if(area==AreaId::WorcesterCommon && world.nearConvergenceCircle(i) && susanoGateOpen(bossProgress,domain) && !bossProgress.susanoDefeated && (!susanoChoice.active || hostConfirms(static_cast<int>(i)))) return true;
-  if(area==AreaId::WorcesterCommon && world.nearConvergenceCircle(i) && convergenceEarned(bossProgress) && !convergence.complete && (!convergence.nextUnlocks() || hostConfirms(static_cast<int>(i)))) return true;
+  if(area==AreaId::WorcesterCommon && world.nearConvergenceCircle(i) && convergence.nearNextSeat(world.walkers,i) && convergenceEarned(bossProgress) && !convergence.complete && (!convergence.nextUnlocks() || hostConfirms(static_cast<int>(i)))) return true;
   if(area==AreaId::Market && world.nearGoldenRematch(i) && !world.nearGate(i) && goldenRematchAvailable(bossProgress)) return true;
   if(area==AreaId::Market && world.nearMarketFrontDoor(i) && !world.nearGate(i)) return true;
   if(area==AreaId::Market && world.nearGreenHillPark(i) && !world.nearGate(i)) return true;
@@ -3287,7 +3319,7 @@ struct Session {
     const auto dot=std::min(dotSpace,dotLine);
     const std::string_view sentence=dot==std::string_view::npos?hv.substr(at):hv.substr(at,dot-at+1);
     if(std::string_view(head).substr(0,headLen).find(sentence)==std::string_view::npos) {
-     if(!any) { if(headLen>0) head+='\n'; any=true; } else head+=' ';
+     if(!any) { if(headLen>0) head+='\n'; any=true; } else head+='\n'; // sentence per line (text_depth2 cap)
      head.append(sentence.data(),sentence.size());
     }
     if(dot==std::string_view::npos) break;
@@ -3401,6 +3433,14 @@ struct Session {
     if(!head.empty()) head+="\n";
     appendPlayerLabel(head,i); head+=": ";
     head+=sitInSat(quests)?"Press Confirm to tell the protesters how the sit-in went.":"Press Confirm to sit in with the protesters.";
+   } else if(nearMarguerite(world.area,world.walkers[i].x,world.walkers[i].z)) {
+    // The pressure suit (pressure_suit.h): Marguerite's sewing bench on
+    // floor 6, routed right after Teddy's court.
+    if(!head.empty()) head+="\n";
+    appendPlayerLabel(head,i); head+=": "; appendGearPrompt(head,gear,gearOpen(clock.hour()),gearTest.active,gear.owns(i),gear.wears(i));
+   } else if(const int gs=gearScrapAt(world.area,world.walkers[i].x,world.walkers[i].z); gs>=0 && !gear.scrapFound(gs)) {
+    if(!head.empty()) head+="\n";
+    appendPlayerLabel(head,i); head+=": Press Confirm to pick up "; head+=kGearScraps[static_cast<std::size_t>(gs)].name; head+='.';
    } else if(const int p3=wave3Lore.nearestPlaque(world.area,world.walkers[i].x,world.walkers[i].z); p3>=0) {
     if(!head.empty()) head+="\n";
     appendPlayerLabel(head,i); head+=": Press Confirm to read "; head+=kWave3Plaques[static_cast<std::size_t>(p3)].title; head+='.';
@@ -4006,6 +4046,8 @@ struct Session {
   if(id==BossId::GoldenChicken) started=startGoldenRematch(presence);
   else if(bossProgress.bosses[static_cast<std::size_t>(id)].defeated) started=startOpenWorldRematch(id,presence);
   else started=startRegionalFight(id,presence);
+  if(started && id==BossId::GoldenChicken && goldenRematchAvailable(bossProgress) && ambientText.find("final rematch")==std::string::npos)
+   ambientText="The Golden Chicken has returned to the Market. Fourteen seals, one final rematch. "+ambientText;
   if(started && !prefix.empty() && ambientText.find(prefix)==std::string::npos)
    ambientText=prefix+"\n"+ambientText;
   world.requireRelease();
@@ -5041,6 +5083,18 @@ struct Session {
  bool domainShowGranted{};
  std::array<bool,12> antidoteHeld{};
  std::string ambientText{};
+ // Phase E2 banner discipline: paging + priority state, transient,
+ // never saved. ambientPageSource detects a new banner (page resets
+ // to 0); the pending slot holds one lower-priority banner until the
+ // live one expires; voiceHold decouples TTS completion from dwell.
+ int ambientPage{};
+ std::string ambientPageSource;
+ std::array<bool,12> ambientConfirmHeld{};
+ std::string pendingBannerText;
+ int pendingBannerTicks{};
+ BannerPriority pendingBannerPriority{BannerPriority::Low};
+ std::string voiceHoldText;
+ long long voiceHoldUntilTick{};
  std::string npcDialogueBanner;
  std::string npcDialogueSpeech;
  bool npcDialoguePending{};
@@ -5094,7 +5148,7 @@ struct Session {
  Cooking cooking{};
  Customer customer{}; // Phase 3: Mabel, the morning regular (RTCUST 1)
  int lastCookedBroth{-1}, lastCookedTare{-1}; // Phase 3: snapshot of the last finished bowl, taken on Completed before grantCookingRewards clears it; the serve path reads it
- void applyBuilds() { for(unsigned i=0;i<12;i++) arena.build[i]=computePlayerBuild(levels[i],loadouts[i],&mastery[i]); }
+ void applyBuilds() { for(unsigned i=0;i<12;i++) { arena.build[i]=computePlayerBuild(levels[i],loadouts[i],&mastery[i]); applyGearToBuild(arena.build[i],gear.wears(i)); } }
  // Drain the arena's accumulated mastery XP grants into this Session's
  // mastery state, then re-apply builds if any tier changed (a tier-up
  // changes combat modifiers immediately).
@@ -5156,7 +5210,12 @@ struct Session {
  }
  // The live XP/level-up pop-up marker block for the text surfaces,
  // empty when no card is showing. Display-only.
- std::string xpPopupText() { return xpPopupBlock(xpPopups,sessionTick); }
+ std::string xpPopupText() {
+  // Phase E2: no pop-up card stacked on a live banner; the queue
+  // defers in step() so the award shows after the banner clears.
+  if(xpPopupSuppressed(!ambientText.empty() && ambientTextTicks>0)) return "";
+  return xpPopupBlock(xpPopups,sessionTick);
+ }
  void dismissXpPopups() { xpPopups.clear(); }
  // A boss win grants 100 XP to each present player; a repeat win against
  // the SAME boss grants half. Repeat is per boss, from the boss record:
@@ -5331,6 +5390,9 @@ struct Session {
  void beginSouthbridgeNpcsRestore() { southbridgeNpcs=SouthbridgeNpcs{}; }
  bool restoreSouthbridgeNpcs(const std::string& text) { SouthbridgeNpcs m; if(!loadSouthbridgeNpcs(text,m)) return false; southbridgeNpcs=m; return true; }
  void beginHistoricalNpcsRestore() { historicalNpcs=HistoricalNpcs{}; }
+ // The gear record (RTGEAR 1) changes builds, so both re-apply them.
+ void beginGearRestore() { gear=GearState{}; gearTest=GearTest{}; applyBuilds(); }
+ bool restoreGear(const std::string& text) { GearState g; if(!loadGear(text,g)) return false; gear=g; applyBuilds(); return true; }
  bool restoreHistoricalNpcs(const std::string& text) { HistoricalNpcs m; if(!loadHistoricalNpcs(text,m)) return false; historicalNpcs=m; return true; }
  void beginConvergenceRestore() { convergence=Convergence{}; }
  bool restoreConvergence(const std::string& text) { Convergence c; if(!loadConvergence(text,c)) return false; convergence=c; return true; }
@@ -6332,6 +6394,64 @@ struct Session {
   ambientText+="\n";
   ambientText+=kPickupTeddyLines[static_cast<std::size_t>(pickupTeddyLine%static_cast<int>(kPickupTeddyLines.size()))];
   pickupTeddyLine=(pickupTeddyLine+1)%static_cast<int>(kPickupTeddyLines.size());
+  ambientTextTicks=ajitamaLoreDwellTicks(ambientText,longerPrompts);
+ }
+ // The pressure test: the needle sweeps every exploration tick; leaving
+ // floor 6 ends the test with nothing lost (the suit stays sewn).
+ void stepGearTest() {
+  if(!gearTest.active) return;
+  if(!world.exploring || world.area!=AreaId::TechnocopiaResearch) { gearTest.abandon(); return; }
+  gearTest.tick();
+ }
+ void onGearBenchPress(unsigned i,unsigned presence) {
+  if(gearTest.active) {
+   const auto ev=gearTest.press();
+   if(ev==GearTestEvent::Miss) ambientText=gearTestMissText(gearTest);
+   else if(ev==GearTestEvent::Hit) ambientText=gearTestHitText(gearTest);
+   else if(ev==GearTestEvent::Passed) {
+    const unsigned added=gear.grant(presence);
+    ambientText=kGearPassedText;
+    if(added!=0) {
+     std::string who;
+     for(unsigned p=0;p<12;p++) if((added&(1u<<p))!=0) { if(!who.empty()) who+=", "; appendPlayerLabel(who,p); }
+     ambientText+=" Pressure suit worn: stun taken -20%, +"+std::to_string(kGearMaxHealthBonus)+" max health ("+who+").";
+     applyBuilds();
+    }
+    progress.changed();
+   }
+   ambientTextTicks=ajitamaLoreDwellTicks(ambientText,longerPrompts);
+   return;
+  }
+  if(!gearOpen(clock.hour())) { ambientText=kGearClosedText; ambientTextTicks=ajitamaLoreDwellTicks(ambientText,longerPrompts); return; }
+  if(!gear.met) {
+   gear.met=true;
+   ambientText=kGearMeetText;
+   const auto hints=gearHintText(gear);
+   if(!hints.empty()) ambientText+="\n"+hints;
+   else ambientText+="\nMARGUERITE: You've got all three already? Hand them here.";
+   markNpcDialogue(kGearMeetText);
+   progress.changed();
+  } else if(!gear.sewn) {
+   if(gear.allScraps()) {
+    gear.sewn=true;
+    gearTest.start();
+    ambientText=kGearSewText;
+    progress.changed();
+   } else {
+    ambientText="MARGUERITE: Still short. "+std::to_string(gear.scrapCount())+" of "+std::to_string(kGearScrapCount)+".\n"+gearHintText(gear);
+   }
+  } else if(gear.owns(i)) {
+   gear.toggleWorn(i);
+   ambientText=gear.wears(i)?"MARGUERITE: Zip it all the way up.":"MARGUERITE: Hang it up properly, don't fold it.";
+   ambientText+="\n";
+   ambientText+=kGearAfterLines[static_cast<std::size_t>(gearLine%static_cast<int>(kGearAfterLines.size()))];
+   gearLine=(gearLine+1)%static_cast<int>(kGearAfterLines.size());
+   applyBuilds();
+   progress.changed();
+  } else {
+   gearTest.start();
+   ambientText="MARGUERITE: One more for you, then. Same pattern. Watch the gauge and press in the green.";
+  }
   ambientTextTicks=ajitamaLoreDwellTicks(ambientText,longerPrompts);
  }
  void stepStormRun(unsigned presence) {
@@ -7436,9 +7556,9 @@ struct Session {
    {
     const Arena& calloutArena=regional.has_value()?regional->arena():arena;
     companions.observeCallouts(calloutArena,presence&~companions.mask,inLiveFight);
-    if(ambientText.empty() || ambientTextTicks<=0) {
+    {
      std::string line=companions.takeCallout();
-     if(!line.empty()) { ambientText=line; ambientTextTicks=bannerDwellTicks(line,180,longerPrompts); }
+     if(!line.empty()) postBanner(line,bannerDwellTicks(line,180,longerPrompts),BannerPriority::Low);
     }
    }
   }
@@ -7615,12 +7735,64 @@ struct Session {
   // that never elapsed outside exploration). Suite and video returns
   // above consume no sim ticks, so they stay frozen there by design;
   // tutorial/epilogue keep their own decrement before their returns.
-  if(ambientTextTicks>0 && --ambientTextTicks==0) ambientText.clear();
+  // Phase E2 paging: a multi-page banner is player-paced. Confirm
+  // advances the page (only when the press has no stronger claim:
+  // no gate, boss, shop, or chat target for that player), Dodge
+  // dismisses it, and the timer holds while pages remain so lore
+  // never pins on a 29-44 s dwell nor expires mid-read.
+  if(ambientText!=ambientPageSource) { ambientPageSource=ambientText; ambientPage=0; }
+  if(world.exploring && ambientPaging()) {
+   for(unsigned i=0;i<12;i++) {
+    const bool present=(presence&(1u<<i))!=0 && in[i].connected && !companions.isCompanion(static_cast<int>(i));
+    const bool pressed=present && !in[i].cancel && (in[i].interact || in[i].fire);
+    const bool edge=pressed && !ambientConfirmHeld[i];
+    ambientConfirmHeld[i]=pressed;
+    if(!edge) continue;
+    // A world claim wins over a page turn: gate, boss, door/landmark,
+    // any talk candidate, and the spot interactions (Sunday Hall,
+    // recipe trace, pantry vendor, pickup court). Paging is for a
+    // press that would otherwise do nothing.
+    if(world.nearGate(i) || bossChallengeAt(i)!=BossId::Count || interactClaimedAboveChats(i)
+       || !talkCandidates(i).empty()
+       || nearestSundayHallSpot(world.area,world.walkers[i].x,world.walkers[i].z,sundayHallOpenNow())>=0
+       || nearestRecipeTrace(quests,world.area,world.walkers[i].x,world.walkers[i].z)>=0
+       || nearestPantryVendor(world.area,world.walkers[i].x,world.walkers[i].z)>=0
+       || nearestPickupSpot(world.area,world.walkers[i].x,world.walkers[i].z,pickup.active)>=0
+       || nearCrazyNpc(world.area,world.walkers[i].x,world.walkers[i].z)) continue; // Anselm pages himself
+    // E3: a Convergence seat press (or secret-gate choice) wins over a page turn.
+    if(world.area==AreaId::WorcesterCommon && world.nearConvergenceCircle(i)
+       && (convergence.nearNextSeat(world.walkers,i) || susanoGateOpen(bossProgress,domain))) continue;
+    if(openShopAt(world.area,world.walkers[i].x,world.walkers[i].z,bossProgress)!=nullptr) continue;
+    ++ambientPage;
+    ambientTextTicks=std::max(ambientTextTicks,bannerDwellTicks(ambientText,240,longerPrompts));
+    world.requireRelease();
+    break;
+   }
+   // Player-paced hold is for talk/lore pages; generic long banners
+   // (victory, arrival) expire on their authored schedule, with
+   // Confirm paging available inside that window.
+   if(bannerPriorityOf(ambientText)==BannerPriority::Talk && ambientTextTicks<60) ambientTextTicks=60;
+  } else {
+   for(unsigned i=0;i<12;i++) ambientConfirmHeld[i]=(presence&(1u<<i))!=0 && in[i].connected && !in[i].cancel && (in[i].interact || in[i].fire);
+  }
+  if(ambientTextTicks>0 && --ambientTextTicks==0) {
+   ambientText.clear(); ambientPage=0; ambientPageSource.clear();
+   // Phase E2: the pending lower-priority banner takes the slot.
+   if(!pendingBannerText.empty()) {
+    ambientText=pendingBannerText; ambientTextTicks=pendingBannerTicks;
+    ambientPageSource=ambientText; ambientPage=0;
+    pendingBannerText.clear(); pendingBannerTicks=0;
+   }
+  }
+  // Phase E2: XP pop-ups defer while a banner is live (no stacking,
+  // no lost award: card start ticks shift with the banner).
+  if(!ambientText.empty() && ambientTextTicks>0 && !xpPopups.entries.empty())
+   for(auto& entry:xpPopups.entries) ++entry.startTick;
   // Phase E1 guidance clock: objective or area change reopens the
   // show window; time exploring outside the objective area with the
   // same objective counts toward acknowledgement. Teaching phase
   // (before seal 1) never fades, so the counters simply stay armed.
-  if(world.exploring && !suite.active) {
+  if(world.exploring && !suite.active && !regional.has_value()) { // not in a fight tick (alloc ceiling)
    const auto o=objectiveState();
    const int key=(static_cast<int>(o.phase)<<16)|(static_cast<int>(o.seal)<<8)|(validatedActiveQuest()+1);
    if(key!=guidanceObjectiveKey) { guidanceObjectiveKey=key; guidanceShowTicksLeft=kGuidanceShowTicks; guidanceIgnoredTicks=0; }
@@ -8385,7 +8557,7 @@ struct Session {
     // the ritual still completes and grants nothing. One of two Domain
     // unlock call sites in the game. Routes after the Susano choice:
     // when the secret gate stands open the choice wins the press.
-    if(world.area==AreaId::WorcesterCommon && world.nearConvergenceCircle(i) && convergenceEarned(bossProgress) && !convergence.complete) {
+    if(world.area==AreaId::WorcesterCommon && world.nearConvergenceCircle(i) && convergence.nearNextSeat(world.walkers,i) && convergenceEarned(bossProgress) && !convergence.complete) {
      // Host authority (Phase F): bowls 1-6 are a shared ritual, but the
      // seventh bowl unlocks the Domain, so when governed only the host
      // slot may offer it. A non-host press is ignored (no consume, no
@@ -8983,6 +9155,20 @@ struct Session {
      storyQuests.sitIn.begin(sitInSat(quests)?SitInStage::Debrief:SitInStage::Brief);
      world.requireRelease(); return;
     }
+    // The pressure suit (pressure_suit.h): Marguerite's bench (talk,
+    // the scraps, the pressure test, taking the suit off and on) and the
+    // three scraps lying in the city. After Teddy's court.
+    if(!world.nearGate(i)) {
+     if(nearMarguerite(world.area,world.walkers[i].x,world.walkers[i].z)) { onGearBenchPress(i,presence); world.requireRelease(); return; }
+     const int gs=gearScrapAt(world.area,world.walkers[i].x,world.walkers[i].z);
+     if(gs>=0 && !gear.scrapFound(gs)) {
+      gear.findScrap(gs);
+      ambientText=gearScrapFoundText(gear,gs);
+      ambientTextTicks=ajitamaLoreDwellTicks(ambientText,longerPrompts);
+      progress.changed();
+      world.requireRelease(); return;
+     }
+    }
     // LIVING-WORCESTER-2 Phase 4: Wave 3 verified Worcester plaques & painted WooBoxes
     // (low priority: after gates, bosses, NPCs, and district ramen shops; before Street Pets).
     if(!world.nearGate(i)) {
@@ -9216,6 +9402,7 @@ struct Session {
    stepEggMarch(presence);
    stepPickup(presence);
    stepSitIn(presence);
+   stepGearTest();
    if(world.exploring && world.area==AreaId::Canal) { winter.arrive(world.visits[1]); syncHandBuiltQuestMirrors(); } return;
   }
   // The counter anti-mash clock measures frames spent at the counter, not meal.step calls:
