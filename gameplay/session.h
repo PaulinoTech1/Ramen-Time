@@ -432,6 +432,7 @@ struct Session {
  GearTest gearTest{}; // the pressure test at Marguerite's bench: transient, never saved
  int gearLine{0};
  SitIn sitIn{}; // The Great Chicken Sit-In: the eggs rolling in the Market (transient; the result lands in quest 21's marks)
+ RainSurveyRun rainSurvey{}; // The Topology of Rain: the gutter survey in the Market rain (transient; the log lands in quest 4's marks)
  ChairmanRun chairman{}; // The Alleyway Chairman: the approach with the saucer (transient; the result lands in quest 12's marks)
  std::array<bool,12> chairmanConfirmHeld{};
  std::array<int,kDistrictShopCount> shopCooldownTicks{};
@@ -1462,6 +1463,8 @@ struct Session {
   if(sitIn.active) return sitInGoalText(sitIn);
   // The Alleyway Chairman: the cat owns the guide while you approach.
   if(chairman.active) return chairmanGoalText(chairman);
+  // The Topology of Rain: the drops own the guide while he calls.
+  if(rainSurvey.active) return rainSurveyGoalText(rainSurvey);
   const auto o=objectiveState();
   // Batch C (R2): the picked quest replaces the campaign line until
   // cleared, except in Recovery, where the errand line wins and the
@@ -2973,6 +2976,16 @@ struct Session {
  }
  // The regulars' crate takes Confirm: quest 12 is the pending Market
  // branch, its modal is closed, and nobody is approaching the cat.
+ // The gutter survey waits for rain: quest 4 is live with the bowl
+ // handed over, the party is in the Market, and no other event runs.
+ bool rainSurveyWaiting() const {
+  return world.exploring && world.area==AreaId::Market && !rainSurvey.active && !chairman.active && !sitIn.active && !stormRun.active && !eggMarch.active
+   && rainQuestLive(quests) && rainSurveying(quests) && !regional.has_value();
+ }
+ std::string rainSurveyWaitingLine() const {
+  if(weather.rainFelt()) return "The Topology of Rain: it is raining. Step out to the awning edge with his bowl; he starts calling.";
+  return "The Topology of Rain: the gutters are dry. "+weatherForecastText(weather)+". Then stand at the awning edge with his bowl.";
+ }
  bool chairmanCrateWaiting() const {
   return world.exploring && world.area==AreaId::Market && !chairman.active && !sitIn.active && !storyQuests.chairman.open() && storyPendingQuest(quests,world.visits[0],StoryTrigger::Market)==kChairmanQuest;
  }
@@ -3439,6 +3452,9 @@ struct Session {
   // is Counter-first, so a pending counter choice still surfaces in
   // the Market prompt block.
   if(!suite.active && world.area==AreaId::Market) { const auto marketSig=marketSignalLine(); if(!marketSig.empty()) { if(!head.empty()) head+="\n"; head+=marketSig; } }
+  // The Topology of Rain: with his bowl in hand, the guide says when
+  // the next rain comes and where to stand for it.
+  if(!suite.active && rainSurveyWaiting()) { if(!head.empty()) head+="\n"; head+=rainSurveyWaitingLine(); }
   // Batch E (R3): the victory handoff rides after the story line, so
   // the story line's "directly after the campaign objective" placement
   // holds whenever the handoff is absent, and the handoff never pushes
@@ -6329,6 +6345,7 @@ struct Session {
   if(quest==kBrothCaseQuest && !storyQuests.brothCase.open() && storyQuests.brothCase.deferredAt==story.visits) return false;
   if(quest==kBowlQuest && !storyQuests.bowl.open() && storyQuests.bowl.deferredAt==story.visits) return false;
   if(quest==kNoodleQuest && !storyQuests.noodle.open() && storyQuests.noodle.deferredAt==story.visits) return false;
+  if(quest==kRainQuest && !storyQuests.rain.open() && storyQuests.rain.deferredAt==story.visits) return false;
   return true;
  }
  std::string exploreRefusalReason() const {
@@ -6489,9 +6506,9 @@ struct Session {
   // Data-driven story quests (Phases C-G): the counter-visit clock is the
   // Narrative's visit count. Sync discovers/activates the quests whose
   // first beat has been reached, and record the Topology of Rain's
-  // prediction against the actual outdoor weather.
+  // Topology of Rain's log comes from the gutter survey, not from
+  // the weather at the visit (rain_survey.h).
   storySync(quests,story.visits,StoryTrigger::Counter);
-  storyObserveRain(quests,story.visits,weather.raining());
   syncHandBuiltQuestMirrors(); // R1 M2: quest 1 follows the counter visit; quests 2 and 3 re-sync idempotently.
  } return true; }
  // C9-1 safe return (Boss decision 2026-11-12): the party walks back
@@ -6654,6 +6671,39 @@ struct Session {
    sitIn.abandon();
    progress.changed();
    ambientText="The last egg has stopped rolling: "+std::to_string(saved)+" of "+std::to_string(kSitInEggs)+" saved. Press Confirm at the ring to tell the protesters.";
+   ambientTextTicks=bannerDwellTicks(ambientText,300,longerPrompts);
+  }
+ }
+ // The Topology of Rain (rain_survey.h): the gutter survey's start,
+ // tick and end. Only the log reaches the save, through quest 4's marks.
+ void leaveRainSurvey() {
+  if(!rainSurvey.active) return;
+  rainSurvey.abandon();
+  ambientText="He closes the notebook mid-curve. The survey needs all fifteen drops; the bowl is still yours for the next rain.";
+  ambientTextTicks=bannerDwellTicks(ambientText,240,longerPrompts);
+ }
+ void stepRainSurvey(unsigned presence) {
+  const unsigned humans=presence&~companions.mask&4095u;
+  if(!rainSurvey.active) {
+   if(!rainSurveyWaiting() || !weather.rainFelt()) return;
+   bool atEdge=false;
+   for(unsigned i=0;i<12;i++) if((humans&(1u<<i))!=0 && rainNearSpoutLine(world.area,world.walkers[i].x,world.walkers[i].z)) atEdge=true;
+   if(!atEdge) return;
+   rainSurvey.start(storyQuests.rain.attempts);
+   if(storyQuests.rain.attempts<100000) ++storyQuests.rain.attempts;
+   ambientText="The gutters are running. The mathematician opens his notebook at his table. Catch each drop in the bowl: stand under the spout where the water swells.";
+   ambientTextTicks=bannerDwellTicks(ambientText,150,longerPrompts);
+   return;
+  }
+  if(!world.exploring || world.area!=AreaId::Market || regional.has_value()) { leaveRainSurvey(); return; }
+  const auto ev=rainSurvey.step(world.walkers,humans);
+  if(ev==RainEvent::Call) { ambientText=rainCallText(rainSurvey); ambientTextTicks=60; }
+  else if(ev==RainEvent::Caught) { ambientText=rainSurvey.lastCaught==static_cast<int>(rainSurvey.calls[static_cast<std::size_t>(rainSurvey.drip-1)])?"Caught. He circles it in his notebook.":"Caught. He frowns at his notebook."; ambientTextTicks=40; }
+  else if(ev==RainEvent::Missed) { ambientText="Missed. It splashes on the stones."; ambientTextTicks=40; }
+  else if(ev==RainEvent::Finished) {
+   rainRecord(quests,rainSurvey.catches,rainSurvey.followed());
+   progress.changed();
+   ambientText=rainFinishedText(rainSurvey);
    ambientTextTicks=bannerDwellTicks(ambientText,300,longerPrompts);
   }
  }
@@ -9604,7 +9654,7 @@ struct Session {
    // counter; their press counts after a release.
    for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0 && in[i].connected && !in[i].cancel && in[i].collect && !collectJoinHeld[i]) { if(world.area==AreaId::Market) counter=true; else retreat=true; }
    bool consumed=false;
-   if(counter && !retreatNeedsCollectRelease) { if(stormRun.active) endStormRun(); if(eggMarch.active) finishEggMarch(-1); if(sitIn.active) leaveSitIn(); if(chairman.active) leaveChairman(); openCounter(&in,presence); consumed=true; }
+   if(counter && !retreatNeedsCollectRelease) { if(stormRun.active) endStormRun(); if(eggMarch.active) finishEggMarch(-1); if(sitIn.active) leaveSitIn(); if(chairman.active) leaveChairman(); if(rainSurvey.active) leaveRainSurvey(); openCounter(&in,presence); consumed=true; }
    else if(retreat) consumed=retreatToMarket(presence);
    if(!consumed) {
     // Day 3 G5: street-gate travel is the only area change world.step()
@@ -9751,6 +9801,7 @@ struct Session {
    stepGearTest();
    stepSitIn(presence);
    stepChairman(in,presence);
+   stepRainSurvey(presence);
    if(world.exploring && world.area==AreaId::Canal) { winter.arrive(world.visits[1]); syncHandBuiltQuestMirrors(); } return;
   }
   // The counter anti-mash clock measures frames spent at the counter, not meal.step calls:

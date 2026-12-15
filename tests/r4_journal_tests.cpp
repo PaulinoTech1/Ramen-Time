@@ -328,7 +328,7 @@ static void visitGatedMatrixTests() {
  // Quest 4 at the branch: the rain tally stays modal-only.
  { Bundle b; b.visitAll(); b.setClock(4,6); b.setStage(4,2,0,2);
    require(lacks(b.journal(),"Predicted rain"),"visit matrix: the rain tally never appears in the journal");
-   require(has(storyText(b.log,6,StoryTrigger::Counter,false,0),"Predicted rain 3 times. It rained 2 times."),"visit matrix: the modal still shows the rain tally"); }
+   require(lacks(storyText(b.log,6,StoryTrigger::Counter,false,0),"Predicted rain"),"visit matrix: the old rain tally is gone (the gutter survey keeps the log)"); }
 }
 
 static void chainMatrixTests() {

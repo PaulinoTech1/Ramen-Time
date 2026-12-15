@@ -161,10 +161,10 @@ inline constexpr std::array<QuestStageDef,kQuestStageCount> kQuestStages{{
  {"Spring, again","The home is more settled, the plant has survived the winter, and Pip has a favorite sunny spot.","",kNoTarget,"",StageAdvance::Event,3,0,0},
  {"Pip's second home","Pip has fully settled into the household, with a small bed by the books.","",kNoTarget,"",StageAdvance::Event,4,0,0},
  {"Another winter's bowls","Another winter, still together, still disagreeing about the shelf, with Pip asleep between their books.","",kNoTarget,"",StageAdvance::Event,5,0,0},
-// Quest 4 The Topology of Rain: stages 25..28, options 0..2
+// Quest 4 The Topology of Rain: stages 25..28, options 0..2; branch advanceParam 3 is the gutter survey step mask (rain_survey.h)
 {"Beat 1", "A mathematician is at the counter with a notebook full of curves. He predicts it will rain. He has predicted rain every day this week.", "", kNoTarget, "", StageAdvance::Visit, 4, 0, 0},
 {"Beat 2", "His model is sophisticated. His methodology, he admits when pressed, is not. 'The base rate,' he says, 'is a detail.'", "", kNoTarget, "", StageAdvance::Visit, 5, 0, 0},
-{"The branch", "", "", kNoTarget, "", StageAdvance::Choice, 0, 0, 3},
+{"The branch", "", "", kNoTarget, "", StageAdvance::Choice, 3, 0, 3},
 {"Result", "", "", kNoTarget, "", StageAdvance::Choice, 0, 0, 3},
 // Quest 5 The Last Noodle: stages 29..33, options 3..5
 {"Beat 1", "A student at the counter is classifying noodles. Her taxonomy has forty categories. Ramen is, she explains, a subset of a subset of a subset.", "", kNoTarget, "", StageAdvance::Visit, 7, 0, 0},
@@ -275,7 +275,7 @@ inline constexpr std::array<QuestStageDef,kQuestStageCount> kQuestStages{{
 // is one story option moved verbatim (reward converted to typed indices).
 inline constexpr std::array<QuestOptionDef,kQuestOptionCount> kQuestOptions{{
 // Quest 4
-{"Show him the log", 3, "You show him the record: he predicted rain, and it rained, exactly as often as rain happens. He stares at it. 'The rain is not the hard part,' he says quietly. 'Knowing when I am right is.'", QuestReward{-1,2,-1,-1,-1,-1}, false},
+{"Show him the log", 3, "You show him the log: the water went where the puddles said it would, and his calls hit about one drop in six. He stares at it. 'The rain is not the hard part,' he says quietly. 'Knowing when I am right is.'", QuestReward{-1,2,-1,-1,-1,-1}, false},
 {"Encourage him", 4, "He founds the noodle meteorology department. It has one member, one umbrella, and a grant. It rains.", kNoReward, false},
 {"Wait for the specific prediction", 3, "He makes one extraordinarily specific prediction. It appears to come true. You cannot tell whether it was skill, luck, or the rain being everywhere. Neither can he.", kNoReward, false},
 // Quest 5
@@ -496,7 +496,7 @@ inline bool validQuestRecords() {
     // (the sit-in, chicken_sitin.h) carry the
     // step mask 3 on their branch and the earned-option mask 12 on
     // their result.
-    const bool chainBranch=(i==5 || i==8 || i==11 || i==12 || i==13 || i==15 || i==17 || i==20 || i==21 || i==22 || i==23) && s==hooks.branchStage;
+    const bool chainBranch=(i==4 || i==5 || i==8 || i==11 || i==12 || i==13 || i==15 || i==17 || i==20 || i==21 || i==22 || i==23) && s==hooks.branchStage;
     const bool chainResult=(i==15 || i==23) && s==hooks.resultStage;
     const bool earnedResult=(i==11 || i==12 || i==17 || i==21) && s==hooks.resultStage;
     if(chainBranch) { if(stage.advanceParam!=3) return false; }

@@ -94,9 +94,10 @@ int main() {
  QuestLog rain; CampaignProgress rainProgress;
  storySync(rain,4,StoryTrigger::Counter);
  require(rain.stages[4]==2,"visit 4: Topology of Rain active");
- storyObserveRain(rain,4,true); storyObserveRain(rain,5,false); storyObserveRain(rain,6,true);
- require(rain.marks[4]==2,"two of three predictions rained");
- require(has(storyText(rain,6,StoryTrigger::Counter,false,0),"Predicted rain 3 times. It rained 2 times."),"branch shows the prediction log");
+ // The log comes from the gutter survey (rain_survey_tests); the
+ // weather at a visit no longer writes quest 4's marks.
+ require(rain.marks[4]==0,"the weather at a visit writes nothing");
+ require(has(storyText(rain,6,StoryTrigger::Counter,false,0),"Show him the log"),"branch lists the options");
  require(storyChoose(rain,rainProgress,4,0,6,false),"show him the log");
  require(rain.endings[4]==3 && (rain.achievements&(1u<<2))!=0,"show-him-the-log completes Ambiguous and unlocks Base Rate");
  // --- Last Bowl: five options, any ending grants Harmony ---
