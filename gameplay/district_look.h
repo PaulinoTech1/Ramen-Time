@@ -130,7 +130,12 @@ inline DistrictLook districtLook(AreaId area) {
    add({-3.2f,0.02f,1.8f, 1.9f,0.02f,1.4f, 0.22f,0.48f,0.68f}); // West Elm Park pond
    add({3.2f,0.02f,1.8f, 1.9f,0.02f,1.4f, 0.22f,0.48f,0.68f}); // East Elm Park pond
    add({0.f,0.38f,1.8f, 1.5f,0.12f,0.55f, 0.78f,0.18f,0.16f}); // Iconic red arched footbridge
-   add({0.f,0.65f,-2.5f, 1.5f,0.65f,0.5f, 0.52f,0.36f,0.24f}); // The Footbridge
+   // Mei's serving counter east of the kiosk door: counter body,
+   // awning, and menu board read as eat-here, distinct from the
+   // entrance frame at the boss trigger north-west of it.
+   add({2.4f,0.65f,-1.6f, 1.5f,0.65f,0.5f, 0.52f,0.36f,0.24f}); // The Footbridge serving counter
+   add({2.4f,1.55f,-1.6f, 1.7f,0.08f,0.65f, 0.78f,0.18f,0.16f}); // kiosk awning
+   add({3.6f,0.75f,-1.6f, 0.34f,0.55f,0.04f, 0.20f,0.18f,0.16f}); // menu board
    break;
   case AreaId::Count: break;
  }

@@ -106,7 +106,7 @@ inline constexpr std::array<PedestrianKeepOut,46> kPedestrianKeepOuts{{
  // LIVING-WORCESTER-2 Phase 5: Wave 2 ElmPark & ShrewsburyStreet keep-outs
  {AreaId::ShrewsburyStreet,5.f,3.f}, {AreaId::ShrewsburyStreet,0.f,-2.5f},
  {AreaId::ShrewsburyStreet,-4.2f,4.2f}, {AreaId::ShrewsburyStreet,4.2f,-4.8f},
- {AreaId::ElmPark,0.f,-2.5f}, {AreaId::ElmPark,0.f,0.f},
+ {AreaId::ElmPark,2.4f,-1.6f}, {AreaId::ElmPark,0.f,-3.5f},
  {AreaId::ElmPark,-4.2f,4.2f}, {AreaId::ElmPark,4.2f,4.8f},
 }};
 // Whether a point is legal for a pedestrian to occupy in this area:

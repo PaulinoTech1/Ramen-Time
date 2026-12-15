@@ -36,7 +36,7 @@ int main(){
  require(covered(AreaId::ShrewsburyStreet,0.f,-2.5f),"tasting hall counter collides");
  require(covered(AreaId::ShrewsburyStreet,-3.6f,2.6f),"patio table west collides");
  require(covered(AreaId::ShrewsburyStreet,3.6f,2.6f),"patio table east collides");
- require(covered(AreaId::ElmPark,0.f,-2.5f),"Elm Park kiosk collides");
+ require(covered(AreaId::ElmPark,2.4f,-1.6f),"Elm Park serving counter collides");
  // Market planters, Common furniture, Kelley peanut islands/planters.
  require(covered(AreaId::Market,-6.f,3.5f)&&covered(AreaId::Market,6.f,3.5f),"Market planters collide");
  require(covered(AreaId::WorcesterCommon,-2.f,-2.f),"Common pedestal SW collides");
