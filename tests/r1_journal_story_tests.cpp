@@ -90,7 +90,7 @@ int main() {
  require(storyText(logWith(7,3,1,1,4),4,StoryTrigger::Counter,false,0)=="","story q7: no result on the choice visit itself");
  require(storyText(logWith(7,1),1,StoryTrigger::Counter,false,0)=="","story q7: discovered but inactive shows nothing");
  require(storyText(logWith(7,0),1,StoryTrigger::Counter,false,0)=="","story q7: undiscovered shows nothing");
- require(storyText(logWith(4,2,0,0,0,2),6,StoryTrigger::Counter,false,0)=="\n[The Topology of Rain] The mathematician asks. Choose what happens next:\nPredicted rain 3 times. It rained 2 times.\n> Show him the log\n  Encourage him\n  Wait for the specific prediction\nThe choice is final. Some endings carry a reward.\nLeft stick up/down: choose | Cross/R1: decide.","story q4: branch menu with the rain tally");
+ require(storyText(logWith(4,2,0,0,0,2),6,StoryTrigger::Counter,false,0)=="\n[The Topology of Rain] The mathematician asks. Choose what happens next:\n> Show him the log\n  Encourage him\n  Wait for the specific prediction\nThe choice is final. Some endings carry a reward.\nLeft stick up/down: choose | Cross/R1: decide.","story q4: generic branch menu (the survey modal replaces it at the counter)");
  // The debate modal: generic menu without a modal, modal text while
  // open, deferral after dismissal on the same visit.
  require(storyText(logWith(6,2),7,StoryTrigger::Counter,false,0)=="\n[The Great Ramen Debate] The debate teams ask. Choose what happens next:\n> The restriction is unjustified: no harm was established\n  The restriction is reasonable: almost nobody needs four\n  The chickens are the problem\nThe choice is final. Some endings carry a reward.\nLeft stick up/down: choose | Cross/R1: decide.","story q6: branch menu without a debate modal");

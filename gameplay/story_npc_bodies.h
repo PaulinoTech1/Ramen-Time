@@ -110,6 +110,10 @@ inline std::string storyNpcBodyTalkText(int bodyIndex,const QuestLog& log,int cl
  // stays in the journal; repeating it here replaced the person.
  std::string out=speaker+": "+body.ambient;
  if(st.atBranch) {
+  // The Topology of Rain's branch is the gutter survey (rain_survey.h):
+  // with his bowl handed over, he points at the awning, not the counter.
+  if(body.quest==kRainQuest && rainSurveying(log)) { out+="\n["+title+"] \"Wait for rain. Stand at the awning edge. I will call the spouts.\""; return out; }
+  if(body.quest==kRainQuest && rainLogged(log)) { out+="\n["+title+"] \"You have a log? Bring it to the counter. I have a pen ready.\""; return out; }
   out+="\n["+title+"] When you want to choose, the counter is ready.";
   return out;
  }

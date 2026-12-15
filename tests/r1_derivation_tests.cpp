@@ -141,7 +141,7 @@ int main() {
   }
   QuestLog log; setStage(log,4,2,0,2);
   const std::string text=storyText(log,6,StoryTrigger::Counter,false,0);
-  require(has(text,"Predicted rain 3 times. It rained 2 times."),"A4: rain tally reads marks[4] with predicted equal to clock minus 3");
+  require(!has(text,"Predicted rain"),"A4: the passive rain tally is gone; the gutter survey keeps the log (rain_survey.h)");
   require(has(text,"Show him the log"),"A4: branch options render at the branch clock");
  }
  // --- A3: chain quests 13, 15, 23. Step from the existing marks

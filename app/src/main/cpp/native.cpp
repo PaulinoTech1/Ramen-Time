@@ -2175,6 +2175,41 @@ void drawDistrict(unsigned presence) {
         }
       }
     }
+    // The Topology of Rain (rain_survey.h): five downspouts along the
+    // hall's awning edge, west to east, and the puddle under each one,
+    // drawn to the spout's share of the water so the base rate is on
+    // the ground. While the survey runs, the mathematician's call is a
+    // chalk circle (his, often wrong) and the real spout swells and
+    // drops its water (late, always right). Flat paint and overhead
+    // pipes: nothing here blocks the walk.
+    if (world.area == ramen::AreaId::Market && ramen::rainQuestLive(session.quests)) {
+      const auto& run = session.rainSurvey;
+      const int called = run.called(), swell = run.swelling();
+      const float pulse = 0.80f + 0.20f * std::sin(static_cast<float>(npcTicks) * 0.25f);
+      for (int k = 0; k < ramen::kRainSpoutCount; ++k) {
+        const auto& sp = ramen::kRainSpouts[static_cast<std::size_t>(k)];
+        const float x = sp.x, z = ramen::kRainSpoutZ;
+        if (!ramen::npcVisible(x, z, 2.4f, currentCameraFrame, aspect, marketProjection)) continue;
+        box(x, 2.30f, -1.45f, 0.06f, 0.20f, 0.06f, 0.46f, 0.48f, 0.50f);                    // the downspout
+        box(x, 2.08f, -1.32f, 0.06f, 0.03f, 0.10f, 0.40f, 0.42f, 0.44f);                    // its elbow
+        for (int n = 0; n <= k; ++n)                                                          // tally notches: spout 1..5
+          box(x - 0.10f + 0.05f * static_cast<float>(n), 2.46f, -1.39f, 0.012f, 0.04f, 0.004f, 0.94f, 0.92f, 0.86f);
+        const float r = 0.10f + 0.016f * static_cast<float>(sp.weight);                      // the old puddle
+        box(x, 0.004f, z, r, 0.003f, r * 0.75f, 0.30f, 0.36f, 0.44f);
+        if (k == called) {                                                                    // his chalk circle
+          const float h = 0.42f, l = 0.03f, cr = 0.95f * pulse, cg = 0.86f * pulse, cb = 0.40f * pulse;
+          box(x, 0.008f, z - h, h, 0.004f, l, cr, cg, cb); box(x, 0.008f, z + h, h, 0.004f, l, cr, cg, cb);
+          box(x - h, 0.008f, z, l, 0.004f, h, cr, cg, cb); box(x + h, 0.008f, z, l, 0.004f, h, cr, cg, cb);
+        }
+        if (k == swell) {                                                                     // the water swelling, then falling
+          const float a = run.swellAmount();
+          const float fall = a > 0.75f ? (a - 0.75f) / 0.25f : 0.f;
+          const float d = 0.03f + 0.05f * std::min(a / 0.75f, 1.f);
+          box(x, 2.02f - 1.95f * fall * fall, -1.32f + 0.32f * fall, d, d * 1.2f, d, 0.62f, 0.80f, 0.96f);
+          box(x, 0.006f, z, 0.30f + 0.15f * a, 0.004f, 0.30f + 0.15f * a, 0.42f, 0.62f, 0.86f); // where it will land
+        }
+      }
+    }
     // Teddy's Pickup (pickup_court.h): the Canal court is always
     // painted (baseline, five rings) with a hoop past the north edge and
     // a ball rack at the edge of the court; Teddy stands at the top of
@@ -4225,7 +4260,7 @@ extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameAct
    // customer/festival panels the counter menu opens). A panel or modal
    // that owns input owns the display alone; only the default view
    // carries the hospital line and the quest text.
-   const std::string modal=ramen::storyModalText(session.quests,session.story.visits,ramen::StoryTrigger::Counter,&session.storyQuests.debate,&session.storyQuests.restaurant,&session.storyQuests.competition,&session.storyQuests.lateNight,session.clock.minuteOfDay,session.storyQuests.selection,&session.storyQuests.storm,&session.storyQuests.broth,&session.storyQuests.egg,&session.storyQuests.recipe,&session.storyQuests.brothCase,&session.storyQuests.bowl,&session.storyQuests.noodle);
+   const std::string modal=ramen::storyModalText(session.quests,session.story.visits,ramen::StoryTrigger::Counter,&session.storyQuests.debate,&session.storyQuests.restaurant,&session.storyQuests.competition,&session.storyQuests.lateNight,session.clock.minuteOfDay,session.storyQuests.selection,&session.storyQuests.storm,&session.storyQuests.broth,&session.storyQuests.egg,&session.storyQuests.recipe,&session.storyQuests.brothCase,&session.storyQuests.bowl,&session.storyQuests.noodle,&session.storyQuests.rain);
    if(session.cat.menuOpen) text=ramen::catText(session.cat,session.story,masked,session.catWeather());
    else if(session.story.active) text=ramen::narrativeText(session.story);
    else if(!modal.empty()) text=modal;
@@ -4248,7 +4283,7 @@ extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameAct
     }
     text+="\n"+ramen::narrativeText(session.story)+"\n"+ramen::catText(session.cat,session.story,masked,session.catWeather());
     text+="\n"+ramen::hospitalText(session.hospital);
-    text+=ramen::storyText(session.quests,session.story.visits,ramen::StoryTrigger::Counter,session.weather.raining(),session.storyQuests.selection,&session.storyQuests.debate,&session.storyQuests.restaurant,&session.storyQuests.competition,&session.storyQuests.lateNight,session.clock.minuteOfDay,&session.storyQuests.storm,&session.storyQuests.broth,&session.storyQuests.egg,&session.storyQuests.recipe,&session.storyQuests.brothCase,&session.storyQuests.bowl,&session.storyQuests.noodle);
+    text+=ramen::storyText(session.quests,session.story.visits,ramen::StoryTrigger::Counter,session.weather.raining(),session.storyQuests.selection,&session.storyQuests.debate,&session.storyQuests.restaurant,&session.storyQuests.competition,&session.storyQuests.lateNight,session.clock.minuteOfDay,&session.storyQuests.storm,&session.storyQuests.broth,&session.storyQuests.egg,&session.storyQuests.recipe,&session.storyQuests.brothCase,&session.storyQuests.bowl,&session.storyQuests.noodle,&session.storyQuests.rain);
     // Batch E (R3): the arc-quest next-step lines ride the default
     // view only, after the quest text, derived in
     // Session::counterQuestHandoffText. Panels and modals above own
