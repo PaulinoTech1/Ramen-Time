@@ -13,7 +13,8 @@ Fail-closed contract (see docs/validation/gate-report-schema.md):
     Failed/Timeout/Skipped/Not-Run observation, any missing suite, or any
     observed suite not in CMake fails the report.
   - HOST_BENCH_CHECKSUM is parsed from the gate log and ASSERTED equal to
-    the expected value (default 2575, re-baselined 3521 -> 2575 with
+    the expected value (default 2796, re-baselined 2575 -> 2796 with
+    Boss ack 2026-12-15 for the RT-13 flat world grid; 3521 -> 2575 with
     Boss ack 2026-12-13 for the 5-egg-stack change; earlier 3329 -> 3521
     with Boss ack 2026-12-09 for the gate-transition batch;
     the old 346/3542 baselines are stale). A missing, unparseable, or
@@ -35,7 +36,7 @@ Usage:
   python3 tools/gate-report.py --gate-log <ctest log> [--java-log <log>]
       [--ndk-log <log>] [--replay-log <log>] [--tree <repo root>]
       [--commit <verified live ref>]
-      [--expected-checksum 2575] [--out gate-report.json]
+      [--expected-checksum 2796] [--out gate-report.json]
 
 The commit comes from .github-sync.json in the tree, or from --commit when
 the caller passes the live ref it verified via the GitHub API. It is never
@@ -52,7 +53,7 @@ from datetime import datetime, timezone
 
 REPORT_VERSION = 2
 GENERATOR_VERSION = "gate-report.py 2.0"
-DEFAULT_EXPECTED_CHECKSUM = 2575
+DEFAULT_EXPECTED_CHECKSUM = 2796
 
 # ctest per-suite line, e.g.:
 #   223/224 Test #220: npc_density ......................   Passed    0.26 sec
@@ -689,7 +690,7 @@ def main(argv=None):
     parser.add_argument("--tree", default=default_tree, help="repo tree root (default: parent of tools/)")
     parser.add_argument("--commit", help="full SHA of the live ref, verified via the GitHub API")
     parser.add_argument("--expected-checksum", type=int, default=DEFAULT_EXPECTED_CHECKSUM,
-                        help="expected HOST_BENCH_CHECKSUM (default 2575; changing it is a re-baseline)")
+                        help="expected HOST_BENCH_CHECKSUM (default 2796; changing it is a re-baseline)")
     parser.add_argument("--out", default="gate-report.json", help="output JSON path")
     args = parser.parse_args(argv)
 

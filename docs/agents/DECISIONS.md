@@ -138,3 +138,13 @@ measured on MSVC x86-64 only). Balance guards re-measured: balance_depth3/4/5,
 player_archetypes, pig_mechanics, arena_lethality, solo_path. The hardened
 opening fight is still a loss (solo_path asserts it for the crew-ON and
 Second Wind bots). Signed: Grok Bot.
+
+## 2026-12-15: bench re-baseline for the flat world grid (Boss decision, RT-13)
+
+Layout J (RT-13 flat world grid: five non-planar links removed, Norwich
+Street joined to the Common and Southbridge Street, 24 directed gates)
+moves the seeded bench trajectories. Approved by Boss in chat 2026-12-15:
+HOST_BENCH_CHECKSUM 2575 -> 2796 (tools/run-host-gate.cmd EXPECTED_CHECKSUM
+and the tools/gate-report.py default). Measured on MSVC x86-64 only
+(profile_bench); not measured on g++ or arm64. Replay hashes unchanged
+(replay_tests pass). Signed: Grok Bot.
