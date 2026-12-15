@@ -4376,7 +4376,10 @@ extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameAct
   else if(!session.ambientText.empty() && session.ambientTextTicks>0) {
    text=session.ambientBannerText(static_cast<unsigned>(presence)&ramen::kPresenceMask);
    const auto next=text.find("\nNext: ");
-   if(next!=std::string::npos || (session.shopVisit.active && session.shopVisit.isMiss())) {
+   // A live conversation is the banner. The quest stays in the guide
+   // underneath; it does not insert itself into what the person said.
+   const bool npcTalk=!session.npcDialogueSpeech.empty() && session.ambientText==session.npcDialogueBanner;
+   if(!npcTalk && (next!=std::string::npos || (session.shopVisit.active && session.shopVisit.isMiss()))) {
     const auto quest=session.questGuidance();
     if(!quest.empty() && next!=std::string::npos) {
      const auto end=text.find('\n',next+1);

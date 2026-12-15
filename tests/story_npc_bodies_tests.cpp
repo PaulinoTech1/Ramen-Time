@@ -131,11 +131,12 @@ int main() {
   }
   require(firstBeat>=1 && firstBeatText!=nullptr,"first beat exists");
   text=storyNpcBodyTalkText(i,log,firstBeat);
-  require(has(text,rec->title) && has(text,firstBeatText),"active beat recap verbatim");
-  require(has(text,"continues at the counter"),"active points at counter");
-  // Branch pending: directs to the counter choice, offers no menu.
+  require(has(text,body.ambient),"active beat keeps the person's own line");
+  require(has(text,rec->title) && has(text,"at the counter"),"active beat encourages the counter");
+  require(!has(text,firstBeatText),"active beat does not replace them with the journal recap");
+  // Branch pending: their own line, then the counter, no menu.
   text=storyNpcBodyTalkText(i,log,branchClock);
-  require(has(text,"waiting on your decision") && has(text,"at the counter"),"branch directs to counter");
+  require(has(text,body.ambient) && has(text,"When you want to choose") && has(text,"at the counter"),"branch encourages the counter after their own line");
   require(!has(text,"Left stick"),"branch shows no choice menu at the body");
   // Complete: closing line; result pointer only on the result visit.
   log.choices[static_cast<std::size_t>(body.quest)]=1;
@@ -177,14 +178,14 @@ int main() {
   s.quests.discover(7); s.quests.activate(7); s.story.visits=2;
   before=snap(s);
   pressInteract(s);
-  require(has(s.ambientText,"The Perfect Pressure"),"session beat talk titles quest");
-  require(has(s.ambientText,"Taste is a variable"),"session beat two recap");
+  require(has(s.ambientText,engineers.ambient),"session beat talk keeps their own line");
+  require(has(s.ambientText,"The Perfect Pressure") && has(s.ambientText,"at the counter"),"session beat talk encourages the counter");
   require(snap(s)==before,"beat talk mutates nothing");
   // Branch-pending talk: no choice recorded, modal not opened.
   s.story.visits=storyBranchClock(7);
   before=snap(s);
   pressInteract(s);
-  require(has(s.ambientText,"waiting on your decision"),"session branch talk directs");
+  require(has(s.ambientText,engineers.ambient) && has(s.ambientText,"When you want to choose"),"session branch talk keeps them and points at the counter");
   require(snap(s)==before,"branch talk chooses nothing");
   require(!s.meal.counterOpen,"branch talk opens no counter");
   // Complete talk.

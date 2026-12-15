@@ -179,7 +179,8 @@ int main() {
   Session s; exploreIn(s,AreaId::SouthbridgeStreet);
   s.clock.minuteOfDay=12*60; s.progress.defeats=1; s.step(idle(),15);
   talkTo(s,-2.5f,-2.f);
-  require(s.ambientText.find("Step inside when you're ready")!=std::string::npos,"F4: June invites the party inside to cook (PR4)");
+  require(s.ambientText.find("House bowl's #812")!=std::string::npos,"F4: June still talks as herself during Recovery");
+  require(s.ambientText.find("Step inside when you want the #812")!=std::string::npos,"F4: June invites the party inside after her own line");
   s.missInterior.sequenceComplete=true; s.step(idle(),15);
   talkTo(s,-2.5f,-2.f);
   require(s.ambientText.find("Errand's done")!=std::string::npos,"F4: June names the finished errand");

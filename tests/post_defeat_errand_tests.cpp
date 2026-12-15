@@ -106,7 +106,14 @@ int main() {
   require(s.objectiveState().phase==Session::ObjectivePhase::Recovery,"the objective phase is Recovery after the defeat");
   require(s.objectiveArea()==AreaId::SouthbridgeStreet,"the objective destination is Southbridge Street");
   require(s.mapDestinationEffective()==AreaId::SouthbridgeStreet,"the map defaults to the errand destination");
-  require(s.explorationGuideText(1).rfind("Next: The errand",0)==0,"the guide's first line is the errand clue");
+  {
+   const auto guide=s.explorationGuideText(1);
+   const auto errandAt=guide.find("Next: The errand");
+   const auto talkAt=guide.find("to talk");
+   require(errandAt!=std::string::npos,"the guide still carries the errand clue");
+   if(talkAt!=std::string::npos) require(talkAt<errandAt,"a person in reach leads; the errand encourages under them");
+   else require(guide.rfind("Next: The errand",0)==0,"with nobody in reach the errand leads the guide");
+  }
   const auto questGuide=s.explorationGuideText(1,true);
   require(has(questGuide,"Quest: The errand") && has(questGuide,"Take the west gate") && lacks(questGuide,"Next: The errand"),
           "the quest is distinguished in the guide without duplicating the objective");

@@ -41,6 +41,7 @@
 // the lifecycle stage, not a fine stage.
 #pragma once
 #include <algorithm>
+#include <string>
 #include "fortune.h"
 #include "hospital.h"
 #include "narrative.h"
@@ -224,18 +225,22 @@ inline AreaId questTriggerArea(const QuestRecord& rec) {
  if(rec.trigger==QuestTrigger::Counter || rec.trigger==QuestTrigger::Market) return AreaId::Market;
  return AreaId::Count;
 }
-// Stage-gated roster dialogue overrides (design 2.6, pattern P15):
-// the first override line for this NPC across all discovered quests,
+// Stage-gated roster dialogue nudges (design 2.6, pattern P15):
+// the first nudge line for this NPC across all discovered quests,
 // in registry order, at each quest's current fine stage. The
-// quest-stage check lives here: undiscovered quests cannot override,
-// because an override naming a quest the player has not discovered
+// quest-stage check lives here: undiscovered quests cannot nudge,
+// because a line naming a quest the player has not discovered
 // would leak it. With zero entries this always returns null, so
-// roster talk is unchanged; the Session roster-talk branch consults
-// it before the rotating lines and falls back to rotation when it
-// returns null. When entries exist, the override replaces the
-// rotating line for that talk and rotation is not consumed;
-// familiarity and event effects stay with the rotating path, a P15
-// content decision for the step that adds entries.
+// roster talk is unchanged. Session appends a returned line after
+// the person's own rotating line. The conversation stays theirs;
+// the quest is one encouragement, and rotation is consumed.
+// A quest nudge rides after the person's own line. Empty nudge
+// leaves the talk unchanged.
+inline void appendQuestNudge(std::string& talk,std::string_view nudge) {
+ if(nudge.empty()) return;
+ if(!talk.empty() && talk.back()!='\n') talk.push_back('\n');
+ talk.append(nudge);
+}
 inline const char* questDialogueOverrideForNpc(NpcId npc,const QuestDerivationInputs& in) {
  for(int q=0;q<kQuestCount;q++) {
   const QuestStageView view=questStageView(q,in);
