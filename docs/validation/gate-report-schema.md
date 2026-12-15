@@ -12,15 +12,23 @@ emulator and Pixel sections exist in the output as explicit `NOT RUN` /
 
 ```sh
 python3 tools/gate-report.py --gate-log <ctest log> \
-    [--java-log <log>] [--ndk-log <log>] [--replay-log <log>] \
+    [--java-log <log>] --ndk-log <log> [--replay-log <log>] \
     [--tree <repo root>] [--commit <verified live ref>] \
     [--expected-checksum 3521] [--out gate-report.json]
 ```
 
 - `--gate-log` is required. The log must come from a completed gate run on
   the exact tree being reported.
-- `--java-log` / `--ndk-log` / `--replay-log` are optional. Omit them when
-  the gate did not run; the report records `ABSENT`, never a claim. The
+- `--java-log` / `--replay-log` are optional. Omit them when the gate
+  did not run; the report records `ABSENT`, never a claim.
+- `--ndk-log` is REQUIRED before landing (Boss decision 2026-12-15,
+  after host-green main `b92064ac` proved not Pixel-buildable:
+  `-Wmisleading-indentation` in `gameplay/shop_interior_visit.h`).
+  Run `python3 tools/ndk-compile-leg.py --log gate-ndk.log` (the PC
+  gate `tools\run-host-gate.cmd` runs it automatically). An absent,
+  unavailable, or probe-less NDK log fails the report;
+  `--allow-absent-ndk` records an explicit `ABSENT-WAIVED` waiver,
+  never a pass. The
   replay log is the replay suite's stdout; it is often the gate log
   itself, since the `replay` suite prints its `REPLAY*` lines to stdout
   and ctest captures them.
@@ -108,13 +116,18 @@ python3 tools/gate-report.py --gate-log <ctest log> \
 
 ### NDK log (exact marker set)
 
-- `PASS` requires `NATIVE_CLANG_EXIT=0` (the `-fsyntax-only` check on the
-  `native.cpp` TU). Any nonzero exit is `FAIL`.
-- `NATIVE_PROBE_EXIT` is the negative control: the `#error` probe must
-  exit nonzero (recorded as `probe_control: OK`). A probe exit of 0 is
-  `VACUOUS` and fails the report: the check may not have run at all. An
-  absent probe marker is recorded as `ABSENT` and does not alone fail an
-  otherwise passing check.
+- `PASS` requires `NATIVE_CLANG_EXIT=0` from
+  `tools/ndk-compile-leg.py`, which syntax-compiles every
+  `add_library(ramentime SHARED ...)` source with the pinned NDK r29
+  clang++ `--target=aarch64-linux-android29 -std=c++20 -Wall -Wextra
+  -Werror -fsyntax-only`. Any nonzero exit is `FAIL`.
+- `NDK_LEG_RESULT=UNAVAILABLE` (pinned NDK clang++ not found) is
+  `UNAVAILABLE` and fails the report distinctly; it is never a pass.
+- `NATIVE_PROBE_EXIT` is the negative control: the
+  misleading-indentation probe must be rejected (recorded as
+  `probe_control: OK`). A probe exit of 0 is `VACUOUS` and fails the
+  report: the check may not have run at all. An absent probe marker
+  also fails; the required leg always emits one.
 - No `NATIVE_CLANG_EXIT` marker means `UNPARSEABLE`, which fails the
   report.
 
@@ -155,12 +168,12 @@ REPLAY_RESULT result=PASS reason=ok
 
 ### Absent gates
 
-A gate that did not run is `ABSENT` with the reason `not run`. Absence is
-not a failure of the report: whether a gate was required is a property of
-the batch (NDK iff native files changed, Java iff Java files changed,
-replay iff the batch touches gameplay behavior or the replay framework
-itself), and that judgment lives in the push record, not in this parser.
-What this parser guarantees is that absence is never rendered as a pass.
+A gate that did not run is `ABSENT` with the reason `not run`. For Java
+and replay, absence is not a failure of the report: whether those gates
+were required is a property of the batch. The NDK compile leg is the
+exception: required before every landing since 2026-12-15, because
+gameplay headers reach the Pixel build through `native.cpp` whether or
+not a batch calls itself native. Absence is never rendered as a pass.
 
 ## Exit code and failure output
 
