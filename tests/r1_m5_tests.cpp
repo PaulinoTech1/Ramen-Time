@@ -75,6 +75,15 @@ static std::string oracleStoryText(const QuestLog& log,int clock,StoryTrigger tr
     atBranch=clock>=last+1;
    }
   }
+  if(atBranch && quest==21) {
+   // The Great Chicken Sit-In is an event: its branch renders only
+   // where the protesters' ring is (marks: low two bits 2 = sat in,
+   // high four bits = eggs saved), never a menu.
+   const int m=static_cast<int>(log.marks[q]);
+   if((m&3)==2) text+="\n["+title+"] The sit-in is over: "+std::to_string(std::min(m>>4,8))+" of 8 eggs saved. Press Confirm at the protesters' ring in front of the Market's counter to tell them.";
+   else text+="\n["+title+"] The protesters are sitting in front of the Market's counter, and the chicken has started rolling its eggs toward the restaurant. Press Confirm at their ring to sit with them.";
+   continue;
+  }
   if(atBranch) {
    // Subject-verb agreement (d8a6eeb): a plural NPC key, which ends in
    // "s", takes "ask"; a singular one takes "asks".
@@ -85,7 +94,6 @@ static std::string oracleStoryText(const QuestLog& log,int clock,StoryTrigger tr
     const auto& opt=kQuestOptions[static_cast<std::size_t>(branchDef->optionsOffset+i)];
     text+="\n"+std::string(i==selection?"> ":"  ")+opt.text;
     if(opt.needsVictory) text+=" (win the opening fight first)";
-    if(quest==21 && i==2) text+=" (starts a fight)";
    }
    // Quest depth pass 2 consequence note, derived from the option
    // rewards independently: finality always, variance only when the

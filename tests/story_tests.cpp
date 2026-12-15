@@ -146,11 +146,16 @@ int main() {
  // resolve them so the sit-in is the pending branch.
  drainUntil(m.quests,m.progress,6,StoryTrigger::Market,21);
  require(storyPendingQuest(m.quests,6,StoryTrigger::Market)==21,"Market visit 6: the sit-in is pending in the Session");
- // Drive the choice through the Session step (the modal consumes the frame):
- // open the sit-in modal, move to "Order four ajitama" (option 2), confirm.
+ // The sit-in is an event now (chicken_sitin_tests drives the eggs).
+ // With five eggs saved, Confirm at the ring opens the debrief, and its
+ // first option orders four ajitama.
+ require(!m.marketStoryModalOpen(),"the sit-in waits at the protesters' ring, not on a menu");
+ sitInRecord(m.quests,5);
+ m.world.walkers[0]={kSitInX,kSitInZ+1.2f};
  m.step(inputWith(false),15);
- auto nav=inputWith(false); nav[0].z=-1.f; m.step(nav,15);
+ m.step(inputWith(true),15);
  m.step(inputWith(false),15);
+ require(m.storyQuests.sitIn.stage==SitInStage::Debrief,"Confirm at the ring opens the sit-in debrief");
  m.step(inputWith(true),15);
  require(m.quests.stages[21]==3 && m.storyQuests.lastChoiceQuest==-1,"sit-in chosen; the choice marker is cleared by the fight trigger");
  require(m.progress.kind==RunKind::Rematch && m.arena.combat,"ordering four ajitama starts a rematch fight");

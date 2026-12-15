@@ -427,6 +427,7 @@ struct Session {
  WooBoxState wooBoxes{};
  PickupDrill pickup{}; // Teddy's Pickup: transient drill; the first win's pay lands in the saved owned-ingredient bits
  int pickupTeddyLine{0};
+ SitIn sitIn{}; // The Great Chicken Sit-In: the eggs rolling in the Market (transient; the result lands in quest 21's marks)
  GearState gear{}; // the gear slot (pressure_suit.h): scraps, Marguerite, owned and worn suits (RTGEAR 1)
  GearTest gearTest{}; // the pressure test at Marguerite's bench: transient, never saved
  int gearLine{0};
@@ -1408,6 +1409,8 @@ struct Session {
   if(eggMarch.active) return eggMarchGoal();
   // Teddy's Pickup: the drill owns the guide while Teddy is calling.
   if(pickup.active) return pickupGoalText(pickup);
+  // The Great Chicken Sit-In: the eggs own the guide while they roll.
+  if(sitIn.active) return sitInGoalText(sitIn);
   // The pressure test owns the guide while the needle sweeps.
   if(gearTest.active) return gearTestGoalText(gearTest);
   const auto o=objectiveState();
@@ -2835,7 +2838,17 @@ struct Session {
   }
  }
  std::string counterSignalLine() const { return storySignalLine(StoryTrigger::Counter,story.visits); }
- std::string marketSignalLine() const { return storySignalLine(StoryTrigger::Market,world.visits[0]); }
+ std::string marketSignalLine() const {
+  // The sit-in waits at its ring, not on the screen, so its line says where.
+  if(!sitIn.active && storyPendingQuest(quests,world.visits[0],StoryTrigger::Market)==kSitInQuest && storySignalFor(StoryTrigger::Market,world.visits[0]).kind==StorySignalKind::Ready)
+   return sitInSat(quests)?"[?] Ready at the Market: tell the sit-in protesters how it went, at their ring in front of the counter.":"[?] Ready at the Market: a sit-in in front of the counter. Press Confirm at the protesters' ring.";
+  return storySignalLine(StoryTrigger::Market,world.visits[0]);
+ }
+ // The sit-in's ring takes Confirm: quest 21 is the pending Market
+ // branch, its modal is closed, and the eggs are not rolling.
+ bool sitInRingWaiting() const {
+  return world.exploring && world.area==AreaId::Market && !sitIn.active && !storyQuests.sitIn.open() && storyPendingQuest(quests,world.visits[0],StoryTrigger::Market)==kSitInQuest;
+ }
  // The prompt suffix carries the counter signal only: a pending
  // counter choice (the line names the counter, so the player knows
  // where to go). It is empty outside the Market, where the prompt
@@ -3415,6 +3428,11 @@ struct Session {
     appendPlayerLabel(head,i); head+=": ";
     if(pk<kPickupSpotCount) { head+="Press Confirm to take the pass at "; head+=kPickupSpots[static_cast<std::size_t>(pk)].name; head+='.'; }
     else head+=pickupOpen(clock.hour())?"Press Confirm to run Teddy's pickup drill.":"Press Confirm to read the card on the ball rack.";
+   } else if(sitInRingWaiting() && sitInNearRing(world.area,world.walkers[i].x,world.walkers[i].z)) {
+    // The Great Chicken Sit-In: the ring opens the brief or the debrief.
+    if(!head.empty()) head+="\n";
+    appendPlayerLabel(head,i); head+=": ";
+    head+=sitInSat(quests)?"Press Confirm to tell the protesters how the sit-in went.":"Press Confirm to sit in with the protesters.";
    } else if(nearMarguerite(world.area,world.walkers[i].x,world.walkers[i].z)) {
     // The pressure suit (pressure_suit.h): Marguerite's sewing bench on
     // floor 6, routed right after Teddy's court.
@@ -6449,6 +6467,37 @@ struct Session {
  }
  // Ends the ride (every bowl delivered, the clock ran out, or the party
  // went back to the counter) and records what it earned.
+ // The Great Chicken Sit-In (chicken_sitin.h): the eggs' start, tick and
+ // end. The sit-in is transient: only the eggs saved reach the save,
+ // through the quest 21 marks byte, and the debrief at the ring
+ // resolves the option they earned.
+ void beginSitIn() {
+  sitIn.start(storyQuests.sitIn.attempts%2==1);
+  if(storyQuests.sitIn.attempts<100000) ++storyQuests.sitIn.attempts;
+  storyQuests.sitIn.lastWalkedOff=false;
+  ambientText="You sit down in the ring. The chicken looks at you, then at the curb. The first egg is coming.";
+  ambientTextTicks=bannerDwellTicks(ambientText,180,longerPrompts);
+ }
+ void leaveSitIn() {
+  sitIn.abandon(); storyQuests.sitIn.lastWalkedOff=true;
+  ambientText="You left the ring. The sit-in goes on without you, and so do the eggs. Press Confirm at the ring to sit in again.";
+  ambientTextTicks=bannerDwellTicks(ambientText,240,longerPrompts);
+ }
+ void stepSitIn(unsigned presence) {
+  if(!sitIn.active) return;
+  if(!world.exploring || world.area!=AreaId::Market || regional.has_value()) { leaveSitIn(); return; }
+  const auto ev=sitIn.step(world.walkers,presence&~companions.mask&4095u);
+  if(ev==SitInEvent::Caught) { ambientText=sitInCaughtLine(sitIn.saved()-1); ambientTextTicks=150; }
+  else if(ev==SitInEvent::Cracked) { ambientText=sitInCrackedLine(sitIn.cracked()-1); ambientTextTicks=150; }
+  else if(ev==SitInEvent::Finished) {
+   const int saved=sitIn.saved();
+   sitInRecord(quests,saved);
+   sitIn.abandon();
+   progress.changed();
+   ambientText="The last egg has stopped rolling: "+std::to_string(saved)+" of "+std::to_string(kSitInEggs)+" saved. Press Confirm at the ring to tell the protesters.";
+   ambientTextTicks=bannerDwellTicks(ambientText,300,longerPrompts);
+  }
+ }
  void endStormRun() {
   if(stormRun.active) stormRun.abandon();
   const int option=stormRun.outcome();
@@ -6547,11 +6596,13 @@ struct Session {
   const int quest=storyPendingQuest(quests,world.visits[0],StoryTrigger::Market);
   if(quest<0) return false;
   if(quest==13) return storyQuests.lateNight.open() || storyQuests.lateNight.deferredAt!=world.visits[0];
+  if(quest==kSitInQuest) return storyQuests.sitIn.open() && !sitIn.active;
   if(quest==storyQuests.marketDeferredQuest && world.visits[0]==storyQuests.marketDeferredAt) return false;
   return true;
  }
  std::string marketStoryModalText() const {
   if(!marketStoryModalOpen()) return "";
+  if(storyPendingQuest(quests,world.visits[0],StoryTrigger::Market)==kSitInQuest) return sitInModalText(quests,storyQuests.sitIn);
   return storyText(quests,world.visits[0],StoryTrigger::Market,false,storyQuests.selection,&storyQuests.debate,&storyQuests.restaurant,&storyQuests.competition,&storyQuests.lateNight,clock.minuteOfDay);
  }
  // Quest rewards for the Bowl Builder: completing a story quest grants the
@@ -7997,7 +8048,10 @@ struct Session {
    // defer the branch either, so the story sees only live presses.
    std::array<Input,12> storyIn=in;
    for(unsigned i=0;i<12;i++) if(retreatNeedsCollectRelease || collectJoinHeld[i]) storyIn[i].collect=false;
-   if(world.area==AreaId::Market && storyPendingQuest(quests,world.visits[0],StoryTrigger::Market)!=-1 && storyStep(storyQuests,storyIn,presence,quests,progress,world.visits[0],StoryTrigger::Market,progress.openingVictory,clock.minuteOfDay,storyHostSlot())) { storyChoiceFight(presence); world.requireRelease(); return; }
+   if(world.area==AreaId::Market && !sitIn.active && storyPendingQuest(quests,world.visits[0],StoryTrigger::Market)!=-1 && storyStep(storyQuests,storyIn,presence,quests,progress,world.visits[0],StoryTrigger::Market,progress.openingVictory,clock.minuteOfDay,storyHostSlot())) { storyChoiceFight(presence); world.requireRelease(); return; }
+   // The Great Chicken Sit-In: the brief or debrief took the sit-in; the
+   // eggs start rolling in the Market.
+   if(storyQuests.sitIn.startSitIn) { storyQuests.sitIn.startSitIn=false; beginSitIn(); world.requireRelease(); return; }
    // D13: a branch the player walked away from says where it went, so
    // the story never vanishes without a word. The player keeps walking
    // this same tick.
@@ -9094,6 +9148,13 @@ struct Session {
       world.requireRelease(); return;
      }
     }
+    // The Great Chicken Sit-In (chicken_sitin.h): Confirm at the ring
+    // opens the brief, or the debrief once the eggs have rolled.
+    if(!world.nearGate(i) && sitInRingWaiting() && sitInNearRing(world.area,world.walkers[i].x,world.walkers[i].z)) {
+     if(storyQuests.marketDeferredQuest==kSitInQuest) storyQuests.marketDeferredQuest=-1;
+     storyQuests.sitIn.begin(sitInSat(quests)?SitInStage::Debrief:SitInStage::Brief);
+     world.requireRelease(); return;
+    }
     // The pressure suit (pressure_suit.h): Marguerite's bench (talk,
     // the scraps, the pressure test, taking the suit off and on) and the
     // three scraps lying in the city. After Teddy's court.
@@ -9209,7 +9270,7 @@ struct Session {
    // counter; their press counts after a release.
    for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0 && in[i].connected && !in[i].cancel && in[i].collect && !collectJoinHeld[i]) { if(world.area==AreaId::Market) counter=true; else retreat=true; }
    bool consumed=false;
-   if(counter && !retreatNeedsCollectRelease) { if(stormRun.active) endStormRun(); if(eggMarch.active) finishEggMarch(-1); openCounter(&in,presence); consumed=true; }
+   if(counter && !retreatNeedsCollectRelease) { if(stormRun.active) endStormRun(); if(eggMarch.active) finishEggMarch(-1); if(sitIn.active) leaveSitIn(); openCounter(&in,presence); consumed=true; }
    else if(retreat) consumed=retreatToMarket(presence);
    if(!consumed) {
     // Day 3 G5: street-gate travel is the only area change world.step()
@@ -9340,6 +9401,7 @@ struct Session {
    stepStormRun(presence);
    stepEggMarch(presence);
    stepPickup(presence);
+   stepSitIn(presence);
    stepGearTest();
    if(world.exploring && world.area==AreaId::Canal) { winter.arrive(world.visits[1]); syncHandBuiltQuestMirrors(); } return;
   }

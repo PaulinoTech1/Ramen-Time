@@ -43,8 +43,10 @@ static void testBranchConsequencesStated() {
  require(has(storyText(activeLog(8),13,StoryTrigger::Counter,false,0),"The choice is final. Some endings carry a reward."),"branch: finality and reward variance stated where rewards differ");
  require(has(storyText(activeLog(10),15,StoryTrigger::Counter,false,0),"The choice is final."),"branch: finality stated");
  require(!has(storyText(activeLog(10),15,StoryTrigger::Counter,false,0),"Some endings carry a reward"),"branch: no reward-variance claim where every ending pays the same");
- // Quest 21 option 2 starts a fight immediately; the menu says so.
- require(has(storyText(activeLog(21),6,StoryTrigger::Market,false,0),"Order four ajitama (starts a fight)"),"branch: fight-starting option names the fight before commitment");
+ // Quest 21: ordering four ajitama starts a fight immediately; the
+ // debrief that offers it says so.
+ { QuestLog sit=activeLog(21); sitInRecord(sit,5); SitInModal m; m.begin(SitInStage::Debrief);
+   require(has(sitInModalText(sit,m),"Walk in and order four ajitama (starts a fight)"),"branch: fight-starting option names the fight before commitment"); }
  // Modal branches: debate (reward only for a sound argument),
  // restaurant (reward varies), competition and late-night (final only).
  Debate debate; debate.begin();
