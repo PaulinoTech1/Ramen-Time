@@ -24,6 +24,16 @@ struct CampaignCombatBot {
  bool firePulse{};
  bool qteTap{};
  bool domainPressed{};
+ // Supply-run stuck swing: straight-lining at a pile can pin the bot
+ // on shop furniture (Orchard Hen phone mode: crate footprint on the
+ // z=-3 supply lane, boss at 45 HP, eggs 0, no progress for 30000
+ // ticks). A person holding the stick at the pile sees they are
+ // stopped and swings around the obstacle; the bot does the same.
+ int supplyTarget{-1};
+ float supplyBest{1e9f};
+ int supplyProgressTick{};
+ int swingUntilTick{};
+ int swingSide{1};
 
  Input decide(const Arena& arena, float bx, float bz, BossState bstate,
               int antidotes, bool isOpeningArena, const QteSequence* qte,
@@ -54,6 +64,7 @@ struct CampaignCombatBot {
   }
 
   if (p.health <= 0) return in;
+  if (p.inventory > 0) supplyTarget = -1;
 
   if (wantDomainCharge && !arena.domainActive && arena.ticks > 10 && (arena.ticks % 20) == 12) {
    in.interact = true;
@@ -136,7 +147,17 @@ struct CampaignCombatBot {
    const float tz = bestIdx >= 0 ? Arena::supplyZ(bestIdx) : Arena::padZ(0);
    const float dtx = tx - p.x, dtz = tz - p.z;
    const float dt = std::hypot(dtx, dtz);
-   if (dt > 0.6f) { in.x = dtx / dt; in.z = dtz / dt; }
+   if (bestIdx != supplyTarget) { supplyTarget = bestIdx; supplyBest = dt; supplyProgressTick = ticks; }
+   if (dt < supplyBest - 0.1f) { supplyBest = dt; supplyProgressTick = ticks; }
+   if (ticks - supplyProgressTick > 180 && ticks >= swingUntilTick) {
+    swingUntilTick = ticks + 45; swingSide = -swingSide;
+    supplyProgressTick = ticks; supplyBest = dt;
+   }
+   if (dt > 0.6f) {
+    const float ux = dtx / dt, uz = dtz / dt;
+    if (ticks < swingUntilTick) { in.x = ux * 0.3f - uz * static_cast<float>(swingSide); in.z = uz * 0.3f + ux * static_cast<float>(swingSide); }
+    else { in.x = ux; in.z = uz; }
+   }
    if (arena.nearSupply(p.x, p.z)) in.collect = true;
    return in;
   }

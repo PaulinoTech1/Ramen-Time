@@ -60,7 +60,7 @@ int main() {
               map.destination==kMapOrder[static_cast<std::size_t>(index)],"navigation visits each area in map order");
     }
     require(cycleMapDestination(map,0,map.destination,allVisited,1) &&
-            map.destination==AreaId::ElmPark,"forward navigation wraps to the first area on the map");
+            map.destination==kMapOrder[0],"forward navigation wraps to the first area on the map");
     require(cycleMapDestination(map,0,map.destination,allVisited,-1) &&
             map.destination==AreaId::TechnocopiaResearch,"reverse navigation wraps to the last area on the map");
   }
@@ -71,9 +71,9 @@ int main() {
     w.visited = (1u << static_cast<unsigned>(AreaId::Count)) - 1u;
     BossProgress bp;
     const std::string text = mapText(w, bp);
-    const char* order[12] = {"Elm Park -", "Norwich Street -", "Worcester Common -",
-                             "Portland Street -", "Worcester Public Market",
-                             "Canal District -", "Kelley Square -",
+    // RT-13 grid: north row, then south row, each west to east.
+    const char* order[12] = {"Worcester Common -", "Portland Street -", "Worcester Public Market",
+                             "Canal District -", "Kelley Square -", "Elm Park -", "Norwich Street -",
                              "Southbridge Street -", "Quinsigamond Lake -",
                              "Shrewsbury Street -", "Technocopia Lobby -",
                              "Technocopia Research -"};
@@ -81,7 +81,7 @@ int main() {
     for (const auto* name : order) {
       const auto pos = text.find(name, at);
       require(pos != std::string::npos, "the map lists every area in order");
-      require(pos >= at, "the map order is west to east");
+      require(pos >= at, "the map order is row by row, west to east");
       at = pos + 1;
     }
     require(text.find("Seals: 0/14") != std::string::npos, "the map header carries the seal count");
@@ -91,9 +91,9 @@ int main() {
     const std::pair<AreaId, float> pinned[12] = {
         {AreaId::Market, 0},          {AreaId::Canal, 13},
         {AreaId::KelleySquare, 26},   {AreaId::PortlandStreet, 13},
-        {AreaId::WorcesterCommon, 26}, {AreaId::NorwichStreet, 26},
-        {AreaId::SouthbridgeStreet, 26}, {AreaId::QuinsigamondLake, 13},
-        {AreaId::ShrewsburyStreet, 26}, {AreaId::ElmPark, 39},
+        {AreaId::WorcesterCommon, 26}, {AreaId::NorwichStreet, 26 + kMapEdgeNorthSouth},
+        {AreaId::SouthbridgeStreet, 13 + kMapEdgeNorthSouth}, {AreaId::QuinsigamondLake, kMapEdgeNorthSouth},
+        {AreaId::ShrewsburyStreet, 26 + kMapEdgeNorthSouth}, {AreaId::ElmPark, 39 + kMapEdgeNorthSouth},
         {AreaId::TechnocopiaLobby, 15}, {AreaId::TechnocopiaResearch, 17},
     };
     for (const auto& [dest, dist] : pinned) {
@@ -105,10 +105,10 @@ int main() {
       require(near(r.walkSeconds, dist / 3.6f), "the walk time is distance / 3.6");
       require(near(r.scooterSeconds, dist / 7.2f), "the scooter time is distance / 7.2");
     }
-    // The Norwich route the Wave 2 suite pins goes via the Canal, so the
-    // first hop out of the Market is the east gate for Norwich too.
-    require(firstHopGateText(AreaId::Market, AreaId::NorwichStreet) == "Take the east gate",
-            "the first hop toward Norwich is the east gate");
+    // RT-13 grid: the Norwich route runs west through Portland Street and
+    // the Common, so the first hop out of the Market is the west gate.
+    require(firstHopGateText(AreaId::Market, AreaId::NorwichStreet) == "Take the west gate",
+            "the first hop toward Norwich is the west gate");
   }
   // --- The route line fullrun_verify.py screenshots: fields and rounding ---
   {

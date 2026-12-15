@@ -47,9 +47,11 @@ static unsigned runMove(Arena& a,int k) {
  return seen;
 }
 int main() {
- { // The visible Market racks block the opening fight.
+ { // The visible Market racks block the opening fight. RT-9 moved
+  // the Golden racks to z=-2/-0.65/0.7 and the opening layout hides
+  // the middle row, so z=0 is the authored gap; probe the z=0.7 lane.
   Arena a=fight();
-  a.players[0].x=4.8f; a.players[0].z=0.f;
+  a.players[0].x=4.8f; a.players[0].z=0.7f;
   auto in=idle(); in[0].x=1.f;
   for(int t=0;t<12;++t) { hold(a,-8.f,-3.f); a.step(in); }
   require(a.players[0].x<5.1f,"opening fighter stops before Golden rack");

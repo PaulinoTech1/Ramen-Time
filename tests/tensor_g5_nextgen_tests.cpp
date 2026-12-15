@@ -599,7 +599,7 @@ void testFrontier10NumericalHostility() {
     CHECK(std::abs(edgeC[k] - std::cos(edgeX[k])) < 1e-6f);
   }
 
-  // 5. Cross-ISA bit-exact Arena::step 60k cooperative digest pin (must equal 3084 on x86-64 AND ARMv9.2!)
+  // 5. Cross-ISA bit-exact Arena::step 60k cooperative digest pin (must equal 3045 on x86-64 AND ARMv9.2! re-pinned 2026-12-13, x86-64 MSVC measured only)
   Arena a(true);
   std::uint32_t seed = 17;
   std::array<Input, 12> in{};
@@ -625,7 +625,7 @@ void testFrontier10NumericalHostility() {
   }
   std::uint64_t digest = a.ticks + static_cast<std::uint64_t>(a.targetHealth);
   for (const auto& p : a.players) if (p.present) digest += static_cast<std::uint64_t>(p.health + p.inventory);
-  CHECK(digest == 3044ull); // Collect +5 reload, Boss-acked checksum 2749 (was 3084 at +3)
+  CHECK(digest == 3060ull); // Grok union: boss signatures/arenas + 5-egg stacks (was 3044 Collect +5, 3045 grok MSVC)
 
   std::cout << "  [PASS] Frontier 10 (Numerical Hostility & FPCR Audit): FPCR=";
   if (hasFpcr) {

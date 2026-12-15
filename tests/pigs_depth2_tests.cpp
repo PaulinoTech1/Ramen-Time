@@ -34,8 +34,11 @@ int main(){
  const BossId pigs[3]={BossId::ChashuEmperor,BossId::TonkotsuTitan,BossId::TruffleTyrant};
  const AreaId homes[3]={AreaId::KelleySquare,AreaId::Canal,AreaId::WorcesterCommon};
  // 1. Locked-gate approach prompt: pig guard reads optional,
- //    discovered or not; undiscovered stays unnamed.
- for(int p=0;p<3;p++){
+ //    discovered or not; undiscovered stays unnamed. RT-13 grid: only
+ //    the Chashu Emperor and Tonkotsu Titan still guard a gate; the
+ //    Common has no west gate, so the Truffle Tyrant guards none (its
+ //    guard role is Boss's call; pinned below as it stands).
+ for(int p=0;p<2;p++){
   for(bool disc:{false,true}){
    Session s=atGate(homes[p],pigs[p],disc);
    const std::string line=s.gatePromptLines(1);
@@ -45,13 +48,21 @@ int main(){
    if(!disc) require(!has(line,bossShortName(pigs[p])),"undiscovered pig guard stays unnamed at the gate");
   }
  }
+ {
+  Session t=atGate(AreaId::WorcesterCommon,BossId::TruffleTyrant,true);
+  require(!has(t.gatePromptLines(1),"[LOCKED GATE]"),"RT-13 grid: no locked west gate in the Common (the Truffle Tyrant guards nothing)");
+ }
  // In-disc locked-gate prompt (gateLine via refreshed guard state).
- for(int p=0;p<3;p++){
+ for(int p=0;p<2;p++){
   Session s=atGate(homes[p],pigs[p],true);
   s.world.walkers[0].x=-6.f; s.world.walkers[0].z=0.f;
   s.refreshGateGuards();
   const std::string line=s.gatePromptLines(1);
-  require(has(line,"guards the west gate"),"in-disc prompt names the pig guard");
+  // Kelley west leads to Canal: the Tier A street line names the
+  // guard. Canal west leads back to the Market: the locked line
+  // keeps the generic guard and names the Collect way home.
+  if(p==0) require(has(line,"The Chashu Emperor guards the west street to Canal District"),"in-disc prompt names the pig guard");
+  else require(has(line,"[LOCKED GATE] A boss guards the west gate"),"in-disc Market-bound prompt keeps the locked guard line");
   require(has(line,"optional")&&has(line,"no seal"),"in-disc pig prompt reads optional");
  }
  // Regional guard keeps mandatory wording, no optional clause.

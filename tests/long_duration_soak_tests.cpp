@@ -342,30 +342,32 @@ static void directedTour() {
  mark();
  const struct Leg { float x, z; AreaId to; const char* name; } legs[] = {
    {-6.f, 0, AreaId::PortlandStreet, "Market->Portland"},
+   // RT-13 grid: the tour crosses all 24 directed street gates, then
+   // ends on Portland Street for the Technocopia legs.
    {0, 8.78f, AreaId::SouthbridgeStreet, "Portland->Southbridge"},
    {6.f, 0, AreaId::QuinsigamondLake, "Southbridge->Lake"},
    {-6.f, 0, AreaId::SouthbridgeStreet, "Lake->Southbridge"},
-   {-6.f, 0, AreaId::KelleySquare, "Southbridge->Kelley"},
-   // Open-world gates (4607abd): every new crossing, both directions
-   // where the tour can return the same way.
-   {0, 8.78f, AreaId::ShrewsburyStreet, "Kelley->Shrewsbury"},
-   {0, -8.78f, AreaId::KelleySquare, "Shrewsbury->Kelley"},
-   {0, -8.78f, AreaId::WorcesterCommon, "Kelley->Common"},
-   {0, -8.78f, AreaId::ElmPark, "Common->ElmPark"},
+   {-6.f, 0, AreaId::NorwichStreet, "Southbridge->Norwich"},
+   {-6.f, 0, AreaId::ElmPark, "Norwich->ElmPark"},
    {6.f, 0, AreaId::NorwichStreet, "ElmPark->Norwich"},
-   {0, -8.78f, AreaId::Canal, "Norwich->Canal"},
-   {0, 8.78f, AreaId::NorwichStreet, "Canal->Norwich"},
-   {6.f, 0, AreaId::WorcesterCommon, "Norwich->Common"},
-   {-6.f, 0, AreaId::NorwichStreet, "Common->Norwich"},
-   {6.f, 0, AreaId::WorcesterCommon, "Norwich->Common"},
+   {0, -8.78f, AreaId::WorcesterCommon, "Norwich->Common"},
+   {0, 8.78f, AreaId::NorwichStreet, "Common->Norwich"},
+   {6.f, 0, AreaId::SouthbridgeStreet, "Norwich->Southbridge"},
+   {0, -8.78f, AreaId::PortlandStreet, "Southbridge->Portland"},
+   {-6.f, 0, AreaId::WorcesterCommon, "Portland->Common"},
    {6.f, 0, AreaId::PortlandStreet, "Common->Portland"},
    {6.f, 0, AreaId::Market, "Portland->Market"},
    {0, 8.78f, AreaId::QuinsigamondLake, "Market->Lake"},
+   {6.f, 0, AreaId::ShrewsburyStreet, "Lake->Shrewsbury"},
+   {0, -8.78f, AreaId::KelleySquare, "Shrewsbury->Kelley"},
+   {0, 8.78f, AreaId::ShrewsburyStreet, "Kelley->Shrewsbury"},
+   {-6.f, 0, AreaId::QuinsigamondLake, "Shrewsbury->Lake"},
    {0, -8.78f, AreaId::Market, "Lake->Market"},
    {6.f, 0, AreaId::Canal, "Market->Canal"},
    {6.f, 0, AreaId::KelleySquare, "Canal->Kelley"},
-   {0, -8.78f, AreaId::WorcesterCommon, "Kelley->Common"},
-   {6.f, 0, AreaId::PortlandStreet, "Common->Portland"},
+   {-6.f, 0, AreaId::Canal, "Kelley->Canal"},
+   {-6.f, 0, AreaId::Market, "Canal->Market"},
+   {-6.f, 0, AreaId::PortlandStreet, "Market->Portland"},
  };
  for (const auto& leg : legs) {
   require(walkToGate(s, leg.x, leg.z, 15, 3000), std::string("tour: leg ") + leg.name + " travels");

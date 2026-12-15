@@ -6,10 +6,10 @@ void require(bool ok) { if(!ok) { std::cerr<<"assertion failed\n"; std::abort();
 int main() {
  ramen::Arena a; a.setPresence(4095); std::array<ramen::Input,12> in{};
  for(auto& i:in) i.connected=true;
- a.step(in); for(auto& p:a.players) require(p.inventory==1);
+ a.step(in); for(auto& p:a.players) require(p.inventory==5); // RT-10: one egg-stack interaction takes 5
  in[0].x=1; in[1].x=-1; in[0].fire=in[1].fire=true;
  a.clearEvents(); a.step(in); require(a.players[0].x>ramen::Arena::pad(0) && a.players[1].x<ramen::Arena::pad(1));
- require(a.players[0].inventory==0 && a.players[1].inventory==0 && a.players[2].inventory==1);
+ require(a.players[0].inventory==4 && a.players[1].inventory==4 && a.players[2].inventory==5);
  require((a.players[0].events&2)!=0 && (a.players[2].events&2)==0);
  float before=a.players[0].x; in[0].connected=false; a.step(in); require(a.players[0].x==before && a.players[1].connected);
  ramen::Arena fight; fight.setPresence(1); std::array<ramen::Input,12> solo{}; solo[0].connected=true;
@@ -23,7 +23,7 @@ int main() {
  ramen::Arena pool; pool.setPresence(4095); for(auto& e:pool.eggs) { e.active=true; e.x=7; e.z=5; }
  for(auto& p:pool.players) p.inventory=2;
  for(auto& i:in) { i={}; i.connected=true; i.fire=true; }
- pool.step(in); for(auto& p:pool.players) require(p.inventory==3); // pickup succeeds; full pool does not consume ammo
+ pool.step(in); for(auto& p:pool.players) require(p.inventory==7); /* RT-10: 2 + a 5-egg stack take */ // pickup succeeds; full pool does not consume ammo
  ramen::Arena p,q; p.setPresence(15); q.setPresence(15);
  for(int t=0;t<10000;t++) { in[2].x=std::numeric_limits<float>::quiet_NaN(); in[3].z=1; p.step(in); q.step(in); }
  for(int i=0;i<4;i++) { require(p.players[i].x==q.players[i].x); require(std::isfinite(p.players[i].x)); require(p.players[i].z<=5 && p.players[i].x<=7); }

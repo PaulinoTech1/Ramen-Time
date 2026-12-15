@@ -34,9 +34,9 @@ int main() {
     require(racks.size() == 6, "GoldenChicken has exactly 6 differential props");
     for (int i = 0; i < 6; ++i) {
       const auto& st = racks[static_cast<std::size_t>(i)];
-      require(near(std::abs(st.x), 5.8f) && near(st.y, 0.75f) && near(st.z, -3.f + 1.5f * float(i / 2)),
+      require(near(std::abs(st.x), 5.8f) && near(st.y, 0.75f) && near(st.z, -2.f + 1.35f * float(i / 2)), // RT-9: racks moved clear of the corner pillars and ticket machine
               "rack positions flank the counter");
-      require(near(st.hx, 0.4f) && near(st.hy, 0.75f) && near(st.hz, 0.4f), "rack size 0.8 x 1.5 x 0.8");
+      require(near(st.hx, 0.4f) && near(st.hy, 0.75f) && near(st.hz, 0.3f), "rack size 0.8 x 1.5 x 0.6"); // RT-9
       require(isGold(st.r, st.g, st.b), "rack is solid trim gold");
     }
     const auto& spec = bossArenaSpec(BossId::GoldenChicken);
@@ -55,7 +55,7 @@ int main() {
     int racks = 0;
     for (int i = 0; i < coll.count; ++i) {
       const auto& c = coll.props[static_cast<std::size_t>(i)];
-      if (near(std::abs(c.x), 5.8f) && near(c.hx, 0.4f) && near(c.hz, 0.4f)) ++racks;
+      if (near(std::abs(c.x), 5.8f) && near(c.hx, 0.4f) && near(c.hz, 0.3f)) ++racks; // RT-9: rack depth 0.6
     }
     require(racks == 6, "all 6 rack footprints still collide");
   }

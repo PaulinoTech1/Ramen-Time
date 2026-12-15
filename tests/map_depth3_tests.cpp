@@ -18,12 +18,12 @@ int main() {
  const unsigned allVisited=(1u<<12)-1u;
  // --- Cycling follows the map order, both directions, visited only ---
  {
-  static constexpr AreaId order[12]={AreaId::ElmPark,AreaId::NorwichStreet,AreaId::WorcesterCommon,AreaId::PortlandStreet,AreaId::Market,AreaId::Canal,AreaId::KelleySquare,AreaId::SouthbridgeStreet,AreaId::QuinsigamondLake,AreaId::ShrewsburyStreet,AreaId::TechnocopiaLobby,AreaId::TechnocopiaResearch};
+  static constexpr AreaId order[12]={AreaId::WorcesterCommon,AreaId::PortlandStreet,AreaId::Market,AreaId::Canal,AreaId::KelleySquare,AreaId::ElmPark,AreaId::NorwichStreet,AreaId::SouthbridgeStreet,AreaId::QuinsigamondLake,AreaId::ShrewsburyStreet,AreaId::TechnocopiaLobby,AreaId::TechnocopiaResearch}; // RT-13 grid: north row, then south row, each west to east
   MapState m; require(openMap(m,0),"owner opens");
   AreaId cur=AreaId::Market;
-  // Forward from Market: Canal, Kelley, Southbridge, Lake, Shrewsbury,
-  // Lobby, Research, Elm, Norwich, Common, Portland, back to Market.
-  const AreaId fwd[12]={AreaId::Canal,AreaId::KelleySquare,AreaId::SouthbridgeStreet,AreaId::QuinsigamondLake,AreaId::ShrewsburyStreet,AreaId::TechnocopiaLobby,AreaId::TechnocopiaResearch,AreaId::ElmPark,AreaId::NorwichStreet,AreaId::WorcesterCommon,AreaId::PortlandStreet,AreaId::Market};
+  // Forward from Market (RT-13 grid order): Canal, Kelley, Elm, Norwich,
+  // Southbridge, Lake, Shrewsbury, Lobby, Research, Common, Portland, Market.
+  const AreaId fwd[12]={AreaId::Canal,AreaId::KelleySquare,AreaId::ElmPark,AreaId::NorwichStreet,AreaId::SouthbridgeStreet,AreaId::QuinsigamondLake,AreaId::ShrewsburyStreet,AreaId::TechnocopiaLobby,AreaId::TechnocopiaResearch,AreaId::WorcesterCommon,AreaId::PortlandStreet,AreaId::Market};
   for(int i=0;i<12;i++) {
    require(cycleMapDestination(m,0,cur,allVisited,1),"forward cycle succeeds");
    require(m.destination==fwd[i],"forward cycle follows map order");
@@ -39,12 +39,12 @@ int main() {
   // Visited-only: unvisited districts are skipped in map order.
   const unsigned sparse=(1u<<(unsigned)AreaId::Market)|(1u<<(unsigned)AreaId::KelleySquare)|(1u<<(unsigned)AreaId::ElmPark);
   require(cycleMapDestination(m,0,AreaId::Market,sparse,1) && m.destination==AreaId::KelleySquare,"sparse forward skips unvisited Canal");
-  require(cycleMapDestination(m,0,AreaId::KelleySquare,sparse,1) && m.destination==AreaId::ElmPark,"sparse forward wraps to Elm Park");
+  require(cycleMapDestination(m,0,AreaId::KelleySquare,sparse,1) && m.destination==AreaId::ElmPark,"sparse forward reaches Elm Park on the south row");
   require(cycleMapDestination(m,0,AreaId::ElmPark,sparse,-1) && m.destination==AreaId::KelleySquare,"sparse backward wraps back");
   // Non-owner and bad direction still refused; order table is the map order.
   require(!cycleMapDestination(m,1,AreaId::Market,allVisited,1),"non-owner cannot cycle");
   require(!cycleMapDestination(m,0,AreaId::Market,allVisited,0),"zero direction refused");
-  for(int i=0;i<12;i++) require(kMapOrder[i]==order[i],"kMapOrder is the west-to-east map order");
+  for(int i=0;i<12;i++) require(kMapOrder[i]==order[i],"kMapOrder is the row-by-row map order");
  }
  // --- Visited destination behind unvisited streets: honest first hop ---
  {

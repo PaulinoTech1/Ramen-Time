@@ -39,13 +39,17 @@ Inputs stickSlot(int slot,float x,float z) { Inputs in=idle(); in[static_cast<st
 Inputs pressSlot(int slot,bool interact,bool dodge) { Inputs in=idle(); in[static_cast<std::size_t>(slot)].interact=interact; in[static_cast<std::size_t>(slot)].dodge=dodge; return in; }
 void navStep(Session& s,unsigned presence,float z) { s.step(stickSlot(0,0.f,z),presence); s.step(idle(),presence); }
 void tierStep(Session& s,unsigned presence,float x) { s.step(stickSlot(0,x,0.f),presence); s.step(idle(),presence); }
-void confirmStep(Session& s,unsigned presence) { s.step(pressSlot(0,true,false),presence); s.step(idle(),presence); }
+// RT-8: a Confirm on boss select opens the item loadout; the second
+// Confirm (focus starts on Start fight) launches with the default kits.
+void confirmStep(Session& s,unsigned presence) { const bool fromSelect=s.suite.screen==SuiteScreen::Select; s.step(pressSlot(0,true,false),presence); s.step(idle(),presence); if(fromSelect && s.suite.screen==SuiteScreen::Loadout) { s.step(pressSlot(0,true,false),presence); s.step(idle(),presence); } }
 void dodgeStep(Session& s,unsigned presence) { s.step(pressSlot(0,false,true),presence); s.step(idle(),presence); }
 // Drive the select screen to a row and launch it, the way a player
 // would. No release step follows: the fight sits at tick 0.
 void launchRow(Session& s,unsigned presence,int row) {
  for(int i=0;i<row;i++) navStep(s,presence,1.f);
  require(s.suite.selection==row,"the select screen reaches the driven row");
+ s.step(pressSlot(0,true,false),presence); s.step(idle(),presence); // RT-8: the first Confirm opens the item loadout
+ require(s.suite.screen==SuiteScreen::Loadout,"Confirm opens the item loadout");
  s.step(pressSlot(0,true,false),presence);
  require(s.suite.screen==SuiteScreen::Fight,"Confirm launches the fight");
 }
@@ -754,7 +758,9 @@ int main() {
   require(nav.suite.selection==13,"the selection sits one row above the Opening row");
   auto navBoth=idle(); navBoth[0].z=1.f; navBoth[0].interact=true;
   nav.step(navBoth,1);
-  require(nav.suite.fightKind==SuiteFightKind::Opening && nav.arena.combat,"same-tick nav + Confirm launches the newly selected Opening row");
+  require(nav.suite.screen==SuiteScreen::Loadout && nav.suite.pendingKind==SuiteFightKind::Opening,"same-tick nav + Confirm launches the newly selected Opening row"); // RT-8: the launch now waits on the item loadout
+  nav.step(idle(),1); auto go=idle(); go[0].interact=true; nav.step(go,1);
+  require(nav.suite.fightKind==SuiteFightKind::Opening && nav.arena.combat,"Start fight on the loadout launches the Opening row");
  }
  // --- Restart and abandon: the pause-menu paths on the opening fight ---
  {
@@ -969,6 +975,8 @@ int main() {
   require(sel.suite.lastHost==2,"the host hands over on the select screen");
   auto p3confirm=idle(); p3confirm[0].connected=false; p3confirm[2].interact=true;
   sel.step(p3confirm,5);
+  require(sel.suite.screen==SuiteScreen::Loadout,"the new host opens the item loadout"); // RT-8
+  sel.step(dropSel,5); sel.step(p3confirm,5);
   require(sel.suite.screen==SuiteScreen::Fight && sel.suite.fightKind==SuiteFightKind::Opening,"the new host launches the Opening row");
   // Full disconnect mid-fight: the fight steps hostless, the
   // wipe resolves hostless, and a Confirm held across the

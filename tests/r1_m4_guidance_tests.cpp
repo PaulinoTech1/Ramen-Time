@@ -116,7 +116,7 @@ int main() {
  { auto h=std::make_unique<Session>(); h->progress.openingVictory=true; h->progress.victories=1; h->world.area=AreaId::TechnocopiaResearch;
    require(h->firstGateDirection(AreaId::Canal).empty(),"m4: no first gate from the research floor");
    require(h->explorationGoal()==expectedRemote(*h,seals[0],false,0),"m4: exit-step line for the first seal from Technocopia");
-   require(h->explorationGoal()=="Next: A seal holder waits in Canal District. Seals 0/14. Exit to Portland Street, then take the east gate. Four districts away. The Market counter is on the way: rest, eat, and spend tickets there before the next seal.","m4: exit-step literal, dedup district (plus the midgame pacing long-route clause)"); }
+   require(h->explorationGoal()=="Next: A seal holder waits in Canal District. Seals 0/14. Take the elevator down to the lobby. Exit to Portland Street, then take the south gate via Green Street and Franklin Street. Four districts away. The Market counter is on the way: rest, eat, and spend tickets there before the next seal.","m4: exit-step literal, dedup district (plus the midgame pacing long-route clause)"); }
  { auto h=std::make_unique<Session>(); h->progress.openingVictory=true; h->progress.victories=1; defeatRecord(*h,seals[0]); h->world.area=AreaId::TechnocopiaLobby;
    require(h->explorationGoal()==expectedRemote(*h,seals[1],false,1),"m4: exit-step line for the second seal from the lobby");
    require(h->explorationGoal()=="Next: A seal holder waits in Portland Street. Seals 1/14. Exit to Portland Street.","m4: exit-step literal, district plus phrase"); }
@@ -132,7 +132,7 @@ int main() {
  { auto h=std::make_unique<Session>(); h->progress.defeats=1; h->world.area=AreaId::PortlandStreet;
    require(h->explorationGoal()=="Next: The errand: cook the #812 at Miss Ramen on Southbridge Street. Take the south gate via Green Street and Franklin Street.","m4: recovery errand from Portland Street"); }
  { auto h=std::make_unique<Session>(); h->progress.defeats=1; h->world.area=AreaId::NorwichStreet;
-   require(h->explorationGoal()=="Next: The errand: cook the #812 at Miss Ramen on Southbridge Street. Take the north gate via Foster Street.","m4: recovery errand from Norwich Street"); }
+   require(h->explorationGoal()=="Next: The errand: cook the #812 at Miss Ramen on Southbridge Street. Take the east gate.","m4: recovery errand from Norwich Street (union: cook-the-#812 wording, east gate on the flat grid)"); }
  { auto h=std::make_unique<Session>(); h->progress.defeats=1; defeatRecord(*h,BossId::KettleWarden);
    requireNoBossName(h->explorationGoal(),"m4: recovery line with an early seal names no boss"); }
  // Direction pins (the M0 matrix pins all eight; these two anchor
@@ -143,7 +143,7 @@ int main() {
    require(h->firstGateDirection(AreaId::KelleySquare)=="Take the east gate. A boss waits just inside; the house challenge is optional, no seal hangs on it. Press Square to return to the Market if you need to leave","m4: plain direction carries the arrival warning"); }
  // Map: the M0 literal for a fresh world, unchanged by Change 1.
  { DistrictWorld w; BossProgress p;
-   require(mapText(w,p)=="WORLD MAP (no fast travel; walk or scooter)\nSeals: 0/14. Defeat the seal holders to open the final Golden Chicken rematch.\nExplored: 1/12 areas; ??? rows are still to find.\nLegend: > you are here. (destination) mark. [ACTIVE] pick. [door] restaurant entrance.\nBosses: (seal) counts to 14; (optional) no seal; (rematch) final.\nSchematic: cube you; frame destination; spike challenge; slab beaten; post site.\nOwner D-pad left/right: pick visited destination. Owner Map/Dodge: close.\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n> Worcester Public Market - Green Street food hall\n    [door] Kuru Kuru Ramen Counter - Foundational ramen counter, centre stall, north wall.\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n","m4: fresh map unchanged");
+   require(mapText(w,p)=="WORLD MAP (no fast travel; walk or scooter)\nSeals: 0/14. Defeat the seal holders to open the final Golden Chicken rematch.\nExplored: 1/12 areas; ??? rows are still to find.\nLegend: > you are here. (destination) mark. [ACTIVE] pick. [door] restaurant entrance.\nBosses: (seal) counts to 14; (optional) no seal; (rematch) final.\nSchematic: cube you; frame destination; spike challenge; slab beaten; post site.\nOwner D-pad left/right: pick visited destination. Owner Map/Dodge: close.\n  ??? (unvisited)\n  ??? (unvisited)\n> Worcester Public Market - Green Street food hall\n    [door] Kuru Kuru Ramen Counter - Foundational ramen counter, centre stall, north wall.\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n","m4: fresh map unchanged");
    require(lacks(mapText(w,p),"Kettle Warden"),"m4: fresh map names no boss"); }
  // Directed-mode resolver pins: names show for unvisited areas,
  // boss names stay gated, positions stay visit-gated.

@@ -34,6 +34,7 @@ constexpr float kStep=1.f/60.f;
 struct Input { float x{},z{},aimX{},aimZ{}; bool fire{},connected{}; bool dodge{},charge{},cancel{},interact{},collect{}; bool guard{}; bool lockToggle{},aimHold{}; };
 inline constexpr float kAimLineMax=8.f;      // the L2 aim line's longest reach, world units
 inline constexpr float kAimWalkFactor=.5f;   // walk speed while holding L2 in a fight
+inline constexpr int kEggStackTake=5;        // RT-10: eggs taken per egg-stack interaction, every boss fight
 inline constexpr float kLockStickOverride=.5f; // a right stick past this aims by hand even while locked
 inline constexpr int kLockOnDurationTicks=180; // an R3 lock lasts 3s at 60Hz, then auto-clears (retune here)
 inline constexpr int kLockRelockCooldownTicks=120; // ticks after ANY lock end before R3 can lock again (retune here)
@@ -502,7 +503,7 @@ struct Arena {
    p.throwCooldown=std::max(0.f,p.throwCooldown-kStep);
    if(p.refillTicks>0) --p.refillTicks;
    const float dx=p.x-pad(i),dz=p.z-padZ(i);
-   // Collect at a supply pile reloads five base eggs in any boss fight.
+   // Collect at a supply pile reloads kEggStackTake=5 base eggs in any boss fight (RT-10).
    // Regional fights still allow passive pickup at piles and the player's pad.
    const bool collect=in.collect && !in.cancel;
    const bool manualReload=(combat || regionalBossFight) && collect;
@@ -511,7 +512,7 @@ struct Arena {
    if(!domainActive && p.inventory<pickupCap && pickupReady &&
       (nearSupply(p.x,p.z) || (!combat && dx*dx+dz*dz<1.f))) {
     const int beforePickup=p.inventory;
-    p.inventory=std::min(pickupCap,p.inventory+(manualReload?5:1)+build[i].pickupBonus);
+    p.inventory=std::min(pickupCap,p.inventory+kEggStackTake+build[i].pickupBonus);
     p.lastPickupDelta=p.inventory-beforePickup;
     p.lastPickupTick=ticks;
     p.pickupCooldown=(combat?.25f:1.f)*(build[i].miseEnPlace?.75f:1.f)*(1.f-static_cast<float>(build[i].masteryPickupCooldown)/100.f);

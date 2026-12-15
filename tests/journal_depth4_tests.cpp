@@ -105,7 +105,7 @@ int main() {
   WooBoxState wooBoxes;
   const WorcesterLedger led =
       computeWorcesterLedger(bp, world, quests, progress, 0, 0, eggs, wave3, wooBoxes);
-  require(led.totalPoints() == 116, "ledger total is 116 points");
+  require(led.totalPoints() == 122, "ledger total is 122 points"); // shops denominator 18 (liberated venues); see journal_depth2 breakdown
   require(led.soysOwned == 0 && led.soysTotal == 17,
           "ledger soy excludes the always-owned No sauce");
   require(led.completionPercent() == 0, "fresh ledger reads 0 percent");

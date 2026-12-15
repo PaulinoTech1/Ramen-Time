@@ -1257,9 +1257,50 @@ struct Session {
  std::string directionClause(AreaId target) const {
   if(target==world.area) return "";
   if(world.inTechnocopia()) {
-   auto dir=firstHopGateText(AreaId::PortlandStreet,target);
-   if(dir.empty()) return "Exit to Portland Street.";
+   // RT-12 travel consistency (Grok Bot, 2026-12-14): the Portland
+   // hop used the guard-blind mapRoute (firstHopGateText), so while
+   // the Rail Conductor, Census Hen or Lantern Fowl still lived the
+   // line sent the player out to a guarded east or west gate, while
+   // the route planner went round by the south gate. Use the same
+   // guard-aware direction the outdoor guide uses, computed as if
+   // standing on Portland Street.
+   // Computed as if standing on Portland Street, without touching
+   // world.area (this method is const): the guard-aware route from
+   // Portland, and its first gate named the way firstGateDirection
+   // names it.
+   std::string dir;
+   {
+    const auto route=objectiveRoute(AreaId::PortlandStreet,target,bossProgress);
+    if(target!=AreaId::PortlandStreet && route.path.size()>=2) {
+     const auto next=route.path[1];
+     const auto& def=kAreas[static_cast<std::size_t>(AreaId::PortlandStreet)];
+     int side=0; const char* via="";
+     if(next==def.east) side=1;
+     else if(next==def.west) side=-1;
+     else if(next==def.south) { side=-2; via=def.southStreet?def.southStreet:""; }
+     else if(next==def.north) { side=2; via=def.northStreet?def.northStreet:""; }
+     if(side!=0) {
+      const char* sideWord=gateSideWord(side);
+      std::string take="take the "; take+=sideWord; take+=" gate"; if(via[0]!=0) { take+=" via "; take+=via; }
+      const std::string arrivalWarn=(route.path.size()==2 && route.firstArrivalGuard!=BossId::Count)?std::string(". A boss waits just inside")+(bossIsOptionalPig(route.firstArrivalGuard)?"; the house challenge is optional, no seal hangs on it":""):std::string();
+      const auto guard=livingGateGuard(AreaId::PortlandStreet,side,bossProgress);
+      if(guard==BossId::Count) { dir="Take the "; dir+=sideWord; dir+=" gate"; if(via[0]!=0) { dir+=" via "; dir+=via; } dir+=arrivalWarn; }
+      else {
+       if(bossProgress.bosses[static_cast<std::size_t>(guard)].discovered) { dir="Defeat the "; dir+=bossShortNameView(guard); dir+=", guarding the "; }
+       else dir="A boss guards the ";
+       dir+=sideWord; dir+=" gate here in "; dir+=areaShortNameView(AreaId::PortlandStreet);
+       dir+=bossProgress.bosses[static_cast<std::size_t>(guard)].discovered?", then ":". Defeat it first, then ";
+       dir+=take;
+       if(bossIsOptionalPig(guard)) dir+="; the house challenge is optional, no seal hangs on it";
+       dir+=arrivalWarn;
+      }
+     }
+    }
+   }
+   if(dir.empty() && world.area==AreaId::TechnocopiaResearch && target==AreaId::TechnocopiaLobby) return "Take the elevator down to the lobby.";
+   if(dir.empty()) return world.area==AreaId::TechnocopiaResearch?"Take the elevator down to the lobby. Exit to Portland Street.":"Exit to Portland Street.";
    if(dir[0]>='A' && dir[0]<='Z') dir[0]=static_cast<char>(dir[0]-'A'+'a');
+   if(world.area==AreaId::TechnocopiaResearch) return "Take the elevator down to the lobby. Exit to Portland Street, then "+dir+".";
    return "Exit to Portland Street, then "+dir+".";
   }
   auto dir=firstGateDirection(target);
@@ -1622,11 +1663,19 @@ struct Session {
    // not needed to open the gate. Composed with F1 in this branch.
    std::string line;
    if(!canUseDomain(domain)) {
-    line="Next: The Domain charge is spent for today. Rest until morning at the ramen counter to restore it, then order The Four-Ajitama Bowl again at the Kuru Kuru Ramen Counter and press Confirm during the fight to spend it.";
-    // Guidance hardening (2026-12-09): the spent-charge line named
-    // the counter but never routed a remote party back to it.
-    const auto clause=directionClause(AreaId::Market);
-    if(!clause.empty()) line+=" "+clause;
+    // In the Market the line names the Square press that opens the
+    // counter (human_path_audit: a counter objective must name its
+    // control; inside a shop Square is a no-op, so step out first,
+    // as the Recovery line does). Remote parties keep the rest
+    // sentence plus the route home; on arrival the Square form shows.
+    if(world.area==AreaId::Market) line=std::string("Next: The Domain charge is spent for today. ")+(shopVisit.active?"Step outside first (walk out the south door), then press":"Press")+" Square (Collect) to open the ramen counter and rest until morning to restore it, then order The Four-Ajitama Bowl again at the Kuru Kuru Ramen Counter and press Confirm during the fight to spend it.";
+    else {
+     line="Next: The Domain charge is spent for today. Rest until morning at the ramen counter to restore it, then order The Four-Ajitama Bowl again at the Kuru Kuru Ramen Counter and press Confirm during the fight to spend it.";
+     // Guidance hardening (2026-12-09): the spent-charge line named
+     // the counter but never routed a remote party back to it.
+     const auto clause=directionClause(AreaId::Market);
+     if(!clause.empty()) line+=" "+clause;
+    }
    }
    else if(o.area==world.area) line="Next: The Domain is awake. Order The Four-Ajitama Bowl again at the Kuru Kuru Ramen Counter here in the Market, and press Confirm during the fight to spend the Domain charge. Winning with the charge spent opens the secret gate.";
    else {
@@ -2803,6 +2852,10 @@ struct Session {
   if(interactClaimedAboveChats(i) || chatBranchId(i)>=0) return -1;
   if(brothWalkers.nearWalker(world.walkers,i)) return -1;
   if(npcs.nearestNpc(world.walkers[i].x,world.walkers[i].z)!=NpcId::Count) return -1;
+  // Auntie Lan's cart (4.5,-6) stands 0.5 from the debate teams'
+  // table (4.9,-6.3): the pantry prompt claims that press, so the
+  // body prompt must not promise it (prompt/press agreement).
+  if(nearestPantryVendor(world.area,world.walkers[i].x,world.walkers[i].z)>=0) return -1;
   return nearestStoryNpcBody(world.area,world.walkers[i].x,world.walkers[i].z);
  }
  std::string storyNpcBodyPromptLines(unsigned presence) const {
@@ -6988,7 +7041,108 @@ struct Session {
   }
   progress.kind=RunKind::Rematch;
   progress.result=RunResult::Active;
+  if(suite.kitsApplied) applySuiteKits();
   applyBuilds();
+ }
+ // RT-8: lay each slot's chosen kit over the tier preset (in-memory
+ // only, like the preset itself): the bowl and its ingredients, the
+ // sauce (with its owned bit), and the antidote count. Techniques,
+ // level and mastery stay the tier's. Every slot gets its kit, so a
+ // player who left or never touched the screen fights with the kit it
+ // holds (the tier default unless they changed it).
+ void applySuiteKits() {
+  for(int i=0;i<12;i++) {
+   const auto& k=suite.kits[static_cast<std::size_t>(i)];
+   auto& l=loadouts[i];
+   l.bowl=k.items.bowl;
+   l.ingredients=k.items.ingredients;
+   l.ownedBowls|=k.items.ownedBowls;
+   l.ownedIngredients|=k.items.ownedIngredients;
+   const Soy soy=validSoy(k.soy)?k.soy:Soy::None;
+   progress.equipped[static_cast<std::size_t>(i)]=soy;
+   progress.owned[static_cast<std::size_t>(i)]|=1u|(1u<<static_cast<unsigned>(soy));
+   meal.diners[static_cast<std::size_t>(i)].antidotes=std::clamp(k.antidotes,0,kSuiteKitMaxAntidotes);
+  }
+ }
+ // RT-8: open the item loadout for the chosen row. Kits persist for the
+ // session while the tier is unchanged; a new tier rebuilds them from
+ // that tier's preset. Each present slot's latches seed from its current
+ // input so the Confirm that opened the screen cannot also act on it.
+ void openSuiteLoadout(SuiteFightKind kind,BossId id,const std::array<Input,12>& in,unsigned presence) {
+  if(!suite.kitsBuilt || suite.kitsTier!=suite.tier) {
+   for(auto& k:suite.kits) k=suiteDefaultKit(suite.tier);
+   suite.kitsTier=suite.tier;
+   suite.kitsBuilt=true;
+  }
+  for(unsigned i=0;i<12;i++) {
+   auto& k=suite.kits[i];
+   k.ready=false;
+   k.row=static_cast<int>(SuiteKitRow::Ready);
+   k.seen=(presence&(1u<<i))!=0;
+   k.navHeld=k.sideHeld=true;
+   k.confirmHeld=in[i].interact; k.dodgeHeld=in[i].dodge;
+  }
+  suite.pendingKind=kind;
+  suite.pendingBoss=id;
+  suite.kitPresent=presence;
+  suite.screen=SuiteScreen::Loadout;
+ }
+ // RT-8: start the pending fight with every slot's kit. Nobody blocks:
+ // the host starts whenever they choose, and AWAY or late slots go with
+ // the kit they hold.
+ bool startSuiteFightWithKits(unsigned presence) {
+  suite.kitsApplied=true;
+  if(launchSuiteFight(suite.pendingKind,suite.pendingBoss,presence)) return true;
+  suite.screen=SuiteScreen::Select; // defensive: a refused launch never strands the loadout screen
+  return false;
+ }
+ // RT-8: one loadout tick. Each present, connected slot drives its own
+ // kit with its own latches; the host's Start row launches, the host's
+ // Back returns to boss select, anyone else's Back clears their Ready.
+ void stepSuiteLoadout(const std::array<Input,12>& in,unsigned presence,int host) {
+  suite.kitPresent=presence;
+  unsigned connected=0;
+  for(unsigned i=0;i<12;i++) {
+   if((presence&(1u<<i))==0) continue;
+   auto& k=suite.kits[i];
+   const Input& p=in[i];
+   if(!p.connected) continue;
+   connected|=1u<<i;
+   if(!k.seen) { k.seen=true; k.navHeld=k.sideHeld=true; k.confirmHeld=p.interact; k.dodgeHeld=p.dodge; continue; } // late joiner: seed latches, act next tick
+   const float z=Arena::safe(p.z),x=Arena::safe(p.x);
+   int nav=0,side=0;
+   if(z<-0.5f) { if(!k.navHeld) nav=-1; k.navHeld=true; } else if(z>0.5f) { if(!k.navHeld) nav=1; k.navHeld=true; } else if(z<=0.3f && z>=-0.3f) k.navHeld=false;
+   if(x<-0.5f) { if(!k.sideHeld) side=-1; k.sideHeld=true; } else if(x>0.5f) { if(!k.sideHeld) side=1; k.sideHeld=true; } else if(x<=0.3f && x>=-0.3f) k.sideHeld=false;
+   const bool confirm=p.interact && !k.confirmHeld;
+   const bool back=p.dodge && !k.dodgeHeld;
+   k.confirmHeld=p.interact; k.dodgeHeld=p.dodge;
+   const bool isHost=static_cast<int>(i)==host;
+   if(nav!=0) k.row=(k.row+nav+kSuiteKitRowCount)%kSuiteKitRowCount;
+   if(side!=0 && !k.ready) {
+    switch(static_cast<SuiteKitRow>(k.row)) {
+     case SuiteKitRow::Bowl: suiteKitCycleBowl(k,side); break;
+     case SuiteKitRow::Sauce: suiteKitCycleSoy(k,side); break;
+     case SuiteKitRow::Antidotes: suiteKitStepAntidotes(k,side); break;
+     case SuiteKitRow::Ingredient: { const int n=static_cast<int>(kIngredients.size()); k.browse=((k.browse+side)%n+n)%n; break; }
+     default: break;
+    }
+   }
+   if(confirm) {
+    switch(static_cast<SuiteKitRow>(k.row)) {
+     case SuiteKitRow::Ingredient: if(!k.ready) suiteKitToggleIngredient(k,k.browse); break;
+     case SuiteKitRow::QuickStart: { const SuiteKit d=suiteDefaultKit(suite.tier); k.items=d.items; k.soy=d.soy; k.antidotes=d.antidotes; k.ready=!isHost; k.row=static_cast<int>(SuiteKitRow::Ready); break; }
+     case SuiteKitRow::Ready:
+      if(isHost) { suite.kitConnected=connected; startSuiteFightWithKits(presence); return; }
+      k.ready=!k.ready; break;
+     default: break;
+    }
+   }
+   if(back) {
+    if(isHost) { suite.screen=SuiteScreen::Select; return; }
+    k.ready=false;
+   }
+  }
+  suite.kitConnected=connected;
  }
  // Enter the suite (the enterBossSuite JNI calls this on every
  // surface creation). Idempotent: the struct resets only on first
@@ -7289,10 +7443,12 @@ struct Session {
   if(suite.screen==SuiteScreen::Select) {
    if(navUp) suite.selection=(suite.selection+kSuiteRowCount-1)%kSuiteRowCount;
    if(navDown) suite.selection=(suite.selection+1)%kSuiteRowCount;
-   if(tierLeft) { suite.tier=suiteTierPrev(suite.tier); installSuitePreset(suite.tier); }
-   if(tierRight) { suite.tier=suiteTierNext(suite.tier); installSuitePreset(suite.tier); }
-   if(confirmEdge) launchSuiteFight(suiteRowKind(suite.selection),suiteRowBoss(suite.selection),presence);
+   if(tierLeft) { suite.tier=suiteTierPrev(suite.tier); suite.kitsApplied=false; installSuitePreset(suite.tier); }
+   if(tierRight) { suite.tier=suiteTierNext(suite.tier); suite.kitsApplied=false; installSuitePreset(suite.tier); }
+   if(confirmEdge) openSuiteLoadout(suiteRowKind(suite.selection),suiteRowBoss(suite.selection),in,presence); // RT-8: choose items before the fight
    if(dodgeEdge && suite.screen==SuiteScreen::Select) suite.exitRequested=true; // Confirm wins a same-tick tie: a launch must not also request exit
+  } else if(suite.screen==SuiteScreen::Loadout) {
+   stepSuiteLoadout(in,presence,host);
   } else if(suite.screen==SuiteScreen::Results) {
    if(suite.resultsTicks<100000) ++suite.resultsTicks;
    // Session A O3: a fresh Confirm edge on the transition tick was
@@ -7323,6 +7479,7 @@ struct Session {
  std::string bossSuiteText() const {
   if(!suite.active) return "";
   if(suite.screen==SuiteScreen::Results) return suite.resultsText();
+  if(suite.screen==SuiteScreen::Loadout) return suite.loadoutText();
   return suite.selectText();
  }
  // --- S0 stub compatibility (retained; see the header comment) ---
@@ -9000,7 +9157,7 @@ struct Session {
     // counter. Routes after roster talk and before walk-ups,
     // like Anselm Crowe; companions never reach here (the loop
     // skips them above).
-    if(!world.nearGate(i)) {
+    if(!world.nearGate(i) && nearestPantryVendor(world.area,world.walkers[i].x,world.walkers[i].z)<0) {
      const int body=nearestStoryNpcBody(world.area,world.walkers[i].x,world.walkers[i].z);
      if(body>=0) {
       ambientText=storyNpcBodyTalkText(body,quests,story.visits);

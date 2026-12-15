@@ -116,10 +116,34 @@ struct ShopInteriorVisit {
    for(int i=0;i<cols.count;i++) {
     const auto& c=cols.props[static_cast<std::size_t>(i)];
     if(!insideShopProp(c,px,pz,kShopVisitRadius)) continue;
-    const float penX=(c.hx+kShopVisitRadius)-std::abs(px-c.x);
-    const float penZ=(c.hz+kShopVisitRadius)-std::abs(pz-c.z);
-    if(penX<penZ) px=c.x+(px<c.x?-1.f:1.f)*(c.hx+kShopVisitRadius+0.001f);
-    else pz=c.z+(pz<c.z?-1.f:1.f)*(c.hz+kShopVisitRadius+0.001f);
+    // Nearest face exit that stays in bounds and clear of every
+    // prop (the clearBossShopSpawn rule). Least-penetration alone
+    // pushed south-row spawns into the 4.4 clamp and left them
+    // embedded when RT-9 props (Census Hen booths, Titan vessels)
+    // reached the door formation.
+    const float cand[4][2]={
+     {c.x-(c.hx+kShopVisitRadius+0.001f),pz},{c.x+(c.hx+kShopVisitRadius+0.001f),pz},
+     {px,c.z-(c.hz+kShopVisitRadius+0.001f)},{px,c.z+(c.hz+kShopVisitRadius+0.001f)}};
+    int best=-1; float bestDist=0.f;
+    for(int k=0;k<4;k++) {
+     const float cx=cand[k][0],cz=cand[k][1];
+     if(cx<-kShopVisitHalfWidth || cx>kShopVisitHalfWidth || cz<kShopVisitZMin || cz>4.4f) continue;
+     bool clear=true;
+     for(int j=0;j<cols.count;j++)
+      if(insideShopProp(cols.props[static_cast<std::size_t>(j)],cx,cz,kShopVisitRadius)) { clear=false; break; }
+     if(!clear) continue;
+     const float dist=std::abs(cx-px)+std::abs(cz-pz);
+     if(best<0 || dist<bestDist-1e-6f || (dist<=bestDist+1e-6f && k>=2 && best<2)) {
+      best=k; bestDist=dist;
+     }
+    }
+    if(best>=0) { px=cand[best][0]; pz=cand[best][1]; }
+    else {
+     const float penX=(c.hx+kShopVisitRadius)-std::abs(px-c.x);
+     const float penZ=(c.hz+kShopVisitRadius)-std::abs(pz-c.z);
+     if(penX<penZ) px=c.x+(px<c.x?-1.f:1.f)*(c.hx+kShopVisitRadius+0.001f);
+     else pz=c.z+(pz<c.z?-1.f:1.f)*(c.hz+kShopVisitRadius+0.001f);
+    }
     moved=true;
    }
    px=std::clamp(px,-kShopVisitHalfWidth,kShopVisitHalfWidth);
@@ -132,6 +156,8 @@ struct ShopInteriorVisit {
  // A mover who started inside a footprint may walk out freely.
  bool resolveCollision(float prevX,float prevZ,float& px,float& pz,unsigned slot) const {
   const auto cols=colliders();
+  const float moveX=px-prevX,moveZ=pz-prevZ;
+  const float mv=std::sqrt(moveX*moveX+moveZ*moveZ);
   bool pushed=false;
   for(int pass=0;pass<3;pass++) {
    bool moved=false;
@@ -141,10 +167,36 @@ struct ShopInteriorVisit {
     if(!insideShopProp(c,px,pz,kShopVisitRadius)) continue;
     const float penX=(c.hx+kShopVisitRadius)-std::abs(px-c.x);
     const float penZ=(c.hz+kShopVisitRadius)-std::abs(pz-c.z);
-    if(penX<penZ) px=c.x+(px<c.x?-1.f:1.f)*(c.hx+kShopVisitRadius);
-    else pz=c.z+(pz<c.z?-1.f:1.f)*(c.hz+kShopVisitRadius);
+    float nx=0.f,nz=0.f;
+    if(penX<penZ) { nx=px<c.x?-1.f:1.f; px=c.x+nx*(c.hx+kShopVisitRadius+0.001f); }
+    else { nz=pz<c.z?-1.f:1.f; pz=c.z+nz*(c.hz+kShopVisitRadius+0.001f); }
     pushed=moved=true;
-    (void)slot;
+    // Slide assist (the resolveBossShopCollision rule): a head-on
+    // press has no tangential component and would wedge forever
+    // (a companion trailing straight into a valve pillar); nudge
+    // along the prop edge toward the nearer end, when the nudge
+    // destination is itself clear. Nearer-end, not lean: a
+    // companion steering at a target behind the prop centre flips
+    // its lean sign across the centre line and would oscillate.
+    // The counter and kitchen barrier (half-extent over 2.5)
+    // never slide.
+    if(mv>1e-6f && std::max(c.hx,c.hz)<=2.5f) {
+     const float tx=-nz,tz=nx;
+     const float into=-(moveX*nx+moveZ*nz);
+     const float tang=moveX*tx+moveZ*tz;
+     if(into>0.f && std::abs(tang)<0.3f*mv) {
+      const float side=nx!=0.f?(pz<c.z?-1.f:1.f)*nx
+        :(px==c.x?((slot%2==0)?1.f:-1.f):-(px<c.x?-1.f:1.f)*nz);
+      const float candX=px+0.05f*side*tx,candZ=pz+0.05f*side*tz;
+      bool clear=true;
+      for(int j=0;j<cols.count;j++) {
+       const auto& o=cols.props[static_cast<std::size_t>(j)];
+       if(insideShopProp(o,prevX,prevZ,kShopVisitRadius)) continue;
+       if(insideShopProp(o,candX,candZ,kShopVisitRadius)) { clear=false; break; }
+      }
+      if(clear) { px=candX; pz=candZ; }
+     }
+    }
    }
    if(!moved) break;
   }

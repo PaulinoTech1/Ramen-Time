@@ -53,7 +53,7 @@ int main(){
     }
    }
   }
-  require(directed==30,"30 directed crossings audited");
+  require(directed==24,"24 directed crossings audited (RT-13 grid)");
  }
  // NewDistrict callout: first arrival only, never the repeat.
  {

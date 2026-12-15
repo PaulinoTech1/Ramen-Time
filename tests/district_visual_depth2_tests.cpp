@@ -38,7 +38,7 @@ int main() {
            "adjacent facades separate without red-green hue");
   }
  }
- require(adjacentPairs==15,"fifteen adjacent district pairs audited");
+ require(adjacentPairs==12,"twelve adjacent district pairs audited (RT-13 grid)");
  // Elm Park ponds: water surface marks at (+-3.2,1.8). The pond
  // centres must be physically imposed; the footbridge lane along
  // z=1.8 between the ponds must stay crossable.

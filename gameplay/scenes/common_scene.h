@@ -78,10 +78,11 @@ inline constexpr std::array<CommonSceneTrigger,13> kCommonSceneTriggers{{
  {"Elm Park marker",kCommonSceneElmParkMarkerX,kCommonSceneElmParkMarkerZ},
 }};
 struct CommonSceneGate { const char* name; float x; float z; };
-inline constexpr std::array<CommonSceneGate,3> kCommonSceneGates{{
- {"west gate",-6.f,0.f},
+// RT-13 grid: the Common has no west gate (Norwich Street lies south,
+// by Foster Street).
+inline constexpr std::array<CommonSceneGate,2> kCommonSceneGates{{
  {"east gate",6.f,0.f},
- {"south gate to Kelley Square",0.f,8.78f},
+ {"south gate to Norwich Street",0.f,8.78f},
 }};
 // Local palette additions, grounded in the reference pack.
 inline constexpr std::array<float,3> kCommonSnow{0.92f,0.94f,0.97f};

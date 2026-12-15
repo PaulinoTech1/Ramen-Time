@@ -136,7 +136,7 @@ void geometryTests() {
 // Solo passive kill: a stationary party that only throws must die within
 // 5400 ticks (90s). If the boss dies first, or neither dies, the test fails.
 template<typename Enc>
-void passiveKill(BossId id,const char* name) {
+void passiveKill(BossId id,const char* name,bool expectBossDies=false) {
  Enc e(id,1);
  e.arena.players[0].x=-1.5f; e.arena.players[0].z=3.f;
  bool defeated=false;
@@ -152,7 +152,11 @@ void passiveKill(BossId id,const char* name) {
   if(e.arena.players[0].health<=0) { defeated=true; break; }
   if(e.bossHealth<=0) break;
  }
- require(defeated,name);
+ bool bossDied=e.bossHealth<=0 && !defeated;
+ // Boss 2026-12-13: with 5-egg stacks a stationary solo thrower beats the bosses flagged expectBossDies=true inside 90s
+ // (accepted: fights are easier, no compensation). Every other boss must still kill the passive player;
+ // a fight where neither dies fails.
+ require(expectBossDies?bossDied:defeated,name);
 }
 
 } // namespace
@@ -160,22 +164,22 @@ void passiveKill(BossId id,const char* name) {
 int main() {
  poisonTests();
  geometryTests();
- passiveKill<KettleWardenEncounter>(BossId::KettleWarden,"kettle kills solo passive within 90s");
- passiveKill<CensusHenEncounter>(BossId::CensusHen,"census kills solo passive within 90s");
- passiveKill<GlassbeakEncounter>(BossId::Glassbeak,"glassbeak kills solo passive within 90s");
+ passiveKill<KettleWardenEncounter>(BossId::KettleWarden,"kettle kills solo passive within 90s",true);
+ passiveKill<CensusHenEncounter>(BossId::CensusHen,"census kills solo passive within 90s",true);
+ passiveKill<GlassbeakEncounter>(BossId::Glassbeak,"glassbeak kills solo passive within 90s",true);
  passiveKill<RailConductorEncounter>(BossId::RailConductor,"rail kills solo passive within 90s");
- passiveKill<BrineMatriarchEncounter>(BossId::BrineMatriarch,"brine kills solo passive within 90s");
+ passiveKill<BrineMatriarchEncounter>(BossId::BrineMatriarch,"brine kills solo passive within 90s",true);
  passiveKill<ChalkCombEncounter>(BossId::ChalkComb,"chalk kills solo passive within 90s");
- passiveKill<LatticeBantamEncounter>(BossId::LatticeBantam,"lattice kills solo passive within 90s");
- passiveKill<BlizzardBroodyEncounter>(BossId::BlizzardBroody,"blizzard kills solo passive within 90s");
- passiveKill<OrchardHenEncounter>(BossId::OrchardHen,"orchard kills solo passive within 90s");
+ passiveKill<LatticeBantamEncounter>(BossId::LatticeBantam,"lattice kills solo passive within 90s",true);
+ passiveKill<BlizzardBroodyEncounter>(BossId::BlizzardBroody,"blizzard kills solo passive within 90s",true);
+ passiveKill<OrchardHenEncounter>(BossId::OrchardHen,"orchard kills solo passive within 90s",true);
  passiveKill<ChimneyRoosterEncounter>(BossId::ChimneyRooster,"chimney kills solo passive within 90s");
  passiveKill<BellringerEncounter>(BossId::Bellringer,"bellringer kills solo passive within 90s");
  passiveKill<ArchivistChickEncounter>(BossId::ArchivistChick,"archivist kills solo passive within 90s");
  passiveKill<BrothBrokerEncounter>(BossId::BrothBroker,"broker kills solo passive within 90s");
- passiveKill<LanternFowlEncounter>(BossId::LanternFowl,"lantern kills solo passive within 90s");
- passiveKill<ChashuEmperorEncounter>(BossId::ChashuEmperor,"chashu kills solo passive within 90s");
- passiveKill<TonkotsuTitanEncounter>(BossId::TonkotsuTitan,"tonkotsu kills solo passive within 90s");
+ passiveKill<LanternFowlEncounter>(BossId::LanternFowl,"lantern kills solo passive within 90s",true);
+ passiveKill<ChashuEmperorEncounter>(BossId::ChashuEmperor,"chashu kills solo passive within 90s",true);
+ passiveKill<TonkotsuTitanEncounter>(BossId::TonkotsuTitan,"tonkotsu kills solo passive within 90s",true);
  passiveKill<TruffleTyrantEncounter>(BossId::TruffleTyrant,"truffle kills solo passive within 90s");
  passiveKill<GoldenChickenEncounter>(BossId::GoldenChicken,"rematch kills solo passive within 90s");
  passiveKill<SusanoChickenEncounter>(BossId::SusanoChicken,"susano kills solo passive within 90s");

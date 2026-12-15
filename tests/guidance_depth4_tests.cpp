@@ -54,7 +54,7 @@ int main() {
   s.map.destination=AreaId::ElmPark;
   const std::string voice=voiceMapText(s);
   require(has(voice,"No visited-street route to Elm Park"),"spoken map states no visited-street route");
-  require(has(voice,"east gate"),"spoken map names the first hop toward Elm Park");
+  require(has(voice,"west gate"),"spoken map names the first hop toward Elm Park");
  }
  // Spoken map from the Technocopia interiors toward an unvisited
  // objective: the first hop is the exit, as the guide and map text say.

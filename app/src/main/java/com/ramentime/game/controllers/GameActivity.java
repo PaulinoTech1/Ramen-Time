@@ -3038,7 +3038,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
     for(int p=0;p<12;p++) if((displayMask&(1<<p))!=0) {
      boolean isComp=(crewMask&(1<<p))!=0;
      party.append(isComp?"NPC ":"P"+(p+1)+" ").append(playerName(p)).append(snapshot[p*10+3]<=0?" DOWN":(!isComp && HudFocus.disconnected(controllers.assignments.identities[p],controllers.assignments.devices[p]))?" DISCONNECTED":"").append(" | HP ").append((int)snapshot[p*10+3]).append(" | Eggs ").append((int)snapshot[p*10+2]);
-     int pickup=pickupDelta(p); if(pickup>0) party.append(" +").append(pickup);
+     int pickup=pickupDelta(p); if(pickup>0) party.append(" +").append(pickup).append(pickup==1?" egg":" eggs"); // RT-10: "+5 eggs" in words, never colour
      if(snapshot[p*10+9]>0) party.append(" | Helping ").append((int)(snapshot[p*10+9]*100)).append('%');
      party.append('\n');
     }

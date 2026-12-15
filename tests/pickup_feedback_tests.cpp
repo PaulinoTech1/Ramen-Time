@@ -19,10 +19,10 @@ int main() {
  std::array<ramen::Input,12> in{}; in[0].connected=true; in[0].collect=true;
  std::array<ramen::Input,12> idle{}; idle[0].connected=true;
  std::array<ramen::Input,12> fire{}; fire[0].connected=true; fire[0].fire=true;
- // Combat grant: batch +5, completion bit, delta, freshness, gate.
+ // Combat grant: batch +5 (RT-10), completion bit, delta, freshness, gate.
  ramen::Arena a{true}; a.setPresence(1); a.players[0].inventory=0;
  a.clearEvents(); a.step(in);
- require(a.players[0].inventory==5,"combat Collect grants five eggs");
+ require(a.players[0].inventory==5,"combat pickup grants +5 (RT-10)");
  require((a.players[0].events&1)!=0,"combat pickup sets the completion bit");
  require(a.players[0].lastPickupDelta==5,"delta equals the actual grant");
  require(a.freshPickupDelta(0)==5,"fresh delta reads 5 within the window");
@@ -30,11 +30,11 @@ int main() {
  require(a.freshPickupDelta(1)==0,"a player who never picked up reads 0");
  require(a.freshPickupDelta(-1)==0 && a.freshPickupDelta(12)==0,"out-of-range slots read 0");
  // Cap clipping: the delta is the actual grant, not the batch.
- ramen::Arena b{true}; b.setPresence(1); b.players[0].inventory=23;
+ ramen::Arena b{true}; b.setPresence(1); b.players[0].inventory=21;
  b.clearEvents(); b.step(in);
  require(b.players[0].inventory==24,"combat pickup clips at the 24 cap");
- require(b.players[0].lastPickupDelta==1,"clipped delta is the actual 1, instead of the full batch of five");
- require(b.freshPickupDelta(0)==1,"fresh delta reads the clipped 1");
+ require(b.players[0].lastPickupDelta==3,"clipped delta is the actual 3, not the batch 5");
+ require(b.freshPickupDelta(0)==3,"fresh delta reads the clipped 3");
  // Full: no pickup, no bit, no gate, delta untouched.
  ramen::Arena c{true}; c.setPresence(1); c.players[0].inventory=24;
  c.clearEvents(); c.step(in);
@@ -72,17 +72,17 @@ int main() {
  ramen::Arena g{true}; g.setPresence(1); g.build[0].pickupBonus=3; g.players[0].inventory=20;
  g.clearEvents(); g.step(in);
  require(g.players[0].inventory==24 && g.players[0].lastPickupDelta==4,"a bonused grant clips at the cap with the actual delta");
- require(g.players[0].lastPickupDelta<=8,"the displayed delta is always a single digit");
- // Regional pickup: automatic, +1, cap 8, 1s cooldown gate.
+ require(g.players[0].lastPickupDelta<=9,"the displayed delta is always a single digit");
+ // Regional pickup: automatic, +5 (RT-10), cap 8, 1s cooldown gate.
  ramen::Arena h; h.setPresence(1); h.players[0].inventory=0;
  h.clearEvents(); h.step(idle);
- require(h.players[0].inventory==1,"regional pickup is automatic");
+ require(h.players[0].inventory==5,"regional pickup is automatic");
  require((h.players[0].events&1)!=0,"regional pickup sets the completion bit");
- require(h.players[0].lastPickupDelta==1,"regional delta is 1");
+ require(h.players[0].lastPickupDelta==5,"regional delta is 5");
  for(int t=0;t<29;t++) h.step(idle);
- require(h.players[0].inventory==1,"the 1s pickup cooldown gates regional re-grants");
+ require(h.players[0].inventory==5,"the 1s pickup cooldown gates regional re-grants");
  for(int t=0;t<33;t++) h.step(idle);
- require(h.players[0].inventory==2,"the regional re-grant lands after the cooldown");
+ require(h.players[0].inventory==8 && h.players[0].lastPickupDelta==3,"the regional re-grant lands after the cooldown, clipped at the cap");
  ramen::Arena i; i.setPresence(1); i.players[0].inventory=8;
  i.clearEvents(); i.step(idle);
  require(i.players[0].inventory==8 && (i.players[0].events&1)==0,"a full regional player gets no pickup");
@@ -141,7 +141,7 @@ int main() {
  require(q.players[0].lastPickupTick==1,"the pickup stamps its tick");
  q.players[0].x=0; q.players[0].z=-2;
  for(int t=0;t<59;t++) q.step(idle);
- require(q.freshPickupDelta(0)==1,"the delta stays fresh inside the 60-tick window");
+ require(q.freshPickupDelta(0)==5,"the delta stays fresh inside the 60-tick window");
  q.step(idle);
  require(q.freshPickupDelta(0)==0,"the delta goes stale past the window");
  q.ticks=q.players[0].lastPickupTick-10;

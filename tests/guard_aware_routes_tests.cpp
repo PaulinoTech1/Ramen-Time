@@ -106,8 +106,8 @@ int main() {
    // longer applies to any row: Norwich has three neighbours now.
    std::string southLoop;
    if(g.area==AreaId::PortlandStreet) southLoop="Take the south gate via Green Street and Franklin Street";
-   else if(g.boss==BossId::ChashuEmperor) southLoop="Take the north gate via Main Street";
-   else if(g.boss==BossId::TruffleTyrant) southLoop="Take the north gate via Highland Street";
+   else if(g.boss==BossId::ChashuEmperor) southLoop="Take the south gate via Grafton Street"; // RT-13 grid: Kelley's only other exit; Shrewsbury, the lake and the Market reach the Canal from the west
+   // RT-13 grid: the Truffle Tyrant guards no gate, so it has no row.
    const bool bypass=!southLoop.empty();
    HEAP_SESSION(s);
    s.world.area=g.area;
@@ -148,13 +148,15 @@ int main() {
   require(has(goal,"Seals 13/14"),"audit case: thirteen seals");
   // Open-world gates (4607abd): Elm Park opens a second way into
   // Norwich, so the objective detours north around the living guard.
-  require(has(goal,"Take the north gate via Highland Street."),"audit case: the objective detours north through Elm Park");
+  // RT-13 grid: Norwich Street is the Common's south neighbour (Foster
+  // Street) and the Chalk Comb there is beaten, so the hop is direct.
+  require(has(goal,"Take the south gate via Foster Street."),"audit case: the objective takes the direct south hop to Norwich Street");
   require(!has(goal,"Truffle"),"audit case: the undiscovered Truffle Tyrant is never named");
   require(!has(goal,"Take the west gate"),"audit case: the plain direction is gone while the gate is shut");
   s.bossProgress.bosses[static_cast<std::size_t>(BossId::TruffleTyrant)].discovered=true;
-  require(has(s.explorationGoal(),"Take the north gate via Highland Street."),"audit case: discovery does not change the detour");
+  require(has(s.explorationGoal(),"Take the south gate via Foster Street."),"audit case: discovering the Truffle Tyrant (no gate) changes nothing");
   s.bossProgress.bosses[static_cast<std::size_t>(BossId::TruffleTyrant)].defeated=true;
-  require(has(s.explorationGoal(),"Take the west gate."),"audit case: defeating the guard restores the plain direction");
+  require(has(s.explorationGoal(),"Take the south gate via Foster Street."),"audit case: defeating the Truffle Tyrant changes nothing");
  }
  // --- Reroute (wayfinding re-pin): the direction now takes the
  // unguarded south loop instead of naming the double guard on the
@@ -179,8 +181,8 @@ int main() {
   require(s.firstGateDirection(AreaId::PortlandStreet)=="Take the west gate. A boss waits just inside. Press Square to return to the Market if you need to leave","unguarded: Market west warns of the arrival boss inside Portland");
   s.world.area=AreaId::PortlandStreet;
   require(s.firstGateDirection(AreaId::SouthbridgeStreet)=="Take the south gate via Green Street and Franklin Street","unguarded: Portland south stays plain with its street");
-  s.world.area=AreaId::KelleySquare;
-  require(s.firstGateDirection(AreaId::WorcesterCommon)=="Take the north gate via Main Street. A boss waits just inside. Press Square to return to the Market if you need to leave","unguarded: Kelley north warns of the arrival boss inside the Common");
+  s.world.area=AreaId::NorwichStreet;
+  require(s.firstGateDirection(AreaId::WorcesterCommon)=="Take the north gate via Foster Street. A boss waits just inside. Press Square to return to the Market if you need to leave","unguarded: Norwich north warns of the arrival boss inside the Common");
   s.world.area=AreaId::SouthbridgeStreet;
   require(s.firstGateDirection(AreaId::PortlandStreet)=="Take the north gate via Green Street and Franklin Street","unguarded: Southbridge north stays plain");
   require(s.firstGateDirection(AreaId::SouthbridgeStreet).empty(),"same area: no direction");
@@ -195,7 +197,8 @@ int main() {
   // The Chashu Emperor guards the west gate; the route north is open.
   // The Common is no longer a sealed pocket (its north gate to Elm Park
   // is unguarded), so the north hop carries no warning either.
-  require(s.firstGateDirection(AreaId::WorcesterCommon)=="Take the north gate via Main Street. A boss waits just inside. Press Square to return to the Market if you need to leave","a guard on another gate does not touch the direction; the arrival warning still rides");
+  // RT-13 grid: Kelley's open exit is south, Grafton Street to Shrewsbury Street.
+  require(s.firstGateDirection(AreaId::ShrewsburyStreet)=="Take the south gate via Grafton Street","a guard on another gate does not touch the direction");
  }
  // --- Every objective phase that funnels through the direction ---
  // Endgame phases require all fourteen seals, so no regional guard
@@ -234,7 +237,9 @@ int main() {
   // The plain direction stands.
   r.domain.domainActivatedOnFinalGolden=true; r.domain.domainLastSpentDay=1; r.domain.domainChargeAvailable=false; // the charge was spent on the final Golden day, so the constructed state stays valid
   r.world.area=AreaId::KelleySquare; r.world.refresh(1);
-  require(has(r.explorationGoal(),"Take the north gate via Main Street."),"SusanoGate: the open north hop stays plain once its guards are beaten");
+  // RT-13 grid: Kelley has no north gate; with the Chashu Emperor alive
+  // on the west gate the route leaves by Grafton Street.
+  require(has(r.explorationGoal(),"Take the south gate via Grafton Street."),"SusanoGate: the open south hop stays plain around the living pig");
   // Recovery (the Miss Ramen errand) never meets a guard: plain as before.
   HEAP_SESSION(e);
   e.world.enter(1); e.progress.defeats=1;
@@ -283,7 +288,7 @@ int main() {
   // Merge re-pin (justification: the F8 unvisited line now reads "No
   // route yet" plus the plain first hop from the full graph; no guarded
   // annotation appears, which is what this pin documents).
-  require(has(unvisited,"No route yet: that district is unvisited. From here, take the east gate.") && !has(unvisited,"Guarded gate:"),"map: an unvisited destination keeps the no-route line plus the first hop (east, toward Foster Street)");
+  require(has(unvisited,"No route yet: that district is unvisited. From here, take the west gate.") && !has(unvisited,"Guarded gate:"),"map: an unvisited destination keeps the no-route line plus the first hop (west, toward Portland Street; RT-13 grid)");
   // Annotation lines stay short: the route line already runs long, so
   // the annotations ride their own lines inside the map line cap.
   std::size_t at=0;

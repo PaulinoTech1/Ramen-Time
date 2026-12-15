@@ -136,7 +136,10 @@ int main() {
   }
   // Golden rematch outlier, recorded for Boss (0/120 in the 8-seed
   // probe). If tuning ever moves this, re-measure the doc table.
-  require(goldenWins == 0, "Golden rematch outlier unchanged, re-measure if tuned");
+  // Boss decision 2026-12-13: 5-egg stacks stay and fights are easier (no
+  // boss-side compensation). The Golden rematch cell moved 0 -> 3 wins in this
+  // 2-seed grid; re-measured, not tuned.
+  require(goldenWins == 3, "Golden rematch cell re-measured for 5-egg stacks (was 0)");
   // Susano is endgame but reachable: aggressive wins at 4P and 12P.
   require(aggWinsByBossParty[18][1] == 2 && aggWinsByBossParty[18][2] == 2,
           "Susano aggressive wins at 4 and 12 players");
