@@ -92,7 +92,7 @@ int main() {
  { HEAP_SESSION(s); exploreIn(s,AreaId::Market); setStage(s.quests,12,2); s.story.visits=100; s.world.visits[static_cast<std::size_t>(AreaId::Market)]=0;
    require(storyLineCount(s)==0,"m4 story: Market quest ignores the counter clock"); }
  { HEAP_SESSION(s); exploreIn(s,AreaId::Market); setStage(s.quests,12,2); s.world.visits[static_cast<std::size_t>(AreaId::Market)]=1;
-   require(storyLineOf(s)=="Story quest: The Alleyway Chairman. The cat watches the alley door. Bring patience and see whether you are accepted.","m4 story: Market quest shows its line on Market visits"); }
+   require(storyLineOf(s)=="Story quest: The Alleyway Chairman. The cat watches the Market's side door. Take a saucer from the regulars' crate and get it there without the cat seeing you move.","m4 story: Market quest shows its line on Market visits"); }
  // Chain quest 15: intermediate steps follow the beat rule, the
  // final step is the branch.
  { HEAP_SESSION(s); exploreIn(s,AreaId::Market); setStage(s.quests,15,2); s.quests.marks[15]=static_cast<std::uint8_t>(1); s.story.visits=0;

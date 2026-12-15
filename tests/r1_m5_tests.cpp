@@ -75,6 +75,15 @@ static std::string oracleStoryText(const QuestLog& log,int clock,StoryTrigger tr
     atBranch=clock>=last+1;
    }
   }
+  if(atBranch && quest==12) {
+   // The Alleyway Chairman is an event: its branch renders only where
+   // the regulars' crate is (marks: low two bits 2 = tried, bits 2-3 =
+   // the earned ending, 0 accepted), never a menu.
+   const int m=static_cast<int>(log.marks[q]);
+   if((m&3)==2) text+="\n["+title+"] "+std::string(((m>>2)&3)==0?"The Chairman took your saucer.":"The Chairman did not take your saucer.")+" Press Confirm at the regulars' crate by the west wall to tell them.";
+   else text+="\n["+title+"] The Chairman is watching the Market's side door. Press Confirm at the regulars' crate by the west wall to take a saucer of broth to it.";
+   continue;
+  }
   if(atBranch && quest==21) {
    // The Great Chicken Sit-In is an event: its branch renders only
    // where the protesters' ring is (marks: low two bits 2 = sat in,

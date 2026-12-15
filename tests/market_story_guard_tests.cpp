@@ -89,12 +89,16 @@ int main() {
   require(s.storyQuests.lastPending==-1,"the branch step never ran outside the Market");
   require(s.progress.kind==RunKind::Opening,"no rematch fight starts from the guarded branch");
  }
- // --- Market control: quest 12 still resolves in the Market. ---
+ // --- Market control: quest 12 (the Alleyway Chairman) is a walking event in
+ // the Market. A stray Confirm chooses nothing; the regulars' crate opens it. ---
  {
   HEAP_SESSION(s); exploreIn(s,AreaId::Market,1); installPending(s,12,AreaId::Market,480);
   s.step(idle(),1);
-  auto confirm=idle(); confirm[0].interact=true; s.step(confirm,1);
-  require(s.quests.stages[12]==3 && s.quests.choices[12]!=0,"quest 12 resolves from the branch in the Market");
+  auto confirm=idle(); confirm[0].interact=true; s.step(confirm,1); s.step(idle(),1);
+  require(s.quests.stages[12]==2 && s.quests.choices[12]==0 && !s.marketStoryModalOpen(),"quest 12 never resolves from a Confirm away from the crate");
+  s.world.walkers[0]={kChairmanCrateX+0.8f,kChairmanCrateZ}; s.step(idle(),1); s.step(idle(),1);
+  s.step(confirm,1); s.step(idle(),1);
+  require(s.marketStoryModalOpen() && s.storyQuests.chairman.open(),"quest 12 opens at the regulars' crate in the Market");
  }
  // --- Market control: the quest 13 modal still opens in the Market. ---
  {

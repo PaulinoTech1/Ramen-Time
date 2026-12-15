@@ -117,8 +117,8 @@ int main() {
   require(s.marketSignalLine()=="[!] New at the Market: a new story is waiting.","Market visit 1 signals a new story at the Market");
   require(s.counterSignalLine().empty(),"the counter line stays silent for a Market story");
   require(s.promptSignalSuffix().empty(),"the prompt suffix carries the counter signal only; the Market line lives in the guide head");
-  marketAt(s,3); // quest 12 at branch (last beat 2 + 1)
-  require(s.marketSignalLine()=="[?] Ready at the Market: a story choice is waiting.","Market visit 3 signals a pending choice at the Market");
+  marketAt(s,3); // quest 12 at branch (last beat 2 + 1): a walking event, so the line says where it starts
+  require(s.marketSignalLine()=="[?] Ready at the Market: the Chairman, a cat by the side door. Press Confirm at the regulars' crate by the west wall.","Market visit 3 signals the Chairman and where its crate is");
  }
  // --- Market signal, exactly once: the guide head carries the Market
  // line and the prompt suffix no longer repeats it, so with a Market

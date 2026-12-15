@@ -1,6 +1,6 @@
 // D13 (hardware test 2026-12-11): arriving in the Market through a gate
 // with the stick held opened a pending Market story branch (The
-// Alleyway Chairman, The shop at 2:13 AM) that took the stick, so the
+// Alleyway Chairman then, The shop at 2:13 AM) that took the stick, so the
 // player stood frozen for the full 1200-tick (20 s) idle defer, with
 // nothing saying movement was locked.
 //
@@ -39,6 +39,14 @@ static bool retreats(Session& s,unsigned presence) {
  s.step(idle(),presence);
  return s.world.area==AreaId::Market;
 }
+// Visit 10 brings quest 12 (the Alleyway Chairman) up first, and it is a
+// walking event now that never opens the branch, so settle it the way a
+// player would before the generic quest 13 branch is tested.
+static void settleChairman(Session& s) {
+ s.quests.discover(12); s.quests.activate(12);
+ chairmanRecord(s.quests,true,0,false);
+ storyChoose(s.quests,s.progress,12,0,3,false);
+}
 static Inputs stick(float x,float z) { auto in=idle(); in[0].x=x; in[0].z=z; return in; }
 // Ticks of a held stick until the Market branch is gone; -1 if still open after n.
 static int holdUntilDeferred(Session& s,unsigned presence,float x,float z,int n) {
@@ -62,39 +70,41 @@ int main() {
   require(s.world.walkers[0].x>x0+0.5f,"q13: the player walks on after walking away");
   require(!s.marketStoryModalOpen(),"q13: the branch stays closed for the rest of this visit");
  }
- // --- 2. Generic branch (quest 12): walking away defers it, and quest 13 does not stack behind it. ---
+ // --- 2. The generic branch (quest 13; quests 12 and 21 are walking events now): walking away
+ // defers it, no second branch opens behind it, and it re-opens on the next visit. ---
  {
   HEAP_SESSION(s); exploreIn(s,AreaId::Canal,3);
-  s.world.visits[0]=10; s.storyQuests.lastMarketVisit=10; // quest 12 at its branch (clock 3)
-  require(s.quests.discover(12) && s.quests.activate(12),"q12: quest 12 active");
-  require(retreats(s,3),"q12: retreat reaches the Market");
+  s.world.visits[0]=10; s.storyQuests.lastMarketVisit=10; // quest 13 is always at its branch
+  settleChairman(s); require(s.quests.discover(13) && s.quests.activate(13),"q13 again: quest 12 active");
+  require(retreats(s,3),"q13 again: retreat reaches the Market");
   s.step(idle(),3);
-  require(s.marketStoryModalOpen(),"q12: the branch opens on arrival");
+  require(s.marketStoryModalOpen(),"q13 again: the branch opens on arrival");
   const int d=holdUntilDeferred(s,3,0.f,1.f,200); // stick held down: walking, not a cursor step
-  require(d>0 && d<=kMarketStoryWalkAwayTicks+2,"q12: a held stick defers the branch within the window");
-  require(s.quests.choices[12]==0 && s.quests.stages[12]==2,"q12: nothing is chosen");
+  require(d>0 && d<=kMarketStoryWalkAwayTicks+2,"q13 again: a held stick defers the branch within the window");
+  require(s.quests.choices[13]==0 && s.quests.stages[13]==2,"q13 again: nothing is chosen");
   for(int t=0;t<60;t++) s.step(stick(1.f,0.f),3);
-  require(!s.marketStoryModalOpen(),"q12: no second branch opens behind the deferred one this visit");
+  require(!s.marketStoryModalOpen(),"q13 again: no second branch opens behind the deferred one this visit");
   s.world.visits[0]++; s.step(idle(),3);
-  require(s.marketStoryModalOpen(),"q12: the branch re-opens on the next visit");
+  require(s.marketStoryModalOpen(),"q13 again: the branch re-opens on the next visit");
  }
  // --- 3. Taps still navigate, and a released stick still reads and chooses. ---
  {
   HEAP_SESSION(s); exploreIn(s,AreaId::Canal,3);
   s.world.visits[0]=10; s.storyQuests.lastMarketVisit=10;
-  require(s.quests.discover(12) && s.quests.activate(12),"tap: quest 12 active");
+  settleChairman(s); require(s.quests.discover(13) && s.quests.activate(13),"tap: quest 13 active");
   require(retreats(s,3),"tap: retreat reaches the Market");
   s.step(idle(),3);
   s.step(idle(),3); // release the arrival latch
-  const int before=s.storyQuests.selection;
+  const int before=s.storyQuests.lateNight.selection; // quest 13 runs its own late-night menu
   for(int t=0;t<6;t++) s.step(stick(0.f,1.f),3);
   for(int t=0;t<6;t++) s.step(idle(),3);
   require(s.marketStoryModalOpen(),"tap: a short stick tap keeps the branch open");
-  require(s.storyQuests.selection!=before,"tap: a short stick tap moves the cursor");
+  require(s.storyQuests.lateNight.selection!=before,"tap: a short stick tap moves the cursor");
   for(int t=0;t<600;t++) s.step(idle(),3);
   require(s.marketStoryModalOpen(),"tap: an idle reader keeps the branch (the 20 s idle limit is unchanged)");
+  const auto stage0=s.storyQuests.lateNight.stage; const auto mark0=s.quests.marks[13];
   auto x=idle(); x[0].interact=true; s.step(x,3); s.step(idle(),3);
-  require(s.quests.choices[12]!=0,"tap: Confirm still records the choice");
+  require(s.quests.choices[13]!=0 || s.storyQuests.lateNight.stage!=stage0 || s.quests.marks[13]!=mark0,"tap: Confirm still acts on the menu (quest 13's first press moves its late-night chain)");
  }
  // --- 4. Gate arrival (the device path): walk from the Lake into the Market holding the stick (Portland
  // Street's east gate is guarded in a fresh save; the Lake's north gate is open). ---
@@ -102,7 +112,7 @@ int main() {
   HEAP_SESSION(s); exploreIn(s,AreaId::QuinsigamondLake,1);
   s.progress.openingVictory=true; s.autoCrossOpenStreets=true; s.world.gateCooldown=0;
   s.world.visits[0]=10; s.storyQuests.lastMarketVisit=10;
-  require(s.quests.discover(12) && s.quests.activate(12),"gate: quest 12 active");
+  settleChairman(s); require(s.quests.discover(13) && s.quests.activate(13),"gate: quest 13 active");
   const auto& lake=kAreas[static_cast<std::size_t>(AreaId::QuinsigamondLake)];
   s.world.walkers[0].x=0.f; s.world.walkers[0].z=lake.northGateZ;
   int arrived=-1;
