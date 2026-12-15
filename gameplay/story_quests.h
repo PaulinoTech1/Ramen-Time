@@ -38,6 +38,7 @@
 #include "unclaimed_bowl.h"
 #include "noodle_samples.h"
 #include "chicken_sitin.h"
+#include "alley_chairman.h"
 namespace ramen {
 enum class StoryTrigger { Counter, Market };
 // Ending codes: 1 Happy, 2 Sad, 3 Ambiguous, 4 Crazy, 5 Romantic.
@@ -381,6 +382,14 @@ inline bool storyModalBranchText(const QuestLog& log,int quest,int clock,const D
  // ring, and the Session renders its modal (sitInModalText). Here it
  // only says where the ring is, so a concatenated Market text never
  // lists a menu the player cannot pick from.
+ // Quest 12 (the Chairman) works the same way: the approach opens on
+ // Confirm at the regulars' crate, and the line says where that is.
+ if(quest==kChairmanQuest) {
+  if(openOnly) return false;
+  if(chairmanTried(log)) out="\n["+title+"] "+std::string(chairmanEarnedOption(log)==0?"The Chairman took your saucer.":"The Chairman did not take your saucer.")+" Press Confirm at the regulars' crate by the west wall to tell them.";
+  else out="\n["+title+"] The Chairman is watching the Market's side door. Press Confirm at the regulars' crate by the west wall to take a saucer of broth to it.";
+  return true;
+ }
  if(quest==kSitInQuest) {
   if(openOnly) return false;
   if(sitInSat(log)) out="\n["+title+"] The sit-in is over: "+std::to_string(sitInSaved(log))+" of "+std::to_string(kSitInEggs)+" eggs saved. Press Confirm at the protesters' ring in front of the Market's counter to tell them.";
@@ -497,6 +506,7 @@ struct StoryQuestRuntime {
  BowlModal bowl; // quest 22 (the ramen that never arrived) runs its own brief and debrief; the trail is in the world
  BrothCaseModal brothCase; // quest 8 (the stolen broth) runs its own brief and lab-bench debrief; the evidence is in the world
  SitInModal sitIn; // quest 21 (the sit-in) opens on Confirm at the ring; the eggs roll in the Market
+ ChairmanModal chairman; // quest 12 (the Chairman) opens on Confirm at the regulars' crate; the approach runs in the Market
  void requireRelease() { confirmHeld.fill(true); navHeld.fill(true); }
 };
 // F1: a Market story branch with no input progress for this many
@@ -706,6 +716,33 @@ inline bool sitInStep(StoryQuestRuntime& runtime,const std::array<Input,12>& in,
  if(outcome==SitInOutcome::Closed) { runtime.lastPending=-1; return false; }
  return true; // Open: the modal consumes the frame
 }
+// Quest 12's branch is the approach to the Chairman, built like the
+// sit-in: the crate opens the brief (Session), the Session runs the
+// approach, and the debrief resolves the earned option or "just a cat".
+inline bool chairmanStep(StoryQuestRuntime& runtime,const std::array<Input,12>& in,unsigned presence,QuestLog& log,CampaignProgress& progress,int quest,int clock,bool canLiberate,int hostSlot=-1) {
+ auto& modal=runtime.chairman;
+ if(!modal.open()) { runtime.lastPending=-1; runtime.marketWalkTicks=0; return false; }
+ const auto outcome=modal.step(in,presence,log,hostSlot);
+ if(outcome==ChairmanOutcome::ApproachRequested) { runtime.lastPending=-1; return false; }
+ if(outcome==ChairmanOutcome::Resolved) {
+  if(storyChoose(log,progress,quest,modal.option,clock,canLiberate)) {
+   runtime.lastChoiceQuest=quest; runtime.lastChoiceOption=modal.option; runtime.lastChoicePlayer=hostSlot;
+   modal.close(); runtime.lastPending=-1; return true;
+  }
+  return true;
+ }
+ if(outcome==ChairmanOutcome::Closed) { runtime.lastPending=-1; return false; }
+ return true;
+}
+inline std::string chairmanModalText(const QuestLog& log,const ChairmanModal& modal) {
+ const QuestRecord* rec=questRecord(kChairmanQuest);
+ std::array<const char*,2> beats{{"",""}}; int n=0;
+ if(rec!=nullptr) for(int s=0;s<rec->stageCount && n<2;s++) {
+  const QuestStageDef* stage=questStage(*rec,s);
+  if(stage!=nullptr && stage->advanceKind==StageAdvance::Visit && stage->text[0]!=0) beats[static_cast<std::size_t>(n++)]=stage->text;
+ }
+ return modal.text(beats,log);
+}
 inline std::string sitInModalText(const QuestLog& log,const SitInModal& modal) {
  const QuestRecord* rec=questRecord(kSitInQuest);
  std::array<const char*,2> beats{{"",""}}; int n=0;
@@ -828,6 +865,7 @@ inline bool storyStep(StoryQuestRuntime& runtime,const std::array<Input,12>& in,
  if(trigger==StoryTrigger::Market && quest==runtime.marketDeferredQuest && clock==runtime.marketDeferredAt) return false;
  // The sit-in opens on Confirm at the ring, so walking never defers it.
  if(quest==kSitInQuest) return sitInStep(runtime,in,presence,log,progress,quest,clock,canLiberate,hostSlot);
+ if(quest==kChairmanQuest) return chairmanStep(runtime,in,presence,log,progress,quest,clock,canLiberate,hostSlot);
  // D13: walking away from any Market branch, the modal chains
  // included, defers it for this visit. The chains close their modal
  // so the next visit re-opens at the chain step, as their own Not now

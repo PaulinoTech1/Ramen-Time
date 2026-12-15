@@ -126,10 +126,11 @@ static void storyRewriteTests() {
    const std::string modal=storyText(b.log,b.clockOf(q),modalTrigger,false,0,nullptr,nullptr,nullptr,nullptr,720);
    if(view.branchPending) {
     require(has(text,"Choose what happens next."),"story: branch stage shows the choice prompt in the journal");
-    // Walking-event Market quests (21, the Great Chicken Sit-In) open no
+    // Walking-event Market quests (12, the Alleyway Chairman; 21, the
+    // Great Chicken Sit-In) open no
     // menu at the branch clock: the modal line names where the event
     // starts, and the choice comes after it, in the debrief.
-    const bool walkingEvent=q==21;
+    const bool walkingEvent=q==12 || q==21;
     require(walkingEvent?has(modal,"Press Confirm at"):has(modal,"Choose what happens next"),"story: modal agrees at the branch clock (A2 boundary)");
    } else {
     const QuestStageDef* st=view.stage;
