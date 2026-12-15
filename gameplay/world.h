@@ -374,7 +374,7 @@ struct ChunkDetail { int chunk{-1},count{}; WorldLod lod{WorldLod::Unloaded}; st
 // Hill, Golden rematch, Bancroft miniature), gate plates, and
 // facade rows outside the walk bounds are deliberately not colliders.
 struct PropCollider { AreaId area; float x; float z; float r; const char* name; };
-inline constexpr std::array<PropCollider,175> kPropColliders{{
+inline constexpr std::array<PropCollider,178> kPropColliders{{
  {AreaId::WorcesterCommon,0.f,0.f,1.25f,"Burnside Fountain basin"},
  {AreaId::WorcesterCommon,-6.8f,3.4f,0.5f,"Common tree planter"},
  {AreaId::WorcesterCommon,6.8f,3.4f,0.5f,"Common tree planter"},
@@ -403,6 +403,9 @@ inline constexpr std::array<PropCollider,175> kPropColliders{{
  {AreaId::SouthbridgeStreet,-4.15f,-2.9f,0.2f,"Miss Ramen entrance east post"},
  {AreaId::SouthbridgeStreet,-3.65f,-2.9f,0.12f,"Miss Ramen menu board"},
  {AreaId::SouthbridgeStreet,kHurricaneBettysX,kHurricaneBettysZ,0.45f,"Hurricane Betty's"},
+ {AreaId::SouthbridgeStreet,4.15f,-2.9f,0.2f,"Hurricane Betty's entrance west post"},
+ {AreaId::SouthbridgeStreet,5.85f,-2.9f,0.2f,"Hurricane Betty's entrance east post"},
+ {AreaId::SouthbridgeStreet,3.55f,-2.9f,0.12f,"Hurricane Betty's chalkboard board"},
  {AreaId::SouthbridgeStreet,kTotalityWallX,kTotalityWallZ,0.45f,"Totality wall"},
  {AreaId::SouthbridgeStreet,kChimneyworksX,kChimneyworksZ,0.45f,"chimneyworks"},
  {AreaId::NorwichStreet,kMachineShopX,kMachineShopZ,0.45f,"machine shop"},
@@ -460,7 +463,7 @@ inline constexpr std::array<PropCollider,175> kPropColliders{{
  {AreaId::ShrewsburyStreet,0.f,-2.5f,0.7f,"tasting hall counter"},
  {AreaId::ShrewsburyStreet,-3.6f,2.6f,0.35f,"patio table"},
  {AreaId::ShrewsburyStreet,3.6f,2.6f,0.35f,"patio table"},
- {AreaId::ElmPark,0.f,-2.5f,0.6f,"ramen kiosk"},
+ {AreaId::ElmPark,2.4f,-1.6f,0.6f,"ramen kiosk serving counter"},
  // Elm Park pond water (district visual depth 2): the twin pond
  // marks were walkable surface; the footbridge exemption in the
  // prop-collision audit states the player crosses on the bridge.
@@ -1705,7 +1708,7 @@ inline std::string worldText(const DistrictWorld& w,unsigned presence,bool canal
   if(w.area==AreaId::NorwichStreet) { text+=areaArrivalLine(w.area,missRamenEnterable,bossDiscovered); text+="\n"; text+="American Antiquarian Society (north): founded 1812 by Isaiah Thomas, the first historical society in America with a national scope. Press Confirm to examine it.\n"; text+=latticeLiberated?bossVenueHeading(BossId::LatticeBantam)+" (south-east): quiet now. The Lattice Bantam is beaten and this machine shop is liberated.\n":discovered(BossId::LatticeBantam)?bossVenueHeading(BossId::LatticeBantam)+" (south-east): the Lattice Bantam checks the load path in the "+std::string(bossVenue(BossId::LatticeBantam))+" here. Step inside its ramen shop and press Confirm to step inside, walk to the counter, and order.\n":""; if(brothWalkerActive) text+="A hungry resident shuffles nearby, arms raised. Press Confirm to offer a bowl.\n"; }
   if(w.area==AreaId::QuinsigamondLake) { text+=areaArrivalLine(w.area,missRamenEnterable,bossDiscovered); text+="\n"; text+=brineLiberated?bossVenueHeading(BossId::BrineMatriarch)+" (east): open as Regatta Point Brine Shack. Press Confirm to order.\n":discovered(BossId::BrineMatriarch)?bossVenueHeading(BossId::BrineMatriarch)+" (east): the Brine Matriarch tests every bowl's salinity here. Step inside its ramen shop and press Confirm to step inside, walk to the counter, and order.\n":""; text+=orchardLiberated?bossVenueHeading(BossId::OrchardHen)+" (north): quiet now. The Orchard Hen is beaten and the scallions are safe.\n":discovered(BossId::OrchardHen)?bossVenueHeading(BossId::OrchardHen)+" (north): the Orchard Hen keeps the ledger in the "+std::string(bossVenue(BossId::OrchardHen))+" here. Step inside its ramen shop and press Confirm to step inside, walk to the counter, and order.\n":""; }
   if(w.area==AreaId::ShrewsburyStreet) { text+=areaArrivalLine(w.area,missRamenEnterable,bossDiscovered)+"\nRestaurant Row Tasting Hall (north-center): open for bowls and broth flights. Press Confirm to eat.\n"; text+=brokerLiberated?bossVenueHeading(BossId::BrothBroker)+" (south-east): quiet now. The Broth Broker is beaten and the chart is still.\n":discovered(BossId::BrothBroker)?bossVenueHeading(BossId::BrothBroker)+" (south-east): the Broth Broker sells broth futures on the "+std::string(bossVenue(BossId::BrothBroker))+" here. Step inside its ramen shop and press Confirm to step inside, walk to the counter, and order.\n":""; }
-  if(w.area==AreaId::ElmPark) { text+=areaArrivalLine(w.area,missRamenEnterable,bossDiscovered)+"\nThe Footbridge (north-center): open for Yuzu-Shio bowls. Press Confirm to eat.\n"; text+=blizzardLiberated?bossVenueHeading(BossId::BlizzardBroody)+" (north): quiet now. The Blizzard Broody is beaten and this snowfield is liberated.\n":discovered(BossId::BlizzardBroody)?bossVenueHeading(BossId::BlizzardBroody)+" (north): the Blizzard Broody brings the whiteout in the "+std::string(bossVenue(BossId::BlizzardBroody))+" here. Step inside its ramen shop and press Confirm to step inside, walk to the counter, and order.\n":""; }
+  if(w.area==AreaId::ElmPark) { text+=areaArrivalLine(w.area,missRamenEnterable,bossDiscovered)+"\nThe Footbridge serving counter (east of the kiosk door): open for Yuzu-Shio bowls. Press Confirm to eat.\n"; text+=blizzardLiberated?bossVenueHeading(BossId::BlizzardBroody)+" (north): quiet now. The Blizzard Broody is beaten and this snowfield is liberated.\n":discovered(BossId::BlizzardBroody)?bossVenueHeading(BossId::BlizzardBroody)+" (north): the Blizzard Broody brings the whiteout in the "+std::string(bossVenue(BossId::BlizzardBroody))+" here. Step inside its ramen shop and press Confirm to step inside, walk to the counter, and order.\n":""; }
  }
  int presentCount=0; for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) ++presentCount;
  // Interiors depth 2026-12-09: Technocopia has no street gates and

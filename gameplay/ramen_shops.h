@@ -61,7 +61,11 @@ inline constexpr std::array<DistrictRamenShop,kDistrictShopCount> kDistrictRamen
   "Restaurant Row Tasting Hall", "Chef Nino", "Shrewsbury Truffle-Shoyu Flight",
   "Chef Nino: Welcome to Shrewsbury Street, Worcester's Restaurant Row! Sample our three-broth tasting flight!",
   50, 20},
- {AreaId::ElmPark, 0.f, -2.5f, BossId::Count,
+ // Living Worcester remaining-items: Mei's always-open serving
+ // counter stands east of the kiosk door (boss trigger 0,-3.5), so
+ // eating and stepping inside are two physical places with two
+ // prompts, not one ambiguous disc. Heal/XP/buff/index unchanged.
+ {AreaId::ElmPark, 2.4f, -1.6f, BossId::Count,
   "The Footbridge", "Chef Mei", "1854 Park Yuzu-Shio",
   "Chef Mei: Take a breather by the red footbridge! Bright yuzu-shio ramen tastes best in the Elm Park breeze.",
   45, 15},

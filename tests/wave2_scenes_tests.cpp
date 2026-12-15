@@ -95,7 +95,7 @@ int main(){
  // north (0,-8.78). Elm Park: Blizzard Broody spot (0,-3.5), kiosk
  // shop (0,-2.5), WooBox (4.2,4.8); gates east (6,0), south (0,8.78).
  auditProps(kShrewsburySceneProps,{{{5.f,3.f},{0.f,-2.5f},{4.2f,-4.8f}}},{{{-6.f,0.f},{0.f,-8.78f}}});
- auditProps(kElmParkSceneProps,{{{0.f,-3.5f},{0.f,-2.5f},{4.2f,4.8f}}},{{{6.f,0.f},{0.f,8.78f}}});
+ auditProps(kElmParkSceneProps,{{{0.f,-3.5f},{2.4f,-1.6f},{4.2f,4.8f}}},{{{6.f,0.f},{0.f,8.78f}}});
  // Worcester anchors in copy, and no lock count anywhere in it.
  require(std::strstr(kShrewsburySceneAnchor,"Restaurant Row")!=nullptr,"Shrewsbury anchor names Restaurant Row");
  require(std::strstr(kElmParkSceneAnchor,"1854")!=nullptr,"Elm Park anchor names 1854");

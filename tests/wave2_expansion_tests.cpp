@@ -193,7 +193,7 @@ int main() {
     require(row != nullptr && std::string(row->shopName) == "Restaurant Row Tasting Hall" &&
                 row->healAmount == 50,
             "Restaurant Row serves from arrival and heals 50");
-    const auto* kiosk = openShopAt(AreaId::ElmPark, 0.f, -2.5f, fresh);
+    const auto* kiosk = openShopAt(AreaId::ElmPark, 2.4f, -1.6f, fresh); // serving counter east of the door
     require(kiosk != nullptr && std::string(kiosk->shopName) == "The Footbridge",
             "the Elm Park kiosk serves from arrival");
   }
