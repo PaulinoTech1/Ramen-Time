@@ -13,7 +13,7 @@ using namespace ramen;
 static void testDefaultsPreserveHostBench() {
  Session s;
  assert(!s.arena.combatJuiceEnabled);
- assert(!s.autoCrossOpenStreets);
+ assert(s.autoCrossOpenStreets); // Gate-less Tier A: walk-through is the default
  assert(!s.holdToMash);
  assert(s.activeShopBuff == ShopBuffKind::None);
  assert(s.activeShopBuffTicks == 0);

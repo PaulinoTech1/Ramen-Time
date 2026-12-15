@@ -67,7 +67,7 @@ int main() {
   }
 
   // 3b. The arch frame at the walk edge is inside the trigger. A straight
-  // push into the side of the arch used to stop on NEAR GATE: the disc at
+  // push into the side of the arch used to stop on NEAR STREET: the disc at
   // an east gate only reaches |z|<=1.05 at x=7, and the lintel runs to 1.5.
   {
     DistrictWorld w;

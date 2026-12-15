@@ -301,30 +301,30 @@ int main() {
   DistrictWorld w; w.enter(1); w.area=AreaId::Canal;
   w.walkers[0]={6.5f,0.f};
   w.gateGuardName[1]="Kettle Warden";
-  require(w.gatePrompt(0)=="The Kettle Warden guards the east gate to ???. Step inside its ramen shop and press Confirm to step inside, walk to the counter, and order.","gate prompt: a named guard still hides an unvisited destination");
+  require(w.gatePrompt(0)=="The Kettle Warden guards the east street to ???. Step inside its ramen shop and press Confirm to step inside, walk to the counter, and order.","gate prompt: a named guard still hides an unvisited destination");
   w.gateGuardName[1]="boss guarding this gate";
-  require(w.gatePrompt(0)=="A boss guards the east gate to ???. Step inside its ramen shop and press Confirm to step inside, walk to the counter, and order.","gate prompt: the generic guard still hides an unvisited destination");
+  require(w.gatePrompt(0)=="A boss guards the east street to ???. Step inside its ramen shop and press Confirm to step inside, walk to the counter, and order.","gate prompt: the generic guard still hides an unvisited destination");
   w.gateGuardName[1]=nullptr;
-  require(w.gatePrompt(0)=="East gate: ???. Press Confirm to go.","gate prompt: the unguarded prompt hides an unvisited destination");
+  require(w.gatePrompt(0)=="East street: ???. Walk east to go.","gate prompt: the unguarded prompt hides an unvisited destination");
   w.visited|=(1u<<static_cast<unsigned>(AreaId::KelleySquare));
   w.gateGuardName[1]="Kettle Warden";
-  require(w.gatePrompt(0)=="The Kettle Warden guards the east gate to Kelley Square. Step inside its ramen shop and press Confirm to step inside, walk to the counter, and order.","gate prompt: the named guard names a visited destination");
+  require(w.gatePrompt(0)=="The Kettle Warden guards the east street to Kelley Square. Step inside its ramen shop and press Confirm to step inside, walk to the counter, and order.","gate prompt: the named guard names a visited destination");
   w.gateGuardName[1]="boss guarding this gate";
-  require(w.gatePrompt(0)=="A boss guards the east gate to Kelley Square. Step inside its ramen shop and press Confirm to step inside, walk to the counter, and order.","gate prompt: the generic guard names a visited destination");
+  require(w.gatePrompt(0)=="A boss guards the east street to Kelley Square. Step inside its ramen shop and press Confirm to step inside, walk to the counter, and order.","gate prompt: the generic guard names a visited destination");
   w.gateGuardName[1]=nullptr;
-  require(w.gatePrompt(0)=="East gate: Kelley Square. Press Confirm to go.","gate prompt: the unguarded prompt names a visited destination");
+  require(w.gatePrompt(0)=="East street: Kelley Square. Walk east to go.","gate prompt: the unguarded prompt names a visited destination");
   // Through the real Session derivation: the guide head carries it.
   HEAP_SESSION(s);
   exploreIn(s,AreaId::PortlandStreet,1);
   s.bossProgress.bosses[static_cast<std::size_t>(BossId::CensusHen)].discovered=true;
   s.world.walkers[0]={-6.5f,0.f};
   s.step(idle(),1);
-  require(has(s.explorationGuideText(1),"AT GATE - The Census Hen guards the west gate to ???."),"guide: the at-gate prompt names the guard and the gate, and hides the unvisited destination");
+  require(has(s.explorationGuideText(1),"AT GATE - The Census Hen guards the west street to ???."),"guide: the at-gate prompt names the guard and the gate, and hides the unvisited destination");
   HEAP_SESSION(m);
   exploreIn(m,AreaId::Market,1);
   m.world.walkers[0]={6.5f,0.f};
   m.step(idle(),1);
-  require(has(m.explorationGuideText(1),"East gate: ???. Press Confirm to go.") && !has(m.explorationGuideText(1),"It waits here"),"guide: no location sentence at an unguarded gate, and the unvisited destination stays ???");
+  require(has(m.explorationGuideText(1),"East street: ???. Walk east to go.") && !has(m.explorationGuideText(1),"It waits here"),"guide: no location sentence at an unguarded gate, and the unvisited destination stays ???");
  }
  std::cout<<"guard_aware_routes checks="<<checks<<" PASS\n";
  return 0;

@@ -83,7 +83,7 @@ void placeAtGate(Session& s,float x,float z) {
 Inputs press() { auto in=idle(); in[0].interact=true; return in; }
 } // namespace
 int main() {
- // --- East gate: walk to the trigger and press Confirm ---
+ // --- East street: walk to the trigger and press Confirm ---
  {
   DistrictWorld w; w.enter(15);
   walkGate(w,1);
@@ -91,7 +91,7 @@ int main() {
   checkArrival(w,-3.25f,-.9f);
   require(w.gateCooldown==15,"travel sets the 15-tick cooldown");
  }
- // --- West gate: the party returns together, again with Confirm ---
+ // --- West street: the party returns together, again with Confirm ---
  {
   DistrictWorld w; w.enter(15);
   walkGate(w,1); require(w.area==AreaId::Canal,"Market to Canal");

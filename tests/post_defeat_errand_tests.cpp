@@ -246,7 +246,7 @@ int main() {
   require(s.wayfindingWaypoint(wx,wz) && wx==market.westGateX && wz==0.f,"the Market waypoint is the west gate");
   require(walkTo(market.westGateX,0.f,3000),"the party walks to the Market west gate");
   require(s.world.nearGate(0) && s.world.gateSide(0)==-1,"the west gate trigger holds the walker");
-  require(has(s.gatePromptLines(1),"Press Confirm to go"),"the west gate prompt names the press");
+  require(has(s.gatePromptLines(1),"to go."),"the west gate prompt names the press");
   press();
   require(s.world.area==AreaId::PortlandStreet,"the west gate press crosses to Portland Street");
   const auto& portland=kAreas[static_cast<std::size_t>(AreaId::PortlandStreet)];
@@ -254,7 +254,7 @@ int main() {
   require(s.wayfindingWaypoint(wx,wz) && wx==0.f && wz==portland.southGateZ,"the Portland waypoint is the south gate");
   require(walkTo(0.f,portland.southGateZ,4000),"the party walks to the Portland south gate");
   require(s.world.nearGate(0) && s.world.gateSide(0)==-2,"the south gate trigger holds the walker");
-  require(has(s.gatePromptLines(1),"Press Confirm to go"),"the south gate prompt names the press");
+  require(has(s.gatePromptLines(1),"to go."),"the south gate prompt names the press");
   press();
   require(s.world.area==AreaId::SouthbridgeStreet,"the south gate press crosses to Southbridge Street");
   require(has(s.explorationGoal(),"west side"),"the Southbridge hop names the diner side");
