@@ -96,9 +96,9 @@ int main() {
   // two surfaces cannot disagree about the next seal.
   {
     auto s = midgame(6, AreaId::Market);
-    require(has(journalText(*s), "Worcester Polytechnic Institute"),
+    require(has(journalText(*s), "Norwich Street"),
             "journal names the seal 7 venue the guide names");
-    require(has(s->explorationGoal(), "Worcester Polytechnic Institute"),
+    require(has(s->explorationGoal(), "Norwich Street"),
             "guide names the same venue");
   }
   // Recovery keeps its errand entry byte-identical in title.

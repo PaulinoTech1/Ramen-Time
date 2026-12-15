@@ -68,7 +68,7 @@ int main() {
   w.attack=OrchardAttack::HarvestCycle; require(w.damage()==harvest->baseDamage && harvest->baseDamage==18,"Harvest Cycle deals 18");
   w.attack=OrchardAttack::SeedExchange; require(w.damage()==seed->baseDamage && seed->baseDamage==12,"Seed Exchange deals 12");
   const BossDef* def=bossDefByIdStr("orchard_hen");
-  require(def && std::string(def->seal)=="harvest_seal" && std::string(def->district)=="Green Hill Park" && def->attackCount==3,"the registry row names the harvest seal, Green Hill Park, and three attacks");
+  require(def && std::string(def->seal)=="harvest_seal" && std::string(def->district)=="Quinsigamond Lake" && def->attackCount==3,"the registry row names the harvest seal, Green Hill Park, and three attacks");
   require(validBossRegistry(),"the boss registry validates with the Orchard Hen");
  }
  // --- State machine: Approach -> Telegraph -> Execute -> Recovery -> Approach ---

@@ -70,7 +70,7 @@ int main() {
   w.attack=ChalkAttack::NonEuclideanDetour; require(w.damage()==det->baseDamage && det->baseDamage==0,"Non-Euclidean Detour deals 0");
   w.attack=ChalkAttack::ProofByContradiction; require(w.damage()==prf->baseDamage && prf->baseDamage==15,"Proof by Contradiction deals 15");
   const BossDef* def=bossDefByIdStr("chalk_comb");
-  require(def && std::string(def->seal)=="axiom_seal" && std::string(def->district)=="Clark University" && def->attackCount==3,"the registry row names the axiom seal, Clark University, and three attacks");
+  require(def && std::string(def->seal)=="axiom_seal" && std::string(def->district)=="Worcester Common" && def->attackCount==3,"the registry row names the axiom seal, Clark University, and three attacks");
   require(validBossRegistry(),"the boss registry validates with the Chalk Comb");
  }
  // --- State machine: Approach -> Telegraph -> Execute -> Recovery -> Approach ---

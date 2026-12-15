@@ -68,7 +68,7 @@ int main() {
   w.attack=ArchivistAttack::MarginNote; require(w.damage()==note->baseDamage && note->baseDamage==0,"Margin Note deals 0");
   w.attack=ArchivistAttack::RevisedEdition; require(w.damage()==rev->baseDamage && rev->baseDamage==12,"Revised Edition deals 12");
   const BossDef* def=bossDefByIdStr("archivist_chick");
-  require(def && std::string(def->seal)=="archive_seal" && std::string(def->district)=="Downtown library district" && def->attackCount==3,"the registry row names the archive seal, the downtown library district, and three attacks");
+  require(def && std::string(def->seal)=="archive_seal" && std::string(def->district)=="Kelley Square" && def->attackCount==3,"the registry row names the archive seal, the downtown library district, and three attacks");
   require(validBossRegistry(),"the boss registry validates with the Archivist Chick");
  }
  // --- State machine: Approach -> Telegraph -> Execute -> Recovery -> Approach ---

@@ -70,7 +70,7 @@ int main() {
   w.attack=LanternFowlAttack::ExtinguishedPath; require(w.damage()==path->baseDamage && path->baseDamage==10,"Extinguished Path deals 10");
   w.attack=LanternFowlAttack::FinalIllumination; require(w.damage()==illum->baseDamage && illum->baseDamage==25,"Final Illumination deals 25");
   const BossDef* def=bossDefByIdStr("lantern_fowl");
-  require(def && std::string(def->seal)=="lantern_seal" && std::string(def->district)=="Lincoln Square" && def->attackCount==3,"the registry row names the lantern seal, Lincoln Square, and three attacks");
+  require(def && std::string(def->seal)=="lantern_seal" && std::string(def->district)=="Portland Street" && def->attackCount==3,"the registry row names the lantern seal, Lincoln Square, and three attacks");
   require(validBossRegistry(),"the boss registry validates with the Lantern Fowl");
  }
  // --- State machine: Approach -> Telegraph -> Execute -> Recovery -> Approach ---

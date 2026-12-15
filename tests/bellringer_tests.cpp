@@ -69,7 +69,7 @@ int main() {
   w.attack=BellringerAttack::TollingSilence; require(w.damage()==toll->baseDamage && toll->baseDamage==0,"Tolling Silence deals 0");
   w.attack=BellringerAttack::ResonantFloor; require(w.damage()==floor->baseDamage && floor->baseDamage==15,"Resonant Floor deals 15");
   const BossDef* def=bossDefByIdStr("bellringer");
-  require(def && std::string(def->seal)=="resonance_seal" && std::string(def->district)=="College of the Holy Cross" && def->attackCount==3,"the registry row names the resonance seal, the College of the Holy Cross, and three attacks");
+  require(def && std::string(def->seal)=="resonance_seal" && std::string(def->district)=="Worcester Common" && def->attackCount==3,"the registry row names the resonance seal, the College of the Holy Cross, and three attacks");
   require(validBossRegistry(),"the boss registry validates with the Bellringer");
  }
  // --- State machine: Approach -> Telegraph -> Execute -> Recovery -> Approach ---

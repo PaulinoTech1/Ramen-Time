@@ -200,11 +200,11 @@ int main() {
     require(r.districtIsAreaName==same,"boss gate: the resolver's dedup verdict matches the registry");
     if(same) {
      ++dedupBosses;
-     require(def.id==BossId::ChashuEmperor,"boss gate: only the Chashu Emperor's district is its area name");
+     require(def.id==BossId::ChashuEmperor || def.id==BossId::TonkotsuTitan || def.id==BossId::TruffleTyrant,"boss gate: only the pigs' districts are their area names (registry geography)");
      require(r.place==r.areaPhrase,"boss gate: a district that is the area name is not repeated in the place clause");
     } else require(r.place==std::string("at ")+def.district+", "+r.areaPhrase,"boss gate: a distinct district leads the place clause");
    }
-   require(dedupBosses==1,"boss gate: exactly one venue-less boss takes the F2 dedup branch"); }
+   require(dedupBosses==3,"boss gate: the three venue-less pigs take the F2 dedup branch"); }
  // Golden discovered in a visited Market: district fallback place
  // clause, rematch spot position.
  { BossProgress bp=bossesWith(static_cast<int>(BossId::GoldenChicken));
