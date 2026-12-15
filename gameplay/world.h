@@ -374,7 +374,7 @@ struct ChunkDetail { int chunk{-1},count{}; WorldLod lod{WorldLod::Unloaded}; st
 // Hill, Golden rematch, Bancroft miniature), gate plates, and
 // facade rows outside the walk bounds are deliberately not colliders.
 struct PropCollider { AreaId area; float x; float z; float r; const char* name; };
-inline constexpr std::array<PropCollider,175> kPropColliders{{
+inline constexpr std::array<PropCollider,178> kPropColliders{{
  {AreaId::WorcesterCommon,0.f,0.f,1.25f,"Burnside Fountain basin"},
  {AreaId::WorcesterCommon,-6.8f,3.4f,0.5f,"Common tree planter"},
  {AreaId::WorcesterCommon,6.8f,3.4f,0.5f,"Common tree planter"},
@@ -403,6 +403,9 @@ inline constexpr std::array<PropCollider,175> kPropColliders{{
  {AreaId::SouthbridgeStreet,-4.15f,-2.9f,0.2f,"Miss Ramen entrance east post"},
  {AreaId::SouthbridgeStreet,-3.65f,-2.9f,0.12f,"Miss Ramen menu board"},
  {AreaId::SouthbridgeStreet,kHurricaneBettysX,kHurricaneBettysZ,0.45f,"Hurricane Betty's"},
+ {AreaId::SouthbridgeStreet,4.15f,-2.9f,0.2f,"Hurricane Betty's entrance west post"},
+ {AreaId::SouthbridgeStreet,5.85f,-2.9f,0.2f,"Hurricane Betty's entrance east post"},
+ {AreaId::SouthbridgeStreet,3.55f,-2.9f,0.12f,"Hurricane Betty's chalkboard board"},
  {AreaId::SouthbridgeStreet,kTotalityWallX,kTotalityWallZ,0.45f,"Totality wall"},
  {AreaId::SouthbridgeStreet,kChimneyworksX,kChimneyworksZ,0.45f,"chimneyworks"},
  {AreaId::NorwichStreet,kMachineShopX,kMachineShopZ,0.45f,"machine shop"},

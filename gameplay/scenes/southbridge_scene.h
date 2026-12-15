@@ -233,6 +233,34 @@ inline Model buildMissRamenEntrance() {
  add.box(-5.f,0.02f,-2.f,0.6f,0.02f,0.35f,kKitGroundAsphalt); // threshold mat at trigger
  return m;
 }
+// Living Worcester remaining-items: Hurricane Betty's entrance
+// frame at the functional trigger (5,-2), matching the Miss Ramen
+// precedent. The facade sits 8 units north outside the walk
+// bounds; this frame is where the prompt, the Confirm press, and
+// the five physical inspection features live: sign panel on the
+// west post, address plaque on the east post, wide door in the
+// middle, chalkboard board east of the frame, threshold mat at
+// the trigger. Shape and text, never colour alone. Visual only,
+// no collision; approach lane stays open.
+inline Model buildHurricaneBettysEntrance() {
+ Model m; kitDetail::Adder add{m};
+ for(float px:{4.15f,5.85f})
+  add.box(px,1.1f,-2.9f,0.09f,1.1f,0.09f,kKitMarketWood,kMatWood); // timber posts
+ add.box(5.f,2.28f,-2.9f,0.95f,0.10f,0.09f,kKitMarketWood,kMatWood); // lintel
+ add.box(4.3f,2.58f,-2.9f,0.55f,0.18f,0.04f,kKitSignPlaque); // sign panel, west
+ for(int i=0;i<3;i++)
+  add.box(4.05f+0.25f*static_cast<float>(i),2.58f,-2.85f,0.08f,0.11f,0.02f,kKitBrickSoot); // sign bars
+ add.box(5.85f,1.55f,-2.82f,0.16f,0.22f,0.03f,kKitSignPlaque); // address plaque, east post
+ add.box(5.85f,1.55f,-2.79f,0.10f,0.03f,0.02f,kKitBrickSoot); // address bar
+ add.box(5.f,0.95f,-2.92f,0.45f,0.95f,0.05f,kSouthAwningMuted); // wide door, middle
+ add.box(5.f,1.0f,-2.86f,0.32f,0.04f,0.02f,kKitSteelSash,kMatSteel); // push bar
+ add.box(3.55f,0.85f,-2.9f,0.34f,0.60f,0.04f,kKitMenuBoard); // chalkboard board, west
+ add.box(3.55f,1.05f,-2.85f,0.24f,0.03f,0.02f,kKitHistoryPanel); // chalk line
+ add.box(3.55f,0.85f,-2.85f,0.24f,0.03f,0.02f,kKitHistoryPanel); // chalk line
+ add.box(5.f,0.05f,-2.55f,0.55f,0.05f,0.14f,kKitIndustryPlate,kMatSteel); // entry step
+ add.box(5.f,0.02f,-2.f,0.6f,0.02f,0.35f,kKitGroundAsphalt); // threshold mat at trigger
+ return m;
+}
 // The full Southbridge Street scene, in world space for
 // AreaId::SouthbridgeStreet. 90 parts, 1,108 triangles, inside the
 // 3,000-triangle budget. One combined static model per area, per the
@@ -246,6 +274,7 @@ inline Model buildSouthbridgeScene() {
  for(const auto& p:buildMissRamenEntrance().parts) m.parts.push_back(p); // PR4 entrance at the trigger
  place(buildTotalityWallFacade(),kSouthbridgeTotalityX,0,kSouthbridgeTotalityZ);
  place(buildHurricaneBettysFacade(),kSouthbridgeBettysX,0,kSouthbridgeBettysZ);
+ for(const auto& p:buildHurricaneBettysEntrance().parts) m.parts.push_back(p); // entrance frame at the trigger
  place(buildSouthbridgeChimneyworks(),kSouthbridgeChimneyX,0,kSouthbridgeChimneyZ,3.14159f);
  kitDetail::Adder add{m};
  add.box(kSouthbridgeSouthWallX,0.25f,kSouthbridgeSouthWallZ,1.4f,0.25f,0.15f,kKitBrickAgeLight,kMatBrick); // south parapet

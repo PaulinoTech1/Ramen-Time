@@ -47,6 +47,43 @@ struct HurricaneBettysExterior {
   const float dx=walkers[player].x-x,dz=walkers[player].z-z;
   return dx*dx+dz*dz<=4.f;
  }
+ // Living Worcester remaining-items: physical inspection. Each
+ // exterior beat is inspected standing at its own visible feature
+ // on the entrance frame (sign on the west post, address plaque
+ // on the east post, the wide door, the chalkboard board east of
+ // the frame, the open threshold), not by repeated Confirm at one
+ // spot. Beat order, counts, completion, discovery, and the
+ // RTBETTYS save record are unchanged: the same five presses, now
+ // at five places. No reward or XP exists to preserve.
+ static void featureSpot(int step,float& fx,float& fz) {
+  switch(step) {
+   case 0: fx=kHurricaneBettysX-0.7f; fz=kHurricaneBettysZ+0.4f; break; // sign, west post
+   case 1: fx=kHurricaneBettysX+0.85f; fz=kHurricaneBettysZ+0.4f; break; // address plaque, east post
+   case 2: fx=kHurricaneBettysX; fz=kHurricaneBettysZ+0.5f; break; // wide door, middle
+   case 3: fx=kHurricaneBettysX-1.45f; fz=kHurricaneBettysZ+0.3f; break; // chalkboard board, west side (east would leave walk bounds)
+   default: fx=kHurricaneBettysX; fz=kHurricaneBettysZ-0.45f; break; // open threshold (south of the centre collider push-out)
+  }
+ }
+ static const char* featureWhere(int step) {
+  switch(step) {
+   case 0: return "the sign on the west post";
+   case 1: return "the address plaque on the east post";
+   case 2: return "the wide door in the middle";
+   case 3: return "the chalkboard board on the west side";
+   default: return "the open threshold in the middle";
+  }
+ }
+ int nextStepForVisit(int visit) const {
+  if(sequenceComplete) return stepCount();
+  if(visit!=lastVisit) return 0;
+  return std::min(interactionsThisVisit,stepCount()-1);
+ }
+ bool nearNextFeature(const std::array<WorldWalker,12>& walkers,unsigned player,int visit) const {
+  if(player>=12 || sequenceComplete) return false;
+  float fx=0.f,fz=0.f; featureSpot(nextStepForVisit(visit),fx,fz);
+  const float dx=walkers[player].x-fx,dz=walkers[player].z-fz;
+  return dx*dx+dz*dz<=0.30f; // about 0.55 units: at the feature, not merely in the disc
+ }
  // Begin an examine. The step is the interaction count this visit, capped
  // at the final step. Returns false if an interaction is already active.
  bool interact(int player,int visit,unsigned presence) {

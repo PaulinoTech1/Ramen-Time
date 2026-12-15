@@ -144,8 +144,8 @@ int main() {
   talkTo(s,0.f,-2.f);
   require(s.totalityWall.interactionsThisVisit==1,"Square at the wall examines the wall, not Rosa");
   for(int i=0;i<250;i++) s.step(idle(),15);
-  talkTo(s,5.f,-2.f);
-  require(s.bettysExterior.interactionsThisVisit==1,"Square at Betty's examines Betty's, not Eddie");
+  talkTo(s,4.3f,-1.6f); // at the sign feature on the west post
+  require(s.bettysExterior.interactionsThisVisit==1,"Square at Betty's sign inspects Betty's, not Eddie");
   // RTSBNPC round-trips through the Session restore trio.
   const auto saved=saveSouthbridgeNpcs(s.southbridgeNpcs);
   s.beginSouthbridgeNpcsRestore();

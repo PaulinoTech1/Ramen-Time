@@ -87,6 +87,7 @@
 #include "worcester_markers.h"
 #include "wooboxes.h"
 #include "pickup_court.h"
+#include "pressure_suit.h"
 #include "egg_scatter_policy.h"
 #include "boss_arenas.h"
 #include "boss_shops.h"
@@ -426,6 +427,10 @@ struct Session {
  WooBoxState wooBoxes{};
  PickupDrill pickup{}; // Teddy's Pickup: transient drill; the first win's pay lands in the saved owned-ingredient bits
  int pickupTeddyLine{0};
+ SitIn sitIn{}; // The Great Chicken Sit-In: the eggs rolling in the Market (transient; the result lands in quest 21's marks)
+ GearState gear{}; // the gear slot (pressure_suit.h): scraps, Marguerite, owned and worn suits (RTGEAR 1)
+ GearTest gearTest{}; // the pressure test at Marguerite's bench: transient, never saved
+ int gearLine{0};
  std::array<int,kDistrictShopCount> shopCooldownTicks{};
  // Transient presence mirror for display-only text renderers (never saved).
  unsigned lastPresenceMask{1u};
@@ -1404,6 +1409,10 @@ struct Session {
   if(eggMarch.active) return eggMarchGoal();
   // Teddy's Pickup: the drill owns the guide while Teddy is calling.
   if(pickup.active) return pickupGoalText(pickup);
+  // The Great Chicken Sit-In: the eggs own the guide while they roll.
+  if(sitIn.active) return sitInGoalText(sitIn);
+  // The pressure test owns the guide while the needle sweeps.
+  if(gearTest.active) return gearTestGoalText(gearTest);
   const auto o=objectiveState();
   // Batch C (R2): the picked quest replaces the campaign line until
   // cleared, except in Recovery, where the errand line wins and the
@@ -2510,8 +2519,16 @@ struct Session {
    else if(nearTechnocopiaBulletin(i)) line="Press Confirm to read the bulletin board.";
    else if(world.area==AreaId::SouthbridgeStreet && missRamen.nearDiner(world.walkers,i) && (!world.nearGate(i) || !stayInAreaReason().empty()))
     line="Press Confirm to step inside Miss Ramen."; // Living Worcester PR4: the door is a door, no examine gate
-   else if(world.area==AreaId::SouthbridgeStreet && bettysExterior.nearBettys(world.walkers,i) && !world.nearGate(i))
-    line=bettysExterior.sequenceComplete&&bettysInterior.sequenceComplete?"Press Confirm for a return visit to Hurricane Betty's.":bettysExterior.sequenceComplete?"Press Confirm to step inside Hurricane Betty's.":"Press Confirm to examine Hurricane Betty's.";
+   else if(world.area==AreaId::SouthbridgeStreet && bettysExterior.nearBettys(world.walkers,i) && !world.nearGate(i)) {
+    // Living Worcester remaining-items: exterior beats are
+    // physical inspection at five visible features; the prompt
+    // names the next feature and only promises Confirm at it.
+    if(bettysExterior.sequenceComplete&&bettysInterior.sequenceComplete) line="Press Confirm for a return visit to Hurricane Betty's.";
+    else if(bettysExterior.sequenceComplete) line="Press Confirm to step inside Hurricane Betty's.";
+    else if(bettysExterior.nearNextFeature(world.walkers,i,world.visits[7]))
+     line=std::string("Press Confirm to inspect ")+HurricaneBettysExterior::featureWhere(bettysExterior.nextStepForVisit(world.visits[7]))+" at Hurricane Betty's.";
+    else line=std::string("Hurricane Betty's: inspect ")+HurricaneBettysExterior::featureWhere(bettysExterior.nextStepForVisit(world.visits[7]))+".";
+   }
    else continue;
    if(out.empty()) out.reserve(80*std::popcount(presence&4095u)); else out+='\n'; // perf depth 4: lazy reserve, empty stays allocation-free
    appendPlayerLabel(out,i); out+=": "; out+=line;
@@ -2829,7 +2846,17 @@ struct Session {
   }
  }
  std::string counterSignalLine() const { return storySignalLine(StoryTrigger::Counter,story.visits); }
- std::string marketSignalLine() const { return storySignalLine(StoryTrigger::Market,world.visits[0]); }
+ std::string marketSignalLine() const {
+  // The sit-in waits at its ring, not on the screen, so its line says where.
+  if(!sitIn.active && storyPendingQuest(quests,world.visits[0],StoryTrigger::Market)==kSitInQuest && storySignalFor(StoryTrigger::Market,world.visits[0]).kind==StorySignalKind::Ready)
+   return sitInSat(quests)?"[?] Ready at the Market: tell the sit-in protesters how it went, at their ring in front of the counter.":"[?] Ready at the Market: a sit-in in front of the counter. Press Confirm at the protesters' ring.";
+  return storySignalLine(StoryTrigger::Market,world.visits[0]);
+ }
+ // The sit-in's ring takes Confirm: quest 21 is the pending Market
+ // branch, its modal is closed, and the eggs are not rolling.
+ bool sitInRingWaiting() const {
+  return world.exploring && world.area==AreaId::Market && !sitIn.active && !storyQuests.sitIn.open() && storyPendingQuest(quests,world.visits[0],StoryTrigger::Market)==kSitInQuest;
+ }
  // The prompt suffix carries the counter signal only: a pending
  // counter choice (the line names the counter, so the player knows
  // where to go). It is empty outside the Market, where the prompt
@@ -3409,6 +3436,19 @@ struct Session {
     appendPlayerLabel(head,i); head+=": ";
     if(pk<kPickupSpotCount) { head+="Press Confirm to take the pass at "; head+=kPickupSpots[static_cast<std::size_t>(pk)].name; head+='.'; }
     else head+=pickupOpen(clock.hour())?"Press Confirm to run Teddy's pickup drill.":"Press Confirm to read the card on the ball rack.";
+   } else if(sitInRingWaiting() && sitInNearRing(world.area,world.walkers[i].x,world.walkers[i].z)) {
+    // The Great Chicken Sit-In: the ring opens the brief or the debrief.
+    if(!head.empty()) head+="\n";
+    appendPlayerLabel(head,i); head+=": ";
+    head+=sitInSat(quests)?"Press Confirm to tell the protesters how the sit-in went.":"Press Confirm to sit in with the protesters.";
+   } else if(nearMarguerite(world.area,world.walkers[i].x,world.walkers[i].z)) {
+    // The pressure suit (pressure_suit.h): Marguerite's sewing bench on
+    // floor 6, routed right after Teddy's court.
+    if(!head.empty()) head+="\n";
+    appendPlayerLabel(head,i); head+=": "; appendGearPrompt(head,gear,gearOpen(clock.hour()),gearTest.active,gear.owns(i),gear.wears(i));
+   } else if(const int gs=gearScrapAt(world.area,world.walkers[i].x,world.walkers[i].z); gs>=0 && !gear.scrapFound(gs)) {
+    if(!head.empty()) head+="\n";
+    appendPlayerLabel(head,i); head+=": Press Confirm to pick up "; head+=kGearScraps[static_cast<std::size_t>(gs)].name; head+='.';
    } else if(const int p3=wave3Lore.nearestPlaque(world.area,world.walkers[i].x,world.walkers[i].z); p3>=0) {
     if(!head.empty()) head+="\n";
     appendPlayerLabel(head,i); head+=": Press Confirm to read "; head+=kWave3Plaques[static_cast<std::size_t>(p3)].title; head+='.';
@@ -5116,7 +5156,7 @@ struct Session {
  Cooking cooking{};
  Customer customer{}; // Phase 3: Mabel, the morning regular (RTCUST 1)
  int lastCookedBroth{-1}, lastCookedTare{-1}; // Phase 3: snapshot of the last finished bowl, taken on Completed before grantCookingRewards clears it; the serve path reads it
- void applyBuilds() { for(unsigned i=0;i<12;i++) arena.build[i]=computePlayerBuild(levels[i],loadouts[i],&mastery[i]); }
+ void applyBuilds() { for(unsigned i=0;i<12;i++) { arena.build[i]=computePlayerBuild(levels[i],loadouts[i],&mastery[i]); applyGearToBuild(arena.build[i],gear.wears(i)); } }
  // Drain the arena's accumulated mastery XP grants into this Session's
  // mastery state, then re-apply builds if any tier changed (a tier-up
  // changes combat modifiers immediately).
@@ -5358,6 +5398,9 @@ struct Session {
  void beginSouthbridgeNpcsRestore() { southbridgeNpcs=SouthbridgeNpcs{}; }
  bool restoreSouthbridgeNpcs(const std::string& text) { SouthbridgeNpcs m; if(!loadSouthbridgeNpcs(text,m)) return false; southbridgeNpcs=m; return true; }
  void beginHistoricalNpcsRestore() { historicalNpcs=HistoricalNpcs{}; }
+ // The gear record (RTGEAR 1) changes builds, so both re-apply them.
+ void beginGearRestore() { gear=GearState{}; gearTest=GearTest{}; applyBuilds(); }
+ bool restoreGear(const std::string& text) { GearState g; if(!loadGear(text,g)) return false; gear=g; applyBuilds(); return true; }
  bool restoreHistoricalNpcs(const std::string& text) { HistoricalNpcs m; if(!loadHistoricalNpcs(text,m)) return false; historicalNpcs=m; return true; }
  void beginConvergenceRestore() { convergence=Convergence{}; }
  bool restoreConvergence(const std::string& text) { Convergence c; if(!loadConvergence(text,c)) return false; convergence=c; return true; }
@@ -6361,6 +6404,64 @@ struct Session {
   pickupTeddyLine=(pickupTeddyLine+1)%static_cast<int>(kPickupTeddyLines.size());
   ambientTextTicks=ajitamaLoreDwellTicks(ambientText,longerPrompts);
  }
+ // The pressure test: the needle sweeps every exploration tick; leaving
+ // floor 6 ends the test with nothing lost (the suit stays sewn).
+ void stepGearTest() {
+  if(!gearTest.active) return;
+  if(!world.exploring || world.area!=AreaId::TechnocopiaResearch) { gearTest.abandon(); return; }
+  gearTest.tick();
+ }
+ void onGearBenchPress(unsigned i,unsigned presence) {
+  if(gearTest.active) {
+   const auto ev=gearTest.press();
+   if(ev==GearTestEvent::Miss) ambientText=gearTestMissText(gearTest);
+   else if(ev==GearTestEvent::Hit) ambientText=gearTestHitText(gearTest);
+   else if(ev==GearTestEvent::Passed) {
+    const unsigned added=gear.grant(presence);
+    ambientText=kGearPassedText;
+    if(added!=0) {
+     std::string who;
+     for(unsigned p=0;p<12;p++) if((added&(1u<<p))!=0) { if(!who.empty()) who+=", "; appendPlayerLabel(who,p); }
+     ambientText+=" Pressure suit worn: stun taken -20%, +"+std::to_string(kGearMaxHealthBonus)+" max health ("+who+").";
+     applyBuilds();
+    }
+    progress.changed();
+   }
+   ambientTextTicks=ajitamaLoreDwellTicks(ambientText,longerPrompts);
+   return;
+  }
+  if(!gearOpen(clock.hour())) { ambientText=kGearClosedText; ambientTextTicks=ajitamaLoreDwellTicks(ambientText,longerPrompts); return; }
+  if(!gear.met) {
+   gear.met=true;
+   ambientText=kGearMeetText;
+   const auto hints=gearHintText(gear);
+   if(!hints.empty()) ambientText+="\n"+hints;
+   else ambientText+="\nMARGUERITE: You've got all three already? Hand them here.";
+   markNpcDialogue(kGearMeetText);
+   progress.changed();
+  } else if(!gear.sewn) {
+   if(gear.allScraps()) {
+    gear.sewn=true;
+    gearTest.start();
+    ambientText=kGearSewText;
+    progress.changed();
+   } else {
+    ambientText="MARGUERITE: Still short. "+std::to_string(gear.scrapCount())+" of "+std::to_string(kGearScrapCount)+".\n"+gearHintText(gear);
+   }
+  } else if(gear.owns(i)) {
+   gear.toggleWorn(i);
+   ambientText=gear.wears(i)?"MARGUERITE: Zip it all the way up.":"MARGUERITE: Hang it up properly, don't fold it.";
+   ambientText+="\n";
+   ambientText+=kGearAfterLines[static_cast<std::size_t>(gearLine%static_cast<int>(kGearAfterLines.size()))];
+   gearLine=(gearLine+1)%static_cast<int>(kGearAfterLines.size());
+   applyBuilds();
+   progress.changed();
+  } else {
+   gearTest.start();
+   ambientText="MARGUERITE: One more for you, then. Same pattern. Watch the gauge and press in the green.";
+  }
+  ambientTextTicks=ajitamaLoreDwellTicks(ambientText,longerPrompts);
+ }
  void stepStormRun(unsigned presence) {
   if(!stormRun.active || !world.exploring) return;
   const auto ev=stormRun.step(world.area,world.walkers,presence&~companions.mask&4095u);
@@ -6374,6 +6475,37 @@ struct Session {
  }
  // Ends the ride (every bowl delivered, the clock ran out, or the party
  // went back to the counter) and records what it earned.
+ // The Great Chicken Sit-In (chicken_sitin.h): the eggs' start, tick and
+ // end. The sit-in is transient: only the eggs saved reach the save,
+ // through the quest 21 marks byte, and the debrief at the ring
+ // resolves the option they earned.
+ void beginSitIn() {
+  sitIn.start(storyQuests.sitIn.attempts%2==1);
+  if(storyQuests.sitIn.attempts<100000) ++storyQuests.sitIn.attempts;
+  storyQuests.sitIn.lastWalkedOff=false;
+  ambientText="You sit down in the ring. The chicken looks at you, then at the curb. The first egg is coming.";
+  ambientTextTicks=bannerDwellTicks(ambientText,180,longerPrompts);
+ }
+ void leaveSitIn() {
+  sitIn.abandon(); storyQuests.sitIn.lastWalkedOff=true;
+  ambientText="You left the ring. The sit-in goes on without you, and so do the eggs. Press Confirm at the ring to sit in again.";
+  ambientTextTicks=bannerDwellTicks(ambientText,240,longerPrompts);
+ }
+ void stepSitIn(unsigned presence) {
+  if(!sitIn.active) return;
+  if(!world.exploring || world.area!=AreaId::Market || regional.has_value()) { leaveSitIn(); return; }
+  const auto ev=sitIn.step(world.walkers,presence&~companions.mask&4095u);
+  if(ev==SitInEvent::Caught) { ambientText=sitInCaughtLine(sitIn.saved()-1); ambientTextTicks=150; }
+  else if(ev==SitInEvent::Cracked) { ambientText=sitInCrackedLine(sitIn.cracked()-1); ambientTextTicks=150; }
+  else if(ev==SitInEvent::Finished) {
+   const int saved=sitIn.saved();
+   sitInRecord(quests,saved);
+   sitIn.abandon();
+   progress.changed();
+   ambientText="The last egg has stopped rolling: "+std::to_string(saved)+" of "+std::to_string(kSitInEggs)+" saved. Press Confirm at the ring to tell the protesters.";
+   ambientTextTicks=bannerDwellTicks(ambientText,300,longerPrompts);
+  }
+ }
  void endStormRun() {
   if(stormRun.active) stormRun.abandon();
   const int option=stormRun.outcome();
@@ -6472,11 +6604,13 @@ struct Session {
   const int quest=storyPendingQuest(quests,world.visits[0],StoryTrigger::Market);
   if(quest<0) return false;
   if(quest==13) return storyQuests.lateNight.open() || storyQuests.lateNight.deferredAt!=world.visits[0];
+  if(quest==kSitInQuest) return storyQuests.sitIn.open() && !sitIn.active;
   if(quest==storyQuests.marketDeferredQuest && world.visits[0]==storyQuests.marketDeferredAt) return false;
   return true;
  }
  std::string marketStoryModalText() const {
   if(!marketStoryModalOpen()) return "";
+  if(storyPendingQuest(quests,world.visits[0],StoryTrigger::Market)==kSitInQuest) return sitInModalText(quests,storyQuests.sitIn);
   return storyText(quests,world.visits[0],StoryTrigger::Market,false,storyQuests.selection,&storyQuests.debate,&storyQuests.restaurant,&storyQuests.competition,&storyQuests.lateNight,clock.minuteOfDay);
  }
  // Quest rewards for the Bowl Builder: completing a story quest grants the
@@ -7922,7 +8056,10 @@ struct Session {
    // defer the branch either, so the story sees only live presses.
    std::array<Input,12> storyIn=in;
    for(unsigned i=0;i<12;i++) if(retreatNeedsCollectRelease || collectJoinHeld[i]) storyIn[i].collect=false;
-   if(world.area==AreaId::Market && storyPendingQuest(quests,world.visits[0],StoryTrigger::Market)!=-1 && storyStep(storyQuests,storyIn,presence,quests,progress,world.visits[0],StoryTrigger::Market,progress.openingVictory,clock.minuteOfDay,storyHostSlot())) { storyChoiceFight(presence); world.requireRelease(); return; }
+   if(world.area==AreaId::Market && !sitIn.active && storyPendingQuest(quests,world.visits[0],StoryTrigger::Market)!=-1 && storyStep(storyQuests,storyIn,presence,quests,progress,world.visits[0],StoryTrigger::Market,progress.openingVictory,clock.minuteOfDay,storyHostSlot())) { storyChoiceFight(presence); world.requireRelease(); return; }
+   // The Great Chicken Sit-In: the brief or debrief took the sit-in; the
+   // eggs start rolling in the Market.
+   if(storyQuests.sitIn.startSitIn) { storyQuests.sitIn.startSitIn=false; beginSitIn(); world.requireRelease(); return; }
    // D13: a branch the player walked away from says where it went, so
    // the story never vanishes without a word. The player keeps walking
    // this same tick.
@@ -8578,9 +8715,14 @@ struct Session {
       // Tour count parity with Miss Ramen: the beat count and the
       // leaving-restarts rule are stated, not discovered.
       ambientText=bettysInterior.text(presence)+"\nTour beat "+std::to_string(std::clamp(bettysInterior.interactionsThisVisit,0,HurricaneBettysInterior::stepCount()))+" of "+std::to_string(HurricaneBettysInterior::stepCount())+". Stay on Southbridge Street until the #812 is cooked; leaving restarts the count."; ambientTextTicks=bannerDwellTicks(ambientText,240,longerPrompts);
-     } else {
+     } else if(bettysExterior.nearNextFeature(world.walkers,i,world.visits[7])) {
       bettysExterior.interact(static_cast<int>(i),world.visits[7],presence);
       ambientText=bettysExterior.text(presence); ambientTextTicks=bannerDwellTicks(ambientText,240,longerPrompts);
+     } else {
+      // Physical inspection: a press away from the next feature
+      // consumes nothing and points at the feature instead.
+      ambientText=std::string("Hurricane Betty's: walk to ")+HurricaneBettysExterior::featureWhere(bettysExterior.nextStepForVisit(world.visits[7]))+" and press Confirm to inspect it.";
+      ambientTextTicks=bannerDwellTicks(ambientText,240,longerPrompts);
      }
      world.requireRelease(); return;
     }
@@ -9019,6 +9161,27 @@ struct Session {
       world.requireRelease(); return;
      }
     }
+    // The Great Chicken Sit-In (chicken_sitin.h): Confirm at the ring
+    // opens the brief, or the debrief once the eggs have rolled.
+    if(!world.nearGate(i) && sitInRingWaiting() && sitInNearRing(world.area,world.walkers[i].x,world.walkers[i].z)) {
+     if(storyQuests.marketDeferredQuest==kSitInQuest) storyQuests.marketDeferredQuest=-1;
+     storyQuests.sitIn.begin(sitInSat(quests)?SitInStage::Debrief:SitInStage::Brief);
+     world.requireRelease(); return;
+    }
+    // The pressure suit (pressure_suit.h): Marguerite's bench (talk,
+    // the scraps, the pressure test, taking the suit off and on) and the
+    // three scraps lying in the city. After Teddy's court.
+    if(!world.nearGate(i)) {
+     if(nearMarguerite(world.area,world.walkers[i].x,world.walkers[i].z)) { onGearBenchPress(i,presence); world.requireRelease(); return; }
+     const int gs=gearScrapAt(world.area,world.walkers[i].x,world.walkers[i].z);
+     if(gs>=0 && !gear.scrapFound(gs)) {
+      gear.findScrap(gs);
+      ambientText=gearScrapFoundText(gear,gs);
+      ambientTextTicks=ajitamaLoreDwellTicks(ambientText,longerPrompts);
+      progress.changed();
+      world.requireRelease(); return;
+     }
+    }
     // LIVING-WORCESTER-2 Phase 4: Wave 3 verified Worcester plaques & painted WooBoxes
     // (low priority: after gates, bosses, NPCs, and district ramen shops; before Street Pets).
     if(!world.nearGate(i)) {
@@ -9120,7 +9283,7 @@ struct Session {
    // counter; their press counts after a release.
    for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0 && in[i].connected && !in[i].cancel && in[i].collect && !collectJoinHeld[i]) { if(world.area==AreaId::Market) counter=true; else retreat=true; }
    bool consumed=false;
-   if(counter && !retreatNeedsCollectRelease) { if(stormRun.active) endStormRun(); if(eggMarch.active) finishEggMarch(-1); openCounter(&in,presence); consumed=true; }
+   if(counter && !retreatNeedsCollectRelease) { if(stormRun.active) endStormRun(); if(eggMarch.active) finishEggMarch(-1); if(sitIn.active) leaveSitIn(); openCounter(&in,presence); consumed=true; }
    else if(retreat) consumed=retreatToMarket(presence);
    if(!consumed) {
     // Day 3 G5: street-gate travel is the only area change world.step()
@@ -9251,6 +9414,8 @@ struct Session {
    stepStormRun(presence);
    stepEggMarch(presence);
    stepPickup(presence);
+   stepSitIn(presence);
+   stepGearTest();
    if(world.exploring && world.area==AreaId::Canal) { winter.arrive(world.visits[1]); syncHandBuiltQuestMirrors(); } return;
   }
   // The counter anti-mash clock measures frames spent at the counter, not meal.step calls:

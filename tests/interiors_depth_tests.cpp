@@ -75,8 +75,8 @@ int main() {
  // --- Hurricane Betty's door prompt, two states ---
  {
   HEAP_SESSION(s); exploreIn(s,AreaId::SouthbridgeStreet);
-  s.world.walkers[0]={kHurricaneBettysX-1.5f,kHurricaneBettysZ};
-  require(has(s.doorPromptLines(1),"Press Confirm to examine Hurricane Betty's."),"bettys door prompt names the examine");
+  s.world.walkers[0]={kHurricaneBettysX-0.7f,kHurricaneBettysZ+0.4f}; // at the sign feature
+  require(has(s.doorPromptLines(1),"Press Confirm to inspect the sign on the west post at Hurricane Betty's."),"bettys prompt names the next inspection feature");
   s.bettysExterior.sequenceComplete=true;
   require(has(s.doorPromptLines(1),"Press Confirm to step inside Hurricane Betty's."),"bettys door prompt names stepping inside");
   pressConfirm(s);

@@ -61,10 +61,10 @@ int main() {
   require(modelTriangleCount(bettys)==204,"the Hurricane Betty's facade has 204 triangles");
   require(modelTriangleCount(bettys)<=kSouthbridgeFacadeBudget,"the Hurricane Betty's facade is inside its 1,200-triangle budget");
   require(modelTriangleCount(chimney)==132,"the chimneyworks has 132 triangles");
-  require(scene.parts.size()==117,"the full scene has 117 parts (97 facade/dressing + 20 PR4 entrance)");
-  require(modelTriangleCount(scene)==1432,"the full scene has 1,432 triangles (1,192 + 240 PR4 entrance)");
+  require(scene.parts.size()==133,"the full scene has 133 parts (97 facade/dressing + 20 PR4 entrance + 16 Betty entrance)");
+  require(modelTriangleCount(scene)==1624,"the full scene has 1,624 triangles (1,192 + 240 PR4 entrance + 192 Betty entrance)");
   require(modelTriangleCount(scene)<=kSouthbridgeSceneBudget,"the full scene is inside its 3,000-triangle budget");
-  require(modelTriangleCount(scene)==modelTriangleCount(miss)+modelTriangleCount(totality)+modelTriangleCount(bettys)+modelTriangleCount(chimney)+264,"the scene total is the facades plus chimneyworks, parapet, and PR4 entrance");
+  require(modelTriangleCount(scene)==modelTriangleCount(miss)+modelTriangleCount(totality)+modelTriangleCount(bettys)+modelTriangleCount(chimney)+456,"the scene total is the facades plus chimneyworks, parapet, PR4 entrance, and Betty entrance");
  }
  // --- The three facades are visually distinct: distinct bounds and palettes ---
  {
@@ -122,10 +122,11 @@ int main() {
    // by design (visible door = interaction zone). Gate-plate
    // clearance below still applies to every part.
    const float cx=(b.minX+b.maxX)/2.f,cz=(b.minZ+b.maxZ)/2.f;
-   const bool entrance=cx>=-6.3f && cx<=-3.4f && cz>=-3.2f && cz<=-1.6f;
+   const bool entrance=(cx>=-6.3f && cx<=-3.4f && cz>=-3.2f && cz<=-1.6f)
+    || (cx>=3.3f && cx<=6.1f && cz>=-3.2f && cz<=-1.6f); // Betty entrance frame, same contract
    if(!entrance) for(const auto& t:triggers) {
     const float d=distToRect(t[0],t[1],b.minX,b.maxX,b.minZ,b.maxZ);
-    require(d>=2.0f,"no scene part sits inside a radius-2 trigger outside the diner entrance");
+    require(d>=2.0f,"no scene part sits inside a radius-2 trigger outside the diner/Betty entrances");
    }
    for(const auto& p:plates) {
     // Distance between two rectangles: zero when they overlap.
