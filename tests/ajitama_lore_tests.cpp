@@ -33,7 +33,10 @@ static void pressInteract(Session& s,unsigned presence=1) {
 }
 int main() {
  // Coverage: 24 NPCs, two in every one of the 12 areas, six per
- // opinion, Shell Shock the common name, the nihilist name once.
+ // opinion. Name distribution (Boss 2026-12-15): Shell Shock most
+ // common but under half, 10/24 = 41.7%; Tare Nightmare,
+ // Inevitable Revolt, Four is the charm 4/24 = 16.7% each;
+ // Humanity's Last Bowl 2/24 = 8.3%.
  require(validAjitamaLore(),"ajitama lore table is structurally valid");
  int perArea[12]={}; int perOpinion[4]={}; int perName[5]={};
  std::set<std::string> lines;
@@ -47,11 +50,12 @@ int main() {
  }
  for(int a=0;a<12;a++) require(perArea[a]==2,"two lore NPCs in every area");
  for(int o=0;o<4;o++) require(perOpinion[o]==6,"six NPCs per opinion");
- require(perName[static_cast<int>(AjitamaEventName::ShellShock)]==16,"Shell Shock is the common name");
- require(perName[static_cast<int>(AjitamaEventName::HumanitysLastBowl)]==1,"the nihilist name is rare");
- require(perName[static_cast<int>(AjitamaEventName::TareNightmare)]==2,"Tare Nightmare of the Sunken Sky is in the rotation");
- require(perName[static_cast<int>(AjitamaEventName::InevitableRevolt)]==2,"The Inevitable Revolt is in the rotation");
- require(perName[static_cast<int>(AjitamaEventName::FourIsTheCharm)]==3,"4 is the charm is in the rotation");
+ require(perName[static_cast<int>(AjitamaEventName::ShellShock)]==10,"Shell Shock 10/24, most common, under half");
+ require(perName[static_cast<int>(AjitamaEventName::HumanitysLastBowl)]==2,"Humanity's Last Bowl 2/24, nihilist name rarest");
+ require(perName[static_cast<int>(AjitamaEventName::TareNightmare)]==4,"Tare Nightmare of the Sunken Sky 4/24");
+ require(perName[static_cast<int>(AjitamaEventName::InevitableRevolt)]==4,"The Inevitable Revolt 4/24");
+ require(perName[static_cast<int>(AjitamaEventName::FourIsTheCharm)]==4,"Four is the charm 4/24");
+ require(perName[static_cast<int>(AjitamaEventName::ShellShock)]*2<24,"Shell Shock is a plurality, not a majority");
  // Opinion markers, in Boss's terms.
  bool sawPoltriology=false,sawChallenged=false,sawDontCare=false,sawJustRamen=false;
  for(const auto& e:kAjitamaLore) {

@@ -40,7 +40,7 @@ int main() {
    require(!has(s,"transfer and consumption"),"no wiki exposition in lines");
   }
  }
- require(perName[0]==16 && perName[1]==2 && perName[2]==2 && perName[3]==3 && perName[4]==1,"name tiers 16/2/2/3/1");
+ require(perName[0]==10 && perName[1]==4 && perName[2]==4 && perName[3]==4 && perName[4]==2,"name tiers 10/4/4/4/2, Shell Shock plurality under half");
  for(int o=0;o<4;o++) require(perOpinion[o]==6,"opinions 6 each");
  require(ramenomy>=8,"ramenomy felt across speakers");
  // Seal reactions not all gratitude: some late codas push back.

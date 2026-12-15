@@ -3,8 +3,8 @@
 // prefix in their line, mid, and late codas, but their settled
 // codas dropped the prefix, so after Susano fell the coda read as
 // unattributed narration appended to their talk. Canon pins: event
-// name tiers across 24 speakers (Shell Shock majority, minority
-// names present), four opinions present, late codas not all
+// name tiers across 24 speakers (Shell Shock plurality 10/24,
+// minority names distributed), four opinions present, late codas not all
 // gratitude, Geno titled wherever a counter or roster line names
 // him, Kuru Kuru number one, boast correction present.
 #include <cstdlib>
@@ -40,12 +40,13 @@ int main() {
   require(!has(line,"Ramenomy is") && !has(line,"the rule is"),
           "lore stays implicit, no definition");
  }
- // Name tiers: most call it Shell Shock; every minority name lives.
- require(perName[static_cast<int>(AjitamaEventName::ShellShock)]==16,"16 Shell Shock speakers");
- require(perName[static_cast<int>(AjitamaEventName::TareNightmare)]==2,"2 Tare Nightmare speakers");
- require(perName[static_cast<int>(AjitamaEventName::InevitableRevolt)]==2,"2 Inevitable Revolt speakers");
- require(perName[static_cast<int>(AjitamaEventName::FourIsTheCharm)]==3,"3 Four is the charm speakers");
- require(perName[static_cast<int>(AjitamaEventName::HumanitysLastBowl)]==1,"1 Humanity's Last Bowl speaker");
+ // Name tiers (Boss 2026-12-15): Shell Shock most common at
+ // 10/24 = 41.7%, not a majority; rest distributed 4/4/4/2.
+ require(perName[static_cast<int>(AjitamaEventName::ShellShock)]==10,"10 Shell Shock speakers");
+ require(perName[static_cast<int>(AjitamaEventName::TareNightmare)]==4,"4 Tare Nightmare speakers");
+ require(perName[static_cast<int>(AjitamaEventName::InevitableRevolt)]==4,"4 Inevitable Revolt speakers");
+ require(perName[static_cast<int>(AjitamaEventName::FourIsTheCharm)]==4,"4 Four is the charm speakers");
+ require(perName[static_cast<int>(AjitamaEventName::HumanitysLastBowl)]==2,"2 Humanity's Last Bowl speakers");
  for(int o=0;o<4;++o) require(perOpinion[o]==6,"six speakers per opinion");
  // Late codas are not all gratitude: unease markers present.
  int uneasy=0;
