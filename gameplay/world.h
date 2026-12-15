@@ -935,12 +935,12 @@ struct DistrictWorld {
   const char* guard=idx>=0?gateGuardName[static_cast<std::size_t>(idx)]:nullptr;
   if(guard!=nullptr && *guard!='\0') {
    const char* pigClause=(idx>=0 && gateGuardOptional[static_cast<std::size_t>(idx)])?kOptionalPigClause:"";
-   if(std::strcmp(guard,"boss guarding this gate")==0) return std::string("A boss guards the ")+sideWord+" gate to "+destName+"."+pigClause+" Step inside its ramen shop and press Confirm to step inside, walk to the counter, and order.";
-   return std::string("The ")+guard+" guards the "+sideWord+" gate to "+destName+"."+pigClause+" Step inside its ramen shop and press Confirm to step inside, walk to the counter, and order.";
+   if(std::strcmp(guard,"boss guarding this gate")==0) return std::string("A boss guards the ")+sideWord+" street to "+destName+"."+pigClause+" Step inside its ramen shop and press Confirm to step inside, walk to the counter, and order.";
+   return std::string("The ")+guard+" guards the "+sideWord+" street to "+destName+"."+pigClause+" Step inside its ramen shop and press Confirm to step inside, walk to the counter, and order.";
   }
-  // Confirm to cross (Boss, playtest G-054): standing at a gate no
-  // longer travels on walk-in; the prompt names the press.
-  return std::string(sideLabel)+" gate: "+destName+". Press Confirm to go.";
+  // Gate-less Tier A (Boss, 2026-12-15): an open street is walked
+  // through, no press. The prompt names the street and the walk.
+  return std::string(sideLabel)+" street: "+destName+". Walk "+sideWord+" to go.";
  }
  // One per-player status line: the prompt at a gate, " walking" away.
  // The guide's trailing status list and Session's prepended prompt use

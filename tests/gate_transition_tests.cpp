@@ -33,7 +33,7 @@ int main() {
   const auto before=s.world.area;
   s.step(in,1);
   require(s.world.area==before,"walking onto a gate does not change area");
-  require(has(s.gatePromptLines(1),"West gate: ???") && has(s.gatePromptLines(1),"Press Confirm to go"),"the unguarded gate asks for Confirm");
+  require(has(s.gatePromptLines(1),"West street: ???") && has(s.gatePromptLines(1),"to go."),"the unguarded gate asks for Confirm");
   in[0].interact=true;
   s.world.gateCooldown=0;
   s.step(in,1);
@@ -161,10 +161,10 @@ int main() {
   s.world.visited=0xFFFF; s.refreshGateGuards();
   const auto& market=kAreas[static_cast<std::size_t>(AreaId::Market)];
   s.world.walkers[0]={market.eastGateX-2.5f,0.f}; // approach, outside the 1.45 disc
-  require(has(s.gatePromptLines(1),"NEAR GATE") && has(s.gatePromptLines(1),"Canal") && lacks(s.gatePromptLines(1),"Press Confirm"),
+  require(has(s.gatePromptLines(1),"NEAR STREET") && has(s.gatePromptLines(1),"Canal") && lacks(s.gatePromptLines(1),"Press Confirm"),
           "approach: open gate names its destination without a press instruction");
   s.world.walkers[0]={market.eastGateX,0.f};
-  require(has(s.gatePromptLines(1),"Press Confirm to go"),"in-disc: open gate asks for Confirm");
+  require(has(s.gatePromptLines(1),"to go."),"in-disc: open gate asks for Confirm");
  }
  {
   HEAP_SESSION(s); exploreIn(s,AreaId::PortlandStreet,1); s.progress.defeats=1; s.progress.result=RunResult::Defeat; s.refreshGateGuards();

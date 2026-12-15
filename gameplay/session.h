@@ -584,10 +584,13 @@ struct Session {
   const unsigned humanMask=((presence&~companions.mask)&4095u)!=0u?((presence&~companions.mask)&4095u):(presence&4095u);
   tutorial.begin(humanMask,arena,completeGameMode);
  }
- // AAA Slice 4: seamless open-street gate crossing & Hold-to-Mash accessibility
- // (both default false in host tests so HOST_BENCH_CHECKSUM=3329 and legacy gate tests stay bit-identical;
- // autoCrossOpenStreets is enabled on Android in native.cpp initialize()).
- bool autoCrossOpenStreets{false};
+ // Gate-less Tier A (Boss decision 2026-12-15): open streets are
+ // walk-through by default everywhere, host and Android alike. The
+ // field is kept for the accessibility JNI surface (signature
+ // unchanged) but no longer gates crossing: pushing through an open
+ // arch mouth to the seam crosses, no Confirm press required.
+ // Hold-to-Mash stays an accessibility option, default false.
+ bool autoCrossOpenStreets{true};
  bool holdToMash{false};
  std::array<std::uint64_t,kBossCount> openWorldBestTicks{};
  std::string dailyChalkboardText() const {
@@ -2126,7 +2129,7 @@ struct Session {
     // comes from the same gatePrompt derivation (unvisited stays
     // "???"); only the press instruction waits for the disc.
     const std::string prompt=world.gatePromptForSide(side);
-    line=playerLabel(i)+" NEAR GATE - "+(prompt.empty()?std::string("gate ahead."):prompt.substr(0,prompt.find(". Press Confirm"))+" ahead.");
+    line=playerLabel(i)+" NEAR STREET - "+(prompt.empty()?std::string("street ahead."):prompt.substr(0,prompt.find(". Walk "))+" ahead.");
     if(dest!=AreaId::Count && streetGateGuard(dest,-side)!=BossId::Count)
      line+=" A boss waits just inside."+std::string(bossIsOptionalPig(streetGateGuard(dest,-side))?kOptionalPigClause:"")+" Press Square to return to the Market if you need to leave.";
    } else {
@@ -9512,16 +9515,29 @@ struct Session {
       }
      }
     }
-    if(!gateBossStarted && autoCrossOpenStreets && world.gateCooldown==0 && stayInAreaReason().empty() && !pendingGateAmbush.has_value() && !world.inTechnocopia()) {
+    // Gate-less Tier A walk-through: a human walker who pushes
+    // through the arch mouth to the seam (the walk bound) crosses
+    // into the next district with no Confirm press. Standing in the
+    // trigger disc still offers the guard/ambush Confirm above; the
+    // seam itself is never a press. Guarded streets and the
+    // Southbridge stay-lock remain physical barriers: the guard
+    // check here and travel()'s mask refuse, the stay-lock empties
+    // this whole block, and both explain themselves in the prompt.
+    // Companions never trigger a crossing; the party travel carries
+    // every walker (companions, idle, disconnected) together, so a
+    // dropped pad cannot strand or split the party at a seam.
+    if(!gateBossStarted && world.gateCooldown==0 && stayInAreaReason().empty() && !pendingGateAmbush.has_value() && !world.inTechnocopia()) {
      for(unsigned i=0;i<12;i++) {
       if((presence&(1u<<i))==0 || !in[i].connected || in[i].cancel) continue;
+      if(companions.isCompanion(static_cast<int>(i))) continue;
       const int side=world.gateSide(i);
       if(side==0) continue;
       const bool pushing=(side==-1 && in[i].x<-0.25f) || (side==1 && in[i].x>0.25f) || (side==-2 && in[i].z>0.25f) || (side==2 && in[i].z<-0.25f);
       if(!pushing) continue;
-      const auto dest=world.gateDestination(i);
+      const auto& wp=world.walkers[i];
+      const bool atSeam=(side==-1 && wp.x<=-kWalkBoundX+0.15f) || (side==1 && wp.x>=kWalkBoundX-0.15f) || (side==-2 && wp.z>=kWalkBoundZ-0.15f) || (side==2 && wp.z<=-kWalkBoundZ+0.15f);
+      if(!atSeam) continue;
       if(streetGateGuard(world.area,side)!=BossId::Count) continue;
-      if(gateAmbushBoss(world.area,side,dest,presence)!=BossId::Count) continue;
       const auto areaBefore=world.area;
       if(world.travel(i,presence,profiler)) {
        finishDistrictCrossing(areaBefore,presence);

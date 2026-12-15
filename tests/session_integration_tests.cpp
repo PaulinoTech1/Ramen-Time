@@ -1142,7 +1142,7 @@ int main() {
   require(g.bossSpotAt(0)==BossId::ChalkComb,"the south gate stands inside the geometry hall trigger");
   const auto gg=g.explorationGuideText(1);
   require(gg.find("Step inside The Proof Kitchen.")<gg.find("AT GATE"),"the boss prompt precedes the gate prompt in the overlap");
-  require(gg.find("AT GATE - The Chalk Comb guards the south gate to ???")!=std::string::npos,"the gate prompt names the guard and hides the unvisited destination below the boss prompt");
+  require(gg.find("AT GATE - The Chalk Comb guards the south street to ???")!=std::string::npos,"the gate prompt names the guard and hides the unvisited destination below the boss prompt");
   // Two present players at one trigger get one line each; a player
   // outside presence gets no line.
   HEAP_SESSION(p); exploreIn(p,AreaId::Canal,3);
@@ -1251,7 +1251,7 @@ int main() {
     defeat(s,c.guard);
     s.step(idle(),1);
     const auto open=s.explorationGuideText(1);
-    require(open.find("Press Confirm to go.")!=std::string::npos && open.find(std::string("The ")+guardName+" guards the ")==std::string::npos,"the prompt returns to normal once the guard falls");
+    require(open.find("to go.")!=std::string::npos && open.find(std::string("The ")+guardName+" guards the ")==std::string::npos,"the prompt returns to normal once the guard falls");
    }
    // Defeat opens the gate: travel works and the arrival banner fires.
    {
@@ -1270,7 +1270,7 @@ int main() {
    s.bossProgress.bosses[static_cast<std::size_t>(BossId::CensusHen)].discovered=true; s.bossProgress.bosses[static_cast<std::size_t>(BossId::LanternFowl)].discovered=true; // C2
    s.world.walkers[0]={-6.5f,0.f}; s.world.gateCooldown=0;
    s.step(idle(),1);
-   require(s.explorationGuideText(1).find("AT GATE - The Census Hen guards the west gate")!=std::string::npos,"Portland west names the Census Hen first");
+   require(s.explorationGuideText(1).find("AT GATE - The Census Hen guards the west street")!=std::string::npos,"Portland west names the Census Hen first");
    press(s);
    require(s.world.area==AreaId::PortlandStreet && !s.regionalActive() && s.shopVisit.active,"Portland west first press steps inside the Census Hen shop while both guards live");
    orderAtCounter(s);
@@ -1279,7 +1279,7 @@ int main() {
    s.step(idle(),1);
    defeat(s,BossId::CensusHen);
    s.step(idle(),1);
-   require(s.explorationGuideText(1).find("AT GATE - The Lantern Fowl guards the west gate")!=std::string::npos,"Portland west names the Lantern Fowl once the Census Hen falls");
+   require(s.explorationGuideText(1).find("AT GATE - The Lantern Fowl guards the west street")!=std::string::npos,"Portland west names the Lantern Fowl once the Census Hen falls");
    s.world.gateCooldown=0;
    press(s);
    require(s.world.area==AreaId::PortlandStreet && !s.regionalActive() && s.shopVisit.active,"Portland west first press steps inside the Lantern Fowl shop while it lives");
@@ -1353,7 +1353,7 @@ int main() {
    require(r2.restoreWorldState(savedWorld2),"the beaten-guard world record restores");
    require(r2.restoreBossProgress(savedBoss2),"the beaten-guard boss record restores");
    require((r2.world.gateBlockMask&(1u<<1u))==0,"a beaten guard leaves its own gate open after a restore");
-   require((r2.world.gateBlockMask&(1u<<0u))!=0,"the living Titan still guards the west gate after the same restore");
+   require((r2.world.gateBlockMask&(1u<<0u))!=0,"the living Titan still guards the west street after the same restore");
    r2.world.gateCooldown=0;
    r2.step(idle(),1); // a load also requires a release before the first edge
    press(r2);

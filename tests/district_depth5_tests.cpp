@@ -38,7 +38,7 @@ int main(){
     ++directed;
     DistrictWorld w; w.enter(4095); w.area=def.id; w.gateCooldown=0; w.visited=1u<<static_cast<unsigned>(def.id); w.visits.fill(0); w.visits[static_cast<std::size_t>(def.id)]=1;
     const std::string prompt=w.gatePromptForSide(sd.side);
-    require(has(prompt,"Press Confirm to go"),"crossing prompt names the press");
+    require(has(prompt,"to go."),"crossing prompt names the press");
     require(has(prompt,"???"),"unvisited destination stays unnamed");
     const float gx=sd.side==-1?def.westGateX:sd.side==1?def.eastGateX:0.f;
     const float gz=sd.side==-2?def.southGateZ:sd.side==2?def.northGateZ:0.f;

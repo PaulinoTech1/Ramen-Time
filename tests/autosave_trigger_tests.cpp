@@ -38,7 +38,7 @@ int main() {
   s.world.walkers[0].x=market.eastGateX; s.world.walkers[0].z=0.f;
   const int before=s.progress.revision;
   auto push=idle(); push[0].x=1.f;
-  s.step(push,1u);
+  for(int t=0;t<40 && s.world.area==AreaId::Market;t++) s.step(push,1u); // Gate-less Tier A: walk through the arch mouth to the seam
   require(s.world.area==AreaId::Canal,"auto-cross: pushing into the open east gate reaches the Canal");
   require(s.progress.revision!=before,"auto-cross: walking through an open gate bumps the autosave revision");
  }
