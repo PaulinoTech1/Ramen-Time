@@ -556,7 +556,7 @@ int main() {
  {
   HEAP_SESSION(s); exploreIn(s,AreaId::SouthbridgeStreet);
   auto in=idle(); s.step(in,15); // clear the post-enter input hold
-  s.world.walkers[0].x=5.f; s.world.walkers[0].z=-2.f; // stand at Betty's
+  s.world.walkers[0].x=4.3f; s.world.walkers[0].z=-1.6f; // stand at Betty's sign feature
   auto talk=idle(); talk[0].interact=true; s.step(talk,15);
   require(s.bettysExterior.interactionsThisVisit==1,"examining Hurricane Betty's registers an interaction");
   require(s.ambientText.find("SAVING THE WORLD ONE BOWL AT A TIME")!=std::string::npos,"the first Betty's line carries the exact slogan");
@@ -564,6 +564,7 @@ int main() {
   // A second examine (after the first interaction finishes and the button
   // is released) continues the sequence to the address.
   for(int i=0;i<250;i++) s.step(idle(),15); // let the first interaction finish
+  s.world.walkers[0].x=5.85f; s.world.walkers[0].z=-1.6f; // address plaque, east post
   auto talk2=idle(); talk2[0].interact=true; s.step(talk2,15);
   require(s.bettysExterior.interactionsThisVisit==2,"a second examine continues the sequence");
   require(s.ambientText.find("350 Southbridge")!=std::string::npos,"the second Betty's line names the address");
@@ -573,11 +574,12 @@ int main() {
   auto talk3=idle(); talk3[0].interact=true; s.step(talk3,15);
   require(s.bettysExterior.interactionsThisVisit==2,"examining from the diner does not advance the Betty's sequence");
   s.leaveShopVisit(15,"You step back outside Miss Ramen onto Southbridge Street."); // PR4 diner press entered
-  // Back at Betty's: finish the exterior sequence (three more examines).
-  for(int i=0;i<250;i++) s.step(idle(),15);
-  s.world.walkers[0].x=5.f; s.world.walkers[0].z=-2.f;
+  // Back at Betty's: finish the exterior sequence at the door,
+  // chalkboard, and threshold features.
+  const float bettySpots[3][2]={{5.f,-1.5f},{3.55f,-1.7f},{5.f,-2.45f}};
   for(int e=0;e<3;e++) {
    for(int i=0;i<250;i++) s.step(idle(),15);
+   s.world.walkers[0].x=bettySpots[e][0]; s.world.walkers[0].z=bettySpots[e][1];
    auto t=idle(); t[0].interact=true; s.step(t,15);
   }
   require(s.bettysExterior.sequenceComplete,"five examines complete the Betty's exterior sequence");

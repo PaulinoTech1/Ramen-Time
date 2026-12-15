@@ -57,6 +57,27 @@ int main() {
   require(contains(s.ambientText,"again") || contains(s.ambientText,"Back") || contains(s.ambientText,"return"),"return visit is named as a return");
  }
 
+ // --- 2b. Betty exterior beats are physical inspection ---
+ {
+  HEAP_SESSION(s);
+  exploreIn(s,AreaId::SouthbridgeStreet);
+  s.world.walkers[0]={kHurricaneBettysX,kHurricaneBettysZ};
+  s.step(idle(),1);
+  auto press=idle(); press[0].interact=true;
+  s.step(press,1);
+  require(s.bettysExterior.interactionsThisVisit==0 && !s.bettysExterior.sequenceComplete,
+   "a press at the trigger centre consumes no inspection beat");
+  require(contains(s.ambientText,"sign on the west post"),
+   "the hint names the next feature and where it stands");
+  float fx=0.f,fz=0.f;
+  HurricaneBettysExterior::featureSpot(0,fx,fz);
+  s.world.walkers[0]={fx,fz};
+  s.step(idle(),1); s.step(press,1);
+  require(s.bettysExterior.interactionsThisVisit==1 && s.bettysExterior.step==0,
+   "a press at the sign inspects the sign beat");
+  require(contains(s.ambientText,"SAVING THE WORLD ONE BOWL AT A TIME"),
+   "the sign beat text is unchanged");
+ }
  // --- 3. District shop result states actuals, cooldown included ---
  {
   HEAP_SESSION(s);

@@ -2519,8 +2519,16 @@ struct Session {
    else if(nearTechnocopiaBulletin(i)) line="Press Confirm to read the bulletin board.";
    else if(world.area==AreaId::SouthbridgeStreet && missRamen.nearDiner(world.walkers,i) && (!world.nearGate(i) || !stayInAreaReason().empty()))
     line="Press Confirm to step inside Miss Ramen."; // Living Worcester PR4: the door is a door, no examine gate
-   else if(world.area==AreaId::SouthbridgeStreet && bettysExterior.nearBettys(world.walkers,i) && !world.nearGate(i))
-    line=bettysExterior.sequenceComplete&&bettysInterior.sequenceComplete?"Press Confirm for a return visit to Hurricane Betty's.":bettysExterior.sequenceComplete?"Press Confirm to step inside Hurricane Betty's.":"Press Confirm to examine Hurricane Betty's.";
+   else if(world.area==AreaId::SouthbridgeStreet && bettysExterior.nearBettys(world.walkers,i) && !world.nearGate(i)) {
+    // Living Worcester remaining-items: exterior beats are
+    // physical inspection at five visible features; the prompt
+    // names the next feature and only promises Confirm at it.
+    if(bettysExterior.sequenceComplete&&bettysInterior.sequenceComplete) line="Press Confirm for a return visit to Hurricane Betty's.";
+    else if(bettysExterior.sequenceComplete) line="Press Confirm to step inside Hurricane Betty's.";
+    else if(bettysExterior.nearNextFeature(world.walkers,i,world.visits[7]))
+     line=std::string("Press Confirm to inspect ")+HurricaneBettysExterior::featureWhere(bettysExterior.nextStepForVisit(world.visits[7]))+" at Hurricane Betty's.";
+    else line=std::string("Hurricane Betty's: inspect ")+HurricaneBettysExterior::featureWhere(bettysExterior.nextStepForVisit(world.visits[7]))+".";
+   }
    else continue;
    if(out.empty()) out.reserve(80*std::popcount(presence&4095u)); else out+='\n'; // perf depth 4: lazy reserve, empty stays allocation-free
    appendPlayerLabel(out,i); out+=": "; out+=line;
@@ -8707,9 +8715,14 @@ struct Session {
       // Tour count parity with Miss Ramen: the beat count and the
       // leaving-restarts rule are stated, not discovered.
       ambientText=bettysInterior.text(presence)+"\nTour beat "+std::to_string(std::clamp(bettysInterior.interactionsThisVisit,0,HurricaneBettysInterior::stepCount()))+" of "+std::to_string(HurricaneBettysInterior::stepCount())+". Stay on Southbridge Street until the #812 is cooked; leaving restarts the count."; ambientTextTicks=bannerDwellTicks(ambientText,240,longerPrompts);
-     } else {
+     } else if(bettysExterior.nearNextFeature(world.walkers,i,world.visits[7])) {
       bettysExterior.interact(static_cast<int>(i),world.visits[7],presence);
       ambientText=bettysExterior.text(presence); ambientTextTicks=bannerDwellTicks(ambientText,240,longerPrompts);
+     } else {
+      // Physical inspection: a press away from the next feature
+      // consumes nothing and points at the feature instead.
+      ambientText=std::string("Hurricane Betty's: walk to ")+HurricaneBettysExterior::featureWhere(bettysExterior.nextStepForVisit(world.visits[7]))+" and press Confirm to inspect it.";
+      ambientTextTicks=bannerDwellTicks(ambientText,240,longerPrompts);
      }
      world.requireRelease(); return;
     }

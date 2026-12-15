@@ -88,6 +88,31 @@ int main() {
  require(!loadHurricaneBettysExterior("RTBETTYS 2 0\n0",restored),"a wrong-version record is rejected");
  require(!loadHurricaneBettysExterior("RTMISSRAMEN 1 0\n0",restored),"the diner record's magic is rejected");
  require(!loadHurricaneBettysExterior("RTBETTYS 1 0",restored),"a record without a payload is rejected");
+ // Physical inspection: five distinct feature spots inside the
+ // trigger disc, each next feature reachable only at its spot.
+ {
+  HurricaneBettysExterior phys;
+  float spots[5][2];
+  for(int s2=0;s2<5;s2++) {
+   HurricaneBettysExterior::featureSpot(s2,spots[s2][0],spots[s2][1]);
+   const float dx=spots[s2][0]-kHurricaneBettysX,dz=spots[s2][1]-kHurricaneBettysZ;
+   require(dx*dx+dz*dz<=4.f,"feature spot stands inside the trigger disc");
+   for(int t=0;t<s2;t++) {
+    const float ox=spots[s2][0]-spots[t][0],oz=spots[s2][1]-spots[t][1];
+    require(ox*ox+oz*oz>0.30f,"feature spots are physically distinct places");
+   }
+  }
+  std::array<WorldWalker,12> w{};
+  w[0]={kHurricaneBettysX,kHurricaneBettysZ};
+  require(phys.nearBettys(w,0) && !phys.nearNextFeature(w,0,1),
+   "standing at the trigger centre is not inspecting the sign");
+  w[0]={spots[0][0],spots[0][1]};
+  require(phys.nearNextFeature(w,0,1),"standing at the sign inspects the sign");
+  require(phys.nextStepForVisit(1)==0,"a fresh visit starts at the sign");
+  phys.lastVisit=1; phys.interactionsThisVisit=2;
+  require(phys.nextStepForVisit(1)==2 && phys.nextStepForVisit(2)==0,
+   "next feature follows the visit count and restarts on a new visit");
+ }
  std::cout<<"hurricane-bettys-exterior checks="<<checks<<" PASS; 5 exterior beats, entry gate in Session, RTBETTYS 1 round-trip\n";
  return 0;
 }
