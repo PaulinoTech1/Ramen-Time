@@ -18,6 +18,9 @@ Exit 0 iff every case behaves as specified. The cases:
   9. A missing replay log file is LOG MISSING and fails the report.
  10. A moved checksum (2630) fails with the re-baseline message.
  11. A missing checksum fails.
+ 12. Absent NDK leg fails (required before landing, Boss 2026-12-15);
+     explicit waiver records ABSENT-WAIVED and does not fail.
+ 13. Unavailable NDK leg fails distinctly; probe-less log fails.
 """
 
 import argparse
@@ -85,17 +88,26 @@ def make_tree(tmp, gate_log_text=GATE_LOG):
     return gate_log
 
 
+NDK_PASS = "NATIVE_PROBE_EXIT=1\nNDK_LEG_RESULT=PASS\nNATIVE_CLANG_EXIT=0\n"
+
+
 def run_report(tmp, gate_log, replay_log=None, replay_text=None,
-               expected_checksum=2629):
+               expected_checksum=2629, ndk_text=NDK_PASS,
+               allow_absent_ndk=False):
     replay_path = None
     if replay_text is not None:
         replay_path = os.path.join(tmp, "replay.log")
         write(replay_path, replay_text)
     elif replay_log is not None:
         replay_path = replay_log
+    ndk_path = None
+    if ndk_text is not None:
+        ndk_path = os.path.join(tmp, "ndk.log")
+        write(ndk_path, ndk_text)
     out = os.path.join(tmp, "report.json")
     args = argparse.Namespace(
-        gate_log=gate_log, java_log=None, ndk_log=None,
+        gate_log=gate_log, java_log=None, ndk_log=ndk_path,
+        allow_absent_ndk=allow_absent_ndk,
         replay_log=replay_path, tree=tmp, commit=None,
         expected_checksum=expected_checksum, out=out,
     )
@@ -186,11 +198,37 @@ def main():
         report, _ = run_report(tmp, gate3, replay_text=REPLAY_PASS)
         check(report["verdict"] == "FAIL", "missing checksum fails")
 
+        # 12. Absent NDK leg fails; explicit waiver does not.
+        report, _ = run_report(tmp, gate_log, replay_text=REPLAY_PASS,
+                               ndk_text=None)
+        check(report["host"]["ndk"]["result"] == "ABSENT",
+              "absent ndk is ABSENT")
+        check(report["verdict"] == "FAIL", "absent ndk fails report")
+        report, _ = run_report(tmp, gate_log, replay_text=REPLAY_PASS,
+                               ndk_text=None, allow_absent_ndk=True)
+        check(report["host"]["ndk"]["result"] == "ABSENT-WAIVED",
+              "waived ndk is ABSENT-WAIVED")
+        check(report["verdict"] == "PASS", "waived ndk does not fail")
+
+        # 13. Unavailable and probe-less NDK logs fail distinctly.
+        report, _ = run_report(
+            tmp, gate_log, replay_text=REPLAY_PASS,
+            ndk_text="NDK_LEG_RESULT=UNAVAILABLE\nNATIVE_CLANG_EXIT=127\n")
+        check(report["host"]["ndk"]["result"] == "UNAVAILABLE",
+              "unavailable ndk is UNAVAILABLE")
+        check(report["verdict"] == "FAIL", "unavailable ndk fails")
+        report, _ = run_report(tmp, gate_log, replay_text=REPLAY_PASS,
+                               ndk_text="NATIVE_CLANG_EXIT=0\n")
+        check(report["verdict"] == "FAIL", "probe-less ndk log fails")
+
         # CLI smoke: main() returns 0 on the PASS fixture and writes JSON.
         out = os.path.join(tmp, "cli-report.json")
         replay_path = os.path.join(tmp, "replay.log")
         write(replay_path, REPLAY_PASS)
+        ndk_path = os.path.join(tmp, "ndk.log")
+        write(ndk_path, NDK_PASS)
         code = gate_report.main(["--gate-log", gate_log,
+                                 "--ndk-log", ndk_path,
                                  "--replay-log", replay_path,
                                  "--expected-checksum", "2629",
                                  "--tree", tmp, "--out", out])

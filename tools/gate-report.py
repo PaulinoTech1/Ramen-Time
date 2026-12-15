@@ -21,9 +21,14 @@ Fail-closed contract (see docs/validation/gate-report-schema.md):
     moved checksum fails the report with a nonzero exit. Changing the
     expected value is a re-baseline: it needs Boss's word with bisect
     evidence.
-  - Java and NDK logs are parsed when supplied and marked ABSENT when not
-    run. A supplied log this script cannot parse is UNPARSEABLE and fails
-    the report; new log formats must extend the parser deliberately.
+  - Java logs are parsed when supplied and marked ABSENT when not run.
+    The NDK compile leg is REQUIRED before landing (Boss decision
+    2026-12-15, after host-green main b92064ac proved not
+    Pixel-buildable): an absent, unavailable, or probe-less NDK log
+    fails the report unless --allow-absent-ndk records an explicit
+    waiver. A supplied log this script cannot parse is UNPARSEABLE and
+    fails the report; new log formats must extend the parser
+    deliberately.
   - A replay log (--replay-log) is parsed the same way: REPLAY* lines from
     the replay suite's stdout, in header/checkpoint/result order, with the
     header counts cross-checked against the checkpoint lines. A divergent
@@ -34,7 +39,7 @@ Fail-closed contract (see docs/validation/gate-report-schema.md):
 
 Usage:
   python3 tools/gate-report.py --gate-log <ctest log> [--java-log <log>]
-      [--ndk-log <log>] [--replay-log <log>] [--tree <repo root>]
+      --ndk-log <log> [--replay-log <log>] [--tree <repo root>]
       [--commit <verified live ref>]
       [--expected-checksum 2796] [--out gate-report.json]
 
@@ -234,8 +239,18 @@ def parse_java_log(path):
 
 
 def parse_ndk_log(path):
-    """PASS / FAIL / UNPARSEABLE from the NATIVE_* exit markers."""
+    """PASS / FAIL / UNAVAILABLE / UNPARSEABLE from NATIVE_* markers."""
     lines = read_lines(path)
+    if any("NDK_LEG_RESULT=UNAVAILABLE" in ln for ln in lines):
+        return {
+            "result": "UNAVAILABLE",
+            "reason": "NDK compile leg unavailable (pinned NDK clang++ "
+                      "not found); required before landing, never a pass",
+            "clang_exits": [int(m.group(1)) for ln in lines
+                            for m in [NDK_CLANG_EXIT.search(ln)] if m],
+            "probe_exits": [],
+            "probe_control": "ABSENT",
+        }
     clang_exits = [int(m.group(1)) for ln in lines for m in [NDK_CLANG_EXIT.search(ln)] if m]
     probe_exits = [int(m.group(1)) for ln in lines for m in [NDK_PROBE_EXIT.search(ln)] if m]
     probe_control = (
@@ -258,6 +273,16 @@ def parse_ndk_log(path):
             "probe_exits": probe_exits,
             "probe_control": probe_control,
         }
+    if probe_control == "ABSENT":
+        return {
+            "result": "FAIL",
+            "reason": "no NATIVE_PROBE_EXIT negative control; the "
+                      "required NDK leg (tools/ndk-compile-leg.py) "
+                      "always emits one",
+            "clang_exits": clang_exits,
+            "probe_exits": probe_exits,
+            "probe_control": probe_control,
+        }
     if probe_control == "VACUOUS":
         return {
             "result": "FAIL",
@@ -269,8 +294,7 @@ def parse_ndk_log(path):
         }
     return {
         "result": "PASS",
-        "reason": "NATIVE_CLANG_EXIT=0"
-        + ("; probe control OK" if probe_control == "OK" else "; probe control ABSENT"),
+        "reason": "NATIVE_CLANG_EXIT=0; probe control OK",
         "clang_exits": clang_exits,
         "probe_exits": probe_exits,
         "probe_control": probe_control,
@@ -611,7 +635,8 @@ def build_report(args):
     else:
         java = {"result": "ABSENT", "log": None, "reason": "java gate not run"}
 
-    # NDK log: same contract.
+    # NDK log: REQUIRED before landing (Boss 2026-12-15). Absent fails
+    # unless an explicit --allow-absent-ndk waiver is recorded.
     if args.ndk_log:
         ndk = {"log": os.path.abspath(args.ndk_log)}
         if not os.path.isfile(args.ndk_log):
@@ -620,10 +645,17 @@ def build_report(args):
         else:
             ndk["log_sha256"] = sha256_file(args.ndk_log)
             ndk.update(parse_ndk_log(args.ndk_log))
-            if ndk["result"] in ("FAIL", "UNPARSEABLE"):
+            if ndk["result"] in ("FAIL", "UNPARSEABLE", "UNAVAILABLE"):
                 failures.append("ndk gate: %s" % ndk["reason"])
+    elif getattr(args, "allow_absent_ndk", False):
+        ndk = {"result": "ABSENT-WAIVED", "log": None,
+               "reason": "ndk gate not run; explicit --allow-absent-ndk "
+                         "waiver recorded, not a pass"}
     else:
-        ndk = {"result": "ABSENT", "log": None, "reason": "ndk gate not run"}
+        ndk = {"result": "ABSENT", "log": None,
+               "reason": "ndk compile leg not run; required before "
+                         "landing (tools/ndk-compile-leg.py)"}
+        failures.append("ndk gate: %s" % ndk["reason"])
 
     # Replay log: same contract. The log is the replay suite's stdout
     # (often the gate log itself); the parser only reads REPLAY* lines.
@@ -685,7 +717,12 @@ def main(argv=None):
     )
     parser.add_argument("--gate-log", required=True, help="ctest gate log (already run)")
     parser.add_argument("--java-log", help="java gate log (already run); absent = ABSENT")
-    parser.add_argument("--ndk-log", help="ndk gate log (already run); absent = ABSENT")
+    parser.add_argument("--ndk-log", help="ndk compile-leg log (already run); "
+                        "REQUIRED before landing, absent fails")
+    parser.add_argument("--allow-absent-ndk", action="store_true",
+                        help="explicit waiver: record ABSENT-WAIVED instead "
+                             "of failing when no --ndk-log is supplied; "
+                             "never renders as a pass")
     parser.add_argument("--replay-log", help="replay log (replay suite stdout, already run); absent = ABSENT")
     parser.add_argument("--tree", default=default_tree, help="repo tree root (default: parent of tools/)")
     parser.add_argument("--commit", help="full SHA of the live ref, verified via the GitHub API")

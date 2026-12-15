@@ -72,10 +72,16 @@ Useful variants:
 Logs are in the build folder: `gate-configure.log`, `gate-build.log`,
 `gate-ctest.log` (full output of failing suites) and `gate-bench.log`.
 
-## 4. Optional: phone-side checks
+## 4. Phone-side checks
 
-- Native ARM64 compile with the phone's exact flags (`-Werror`), needs the
-  NDK above:
+- The required NDK compile leg runs inside `tools\run-host-gate.cmd`
+  (Boss decision 2026-12-15): every `ramentime` source syntax-compiled
+  with the pinned NDK r29 clang++ `-Wall -Wextra -Werror`. It needs
+  the NDK above and Python on PATH; unavailable NDK fails the gate
+  distinctly (`NDK_LEG_RESULT=UNAVAILABLE` in `gate-ndk.log`), never
+  silently. Standalone: `python3 tools/ndk-compile-leg.py`.
+- Full native ARM64 compile/link with the phone's exact flags
+  (`-Werror`), needs the NDK above:
   `powershell -ExecutionPolicy Bypass -File tools\build-native-direct.ps1`
   (add `-Sdk D:\path\to\Android\Sdk` if the SDK is not in the default place).
 - Java/Gradle gate: `powershell -ExecutionPolicy Bypass -File tools\java-gate.ps1 -Keystore <path>`.
