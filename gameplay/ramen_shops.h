@@ -23,7 +23,7 @@ struct DistrictRamenShop {
  int healAmount;
  int bonusXp;
 };
-inline constexpr int kDistrictShopCount=12;
+inline constexpr int kDistrictShopCount=18;
 inline constexpr std::array<DistrictRamenShop,kDistrictShopCount> kDistrictRamenShops{{
  {AreaId::ShrewsburyStreet, 5.f, 3.f, BossId::BrothBroker,
   "Shrewsbury Exchange Noodle Bar", "Chef Elena", "Golden Tare Exchange Bowl",
@@ -83,6 +83,39 @@ inline constexpr std::array<DistrictRamenShop,kDistrictShopCount> kDistrictRamen
   "The Gilded Ladle", "Chef Auguste", "Truffle Mayu, Critic's Portion",
   "Chef Auguste: The court is adjourned and the table is yours. One bowl, judged kindly this time.",
   45, 20},
+ // Liberated eat service for the six seal venues that had none
+ // (Boss decision 2026-12-15 02:49 EST, standard values): appended
+ // at indices 12-17 so existing indices 0-11 keep their tasted-mask
+ // meaning in old saves (append-only; the mask is unsigned and
+ // 18 bits fit). Names, chefs, and bowls are exactly the
+ // boss_shops.h records for these venues; heal 40 / bonus XP 15 is
+ // the modal existing liberated value, and the buff is the
+ // shopBuffFor default (GuardShield), no new buff case. Each opens
+ // only after its boss is defeated, at the venue entrance trigger.
+ {AreaId::PortlandStreet, kRailPlatformX, kRailPlatformZ, BossId::RailConductor,
+  "Track Two", "Chef Bruno", "Departure Shoyu, Track Two",
+  "Chef Bruno: Track Two is boarding bowls again. Departure Shoyu, on schedule, ticket stub optional.",
+  40, 15},
+ {AreaId::WorcesterCommon, kGeometryHallX, kGeometryHallZ, BossId::ChalkComb,
+  "The Proof Kitchen", "Chef Ada", "Axiom Chalk-Dusted Shoyu",
+  "Chef Ada: Proof accepted. One Axiom Chalk-Dusted Shoyu, and the working is yours to eat.",
+  40, 15},
+ {AreaId::QuinsigamondLake, kOrchardX, kOrchardZ, BossId::OrchardHen,
+  "The Orchard Shed", "Chef Hazel", "Harvest Scallion Shoyu",
+  "Chef Hazel: Scallions were asked for, politely, and they said yes. Harvest Scallion Shoyu, fresh from the shed.",
+  40, 15},
+ {AreaId::WorcesterCommon, kBellTowerX, kBellTowerZ, BossId::Bellringer,
+  "The Bell Chamber", "Chef Clara", "Resonance Clear Broth",
+  "Chef Clara: Softly, now. Resonance Clear Broth, served between tolls.",
+  40, 15},
+ {AreaId::KelleySquare, kLibraryStacksX, kLibraryStacksZ, BossId::ArchivistChick,
+  "The Reading Room", "Chef Miriam", "Margin-Note Miso",
+  "Chef Miriam: Margin-Note Miso, quiet as the stacks. Footnotes available on request.",
+  40, 15},
+ {AreaId::PortlandStreet, kLanternHouseX, kLanternHouseZ, BossId::LanternFowl,
+  "The Lantern House", "Chef Yuki", "Final Illumination Shoyu",
+  "Chef Yuki: Your lantern is lit. Final Illumination Shoyu, and the dark can wait outside.",
+  40, 15},
 }};
 inline const DistrictRamenShop* openShopAt(AreaId area,float px,float pz,const BossProgress& progress) {
  for(const auto& shop:kDistrictRamenShops) {

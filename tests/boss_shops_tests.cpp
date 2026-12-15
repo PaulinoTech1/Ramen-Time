@@ -230,7 +230,7 @@ int main() {
   for(int i=0;i<kDistrictShopCount;i++) require(venueForDistrictShop(i)!=nullptr,"every district shop belongs to a venue");
   // Save compatibility pins: district-shop order is the tasted-mask
   // order in old saves; Phase C renames strings only.
-  require(kDistrictShopCount==12,"district shop count unchanged");
+  require(kDistrictShopCount==18,"district shop count 18 after Boss 2026-12-15 liberated-service append (indices 0-11 unmoved, 12-17 appended)");
   require(kDistrictRamenShops[2].requiredBoss==BossId::CensusHen && std::string(kDistrictRamenShops[2].shopName)=="Ledger & Ladle","Priya keeps Ledger & Ladle after liberation, index 2 unmoved");
   require(kDistrictRamenShops[3].requiredBoss==BossId::Glassbeak && std::string(kDistrictRamenShops[3].shopName)=="The Conservatory","Hannah keeps The Conservatory after liberation, index 3 unmoved");
   require(kDistrictRamenShops[6].requiredBoss==BossId::LatticeBantam && std::string(kDistrictRamenShops[6].shopName)=="Dead City Midnight Broth Stand","Dev keeps the Dead City stand name, index 6 unmoved");

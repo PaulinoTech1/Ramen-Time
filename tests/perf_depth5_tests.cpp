@@ -78,7 +78,7 @@ int main() {
   require(allocCount <= 2, "served chalkboard allocation ceiling");
 
   // Ledger + passport ceiling across tasted masks.
-  for (unsigned mask : {0u, 1u, 0x555u, 0xFFFu}) {
+  for (unsigned mask : {0u, 1u, 0x555u, (1u << kDistrictShopCount) - 1u}) { // full 18-shop passport (Boss 2026-12-15)
     s.districtShopsTastedMask = mask;
     (void)s.worcesterLedgerText();
     allocCount = 0;

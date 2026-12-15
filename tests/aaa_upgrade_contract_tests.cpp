@@ -77,9 +77,9 @@ static void testShopBuffsAndRamenPassport() {
   assert(lbl != nullptr && lbl[0] != '\0');
  }
  const std::string p0 = formatRamenPassport(0u);
- assert(p0.find("0/10") != std::string::npos);
- const std::string pAll = formatRamenPassport((1u << 10) - 1u);
- assert(pAll.find("10/10") != std::string::npos);
+ assert(p0.find("0/18") != std::string::npos); // passport denominator 18 (Boss 2026-12-15)
+ const std::string pAll = formatRamenPassport((1u << kDistrictShopCount) - 1u);
+ assert(pAll.find("18/18") != std::string::npos);
  assert(pAll.find("MASTER TASTER OF THE 508") != std::string::npos);
 
  // BonusXp buff boosts awardXp by +20%
