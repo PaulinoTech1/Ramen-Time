@@ -38,7 +38,7 @@ struct BossDef {
  const char* displayName;
  const char* species; // "chicken" or "pig"
  const char* tier; // "regional", "golden", "pig", "susano"
- const char* district;
+ const char* district; // the district the trigger stands in (guidanceAreaName form); thematic home institutions live in venue descriptors, not here
  bool requiredForCampaign;
  const char* seal; // e.g. "pressure_seal", or ""
  const char* arenaId;
@@ -48,23 +48,23 @@ struct BossDef {
 };
 inline constexpr std::array<BossDef,kBossCount> kBossDefs{{
  {BossId::KettleWarden,"kettle_warden","The Kettle Warden","chicken","regional","Canal District",true,"pressure_seal","canal_pressure_house","pressure_seal",{"pressure_debt","vacuum_snap","boiler_fatigue",nullptr},3},
- {BossId::CensusHen,"census_hen","The Census Hen","chicken","regional","Downtown Worcester",true,"ledger_seal","downtown_ledger_office","ledger_seal",{"temporary_audit","unpaid_balance","red_tape",nullptr},3},
+ {BossId::CensusHen,"census_hen","The Census Hen","chicken","regional","Portland Street",true,"ledger_seal","downtown_ledger_office","ledger_seal",{"temporary_audit","unpaid_balance","red_tape",nullptr},3},
  {BossId::Glassbeak,"glassbeak","Glassbeak","chicken","regional","Worcester Common",true,"prism_seal","common_glass_garden","prism_seal",{"fractured_horizon","prism_walk","shattered_path",nullptr},3},
  {BossId::RailConductor,"rail_conductor","The Rail Conductor","chicken","regional","Union Station",true,"transit_seal","union_station_platform","transit_seal",{"departure_window","platform_transfer","missed_connection",nullptr},3},
  {BossId::BrineMatriarch,"brine_matriarch","The Brine Matriarch","chicken","regional","Quinsigamond Lake",true,"brine_seal","lake_shallows","brine_seal",{"salinity_front","undertow_spoon","floating_islands",nullptr},3},
- {BossId::ChalkComb,"chalk_comb","The Chalk Comb","chicken","regional","Clark University",true,"axiom_seal","clark_geometry_hall","axiom_seal",{"triangle_inequality","non_euclidean_detour","proof_by_contradiction",nullptr},3},
- {BossId::LatticeBantam,"lattice_bantam","The Lattice Bantam","chicken","regional","Worcester Polytechnic Institute",true,"lattice_seal","wpi_machine_shop","lattice_seal",{"load_bearing_error","kinematic_chain","tolerance_stack",nullptr},3},
+ {BossId::ChalkComb,"chalk_comb","The Chalk Comb","chicken","regional","Worcester Common",true,"axiom_seal","clark_geometry_hall","axiom_seal",{"triangle_inequality","non_euclidean_detour","proof_by_contradiction",nullptr},3},
+ {BossId::LatticeBantam,"lattice_bantam","The Lattice Bantam","chicken","regional","Norwich Street",true,"lattice_seal","wpi_machine_shop","lattice_seal",{"load_bearing_error","kinematic_chain","tolerance_stack",nullptr},3},
  {BossId::BlizzardBroody,"blizzard_broody","The Blizzard Broody","chicken","regional","Elm Park",true,"winter_seal","elm_park_snowfield","winter_seal",{"snowpack","whiteout_pursuit","ice_shear",nullptr},3},
- {BossId::OrchardHen,"orchard_hen","The Orchard Hen","chicken","regional","Green Hill Park",true,"harvest_seal","green_hill_orchard","harvest_seal",{"root_claim","harvest_cycle","seed_exchange",nullptr},3},
- {BossId::ChimneyRooster,"chimney_rooster","The Chimney Rooster","chicken","regional","Vernon Hill",true,"soot_seal","vernon_hill_chimneyworks","soot_seal",{"soot_curtain","chimney_draft","flue_reversal",nullptr},3},
- {BossId::Bellringer,"bellringer","The Bellringer","chicken","regional","College of the Holy Cross",true,"resonance_seal","holy_cross_bell_tower","resonance_seal",{"bell_interference","tolling_silence","resonant_floor",nullptr},3},
- {BossId::ArchivistChick,"archivist_chick","The Archivist Chick","chicken","regional","Downtown library district",true,"archive_seal","downtown_library_stacks","archive_seal",{"recorded_footsteps","margin_note","revised_edition",nullptr},3},
+ {BossId::OrchardHen,"orchard_hen","The Orchard Hen","chicken","regional","Quinsigamond Lake",true,"harvest_seal","green_hill_orchard","harvest_seal",{"root_claim","harvest_cycle","seed_exchange",nullptr},3},
+ {BossId::ChimneyRooster,"chimney_rooster","The Chimney Rooster","chicken","regional","Southbridge Street",true,"soot_seal","vernon_hill_chimneyworks","soot_seal",{"soot_curtain","chimney_draft","flue_reversal",nullptr},3},
+ {BossId::Bellringer,"bellringer","The Bellringer","chicken","regional","Worcester Common",true,"resonance_seal","holy_cross_bell_tower","resonance_seal",{"bell_interference","tolling_silence","resonant_floor",nullptr},3},
+ {BossId::ArchivistChick,"archivist_chick","The Archivist Chick","chicken","regional","Kelley Square",true,"archive_seal","downtown_library_stacks","archive_seal",{"recorded_footsteps","margin_note","revised_edition",nullptr},3},
  {BossId::BrothBroker,"broth_broker","The Broth Broker","chicken","regional","Shrewsbury Street",true,"broker_seal","shrewsbury_trading_floor","broker_seal",{"margin_call","volatility_halt","liquidity_crisis",nullptr},3},
- {BossId::LanternFowl,"lantern_fowl","The Lantern Fowl","chicken","regional","Lincoln Square",true,"lantern_seal","lincoln_square_lantern_house","lantern_seal",{"lantern_judgment","extinguished_path","final_illumination",nullptr},3},
+ {BossId::LanternFowl,"lantern_fowl","The Lantern Fowl","chicken","regional","Portland Street",true,"lantern_seal","lincoln_square_lantern_house","lantern_seal",{"lantern_judgment","extinguished_path","final_illumination",nullptr},3},
  {BossId::GoldenChicken,"golden_chicken","The Golden Chicken","chicken","golden","Worcester Public Market",true,"","market_arena","golden_chicken",{"golden_cluck","golden_fire","golden_electric","golden_dive","phoenix_teleport","phoenix_scream","phoenix_burnt_egg","poltriumph_peck","poltriumph_grab","poltriumph_ricochet"},10},
  {BossId::ChashuEmperor,"chashu_emperor","The Chashu Emperor","pig","pig","Kelley Square",false,"","shrewsbury_pork_house","emperors_chashu",{"braised_impact","fat_render","rolling_roast",nullptr},3},
- {BossId::TonkotsuTitan,"tonkotsu_titan","The Tonkotsu Titan","pig","pig","Underground ramen laboratory",false,"","underground_broth_lab","titan_paitan",{"collagen_cage","broth_tension","emulsion_failure",nullptr},3},
- {BossId::TruffleTyrant,"truffle_tyrant","The Truffle Tyrant","pig","pig","Wealthy district",false,"","luxury_truffle_house","truffle_mayu",{"aromatic_overload","perfect_plate","critics_rejection",nullptr},3},
+ {BossId::TonkotsuTitan,"tonkotsu_titan","The Tonkotsu Titan","pig","pig","Canal District",false,"","underground_broth_lab","titan_paitan",{"collagen_cage","broth_tension","emulsion_failure",nullptr},3},
+ {BossId::TruffleTyrant,"truffle_tyrant","The Truffle Tyrant","pig","pig","Worcester Common",false,"","luxury_truffle_house","truffle_mayu",{"aromatic_overload","perfect_plate","critics_rejection",nullptr},3},
  {BossId::SusanoChicken,"susano_chicken","The Susano Chicken","chicken","susano","Hidden arena",false,"","susano_arena","crownless_bowl",{"frame_severance","anchor_of_the_oath","guard_displacement","bone_line_execution","scabbard_spiral","cross_sheathe","falling_armory","broken_scabbard","habit_citation","false_opening","tempo_auction","precision_trial","district_fold","crown_wall","municipal_sanction","architects_collapse","feather_verdict","last_argument","fifth_decision","final_restraint"},20},
 }};
 inline const BossDef* bossDef(BossId id) {

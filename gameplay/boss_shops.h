@@ -87,7 +87,7 @@ inline constexpr std::array<BossShopSpec,kBossCount> kBossShopSpecs{{
   "Frost feathers the window corners, and a row of drying mittens steams gently over the radiator.",
   "Snow shelters","Windbreak shelters dot a slick central ice patch; shelter position, not speed, beats the gusts.",
   ShopDifferentialPattern::SnowShelters},
- {BossId::OrchardHen,"The Orchard Shed","Chef June","Harvest Scallion Shoyu",
+ {BossId::OrchardHen,"The Orchard Shed","Chef Hazel","Harvest Scallion Shoyu",
   "Menu: Harvest Scallion Shoyu. Scallions asked for, never taken.",
   "Sit under the awning. Scallions were asked for this morning, politely.",
   "Crates of orchard fruit line the shed wall, and the menu is chalked on a salvaged orchard sign.",

@@ -309,6 +309,31 @@ int main() {
   require(bell && std::fabs(bell->entranceX)<=kWalkBoundX && std::fabs(bell->entranceZ)<=kWalkBoundZ,
    "Bell Chamber trigger centre is standable inside the walk bounds");
  }
+ // Living Worcester remaining-items: registry geography and chef
+ // identity. The district string names the district the trigger
+ // stands in (guidanceAreaName form), never a thematic home
+ // institution elsewhere in the city; Union Station and the
+ // Worcester Public Market are the two honest exceptions (the
+ // landmark itself stands at the trigger). Chef names are unique
+ // per venue except Geno, Tenka Manmen no Hasha · Ajitama Musō no
+ // Shinsen, who cooks at his two counters; June cooks only at
+ // Miss Ramen.
+ {
+  std::set<std::string> chefs;
+  for(int b=0;b<kBossCount;b++) {
+   const auto id=static_cast<BossId>(b);
+   const auto* def=bossDef(id);
+   require(def!=nullptr,"boss def present");
+   if(id!=BossId::SusanoChicken && id!=BossId::RailConductor && id!=BossId::GoldenChicken)
+    require(std::string(def->district)==guidanceAreaName(bossMapArea(id)),
+     "registry district is the district the trigger stands in");
+   const std::string chef=bossShopSpec(id).chefName;
+   if(id!=BossId::SusanoChicken)
+    require(chefs.insert(chef).second,"no chef cooks at two venues (June duplication closed)");
+  }
+  require(std::string(bossShopSpec(BossId::OrchardHen).chefName)=="Chef Hazel",
+   "the Orchard Shed chef is Hazel, not Miss Ramen June");
+ }
  std::cout<<"boss_shops: "<<checks<<" checks passed\n";
  return 0;
 }

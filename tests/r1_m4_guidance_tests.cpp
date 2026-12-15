@@ -119,7 +119,7 @@ int main() {
    require(h->explorationGoal()=="Next: A seal holder waits in Canal District. Seals 0/14. Exit to Portland Street, then take the east gate. Four districts away. The Market counter is on the way: rest, eat, and spend tickets there before the next seal.","m4: exit-step literal, dedup district (plus the midgame pacing long-route clause)"); }
  { auto h=std::make_unique<Session>(); h->progress.openingVictory=true; h->progress.victories=1; defeatRecord(*h,seals[0]); h->world.area=AreaId::TechnocopiaLobby;
    require(h->explorationGoal()==expectedRemote(*h,seals[1],false,1),"m4: exit-step line for the second seal from the lobby");
-   require(h->explorationGoal()=="Next: A seal holder waits at Downtown Worcester, on Portland Street. Seals 1/14. Exit to Portland Street.","m4: exit-step literal, district plus phrase"); }
+   require(h->explorationGoal()=="Next: A seal holder waits in Portland Street. Seals 1/14. Exit to Portland Street.","m4: exit-step literal, district plus phrase"); }
  // Recovery errand variants the M0 matrix does not cover. Literals
  // are the old code's sentences: the resolver composes the same
  // place name ("Miss Ramen on Southbridge Street").

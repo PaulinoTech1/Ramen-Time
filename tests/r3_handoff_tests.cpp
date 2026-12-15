@@ -307,8 +307,8 @@ int main() {
  // --- Victory handoff: after the first seal, the next seal's terms. ---
  {
   HEAP_SESSION(s); exploreIn(s,AreaId::Market,1); grantVictory(s); defeatRecord(s,BossId::KettleWarden);
-  require(s.victoryHandoffText()=="First, visit the ramen counter. Then go to Downtown Worcester, on Portland Street. Take the west gate. A boss waits just inside. Press Square to return to the Market if you need to leave.\nWalk to the ledger office, step inside its ramen shop, and press Confirm (X) to step inside, walk to the counter, and order.","victory: second seal uses the district plus area phrase");
-  require(has(s.explorationGoal(),"Downtown Worcester, on Portland Street"),"victory: the objective uses the same district plus area phrase");
+  require(s.victoryHandoffText()=="First, visit the ramen counter. Then go to Portland Street. Take the west gate. A boss waits just inside. Press Square to return to the Market if you need to leave.\nWalk to the ledger office, step inside its ramen shop, and press Confirm (X) to step inside, walk to the counter, and order.","victory: second seal uses the district plus area phrase");
+  require(has(s.explorationGoal(),"Portland Street"),"victory: the objective uses the same district plus area phrase");
  }
  // --- Victory handoff: standing in the seal area names the venue. ---
  {

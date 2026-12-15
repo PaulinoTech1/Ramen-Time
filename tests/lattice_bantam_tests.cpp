@@ -69,7 +69,7 @@ int main() {
   w.attack=LatticeAttack::KinematicChain; require(w.damage()==chain->baseDamage && chain->baseDamage==18,"Kinematic Chain deals 18");
   w.attack=LatticeAttack::ToleranceStack; require(w.damage()==tol->baseDamage && tol->baseDamage==15,"Tolerance Stack deals 15");
   const BossDef* def=bossDefByIdStr("lattice_bantam");
-  require(def && std::string(def->seal)=="lattice_seal" && std::string(def->district)=="Worcester Polytechnic Institute" && def->attackCount==3,"the registry row names the lattice seal, WPI, and three attacks");
+  require(def && std::string(def->seal)=="lattice_seal" && std::string(def->district)=="Norwich Street" && def->attackCount==3,"the registry row names the lattice seal, WPI, and three attacks");
   require(validBossRegistry(),"the boss registry validates with the Lattice Bantam");
  }
  // --- State machine: Approach -> Telegraph -> Execute -> Recovery -> Approach ---

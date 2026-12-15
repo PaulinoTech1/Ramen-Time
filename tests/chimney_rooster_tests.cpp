@@ -69,7 +69,7 @@ int main() {
   w.attack=ChimneyAttack::ChimneyDraft; require(w.damage()==draft->baseDamage && draft->baseDamage==12,"Chimney Draft deals 12");
   w.attack=ChimneyAttack::FlueReversal; require(w.damage()==flue->baseDamage && flue->baseDamage==18,"Flue Reversal deals 18");
   const BossDef* def=bossDefByIdStr("chimney_rooster");
-  require(def && std::string(def->seal)=="soot_seal" && std::string(def->district)=="Vernon Hill" && def->attackCount==3,"the registry row names the soot seal, Vernon Hill, and three attacks");
+  require(def && std::string(def->seal)=="soot_seal" && std::string(def->district)=="Southbridge Street" && def->attackCount==3,"the registry row names the soot seal, Vernon Hill, and three attacks");
   require(validBossRegistry(),"the boss registry validates with the Chimney Rooster");
  }
  // --- State machine: Approach -> Telegraph -> Execute -> Recovery -> Approach ---
