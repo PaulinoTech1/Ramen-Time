@@ -70,6 +70,7 @@
 #include "gameplay/boss_shops.h"
 #include "gameplay/walkup_speakers.h"
 #include "gameplay/crazy_npc_monologue.h"
+#include "gameplay/story_npc_bodies.h"
 #include "gameplay/pause_menu.h"
 #include "gameplay/quest_markers.h" // R1 M4: quest marker lines for the map text JNI below
 #include "gameplay/telegraph_ring.h"
@@ -1473,6 +1474,31 @@ void drawDistrict(unsigned presence) {
         ramen::NpcHeadwear::Hood,ramen::NpcFront::Scarf,ramen::NpcBack::Notebook};
       if (ramen::npcVisible(ramen::kCrazyNpcX, ramen::kCrazyNpcZ, crowe.height, currentCameraFrame, aspect, marketProjection))
         drawNpc(ramen::kCrazyNpcX, ramen::kCrazyNpcZ, crowe, npcTicks);
+    }
+    // Story-quest NPC bodies (Boss 2026-12-15, mandatory-spine
+    // subset): the engineers, debate teams, mathematician, and
+    // student stand at counter-adjacent Market tables, always
+    // present as people in the hall. One figure per body (the
+    // plural givers read as their table's speaker). Looks are
+    // distinct by shape and item, never hue alone: cap+notebook,
+    // scarf+satchel, flat cap+notebook, headband+satchel.
+    if (world.area == ramen::AreaId::Market) {
+      static constexpr std::array<ramen::NpcLook,ramen::kStoryNpcBodyCount> kBodyLooks{{
+        {0.16f,0.42f,0.48f, 0.85f,0.88f,0.90f, 0.18f,0.14f,0.10f, 1.00f,0.f,
+          ramen::NpcHeadwear::Cap,ramen::NpcFront::None,ramen::NpcBack::Notebook}, // engineers
+        {0.48f,0.16f,0.22f, 0.92f,0.85f,0.60f, 0.30f,0.20f,0.12f, 1.01f,0.f,
+          ramen::NpcHeadwear::Hair,ramen::NpcFront::Scarf,ramen::NpcBack::Satchel}, // debate teams
+        {0.38f,0.28f,0.48f, 0.80f,0.78f,0.72f, 0.55f,0.52f,0.50f, 0.97f,0.f,
+          ramen::NpcHeadwear::FlatCap,ramen::NpcFront::Tie,ramen::NpcBack::Notebook}, // mathematician
+        {0.78f,0.58f,0.16f, 0.30f,0.45f,0.62f, 0.12f,0.10f,0.10f, 0.95f,0.f,
+          ramen::NpcHeadwear::Headband,ramen::NpcFront::None,ramen::NpcBack::Satchel}, // student
+      }};
+      for (int b = 0; b < ramen::kStoryNpcBodyCount; b++) {
+        const auto& body = ramen::kStoryNpcBodies[static_cast<std::size_t>(b)];
+        const auto& look = kBodyLooks[static_cast<std::size_t>(b)];
+        if (ramen::npcVisible(body.x, body.z, look.height, currentCameraFrame, aspect, marketProjection))
+          drawNpc(body.x, body.z, look, npcTicks);
+      }
     }
   };
   const bool technocopia = world.area == ramen::AreaId::TechnocopiaLobby ||
