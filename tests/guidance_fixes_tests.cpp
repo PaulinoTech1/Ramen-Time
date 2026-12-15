@@ -200,7 +200,11 @@ int main() {
   // the bare Travel fallback with the exit step, never ". .".
   HEAP_SESSION(s); exploreIn(s,AreaId::TechnocopiaLobby,1); s.progress.openingVictory=true;
   const auto goal=s.explorationGoal();
-  require(has(goal,"Exit to Portland Street, then take the east gate."),"Technocopia NextSeal names the exit step");
+  // RT-12 (Grok Bot, 2026-12-14): the first seal is the Kettle Warden in the
+   // Canal District; while Portland's Rail Conductor still guards the east
+   // gate the guard-aware route leaves Portland by the south gate, so the
+   // interior line now names that gate instead of the guarded east gate.
+   require(has(goal,"Exit to Portland Street, then take the south gate via Green Street and Franklin Street."),"Technocopia NextSeal names the exit step");
   require(lacks(goal,". ."),"Technocopia NextSeal has no empty direction");
  }
  // --- DomainCharge (F1) + early-unlock note (F7). ---
@@ -220,7 +224,7 @@ int main() {
   const auto remote=domainChargeState(AreaId::WorcesterCommon,true,false);
   require(has(remote,"Return to the Worcester Public Market, order The Four-Ajitama Bowl again at the Kuru Kuru Ramen Counter, and press Confirm during the fight to spend the Domain charge.") && has(remote,"Take the east gate.") && has(remote,"The Domain already woke at your first victory"),"charge available elsewhere names the return, the input, the hop, and the note");
   const auto spent=domainChargeState(AreaId::Market,false,false);
-  require(has(spent,"The Domain charge is spent for today. Rest until morning at the ramen counter to restore it, then order The Four-Ajitama Bowl again at the Kuru Kuru Ramen Counter and press Confirm during the fight to spend it.") && has(spent,"The Domain already woke"),"spent charge names rest and keeps the note");
+  require(has(spent,"The Domain charge is spent for today. Press Square (Collect) to open the ramen counter and rest until morning to restore it, then order The Four-Ajitama Bowl again at the Kuru Kuru Ramen Counter and press Confirm during the fight to spend it.") && has(spent,"The Domain already woke"),"spent charge in the Market names the Square press, rest, and keeps the note");
   const auto ritualUnlock=domainChargeState(AreaId::Market,true,true);
   require(lacks(ritualUnlock,"already woke"),"ritual-unlocked Domain shows no early-unlock note");
   const auto spentRitual=domainChargeState(AreaId::Market,false,true);
@@ -368,8 +372,8 @@ int main() {
   s.world.visited=1u<<static_cast<unsigned>(AreaId::Market);
   const auto m=mapText(s.world,s.bossProgress,AreaId::NorwichStreet);
   require(has(m,"Seals: 0/14. Defeat the seal holders to open the final Golden Chicken rematch."),"map header names the seal count and purpose");
-  // Open-world gates (4607abd): Norwich is reached east over Foster Street.
-  require(has(m,"No route yet: that district is unvisited. From here, take the east gate."),"unvisited objective names the first hop, not the area");
+  // RT-13 grid: Norwich is reached west through Portland Street and the Common.
+  require(has(m,"No route yet: that district is unvisited. From here, take the west gate."),"unvisited objective names the first hop, not the area");
   require(lacks(m,"Norwich Street"),"unvisited destination stays unnamed (??? rule)");
   grantSeals(s,14);
   const auto done=mapText(s.world,s.bossProgress,AreaId::NorwichStreet);

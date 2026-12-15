@@ -48,6 +48,7 @@
 #include "gameplay/boss_model_set.h"
 #include "gameplay/forge_boss_models.h" // Forge boss visuals (visual only; procedural models stay the fallback)
 #include "gameplay/job_pool.h"
+#include "gameplay/player_rebuild.h" // RT-11 (A): parallel resident player rebuild
 #include "gameplay/arena_props_model.h"
 #include "gameplay/scenes/market_scene.h"
 #include "gameplay/scenes/canal_scene.h"
@@ -436,6 +437,20 @@ void drawEggScatter(float progress) {
 #endif
  flushBoxes(); gpu.scatter(progress); legacyState();
 }
+// RT-11 (A): GL player cache lives in ramen::PlayerRebuild (gameplay/player_rebuild.h,
+// host-tested by player_rebuild_parallel). prefetchResidentPlayers() rebuilds stale
+// slots on the JobPool before the player loops; drawPlayer then finds them current.
+static ramen::PlayerRebuild playerRebuild;
+bool parallelPlayers=ramen::rendererSwitch("parallel_players",true); // debug.ramen.parallel_players=0: serial
+void prefetchResidentPlayers(const std::array<ramen::Player,12>& players,int ticks,bool showHealth,bool bossDefeated) {
+ if(graphicsMode<2) return;
+#if defined(RAMEN_BUILD_VULKAN_V5)
+ if(vulkanBackendActive()) return;
+#endif
+ const auto t=ramen::gfxNow();
+ const auto st=playerRebuild.prefetchResident(&jobPool(),parallelPlayers,players,showHealth,bossDefeated,[&](int i,const ramen::Player& p){ return ramen::breathStepFor(p,ticks,ramen::usesAnimeFigure(i),session.reducedMotion); });
+ if(st.rebuilt) ramen::glStats.buildMs+=ramen::gfxNow()-t;
+}
 void drawPlayer(int index,const ramen::Player& player,int ticks,bool showHealth,bool bossDefeated=false,const ramen::WalkCycle* walk=nullptr,int maxHealth=100) {
 #if defined(RAMEN_BUILD_VULKAN_V5)
  if(vulkanBackendActive()) { vkDrawPlayer(index,player,ticks,showHealth,bossDefeated,walk,maxHealth); return; }
@@ -449,9 +464,7 @@ void drawPlayer(int index,const ramen::Player& player,int ticks,bool showHealth,
  const bool hunger=index>=0&&index<12&&session.hungerMarkVisible(unsigned(index)); // H drawn exactly once, after whichever body path runs
  if(walk&&graphicsMode<2) {drawModel(ramen::posedWalkingPlayer(index,player,pose,ramen::breathLift(breathStep)));if(hunger) drawModel(ramen::buildHungerMark(player.x,player.z));return;}
  if(graphicsMode<2) {drawModel(ramen::buildPlayerModel(index,player,ticks,showHealth,bossDefeated,breathStep,false,maxHealth,session.arena.shopBuffKind));if(hunger) drawModel(ramen::buildHungerMark(player.x,player.z));return;} // low-detail path: the same builder, drawn per frame
- struct Cached {bool valid{};ramen::ActorKey key{};ramen::Model model;unsigned long long revision{};};
- static std::array<Cached,ramen::kRenderCacheActorSlots> cached;
- auto& entry=cached.at(size_t(index));const auto key=ramen::actorKey(player,showHealth,bossDefeated,breathStep,walk!=nullptr);
+ auto& entry=playerRebuild.entries.at(size_t(index));const auto key=ramen::actorKey(player,showHealth,bossDefeated,breathStep,walk!=nullptr);
  // Resident build: breath step 0 and full-width bar fills; the
  // breath lift rides its own uniform (upper-body y only, never
  // the limb swing actor.z drives) and the bar fractions ride the
@@ -1216,6 +1229,7 @@ void drawTutorial() {
  if (ramen::encounterUsesFloorEggScatter(ramen::EncounterKind::OpeningTutorial)) drawEggScatter(1);
  drawEggPiles(1);
  constexpr float colors[12][3]={{.2f,.68f,.95f},{1,.52f,.18f},{.7f,.4f,.9f},{.3f,.82f,.5f},{.92f,.92f,.88f},{.05f,.55f,.55f},{.9f,.15f,.2f},{.12f,.42f,.28f},{.62f,.86f,1.f},{.9f,.3f,.6f},{.55f,.38f,.2f},{.6f,.9f,.25f}};
+ prefetchResidentPlayers(arena.players,arena.ticks,true,false);
  for(int i=0;i<12;++i) {
   const auto& p=arena.players[i]; const auto& c=colors[i];
   box(ramen::Arena::pad(i),.03f,ramen::Arena::padZ(i),.85f,.035f,.8f,c[0]*.6f,c[1]*.6f,c[2]*.6f);
@@ -1369,12 +1383,18 @@ void drawCounter(const ramen::Restaurant& r,unsigned presence) {
 }
 }
 namespace {
-void drawMap() { // the world map schematic (M12 + FULL-RUN-1 12-area layout): 10 outdoor districts west-to-east without overlap, plus Technocopia below Portland Street. Layout and marker shapes come from gameplay/world_map.h (map legibility batch), host-tested so no meaning rides on hue alone.
+void drawMap() { // the world map schematic (M12 + RT-13 grid): 10 outdoor districts at their world-grid blocks (north up), plus Technocopia north of Portland Street. Layout and marker shapes come from gameplay/world_map.h (map legibility batch), host-tested so no meaning rides on hue alone.
  const auto& world=session.world; const auto& progress=session.bossProgress;
  box(0,-.22f,.4f,9.2f,.2f,5.6f,.25f,.27f,.29f);
- // Connecting rail linking the 10 outdoor districts west-to-east and the Technocopia spur beneath Portland Street (x=-2.4).
- box(0,.02f,-1.2f,7.2f,.05f,.14f,.42f,.46f,.52f);
- box(-2.4f,.02f,.95f,.12f,.05f,2.15f,.42f,.46f,.52f);
+ // RT-13 grid: west/east streets as solid bars between visited districts
+ // (the Lake-Shrewsbury connector spans the empty block between), and the
+ // Technocopia spur from Portland Street up to the lobby and floor 6.
+ for(const auto& link:ramen::mapWestEastLinks(world.visited)) {
+  const auto a=ramen::mapSchematicPos(link.a), b=ramen::mapSchematicPos(link.b);
+  box((a.x+b.x)*.5f,.02f,a.z,(b.x-a.x)*.5f,.05f,.14f,.42f,.46f,.52f);
+ }
+ { const auto p=ramen::mapSchematicPos(ramen::AreaId::PortlandStreet), r=ramen::mapSchematicPos(ramen::AreaId::TechnocopiaResearch);
+   box(p.x,.02f,(p.z+r.z)*.5f,.12f,.05f,(r.z-p.z)*.5f,.42f,.46f,.52f); } // runs north of Portland Street, where no district stands
  // Cross-streets as dotted links (pattern, not colour, distinguishes
  // them from the solid chain rail), drawn only when both ends are
  // visited, the text map's rule.
@@ -2623,7 +2643,7 @@ void vkDrawCachedMarketHall(float wet,const std::array<float,ramen::kMarketHallT
  gpu.copyBuffer=&glCopyBufferSubData; gpu.seatDraw=ramen::rendererSwitch("seatdraw",true); // R3: one draw per run of seats
  gpu.bossResident=ramen::rendererSwitch("bossresident",true); // R4: the Golden Chicken posed on the GPU
  gpu.forgeMorphWanted=ramen::rendererSwitch("forgemorph",true); // R5: Forge bosses from GPU-resident keyframes
- gpu.cullBackfaces=ramen::rendererSwitch("cull_backfaces",false); // lit-pass back-face culling of prepared static meshes; off until A/B'd on the Pixel
+ gpu.cullBackfaces=ramen::rendererSwitch("cull_backfaces",false); gpu.indexedStatic=ramen::rendererSwitch("indexed_static",false); // RT-11 (B): lossless indexed static caches; default OFF // lit-pass back-face culling of prepared static meshes; off until A/B'd on the Pixel
  const auto v5sw=ramen::v5::RendererV5Switches::loadFromProps(); // V5: hardware-validated Rounds 1-5 upgrades
  gpu.v5CvxBias=v5sw.shadowCvxBias; gpu.v5GroutRangeReduced=v5sw.groutRangeReduced;
  gpuBoxes.v5CvxBias=v5sw.shadowCvxBias;
@@ -3128,6 +3148,15 @@ void drawBossArenaVenue(ramen::BossId id, bool opening = false) {
   const float pulse = active ? 1.0f : (0.55f + 0.35f * std::abs(std::sin(static_cast<float>(arenaTicks) * 0.25f)));
   const float h = active ? 0.14f : 0.03f;
   box(z.x, h, z.z, z.hx, h, z.hz, z.r * pulse, z.g * pulse, z.b * pulse);
+  // RT-9 (Grok Bot): readable without hue. A dark outline frames every
+  // telegraphed or active zone, and an active zone adds pale cross-bars,
+  // so telegraph vs active reads by shape and pattern in grayscale.
+  const float oy = h + 0.012f, t = 0.07f;
+  box(z.x, oy, z.z - z.hz, z.hx, 0.012f, t, 0.06f, 0.06f, 0.07f);
+  box(z.x, oy, z.z + z.hz, z.hx, 0.012f, t, 0.06f, 0.06f, 0.07f);
+  box(z.x - z.hx, oy, z.z, t, 0.012f, z.hz, 0.06f, 0.06f, 0.07f);
+  box(z.x + z.hx, oy, z.z, t, 0.012f, z.hz, 0.06f, 0.06f, 0.07f);
+  if (active) for (int k = -1; k <= 1; ++k) box(z.x + static_cast<float>(k) * z.hx * 0.5f, oy, z.z, 0.06f, 0.012f, z.hz, 0.94f, 0.94f, 0.90f);
  }
 }
 // AAA Slice 1.1: Practice Rooster visual arena — rattling silhouette, telegraph
@@ -3291,6 +3320,7 @@ void drawRegionalFight() {
  // shadow-map failure left them ungrounded; the blob plane (y .035)
  // sits below every pad top (y .065), same ordering argument as R2.
  const float bx=rf.bossX(),bz=rf.bossZ(),bh=rf.bossHeight();
+  prefetchResidentPlayers(ra.players,ra.ticks,true,rf.bossState()==(int)ramen::BossState::Defeated);
  for(int i=0;i<12;++i) { const auto& p=ra.players[i]; if(p.present) contactShadow(p.x,p.z,.48f,.32f); }
  if(rf.bossHealth()>0 && rf.bossState()!=(int)ramen::BossState::Defeated) contactShadow(bx,bz,1.1f,.7f,.28f/(1.f+bh));
  for(int i=0;i<12;++i) {
@@ -3661,9 +3691,11 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
   // geometry below y .035 inside a later seat's shadow (before: darkened by
   // seat order; now: never). debug.ramen.actorbatch=1 enables this order; the landed default is off (the old order) pending Boss device screenshot approval.
   for(int i=0;i<12;++i) { const auto& c=colors[i]; for (const auto& p : ramen::padOutlineParts(ramen::Arena::pad(i), ramen::Arena::padZ(i), c[0]*.6f, c[1]*.6f, c[2]*.6f)) box(p.x, p.y, p.z, p.hx, p.hy, p.hz, p.r, p.g, p.b); }
+  prefetchResidentPlayers(arena.players,arena.ticks,true,arena.boss.state==ramen::BossState::Defeated);
   for(int i=0;i<12;++i) { const auto& p=arena.players[i]; if(p.present) contactShadow(p.x,p.z,.48f,.32f); }
   for(int i=0;i<12;++i) { const auto& p=arena.players[i]; if(p.present) drawPlayer(i,p,arena.ticks,true,arena.boss.state==ramen::BossState::Defeated,nullptr,arena.build[i].maxHealth); } // M7 (below)
  } else
+ prefetchResidentPlayers(arena.players,arena.ticks,true,arena.boss.state==ramen::BossState::Defeated);
  for(int i=0;i<12;++i) {
   const auto& p=arena.players[i]; const auto& c=colors[i];
   for (const auto& op : ramen::padOutlineParts(ramen::Arena::pad(i), ramen::Arena::padZ(i), c[0]*.6f, c[1]*.6f, c[2]*.6f)) box(op.x, op.y, op.z, op.hx, op.hy, op.hz, op.r, op.g, op.b);

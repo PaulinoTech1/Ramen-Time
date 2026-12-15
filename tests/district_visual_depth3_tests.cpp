@@ -68,7 +68,7 @@ int main(){
   if(def.east!=AreaId::Count)
    require(kAreas[static_cast<std::size_t>(def.east)].west==static_cast<AreaId>(i),"east gate is reciprocal");
  }
- require(gates==6,"six north-south gate streets audited");
+ require(gates==4,"four north-south gate streets audited"); // RT-13 grid: Shrewsbury, Grafton, Foster, Green/Franklin
  // Marks read against their own ground without red-green hue, and
  // wet grounds (native subtracts .08/.06/.03 at full wetness) keep
  // every adjacent seam.

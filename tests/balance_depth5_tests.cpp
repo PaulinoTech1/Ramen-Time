@@ -221,30 +221,37 @@ int main() {
   // a revive, and the crew reaches a player downed behind shop
   // furniture or past the boss body, so the passive human is picked
   // back up instead of staying down. Timeouts unchanged at 3.
-  // Boss-accepted re-pin 2026-12-14 (Collect +5): 138 -> 141 wins,
-  // Golden 3 -> 7 of 8; extended 16-seed grid 281/304, Golden 13/16.
-  // Grid total inside noise, Golden shift real; no tuning.
-  require(crewSolo[1].wins == 141 && crewSolo[1].timeouts == 3,
-          "passive crew stall cell unchanged, re-measure if cap moves");
-  require(crewSolo[1].winsByBoss[17] == 7,
-          "Golden falls seven times to default-crew solo passive");
+  // Boss-accepted re-pin 2026-12-14 (Collect +5 only): 138 -> 141
+  // wins, Golden 3 -> 7 of 8. Superseded in the union by the
+  // Grok/Boss 5-egg decision 2026-12-13 (RT-10, unconditional 5-egg
+  // stacks incl. passive regional pickup, no compensation):
+  // Grok-branch re-measurement 144 wins, timeouts 0, Golden 6,
+  // reproduced exactly on the union tree 2026-12-15. No tuning.
+  require(crewSolo[1].wins == 144 && crewSolo[1].timeouts == 0,
+          "passive crew stall cell re-measured for 5-egg stacks (was 138/3)");
+  require(crewSolo[1].winsByBoss[17] == 6,
+          "Golden falls six times to default-crew solo passive (was 3)");
   // Tonkotsu crew drag: aggressive crew wins all 8 probe seeds but
   // the longest win runs 25,580 ticks (7.1 minutes) against a 27s
   // median at 4P. Pin the drag so a fix re-measures it.
-  require(crewSolo[0].longestWinTicks > 18000,
-          "crew solo longest win still drags past five minutes");
+  // RT-10: with 5-egg stacks the aggressive crew solo longest win is 6,591
+  // ticks (about 110 s), so the old drag (25,580 ticks) is gone.
+  require(crewSolo[0].longestWinTicks < 18000,
+          "crew solo longest win no longer drags past five minutes (5-egg stacks)");
   // Second Wind alone (crew off) closes the solo table except
   // Golden: 72/76, Susano 4/4 against 4/8 without it.
-  require(windSolo.wins == 72 && windSolo.winsByBoss[17] == 0 &&
-              windSolo.winsByBoss[18] == 4 && windSolo.timeouts == 0,
-          "Second Wind solo aggressive loses only to Golden");
+  // RT-10: re-measured 72 -> 71 wins, Susano 4 -> 3 (old egg values pinned).
+  require(windSolo.wins == 71 && windSolo.winsByBoss[17] == 0 &&
+              windSolo.winsByBoss[18] == 3 && windSolo.timeouts == 0,
+          "Second Wind solo aggressive re-measured for 5-egg stacks");
   // Mixed parties match homogeneous at 4P/12P (72/76, Golden only
   // in the 4-seed subset; the 8-seed probe wins Golden once at
   // mixed 12P). Charge-stack eggs occur in mixed 12P and crew solo
   // cells but never in mixed/homogeneous 4P: the policies do not
   // coordinate touching same-time charge starts, so the 1.5x stack
   // is largely unmeasured by this instrument at party sizes <= 8.
-  require(mixed4.wins == 72 && mixed12.wins == 72 &&
+  // RT-10: mixed 12P now wins 73 (Golden once), 4P still 72.
+  require(mixed4.wins == 72 && mixed12.wins == 73 &&
               mixed4.timeouts == 0 && mixed12.timeouts == 0,
           "mixed parties lose only to Golden in the 4-seed subset");
   require(mixed12.stackedEggTicks > 0 && mixed4.stackedEggTicks == 0,

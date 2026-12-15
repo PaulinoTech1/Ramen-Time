@@ -84,7 +84,7 @@ int main() {
   require(has(text, "WORCESTER 100% FIELD LEDGER"), "ledger header present");
   require(has(text, "% COMPLETE"), "ledger percent stated");
   require(!has(text, "\xE2\x80\x94"), "no em dash in the ledger");
-  require(ledger.totalPoints() == 116, "ledger total derives to 116 points");
+  require(ledger.totalPoints() == 122, "ledger total derives to 122 points"); // 14 seals+3 pigs+2 endgame+12 districts+24 quests+17 soys+6 broths+18 shops+16 plaques+10 WooBoxes
  }
  std::printf("journal_depth2: %d checks passed\n", gChecks);
  return 0;

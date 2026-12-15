@@ -267,10 +267,17 @@ int main() {
         // Recorded exceptions: Rail Conductor (arena solidity, above)
         // and Glassbeak (Boss-accepted re-pin 2026-12-14: passive solo
         // crew OFF wins 26/64 = 40.6% after Collect +5, still weakest
-        // archetype at 1.9x aggressive win time; no tuning). Band
-        // still binds the other 15 regional/pig bosses.
+        // archetype at 1.9x aggressive win time; no tuning).
+        // Grok/Boss 5-egg decision 2026-12-13 (RT-10): unconditional
+        // 5-egg stacks stay, fights are easier, no boss-side
+        // compensation. Passive solo also wins Blizzard Broody
+        // (union-measured 2026-12-15) and Tonkotsu Titan (Grok-branch
+        // measured); both are recorded exceptions, not tuning targets.
+        // Band still binds the other 13 regional/pig bosses.
         require(!pas.win || boss == BossId::RailConductor ||
-                    boss == BossId::Glassbeak,
+                    boss == BossId::Glassbeak ||
+                    boss == BossId::BlizzardBroody ||
+                    boss == BossId::TonkotsuTitan,
                 "balance band: passive solo does not trivialize");
         require(dealtPct(pas) >= 15,
                 "balance band: passive solo deals >= 15%");

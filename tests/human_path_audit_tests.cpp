@@ -138,6 +138,9 @@ struct Follower {
    return genoSceneHeader(false) + "\n" + x.ambientText +
           (x.genoScene.ticks < 360 ? "\n" + genoPausedLine()
            : x.genoScene.armed ? "\nPress Confirm to explore Worcester." : "\nRelease all controls, then press Confirm to explore Worcester.");
+  // The pressure challenge consumes the frame at the counter (Session
+  // step order); its text owns the HUD while open.
+  if (x.challenge.open) return pressureChallengeText(x.challenge);
   if (!x.world.exploring) {
    if (!x.opening.fightReady()) return openingText(x.opening, presence, x.companions.mask);
    if (x.meal.counterOpen) {
@@ -216,7 +219,7 @@ struct Follower {
   const Session& x = *s;
   return x.epilogue.active || x.fortuneBlocking() || x.domainShowScene.active || x.genoScene.active ||
          x.chats.active() || x.winter.modalActive() || !x.marketStoryModalText().empty() ||
-         x.cooking.open || x.cinematicActive();
+         x.cooking.open || x.challenge.open || x.cinematicActive();
  }
 
  // Close whatever modal owns the frame, the way a reader would: read it,
@@ -239,6 +242,13 @@ struct Follower {
     in[0] = bot.decide(x.arena, 0, 0, BossState::Approach, 0, true, &x.cinematic, false);
     step(in);
    }
+   return;
+  }
+  if (x.challenge.open) {
+   // Perfect Pressure: the screen states the optimum and the dials
+   // start there; Confirm runs the simulation, as it names.
+   for (int c = 0; c < 12 && x.challenge.open; ++c) confirm();
+   if (x.challenge.open) issue("the pressure challenge did not close: " + screen().substr(0, 160));
    return;
   }
   if (x.cooking.open) {
@@ -282,6 +292,13 @@ struct Follower {
   Session& x = *s;
   std::array<CampaignCombatBot, 12> bots{};
   const BossId id = x.regional->id();
+  // This fight's outcome, not the boss's history: a Golden rematch
+  // wipe reads defeated=true from the previous win, which hid the
+  // wipe, never armed the assist, and looped rest-retry forever in
+  // two players (boss at 18 HP, both players down). Victory count
+  // moves only on a win in this fight.
+  const int winsBefore = id == BossId::SusanoChicken ? (x.bossProgress.susanoDefeated ? 1 : 0)
+                                                     : x.bossProgress.bosses[static_cast<std::size_t>(id)].victoryCount;
   for (int t = 0; t < 30000 && x.regional.has_value(); ++t) {
    Inputs in = makeIdle(presence);
    const QteSequence* qte = x.cinematicActive() ? &x.cinematic : nullptr;
@@ -298,7 +315,9 @@ struct Follower {
     for (unsigned i = 0; i < 12; ++i) if ((humans() & (1u << i)) != 0 && x.regional->arena().players[i].health > 0) x.regional->arena().players[i].health = 100;
   }
   if (x.regional.has_value()) { issue("a fight against " + bossShortName(id) + " did not end in 30000 ticks"); return false; }
-  return id == BossId::SusanoChicken ? x.bossProgress.susanoDefeated : x.bossProgress.bosses[static_cast<std::size_t>(id)].defeated;
+  const int winsAfter = id == BossId::SusanoChicken ? (x.bossProgress.susanoDefeated ? 1 : 0)
+                                                    : x.bossProgress.bosses[static_cast<std::size_t>(id)].victoryCount;
+  return winsAfter > winsBefore;
  }
 
 
@@ -510,8 +529,10 @@ void fightArena(Follower& f, bool assist) {
 void handleOffWorld(Follower& f) {
  Session& s = *f.s;
  const std::string text = f.screen();
- if (s.meal.counterOpen && (has(text, "Choose what happens next") || has(text, "decide"))) {
-  // A counter story choice owns the counter: pick the highlighted option.
+ if (s.meal.counterOpen && (has(text, "Choose what happens next") || has(text, "decide") || text.rfind("[", 0) == 0)) {
+  // A counter story choice owns the counter (its screen is the
+  // [Title] story modal, e.g. the debate's "Make your argument:"):
+  // pick the highlighted option.
   f.confirm();
   return;
  }
@@ -540,6 +561,13 @@ void handleOffWorld(Follower& f) {
    f.counterPick(0, kActionFightAgain);
    return;
   }
+ }
+ if (s.meal.counterOpen && s.objectiveState().phase == Session::ObjectivePhase::DomainCharge &&
+     has(s.explorationGoal(), "rest until morning")) {
+  // Spent Domain charge: the objective sent the party to the counter
+  // to rest; pick Rest until morning, as the goal names.
+  f.counterPick(0, kActionRest);
+  return;
  }
  if (s.meal.counterOpen) {
   if (std::getenv("HPA_TRACE") != nullptr) std::cout << "COUNTER SCREEN:\n" << text << "\n";

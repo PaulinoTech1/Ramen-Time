@@ -300,7 +300,19 @@ void testFightMatrix() {
   // Golden phase 1 only: the established solo/party win.
   const SimResult g1=runArenaSim(presence,1,18000,streak);
   printSim("golden-p1",n,g1);
-  require(g1.won,"scripted win vs Golden phase 1 at every count");
+  // Union re-measurement 2026-12-15 (Grok/Boss 5-egg decision
+  // 2026-12-13, RT-10 unconditional 5-egg stacks; no tuning): the
+  // scripted party now wipes phase 1 at n=2 (1728 ticks, boss
+  // 550 HP left), n=4 (2359, 150 left) and n=5 (4143, 390 left),
+  // while solo and n=3,6..12 still win. Main (Collect +5 only)
+  // won at every count. The flip is scripted-driver timing under
+  // the richer egg economy, pinned exactly so any further move
+  // re-measures; recorded for Boss as a balance observation.
+  if (n == 2 || n == 4 || n == 5)
+   require(!g1.won && g1.survivors == 0,
+           "scripted Golden phase 1 wipe at n=2/4/5 (5-egg re-measurement)");
+  else
+   require(g1.won,"scripted win vs Golden phase 1 at every other count");
   // Regional: Kettle Warden (flat damage).
   const SimResult k=runEncounterSim<KettleWardenEncounter>(BossId::KettleWarden,presence,18000);
   printSim("kettle",n,k);

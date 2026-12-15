@@ -17,6 +17,7 @@
 #include "gameplay/boss_resident.h" // renderer R4: the GPU-resident Golden Chicken
 #include "gameplay/forge_boss_models.h" // renderer R5: Forge boss GPU keyframe playback
 #include "gameplay/backface_cull.h" // debug.ramen.cull_backfaces: winding fix + two-sided open parts
+#include "gameplay/indexed_static.h" // RT-11 (B): lossless static indexing, debug.ramen.indexed_static (default OFF)
 #include "renderer_v5/v5_gles3_shaders.h" // renderer V5: range-reduced grout + NaN-safe CVX-Bias hoist
 namespace ramen {
 #ifdef GL_COPY_READ_BUFFER
@@ -146,13 +147,17 @@ struct GpuScene {
   // Chunked prefetch state (transition residency): the alternate
   // VAO/VBO pair receives glBufferSubData chunks across frames and
   // swaps in only when complete and the slot is not queued.
-  GLuint altVao{},altVbo{};unsigned long long pendingRevision{};int pendingUploaded{},pendingTotal{};bool pendingValid{};std::vector<GpuVertex> pendingPacked;};
+  GLuint altVao{},altVbo{};unsigned long long pendingRevision{};int pendingUploaded{},pendingTotal{};bool pendingValid{};std::vector<GpuVertex> pendingPacked;
+  // RT-11 (B): index buffers (VAO-bound), set only when indexedStatic indexed this slot.
+  GLuint ibo{},altIbo{};bool indexed{},pendingIndexed{};int pendingIndexCount{};std::vector<std::uint32_t> pendingIndices;};
  GLuint hallAltVao{},hallAltVbo{};int hallPendingUploaded{},hallPendingTotal{};bool hallPendingValid{};std::vector<GpuVertex> hallPendingPacked;
  // Back-face culling (debug.ramen.cull_backfaces, off by default). When on,
  // static uploads go through preparedForCulling (gameplay/backface_cull.h)
  // and the lit pass culls back faces of the slots that were prepared. The
  // shadow depth pass and the per-frame dynamic stream never cull.
  bool cullBackfaces{false};
+ bool indexedStatic=false; // RT-11 (B): debug.ramen.indexed_static=1 stores non-actor static caches indexed (lossless); default OFF
+ GLuint hallIbo{},hallAltIbo{};bool hallIndexed{},hallPendingIndexed{};std::vector<std::uint32_t> hallPendingIndices;
  bool hallCullable{},hallPendingCullable{},seatCullable{};
  bool cullableKind(int kind) const {
   if(!cullBackfaces) return false;
@@ -638,13 +643,15 @@ void main() {
   if(!hasLogo) { glDeleteTextures(1,&logoTex); logoTex=0; }
   return hasLogo;
  }
- void uniforms(GLuint prog,bool shadow=false) {
+ void uniforms(GLuint prog,bool shadow=false,bool resetPose=true) {
   glUseProgram(prog); const auto& loc=locations[prog==eggs?1:0];
   glUniform4f(loc.cam,camera.panX,camera.panZ,camera.tiltY,camera.tiltZ);
   glUniform3f(loc.projection,camera.offsetY,1.f/(halfHeight*aspect),1.f/halfHeight);
   glUniform1f(loc.indoor,indoor?1.f:0.f);
   glUniform1f(loc.shadow,shadow?1.f:0.f);
-  glUniform3f(loc.actor,0,0,0);glUniform2f(loc.facing,0,0); if(loc.bars>=0) glUniform3f(loc.bars,1,1,1); if(loc.breath>=0) glUniform1f(loc.breath,0.f);
+  // RT-11 (E8): a posed draw sets actor/facing/bars/breath right after this
+  // call, so resetting them first only doubled the driver uniform calls.
+  if(resetPose) {glUniform3f(loc.actor,0,0,0);glUniform2f(loc.facing,0,0); if(loc.bars>=0) glUniform3f(loc.bars,1,1,1); if(loc.breath>=0) glUniform1f(loc.breath,0.f);}
   if(seatReady&&prog==lit) glUniform1f(seatLocations[0].batch,0.f);
   if(morphReady&&prog==lit) glUniform2f(morphLocations[0].b,0.f,0.f); // R5: only a morph command turns the keyframe blend on
   if(loc.atlas>=0) { glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D,albedoAtlas); glUniform1i(loc.atlas,0); }
@@ -653,7 +660,10 @@ void main() {
   if(loc.shadowMap>=0) { glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D,shadowReady?shadowTex:0); glUniform1i(loc.shadowMap,1); glActiveTexture(GL_TEXTURE0); }
   if(loc.logoTex>=0) { glActiveTexture(GL_TEXTURE2); glBindTexture(GL_TEXTURE_2D,logoTex); glUniform1i(loc.logoTex,2); glActiveTexture(GL_TEXTURE0); }
   if(loc.logoOn>=0) glUniform1f(loc.logoOn,hasLogo?1.f:0.f);
-  if(loc.shadowOn>=0) glUniform1f(loc.shadowOn,shadowReady?1.f:0.f);
+  // RT-11 (E3): contact blobs zero directColor in the vertex shader, so their
+  // shadowFactor is multiplied by 0; skip the 4 shadow-map taps for them.
+  // Output is bit-identical (ambient + 0 * shadowFactor).
+  if(loc.shadowOn>=0) glUniform1f(loc.shadowOn,(shadowReady&&!shadow)?1.f:0.f);
  }
  void dynamicDraw(std::size_t count,bool shadow=false) {
   if(!count) return;
@@ -743,16 +753,50 @@ void main() {
   }
   return packed;
  }
+ // RT-11 (B): indexed static geometry, debug.ramen.indexed_static (default OFF).
+ // Uploads a packed static triangle list into the VAO bound by the caller. When
+ // the switch is on and allowIndex is true, identical 32-byte vertices are stored
+ // once and a 32-bit index buffer (bound to this VAO) lists every original vertex
+ // in order, so the draw expands to the same bytes. Actor slots pass
+ // allowIndex=false: prepareSeats() copies their VBO ranges by vertex count and
+ // the seat shader picks poses by gl_VertexID.
+ void uploadStaticGeometry(const std::vector<GpuVertex>& packed,GLuint& ibo,bool& indexed,bool allowIndex,GLsizei& drawCount) {
+  indexed=false;
+  if(indexedStatic&&allowIndex&&!packed.empty()) {
+   std::vector<GpuVertex> unique; std::vector<std::uint32_t> indices;
+   buildStaticIndex(packed,unique,indices);
+   if(!ibo) glGenBuffers(1,&ibo);
+   glBindBuffer(GL_ELEMENT_ARRAY_BUFFER,ibo);
+   glBufferData(GL_ELEMENT_ARRAY_BUFFER,static_cast<GLsizeiptr>(indices.size()*sizeof(std::uint32_t)),indices.data(),GL_STATIC_DRAW);
+   glBufferData(GL_ARRAY_BUFFER,static_cast<GLsizeiptr>(unique.size()*sizeof(GpuVertex)),unique.data(),GL_STATIC_DRAW);
+   indexed=true; drawCount=static_cast<GLsizei>(indices.size());
+   return;
+  }
+  if(ibo) glBindBuffer(GL_ELEMENT_ARRAY_BUFFER,0); // a VAO that was indexed before must drop its index buffer
+  glBufferData(GL_ARRAY_BUFFER,static_cast<GLsizeiptr>(packed.size()*sizeof(GpuVertex)),packed.data(),GL_STATIC_DRAW);
+  drawCount=static_cast<GLsizei>(packed.size());
+ }
+ // Draws a bound static VAO: indexed slots use their VAO's index buffer.
+ static void drawStaticRange(bool indexed,GLsizei count) {
+  if(indexed) glDrawElementsInstanced(GL_TRIANGLES,count,GL_UNSIGNED_INT,nullptr,1); else glDrawArrays(GL_TRIANGLES,0,count);
+ }
+ bool kindIndexed(int kind) const {
+  if(!indexedStatic) return false;
+  if(kind==kKindHall) return hallIndexed;
+  if(kind==kKindDynamic||kind==kKindShadowBlob||kind==kKindEggs||kind==kKindSeatBatch||kind==kKindForgeMorph) return false;
+  const int index=cacheIndexForKind(kind);
+  return index>=0&&index<int(caches.size())&&caches[size_t(index)].indexed;
+ }
  void hall(const Model& m) {
   if(!hallCount) {
    const std::vector<GpuVertex> packed=packHallModel(m,hallCullable);
    glBindVertexArray(hallVao); glBindBuffer(GL_ARRAY_BUFFER,hallVbo);
-   glBufferData(GL_ARRAY_BUFFER,static_cast<GLsizeiptr>(packed.size()*sizeof(GpuVertex)),packed.data(),GL_STATIC_DRAW); attributes();
-   hallCount=static_cast<GLsizei>(packed.size()); uploadBytes+=packed.size()*sizeof(GpuVertex); noteHallLayerAUpload(packed.size()*sizeof(GpuVertex));
+   uploadStaticGeometry(packed,hallIbo,hallIndexed,true,hallCount); attributes();
+   uploadBytes+=packed.size()*sizeof(GpuVertex); noteHallLayerAUpload(packed.size()*sizeof(GpuVertex));
    hallPendingValid=false; hallPendingPacked.clear();
   }
   glStats.group=StaticWorld;
-  if(stream) stream->queue(issue,this,0,hallCount,kKindHall); else {uniforms(lit); glBindVertexArray(hallVao); glDrawArrays(GL_TRIANGLES,0,hallCount);} ++draws;
+  if(stream) stream->queue(issue,this,0,hallCount,kKindHall); else {uniforms(lit); glBindVertexArray(hallVao); drawStaticRange(indexedStatic&&hallIndexed,hallCount);} ++draws;
  }
  // True when slot `index` already holds `revision`, so a caller can skip building the model it would pass to cached().
  bool cacheCurrent(unsigned index,unsigned long long revision) const { const auto& cache=caches.at(index); return !cacheNeedsUpload(cache.valid,cache.revision,revision); }
@@ -767,15 +811,15 @@ void main() {
    const std::vector<GpuVertex> packed=packStaticModel(m,index,living,&cullable);
    if(!cache.vao) {glGenVertexArrays(1,&cache.vao);glGenBuffers(1,&cache.vbo);}
    glBindVertexArray(cache.vao);glBindBuffer(GL_ARRAY_BUFFER,cache.vbo);
-   glBufferData(GL_ARRAY_BUFFER,packed.size()*sizeof(GpuVertex),packed.data(),GL_STATIC_DRAW);attributes();
+    uploadStaticGeometry(packed,cache.ibo,cache.indexed,!isActorCacheIndex(index),cache.count);attributes();
    if(glGetError()!=GL_NO_ERROR) throw std::runtime_error("Static GPU model upload failed");
-   cache.count=static_cast<GLsizei>(packed.size());cache.revision=revision;cache.valid=true;cache.cullable=cullable;
+   cache.revision=revision;cache.valid=true;cache.cullable=cullable;
    uploadBytes+=packed.size()*sizeof(GpuVertex); if(index==kHallWeatherCacheIndex) noteHallLayerBUpload(packed.size()*sizeof(GpuVertex));
    if(isActorCacheIndex(index)) seatDirty=true;
   } else if(cache.pendingValid && cache.pendingRevision==revision) { cache.pendingValid=false;cache.pendingPacked.clear(); }
   glStats.group=isActorCacheIndex(index)?Models:StaticWorld;
   if(stream&&seatReady&&isActorCacheIndex(index)&&queueSeat(index-unsigned(kRenderCacheStaticSlots),x,z,bob,fx,fz,barHealth,barCharge,barRevive,breathLift)) {cache.queued=true;++draws;return;}
-  if(stream) {stream->queue(issue,this,payload,cache.count,kindForCacheIndex(index),x,z,bob,fx,fz,barHealth,barCharge,barRevive,breathLift);cache.queued=true;}else {uniforms(lit); if(locations[0].bars>=0) glUniform3f(locations[0].bars,barHealth,barCharge,barRevive); if(locations[0].breath>=0) glUniform1f(locations[0].breath,breathLift); glBindVertexArray(cache.vao);glDrawArrays(GL_TRIANGLES,0,cache.count);} ++draws;
+  if(stream) {stream->queue(issue,this,payload,cache.count,kindForCacheIndex(index),x,z,bob,fx,fz,barHealth,barCharge,barRevive,breathLift);cache.queued=true;}else {uniforms(lit); if(locations[0].bars>=0) glUniform3f(locations[0].bars,barHealth,barCharge,barRevive); if(locations[0].breath>=0) glUniform1f(locations[0].breath,breathLift); glBindVertexArray(cache.vao);drawStaticRange(cache.indexed,cache.count);} ++draws;
  }
  // Chunked prefetch (transition residency): upload at most
  // chunkVerts of `revision` into the slot's alternate VBO and swap
@@ -793,8 +837,11 @@ void main() {
   if(chunkVerts<=0) return false;
   if(!cache.pendingValid || cache.pendingRevision!=revision) {
    cache.pendingPacked=packStaticModel(m,index,false,&cache.pendingCullable);
+    cache.pendingIndexed=indexedStatic&&!isActorCacheIndex(index)&&!cache.pendingPacked.empty();
+    if(cache.pendingIndexed) { std::vector<GpuVertex> unique; buildStaticIndex(cache.pendingPacked,unique,cache.pendingIndices); cache.pendingIndexCount=static_cast<int>(cache.pendingPacked.size()); cache.pendingPacked=std::move(unique); } else cache.pendingIndices.clear();
    cache.pendingTotal=static_cast<int>(cache.pendingPacked.size());cache.pendingUploaded=0;cache.pendingRevision=revision;cache.pendingValid=true;
    if(!cache.altVao) {glGenVertexArrays(1,&cache.altVao);glGenBuffers(1,&cache.altVbo);}
+    if(cache.pendingIndexed) { if(!cache.altIbo) glGenBuffers(1,&cache.altIbo); glBindVertexArray(cache.altVao); glBindBuffer(GL_ELEMENT_ARRAY_BUFFER,cache.altIbo); glBufferData(GL_ELEMENT_ARRAY_BUFFER,static_cast<GLsizeiptr>(cache.pendingIndices.size()*sizeof(std::uint32_t)),cache.pendingIndices.data(),GL_STATIC_DRAW); } else if(cache.altIbo) { glBindVertexArray(cache.altVao); glBindBuffer(GL_ELEMENT_ARRAY_BUFFER,0); }
    glBindVertexArray(cache.altVao);glBindBuffer(GL_ARRAY_BUFFER,cache.altVbo);
    glBufferData(GL_ARRAY_BUFFER,static_cast<GLsizeiptr>(std::max(1,cache.pendingTotal))*static_cast<GLsizeiptr>(sizeof(GpuVertex)),nullptr,GL_STATIC_DRAW);attributes();
    if(glGetError()!=GL_NO_ERROR) throw std::runtime_error("Static GPU prefetch allocation failed");
@@ -808,8 +855,8 @@ void main() {
    cache.pendingUploaded+=n;uploadBytes+=static_cast<std::size_t>(n)*sizeof(GpuVertex);
   }
   if(cache.pendingUploaded>=cache.pendingTotal) {
-   std::swap(cache.vao,cache.altVao);std::swap(cache.vbo,cache.altVbo);
-   cache.count=static_cast<GLsizei>(cache.pendingTotal);cache.revision=cache.pendingRevision;cache.valid=true;cache.cullable=cache.pendingCullable;
+   std::swap(cache.vao,cache.altVao);std::swap(cache.vbo,cache.altVbo);std::swap(cache.ibo,cache.altIbo);cache.indexed=cache.pendingIndexed;
+   cache.count=static_cast<GLsizei>(cache.pendingIndexed?cache.pendingIndexCount:cache.pendingTotal);cache.revision=cache.pendingRevision;cache.valid=true;cache.cullable=cache.pendingCullable;
    if(index==kHallWeatherCacheIndex) noteHallLayerBUpload(static_cast<std::size_t>(cache.pendingTotal)*sizeof(GpuVertex));
    cache.pendingValid=false;cache.pendingPacked.clear();
    if(isActorCacheIndex(index)) seatDirty=true;
@@ -825,8 +872,11 @@ void main() {
   if(chunkVerts<=0) return false;
   if(!hallPendingValid) {
    hallPendingPacked=packHallModel(m,hallPendingCullable);
+   hallPendingIndexed=indexedStatic&&!hallPendingPacked.empty();
+   if(hallPendingIndexed) { std::vector<GpuVertex> unique; buildStaticIndex(hallPendingPacked,unique,hallPendingIndices); hallPendingPacked=std::move(unique); } else hallPendingIndices.clear();
    hallPendingTotal=static_cast<int>(hallPendingPacked.size());hallPendingUploaded=0;hallPendingValid=true;
    if(!hallAltVao) {glGenVertexArrays(1,&hallAltVao);glGenBuffers(1,&hallAltVbo);}
+   if(hallPendingIndexed) { if(!hallAltIbo) glGenBuffers(1,&hallAltIbo); glBindVertexArray(hallAltVao); glBindBuffer(GL_ELEMENT_ARRAY_BUFFER,hallAltIbo); glBufferData(GL_ELEMENT_ARRAY_BUFFER,static_cast<GLsizeiptr>(hallPendingIndices.size()*sizeof(std::uint32_t)),hallPendingIndices.data(),GL_STATIC_DRAW); } else if(hallAltIbo) { glBindVertexArray(hallAltVao); glBindBuffer(GL_ELEMENT_ARRAY_BUFFER,0); }
    glBindVertexArray(hallAltVao);glBindBuffer(GL_ARRAY_BUFFER,hallAltVbo);
    glBufferData(GL_ARRAY_BUFFER,static_cast<GLsizeiptr>(std::max(1,hallPendingTotal))*static_cast<GLsizeiptr>(sizeof(GpuVertex)),nullptr,GL_STATIC_DRAW);attributes();
    if(glGetError()!=GL_NO_ERROR) throw std::runtime_error("Hall prefetch allocation failed");
@@ -840,8 +890,8 @@ void main() {
    hallPendingUploaded+=n;uploadBytes+=static_cast<std::size_t>(n)*sizeof(GpuVertex);
   }
   if(hallPendingUploaded>=hallPendingTotal) {
-   std::swap(hallVao,hallAltVao);std::swap(hallVbo,hallAltVbo);
-   hallCount=static_cast<GLsizei>(hallPendingTotal); hallCullable=hallPendingCullable; noteHallLayerAUpload(static_cast<std::size_t>(hallPendingTotal)*sizeof(GpuVertex));
+   std::swap(hallVao,hallAltVao);std::swap(hallVbo,hallAltVbo);std::swap(hallIbo,hallAltIbo);hallIndexed=hallPendingIndexed;
+   hallCount=static_cast<GLsizei>(hallPendingIndexed?hallPendingIndices.size():static_cast<std::size_t>(hallPendingTotal)); hallCullable=hallPendingCullable; noteHallLayerAUpload(static_cast<std::size_t>(hallPendingTotal)*sizeof(GpuVertex));
    hallPendingValid=false;hallPendingPacked.clear();
    return true;
   }
@@ -1079,10 +1129,10 @@ void main() {
   if(!ok) { glDeleteFramebuffers(1,&shadowFbo); shadowFbo=0; glDeleteTextures(1,&shadowTex); shadowTex=0; shadowFailed=true; return false; }
   return true;
  }
- void uniformsDepth() {
+ void uniformsDepth(bool resetPose=true) {
   glUseProgram(depth);
   glUniformMatrix4fv(depthLocations.shadowMatrix,1,GL_FALSE,shadowMatrix.m);
-  glUniform3f(depthLocations.actor,0,0,0); glUniform2f(depthLocations.facing,0,0); if(depthLocations.bars>=0) glUniform3f(depthLocations.bars,1,1,1); if(depthLocations.breath>=0) glUniform1f(depthLocations.breath,0.f);
+  if(resetPose) {glUniform3f(depthLocations.actor,0,0,0); glUniform2f(depthLocations.facing,0,0); if(depthLocations.bars>=0) glUniform3f(depthLocations.bars,1,1,1); if(depthLocations.breath>=0) glUniform1f(depthLocations.breath,0.f);}
   if(seatReady) glUniform1f(seatLocations[1].batch,0.f);
   if(morphReady) glUniform2f(morphLocations[1].b,0.f,0.f);
  }
@@ -1095,23 +1145,25 @@ void main() {
   if(c.kind==kKindShadowBlob || c.kind==kKindEggs) return;
   glStats.group=ShadowDepth; // R0: depth draws count in their own group
   auto& g=*static_cast<GpuScene*>(owner);
-  g.uniformsDepth();
+  const bool posed=isActorKind(c.kind)||isDistrictKind(c.kind)||isNpcKind(c.kind)||isWayfindingArrowKind(c.kind);
+  g.uniformsDepth(!posed); // RT-11 (E8): posed draws set their pose below
   if(c.kind==kKindSeatBatch) {g.drawSeats(c,g.seatLocations[1]);return;}
   if(c.kind==kKindForgeMorph) {g.drawMorph(c,g.morphLocations[1]);return;} // R5: posed Forge boss casts its posed shadow
   if(c.kind==kKindBoss) g.bossUniforms(c,g.bossLocations[1]);
-  if(isActorKind(c.kind)||isDistrictKind(c.kind)||isNpcKind(c.kind)||isWayfindingArrowKind(c.kind)) {glUniform3f(g.depthLocations.actor,c.r,c.g,c.b);glUniform2f(g.depthLocations.facing,c.a,c.d); if(g.depthLocations.bars>=0) glUniform3f(g.depthLocations.bars,c.e,c.f,c.h); if(g.depthLocations.breath>=0) glUniform1f(g.depthLocations.breath,c.i);}
+  if(posed) {glUniform3f(g.depthLocations.actor,c.r,c.g,c.b);glUniform2f(g.depthLocations.facing,c.a,c.d); if(g.depthLocations.bars>=0) glUniform3f(g.depthLocations.bars,c.e,c.f,c.h); if(g.depthLocations.breath>=0) glUniform1f(g.depthLocations.breath,c.i);}
   if(c.kind==kKindDynamic) {
    glBindVertexArray(g.vao);glBindBuffer(GL_ARRAY_BUFFER,g.stream->buffers[g.stream->current]);
    bindCompactAttribs(c.offset);
   } else glBindVertexArray(c.kind==kKindHall?g.hallVao:g.caches[size_t(cacheIndexForKind(c.kind))].vao);
-  glDrawArrays(GL_TRIANGLES,0,c.count);
+  drawStaticRange(g.kindIndexed(c.kind),c.count);
  }
  static void issue(void* owner,const VertexStream::Command& c) {
   auto& g=*static_cast<GpuScene*>(owner);
   glStats.group=c.kind==kKindEggs?Eggs:c.kind==kKindShadowBlob?Shadows:((c.kind>=kKindHall&&c.kind<kKindActorBase)||isDistrictKind(c.kind))?StaticWorld:Models;
   glDisable(GL_BLEND);glDepthMask(GL_TRUE);
   if(c.kind==kKindEggs) {g.uniforms(g.eggs);glBindVertexArray(g.eggVao);glDrawArraysInstanced(GL_TRIANGLES,0,c.count,kDecorativeEggs);return;}
-  g.uniforms(g.lit,c.kind==kKindShadowBlob);
+  const bool posed=isActorKind(c.kind)||isDistrictKind(c.kind)||isNpcKind(c.kind)||isWayfindingArrowKind(c.kind);
+  g.uniforms(g.lit,c.kind==kKindShadowBlob,!posed); // RT-11 (E8): posed draws set their pose below
   // debug.ramen.cull_backfaces: culling is on only around a draw whose
   // geometry was prepared (closed parts wound CCW-outward, open parts
   // two-sided), and is switched back off after it, so every other draw in
@@ -1121,13 +1173,13 @@ void main() {
   if(c.kind==kKindSeatBatch) {g.drawSeats(c,g.seatLocations[0]);if(cull) glDisable(GL_CULL_FACE);return;}
   if(c.kind==kKindForgeMorph) {g.drawMorph(c,g.morphLocations[0]);return;}
   if(c.kind==kKindBoss) g.bossUniforms(c,g.bossLocations[0]);
-  if(isActorKind(c.kind)||isDistrictKind(c.kind)||isNpcKind(c.kind)||isWayfindingArrowKind(c.kind)) {glUniform3f(g.locations[0].actor,c.r,c.g,c.b);glUniform2f(g.locations[0].facing,c.a,c.d); if(g.locations[0].bars>=0) glUniform3f(g.locations[0].bars,c.e,c.f,c.h); if(g.locations[0].breath>=0) glUniform1f(g.locations[0].breath,c.i);}
+  if(posed) {glUniform3f(g.locations[0].actor,c.r,c.g,c.b);glUniform2f(g.locations[0].facing,c.a,c.d); if(g.locations[0].bars>=0) glUniform3f(g.locations[0].bars,c.e,c.f,c.h); if(g.locations[0].breath>=0) glUniform1f(g.locations[0].breath,c.i);}
   if(c.kind==kKindDynamic||c.kind==kKindShadowBlob) {
    glBindVertexArray(g.vao);glBindBuffer(GL_ARRAY_BUFFER,g.stream->buffers[g.stream->current]);
    bindCompactAttribs(c.offset);
    if(c.kind==kKindShadowBlob) {glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);glDepthMask(GL_FALSE);}
   } else glBindVertexArray(c.kind==kKindHall?g.hallVao:g.caches[size_t(cacheIndexForKind(c.kind))].vao);
-  glDrawArrays(GL_TRIANGLES,0,c.count);glDepthMask(GL_TRUE);glDisable(GL_BLEND);
+  drawStaticRange(g.kindIndexed(c.kind),c.count);glDepthMask(GL_TRUE);glDisable(GL_BLEND);
   if(cull) glDisable(GL_CULL_FACE);
  }
  void shadow(float x,float z,float rx,float rz,float opacity=.22f) {

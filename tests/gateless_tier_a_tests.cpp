@@ -55,7 +55,7 @@ int main() {
    ++crossings;
   }
  }
- require(crossings==30,"walk-through: all 30 directed crossings covered");
+ require(crossings==24,"walk-through: all 24 directed crossings covered (RT-13 grid)");
  // 2. No Confirm is advertised; the prompt names the walk.
  {
   HEAP_SESSION(s); exploreIn(s,AreaId::Market,1u);

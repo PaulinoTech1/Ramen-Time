@@ -108,9 +108,9 @@ int main() {
   HEAP_SESSION(s); exploreIn(s,AreaId::Market,1);
   require(has(s.firstGateDirection(AreaId::Canal),"A boss waits just inside"),
           "Market east warns of the Titan waiting inside Canal");
-  HEAP_SESSION(k); exploreIn(k,AreaId::KelleySquare,1);
+  HEAP_SESSION(k); exploreIn(k,AreaId::NorwichStreet,1); // RT-13 grid: the Common's south gate is Foster Street from Norwich Street
   require(has(k.firstGateDirection(AreaId::WorcesterCommon),"A boss waits just inside"),
-          "Kelley north warns of the Chalk Comb waiting inside the Common");
+          "Norwich north warns of the Chalk Comb waiting inside the Common");
   require(has(s.firstGateDirection(AreaId::PortlandStreet),"A boss waits just inside"),
           "Market west warns of the Rail Conductor waiting inside Portland Street");
   require(!has(s.firstGateDirection(AreaId::QuinsigamondLake),"A boss waits just inside"),

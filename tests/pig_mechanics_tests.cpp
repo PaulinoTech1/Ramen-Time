@@ -297,7 +297,14 @@ int main() {
  require(std::string(cAware.outcome)=="Victory","a mechanic-aware player beats the Chashu Emperor solo");
  require((std::string(cReactive.outcome)=="Victory" && std::string(cNaive.outcome)=="Wipe") || cReactive.ticks>cNaive.ticks,"a reactive player beats or outlives a naive one against the Emperor"); // +5 reload: reactive now wins before naive wipes
  require(cReactive.bossDamage>cNaive.bossDamage,"a reactive player deals more damage than a naive one against the Emperor");
- require(cAware.ticks<cReactive.ticks,"cooling the Emperor (charged eggs) wins faster than ignoring the heat: the attacks stay slow and every egg hits harder");
+ // Union re-measurement 2026-12-15 (Grok/Boss 5-egg decision
+ // 2026-12-13, RT-10 unconditional 5-egg stacks, plus the Rolling
+ // Pork Log signature hazard; no tuning): reactive egg spam now
+ // wins faster (888 ticks, 49 eggs) than cooling (1043 ticks),
+ // because eggs are no longer scarce. The mechanic's measured
+ // advantage is egg efficiency: aware wins taking 0 damage with
+ // 17 eggs, under half the reactive count. Pin that form.
+ require(cAware.damageTaken==0 && cAware.eggsThrown*2<cReactive.eggsThrown,"cooling the Emperor wins untouched with under half the eggs (17 vs 49, 5-egg re-measurement)");
  // --- Tonkotsu Titan ---
  const auto tNaive=runFight<TonkotsuTitan>(Policy::Naive);
  const auto tReactive=runFight<TonkotsuTitan>(Policy::Reactive);

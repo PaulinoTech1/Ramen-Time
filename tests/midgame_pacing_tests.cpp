@@ -44,7 +44,7 @@ static unsigned visitedMask(std::initializer_list<AreaId> areas) {
 }
 int main() {
  // --- Measured pacing table, seals 4..10 (into-seal legs) ---
- const int wantHops[7]={1,2,3,2,1,4,1};
+ const int wantHops[7]={1,2,3,1,1,3,1}; // RT-13 grid re-measure
  const int wantHp[7]={550,600,550,600,650,650,700};
  const int wantXp[7]={250,250,450,450,450,450,450};
  for(int seal=4;seal<=10;seal++) {
@@ -55,7 +55,9 @@ int main() {
   require(encounterScaling(static_cast<BossId>(seal-1)).baseHealth==wantHp[seal-4],"solo HP ladder matches the measured table");
   require(bossVictoryXp(static_cast<BossId>(seal-1))==wantXp[seal-4],"production XP band matches the measured table");
  }
- // The longest leg in the whole campaign is into seal 9.
+ // The longest leg in the whole campaign is into seal 2 (RT-13 grid: the
+ // Titan holds the Canal west gate, so Canal -> Portland runs five
+ // districts the long way round; seal 9 was the four-district leg before).
  {
   int longest=0,longestSeal=0;
   for(int seal=2;seal<=14;seal++) {
@@ -65,7 +67,7 @@ int main() {
    const int hops=static_cast<int>(route.path.size())-1;
    if(hops>longest) { longest=hops; longestSeal=seal; }
   }
-  require(longest==4 && longestSeal==9,"the four-district leg into seal 9 is the campaign's longest");
+  require(longest==5 && longestSeal==2,"the five-district leg into seal 2 is the campaign's longest");
  }
  // --- Halfway milestone surfaced ---
  {
@@ -83,12 +85,14 @@ int main() {
  }
  // --- Long-leg route naming ---
  {
-  // Seal 9 from Elm Park: Elm -> Common -> Kelley -> Southbridge -> Lake.
+  // Seal 9 from Elm Park: Elm -> Norwich -> Southbridge -> Lake along the
+  // south row of the RT-13 grid (Common-Elm is gone; north/south
+  // crossings cost their real length, 17.5 instead of 13).
   HEAP_SESSION(s);
   midgameState(s,8,AreaId::ElmPark,visitedMask({AreaId::Market,AreaId::Canal,AreaId::KelleySquare,AreaId::WorcesterCommon,AreaId::PortlandStreet,AreaId::SouthbridgeStreet,AreaId::NorwichStreet,AreaId::QuinsigamondLake,AreaId::ElmPark}));
   const std::string goal=s.explorationGoal();
-  require(has(goal,"Four districts away"),"four-district objective names the route length");
-  require(has(goal,"through Worcester Common, Kelley Square, and Southbridge Street"),"long objective names the visited districts on the way");
+  require(has(goal,"Three districts away"),"three-district objective names the route length");
+  require(has(goal,"through Norwich Street and Southbridge Street"),"long objective names the visited districts on the way");
   require(has(goal,"Miss Ramen on Southbridge Street is on the way"),"long objective names the eat/rest stop on the way");
  }
  {
@@ -97,8 +101,8 @@ int main() {
   HEAP_SESSION(s);
   midgameState(s,8,AreaId::ElmPark,visitedMask({AreaId::Market,AreaId::ElmPark,AreaId::QuinsigamondLake}));
   const std::string goal=s.explorationGoal();
-  require(has(goal,"Four districts away"),"route length is named even through unvisited districts");
-  require(lacks(goal,"through Worcester Common"),"unvisited intermediate districts are never named");
+  require(has(goal,"Three districts away"),"route length is named even through unvisited districts");
+  require(lacks(goal,"through Norwich Street"),"unvisited intermediate districts are never named");
   require(lacks(goal,"Miss Ramen"),"no stop advertised in an unvisited district");
  }
  {

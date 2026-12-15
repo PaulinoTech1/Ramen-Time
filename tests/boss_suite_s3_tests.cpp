@@ -43,7 +43,9 @@ Inputs stickSlot(int slot,float x,float z) { Inputs in=idle(); in[static_cast<st
 Inputs pressSlot(int slot,bool interact,bool dodge) { Inputs in=idle(); in[static_cast<std::size_t>(slot)].interact=interact; in[static_cast<std::size_t>(slot)].dodge=dodge; return in; }
 void navStep(Session& s,unsigned presence,float z) { s.step(stickSlot(0,0.f,z),presence); s.step(idle(),presence); }
 void tierStep(Session& s,unsigned presence,float x) { s.step(stickSlot(0,x,0.f),presence); s.step(idle(),presence); }
-void confirmStep(Session& s,unsigned presence) { s.step(pressSlot(0,true,false),presence); s.step(idle(),presence); }
+// RT-8: a Confirm on boss select opens the item loadout; the second
+// Confirm (focus starts on Start fight) launches with the default kits.
+void confirmStep(Session& s,unsigned presence) { const bool fromSelect=s.suite.screen==SuiteScreen::Select; s.step(pressSlot(0,true,false),presence); s.step(idle(),presence); if(fromSelect && s.suite.screen==SuiteScreen::Loadout) { s.step(pressSlot(0,true,false),presence); s.step(idle(),presence); } }
 void dodgeStep(Session& s,unsigned presence) { s.step(pressSlot(0,false,true),presence); s.step(idle(),presence); }
 // Force a victory: the boss at zero HP resolves on the next step.
 // Copied from the S1 suite.

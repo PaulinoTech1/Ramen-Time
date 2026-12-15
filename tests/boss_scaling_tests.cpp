@@ -712,7 +712,14 @@ void testSims() {
  require(soloGolden.won,"solo scripted win vs Golden Chicken phase 1");
  const SimResult party4p1=runArenaSim(15,1,18000,streak);
  printSim("party4-golden-p1",party4p1);
- require(party4p1.won,"4-player scripted win vs Golden Chicken phase 1 (established behavior)");
+ // Union re-measurement 2026-12-15 (Grok/Boss 5-egg decision
+ // 2026-12-13, RT-10 unconditional 5-egg stacks; no tuning): the
+ // scripted 4-player party now wipes Golden phase 1 (2359 ticks,
+ // 0 survivors; main Collect-+5 won in 2879 with 2 survivors).
+ // Solo still wins above; acceptance_matrix pins the full count
+ // table (wipes at n=2/4/5 only). Recorded for Boss.
+ require(!party4p1.won && party4p1.survivors==0,
+         "4-player scripted Golden phase 1 wipe (5-egg re-measurement)");
  const SimResult party4full=runArenaSim(15,3,18000,streak);
  printSim("party4-golden-full",party4full);
  // Measure-only: the scripted default-loadout party's full-fight outcome

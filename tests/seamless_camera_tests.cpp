@@ -105,19 +105,22 @@ int main() {
   require(near(cam.frame(gameplayCameraFrame()).panX,3.25f),"the glide settles on the party back in the Market");
   requireNoStrand(w,"world valid after the west crossing, no player stranded");
  }
- // --- No snap across a cross-street crossing (Kelley Square -> Worcester Common, Main Street) ---
+ // --- No snap across a cross-street crossing (Shrewsbury Street -> Kelley Square, Grafton Street) ---
+ // RT-13 grid: Main Street (Kelley-Common) is gone; Grafton Street joins
+ // Kelley Square to Shrewsbury Street one block south of it.
  {
   DistrictWorld w; w.enter(15);
-  // Walk the chain east to Kelley Square first, so the visits match the areas.
+  // Walk east to Kelley Square and south to Shrewsbury Street first, so the visits match the areas.
   gatherAtEastGate(w); w.gateCooldown=0; require(w.travel(0,15),"Market -> Canal");
   gatherAtEastGate(w); w.gateCooldown=0; require(w.travel(0,15),"Canal -> Kelley Square");
-  require(w.area==AreaId::KelleySquare,"party is in Kelley Square");
-  ExplorationCamera cam; cam.update(w,15); // anchors in Kelley Square
+  gatherAtSouthGate(w); w.gateCooldown=0; require(w.travel(0,15),"Kelley Square -> Shrewsbury Street");
+  require(w.area==AreaId::ShrewsburyStreet,"party is on Shrewsbury Street");
+  ExplorationCamera cam; cam.update(w,15); // anchors on Shrewsbury Street
   gatherAtNorthGate(w); cam.update(w,15);
   const float beforeZ=cam.worldFocusZ();
   w.gateCooldown=0;
-  require(w.travel(0,15),"party at the north gate travels up Main Street");
-  require(w.area==AreaId::WorcesterCommon,"crossed into Worcester Common");
+  require(w.travel(0,15),"party at the north gate travels up Grafton Street");
+  require(w.area==AreaId::KelleySquare,"crossed into Kelley Square");
   cam.update(w,15);
   // North crossing: the centroid went from (0, -8.78) to (0, 6.03) local,
   // which is -2.75 in world z (the north/south pitch is 17.56).
@@ -125,14 +128,14 @@ int main() {
   require(std::abs(cam.worldFocusZ()-beforeZ)<=3.f,"no snap on the cross-street crossing");
   require(near(cam.frame(gameplayCameraFrame()).panZ,12.78f),"cross-street pan starts continuous across the seam");
   for(int t=0;t<18;t++) cam.update(w,15);
-  require(near(cam.frame(gameplayCameraFrame()).panZ,6.03f),"the glide settles on the party in the Common");
+  require(near(cam.frame(gameplayCameraFrame()).panZ,6.03f),"the glide settles on the party in Kelley Square");
   requireNoStrand(w,"world valid after the north crossing, no player stranded");
-  // And back south (Common -> Kelley Square).
+  // And back south (Kelley Square -> Shrewsbury Street).
   gatherAtSouthGate(w); cam.update(w,15);
   const float southBefore=cam.worldFocusZ();
   w.gateCooldown=0;
-  require(w.travel(0,15),"party at the south gate travels back down Main Street");
-  require(w.area==AreaId::KelleySquare,"crossed back into Kelley Square");
+  require(w.travel(0,15),"party at the south gate travels back down Grafton Street");
+  require(w.area==AreaId::ShrewsburyStreet,"crossed back onto Shrewsbury Street");
   cam.update(w,15);
   require(near(cam.worldFocusZ()-southBefore,2.75f),"south crossing moves the world focus by the party's own step south");
   require(std::abs(cam.worldFocusZ()-southBefore)<=3.f,"no snap on the south crossing");
@@ -181,21 +184,29 @@ int main() {
  // --- No strand on a full-chain walk east and back, with the world valid at every crossing ---
  {
   DistrictWorld w; w.enter(15);
-  const AreaId eastChain[4]={AreaId::Canal,AreaId::KelleySquare,AreaId::SouthbridgeStreet,AreaId::QuinsigamondLake};
+  // RT-13 grid: the north row runs Common - Portland - Market - Canal -
+  // Kelley Square, so walk it west to the Common, east to Kelley, and back.
+  const AreaId westStart[2]={AreaId::PortlandStreet,AreaId::WorcesterCommon};
+  for(const auto dest:westStart) {
+   gatherAtWestGate(w); w.gateCooldown=0;
+   require(w.travel(0,15),"full-chain westward travel");
+   require(w.area==dest,"full-chain westward travel reaches the next area");
+  }
+  const AreaId eastChain[4]={AreaId::PortlandStreet,AreaId::Market,AreaId::Canal,AreaId::KelleySquare};
   for(const auto dest:eastChain) {
    gatherAtEastGate(w); w.gateCooldown=0;
    require(w.travel(0,15),"full-chain eastward travel");
    require(w.area==dest,"full-chain eastward travel reaches the next area");
    requireNoStrand(w,"world valid after a full-chain eastward crossing, no player stranded");
   }
-  const AreaId westChain[4]={AreaId::SouthbridgeStreet,AreaId::KelleySquare,AreaId::Canal,AreaId::Market};
+  const AreaId westChain[4]={AreaId::Canal,AreaId::Market,AreaId::PortlandStreet,AreaId::WorcesterCommon};
   for(const auto dest:westChain) {
    gatherAtWestGate(w); w.gateCooldown=0;
    require(w.travel(0,15),"full-chain westward travel");
    require(w.area==dest,"full-chain westward travel reaches the next area");
    requireNoStrand(w,"world valid after a full-chain westward crossing, no player stranded");
   }
-  require(w.visited==0x287u,"the full chain visited Market, Canal, Kelley Square, Southbridge Street, and the Lake");
+  require(w.visited==0x1Fu,"the full chain visited Market, Canal, Kelley Square, the Common, and Portland Street");
  }
  // --- Twelve players: the centroid loop covers all 12, and the crossing does not snap ---
  {

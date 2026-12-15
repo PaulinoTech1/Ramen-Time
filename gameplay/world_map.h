@@ -25,12 +25,12 @@ struct MapState { bool open{}; int owner{-1}; AreaId destination{AreaId::Count};
 // on every map derivation instead of indexing kAreas or shifting the
 // visited mask. Count itself is the no-area sentinel, also invalid here.
 inline bool mapAreaValid(AreaId id) { const int a=static_cast<int>(id); return a>=0 && a<kWorldAreas; }
-// The map order: the outdoor chain west to east, then the Technocopia
-// interiors. One home for the text map rows and destination cycling,
+// The map order (RT-13 grid): the outdoor districts row by row, north
+// row first, each row west to east, then the Technocopia interiors. One home for the text map rows and destination cycling,
 // so cycling steps through districts in the order the map shows them
 // (numeric AreaId order jumps Market -> Canal -> Kelley -> Common ->
 // Portland -> lobby, which reads as random against the schematic).
-inline constexpr std::array<AreaId,12> kMapOrder{{AreaId::ElmPark,AreaId::NorwichStreet,AreaId::WorcesterCommon,AreaId::PortlandStreet,AreaId::Market,AreaId::Canal,AreaId::KelleySquare,AreaId::SouthbridgeStreet,AreaId::QuinsigamondLake,AreaId::ShrewsburyStreet,AreaId::TechnocopiaLobby,AreaId::TechnocopiaResearch}};
+inline constexpr std::array<AreaId,12> kMapOrder{{AreaId::WorcesterCommon,AreaId::PortlandStreet,AreaId::Market,AreaId::Canal,AreaId::KelleySquare,AreaId::ElmPark,AreaId::NorwichStreet,AreaId::SouthbridgeStreet,AreaId::QuinsigamondLake,AreaId::ShrewsburyStreet,AreaId::TechnocopiaLobby,AreaId::TechnocopiaResearch}};
 // A map destination index from Java: 0..9 are the ten areas, 10 is
 // AreaId::Count (clear the destination). The JNI used to accept only
 // 0..9, so "clear" (9) set the destination to Quinsigamond Lake after
@@ -81,11 +81,18 @@ inline void forceCloseMap(MapState& m) { m.open=false; m.owner=-1; }
 // gate-to-gate edge. The 13 is the route-time abstraction, not the
 // literal camera gate pitch.
 inline constexpr float kMapEdgeOutdoor=13.f, kMapEdgeInterior=2.f;
+// RT-13 (Boss 2026-12-14, route times by real length): an area floor is
+// 16 wide west-to-east but 21.56 deep north-to-south (world.h tile
+// pitch), so a north/south crossing is 21.56/16 times as long as a
+// west/east one. North/south edges cost 13 * 21.56/16 = 17.5175.
+inline constexpr float kMapEdgeNorthSouth=kMapEdgeOutdoor*21.56f/16.f;
 inline bool mapEdge(AreaId a,AreaId b,float& distance) {
  if(!mapAreaValid(a) || !mapAreaValid(b) || a==b) return false;
  const auto& def=kAreas[static_cast<std::size_t>(a)];
- if(def.west==b || def.east==b) { distance=kMapEdgeOutdoor; return true; }
- if(def.south==b || def.north==b) { distance=kMapEdgeOutdoor; return true; }
+ // RT-13 grid: a street costs its length in blocks; the one connector
+ // street (Quinsigamond Lake to Shrewsbury Street) spans two blocks.
+ if(def.west==b || def.east==b) { distance=kMapEdgeOutdoor*static_cast<float>(gridStreetBlocks(a,b)); return true; }
+ if(def.south==b || def.north==b) { distance=kMapEdgeNorthSouth*static_cast<float>(gridStreetBlocks(a,b)); return true; }
  if((a==AreaId::PortlandStreet && b==AreaId::TechnocopiaLobby) || (a==AreaId::TechnocopiaLobby && b==AreaId::PortlandStreet)) { distance=kMapEdgeInterior; return true; }
  if((a==AreaId::TechnocopiaLobby && b==AreaId::TechnocopiaResearch) || (a==AreaId::TechnocopiaResearch && b==AreaId::TechnocopiaLobby)) { distance=kMapEdgeInterior; return true; }
  return false;
@@ -129,24 +136,31 @@ inline std::string areaShortName(AreaId area) {
 // units/tick (2.4/s), a scooter is 0.08 (4.8/s, exactly 2x). The times
 // are the walk the player still has to make; the map never teleports.
 struct MapRoute { std::vector<AreaId> path{}; float distance{}; float walkSeconds{}; float scooterSeconds{}; };
+// RT-13: Dijkstra by distance (was BFS by hop count). With equal edge
+// costs the two agree; with the longer north/south edges the route and
+// its times follow the shortest walk, not the fewest gates. Ties keep
+// the lowest area index, so the result is deterministic.
 inline MapRoute mapRoute(AreaId from,AreaId to,unsigned knownAreas=(1u<<static_cast<unsigned>(AreaId::Count))-1u) {
  MapRoute route;
  if(!mapAreaValid(from) || !mapAreaValid(to)) return route;
  if(from==to) { route.path.push_back(from); return route; }
  std::array<int,kWorldAreas> prev{}; prev.fill(-1);
- std::array<float,kWorldAreas> dist{}; dist.fill(0);
- std::array<AreaId,kWorldAreas> q{}; std::size_t qHead=0,qTail=0;
- q[qTail++]=from; prev[static_cast<std::size_t>(from)]=static_cast<int>(from);
- while(qHead<qTail) {
-  const auto cur=q[qHead++];
+ std::array<float,kWorldAreas> dist{}; dist.fill(std::numeric_limits<float>::infinity());
+ std::array<bool,kWorldAreas> done{}; done.fill(false);
+ dist[static_cast<std::size_t>(from)]=0.f; prev[static_cast<std::size_t>(from)]=static_cast<int>(from);
+ for(;;) {
+  int cur=-1;
+  for(int i=0;i<kWorldAreas;i++) if(!done[static_cast<std::size_t>(i)] && std::isfinite(dist[static_cast<std::size_t>(i)]) && (cur<0 || dist[static_cast<std::size_t>(i)]<dist[static_cast<std::size_t>(cur)])) cur=i;
+  if(cur<0) break;
+  done[static_cast<std::size_t>(cur)]=true;
+  if(cur==static_cast<int>(to)) break;
   for(int i=0;i<kWorldAreas;i++) {
    const auto next=static_cast<AreaId>(i);
    if((knownAreas&(1u<<static_cast<unsigned>(i)))==0) continue;
-   if(prev[static_cast<std::size_t>(next)]>=0) continue;
-   float d=0; if(!mapEdge(cur,next,d)) continue;
-   prev[static_cast<std::size_t>(next)]=static_cast<int>(cur);
-   dist[static_cast<std::size_t>(next)]=dist[static_cast<std::size_t>(cur)]+d;
-   q[qTail++]=next;
+   if(done[static_cast<std::size_t>(i)]) continue;
+   float d=0; if(!mapEdge(static_cast<AreaId>(cur),next,d)) continue;
+   const float nd=dist[static_cast<std::size_t>(cur)]+d;
+   if(nd<dist[static_cast<std::size_t>(i)]) { dist[static_cast<std::size_t>(i)]=nd; prev[static_cast<std::size_t>(i)]=cur; }
   }
  }
  if(prev[static_cast<std::size_t>(to)]<0) return route; // unreachable
@@ -319,16 +333,18 @@ inline bool bossSpotPosition(BossId id,float& x,float& z) {
 // circle is not a boss and guards nothing. Defeat state is party-wide
 // (RTBOSS 1); no new save record exists for guards.
 struct GateGuard { AreaId area; int side; BossId boss; };
-inline constexpr std::array<GateGuard,9> kGateGuards{{
+inline constexpr std::array<GateGuard,8> kGateGuards{{
  {AreaId::Canal,1,BossId::KettleWarden},         // pressure house (5,-2), 2.24 from the east gate
  {AreaId::PortlandStreet,-1,BossId::CensusHen},  // ledger office (-5,2), 2.24 from the west gate
  {AreaId::WorcesterCommon,1,BossId::Glassbeak},  // glass garden (5,2), 2.24 from the east gate
  {AreaId::PortlandStreet,1,BossId::RailConductor}, // rail platform (5,2), 2.24 from the east gate
- {AreaId::WorcesterCommon,-2,BossId::ChalkComb}, // geometry hall (0,8.48), 0.30 from the south gate: full coverage
+ {AreaId::WorcesterCommon,-2,BossId::ChalkComb}, // geometry hall (0,8.48), 0.30 from the south gate: full coverage (RT-13 grid: the south gate is Foster Street to Norwich Street)
  {AreaId::PortlandStreet,-1,BossId::LanternFowl},// lantern house (-5,-2), 2.24 from the west gate: second guard
  {AreaId::KelleySquare,-1,BossId::ChashuEmperor},// pork house (-5,-2), 2.24 from the west gate
  {AreaId::Canal,-1,BossId::TonkotsuTitan},       // broth lab (-5,-2), 2.24 from the west gate
- {AreaId::WorcesterCommon,-1,BossId::TruffleTyrant}, // truffle house (-5,2), 2.24 from the west gate
+ // RT-13 grid: the Truffle Tyrant no longer guards a gate. The Common
+ // has no west gate on the grid (Norwich Street is south of it, by
+ // Foster Street), so the truffle house (-5,2) is a venue only.
 }};
 // The first living guard of a gate, in table order. Returns Count when
 // the gate has no guard or every guard is beaten.
@@ -393,28 +409,32 @@ struct ObjectiveRoute {
 // same route as before.
 inline ObjectiveRoute objectiveRoute(AreaId from,AreaId to,const BossProgress& progress,unsigned knownAreas=(1u<<static_cast<unsigned>(AreaId::Count))-1u,AreaId avoidHop=AreaId::Count,bool openRecoveryReturn=false) {
  ObjectiveRoute route;
+ // RT-13: Dijkstra by distance, like mapRoute, so the objective route
+ // and the map route agree on the shortest walk once north/south
+ // edges are longer than west/east ones.
  auto search=[&](bool allowGuarded)->bool {
   route=ObjectiveRoute{};
   if(!mapAreaValid(from) || !mapAreaValid(to)) return false;
   if(from==to) { route.path.push_back(from); return true; }
   std::array<int,kWorldAreas> prev{}; prev.fill(-1);
-  std::array<float,kWorldAreas> dist{}; dist.fill(0);
-  // Perf depth 2: fixed ring instead of std::queue (deque chunks
-  // allocated per search); at most kWorldAreas areas ever queue.
-  std::array<AreaId,kWorldAreas> q{}; std::size_t qHead=0,qTail=0;
-  q[qTail++]=from; prev[static_cast<std::size_t>(from)]=static_cast<int>(from);
-  while(qHead<qTail) {
-   const auto cur=q[qHead++];
+  std::array<float,kWorldAreas> dist{}; dist.fill(std::numeric_limits<float>::infinity());
+  std::array<bool,kWorldAreas> done{}; done.fill(false);
+  dist[static_cast<std::size_t>(from)]=0.f; prev[static_cast<std::size_t>(from)]=static_cast<int>(from);
+  for(;;) {
+   int cur=-1;
+   for(int i=0;i<kWorldAreas;i++) if(!done[static_cast<std::size_t>(i)] && std::isfinite(dist[static_cast<std::size_t>(i)]) && (cur<0 || dist[static_cast<std::size_t>(i)]<dist[static_cast<std::size_t>(cur)])) cur=i;
+   if(cur<0) break;
+   done[static_cast<std::size_t>(cur)]=true;
+   if(cur==static_cast<int>(to)) break;
    for(int i=0;i<kWorldAreas;i++) {
     const auto next=static_cast<AreaId>(i);
     if((knownAreas&(1u<<static_cast<unsigned>(i)))==0) continue;
-    if(prev[static_cast<std::size_t>(next)]>=0) continue;
-    float d=0; if(!mapEdge(cur,next,d)) continue;
-    if(avoidHop!=AreaId::Count && cur==from && next==avoidHop) continue;
-    if(hopOriginGuard(cur,next,progress,openRecoveryReturn)!=BossId::Count && !allowGuarded) continue;
-    prev[static_cast<std::size_t>(next)]=static_cast<int>(cur);
-    dist[static_cast<std::size_t>(next)]=dist[static_cast<std::size_t>(cur)]+d;
-    q[qTail++]=next;
+    if(done[static_cast<std::size_t>(i)]) continue;
+    float d=0; if(!mapEdge(static_cast<AreaId>(cur),next,d)) continue;
+    if(avoidHop!=AreaId::Count && cur==static_cast<int>(from) && next==avoidHop) continue;
+    if(hopOriginGuard(static_cast<AreaId>(cur),next,progress,openRecoveryReturn)!=BossId::Count && !allowGuarded) continue;
+    const float nd=dist[static_cast<std::size_t>(cur)]+d;
+    if(nd<dist[static_cast<std::size_t>(i)]) { dist[static_cast<std::size_t>(i)]=nd; prev[static_cast<std::size_t>(i)]=cur; }
    }
   }
   if(prev[static_cast<std::size_t>(to)]<0) return false;
@@ -530,13 +550,18 @@ struct MapQuestMarker { AreaId area; std::string line; };
 // native draw cannot drift from the text map and no marker meaning
 // rides on hue alone.
 struct MapSchematicPos { float x; float z; };
+// RT-13 grid: each district block sits at its kAreaGrid position (2.4
+// apart west-to-east, 2.2 north-to-south), so the 3D map shows north and
+// south as well as west and east. The Technocopia spur rises north of
+// Portland Street, where no district stands.
+inline constexpr float kMapSchematicPitchX=2.4f,kMapSchematicPitchZ=2.2f;
 inline MapSchematicPos mapSchematicPos(AreaId id) {
- for(int i=0;i<12;i++) if(kMapOrder[static_cast<std::size_t>(i)]==id) {
-  if(id==AreaId::TechnocopiaLobby) return {-7.2f+1.6f*3.f,1.35f}; // Portland Street's x (chain index 3), computed identically so the spur aligns exactly
-  if(id==AreaId::TechnocopiaResearch) return {-7.2f+1.6f*3.f,3.1f};
-  return {-7.2f+1.6f*static_cast<float>(i),-1.2f};
- }
- return {0.f,0.f};
+ if(!mapAreaValid(id)) return {0.f,0.f};
+ const auto& g=kAreaGrid[static_cast<std::size_t>(id)];
+ const float x=(static_cast<float>(g.x)-2.5f)*kMapSchematicPitchX;
+ if(id==AreaId::TechnocopiaLobby) return {x,-2.9f};
+ if(id==AreaId::TechnocopiaResearch) return {x,-4.4f};
+ return {x,-0.9f+static_cast<float>(g.z)*kMapSchematicPitchZ};
 }
 // A marker box relative to its district block centre (dx/dz offsets,
 // absolute y, half-extents, matching the native box() convention).
@@ -584,7 +609,7 @@ inline MapMarkerBox mapHistoricalMarker(bool current) {
  const float top=current?0.95f:0.70f;
  return {-0.48f,top+0.30f,-0.48f,0.10f,0.30f,0.10f};
 }
-// Cross-street links for the schematic: the six north/south joins,
+// Cross-street links for the schematic: the north/south joins,
 // each once, drawn only when both ends are visited, the text map's
 // rule, so the schematic never reveals a shortcut to an unvisited
 // district. The native draw renders them dotted, distinct from the
@@ -602,7 +627,24 @@ inline std::vector<MapCrossLink> mapCrossStreetLinks(unsigned visited) {
  }
  return links;
 }
-// The text map (M12): the areas west-to-east, the player's current area,
+// RT-13 grid: the west/east streets, each once (from the west end),
+// drawn only when both ends are visited, like the cross-streets. They
+// replace the old always-on chain rail, so the schematic never shows a
+// street to an unvisited district. Solid, unlike the dotted
+// north/south links: pattern, not colour, tells them apart.
+inline std::vector<MapCrossLink> mapWestEastLinks(unsigned visited) {
+ std::vector<MapCrossLink> links;
+ for(int i=0;i<kWorldAreas;i++) {
+  const auto id=static_cast<AreaId>(i);
+  const auto east=kAreas[static_cast<std::size_t>(i)].east;
+  if(east==AreaId::Count) continue;
+  if((visited&(1u<<static_cast<unsigned>(id)))==0) continue;
+  if((visited&(1u<<static_cast<unsigned>(east)))==0) continue;
+  links.push_back({id,east});
+ }
+ return links;
+}
+// The text map (M12): the areas row by row (RT-13 grid order), the player's current area,
 // the boss markers per area (a boss shows as its name once discovered,
 // as "???" before, and as "beaten" once defeated), and the route to the
 // destination when one is set. Susano never appears unless discovered.
@@ -654,7 +696,7 @@ inline std::string mapText(const DistrictWorld& world,const BossProgress& progre
  // rule); the legend names the owner so a party member's ignored
  // presses do not read as a broken map.
  out+="Owner D-pad left/right: pick visited destination. Owner Map/Dodge: close.\n";
- // The outdoor chain west to east, then the Technocopia interiors:
+ // The grid rows north to south, each west to east, then the Technocopia interiors:
  // kMapOrder, shared with the schematic so the surfaces cannot drift.
  for(const auto id:kMapOrder) {
   const auto& def=kAreas[static_cast<std::size_t>(id)];
@@ -744,8 +786,8 @@ inline std::string mapText(const DistrictWorld& world,const BossProgress& progre
   }
   if(id==AreaId::NorwichStreet) out+="    Filming location: Dead City (2024).\n";
   // List each cross-street from both visited ends so either district names its exit.
-  if(def.south!=AreaId::Count && (world.visited&(1u<<static_cast<unsigned>(def.south)))) { out+="    Cross-street: "; out+=def.southStreet; out+=" to "; out+=kAreas[static_cast<std::size_t>(def.south)].name; out+=".\n"; }
-  if(def.north!=AreaId::Count && (world.visited&(1u<<static_cast<unsigned>(def.north)))) { out+="    Cross-street: "; out+=def.northStreet; out+=" to "; out+=kAreas[static_cast<std::size_t>(def.north)].name; out+=".\n"; }
+  if(def.south!=AreaId::Count && (world.visited&(1u<<static_cast<unsigned>(def.south)))) { out+="    Cross-street: south on "; out+=def.southStreet; out+=" to "; out+=kAreas[static_cast<std::size_t>(def.south)].name; out+=".\n"; }
+  if(def.north!=AreaId::Count && (world.visited&(1u<<static_cast<unsigned>(def.north)))) { out+="    Cross-street: north on "; out+=def.northStreet; out+=" to "; out+=kAreas[static_cast<std::size_t>(def.north)].name; out+=".\n"; }
  }
  // The Susano line states its state like every boss line: discovered,
  // gate open while the current campaign permits entry, beaten after the fall

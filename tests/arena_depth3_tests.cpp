@@ -94,7 +94,7 @@ int main(){
    return seen[idx(ix,iz)]!=0;
   };
   require(reach(1.6f,-3.5f),"counter front reachable from spawn pads");
-  require(reach(0.f,0.75f),"arena center lane reachable from spawn pads");
+  require(reach(0.f,-1.2f),"arena center lane reachable from spawn pads"); // RT-9: several arenas now hold deliberate cover at (0,0.75); probe the open floor in front of the boss start
  }
  require(shops.size()==19,"19 distinct shop names during fights");
  require(venues.size()==19,"19 distinct venue titles during fights");

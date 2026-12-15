@@ -97,14 +97,16 @@ int main() {
   }
   {
     // Seal 10 destination: Southbridge shop shut until Chimney
-    // falls, Lake shack open (Brine beaten) one gate east.
+    // falls. RT-13 grid: Norwich Street is now Southbridge's west
+    // neighbour, so its broth stand (one gate west) is the pick; the
+    // Lake shack one gate east is the other open shop.
     auto s = midgame(9, AreaId::SouthbridgeStreet, all);
     s->arena.players[0].health = 20;
     const std::string line = s->healGuidanceLine(1);
-    require(has(line, "Regatta Point Brine Shack"),
-            "Southbridge heal line names the Lake shack");
-    require(has(line, "Quinsigamond Lake"),
-            "Southbridge heal line names the Lake");
+    require(has(line, "Dead City Midnight Broth Stand"),
+            "Southbridge heal line names the Norwich stand");
+    require(has(line, "Norwich Street, one gate west"),
+            "Southbridge heal line names Norwich Street and the gate");
     require(!has(line, "Collect"), "Southbridge heal line drops Collect");
     float x = 0, z = 0;
     Session::WaypointIntent intent{};
@@ -112,7 +114,7 @@ int main() {
             "Southbridge waypoint resolves");
     require(intent == Session::WaypointIntent::NearestShop,
             "Southbridge arrow steers to the heal gate");
-    require(x > 0, "Southbridge heal gate is the east gate");
+    require(x < 0, "Southbridge heal gate is the west gate");
   }
   // --- Two-hop legs name the stop district they pass through. ---
   {
@@ -126,9 +128,11 @@ int main() {
     // Seal 7: Common -> Elm Park -> Norwich.
     auto t = midgame(6, AreaId::WorcesterCommon, all);
     const std::string tgoal = t->explorationGoal();
-    require(has(tgoal, "The Footbridge"),
-            "seal 7 goal names the Elm Park kiosk stop");
-    require(has(tgoal, "on the way"), "seal 7 goal marks the stop");
+    // RT-13 grid: Common -> Norwich is one hop south by Foster Street
+    // (Common-Elm is gone), so no stop sits on the way.
+    require(!has(tgoal, "Highland Footbridge Ramen Kiosk"),
+            "seal 7 goal names no Elm Park stop on the direct hop");
+    require(!has(tgoal, "on the way"), "seal 7 direct hop marks no stop");
     // Unvisited intermediate: no stop advertised.
     auto u = midgame(4, AreaId::PortlandStreet,
                      mask({AreaId::PortlandStreet, AreaId::QuinsigamondLake}));

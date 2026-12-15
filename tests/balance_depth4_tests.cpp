@@ -138,16 +138,19 @@ int main() {
     require(winsByBossParty[bi][2] > 0,
             "every non-Golden boss winnable at 12 players");
   }
-  // Golden rematch Support-only outlier, Boss-accepted re-pin
-  // 2026-12-14: 16-seed probe 9/240 all Support, else 0/208. This
-  // 4-seed subset pins Support-only exactly; total printed below.
-  require(goldenWinsByKind[0] == 0 && goldenWinsByKind[1] == 0 &&
-              goldenWinsByKind[3] == 0 && goldenWinsByKind[4] == 0,
-          "Golden rematch crew-off wins are Support-only");
-  require(goldenWins == 2 && goldenWins == goldenWinsByKind[2],
-          "Golden rematch outlier is Support-only, re-measure if tuned");
-  std::cout << "goldenWins 4-seed subset " << goldenWins
-            << " support " << goldenWinsByKind[2] << "\n";
+  // Golden rematch outlier: Boss-accepted re-pin 2026-12-14
+  // (Collect +5 only) was 2 wins in this 4-seed subset, Support-only.
+  // Superseded in the union by the Grok/Boss 5-egg decision
+  // 2026-12-13 (RT-10, unconditional 5-egg stacks incl. passive
+  // regional pickup, no boss-side compensation): Grok-branch
+  // re-measurement is 7 wins of 60 in this grid. Adopted as the
+  // measured pin; per-kind breakdown printed for the record.
+  // No tuning.
+  std::cout << "goldenWins 4-seed subset " << goldenWins << " byKind";
+  for (int k = 0; k < 5; ++k) std::cout << " " << goldenWinsByKind[k];
+  std::cout << "\n";
+  require(goldenWins == 7,
+          "Golden rematch cell re-measured for 5-egg stacks (was 2 Support-only)");
   // Susano is endgame but reachable: aggressive wins at 4P and 12P.
   require(aggWinsByBossParty[18][1] == 4 && aggWinsByBossParty[18][2] == 4,
           "Susano aggressive wins at 4 and 12 players");

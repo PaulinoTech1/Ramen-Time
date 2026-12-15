@@ -59,7 +59,8 @@ int main(){
  for(int p=0;p<3;p++){
   Session s;
   s.recordRegionalVictory(pigs[p],1u);
-  require(has(s.victoryBannerText(pigs[p],false,false),"gate it guarded stands open"),"first pig win names the opened gate");
+  // RT-13 grid: the Truffle Tyrant guards no gate, so only the gate pigs claim one.
+  require(pigs[p]==BossId::TruffleTyrant || has(s.victoryBannerText(pigs[p],false,false),"gate it guarded stands open"),"first pig win names the opened gate");
   s.recordRegionalVictory(pigs[p],1u);
   const std::string banner=s.victoryBannerText(pigs[p],false,false);
   require(!has(banner,"stands open"),"sparring re-win does not re-claim the gate opening");

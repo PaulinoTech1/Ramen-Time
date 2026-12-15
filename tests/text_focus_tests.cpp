@@ -10,7 +10,7 @@
 // JNI-composed first lines (Geno lesson header, WORCESTER) are recorded
 // mirror pairs in DECISIONS.md, pinned here through the branch
 // functions the JNI calls. Bounds carry headroom above the measured
-// maxima (guide 55 lines / 3835 chars, map 69 lines / 3699 chars with
+// maxima (guide 55 lines / 3835 chars, map 69 lines / 4720 chars with
 // all 12 areas; owner decision 2026-12-09: raise the map caps, the map
 // scrolls and keeps each cross-street under both ends):
 // they catch stacking regressions, not single-line content growth.
@@ -188,16 +188,19 @@ int main() {
    for(auto& b:s.bossProgress.bosses) { b.discovered=true; }
    measureBounds(mapText(s.world,s.bossProgress,d==kWorldAreas?AreaId::Count:static_cast<AreaId>(d),&s.historicalMap),ml,mc,mll);
   }
-  require(ml<=75,"the map stays within 75 lines (72 measured, Phase C door markers)");
+  require(ml<=75,"the map stays within 75 lines (69 measured union, door markers + historical map)");
   // Re-recorded 2026-12-11 (locked-area guidance, Boss request): the map now counts explored areas, marks each
   // visited district's guarded gates "(locked: ...)" and names the gate on each living guard's line; worst case
   // 3699 -> 3948 chars, lines 68 -> 69. The map is a scroll view; the budget moves 3900 -> 4000.
-  // Living Worcester Phase C: every discovered boss line carries its
-  // venue [door] position and the non-boss venues carry [door] lines;
-  // worst case measured 4890 chars / 72 lines. The map is a scroll
-  // view; the char budget moves 4400 -> 5000, line budget unchanged.
-  require(mc<=5000,"the map stays within 5000 chars (4890 measured, Phase C door markers)");
-  require(mll<=400,"no map line exceeds 400 chars (measured 383)");
+  // RT-13 (Boss 2026-12-14): each cross-street line now says north or south
+  // ("Cross-street: south on ..."); worst case 3948 -> 4066 chars. The map is a
+  // scroll view; the budget moves 4000 -> 4200.
+  // Union (grok flat grid + Living Worcester): [door] legend/entrance lines,
+  // door descriptors on boss lines, generic undiscovered doors, and the
+  // historical-map section stack in the worst case; measured 4066 -> 4720
+  // chars, 69 lines, longest 197. The map is a scroll view; budget 4200 -> 4900.
+  require(mc<=4900,"the map stays within 4900 chars (measured 4720 union)");
+  require(mll<=400,"no map line exceeds 400 chars (measured 197 union)");
  }
  // --- storyModalText: the open modal renders alone (Batch 2) ---
  // Correspondence: in a state where exactly one modal quest contributes,

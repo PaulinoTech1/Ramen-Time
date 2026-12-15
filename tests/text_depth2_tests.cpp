@@ -54,7 +54,7 @@ int main() {
   exploreIn(s,AreaId::Canal,0);
   const auto guide=s.explorationGuideText(15);
   require(guide.find("Hand-authored schematic: Green Street link")!=std::string::npos,"schematic keeps its opening");
-  require(guide.find("Cross-streets: Main Street joins Kelley Square to the Common;")!=std::string::npos,"schematic keeps cross-streets");
+  require(guide.find("Cross-streets: Foster Street joins the Common to Norwich Street;")!=std::string::npos,"schematic keeps cross-streets");
   require(guide.find("Not a navigation map.")!=std::string::npos,"schematic keeps its disclaimer");
   require(guide.find("east. Cross-streets") == std::string::npos,"schematic sentences are separate lines");
  }

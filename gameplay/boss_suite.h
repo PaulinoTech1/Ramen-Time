@@ -45,10 +45,12 @@
 #include <string>
 #include "arena.h"
 #include "boss_registry.h"
+#include "boss_signatures.h"
 #include "levels.h"
 #include "loadouts.h"
 #include "mastery.h"
 #include "soy.h"
+#include <algorithm>
 namespace ramen {
 // Which fight a row launches. Encounter rows run through
 // RegionalFight; the Opening row runs the main-arena fight
@@ -248,6 +250,24 @@ inline unsigned suiteTierSoyOwned(SuiteTier tier) {
 // loadout's slotted techniques, mastery tier from the equipped
 // techniques' XP via masteryTier/masteryName, soy name from kSoy
 // via suiteTierSoy. The line follows the tier picker as it cycles.
+// RT-10 (Grok Bot): a boss's signature attacks for the Boss Suite, from
+// boss_signatures.h. Words only (no colour cue); the select screen shows the
+// summary line for the highlighted boss, the loadout card the full lines.
+inline std::string suiteAttackSummaryLine(BossId id) {
+ const auto& s=bossSignature(id);
+ std::string out="Attacks: ";
+ for(int i=0;i<3;i++) { if(i) out+=" | "; out+=s.attacks[static_cast<std::size_t>(i)]; }
+ out+=" | Arena: ";
+ out+=s.hazard;
+ return out;
+}
+inline std::string suiteAttackDetailText(BossId id) {
+ const auto& s=bossSignature(id);
+ std::string out="Watch for:\n";
+ for(int i=0;i<3;i++) { out+="- "; out+=s.attacks[static_cast<std::size_t>(i)]; out+=": "; out+=s.lines[static_cast<std::size_t>(i)]; out+='\n'; }
+ out+="- Arena, "; out+=s.hazard; out+=": "; out+=s.hazardLine; out+='\n';
+ return out;
+}
 inline std::string suiteTierDetailLine(SuiteTier tier) {
  const CharacterLevel level=suiteTierLevel(tier);
  const PlayerLoadout loadout=suiteTierLoadout(tier);
@@ -292,7 +312,93 @@ inline std::string formatSuiteTime(std::uint64_t ticks) {
  out+=std::to_string(centiseconds);
  return out;
 }
-enum class SuiteScreen { Select=0, Fight=1, Results=2 };
+// Boss Suite item loadout (RT-8, Grok Bot, 2026-12-13). After a boss
+// is chosen, every player picks what to carry into the fight from the
+// game's own fight items: the bowl (its slots and capacity are the slot
+// limit), the ingredients slotted into it, one soy sauce, and antidotes
+// (the restaurant tray cap of 6). No new item types. The suite already
+// unlocks every boss, so every catalog item is available here; the tier
+// still sets level, techniques and mastery. Transient like the rest of
+// the suite: kits live in memory for the session only, never serialized,
+// never hashed. The kit starts as the tier preset ("Quick start"), so a
+// player who never touches it fights exactly the preset bowl and sauce.
+// Selection and state are words and markers ("> " focus, [IN BOWL],
+// [NO ROOM], [READY], [AWAY]), never colour alone.
+enum class SuiteKitRow { Bowl=0, Sauce=1, Antidotes=2, Ingredient=3, QuickStart=4, Ready=5 };
+inline constexpr int kSuiteKitRowCount=6;
+inline constexpr int kSuiteKitMaxAntidotes=6; // the restaurant tray cap (restaurant.h)
+struct SuiteKit {
+ PlayerLoadout items{}; // bowl + slotted ingredients; owned bits cover the full catalog in the suite
+ Soy soy{Soy::None};
+ int antidotes{0};
+ int row{static_cast<int>(SuiteKitRow::Ready)}; // focus starts on Ready/Start: Confirm, Confirm is a quick start
+ int browse{0}; // the ingredient catalog index under the cursor
+ bool ready{false};
+ bool seen{false}; // latches seeded for this slot (late joiners seed on first sight)
+ bool navHeld{true},sideHeld{true},confirmHeld{true},dodgeHeld{true};
+};
+inline SuiteKit suiteDefaultKit(SuiteTier tier) {
+ SuiteKit k;
+ k.items=suiteTierLoadout(tier);
+ grantAllItems(k.items);
+ k.soy=suiteTierSoy(tier);
+ k.antidotes=0;
+ return k;
+}
+inline int suiteKitIngredientCount(const SuiteKit& k) { int n=0; for(int i:k.items.ingredients) if(i>=0) ++n; return n; }
+inline int suiteKitIngredientCost(const SuiteKit& k) { int c=0; for(int i:k.items.ingredients) if(i>=0 && i<static_cast<int>(kIngredients.size())) c+=kIngredients[static_cast<std::size_t>(i)].capacityCost; return c; }
+inline const BowlDef& suiteKitBowl(const SuiteKit& k) { return kBowls[static_cast<std::size_t>(k.items.bowl>=0 && k.items.bowl<static_cast<int>(kBowls.size())?k.items.bowl:0)]; }
+inline bool suiteKitHas(const SuiteKit& k,int ingredient) { for(int i:k.items.ingredients) if(i==ingredient) return true; return false; }
+// True when the ingredient could be added now (bowl slots and capacity).
+inline bool suiteKitFits(const SuiteKit& k,int ingredient) {
+ if(ingredient<0 || ingredient>=static_cast<int>(kIngredients.size()) || suiteKitHas(k,ingredient)) return false;
+ const auto& b=suiteKitBowl(k);
+ return suiteKitIngredientCount(k)+1<=b.slots && suiteKitIngredientCost(k)+kIngredients[static_cast<std::size_t>(ingredient)].capacityCost<=b.capacity;
+}
+// Add or remove one ingredient. Returns false (and changes nothing) when
+// adding would pass the bowl's slots or capacity.
+inline bool suiteKitToggleIngredient(SuiteKit& k,int ingredient) {
+ if(ingredient<0 || ingredient>=static_cast<int>(kIngredients.size())) return false;
+ for(auto& slot:k.items.ingredients) if(slot==ingredient) { slot=-1; return true; }
+ if(!suiteKitFits(k,ingredient)) return false;
+ for(int s=0;s<8;s++) if(k.items.ingredients[static_cast<std::size_t>(s)]<0) return equipIngredient(k.items,ingredient,s);
+ return false;
+}
+inline void suiteKitCycleBowl(SuiteKit& k,int dir) {
+ const int n=static_cast<int>(kBowls.size());
+ k.items.bowl=((k.items.bowl+dir)%n+n)%n;
+ trimIngredientsToBowl(k.items); // a smaller bowl drops the last ingredients first, never an invalid kit
+}
+inline void suiteKitCycleSoy(SuiteKit& k,int dir) {
+ const int n=static_cast<int>(kSoy.size());
+ k.soy=static_cast<Soy>(((static_cast<int>(k.soy)+dir)%n+n)%n);
+}
+inline void suiteKitStepAntidotes(SuiteKit& k,int dir) { k.antidotes=std::clamp(k.antidotes+dir,0,kSuiteKitMaxAntidotes); }
+inline std::string suiteKitRowText(const SuiteKit& k,int row,bool host) {
+ switch(static_cast<SuiteKitRow>(row)) {
+  case SuiteKitRow::Bowl: { const auto& b=suiteKitBowl(k); return std::string("Bowl: < ")+b.name+" > "+std::to_string(b.slots)+" slots, "+std::to_string(b.capacity)+" capacity"; }
+  case SuiteKitRow::Sauce: { const auto& s=kSoy[static_cast<std::size_t>(validSoy(k.soy)?static_cast<int>(k.soy):0)]; return std::string("Sauce: < ")+s.name+" > "+s.effect; }
+  case SuiteKitRow::Antidotes: return "Antidotes: < "+std::to_string(k.antidotes)+" > of "+std::to_string(kSuiteKitMaxAntidotes)+" (Guard + Confirm cures poison)";
+  case SuiteKitRow::Ingredient: {
+   const int i=std::clamp(k.browse,0,static_cast<int>(kIngredients.size())-1);
+   const auto& d=kIngredients[static_cast<std::size_t>(i)];
+   const auto& b=suiteKitBowl(k);
+   std::string out=std::string("Ingredient: < ")+d.name+" > cost "+std::to_string(d.capacityCost);
+   out+=suiteKitHas(k,i)?" [IN BOWL] {Confirm}: remove":suiteKitFits(k,i)?" {Confirm}: add":" [NO ROOM]";
+   out+=" | Bowl "+std::to_string(suiteKitIngredientCount(k))+" of "+std::to_string(b.slots)+" slots, "+std::to_string(suiteKitIngredientCost(k))+" of "+std::to_string(b.capacity)+" capacity";
+   return out;
+  }
+  case SuiteKitRow::QuickStart: return "Quick start: use the tier's default items";
+  case SuiteKitRow::Ready: return host?"Start fight (everyone goes with their current items)":(k.ready?"Ready [READY] {Confirm}: change items":"Ready {Confirm}: mark ready");
+  default: return "";
+ }
+}
+inline std::string suiteKitSummary(const SuiteKit& k) {
+ const auto& s=kSoy[static_cast<std::size_t>(validSoy(k.soy)?static_cast<int>(k.soy):0)];
+ const int n=suiteKitIngredientCount(k);
+ return std::string(suiteKitBowl(k).name)+" | "+std::to_string(n)+(n==1?" ingredient | ":" ingredients | ")+s.name+" | "+std::to_string(k.antidotes)+(k.antidotes==1?" antidote":" antidotes");
+}
+enum class SuiteScreen { Select=0, Fight=1, Results=2, Loadout=3 };
 // The suite state machine. Transient only: never serialized, never
 // hashed, cleared by the session reset on suite exit and by the
 // campaign-entry clear. Best times live for the session only in
@@ -337,6 +443,53 @@ struct BossSuite {
  // above; the Opening row uses these, keyed [tier][party size].
  std::array<std::array<std::int64_t,13>,3> openingBestTicks;
  int openingAttempts{0};
+ // RT-8 item loadout: per-slot kits, the tier they were built for, and
+ // the fight waiting on the loadout screen. kitsApplied makes every
+ // preset install (launch, retry, restart, surface re-entry) lay the
+ // kits over the tier preset; a tier change on select clears it.
+ std::array<SuiteKit,12> kits{};
+ SuiteTier kitsTier{SuiteTier::Fresh};
+ bool kitsBuilt{false};
+ bool kitsApplied{false};
+ SuiteFightKind pendingKind{SuiteFightKind::Encounter};
+ BossId pendingBoss{BossId::KettleWarden};
+ unsigned kitPresent{0}; // presence at the last loadout tick, for the text
+ unsigned kitConnected{0};
+ std::string loadoutText() const {
+  const auto* def=bossDef(pendingBoss);
+  std::string out="BOSS SUITE - CHOOSE ITEMS\n";
+  out+="Fight: ";
+  out+=def&&def->displayName?def->displayName:"";
+  out+=" - ";
+  out+=suiteRowPhaseLabel(pendingKind,pendingBoss);
+  out+=" | Tier: ";
+  out+=suiteTierName(tier);
+  out+='\n';
+  int party=0;
+  for(int i=0;i<12;i++) if((kitPresent&(1u<<static_cast<unsigned>(i)))!=0) ++party;
+  // RT-10: what this boss does, in words. One line each in a small party;
+  // a crowded lobby (3+) gets the one-line summary so the card still fits Large UI.
+  if(party<=2) out+=suiteAttackDetailText(pendingBoss); else { out+=suiteAttackSummaryLine(pendingBoss); out+='\n'; }
+  if(lastHost>=0) { out+='P'; out+=std::to_string(lastHost+1); out+=" starts the fight. Everyone else: pick items, then Ready.\n"; }
+  else out+="No controller connected\n";
+  const bool full=party<=2;
+  for(int i=0;i<12;i++) {
+   if((kitPresent&(1u<<static_cast<unsigned>(i)))==0) continue;
+   const auto& k=kits[static_cast<std::size_t>(i)];
+   const bool host=i==lastHost;
+   const bool away=(kitConnected&(1u<<static_cast<unsigned>(i)))==0;
+   std::string tag=away?"[AWAY - keeps these items]":host?"[STARTS FIGHT]":k.ready?"[READY]":"[CHOOSING]";
+   if(full) {
+    out+="P"+std::to_string(i+1)+" "+tag+" "+suiteKitSummary(k)+"\n";
+    for(int r=0;r<kSuiteKitRowCount;r++) { out+=(!away && r==k.row)?"> ":"  "; out+=suiteKitRowText(k,r,host); out+='\n'; }
+   } else {
+    out+="P"+std::to_string(i+1)+" "+tag+" "+suiteKitSummary(k)+"\n";
+    if(!away) { out+="> "; out+=suiteKitRowText(k,k.row,host); out+='\n'; }
+   }
+  }
+  out+="Up/down: row | Left/right: change | {Confirm}: add/remove, Quick start, Ready | {Dodge}: back";
+  return out;
+ }
  BossSuite() {
   for(auto& byBoss:bestTicks) for(auto& byTier:byBoss) byTier.fill(-1);
   for(auto& byTier:openingBestTicks) byTier.fill(-1);
@@ -374,6 +527,8 @@ struct BossSuite {
   else out+="No controller connected\n";
   out+=suiteTierDetailLine(tier);
   out+='\n';
+  out+=suiteAttackSummaryLine(suiteRowBoss(selection));
+  out+='\n';
   for(int i=0;i<kSuiteRowCount;i++) {
    const BossId id=suiteRowBoss(i);
    const auto* def=bossDef(id);
@@ -385,7 +540,7 @@ struct BossSuite {
    out+=suiteRowPhaseLabel(suiteRowKind(i),id);
    out+='\n';
   }
-  out+="Press {Confirm}: fight | {Dodge}: leave | Up/down: choose | Stick left/right: tier";
+  out+="Press {Confirm}: fight (choose items first) | {Dodge}: leave | Up/down: choose | Stick left/right: tier";
   return out;
  }
  std::string resultsText() const {

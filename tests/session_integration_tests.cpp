@@ -335,8 +335,9 @@ int main() {
   auto gi=idle(); g.step(gi,15); // clear the post-enter input hold
   g.world.walkers[0].x=-6.f; g.world.walkers[0].z=-0.5f; g.world.gateCooldown=0;
   auto gate=idle(); gate[0].interact=true; g.step(gate,15);
-  require(g.world.area==AreaId::NorwichStreet,"a press at the Common west gate travels to Norwich Street");
-  require(g.worcesterCommon.interactionsThisVisit==0,"the gate press did not examine the Common");
+  // RT-13 grid: the Common has no west gate (Norwich Street is south, by
+  // Foster Street), so the press there never travels.
+  require(g.world.area==AreaId::WorcesterCommon,"RT-13 grid: a press at the old Common west gate spot does not travel");
  }
  // --- Union Station: the 1911 railroad station (Historical M10) ---
  {
@@ -464,8 +465,7 @@ int main() {
   auto gi=idle(); g.step(gi,15); // clear the post-enter input hold
   g.world.walkers[0].x=-5.5f; g.world.walkers[0].z=0.f; g.world.gateCooldown=0;
   auto gate=idle(); gate[0].interact=true; g.step(gate,15);
-  require(g.world.area==AreaId::NorwichStreet,"a press at the tower west gate travels to Norwich Street");
-  require(g.bancroftTower.interactionsThisVisit==0,"the gate press did not examine the tower");
+  require(g.world.area==AreaId::WorcesterCommon,"RT-13 grid: a press by the tower at the old west gate spot does not travel");
  }
  // --- Green Hill Park: Worcester's largest park (Historical M14) ---
  {
@@ -506,7 +506,7 @@ int main() {
   auto gi=idle(); g.step(gi,15); // clear the post-enter input hold
   g.world.walkers[0].x=6.5f; g.world.walkers[0].z=0.f; g.world.gateCooldown=0;
   auto gate=idle(); gate[0].interact=true; g.step(gate,15);
-  require(g.world.area==AreaId::WorcesterCommon,"a press at the Norwich east gate travels to Worcester Common");
+  require(g.world.area==AreaId::SouthbridgeStreet,"a press at the Norwich east gate travels to Southbridge Street (RT-13 grid)");
   require(g.antiquarianSociety.interactionsThisVisit==0,"the gate press did not examine the hall");
  }
  // --- Historical Easter eggs: plaques in the existing districts (Historical M7) ---
@@ -1186,13 +1186,14 @@ int main() {
   // Chalk Comb fully covers its gate, so it has no outside point.
   // Portland west (two guards) gets its own block below.
   struct GuardCase { AreaId area; BossId guard; float gx,gz,lx,lz,ox,oz; AreaId dest; bool hasOutside; };
-  static constexpr GuardCase cases[7]{
+  // RT-13 grid: the Truffle Tyrant case is gone (the Common has no west
+  // gate); the Chalk Comb's south gate now leads to Norwich Street.
+  static constexpr GuardCase cases[6]{
    {AreaId::Canal,BossId::KettleWarden,6.f,0.f,6.02f,-0.64f,6.9f,0.3f,AreaId::KelleySquare,true},
    {AreaId::Canal,BossId::TonkotsuTitan,-6.f,0.f,-6.02f,-0.64f,-6.9f,0.3f,AreaId::Market,true},
    {AreaId::KelleySquare,BossId::ChashuEmperor,-6.f,0.f,-6.02f,-0.64f,-6.9f,0.3f,AreaId::Canal,true},
-   {AreaId::WorcesterCommon,BossId::TruffleTyrant,-6.f,0.f,-6.02f,0.64f,-6.9f,-0.3f,AreaId::NorwichStreet,true},
    {AreaId::WorcesterCommon,BossId::Glassbeak,6.f,0.f,6.02f,0.64f,6.9f,-0.3f,AreaId::PortlandStreet,true},
-   {AreaId::WorcesterCommon,BossId::ChalkComb,0.f,8.78f,0.f,8.78f,0.f,0.f,AreaId::KelleySquare,false},
+   {AreaId::WorcesterCommon,BossId::ChalkComb,0.f,8.78f,0.f,8.78f,0.f,0.f,AreaId::NorwichStreet,false},
    {AreaId::PortlandStreet,BossId::RailConductor,6.f,0.f,6.02f,0.64f,6.9f,-0.3f,AreaId::Market,true},
   };
   const auto drain=[&](Session& s) { for(int t=0;t<25;t++) s.step(idle(),1); };
@@ -1394,16 +1395,24 @@ int main() {
   // no guard travels on the first press.
   {
    struct OpenGate { AreaId area; float x,z; AreaId dest; };
-   static constexpr OpenGate open[9]{
+   // RT-13 grid: 17 of the 24 directed gates have no guard.
+   static constexpr OpenGate open[16]{
     {AreaId::Market,6.5f,0.f,AreaId::Canal},
     {AreaId::Market,-6.5f,0.f,AreaId::PortlandStreet},
-    {AreaId::KelleySquare,6.5f,0.f,AreaId::SouthbridgeStreet},
-    {AreaId::KelleySquare,0.f,-9.28f,AreaId::WorcesterCommon},
+    {AreaId::Market,0.f,9.28f,AreaId::QuinsigamondLake},
+    {AreaId::KelleySquare,0.f,9.28f,AreaId::ShrewsburyStreet},
     {AreaId::PortlandStreet,0.f,9.28f,AreaId::SouthbridgeStreet},
-    {AreaId::SouthbridgeStreet,-6.5f,0.f,AreaId::KelleySquare},
+    {AreaId::SouthbridgeStreet,-6.5f,0.f,AreaId::NorwichStreet},
     {AreaId::SouthbridgeStreet,6.5f,0.f,AreaId::QuinsigamondLake},
     {AreaId::SouthbridgeStreet,0.f,-9.28f,AreaId::PortlandStreet},
-    {AreaId::NorwichStreet,6.5f,0.f,AreaId::WorcesterCommon},
+    {AreaId::NorwichStreet,6.5f,0.f,AreaId::SouthbridgeStreet},
+    {AreaId::NorwichStreet,-6.5f,0.f,AreaId::ElmPark},
+    {AreaId::NorwichStreet,0.f,-9.28f,AreaId::WorcesterCommon},
+    {AreaId::QuinsigamondLake,6.5f,0.f,AreaId::ShrewsburyStreet},
+    {AreaId::QuinsigamondLake,0.f,-9.28f,AreaId::Market},
+    {AreaId::ShrewsburyStreet,-6.5f,0.f,AreaId::QuinsigamondLake},
+    {AreaId::ShrewsburyStreet,0.f,-9.28f,AreaId::KelleySquare},
+    {AreaId::ElmPark,6.5f,0.f,AreaId::NorwichStreet},
    };
    for(const auto& g:open) {
     HEAP_SESSION(s); exploreIn(s,g.area,1); drain(s);
@@ -1411,7 +1420,7 @@ int main() {
     press(s);
     require(s.world.area==g.dest,"an unguarded gate travels with zero defeats");
    }
-   // The Lake's west gate is the ninth open gate (looped separately:
+   // The Lake's west gate is the seventeenth open gate (looped separately:
    // QuinsigamondLake needs its own exploreIn area, covered above by
    // the table's Southbridge east leg in the walk below).
    HEAP_SESSION(l); exploreIn(l,AreaId::QuinsigamondLake,1); drain(l);
@@ -1461,25 +1470,32 @@ int main() {
     require(s.world.area==dest,"the leg opens once its guard falls (or immediately, unguarded)");
     for(int t=0;t<25;t++) s.step(idle(),1); // drain the travel cooldown + input hold
    };
+   // RT-13 grid: the walk crosses all 24 directed street gates once.
    leg(6.5f,0.f,BossId::Count,AreaId::Canal);            // Market east: open
    leg(6.5f,0.f,BossId::KettleWarden,AreaId::KelleySquare);
-   leg(6.5f,0.f,BossId::Count,AreaId::SouthbridgeStreet); // Kelley east: open
+   leg(0.f,9.28f,BossId::Count,AreaId::ShrewsburyStreet); // Kelley south (Grafton Street): open
+   leg(-6.5f,0.f,BossId::Count,AreaId::QuinsigamondLake); // Shrewsbury west: open
+   leg(-6.5f,0.f,BossId::Count,AreaId::SouthbridgeStreet);// Lake west: open
+   leg(-6.5f,0.f,BossId::Count,AreaId::NorwichStreet);    // Southbridge west: open
+   leg(-6.5f,0.f,BossId::Count,AreaId::ElmPark);          // Norwich west: open
+   leg(6.5f,0.f,BossId::Count,AreaId::NorwichStreet);     // Elm Park east: open
+   leg(0.f,-9.28f,BossId::Count,AreaId::WorcesterCommon);  // Norwich north (Foster Street): open
+   leg(0.f,9.28f,BossId::ChalkComb,AreaId::NorwichStreet,false); // Common south: full coverage
+   leg(6.5f,0.f,BossId::Count,AreaId::SouthbridgeStreet); // Norwich east: open
    leg(0.f,-9.28f,BossId::Count,AreaId::PortlandStreet);   // Southbridge north: open
    leg(-6.5f,0.f,BossId::CensusHen,AreaId::WorcesterCommon); // Portland west: both guards
-   leg(-6.5f,0.f,BossId::TruffleTyrant,AreaId::NorwichStreet);
-   leg(6.5f,0.f,BossId::Count,AreaId::WorcesterCommon);   // Norwich east: open
-   leg(0.f,9.28f,BossId::ChalkComb,AreaId::KelleySquare,false); // Common south: full coverage
-   leg(0.f,-9.28f,BossId::Count,AreaId::WorcesterCommon);  // Kelley north: open
    leg(6.5f,0.f,BossId::Glassbeak,AreaId::PortlandStreet);
    leg(6.5f,0.f,BossId::RailConductor,AreaId::Market);
    leg(-6.5f,0.f,BossId::Count,AreaId::PortlandStreet);   // Market west: open (Golden exclusion)
    leg(0.f,9.28f,BossId::Count,AreaId::SouthbridgeStreet); // Portland south: open
    leg(6.5f,0.f,BossId::Count,AreaId::QuinsigamondLake);  // Southbridge east: open
-   leg(-6.5f,0.f,BossId::Count,AreaId::SouthbridgeStreet);// Lake west: open
-   leg(-6.5f,0.f,BossId::Count,AreaId::KelleySquare);     // Southbridge west: open
+   leg(0.f,-9.28f,BossId::Count,AreaId::Market);           // Lake north (Shrewsbury Street): open
+   leg(0.f,9.28f,BossId::Count,AreaId::QuinsigamondLake);  // Market south: open
+   leg(6.5f,0.f,BossId::Count,AreaId::ShrewsburyStreet);  // Lake east: open
+   leg(0.f,-9.28f,BossId::Count,AreaId::KelleySquare);     // Shrewsbury north (Grafton Street): open
    leg(-6.5f,0.f,BossId::ChashuEmperor,AreaId::Canal);    // Kelley west: Chashu
    leg(-6.5f,0.f,BossId::TonkotsuTitan,AreaId::Market);   // Canal west: Titan
-   for(const auto id:{AreaId::Market,AreaId::Canal,AreaId::KelleySquare,AreaId::WorcesterCommon,AreaId::PortlandStreet,AreaId::SouthbridgeStreet,AreaId::NorwichStreet,AreaId::QuinsigamondLake}) require((s.world.visited&(1u<<static_cast<unsigned>(id)))!=0,"the walk visits every outdoor area");
+   for(const auto id:{AreaId::Market,AreaId::Canal,AreaId::KelleySquare,AreaId::WorcesterCommon,AreaId::PortlandStreet,AreaId::SouthbridgeStreet,AreaId::NorwichStreet,AreaId::QuinsigamondLake,AreaId::ShrewsburyStreet,AreaId::ElmPark}) require((s.world.visited&(1u<<static_cast<unsigned>(id)))!=0,"the walk visits every outdoor area");
    require((s.world.visited&((1u<<5)|(1u<<6)))==0,"the walk stays on street gates and never enters the Technocopia interiors");
   }
   // Fire never challenges a guard (Boss playtest 2026-12-08 18:32:
@@ -1571,16 +1587,16 @@ int main() {
    s.step(idle(),1); // the step-top refresh recomputes the Market mask
    require(s.world.gateBlockMask==0,"the Market has no guard blocks after a retreat");
   }
-  // The Common pocket (Grok T4): west and east refuse, south is fully
-  // covered by the Chalk Comb, and Collect still returns the party.
+  // The Common pocket (Grok T4): east refuses, south is fully covered
+  // by the Chalk Comb, and Collect still returns the party. RT-13 grid:
+  // the Common has no west gate (Norwich Street is south of it), so the
+  // Truffle Tyrant no longer guards one; a press at the west edge goes
+  // nowhere.
   {
    HEAP_SESSION(s); exploreIn(s,AreaId::WorcesterCommon,1); drain(s);
    s.world.walkers[0]={-6.5f,0.f}; s.world.gateCooldown=0; press(s);
-   require(s.world.area==AreaId::WorcesterCommon && !s.regionalActive() && s.shopVisit.active,"the Truffle shop entry first at the Common west gate");
-   for(int t=0;t<1500 && s.shopVisit.active && !s.shopVisit.nearCounter(0);t++){auto w=idle();w[0].z=-1.f;w[0].x=std::clamp(((t/150)%5==0?0.f:(t/150)%5==1?2.6f:(t/150)%5==2?-2.6f:(t/150)%5==3?4.8f:-4.8f)-s.shopVisit.x[0],-1.f,1.f);s.step(w,1);}
-   s.step(idle(),1); press(s); s.step(idle(),1); press(s);
-   require(s.world.area==AreaId::WorcesterCommon && s.regionalActive(),"the Truffle still guards the Common west gate");
-   s.regional.reset();
+   require(s.world.area==AreaId::WorcesterCommon && !s.regionalActive(),"the Common west edge has no gate and starts no fight");
+   for(int t=0;t<300 && s.shopVisit.active;t++){auto w=idle();w[0].z=1.f;s.step(w,1);}
    s.step(idle(),1);
    s.world.walkers[0]={6.5f,0.f}; s.world.gateCooldown=0; press(s);
    require(s.world.area==AreaId::WorcesterCommon && !s.regionalActive() && s.shopVisit.active,"Glassbeak shop entry first at the Common east gate");

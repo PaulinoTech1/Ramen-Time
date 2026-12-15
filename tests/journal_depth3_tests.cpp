@@ -79,7 +79,7 @@ int main() {
   const WorcesterLedger two =
       computeWorcesterLedger(bp, world, quests, progress, 0, 0, eggs, wave3, woo);
   require(two.soysOwned == 2, "ledger counts owned real sauces only");
-  require(fresh.totalPoints() == 116, "ledger total derives to 116 points");
+  require(fresh.totalPoints() == 122, "ledger total derives to 122 points"); // shops denominator 18 (liberated venues); see journal_depth2 breakdown
  }
  // Character sheet owned count: catalog bits only, with denominator.
  // Bits 29..31 are outside the 29-ingredient catalog and never count.

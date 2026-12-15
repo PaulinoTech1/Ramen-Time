@@ -36,7 +36,7 @@ int main() {
  // on an area whose every exit was guarded, which never occurs on
  // the twelve-area map. It now keys on the arrival guard (below).
  require(hopArrivalGuard(AreaId::Market,AreaId::Canal,fresh)==BossId::TonkotsuTitan,"Market east lands beside the Titan");
- require(hopArrivalGuard(AreaId::KelleySquare,AreaId::WorcesterCommon,fresh)==BossId::ChalkComb,"Kelley north lands beside the Chalk Comb");
+ require(hopArrivalGuard(AreaId::NorwichStreet,AreaId::WorcesterCommon,fresh)==BossId::ChalkComb,"Norwich north (Foster Street) lands beside the Chalk Comb");
  require(hopOriginGuard(AreaId::Market,AreaId::Canal,fresh)==BossId::Count && hopOriginGuard(AreaId::Market,AreaId::PortlandStreet,fresh)==BossId::Count,"both Market street exits are unguarded on the origin side");
 
  {
@@ -47,8 +47,10 @@ int main() {
   require(!errand.usesGuardedHop && errand.firstOriginGuard==BossId::Count,"the errand route has no shut origin gate");
   require(errand.path.size()>=2 && hopArrivalGuard(errand.path[0],errand.path[1],fresh)==BossId::RailConductor,"Portland, the first hop of the errand, lands beside the Rail Conductor (through-route: no arrival warning)");
   const auto kelley=objectiveRoute(AreaId::Market,AreaId::KelleySquare,fresh);
-  require(pathIs(kelley,{AreaId::Market,AreaId::PortlandStreet,AreaId::SouthbridgeStreet,AreaId::KelleySquare}),"Kelley is routed west around guarded Canal");
-  require(kelley.firstArrivalGuard==BossId::RailConductor,"the Kelley route first hop lands beside the Rail Conductor in Portland (through-route: no arrival warning)");
+  // RT-13 grid: the way around guarded Canal is south by the lake and
+  // up Grafton Street from Shrewsbury Street.
+  require(pathIs(kelley,{AreaId::Market,AreaId::QuinsigamondLake,AreaId::ShrewsburyStreet,AreaId::KelleySquare}),"Kelley is routed south around guarded Canal");
+  require(kelley.firstArrivalGuard==BossId::Count,"the Kelley route first hop lands at the lake with no guard beside it");
   bool throughCanal=false; for(auto id:kelley.path) if(id==AreaId::Canal) throughCanal=true;
   require(!throughCanal,"the Kelley route never enters Canal");
   const auto canal=objectiveRoute(AreaId::Market,AreaId::Canal,fresh);
@@ -93,9 +95,9 @@ int main() {
   const auto dir=s.firstGateDirection(AreaId::Canal);
   require(has(dir,"Take the east gate"),"the first-seal direction from the Market is the east gate");
   require(has(dir,"A boss waits just inside"),"the first-seal hop warns of the arrival boss inside Canal");
-  s.world.area=AreaId::KelleySquare;
+  s.world.area=AreaId::NorwichStreet;
   const auto north=s.firstGateDirection(AreaId::WorcesterCommon);
-  require(has(north,"Take the north gate") && has(north,"A boss waits just inside"),"Kelley north toward the Common warns of the arrival boss");
+  require(has(north,"Take the north gate") && has(north,"A boss waits just inside"),"Norwich north toward the Common warns of the arrival boss");
  }
 
  {
@@ -103,11 +105,11 @@ int main() {
   s.world.gateCooldown=0; s.world.walkers[0].x=kAreas[static_cast<std::size_t>(AreaId::Market)].eastGateX; s.world.walkers[0].z=0.f;
   const auto east=s.gatePromptLines(1);
   require(has(east,"A boss waits just inside"),"standing at Market east warns of the arrival boss inside Canal");
-  s.world.area=AreaId::KelleySquare; s.world.visited|=(1u<<static_cast<unsigned>(AreaId::KelleySquare)); s.world.visits[static_cast<std::size_t>(AreaId::KelleySquare)]=1;
+  s.world.area=AreaId::NorwichStreet; s.world.visited|=(1u<<static_cast<unsigned>(AreaId::NorwichStreet)); s.world.visits[static_cast<std::size_t>(AreaId::NorwichStreet)]=1;
   s.refreshGateGuards();
-  s.world.walkers[0].x=0.f; s.world.walkers[0].z=kAreas[static_cast<std::size_t>(AreaId::KelleySquare)].northGateZ;
+  s.world.walkers[0].x=0.f; s.world.walkers[0].z=kAreas[static_cast<std::size_t>(AreaId::NorwichStreet)].northGateZ;
   const auto kn=s.gatePromptLines(1);
-  require(has(kn,"A boss waits just inside"),"standing at Kelley north warns of the arrival boss inside the Common");
+  require(has(kn,"A boss waits just inside"),"standing at Norwich north warns of the arrival boss inside the Common");
   s.world.area=AreaId::Market; s.refreshGateGuards();
   s.world.walkers[0].x=kAreas[static_cast<std::size_t>(AreaId::Market)].westGateX; s.world.walkers[0].z=0.f;
   require(has(s.gatePromptLines(1),"A boss waits just inside"),"Market east gate prompt warns of the arrival boss inside Canal");
@@ -119,7 +121,8 @@ int main() {
   s.world.area=AreaId::NorwichStreet; s.world.visited|=(1u<<static_cast<unsigned>(AreaId::NorwichStreet)); s.world.visits[static_cast<std::size_t>(AreaId::NorwichStreet)]=1;
   s.refreshGateGuards();
   s.world.walkers[0].x=kAreas[static_cast<std::size_t>(AreaId::NorwichStreet)].eastGateX; s.world.walkers[0].z=0.f;
-  require(has(s.gatePromptLines(1),"A boss waits just inside"),"standing at Norwich east warns of the arrival boss into the Common");
+  // RT-13 grid: Norwich east is Southbridge Street now, with no guard at the arrival.
+  require(!has(s.gatePromptLines(1),"A boss waits just inside"),"standing at Norwich east (to Southbridge Street) gives no arrival warning");
   s.world.area=AreaId::PortlandStreet; s.world.visited|=(1u<<static_cast<unsigned>(AreaId::PortlandStreet)); s.world.visits[static_cast<std::size_t>(AreaId::PortlandStreet)]=1;
   s.refreshGateGuards();
   s.world.walkers[0].x=kAreas[static_cast<std::size_t>(AreaId::PortlandStreet)].westGateX; s.world.walkers[0].z=0.f;
