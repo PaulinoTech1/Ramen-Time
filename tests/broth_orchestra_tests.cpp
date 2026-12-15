@@ -14,7 +14,7 @@
 //    Confirm decides nothing, stick and Confirm on one tick only move;
 //  - the Session end to end at the counter: Circle strikes the ladle
 //    and never leaves the counter mid-run, and deciding completes quest
-//    18 with Resonant Shoyu.
+//    18 with Pot-Room Shoyu.
 // A jittered player (timing spread and a few wrong pots) is measured
 // and printed, not pinned.
 #include <cmath>
@@ -219,7 +219,7 @@ int main() {
   require(s.storyQuests.broth.stage==BrothStage::Result && s.storyQuests.broth.run.score==kBrothMaxScore,"the Session runs the rehearsal one tick per frame, on the beat");
   s.step(idle(),1); s.step(confirmOn(),1);
   require(s.quests.stages[kBrothQuest]==3 && s.quests.choices[kBrothQuest]==2,"deciding records the enormous performance (option 1)");
-  require((s.progress.owned[0]&(1u<<static_cast<unsigned>(Soy::Resonant)))!=0,"Resonant Shoyu granted");
+  require((s.progress.owned[0]&(1u<<static_cast<unsigned>(Soy::Resonant)))!=0,"Pot-Room Shoyu granted");
   require(!s.storyQuests.broth.open(),"the modal closes");
  }
  std::cout<<"broth orchestra checks="<<checks<<" PASS\n"; return 0;

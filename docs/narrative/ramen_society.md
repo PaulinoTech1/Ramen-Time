@@ -59,7 +59,7 @@ second look before building on it.
 | Quantitative analysis, statistics | Q4 beats (rain prediction, base rates); `technocopia.h` (search) | Q4 The Topology of Rain |
 | No two bowls share the same folds; noodle topology for fun | Q4 and Q5 beats mention topology and taxonomy | Q5 The Last Noodle |
 | Lab-engineered vs home-cooked | `debate.h`; Q6 four-ajitama debate beats; Q7 OPTIMAL RAMEN spreadsheet | Q6 The Great Ramen Debate |
-| Fluid dynamics on boiling water | `pressure_challenge.h`, Convection Shoyu | Q7 The Perfect Pressure (partly playable) |
+| Fluid dynamics on boiling water | `pressure_challenge.h`, Boiler Tare | Q7 The Perfect Pressure (partly playable) |
 | Chemistry: broth pH, noodle molecules | `technocopia.h` pH analysis and research quests | Q8 The Stolen Broth (prove a copy by its broth) |
 | Pharmaceutical ramen | `docs/design/engineering-medical-ramen.md`, `medicinal-bowl-quest.md` | Q9 The Medicinal Bowl |
 | Philosophical ramen | Q10 listening beats | Q10 The Listening Bowl |

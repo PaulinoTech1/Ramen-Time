@@ -18,7 +18,7 @@
 //    option 1; Confirm at the venue starts the sparring rematch at full
 //    strength, a win earns Liberation, a wipe leaves the march waiting;
 //    walking off lets the march disperse; the counter ends a march; the
-//    debrief grants Static Shoyu once.
+//    debrief grants Four-Egg Tare once.
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -229,7 +229,7 @@ int main() {
   require(s.storyQuests.egg.open() && s.storyQuests.egg.stage==EggStage::Debrief,std::string(name)+": the debrief opens");
   press(s,confirmOn());
   require(s.quests.stages[kEggQuest]==3 && s.quests.choices[kEggQuest]==static_cast<std::uint8_t>(option+1),std::string(name)+": the quest completes with the earned ending");
-  require((s.progress.owned[0]&(1u<<static_cast<unsigned>(Soy::Static)))!=0,std::string(name)+": Static Shoyu granted");
+  require((s.progress.owned[0]&(1u<<static_cast<unsigned>(Soy::Static)))!=0,std::string(name)+": Four-Egg Tare granted");
  };
  struct Scenario { const char* name; unsigned visited; bool beat; };
  const Scenario scenarios[]={

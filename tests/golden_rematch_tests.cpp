@@ -110,11 +110,11 @@ int main() {
   GoldenChickenEncounter solo{BossId::GoldenChicken,1200,600,1};
   require(solo.bossMaxHealth==1200 && solo.bossHealth==1200,"solo rematch: 1200 HP");
   GoldenChickenEncounter duo{BossId::GoldenChicken,1200,600,3};
-  require(duo.bossMaxHealth==1800,"duo rematch: 1800 HP");
+  require(duo.bossMaxHealth==1500,"duo rematch: 1500 HP");
   GoldenChickenEncounter trio{BossId::GoldenChicken,1200,600,7};
-  require(trio.bossMaxHealth==2400,"trio rematch: 2400 HP");
+  require(trio.bossMaxHealth==1800,"trio rematch: 1800 HP");
   GoldenChickenEncounter quad{BossId::GoldenChicken,1200,600,15};
-  require(quad.bossMaxHealth==3000,"quad rematch: 3000 HP");
+  require(quad.bossMaxHealth==2100,"quad rematch: 2100 HP");
  }
  // --- Phase transitions fire at the HP thresholds, never skipping a phase ---
  {
@@ -192,7 +192,7 @@ int main() {
   require(!s.world.nearGoldenRematch(0),"the rematch trigger is Market-only");
   DistrictWorld w; w.enter(15); w.area=AreaId::Market;
   require(worldText(w,15).find("Golden Chicken")==std::string::npos,"without the seals the Market names no rematch");
-  require(worldText(w,15,false,false,false,false,false,false,false,false,true,false).find("All fourteen seals are collected. Step inside the Kuru Kuru Ramen Counter and press Confirm to step inside, walk to the counter, and order The Four-Ajitama Bowl for the final rematch.")!=std::string::npos,"with fourteen seals the Market names the final rematch");
+  require(worldText(w,15,false,false,false,false,false,false,false,false,true,false).find("All fourteen seals are collected.\nStep inside the Kuru Kuru Ramen Counter and press Confirm to step inside, walk to the counter, and order The Four-Ajitama Bowl for the final rematch.")!=std::string::npos,"with fourteen seals the Market names the final rematch");
   require(worldText(w,15,false,false,false,false,false,false,false,false,false,true).find("press Confirm to step inside, walk to the counter, and order The Four-Ajitama Bowl again.")!=std::string::npos,"after the defeat the Market offers the rematch again");
  }
  // --- Interact at the rematch spot starts the fight (solo, fourteen seals) ---

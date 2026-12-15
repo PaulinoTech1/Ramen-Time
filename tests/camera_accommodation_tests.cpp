@@ -172,7 +172,16 @@ int main() {
   // but the exploration follow still pans to the party centroid; the
   // projection stays the gameplay constants.
   const auto noAspect=s.camera.frame();
-  require(near(noAspect.panX,0.f) && near(noAspect.panZ,3.f),"with no aspect set, stepping pans to the party centroid (S4 follow)");
+  int nearCount=0; const float leadX=s.world.walkers[0].x, leadZ=s.world.walkers[0].z;
+  for(int i=0;i<12;i++) {
+   const float dx=s.world.walkers[i].x-leadX, dz=s.world.walkers[i].z-leadZ;
+   if(dx*dx+dz*dz<=20.25f) ++nearCount;
+  }
+  require(nearCount<12,"a party stretched across the district leaves the far cooks out of the picture");
+  // The follow samples the party before this step's separation nudge, so the
+  // pan is the lead cluster of the line as placed: x=-4.8, z=3, not the
+  // full-party center at x=0.
+  require(near(noAspect.panX,-4.8f) && near(noAspect.panZ,3.f),"with no aspect set, the picture stays on the lead's side of a spread party");
   require(noAspect.tiltY==base.tiltY && noAspect.tiltZ==base.tiltZ && noAspect.offsetY==base.offsetY && noAspect.zoom==base.zoom,"with no aspect set, the follow keeps the gameplay projection");
   s.setViewAspect(2.22f);
   s.step(idle(),4095);
@@ -181,8 +190,7 @@ int main() {
   const auto followed=s.camera.frame();
   // M-S4 composition: pan from the follow (the live centroid),
   // tilt/offset/zoom from the accommodated base.
-  float cx=0.f,cz=0.f; for(int i=0;i<12;i++) { cx+=s.world.walkers[i].x; cz+=s.world.walkers[i].z; } cx/=12.f; cz/=12.f;
-  require(near(followed.panX,cx) && near(followed.panZ,cz),"after a step the frame pans to the live centroid");
+  require(followed.panX<-3.f,"after another step the picture is still with the lead, not the far cooks");
   require(followed.tiltY==accommodated.tiltY && followed.tiltZ==accommodated.tiltZ && followed.offsetY==accommodated.offsetY && followed.zoom==accommodated.zoom,"after a step the frame keeps the accommodation's tilt, offset, and zoom");
  }
  std::cout<<"camera accommodation tests: "<<checks<<" checks passed\n";

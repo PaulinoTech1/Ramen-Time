@@ -1,6 +1,7 @@
 #pragma once
+#include <array>
 #include <string>
-#include "restaurant.h" // mealHash
+#include "restaurant.h" // mealHash, kCounterMinTicks
 namespace ramen {
 // QUEST 01: Solo Bowl (Sad, Ambiguous, Long). A young man visits the counter
 // near the hospital every day and orders two bowls to go: "Hospital ramen is
@@ -19,6 +20,34 @@ struct HospitalVisitor {
  int observations{}; // two-bowl orders witnessed
  HospitalStage stage{HospitalStage::Unseen};
  int visitsSinceChange{};
+ // The scene at the counter. Transient: a save mid-scene loads with it closed.
+ bool watching{};
+ int lineTicks{};
+ std::array<bool,12> confirmHeld{}, talkHeld{};
+ void seedTalk(const std::array<Input,12>* in,unsigned presence) {
+  watching=false; lineTicks=0; confirmHeld.fill(true);
+  for(unsigned i=0;i<12;i++) {
+   if(in==nullptr) { talkHeld[i]=true; continue; }
+   const bool can= (presence&(1u<<i))!=0 && (*in)[i].connected && !(*in)[i].cancel;
+   talkHeld[i]=!can || (*in)[i].collect;
+  }
+ }
+ // One beat of his scene. True only on the visit the order changes.
+ bool watchBeat(const std::array<Input,12>& in,unsigned presence) {
+  if(lineTicks<100000) ++lineTicks;
+  bool confirm=false;
+  for(unsigned i=0;i<12;i++) {
+   const bool connected=(presence&(1u<<i))!=0 && in[i].connected && !in[i].cancel;
+   const bool down=connected && (in[i].interact || in[i].fire);
+   confirm=confirm || (down && !confirmHeld[i]); confirmHeld[i]=down;
+   if(connected && in[i].dodge) { watching=false; confirmHeld.fill(true); return false; }
+  }
+  if(!confirm || lineTicks<kCounterMinTicks || stage==HospitalStage::Epilogue) return false;
+  const bool changed=observeCounterVisit();
+  lineTicks=0; confirmHeld.fill(true);
+  if(stage==HospitalStage::Epilogue) watching=false;
+  return changed;
+ }
  // Called on each counter visit. Returns true exactly once, on the visit the
  // order changes (the achievement moment, witnessed by the player).
  bool observeCounterVisit() {
@@ -36,19 +65,28 @@ struct HospitalVisitor {
  bool routineKnown() const { return stage!=HospitalStage::Unseen; }
 };
 inline std::string hospitalText(const HospitalVisitor& h) {
+ std::string text;
  switch(h.stage) {
   case HospitalStage::Unseen:
-   return "A young man orders two bowls to go. \"Hospital ramen is no good.\"";
+   text="A young man orders two bowls to go. \"Hospital ramen is no good.\""; break;
   case HospitalStage::Routine:
-   return "The same young man orders two bowls to go, like always. \"Hospital ramen is no good.\"";
+   text="The same young man orders two bowls to go, like always. \"Hospital ramen is no good.\""; break;
   case HospitalStage::Changed:
-   if(h.visitsSinceChange==0)
-    return "SOLO BOWL\nThe young man looks sad. \"Just one today.\" He pays and leaves. No explanation follows.";
-   return "The young man orders one bowl to go. He looks tired.";
+   if(h.visitsSinceChange==0) text="SOLO BOWL\nThe young man looks sad. \"Just one today.\" He pays and leaves. No explanation follows.";
+   else text="The young man orders one bowl to go. He looks tired.";
+   break;
   case HospitalStage::Epilogue:
-   return "The young man sits alone, eating one bowl quietly. His life continues.";
+   text="The young man sits alone, eating one bowl quietly. His life continues."; break;
  }
- return "";
+ if(h.stage!=HospitalStage::Epilogue && !h.watching && !text.empty()) text+="\nSquare: his scene.";
+ return text;
+}
+// The scene owns the counter while he is being watched.
+inline std::string hospitalSceneText(const HospitalVisitor& h) {
+ std::string text=std::string("SOLO BOWL\n")+hospitalText(h);
+ if(h.stage==HospitalStage::Epilogue) text+="\nCross/R1: return to the counter";
+ else text+="\nCross/R1: the scene continues";
+ return text;
 }
 inline bool validHospital(const HospitalVisitor& h) {
  if(h.observations<0 || h.observations>100000 || h.visitsSinceChange<0 || h.visitsSinceChange>100000) return false;

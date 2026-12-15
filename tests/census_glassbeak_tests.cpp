@@ -241,11 +241,11 @@ int main() {
  {
   // Census Hen: solo 450, duo 800, quad 1500. Glassbeak: 500, 850, 1550.
   require(CensusHenEncounter(BossId::CensusHen,450,350,1).bossMaxHealth==450,"solo Census Hen has 450 HP");
-  require(CensusHenEncounter(BossId::CensusHen,450,350,3).bossMaxHealth==800,"duo Census Hen has 800 HP");
-  require(CensusHenEncounter(BossId::CensusHen,450,350,15).bossMaxHealth==1500,"quad Census Hen has 1500 HP");
+  require(CensusHenEncounter(BossId::CensusHen,450,350,3).bossMaxHealth==625,"duo Census Hen has 625 HP");
+  require(CensusHenEncounter(BossId::CensusHen,450,350,15).bossMaxHealth==975,"quad Census Hen has 975 HP");
   require(GlassbeakEncounter(BossId::Glassbeak,500,350,1).bossMaxHealth==500,"solo Glassbeak has 500 HP");
-  require(GlassbeakEncounter(BossId::Glassbeak,500,350,3).bossMaxHealth==850,"duo Glassbeak has 850 HP");
-  require(GlassbeakEncounter(BossId::Glassbeak,500,350,15).bossMaxHealth==1550,"quad Glassbeak has 1550 HP");
+  require(GlassbeakEncounter(BossId::Glassbeak,500,350,3).bossMaxHealth==675,"duo Glassbeak has 675 HP");
+  require(GlassbeakEncounter(BossId::Glassbeak,500,350,15).bossMaxHealth==1025,"quad Glassbeak has 1025 HP");
   std::array<BuildModifiers,12> builds{};
   for(int p=0;p<4;p++) builds[static_cast<std::size_t>(p)]=computePlayerBuild(CharacterLevel{},PlayerLoadout{startingLoadout()},nullptr);
   // An uncharged egg deals 11 to each boss (base 10 x Shoyu Tare +10%).

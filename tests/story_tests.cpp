@@ -46,12 +46,12 @@ int main() {
  const std::string branch=storyText(log,4,StoryTrigger::Counter,false,0);
  require(has(branch,"Choose") && has(branch,"Add tasting data") && has(branch,"Ask a chef"),"visit 4: Perfect Pressure branch shows all options");
  require(storyPendingQuest(log,4,StoryTrigger::Counter)==7,"visit 4: Perfect Pressure is pending");
- // --- Choice + reward (Convection Shoyu) ---
+ // --- Choice + reward (Boiler Tare) ---
  StoryQuestRuntime runtime;
  require(storyStep(runtime,inputWith(false),1,log,progress,4,StoryTrigger::Counter,false),"story modal consumes the frame while a choice is pending");
  require(storyStep(runtime,inputWith(true),1,log,progress,4,StoryTrigger::Counter,false),"confirming the choice succeeds");
  require(log.stages[7]==3 && log.endings[7]==1,"Perfect Pressure completes Happy");
- require((progress.owned[0]&(1u<<static_cast<unsigned>(Soy::Convection)))!=0,"Convection Shoyu granted to every player");
+ require((progress.owned[0]&(1u<<static_cast<unsigned>(Soy::Convection)))!=0,"Boiler Tare granted to every player");
  require(has(storyText(log,5,StoryTrigger::Counter,false,0),"column for taste"),"visit 5: the result shows once");
  require(!has(storyText(log,6,StoryTrigger::Counter,false,0),"column for taste"),"visit 6: the result is gone");
  require(!storyChoose(log,progress,7,0,6,false),"a completed quest cannot be chosen again");
@@ -71,7 +71,7 @@ int main() {
  require(storyStep(debateRuntime,inputWith(false),1,debate,debateProgress,7,StoryTrigger::Counter,false),"debate support release");
  require(storyStep(debateRuntime,inputWith(true),1,debate,debateProgress,7,StoryTrigger::Counter,false),"stalemate chosen with the need count");
  require(debate.stages[6]==3 && debate.endings[6]==3,"stalemate completes Ambiguous");
- require((debateProgress.owned[0]&(1u<<static_cast<unsigned>(Soy::Dialectic)))==0,"stalemate grants no Dialectic Shoyu");
+ require((debateProgress.owned[0]&(1u<<static_cast<unsigned>(Soy::Dialectic)))==0,"stalemate grants no Clear Table Shoyu");
  QuestLog debateWin; CampaignProgress debateWinProgress; StoryQuestRuntime debateWinRuntime;
  storySync(debateWin,7,StoryTrigger::Counter);
  require(storyChoose(debateWin,debateWinProgress,7,0,7,false),"Perfect Pressure resolved before the reasoned victory");
@@ -80,7 +80,7 @@ int main() {
  require(storyStep(debateWinRuntime,inputWith(false),1,debateWin,debateWinProgress,7,StoryTrigger::Counter,false),"reasoned victory support release");
  for(int i=0;i<2;i++) { auto nav=inputWith(false); nav[0].z=1.f; require(storyStep(debateWinRuntime,nav,1,debateWin,debateWinProgress,7,StoryTrigger::Counter,false),"reasoned victory support moves to the harm question"); require(storyStep(debateWinRuntime,inputWith(false),1,debateWin,debateWinProgress,7,StoryTrigger::Counter,false),"reasoned victory support nav release"); }
  require(storyStep(debateWinRuntime,inputWith(true),1,debateWin,debateWinProgress,7,StoryTrigger::Counter,false),"reasoned victory chosen");
- require(debateWin.endings[6]==1 && (debateWinProgress.owned[0]&(1u<<static_cast<unsigned>(Soy::Dialectic)))!=0,"reasoned victory grants Dialectic Shoyu");
+ require(debateWin.endings[6]==1 && (debateWinProgress.owned[0]&(1u<<static_cast<unsigned>(Soy::Dialectic)))!=0,"reasoned victory grants Clear Table Shoyu");
  // --- Fourth Egg: liberation needs a victory over the Golden Chicken ---
  QuestLog egg; CampaignProgress eggProgress;
  storySync(egg,15,StoryTrigger::Counter);
@@ -89,7 +89,7 @@ int main() {
  require(!storyChoose(egg,eggProgress,11,0,15,false),"liberation rejected without a victory");
  require(egg.stages[11]==2 && egg.choices[11]==0,"rejected choice leaves the quest active");
  require(storyChoose(egg,eggProgress,11,0,15,true),"liberation accepted with a victory");
- require((eggProgress.owned[0]&(1u<<static_cast<unsigned>(Soy::Static)))!=0,"liberation grants Static Shoyu");
+ require((eggProgress.owned[0]&(1u<<static_cast<unsigned>(Soy::Static)))!=0,"liberation grants Four-Egg Tare");
  // --- Topology of Rain: the log is the lesson ---
  QuestLog rain; CampaignProgress rainProgress;
  storySync(rain,4,StoryTrigger::Counter);
@@ -106,14 +106,14 @@ int main() {
  drainUntil(bowl,bowlProgress,34,StoryTrigger::Counter,23);
  require(storyPendingQuest(bowl,34,StoryTrigger::Counter)==23 && storyOptionCount(23)==5,"visit 34: Last Bowl pending with five options");
  require(storyChoose(bowl,bowlProgress,23,4,34,false),"your bowl earns the highest praise");
- require(bowl.endings[23]==1 && (bowlProgress.owned[0]&(1u<<static_cast<unsigned>(Soy::Harmony)))!=0,"highest praise grants Harmony Shoyu");
+ require(bowl.endings[23]==1 && (bowlProgress.owned[0]&(1u<<static_cast<unsigned>(Soy::Harmony)))!=0,"highest praise grants The Old Chef's Shoyu");
  // --- Chicken sit-in: the combat option grants Shellguard ---
  QuestLog sitin; CampaignProgress sitinProgress;
  storySync(sitin,6,StoryTrigger::Market);
  drainUntil(sitin,sitinProgress,6,StoryTrigger::Market,21);
  require(storyPendingQuest(sitin,6,StoryTrigger::Market)==21,"Market visit 6: the sit-in is pending");
  require(storyChoose(sitin,sitinProgress,21,2,6,false),"order four ajitama");
- require(sitin.endings[21]==4 && (sitinProgress.owned[0]&(1u<<static_cast<unsigned>(Soy::Shellguard)))!=0,"ordering four ajitama grants Shellguard Shoyu");
+ require(sitin.endings[21]==4 && (sitinProgress.owned[0]&(1u<<static_cast<unsigned>(Soy::Shellguard)))!=0,"ordering four ajitama grants Counter-Lip Shoyu");
  // --- RTQUEST v2 roundtrip, corruption, v1 migration ---
  QuestLog saved; saved.discover(7); saved.activate(7); saved.choices[7]=1; saved.marks[4]=2; saved.chosenAt[7]=4; saved.unlockAchievement(2);
  // Phase 10 (save persistence): the Phase 6/8/9 chain bytes round-trip too.

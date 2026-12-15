@@ -160,7 +160,7 @@ int main() {
   LatticeBantamEncounter solo{BossId::LatticeBantam,600,350,1};
   require(solo.bossMaxHealth==600,"solo Lattice Bantam has 600 HP");
   LatticeBantamEncounter quad{BossId::LatticeBantam,600,350,15};
-  require(quad.bossMaxHealth==1650,"four-player Lattice Bantam has 1650 HP");
+  require(quad.bossMaxHealth==1125,"four-player Lattice Bantam has 1125 HP");
   require(!quad.boss.stuns() && !quad.boss.poisons() && !quad.boss.grabs(),"the Bantam neither stuns, poisons, nor grabs");
   require(!quad.boss.ventPanelAt(0,0) && !quad.boss.suctionActive(),"the Bantam has no vent or suction mechanic");
   LatticeBantamEncounter e{BossId::LatticeBantam,600,350,1};

@@ -30,7 +30,7 @@
 // Any present player may strike a pot (the party plays the orchestra
 // together); only the host's Confirm decides a menu line. The
 // rehearsal is transient: no save record, nothing in QuestLog.marks.
-// The choice and the Resonant Shoyu reward flow through storyChoose,
+// The choice and the Pot-Room Shoyu reward flow through storyChoose,
 // which guards against a second grant.
 #include <algorithm>
 #include <array>

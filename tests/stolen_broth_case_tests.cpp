@@ -202,7 +202,7 @@ int main() {
   press(s,confirmOn());
   require(s.quests.stages[kBrothCaseQuest]==3 && s.quests.choices[kBrothCaseQuest]==static_cast<std::uint8_t>(sc.option+1),tag+": the quest completes with the earned ending");
   require(std::string(storyOption(kBrothCaseQuest,sc.option)->text)==sc.ending,tag+": the ending is "+sc.ending);
-  require(((s.progress.owned[0]&(1u<<static_cast<unsigned>(Soy::OpenBroth)))!=0)==sc.shoyu,tag+": Open Broth Shoyu only for the endings that grant it");
+  require(((s.progress.owned[0]&(1u<<static_cast<unsigned>(Soy::OpenBroth)))!=0)==sc.shoyu,tag+": Supplier's Shoyu only for the endings that grant it");
   require(!brothCaseLive(s.quests),tag+": the case is closed once told");
   std::printf("  %-70s -> %s\n",tag.c_str(),sc.ending);
  }

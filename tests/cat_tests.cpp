@@ -80,28 +80,30 @@ int main() {
  Session s; require(!s.openCat(),"no cats during forced opening"); s.opening=MarketOpening::afterOrder(); require(!s.openCat(),"no cats during combat");
  s.arena.setPresence(1); s.arena.players[0].health=0;
  require(s.openCounter() && !s.openCat(),"wait for quest cat arrival");
- // Replay complete original quest in Session while visiting the SAME cat between encounters.
+ // One sitting plays every beat. The cat menu waits until that scene closes.
  for(int scene=0;scene<6;scene++) {
-  if(scene>0) { s.meal.counterOpen=false; require(s.openCounter(),"next counter visit"); }
-  s.story.talk(); settle(s); const auto text=narrativeText(s.story);
+  for(int i=0;i<21;i++) s.step(idle(),15);
+  if(!s.story.active) s.story.talk();
+  settle(s); const auto text=narrativeText(s.story);
   if(scene==1) require(text.find("Sorry, it's all gone.")!=std::string::npos && text.find("slurps loudly")!=std::string::npos,"exact refusal and slurp intact");
   if(scene==3 || scene==4) require(text.find(kCatSafetyNotice)!=std::string::npos,"story safety intact");
   require(!s.openCat(),"cat cannot interrupt active customer dialogue"); press(s,0);
   require(s.story.stage==scene+1,"each customer scene still fires once");
-  require(s.openCat(),"same stray menu opens after arrival");
-  const auto storyBefore=saveNarrative(s.story); const auto arenaBefore=saveArenaState(s.arena); const auto mealBefore=saveMealState(s.meal);
-  settle(s); s.cat.cursor[0]=0; press(s,0);
-  require(saveNarrative(s.story)==storyBefore && saveArenaState(s.arena)==arenaBefore,"pet never mutates quest or fight");
-  require(saveMealState(s.meal)==mealBefore,"pet no restaurant reward or cost");
-  const auto ui=catText(s.cat,s.story,15);
-  require(ui.find(kCatSafetyNotice)!=std::string::npos && ui.find("BLOCKED")!=std::string::npos,"feeding UI repeats exact safety notice");
-  s.cat.close();
-  // Feel Alive A3: the closed-menu line names the real input (the touch
-  // MARKET CAT button). Circle closes the counter; it never opens the
-  // cat menu, so the old "Circle (or MARKET CAT)" text lied.
-  const auto closed=catText(s.cat,s.story,15);
-  require(closed.find("MARKET CAT: meet the customer's stray cat")!=std::string::npos && closed.find("Circle")==std::string::npos,"the closed cat line names the MARKET CAT button, never Circle");
  }
+ require(s.story.complete() && !s.story.active,"six beats close the scene");
+ require(s.openCat(),"same stray menu opens after the scene");
+ const auto storyBefore=saveNarrative(s.story); const auto arenaBefore=saveArenaState(s.arena); const auto mealBefore=saveMealState(s.meal);
+ settle(s); s.cat.cursor[0]=0; press(s,0);
+ require(saveNarrative(s.story)==storyBefore && saveArenaState(s.arena)==arenaBefore,"pet never mutates quest or fight");
+ require(saveMealState(s.meal)==mealBefore,"pet no restaurant reward or cost");
+ const auto ui=catText(s.cat,s.story,15);
+ require(ui.find(kCatSafetyNotice)!=std::string::npos && ui.find("BLOCKED")!=std::string::npos,"feeding UI repeats exact safety notice");
+ s.cat.close();
+ // Feel Alive A3: the closed-menu line names the real input (the touch
+ // MARKET CAT button). Circle closes the counter; it never opens the
+ // cat menu, so the old "Circle (or MARKET CAT)" text lied.
+ const auto closed=catText(s.cat,s.story,15);
+ require(closed.find("MARKET CAT: meet the customer's stray cat")!=std::string::npos && closed.find("Circle")==std::string::npos,"the closed cat line names the MARKET CAT button, never Circle");
  require(s.story.complete(),"six encounters durable");
  s.cat.relationships[3].trust=60; require(s.cat.adopt(3,s.story)==CatResult::Adopted,"fourth player can adopt");
  Session copy; require(loadArenaState(saveArenaState(s.arena),copy.arena),"arena restore unchanged");

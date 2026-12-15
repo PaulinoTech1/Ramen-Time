@@ -167,7 +167,7 @@ int main() {
   BlizzardBroodyEncounter solo{BossId::BlizzardBroody,650,350,1};
   require(solo.bossMaxHealth==650,"solo Blizzard Broody has 650 HP");
   BlizzardBroodyEncounter quad{BossId::BlizzardBroody,650,350,15};
-  require(quad.bossMaxHealth==1700,"four-player Blizzard Broody has 1700 HP");
+  require(quad.bossMaxHealth==1175,"four-player Blizzard Broody has 1175 HP");
   require(!quad.boss.stuns() && !quad.boss.poisons() && !quad.boss.grabs(),"the Broody neither stuns, poisons, nor grabs");
   require(!quad.boss.ventPanelAt(0,0) && !quad.boss.suctionActive(),"the Broody has no vent or suction mechanic");
   BlizzardBroodyEncounter e{BossId::BlizzardBroody,650,350,1};

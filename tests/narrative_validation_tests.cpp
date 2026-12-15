@@ -140,7 +140,7 @@ int main() {
   require(techniqueIndex("pressure_extraction")>=0,"the Perfect Pressure technique exists in the catalog");
  }
  // 10. The story quest rewards actually land (end-to-end, via the Session):
- // completing the Perfect Pressure grants Convection Shoyu and the Forged
+ // completing the Perfect Pressure grants Boiler Tare and the Forged
  // Iron Bowl; the Last Bowl grants Harmony and the Imperial Bowl.
  {
   Session s;

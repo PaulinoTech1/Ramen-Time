@@ -15,7 +15,7 @@
 //
 // Chain state lives in QuestLog.marks[13] (the per-quest scratch byte,
 // persisted in RTQUEST): step 0 Rumor, 1 Saw the light, 2 Cooked (the
-// branch is open). The choice and the Midnight Shoyu reward flow through
+// branch is open). The choice and the After-Close Shoyu reward flow through
 // storyChoose, which guards against a second grant. The step mask lives
 // in the quest record's branch stage advanceParam; lateNightChainStep
 // reads it from the stage definition (R1 M5 step 4).

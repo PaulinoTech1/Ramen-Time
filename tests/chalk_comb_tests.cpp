@@ -171,7 +171,7 @@ int main() {
   ChalkCombEncounter solo{BossId::ChalkComb,550,350,1};
   require(solo.bossMaxHealth==550,"solo Chalk Comb has 550 HP");
   ChalkCombEncounter quad{BossId::ChalkComb,550,350,15};
-  require(quad.bossMaxHealth==1600,"four-player Chalk Comb has 1600 HP");
+  require(quad.bossMaxHealth==1075,"four-player Chalk Comb has 1075 HP");
   require(!quad.boss.stuns() && !quad.boss.poisons(),"the Comb neither stuns nor poisons");
   require(!quad.boss.ventPanelAt(0,0) && !quad.boss.suctionActive(),"the Comb has no vent or suction mechanic");
   ChalkCombEncounter e{BossId::ChalkComb,550,350,1};

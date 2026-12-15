@@ -203,7 +203,7 @@ int main() {
    require(text.empty(),"H-F1: an active branch quest shows no reward before its choice"); }
  { Bundle b; setStage(b.log,6,3,1,1); b.progress.grantSoy(Soy::Dialectic);
    const auto text=questRewardDisplay(*questRecord(6),questStageView(6,QuestDerivationInputs{b.log,b.narrative,b.hospital,b.fortune,b.winter,b.world}),contextOf(b));
-   require(text=="Reward: Dialectic Shoyu (granted)","reward display: chosen option soy, granted"); }
+   require(text=="Reward: Clear Table Shoyu (granted)","reward display: chosen option soy, granted"); }
  { Bundle b; setStage(b.log,0,3,0,3); b.log.unlockAchievement(0);
    const auto text=questRewardDisplay(*questRecord(0),questStageView(0,QuestDerivationInputs{b.log,b.narrative,b.hospital,b.fortune,b.winter,b.world}),contextOf(b));
    require(text=="Reward: Solo Bowl achievement (granted)","reward display: hand-built achievement, granted"); }

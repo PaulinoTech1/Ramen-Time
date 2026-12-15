@@ -21,24 +21,24 @@ the header wins and this doc is stale.
 | 4 | two_bowls_winter | Two Bowls in Winter | Romantic, Happy | Long | Achievement: Warmth for Two | Existing (`gameplay/winter_romance.h`, 6 moments) |
 | 5 | topology_rain | The Topology of Rain | Crazy, Ambiguous | Medium | Achievement: Base Rate | Planned |
 | 6 | last_noodle | The Last Noodle | Sad, Ambiguous | Long | Achievement: The Last Noodle | Planned |
-| 7 | great_debate | The Great Ramen Debate | Crazy, Happy | Medium | Dialectic Shoyu | Planned |
-| 8 | perfect_pressure | The Perfect Pressure | Crazy, Happy | Medium | Convection Shoyu | Planned (Phase C: first full branching quest) |
-| 9 | stolen_broth | The Stolen Broth | Ambiguous, Happy | Medium | Open Broth Shoyu | Planned |
-| 10 | medicinal_bowl | The Medicinal Bowl | Sad, Happy | Long | Antivenom Shoyu | Planned |
+| 7 | great_debate | The Great Ramen Debate | Crazy, Happy | Medium | Clear Table Shoyu | Planned |
+| 8 | perfect_pressure | The Perfect Pressure | Crazy, Happy | Medium | Boiler Tare | Planned (Phase C: first full branching quest) |
+| 9 | stolen_broth | The Stolen Broth | Ambiguous, Happy | Medium | Supplier's Shoyu | Planned |
+| 10 | medicinal_bowl | The Medicinal Bowl | Sad, Happy | Long | Vinegar Tare | Planned |
 | 11 | listening_bowl | The Listening Bowl | Ambiguous, Happy | Short | None | Planned |
-| 12 | fourth_egg | Fourth Egg Syndrome | Crazy | Medium | Static Shoyu | Planned |
+| 12 | fourth_egg | Fourth Egg Syndrome | Crazy | Medium | Four-Egg Tare | Planned |
 | 13 | alleyway_chairman | The Alleyway Chairman | Crazy, Happy | Medium | Achievement: Chairman of the Alley | Planned |
-| 14 | restaurant_213 | The Restaurant at 2:13 AM | Crazy, Ambiguous | Medium | Midnight Shoyu | Planned |
+| 14 | restaurant_213 | The Restaurant at 2:13 AM | Crazy, Ambiguous | Medium | After-Close Shoyu | Planned |
 | 15 | unfinished_table | The Unfinished Table | Sad, Romantic | Long | None | Planned |
-| 16 | saved_restaurant | The Ramen That Saved the Restaurant | Happy, Sad | Long | Hearth Shoyu | Planned |
+| 16 | saved_restaurant | The Ramen That Saved the Restaurant | Happy, Sad | Long | The Regular's Shoyu | Planned |
 | 17 | impossible_order | The Impossible Ramen Order | Crazy | Short | Achievement: Technically Ramen | Planned |
-| 18 | noodles_storm | Noodles in the Storm | Happy | Medium | Storm Shoyu | Planned |
-| 19 | broth_orchestra | The Broth Orchestra | Crazy, Happy | Medium | Resonant Shoyu | Planned |
+| 18 | noodles_storm | Noodles in the Storm | Happy | Medium | Rider's Tare | Planned |
+| 19 | broth_orchestra | The Broth Orchestra | Crazy, Happy | Medium | Pot-Room Shoyu | Planned |
 | 20 | fourth_chair | The Fourth Chair | Romantic, Sad, Ambiguous | Long | Achievement: The Fourth Chair | Planned |
 | 21 | recipe_gone | The Recipe of Someone Who Is Gone | Sad, Happy | Medium | None | Planned |
-| 22 | chicken_sitin | The Great Chicken Sit-In | Crazy | Medium | Shellguard Shoyu | Planned |
+| 22 | chicken_sitin | The Great Chicken Sit-In | Crazy | Medium | Counter-Lip Shoyu | Planned |
 | 23 | ramen_never_arrived | The Ramen That Never Arrived | Ambiguous, Sad | Medium | None | Planned |
-| 24 | last_bowl | The Last Bowl of Worcester | Happy, Crazy | Long | Harmony Shoyu | Planned |
+| 24 | last_bowl | The Last Bowl of Worcester | Happy, Crazy | Long | The Old Chef's Shoyu | Planned |
 
 ## Quest 01: Solo Bowl (done)
 
@@ -92,7 +92,7 @@ Alley, Technically Ramen, Quiet Kindness, The Fourth Chair. Unlocked in
 - B: micro stories. Solo Bowl done; Right Ramen and the fortune teller
   night scene are existing/partial.
 - C: one complete branching quest. Recommended: The Perfect Pressure
-  (Convection Shoyu). Not started.
+  (Boiler Tare). Not started.
 - D: romance (Two Bowls in Winter is existing; extend, do not rewrite). Done 2026-11-07: a second story year, "Two Bowls, Another Winter" (six more moments on the same shared story calendar, RTWINTER 2, RTWINTER 1 migrates). The first six moments are byte-identical.
 - E: academic quests (Debate, Topology of Rain, Last Noodle).
 - F: culinary quests (Stolen Broth, Saved Restaurant, Last Bowl).

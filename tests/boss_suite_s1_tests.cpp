@@ -440,17 +440,17 @@ int main() {
   {
    HEAP_SESSION(s); s.enterBossSuite();
    require(s.launchSuiteFight(BossId::KettleWarden,7),"the Kettle Warden launches at 3 players");
-   require(s.regional->bossMaxHealth()==1000,"the Kettle Warden is 400 + 300 x 2 at 3 players");
+   require(s.regional->bossMaxHealth()==700,"the Kettle Warden is 400 + 150 x 2 at 3 players");
    require(s.suite.fightPartySize==3,"the fight latch records 3 players");
    HEAP_SESSION(g); g.enterBossSuite();
    require(g.launchSuiteFight(BossId::GoldenChicken,7),"the rematch launches at 3 players");
-   require(g.regional->bossMaxHealth()==2400,"the rematch is 1200 + 600 x 2 at 3 players");
+   require(g.regional->bossMaxHealth()==1800,"the rematch is 1200 + 300 x 2 at 3 players");
    HEAP_SESSION(u); u.enterBossSuite();
    require(u.launchSuiteFight(BossId::SusanoChicken,7),"Susano launches at 3 players");
-   require(u.regional->bossMaxHealth()==3000,"Susano is 2000 + 500 x 2 at 3 players");
+   require(u.regional->bossMaxHealth()==2500,"Susano is 2000 + 250 x 2 at 3 players");
    HEAP_SESSION(twelve); twelve.enterBossSuite();
    require(twelve.launchSuiteFight(BossId::KettleWarden,4095),"the Kettle Warden launches at 12 players");
-   require(twelve.regional->bossMaxHealth()==3700,"the Kettle Warden is 400 + 300 x 11 at 12 players");
+   require(twelve.regional->bossMaxHealth()==850,"the Kettle Warden at 12 players matches a party of four (850)");
    require(twelve.suite.fightPartySize==12,"the fight latch records 12 players");
   }
   // Guards bypassed: a defeated boss launches, the rematch launches

@@ -308,6 +308,15 @@ int main() {
   require(s.world.area==AreaId::Canal,"travel still works with reduced motion");
   require(gameplayFrame(s.camera.frame()),"reduced motion still pins the fixed frame after a crossing");
  }
+ // --- A wanderer past 4.5 does not pull the picture; a nearby cook does ---
+ {
+  DistrictWorld w; w.enter(3);
+  w.walkers[0]={0.f,0.f}; w.walkers[1]={8.f,0.f};
+  ExplorationCamera cam; cam.update(w,3);
+  require(near(cam.worldFocusX(),0.f) && near(cam.worldFocusZ(),0.f),"a cook at the far gate does not pull the picture off the lead");
+  w.walkers[1]={3.f,0.f}; cam.update(w,3);
+  require(near(cam.worldFocusX(),1.5f) && near(cam.worldFocusZ(),0.f),"a cook within 4.5 of the lead stays in the picture");
+ }
  // --- The opening walk is unaffected: the camera never leaves the gameplay frame ---
  {
   Session s;

@@ -129,10 +129,10 @@ int main() {
  }
  // --- Encounter: scaling, egg hits, boss damage, defeat, reward ---
  {
-  // Solo: 400 HP. Duo: 700. Quad: 1300.
+  // Solo: 400 HP. Duo: 550. Quad: 850. A fifth player does not add more.
   require(KettleWardenEncounter(BossId::KettleWarden,400,300,1).bossMaxHealth==400,"solo Kettle Warden has 400 HP");
-  require(KettleWardenEncounter(BossId::KettleWarden,400,300,3).bossMaxHealth==700,"duo Kettle Warden has 700 HP");
-  require(KettleWardenEncounter(BossId::KettleWarden,400,300,15).bossMaxHealth==1300,"quad Kettle Warden has 1300 HP");
+  require(KettleWardenEncounter(BossId::KettleWarden,400,300,3).bossMaxHealth==550,"duo Kettle Warden has 550 HP");
+  require(KettleWardenEncounter(BossId::KettleWarden,400,300,15).bossMaxHealth==850,"quad Kettle Warden has 850 HP");
   KettleWardenEncounter enc(BossId::KettleWarden,400,300,1);
   require(enc.bossHealth==400 && !enc.defeated,"encounter starts with full HP and undefeated");
   // Default builds (level-1 baseline) so damage is unmodified.
@@ -200,6 +200,27 @@ int main() {
   for(int i=0;i<59;i++) enc.step(idle());
   const float dx2=enc.arena.players[9].x-enc.arena.players[11].x,dz2=enc.arena.players[9].z-enc.arena.players[11].z;
   require(dx2*dx2+dz2*dz2>=.4096f,"the separation holds across sixty fight ticks");
+ }
+ // A friend on the boss, not charging, halves the hit on the cook who is charging.
+ {
+  KettleWardenEncounter bare(BossId::KettleWarden,400,300,1);
+  auto& solo=bare.arena.players[0];
+  solo.x=0; solo.z=0;
+  bare.boss.x=2.f; bare.boss.z=0;
+  forceTelegraph(bare.boss,KettleAttack::PressureDebt);
+  bare.boss.panelX[0]=solo.x; bare.boss.panelZ[0]=solo.z;
+  auto charge=idle(); charge[0].charge=true;
+  for(int i=0;i<80 && solo.health==100;i++) bare.step(charge);
+  require(solo.health==80,"a charging cook with nobody covering takes the full 20");
+  KettleWardenEncounter enc(BossId::KettleWarden,400,300,3);
+  auto& victim=enc.arena.players[0];
+  auto& cover=enc.arena.players[1];
+  victim.x=0; victim.z=0; cover.x=1.5f; cover.z=0; cover.charging=false;
+  enc.boss.x=2.f; enc.boss.z=0;
+  forceTelegraph(enc.boss,KettleAttack::PressureDebt);
+  enc.boss.panelX[0]=victim.x; enc.boss.panelZ[0]=victim.z;
+  for(int i=0;i<80 && victim.health==100;i++) enc.step(charge);
+  require(victim.health==90,"a friend closer to the boss halves the hit on the charging cook");
  }
  std::cout<<"kettle_warden checks="<<checks<<" PASS\n"; return 0;
 }

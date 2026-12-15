@@ -95,7 +95,7 @@ int main(){
   require(has(s.explorationGoal(),"Miss Ramen"),"recovery goal names the errand");
   require(has(s.explorationGoal(),"west gate"),"recovery goal names the first gate");
   s.missInterior.sequenceComplete=true;
-  require(has(s.explorationGoal(),"Challenge the Golden Chicken again"),"post-tour goal names the retry");
+  require(has(s.explorationGoal(),"Mabel is at the counter"),"post-tour goal names Mabel, the scene in front of you");
  }
  // 6. Victory handoff to the first seal names where to go AND how
  // the fight starts there (venue, step inside, order twice), the

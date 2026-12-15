@@ -316,14 +316,14 @@ int main() {
   // Chashu Emperor: solo 550, duo 900, quad 1600. Tonkotsu Titan: 600,
   // 950, 1650. Truffle Tyrant: 650, 1000, 1700.
   require(ChashuEmperorEncounter(BossId::ChashuEmperor,550,350,1).bossMaxHealth==550,"solo Chashu Emperor has 550 HP");
-  require(ChashuEmperorEncounter(BossId::ChashuEmperor,550,350,3).bossMaxHealth==900,"duo Chashu Emperor has 900 HP");
-  require(ChashuEmperorEncounter(BossId::ChashuEmperor,550,350,15).bossMaxHealth==1600,"quad Chashu Emperor has 1600 HP");
+  require(ChashuEmperorEncounter(BossId::ChashuEmperor,550,350,3).bossMaxHealth==725,"duo Chashu Emperor has 725 HP");
+  require(ChashuEmperorEncounter(BossId::ChashuEmperor,550,350,15).bossMaxHealth==1075,"quad Chashu Emperor has 1075 HP");
   require(TonkotsuTitanEncounter(BossId::TonkotsuTitan,600,350,1).bossMaxHealth==600,"solo Tonkotsu Titan has 600 HP");
-  require(TonkotsuTitanEncounter(BossId::TonkotsuTitan,600,350,3).bossMaxHealth==950,"duo Tonkotsu Titan has 950 HP");
-  require(TonkotsuTitanEncounter(BossId::TonkotsuTitan,600,350,15).bossMaxHealth==1650,"quad Tonkotsu Titan has 1650 HP");
+  require(TonkotsuTitanEncounter(BossId::TonkotsuTitan,600,350,3).bossMaxHealth==775,"duo Tonkotsu Titan has 775 HP");
+  require(TonkotsuTitanEncounter(BossId::TonkotsuTitan,600,350,15).bossMaxHealth==1125,"quad Tonkotsu Titan has 1125 HP");
   require(TruffleTyrantEncounter(BossId::TruffleTyrant,650,350,1).bossMaxHealth==650,"solo Truffle Tyrant has 650 HP");
-  require(TruffleTyrantEncounter(BossId::TruffleTyrant,650,350,3).bossMaxHealth==1000,"duo Truffle Tyrant has 1000 HP");
-  require(TruffleTyrantEncounter(BossId::TruffleTyrant,650,350,15).bossMaxHealth==1700,"quad Truffle Tyrant has 1700 HP");
+  require(TruffleTyrantEncounter(BossId::TruffleTyrant,650,350,3).bossMaxHealth==825,"duo Truffle Tyrant has 825 HP");
+  require(TruffleTyrantEncounter(BossId::TruffleTyrant,650,350,15).bossMaxHealth==1175,"quad Truffle Tyrant has 1175 HP");
   std::array<BuildModifiers,12> builds{};
   for(int p=0;p<4;p++) builds[static_cast<std::size_t>(p)]=computePlayerBuild(CharacterLevel{},PlayerLoadout{startingLoadout()},nullptr);
   // An uncharged egg deals 11 to each pig (base 10 x Shoyu Tare +10%).

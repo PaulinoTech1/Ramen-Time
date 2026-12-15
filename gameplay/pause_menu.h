@@ -186,7 +186,7 @@ inline std::string questJournalWhereLine(const ResolvedTarget& r) {
 // of the option picked, so replacing the record reward with the
 // option reward hid grants: quest 8 via a rewardless option showed
 // no reward although the switch granted Artisan Bowl plus Black
-// Garlic Mayu, and quest 7 showed only Convection Shoyu, hiding
+// Garlic Mayu, and quest 7 showed only Boiler Tare, hiding
 // Forged Iron Bowl plus Pressure Extraction. For a completed story
 // quest with a valid choice, soy and achievement come from the
 // chosen option and bowl, technique, ingredient, and seal come from

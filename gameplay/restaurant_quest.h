@@ -13,7 +13,7 @@
 // Chain state lives in QuestLog.marks[15] (the per-quest scratch byte,
 // persisted in RTQUEST): bits 0-1 the step (0 Discover, 1 Tasted,
 // 2 Entered), bit 2 the entry bowl was Solid+. The modal itself is
-// transient, never persisted. The choice and the Hearth Shoyu reward flow
+// transient, never persisted. The choice and the The Regular's Shoyu reward flow
 // through storyChoose, which still guards against a second grant. The step
 // mask and the solid flag bit live in the quest record's branch and
 // result stage advanceParams; the accessors read them from the stage

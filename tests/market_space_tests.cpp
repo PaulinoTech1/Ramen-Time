@@ -91,7 +91,7 @@ int main() {
   party.boss.state=BossState::Execute; party.boss.attack=BossAttack::Cluck; party.boss.timer=1;
   party.step(idle());
   require(party.encounterPartySize==4 && party.players[0].health==20,"party damage scales without one-hit killing a full-health player");
-  require(party.phaseMaxHealth==1950,"party health scaling remains unchanged");
+  require(party.phaseMaxHealth==1275,"party HP adds three half-steps and stops");
   party= Arena(true); party.setPresence(15); party.encounterPartySize=4; party.phaseMaxHealth=1950; party.targetHealth=400;
   party.boss.phase=2; party.boss.x=party.boss.z=0; party.boss.state=BossState::Execute; party.boss.attack=BossAttack::Scream; party.boss.timer=31; party.boss.screamSecond=true;
   party.players[0].x=2; party.players[0].z=0;

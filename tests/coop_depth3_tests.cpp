@@ -144,6 +144,55 @@ int main() {
   CHECK(s->regional->bossHealth() == hpBefore, "rejoin deals no stale damage");
  }
 
+ // 6. A late joiner is brought up to half the best present human's level,
+ //    keeps a higher saved level, and gets the street bowl after a win.
+ {
+  auto s = std::make_unique<Session>();
+  skipToExploring(*s, 1u);
+  s->levels[0].level = 10;
+  s->levels[0].bossWins = 1;
+  for (int t = 0; t < 3; ++t) s->step(idle(1u), 1u);
+  CHECK(s->levels[0].level == 10, "catch-up does not lower the host");
+  s->step(idle(3u), 3u);
+  CHECK(s->levels[1].level == 5, "a late joiner catches up to half the lead's level");
+  CHECK(s->levels[0].level == 10, "the host stays at their saved level");
+  CHECK(has(s->ambientText, "Caught up to level 5."), "the join note names the level they reached");
+  const int street = bowlIndex("reinforced_street");
+  CHECK(street >= 0 && (s->loadouts[1].ownedBowls & (1u << static_cast<unsigned>(street))) != 0u,
+        "a late joiner gets the street bowl once the party has a win");
+  auto kept = std::make_unique<Session>();
+  skipToExploring(*kept, 1u);
+  kept->levels[0].level = 10;
+  kept->levels[1].level = 8;
+  for (int t = 0; t < 3; ++t) kept->step(idle(1u), 1u);
+  kept->step(idle(3u), 3u);
+  CHECK(kept->levels[1].level == 8, "a joiner already above the share keeps that level");
+  CHECK(!has(kept->ambientText, "Caught up"), "no catch-up line when the joiner is already ahead");
+ }
+ // 7. The east street waits for a player who is on the way, then opens
+ //    once they reach the mouth.
+ {
+  auto s = std::make_unique<Session>();
+  skipToExploring(*s, 3u);
+  for (int t = 0; t < 20; ++t) s->step(idle(3u), 3u);
+  s->world.walkers[0] = {6.9f, 0.f};
+  s->world.walkers[1] = {1.9f, 0.f};
+  s->world.gateCooldown = 0;
+  auto push = idle(3u);
+  push[0].x = 1.f;
+  const auto before = s->world.area;
+  s->step(push, 3u);
+  CHECK(s->world.area == before, "the street waits while a player is still coming");
+  CHECK(has(s->ambientText, "The gate is waiting"), "the wait tells the party to regroup");
+  s->world.walkers[0] = {6.9f, 0.f};
+  s->world.walkers[1] = {6.5f, 0.4f};
+  s->world.gateCooldown = 0;
+  s->ambientText.clear();
+  s->ambientTextTicks = 0;
+  s->step(push, 3u);
+  CHECK(s->world.area != before, "the street opens once the coming player reaches the mouth");
+ }
+
  std::cout << "coop_depth3: " << checks << " checks PASS\n";
  return 0;
 }

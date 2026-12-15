@@ -177,7 +177,7 @@ int main() {
   const unsigned before=s.progress.owned[0];
   pressConfirm(s);
   require(s.quests.stages[kSitInQuest]==3 && s.quests.choices[kSitInQuest]==3,"the quest completes with Order four ajitama");
-  require((before&(1u<<static_cast<unsigned>(Soy::Shellguard)))==0 && (s.progress.owned[0]&(1u<<static_cast<unsigned>(Soy::Shellguard)))!=0,"Shellguard Shoyu is earned by the eggs");
+  require((before&(1u<<static_cast<unsigned>(Soy::Shellguard)))==0 && (s.progress.owned[0]&(1u<<static_cast<unsigned>(Soy::Shellguard)))!=0,"Counter-Lip Shoyu is earned by the eggs");
   require(s.progress.kind==RunKind::Rematch && s.arena.combat,"ordering four ajitama starts the fight");
  }
  // --- Live: a player who does not move gets the absurd escalation, and can sit in again. ---

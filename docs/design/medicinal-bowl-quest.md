@@ -21,7 +21,7 @@ Base: main HEAD 10db7c0f. All line references below are to this repo copy
 
 - **Quest 10, id `medicinal_bowl`** (`gameplay/quests.h:27`,
   `docs/narrative/quest_catalog.md:27`): title The Medicinal Bowl,
-  categories Sad and Happy, length Long, soy reward Antivenom Shoyu,
+  categories Sad and Happy, length Long, soy reward Vinegar Tare,
   achievement none, status **Planned** in the catalog.
 - The registry is the source of truth for quest data. The catalog doc is
   the human-readable copy; where they disagree, the header wins.
@@ -30,7 +30,7 @@ Base: main HEAD 10db7c0f. All line references below are to this repo copy
 
 - **Story quest 9** (`gameplay/story_quests.h`, the `{9, ...}` entry):
   trigger Counter, NPC "The lab researcher", two beats, three branch
-  options, Antivenom Shoyu as the reward on two of the three options.
+  options, Vinegar Tare as the reward on two of the three options.
 - **It is wired into the session** (`gameplay/session.h:1112, 1902`):
   `storySync` discovers and activates Counter quests on counter visits,
   and `storyStep` runs a pending Counter choice. The generic story engine
@@ -42,7 +42,7 @@ Base: main HEAD 10db7c0f. All line references below are to this repo copy
 
 ### 1.3 The reward data
 
-- **Antivenom Shoyu** (`gameplay/soy.h:26`): "Poison never stacks past
+- **Vinegar Tare** (`gameplay/soy.h:26`): "Poison never stacks past
   one dose", quest sauce ordinal 10, price 0, granted by "The Medicinal
   Bowl". It is data only until its quest grants it; it is never bought.
 - **Mechanically distinct from the shop sauces** (`gameplay/quests.h:47-48`,
@@ -129,8 +129,8 @@ record rather than a second copy of the code (exact text lives in
 - **Branch, counter visit 12:** three options.
   - "Responsible science", ending Happy (1): she publishes the modest
     results, with all the caveats attached. A small lab cites them. She
-    gives you a bottle of Antivenom Shoyu, developed from the careful
-    work, with the warning printed on the label. Reward: Antivenom Shoyu.
+    gives you a bottle of Vinegar Tare, developed from the careful
+    work, with the warning printed on the label. Reward: Vinegar Tare.
   - "The fraud is exposed", ending Sad (2): the colleague's data does not
     hold. The lab loses its funding, and the researcher loses her
     collaborator. She keeps the careful work. It is not enough, and it is
@@ -138,7 +138,7 @@ record rather than a second copy of the code (exact text lives in
   - "Inconclusive", ending Ambiguous (3): the results stay inconclusive.
     She keeps studying. The bottle she gives you is labeled with a
     question mark and a date. 'For the work,' she says. 'Not the answer.'
-    Reward: Antivenom Shoyu.
+    Reward: Vinegar Tare.
 
 Consequence for this proposal: the design work here is not to invent the
 quest from nothing. It is to (a) record what is already authored, (b) check
@@ -160,7 +160,7 @@ PROPOSAL. Terms are the ones the codebase already uses.
 | Title | The Medicinal Bowl |
 | Categories | Sad, Happy (`kQuestSad \| kQuestHappy`) |
 | Length | Long |
-| Soy reward | Antivenom Shoyu (on 2 of 3 branch options, not on all) |
+| Soy reward | Vinegar Tare (on 2 of 3 branch options, not on all) |
 | Achievement | None (registry field empty; no achievement is granted) |
 | Engine | Data-driven story quest (`kStoryQuests`, `gameplay/story_quests.h`) |
 | Trigger | Counter (`StoryTrigger::Counter`) |
@@ -214,7 +214,7 @@ PROPOSAL. Terms are the ones the codebase already uses.
   (a sad outcome can end with nothing; the reward is tied to the option,
   not to completion itself).
 
-## 4. How Antivenom Shoyu fits
+## 4. How Vinegar Tare fits
 
 - **Data:** `gameplay/soy.h:26`, "Poison never stacks past one dose",
   ordinal 10, price 0, quest "The Medicinal Bowl". It is one of the 11
@@ -238,7 +238,7 @@ PROPOSAL. Terms are the ones the codebase already uses.
   Both the Happy and the Ambiguous endings grant the bottle; the Sad
   ending grants nothing. That is consistent with the story-quest pattern
   (several quests grant the same sauce on more than one option; e.g. the
-  Last Bowl grants Harmony Shoyu on all five options), but Boss may prefer
+  Last Bowl grants The Old Chef's Shoyu on all five options), but Boss may prefer
   a single reward path. See open question 4.
 - **No combat power for witnessing grief:** the quest as authored contains
   no grief, no patient, and no outcome to witness. The researcher's
@@ -294,7 +294,7 @@ result text that fails one of them gets cut or rewritten before it ships.
   having a medical property, never prescribing anything, and never
   claiming a health effect beyond a warm meal and a calm hour, which the
   text frames as modest, caveated findings, not recommendations.
-- **The name Antivenom Shoyu is fictional game mechanics.** "Poison never
+- **The name Vinegar Tare is fictional game mechanics.** "Poison never
   stacks past one dose" is a combat rule about the Poltriumph chicken's
   poison, not a claim about any real substance. The bottle is "developed
   from the careful work" in fiction, with "the warning printed on the
@@ -392,7 +392,7 @@ approved. Each needs its own yes before any code.
 3. **NPC:** is "The lab researcher" the right asker, or should the quest
    be re-centered on someone else (a night-shift hospital worker, the Solo
    Bowl visitor returning, a new NPC)? And does she stay unnamed?
-4. **Reward:** is Antivenom Shoyu ("Poison never stacks past one dose")
+4. **Reward:** is Vinegar Tare ("Poison never stacks past one dose")
    still the right reward, and is granting it on two of the three options
    (Happy and Ambiguous, not Sad) the right shape, or should only one
    option grant it?
@@ -465,7 +465,7 @@ approved. Each needs its own yes before any code.
 - Registry: `gameplay/quests.h:27` (quest 10), `:47-48` (quest sauces).
 - Story data and engine: `gameplay/story_quests.h` (quest 9 entry;
   header rules; `storySync`, `storyStep`, `storyChoose`, `storyBranchClock`).
-- Reward: `gameplay/soy.h:26` (Antivenom Shoyu).
+- Reward: `gameplay/soy.h:26` (Vinegar Tare).
 - Precedent: `gameplay/hospital.h` (Solo Bowl, RTSOLO 1).
 - Canon: `docs/narrative_canon.md:12, 32, 42, 61, 64`.
 - Catalog: `docs/narrative/quest_catalog.md:27, 75`.

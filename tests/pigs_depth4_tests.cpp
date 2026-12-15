@@ -30,7 +30,7 @@ int main(){
  // Denominator re-pin: scaling, XP, callouts, optional clause.
  for(int p=0;p<3;p++){
   require(scalingHealthFor(encounterScaling(pigs[p]),1)==base[p],"pig solo HP base");
-  require(scalingHealthFor(encounterScaling(pigs[p]),12)==base[p]+3850,"pig 12P HP");
+  require(scalingHealthFor(encounterScaling(pigs[p]),12)==base[p]+525,"pig 12P HP");
   require(bossVictoryXp(pigs[p])==600,"pig XP 600");
   require(bossIsOptionalPig(pigs[p]),"pig optional");
   for(int o=0;o<3;o++) require(has(telegraphCallout(pigs[p],o),"[!] "),"pig callout named");

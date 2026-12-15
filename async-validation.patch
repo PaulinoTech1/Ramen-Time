@@ -1,0 +1,1212 @@
+diff --git a/.gitattributes b/.gitattributes
+index 0ab67c9..77faa4c 100644
+--- a/.gitattributes
++++ b/.gitattributes
+@@ -2,3 +2,9 @@
+ # APK asset the QA Lab replays on device). A Windows checkout with
+ # core.autocrlf=true rewrote them with CRLF (+615 bytes) and broke both.
+ *.replay -text
++
++# Java checks compare these JSON files byte for byte against serializer output,
++# which is always LF. A Windows checkout with core.autocrlf=true wrote CRLF and
++# made every preset and fixture comparison fail (layout-format, wireless-checks).
++tools/ramen-controller-studio/presets/*.json text eol=lf
++tests/java/fixtures/*.json text eol=lf
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 73c85c2..d384d4c 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -740,6 +740,10 @@ add_executable(qa_lab_tests tests/qa_lab_tests.cpp)
+  target_include_directories(qa_lab_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+  add_test(NAME qa_lab COMMAND qa_lab_tests)
+  set_tests_properties(qa_lab PROPERTIES WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
++add_executable(entry_state_tests tests/entry_state_tests.cpp)
++ target_include_directories(entry_state_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
++ add_test(NAME entry_state COMMAND entry_state_tests)
++ set_tests_properties(entry_state PROPERTIES WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+ add_executable(mathadv_baseline_tests tests/mathadv_baseline_tests.cpp)
+  target_include_directories(mathadv_baseline_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/tests/fake ${CMAKE_CURRENT_SOURCE_DIR})
+  add_test(NAME mathadv_baseline COMMAND mathadv_baseline_tests)
+diff --git a/gameplay/environment.h b/gameplay/environment.h
+index 56a2466..2d0c485 100644
+--- a/gameplay/environment.h
++++ b/gameplay/environment.h
+@@ -42,7 +42,7 @@ inline Model buildMarketHallModel(float wet,const std::array<float,kMarketHallTi
+  add(0,.6f,-11.28f,kMarketFloorHalfWidth,.65f,.15f,.19f,.25f,.29f); // back wall
+  for(float side:{-1.f,1.f}) add(side*kMarketFloorHalfWidth,.6f,0,.15f,.65f,10.78f,.19f,.25f,.29f);
+  for(int x=-8;x<=8;x+=4) { // five stalls
+-  add(static_cast<float>(x),.65f,-10.48,1.6f,.65f,.6f,.28f,.15f,.09f); // counter (verbatim: furniture flatness is correct)
++  add(static_cast<float>(x),.65f,-10.48f,1.6f,.65f,.6f,.28f,.15f,.09f); // counter (verbatim: furniture flatness is correct)
+   // Stage F sculpts the awning, sign, and lantern through the
+   // showcase builders, each gated by showcaseValid with the
+   // verbatim legacy box as the fallback, so the hall can never
+@@ -51,7 +51,7 @@ inline Model buildMarketHallModel(float wet,const std::array<float,kMarketHallTi
+   if(showcaseValid(stallAwning,kShowcaseStallAwningBudget)) {
+    for(const auto& p:stallAwning.parts) m.parts.push_back(p);
+   } else {
+-   add(static_cast<float>(x),1.35f,-10.48,1.7f,.08f,.7f,.8f,.62f,.35f); // awning
++   add(static_cast<float>(x),1.35f,-10.48f,1.7f,.08f,.7f,.8f,.62f,.35f); // awning
+   }
+   const auto stallSign=buildShowcaseStallSign(static_cast<float>(x));
+   if(showcaseValid(stallSign,kShowcaseStallSignBudget)) {
+diff --git a/tests/entry_state_fixtures.h b/tests/entry_state_fixtures.h
+new file mode 100644
+index 0000000..b1ee2c5
+--- /dev/null
++++ b/tests/entry_state_fixtures.h
+@@ -0,0 +1,125 @@
++// Entry-state fixture library (async validation spec, build step 1).
++//
++// Every test that needs a non-trivial starting point names one of these
++// states instead of replaying earlier content. A fixture is plain seeded
++// data: it is built in RAM from the same field sets the existing host
++// suites already use, it writes no save file, and it changes no save
++// format. A fixture whose state stops round-tripping through the codec is
++// a filed defect, and only the tests that name that fixture are affected.
++//
++// Adding a state: append one entry to kEntryStates with a NEW id and
++// version 1. Changing a state's contents means bumping its version, so a
++// registry entry can name the exact fixture it was observed under.
++#pragma once
++#include "gameplay/session.h"
++#include <cstddef>
++
++namespace ramen {
++
++struct EntryState {
++  const char* id;
++  int version;
++  Session (*build)();
++};
++
++// A save-valid campaign identity. A campaign with id 0 is "no campaign" and
++// its record is rejected by loadCampaign by design, so every fixture that is
++// meant to persist must carry one. QA Lab uses the same convention.
++inline void identifyCampaign(Session& s) { s.campaign.campaignId = 1; }
++
++// A Victory result is only save-valid with at least one recorded victory.
++inline void recordVictory(Session& s) {
++  s.progress.result = RunResult::Victory;
++  s.progress.victories = 1;
++}
++
++// Mirrors the game's own arrival bookkeeping (World::step area change): the
++// area's visited bit is set and its visit count increments. validWorld
++// requires the bit and the count to agree, and Market visited for every run.
++inline void visitArea(Session& s, AreaId area) {
++  const auto index = static_cast<std::size_t>(area);
++  s.world.visited |= 1u << static_cast<unsigned>(area);
++  s.world.visits[index] = s.world.visits[index] + 1;
++  s.world.area = area;
++}
++
++// Market opening complete, Worcester Public Market, counter open for a meal.
++inline Session entryCounterOpen() {
++  Session s;
++  identifyCampaign(s);
++  s.fortune.page = 3;
++  s.opening = MarketOpening::afterOrder();
++  recordVictory(s);
++  s.arena.targetHealth = 0;
++  s.meal.open();
++  return s;
++}
++
++// Boss fight at phase 1 (Cluck), presence mask 15 (players 0-3), Opening arena.
++inline Session entryArenaBossPhase1() {
++  Session s;
++  identifyCampaign(s);
++  s.fortune.page = 3;
++  s.opening = MarketOpening::afterOrder();
++  s.arena = makeOpeningFight();
++  s.arena.setPresence(15);
++  s.arena.boss.state = BossState::Execute;
++  s.arena.boss.phase = 1;
++  s.arena.boss.attack = BossAttack::Cluck;
++  return s;
++}
++
++// Boss fight at phase 2 (Scream), presence mask 15.
++inline Session entryArenaBossPhase2() {
++  Session s = entryArenaBossPhase1();
++  s.arena.boss.phase = 2;
++  s.arena.boss.attack = BossAttack::Scream;
++  return s;
++}
++
++// Boss fight at phase 3 (TerribleGeometry), presence mask 15.
++inline Session entryArenaBossPhase3() {
++  Session s = entryArenaBossPhase1();
++  s.arena.boss.phase = 3;
++  s.arena.boss.attack = BossAttack::TerribleGeometry;
++  return s;
++}
++
++// Exploring, inside the Market, presence mask 15 (post-Opening).
++inline Session entryMarketExplore() {
++  Session s;
++  identifyCampaign(s);
++  s.fortune.page = 3;
++  s.opening = MarketOpening::afterOrder();
++  s.opening.stage = OpeningStage::Fight;
++  s.progress.beginRun(RunKind::Opening);
++  s.arena = makeOpeningFight();
++  s.applyBuilds();
++  s.arena.setPresence(15);
++  s.meal.beginFight();
++  recordVictory(s);
++  s.world.enter(15);
++  visitArea(s, AreaId::Market);
++  return s;
++}
++
++// Exploring, in the Canal, presence mask 15 (post-Opening). Canal is visited
++// through the same bookkeeping as the game's own area change.
++inline Session entryCanalExplore() {
++  Session s = entryMarketExplore();
++  visitArea(s, AreaId::Canal);
++  return s;
++}
++
++inline constexpr EntryState kEntryStates[] = {
++    {"counter-open", 1, entryCounterOpen},
++    {"arena-boss-phase1", 1, entryArenaBossPhase1},
++    {"arena-boss-phase2", 1, entryArenaBossPhase2},
++    {"arena-boss-phase3", 1, entryArenaBossPhase3},
++    {"market-explore", 1, entryMarketExplore},
++    {"canal-explore", 1, entryCanalExplore},
++};
++
++inline constexpr std::size_t kEntryStateCount = sizeof(kEntryStates) / sizeof(kEntryStates[0]);
++
++}  // namespace ramen
+diff --git a/tests/entry_state_tests.cpp b/tests/entry_state_tests.cpp
+new file mode 100644
+index 0000000..17f2e95
+--- /dev/null
++++ b/tests/entry_state_tests.cpp
+@@ -0,0 +1,98 @@
++// Entry-state fixture suite (async validation spec, build step 1).
++//
++// For every registered entry state this checks three things:
++//   1. The state the fixture names is really set (not just "a Session").
++//   2. The state round-trips through the existing save codec (all 43
++//      records, hash equality). A fixture that stops loading fails HERE,
++//      under its own name, and no other suite is affected by it.
++//   3. The registry is well formed: ids are unique and non-empty.
++#include "tests/entry_state_fixtures.h"
++#include "gameplay/qa_lab.h"
++#include <cstdio>
++#include <cstring>
++#include <string>
++
++using namespace ramen;
++
++namespace {
++int checks = 0;
++int failures = 0;
++
++void check(bool ok, const std::string& name) {
++  ++checks;
++  if (!ok) {
++    ++failures;
++    std::printf("FAIL: %s\n", name.c_str());
++  }
++}
++
++// setPresence(15) is a bitmask: players 0-3 present, the rest absent.
++int presentPlayers(const Session& s) {
++  int n = 0;
++  for (const auto& p : s.arena.players) n += p.present ? 1 : 0;
++  return n;
++}
++
++bool bossIs(const Session& s, int phase, BossAttack attack) {
++  return s.arena.boss.state == BossState::Execute && s.arena.boss.phase == phase &&
++         s.arena.boss.attack == attack && presentPlayers(s) == 4;
++}
++
++bool stateMatches(const char* id, const Session& s) {
++  if (std::strcmp(id, "counter-open") == 0) return s.meal.counterOpen;
++  if (std::strcmp(id, "arena-boss-phase1") == 0) return bossIs(s, 1, BossAttack::Cluck);
++  if (std::strcmp(id, "arena-boss-phase2") == 0) return bossIs(s, 2, BossAttack::Scream);
++  if (std::strcmp(id, "arena-boss-phase3") == 0) return bossIs(s, 3, BossAttack::TerribleGeometry);
++  if (std::strcmp(id, "market-explore") == 0) return s.world.area == AreaId::Market;
++  if (std::strcmp(id, "canal-explore") == 0) return s.world.area == AreaId::Canal;
++  return false;  // unknown id: the registry and this table must be updated together
++}
++}  // namespace
++
++int main() {
++  // 3. Registry well-formedness.
++  for (std::size_t i = 0; i < kEntryStateCount; ++i) {
++    const EntryState& e = kEntryStates[i];
++    check(e.id != nullptr && e.id[0] != '\0', "entry state has a non-empty id");
++    check(e.version >= 1, std::string("entry state ") + (e.id ? e.id : "?") + " has version >= 1");
++    for (std::size_t j = 0; j < i; ++j) {
++      check(std::strcmp(kEntryStates[j].id, e.id) != 0,
++            std::string("entry state id is unique: ") + e.id);
++    }
++  }
++
++  for (std::size_t i = 0; i < kEntryStateCount; ++i) {
++    const EntryState& e = kEntryStates[i];
++    const std::string name = e.id;
++
++    // 1. The named state is set.
++    const Session src = e.build();
++    check(stateMatches(e.id, src), name + ": named state is set");
++
++    // 2. Round-trips through the save codec.
++    Session dst;
++    std::string detail;
++    int passed = 0;
++    int failed = 0;
++    const bool roundTrip = qaCodecRoundTripSession(src, dst, detail, passed, failed);
++    check(roundTrip && failed == 0, name + ": save codec round-trip (" + detail + ")");
++    check(passed > 0, name + ": at least one save record was exercised");
++    check(stateMatches(e.id, dst), name + ": named state survives the round-trip");
++
++    // 4. Determinism: a second, independent build must produce the same
++    // codec result record for record. A fixture that depends on hidden
++    // state (uninitialised fields, wall clock, global counters) fails here.
++    const Session again = e.build();
++    Session dst2;
++    std::string detail2;
++    int passed2 = 0;
++    int failed2 = 0;
++    const bool roundTrip2 = qaCodecRoundTripSession(again, dst2, detail2, passed2, failed2);
++    check(roundTrip2 == roundTrip && passed2 == passed && failed2 == failed,
++          name + ": two independent builds agree on record counts");
++    check(detail2 == detail, name + ": two independent builds produce identical codec detail");
++  }
++
++  std::printf("%d entry-state checks passed\n", checks - failures);
++  return failures == 0 ? 0 : 1;
++}
+diff --git a/tests/java/WirelessLoadChecks.java b/tests/java/WirelessLoadChecks.java
+index 17d4195..82155e8 100644
+--- a/tests/java/WirelessLoadChecks.java
++++ b/tests/java/WirelessLoadChecks.java
+@@ -584,7 +584,23 @@ public final class WirelessLoadChecks {
+   * frames never applying, and monotonic per-slot sequences. A reader
+   * thread per client drains error replies so socket buffers cannot
+   * stall the server. Measures offered/applied/dropped + applied/sec. */
+- static void phaseFlood() throws Exception {
++ /** Waits until every connection's applied-message count is unchanged across two
++ *  250 ms samples. Bounded: a backlog that never drains fails the check. */
++static WirelessDiagnostics.Snapshot awaitDrained() throws InterruptedException {
++ long deadline = System.currentTimeMillis() + 15000;
++ Map<Integer, Long> prev = null;
++ while (true) {
++  Thread.sleep(250);
++  WirelessDiagnostics.Snapshot cur = snapshot();
++  Map<Integer, Long> now = new HashMap<>();
++  for (WirelessDiagnostics.ConnectionView v : cur.connections) now.put(v.sessionId, v.messages);
++  if (prev != null && now.equals(prev)) return cur;
++  if (System.currentTimeMillis() > deadline) throw new AssertionError("flood: backlog did not drain within 15 s");
++  prev = now;
++ }
++}
++
++static void phaseFlood() throws Exception {
+   resetParty("flood");
+   List<Approved> clients = new ArrayList<>();
+   try {
+@@ -652,8 +668,10 @@ public final class WirelessLoadChecks {
+    go.countDown();
+    for (Thread t : senders) t.join(30000);
+    long floodEndMs = System.currentTimeMillis();
+-   Thread.sleep(500); // drain: decoder workers finish the tail
+-   WirelessDiagnostics.Snapshot snap = snapshot();
++   // Drain until the message counters stop moving: the decoder backlog can
++   // outlast any fixed delay (a 500 ms sleep let frames land after the
++   // baseline was taken, failing the stale-replay probe on session 302).
++   WirelessDiagnostics.Snapshot snap = awaitDrained();
+    stop.set(true);
+    for (Thread t : readers) t.join(5000);
+    check(failure.get() == null, "flood: no sender/reader thread failed: " + failure.get());
+diff --git a/tests/known_failures.tsv b/tests/known_failures.tsv
+new file mode 100644
+index 0000000..34190a9
+--- /dev/null
++++ b/tests/known_failures.tsv
+@@ -0,0 +1,18 @@
++# Known-failure registry (async validation spec, step 2).
++#
++# One row per confirmed, filed defect whose test is allowed to keep failing
++# while the defect is being fixed. A registered failure does not stop the
++# run. The suite stays green only while the failure matches the signature
++# below exactly.
++#
++# Columns (tab separated):
++#   test        the gate runner name from verify-gameplay.ps1, e.g. qa-lab
++#   defect_id   the remediation ticket, e.g. RT-014
++#   signature   the exact text after "FAIL: " in that test's log
++#
++# A row FAILS the suite when: the signature changes, or the test starts
++# passing (the fix landed; delete the row in the same change as the fix).
++# Checked by tools/known-failures.py. Do not add a row without a filed
++# defect and a reproducer.
++#
++# test	defect_id	signature
+diff --git a/tests/run-entry-state.cmd b/tests/run-entry-state.cmd
+new file mode 100644
+index 0000000..44ce1cf
+--- /dev/null
++++ b/tests/run-entry-state.cmd
+@@ -0,0 +1,8 @@
++@echo off
++call "C:\Program Files\Microsoft Visual Studio\2022\Community\Common7\Tools\VsDevCmd.bat" -arch=x64 >nul
++if errorlevel 1 exit /b 1
++if not exist .tools mkdir .tools
++cl /nologo /std:c++20 /EHsc /W4 /WX /wd4018 /wd4127 /wd4458 /O2 /I . tests\entry_state_tests.cpp /Fe:.tools\entry_state_tests.exe /Fo:.tools\entry_state_tests.obj
++rem /wd4018 /wd4127 /wd4458: same pre-existing gameplay-header warnings as run-qa-lab.cmd (progression.h, walkup_speakers.h, session.h, miss_ramen_interior.h). Not introduced here.
++if errorlevel 1 exit /b 1
++.tools\entry_state_tests.exe
+diff --git a/tests/run-validation-env.cmd b/tests/run-validation-env.cmd
+new file mode 100644
+index 0000000..01651ca
+--- /dev/null
++++ b/tests/run-validation-env.cmd
+@@ -0,0 +1,5 @@
++@echo off
++rem Gate runner for the async validation tooling: classifier self-test, mutation check,
++rem gate wiring check, and gate parse check. Exit status is the validation-env verdict.
++python tools\validation-env-tests.py
++exit /b %errorlevel%
+diff --git a/tests/weather_tests.cpp b/tests/weather_tests.cpp
+index 2f1c91d..fa833c1 100644
+--- a/tests/weather_tests.cpp
++++ b/tests/weather_tests.cpp
+@@ -84,9 +84,9 @@ int main() {
+  require(quantizedWetnessKey(0)==0 && quantizedWetnessValue(0)==0.f,"dry stays dry under quantization");
+  require(quantizedWetnessKey(1000)==50 && quantizedWetnessValue(1000)==1.f,"saturated stays saturated under quantization");
+  require(quantizedWetnessKey(-5)==0 && quantizedWetnessKey(5000)==50,"quantization clamps out-of-range wetness");
+- for(int w=0;w<1000;w++) {
+-  require(quantizedWetnessKey(w)<=quantizedWetnessKey(w+1),"quantized key is monotone");
+-  require(std::abs(quantizedWetnessValue(w)-static_cast<float>(w)/1000.f)<=0.0101f,"quantized value stays within half a quantum");
++ for(int q=0;q<1000;q++) {
++  require(quantizedWetnessKey(q)<=quantizedWetnessKey(q+1),"quantized key is monotone");
++  require(std::abs(quantizedWetnessValue(q)-static_cast<float>(q)/1000.f)<=0.0101f,"quantized value stays within half a quantum");
+  }
+  {
+   Weather cycle; int rebuilds=0,lastKey=-1;
+diff --git a/tools/gate-parse-check.ps1 b/tools/gate-parse-check.ps1
+new file mode 100644
+index 0000000..a6d3a6e
+--- /dev/null
++++ b/tools/gate-parse-check.ps1
+@@ -0,0 +1,15 @@
++# Parse check for the Windows gate script. Fails (exit 1) on any PowerShell
++# syntax error in tools/verify-gameplay.ps1, without running the gate.
++# Usage: powershell -NoProfile -File tools\gate-parse-check.ps1
++$ErrorActionPreference = 'Stop'
++$root = Split-Path $PSScriptRoot -Parent
++$gate = Join-Path $root 'tools\verify-gameplay.ps1'
++$errors = $null
++$tokens = $null
++[void][System.Management.Automation.Language.Parser]::ParseFile($gate, [ref]$tokens, [ref]$errors)
++if ($errors -and $errors.Count -gt 0) {
++    foreach ($e in $errors) { Write-Output ("PARSE ERROR line {0}: {1}" -f $e.Extent.StartLineNumber, $e.Message) }
++    exit 1
++}
++Write-Output 'gate-parse-check: verify-gameplay.ps1 parses'
++exit 0
+diff --git a/tools/gate-wiring-selftest.py b/tools/gate-wiring-selftest.py
+new file mode 100644
+index 0000000..e2c5cfc
+--- /dev/null
++++ b/tools/gate-wiring-selftest.py
+@@ -0,0 +1,133 @@
++#!/usr/bin/env python3
++"""Static wiring check for the Windows gate (tools/verify-gameplay.ps1).
++
++Catches drift that would otherwise show up only as a broken or silently
++skipped gate run:
++
++  - every runner named in the gate's foreach list has tests/run-<name>.cmd
++  - every such .cmd compiles a source file that exists
++  - entry-state is in the gate, the CMake target matches, and its source exists
++  - the known-failure classifier step is present and counts runner failures
++    through $runnerFailed (not $failed)
++  - every registry row names a test the gate actually runs (else it is STALE)
++  - the registry parses with the classifier's own loader
++  - runner names are unique
++
++Read-only. Exit 0 when every check passes; exit 1 listing each violation.
++Run from anywhere: paths are resolved from this file's location.
++"""
++import importlib.util
++import os
++import re
++import sys
++
++ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
++GATE = os.path.join(ROOT, "tools", "verify-gameplay.ps1")
++CMAKE = os.path.join(ROOT, "CMakeLists.txt")
++REGISTRY = os.path.join(ROOT, "tests", "known_failures.tsv")
++
++_spec = importlib.util.spec_from_file_location("known_failures", os.path.join(ROOT, "tools", "known-failures.py"))
++kf = importlib.util.module_from_spec(_spec)
++_spec.loader.exec_module(kf)
++
++problems = []
++checks = 0
++
++
++def check(ok, message):
++    global checks
++    checks += 1
++    if not ok:
++        problems.append(message)
++
++
++def read(path):
++    with open(path, "rb") as fh:
++        return fh.read().decode("utf-8", errors="replace")
++
++
++def gate_runners(text):
++    """Names from the single `foreach($runner in @(...))` list in the gate."""
++    match = re.search(r"foreach\(\$runner in @\((.*?)\)\)", text)
++    if not match:
++        return None
++    return re.findall(r"'([^']+)'", match.group(1))
++
++
++gate_text = read(GATE)
++runners = gate_runners(gate_text)
++check(runners is not None, "gate: foreach($runner in @(...)) list not found")
++runners = runners or []
++
++check(len(runners) == len(set(runners)),
++      "gate: duplicate runner names: " + ", ".join(sorted({r for r in runners if runners.count(r) > 1})))
++check("entry-state" in runners, "gate: entry-state is not in the runner list")
++
++for name in runners:
++    cmd = os.path.join(ROOT, "tests", f"run-{name}.cmd")
++    check(os.path.isfile(cmd), f"gate: runner {name} has no tests/run-{name}.cmd")
++    if not os.path.isfile(cmd):
++        continue
++    sources = re.findall(r"\\(tests\\[^\s\"]+?\.cpp)", read(cmd))
++    for src in sources:
++        rel = src.replace("\\", "/")
++        check(os.path.isfile(os.path.join(ROOT, rel)),
++              f"tests/run-{name}.cmd compiles {rel}, which does not exist")
++
++# Entry-state wiring is specific: the .cmd, the source, and the CMake target agree.
++cmd_text = read(os.path.join(ROOT, "tests", "run-entry-state.cmd")) if os.path.isfile(
++    os.path.join(ROOT, "tests", "run-entry-state.cmd")) else ""
++check("tests\\entry_state_tests.cpp" in cmd_text, "run-entry-state.cmd does not compile tests\\entry_state_tests.cpp")
++check(os.path.isfile(os.path.join(ROOT, "tests", "entry_state_tests.cpp")), "tests/entry_state_tests.cpp missing")
++check(os.path.isfile(os.path.join(ROOT, "tests", "entry_state_fixtures.h")), "tests/entry_state_fixtures.h missing")
++cmake_text = read(CMAKE)
++check(re.search(r"add_executable\(entry_state_tests tests/entry_state_tests\.cpp\)", cmake_text) is not None,
++      "CMakeLists.txt: entry_state_tests executable missing or points elsewhere")
++check(re.search(r"add_test\(NAME entry_state COMMAND entry_state_tests\)", cmake_text) is not None,
++      "CMakeLists.txt: entry_state ctest entry missing")
++
++# The classifier step must exist and count runner exits separately.
++check("tools\\known-failures.py" in gate_text, "gate: known-failures.py step not invoked")
++check("$runnerFailed++" in gate_text, "gate: runner exit codes are not counted via $runnerFailed")
++check("$runnerFailed=0" in gate_text, "gate: $runnerFailed is not initialised before the runner loop")
++check("known-failure-verdict.txt" in gate_text, "gate: verdict file is not surfaced")
++# JUnit totals must come only from results written by this run (stale XML once reported as current).
++check("$gateStart=Get-Date" in gate_text, "gate: run start time is not recorded")
++check("LastWriteTime -ge $gateStart" in gate_text, "gate: JUnit totals are not limited to this run's results")
++
++# Registry: parses, and every row names a test the gate runs.
++try:
++    registry = kf.load_registry(REGISTRY)
++    check(True, "")
++except ValueError as exc:
++    registry = {}
++    check(False, f"registry does not parse: {exc}")
++for name in registry:
++    check(name in runners, f"registry row {name} names a test the gate does not run (would be STALE forever)")
++
++# Coverage gap (informational, not a failure): ctest targets with no Windows gate runner.
++# Adding a suite to the gate is a policy decision, so this only reports it.
++def norm(name):
++    s = name.lower().replace("_", "-")
++    for suffix in ("-tests", "-test"):
++        if s.endswith(suffix):
++            s = s[: -len(suffix)]
++    return s
++
++
++ctest_targets = re.findall(r"add_test\(NAME (\S+) COMMAND (\S+)\)", cmake_text)
++gate_norm = {norm(r) for r in runners}
++ctest_only = sorted(name for name, exe in ctest_targets
++                    if norm(name) not in gate_norm and norm(exe) not in gate_norm)
++
++print(f"{checks - len(problems)} gate-wiring checks passed; "
++      f"{len(runners)} runners; {len(registry)} registry rows; {len(ctest_targets)} ctest targets")
++if ctest_only:
++    print(f"WARN: {len(ctest_only)} ctest targets have no Windows gate runner (not failing; policy decision):")
++    for name in ctest_only:
++        print("   " + name)
++if problems:
++    for p in problems:
++        print("FAIL: " + p)
++    sys.exit(1)
++sys.exit(0)
+diff --git a/tools/known-failures-mutation.py b/tools/known-failures-mutation.py
+new file mode 100644
+index 0000000..f49f93b
+--- /dev/null
++++ b/tools/known-failures-mutation.py
+@@ -0,0 +1,98 @@
++#!/usr/bin/env python3
++"""Mutation check for tools/known-failures.py.
++
++A self-test is only worth something if it fails when the code is wrong. This
++tool plants one deliberate defect per mutant into a scratch copy of the
++classifier, runs the self-test against that copy, and requires every mutant to
++be CAUGHT (the self-test exits nonzero). A SURVIVED mutant means the self-test
++does not guard that rule, and the script exits 1.
++
++The repo files are never modified: each mutant is written to a temporary
++directory.
++"""
++import os
++import shutil
++import subprocess
++import sys
++import tempfile
++
++HERE = os.path.dirname(os.path.abspath(__file__))
++
++# (label, original text, mutated text). Each anchor must occur exactly once.
++MUTANTS = [
++    ("known-ignores-signature",
++     "            if sig == expected:\n",
++     "            if True:\n"),
++    ("empty-run-is-green",
++     "    if not codes:\n",
++     "    if False:\n"),
++    ("retire-does-not-fail",
++     "    suite_ok = not any(v in FAILING for v, _, _ in rows)\n",
++     '    suite_ok = not any(v in (FAILING - {"RETIRE"}) for v, _, _ in rows)\n'),
++    ("new-does-not-fail",
++     "    suite_ok = not any(v in FAILING for v, _, _ in rows)\n",
++     '    suite_ok = not any(v in (FAILING - {"NEW"}) for v, _, _ in rows)\n'),
++    ("changed-does-not-fail",
++     "    suite_ok = not any(v in FAILING for v, _, _ in rows)\n",
++     '    suite_ok = not any(v in (FAILING - {"CHANGED"}) for v, _, _ in rows)\n'),
++    ("first-fail-line-ignored",
++     '            if line.startswith("FAIL: "):\n                return line[len("FAIL: "):].strip()\n',
++     '            if line.startswith("FAIL: "):\n                return line[len("FAIL: "):].strip() + "!"\n'),
++    ("utf16-not-decoded",
++     '    if raw.startswith(b"\\xff\\xfe"):\n        return raw[2:].decode("utf-16-le", errors="replace")\n',
++     ""),
++    ("signature-prefix-match",
++     "            if sig == expected:\n",
++     "            if sig.startswith(expected):\n"),
++    ("empty-registry-field-accepted",
++     "        if not test or not defect or not signature:\n",
++     "        if False:\n"),
++    ("duplicate-registry-allowed",
++     '            raise ValueError(f"{path}:{lineno}: duplicate registry entry for {test}")\n',
++     "            pass\n"),
++    ("stale-counted-as-failure",
++     '            rows.append(("STALE", name, "registered but absent from this run"))\n',
++     '            rows.append(("NEW", name, "registered but absent from this run"))\n'),
++    ("bad-exit-code-silently-zero",
++     '            raise ValueError(f"{path}:{lineno}: exit code for {name} is not an integer: {code!r}") from None\n',
++     "            codes[name] = 0\n"),
++]
++
++
++def main():
++    source_path = os.path.join(HERE, "known-failures.py")
++    selftest_path = os.path.join(HERE, "known-failures-selftest.py")
++    original = open(source_path, "rb").read().decode("utf-8")
++
++    survivors = []
++    setup_errors = []
++    with tempfile.TemporaryDirectory() as tmp:
++        for label, old, new in MUTANTS:
++            count = original.count(old)
++            if count != 1:
++                setup_errors.append(f"{label}: anchor occurs {count} times")
++                continue
++            work = os.path.join(tmp, label)
++            os.makedirs(work)
++            with open(os.path.join(work, "known-failures.py"), "wb") as fh:
++                fh.write(original.replace(old, new).encode("utf-8"))
++            shutil.copy(selftest_path, work)
++            proc = subprocess.run([sys.executable, os.path.join(work, "known-failures-selftest.py")],
++                                  capture_output=True, text=True, timeout=300, stdin=subprocess.DEVNULL)
++            caught = proc.returncode != 0
++            first = next((ln for ln in proc.stdout.splitlines() if ln.startswith("FAIL:")), "")
++            print(f"{'CAUGHT  ' if caught else 'SURVIVED'} {label}  {first}".rstrip())
++            if not caught:
++                survivors.append(label)
++
++    if setup_errors:
++        print("SETUP ERROR (mutant anchors out of date with known-failures.py):")
++        for e in setup_errors:
++            print("  " + e)
++        return 2
++    print(f"{len(MUTANTS) - len(survivors)} of {len(MUTANTS)} mutants caught; survivors: {survivors or 'none'}")
++    return 1 if survivors else 0
++
++
++if __name__ == "__main__":
++    sys.exit(main())
+diff --git a/tools/known-failures-selftest.py b/tools/known-failures-selftest.py
+new file mode 100644
+index 0000000..42e837b
+--- /dev/null
++++ b/tools/known-failures-selftest.py
+@@ -0,0 +1,264 @@
++#!/usr/bin/env python3
++"""Self-test for tools/known-failures.py.
++
++Every case builds its own temporary evidence folder and registry, so the
++test never reads real gate output and never depends on the repo state.
++Sections:
++  A. verdict classification (each verdict, each edge of the signature rule)
++  B. input decoding (UTF-8, UTF-16 with BOM, UTF-8 BOM, CRLF, malformed rows)
++  C. registry validation (format, duplicates, empty fields, missing file)
++  D. gate-level exit status (the rules that decide whether the suite passes)
++  E. command-line behaviour, run as a real subprocess
++"""
++import contextlib
++import importlib.util
++import io
++import os
++import subprocess
++import sys
++import tempfile
++
++HERE = os.path.dirname(os.path.abspath(__file__))
++CLI = os.path.join(HERE, "known-failures.py")
++spec = importlib.util.spec_from_file_location("known_failures", CLI)
++kf = importlib.util.module_from_spec(spec)
++spec.loader.exec_module(kf)
++
++failures = 0
++checks = 0
++
++
++def check(ok, name):
++    global failures, checks
++    checks += 1
++    if not ok:
++        failures += 1
++        print(f"FAIL: {name}")
++
++
++def write_bytes(path, data):
++    os.makedirs(os.path.dirname(path), exist_ok=True)
++    with open(path, "wb") as fh:
++        fh.write(data)
++
++
++def encode(text, encoding):
++    if encoding == "utf-16":
++        return b"\xff\xfe" + text.encode("utf-16-le")
++    if encoding == "utf-8-bom":
++        return b"\xef\xbb\xbf" + text.encode("utf-8")
++    return text.encode("utf-8")
++
++
++def make_evidence(root, codes, logs=None, encoding="utf-8", eol="\n"):
++    os.makedirs(root, exist_ok=True)
++    exit_text = "".join(f"{n}={c}{eol}" for n, c in codes.items())
++    write_bytes(os.path.join(root, "exit-codes.txt"), encode(exit_text, encoding))
++    for name, text in (logs or {}).items():
++        write_bytes(os.path.join(root, f"{name}.log"), encode(text, encoding))
++    return root
++
++
++def make_registry(path, text, encoding="utf-8"):
++    write_bytes(path, encode(text, encoding))
++    return path
++
++
++def classify_map(registry_path, evidence):
++    registry = kf.load_registry(registry_path)
++    rows = kf.classify(registry, kf.load_exit_codes(evidence), evidence)
++    return {name: (verdict, detail) for verdict, name, detail in rows}
++
++
++def main_quiet(args):
++    """Run the classifier CLI in-process without spamming the self-test output."""
++    buf = io.StringIO()
++    with contextlib.redirect_stdout(buf):
++        return kf.main(args)
++
++
++def expect_raises(exc_type, fn, name):
++    try:
++        fn()
++    except exc_type:
++        check(True, name)
++    except Exception as exc:  # wrong exception type is a failure, not a pass
++        check(False, f"{name}: raised {type(exc).__name__} instead of {exc_type.__name__}")
++    else:
++        check(False, f"{name}: no exception raised")
++
++
++with tempfile.TemporaryDirectory() as tmp:
++    REG = make_registry(os.path.join(tmp, "reg.tsv"),
++                        "# comment line\n\n"
++                        "qa-lab\tDEF-1\tsample check\n"
++                        "arena\tDEF-2\tarena wrong\n"
++                        "retired-test\tDEF-3\tgone\n"
++                        "exit-only\tDEF-4\texit:7\n")
++
++    # ---------------- A. verdict classification ----------------
++    ev = make_evidence(
++        os.path.join(tmp, "A1"),
++        {"ok-test": 0, "qa-lab": 1, "arena": 1, "brand-new": 1, "retired-test": 0, "uncaught": 3},
++        logs={
++            "qa-lab": "noise line\nFAIL: sample check\n",
++            "arena": "FAIL: arena now different\n",
++            "brand-new": "FAIL: fresh regression\n",
++            "retired-test": "all good\n",
++        },
++    )
++    m = classify_map(REG, ev)
++    check(m["ok-test"][0] == "PASS", "A: passing unregistered test is PASS")
++    check(m["qa-lab"][0] == "KNOWN", "A: registered failure with same signature is KNOWN")
++    check(m["arena"][0] == "CHANGED", "A: registered failure with changed signature is CHANGED")
++    check(m["brand-new"][0] == "NEW", "A: unregistered failure is NEW")
++    check(m["retired-test"][0] == "RETIRE", "A: registered test that now passes is RETIRE")
++    check(m["uncaught"][0] == "NEW" and "exit:3" in m["uncaught"][1], "A: no FAIL line falls back to exit:3")
++    check(m["exit-only"][0] == "STALE", "A: registry row absent from the run is STALE")
++
++    # Exit-code signature is matched when a registry row names it.
++    ev_exit = make_evidence(os.path.join(tmp, "A2"), {"exit-only": 7})
++    check(classify_map(REG, ev_exit)["exit-only"][0] == "KNOWN", "A: registered exit:N signature is KNOWN")
++    ev_exit_bad = make_evidence(os.path.join(tmp, "A3"), {"exit-only": 8})
++    check(classify_map(REG, ev_exit_bad)["exit-only"][0] == "CHANGED", "A: exit code change is CHANGED")
++
++    # The FIRST FAIL line is the signature; later ones do not matter.
++    ev_first = make_evidence(os.path.join(tmp, "A4"), {"qa-lab": 1},
++                             logs={"qa-lab": "FAIL: sample check\nFAIL: something else\n"})
++    check(classify_map(REG, ev_first)["qa-lab"][0] == "KNOWN", "A: first FAIL line is the signature")
++
++    # Trailing whitespace on the FAIL line is not part of the signature.
++    ev_ws = make_evidence(os.path.join(tmp, "A5"), {"qa-lab": 1},
++                          logs={"qa-lab": "FAIL: sample check   \n"})
++    check(classify_map(REG, ev_ws)["qa-lab"][0] == "KNOWN", "A: trailing whitespace is stripped from the signature")
++
++    # A substring of the signature is not a match (no prefix matching).
++    ev_sub = make_evidence(os.path.join(tmp, "A6"), {"qa-lab": 1},
++                           logs={"qa-lab": "FAIL: sample check extended\n"})
++    check(classify_map(REG, ev_sub)["qa-lab"][0] == "CHANGED", "A: a longer signature does not match by prefix")
++
++    # A line that merely contains FAIL is not a signature line.
++    ev_mid = make_evidence(os.path.join(tmp, "A7"), {"brand-new": 1},
++                           logs={"brand-new": "summary: 2 FAIL: items were noted\n"})
++    check(classify_map(REG, ev_mid)["brand-new"][1].endswith("exit:1"),
++          "A: FAIL mid-line is not a signature; falls back to exit:1")
++
++    # Signature with punctuation and unicode survives intact.
++    REG2 = make_registry(os.path.join(tmp, "reg2.tsv"), "uni\tDEF-9\tcheck ✓ (n=3): µs\n")
++    ev_uni = make_evidence(os.path.join(tmp, "A8"), {"uni": 1},
++                           logs={"uni": "FAIL: check ✓ (n=3): µs\n"}, encoding="utf-8")
++    check(classify_map(REG2, ev_uni)["uni"][0] == "KNOWN", "A: punctuated and unicode signatures match")
++
++    # A registered test that is KNOWN must not change its verdict when another test is NEW.
++    ev_mixed = make_evidence(os.path.join(tmp, "A9"), {"qa-lab": 1, "brand-new": 1},
++                             logs={"qa-lab": "FAIL: sample check\n", "brand-new": "FAIL: x\n"})
++    mm = classify_map(REG, ev_mixed)
++    check(mm["qa-lab"][0] == "KNOWN" and mm["brand-new"][0] == "NEW", "A: verdicts are independent per test")
++
++    # ---------------- B. input decoding ----------------
++    for enc in ("utf-16", "utf-8-bom", "utf-8"):
++        ev_enc = make_evidence(os.path.join(tmp, f"B-{enc}"), {"qa-lab": 1},
++                               logs={"qa-lab": "FAIL: sample check\n"}, encoding=enc)
++        check(classify_map(REG, ev_enc)["qa-lab"][0] == "KNOWN", f"B: {enc} log is decoded and matched")
++
++    ev_crlf = make_evidence(os.path.join(tmp, "B-crlf"), {"qa-lab": 1, "ok-test": 0},
++                            logs={"qa-lab": "FAIL: sample check\r\n"}, eol="\r\n")
++    cm = classify_map(REG, ev_crlf)
++    check(cm["qa-lab"][0] == "KNOWN" and cm["ok-test"][0] == "PASS", "B: CRLF exit-codes and CRLF logs are read")
++
++    ev_junk = os.path.join(tmp, "B-junk")
++    make_evidence(ev_junk, {"qa-lab": 1})
++    write_bytes(os.path.join(ev_junk, "exit-codes.txt"),
++                b"not a row\nqa-lab=1\nok-test=0\n")
++    codes = kf.load_exit_codes(ev_junk)
++    check(codes == {"qa-lab": 1, "ok-test": 0}, "B: lines without '=' are ignored, valid rows kept")
++
++    ev_bad_code = os.path.join(tmp, "B-badcode")
++    make_evidence(ev_bad_code, {})
++    write_bytes(os.path.join(ev_bad_code, "exit-codes.txt"), b"qa-lab=one\n")
++    expect_raises(ValueError, lambda: kf.load_exit_codes(ev_bad_code), "B: non-integer exit code is rejected")
++
++    ev_noname = os.path.join(tmp, "B-noname")
++    make_evidence(ev_noname, {})
++    write_bytes(os.path.join(ev_noname, "exit-codes.txt"), b"=3\n")
++    expect_raises(ValueError, lambda: kf.load_exit_codes(ev_noname), "B: row with empty test name is rejected")
++
++    # ---------------- C. registry validation ----------------
++    bad_cols = make_registry(os.path.join(tmp, "bad_cols.tsv"), "qa-lab\tDEF-1\n")
++    expect_raises(ValueError, lambda: kf.load_registry(bad_cols), "C: two-column row is rejected")
++
++    empty_sig = make_registry(os.path.join(tmp, "empty_sig.tsv"), "qa-lab\tDEF-1\t\n")
++    expect_raises(ValueError, lambda: kf.load_registry(empty_sig), "C: empty signature is rejected")
++
++    dup = make_registry(os.path.join(tmp, "dup.tsv"), "qa-lab\tDEF-1\ta\nqa-lab\tDEF-2\tb\n")
++    expect_raises(ValueError, lambda: kf.load_registry(dup), "C: duplicate test entry is rejected")
++
++    check(kf.load_registry(os.path.join(tmp, "missing.tsv")) == {},
++          "C: missing registry means no known failures (empty, not an error)")
++
++    crlf_reg = make_registry(os.path.join(tmp, "crlf.tsv"), "qa-lab\tDEF-1\tsample check\r\n")
++    check(kf.load_registry(crlf_reg).get("qa-lab") == ("DEF-1", "sample check"),
++          "C: CRLF registry rows parse")
++
++    # ---------------- D. gate-level exit status ----------------
++    # D1: only registered, unchanged failures -> green. This is the whole point.
++    ev_known = make_evidence(os.path.join(tmp, "D1"), {"qa-lab": 1, "arena": 1},
++                             logs={"qa-lab": "FAIL: sample check\n", "arena": "FAIL: arena wrong\n"})
++    reg_known = make_registry(os.path.join(tmp, "regD1.tsv"), "qa-lab\tDEF-1\tsample check\narena\tDEF-2\tarena wrong\n")
++    check(main_quiet(["--registry", reg_known, "--evidence", ev_known]) == 0,
++          "D1: only registered unchanged failures exit 0 (suite green, testing continues)")
++    check(os.path.exists(os.path.join(ev_known, "known-failure-verdict.txt")), "D1: verdict file written")
++
++    # D2: each failing verdict alone makes the suite fail.
++    ev_new = make_evidence(os.path.join(tmp, "D2a"), {"brand-new": 1}, logs={"brand-new": "FAIL: x\n"})
++    check(main_quiet(["--registry", REG, "--evidence", ev_new]) == 1, "D2: a NEW failure fails the suite")
++    ev_changed = make_evidence(os.path.join(tmp, "D2b"), {"arena": 1}, logs={"arena": "FAIL: other\n"})
++    check(main_quiet(["--registry", REG, "--evidence", ev_changed]) == 1, "D2: a CHANGED signature fails the suite")
++    ev_retire = make_evidence(os.path.join(tmp, "D2c"), {"retired-test": 0})
++    check(main_quiet(["--registry", REG, "--evidence", ev_retire]) == 1,
++          "D2: a registered test that passes fails the suite (retire the row)")
++
++    # D3: STALE alone does not fail (a registry row for a test not in this run).
++    ev_stale = make_evidence(os.path.join(tmp, "D3"), {"ok-test": 0})
++    check(main_quiet(["--registry", REG, "--evidence", ev_stale]) == 0, "D3: STALE alone does not fail the suite")
++
++    # D4: an empty run must NEVER read as green.
++    ev_empty = os.path.join(tmp, "D4")
++    make_evidence(ev_empty, {})
++    check(main_quiet(["--registry", REG, "--evidence", ev_empty]) == 1, "D4: zero test exit codes fails the suite")
++
++    # D5: missing or unreadable evidence fails the suite.
++    check(main_quiet(["--registry", REG, "--evidence", os.path.join(tmp, "nope")]) == 1,
++          "D5: missing evidence directory fails the suite")
++
++    # D6: a registry that names a passing test still fails even if others are KNOWN.
++    ev_d6 = make_evidence(os.path.join(tmp, "D6"), {"qa-lab": 1, "retired-test": 0},
++                          logs={"qa-lab": "FAIL: sample check\n"})
++    check(main_quiet(["--registry", REG, "--evidence", ev_d6]) == 1,
++          "D6: one RETIRE among KNOWN failures still fails the suite")
++
++    # D7: a malformed registry fails the run, it does not silently become empty.
++    check(main_quiet(["--registry", bad_cols, "--evidence", ev_known]) == 1,
++          "D7: malformed registry fails the run (not treated as empty)")
++
++    # ---------------- E. command line, as a subprocess ----------------
++    def run_cli(*args):
++        return subprocess.run([sys.executable, CLI, *args], capture_output=True, text=True, timeout=60,
++                              stdin=subprocess.DEVNULL)
++
++    proc = run_cli("--registry", reg_known, "--evidence", ev_known)
++    check(proc.returncode == 0, f"E: CLI exits 0 on a green run (got {proc.returncode}: {proc.stderr[:200]})")
++    check("suite: GREEN" in proc.stdout, "E: CLI prints a GREEN suite line")
++    proc = run_cli("--registry", REG, "--evidence", ev_new)
++    check(proc.returncode == 1 and "suite: FAILED" in proc.stdout, "E: CLI exits 1 and prints FAILED on NEW")
++    proc = run_cli("--registry", REG, "--evidence", os.path.join(tmp, "missing-dir"))
++    check(proc.returncode == 1 and "suite: FAILED" in proc.stdout,
++          "E: CLI reports unreadable evidence as FAILED, not a traceback-only exit")
++    proc = run_cli("--evidence", ev_known)
++    check(proc.returncode != 0, "E: CLI requires --registry")
++
++    verdict_text = open(os.path.join(ev_new, "known-failure-verdict.txt"), encoding="utf-8").read()
++    check("NEW" in verdict_text and "suite: FAILED" in verdict_text, "E: verdict file contains rows and suite line")
++
++print(f"{checks - failures} known-failure checks passed")
++sys.exit(1 if failures else 0)
+diff --git a/tools/known-failures.py b/tools/known-failures.py
+new file mode 100644
+index 0000000..a7969f9
+--- /dev/null
++++ b/tools/known-failures.py
+@@ -0,0 +1,159 @@
++#!/usr/bin/env python3
++"""Known-failure registry classifier (async validation spec, build step 2).
++
++Decides whether a suite run is acceptable given a registry of confirmed,
++filed defects. A registered failure does not stop the run: the suite stays
++green while it fails with the exact signature on file. The suite FAILS on:
++
++  NEW          a test failed and has no registry entry
++  CHANGED      a test failed with a different signature than its entry
++  RETIRE       a registered test passed: the fix landed, retire the entry
++
++Inputs:
++  --registry  tests/known_failures.tsv
++              columns: test, defect_id, signature   (tab separated)
++              `test` is the gate runner name used by verify-gameplay.ps1
++              (for example "qa-lab"). Lines starting with # are ignored.
++  --evidence  a gate evidence directory containing exit-codes.txt
++              (lines "name=code") and one <name>.log per test, as written
++              by verify-gameplay.ps1's Invoke-Logged.
++
++Signature: the text after the first "FAIL: " line in the test's log. A
++failing test with no such line uses "exit:<code>". Logs may be UTF-16
++(Windows PowerShell Tee-Object) or UTF-8; both are read.
++
++Exit status: 0 when every failure is registered and unchanged and no
++registered test passes; 1 otherwise. A verdict file is written into the
++evidence directory as known-failure-verdict.txt.
++"""
++import argparse
++import os
++import sys
++
++
++def read_text(path):
++    with open(path, "rb") as fh:
++        raw = fh.read()
++    if raw.startswith(b"\xff\xfe"):
++        return raw[2:].decode("utf-16-le", errors="replace")
++    if raw.startswith(b"\xfe\xff"):
++        return raw[2:].decode("utf-16-be", errors="replace")
++    if raw.startswith(b"\xef\xbb\xbf"):
++        raw = raw[3:]
++    return raw.decode("utf-8", errors="replace")
++
++
++def load_registry(path):
++    entries = {}
++    if not os.path.exists(path):
++        return entries
++    for lineno, line in enumerate(read_text(path).splitlines(), 1):
++        if not line.strip() or line.lstrip().startswith("#"):
++            continue
++        parts = line.split("\t")
++        if len(parts) != 3:
++            raise ValueError(f"{path}:{lineno}: expected 3 tab-separated columns, got {len(parts)}")
++        test, defect, signature = (p.strip() for p in parts)
++        if not test or not defect or not signature:
++            raise ValueError(f"{path}:{lineno}: test, defect_id and signature must be non-empty")
++        if test in entries:
++            raise ValueError(f"{path}:{lineno}: duplicate registry entry for {test}")
++        entries[test] = (defect, signature)
++    return entries
++
++
++def load_exit_codes(evidence_dir):
++    path = os.path.join(evidence_dir, "exit-codes.txt")
++    codes = {}
++    for lineno, line in enumerate(read_text(path).splitlines(), 1):
++        if "=" not in line:
++            continue
++        name, _, code = line.rpartition("=")
++        name, code = name.strip(), code.strip()
++        if not name:
++            raise ValueError(f"{path}:{lineno}: missing test name")
++        try:
++            codes[name] = int(code)
++        except ValueError:
++            raise ValueError(f"{path}:{lineno}: exit code for {name} is not an integer: {code!r}") from None
++    return codes
++
++
++def observed_signature(evidence_dir, name, code):
++    log = os.path.join(evidence_dir, f"{name}.log")
++    if os.path.exists(log):
++        for line in read_text(log).splitlines():
++            if line.startswith("FAIL: "):
++                return line[len("FAIL: "):].strip()
++    return f"exit:{code}"
++
++
++def classify(registry, codes, evidence_dir):
++    """Return a list of (verdict, name, detail) tuples, in run order."""
++    rows = []
++    for name, code in codes.items():
++        entry = registry.get(name)
++        if code == 0:
++            if entry is None:
++                rows.append(("PASS", name, ""))
++            else:
++                defect, _ = entry
++                rows.append(("RETIRE", name, f"registered as {defect} but passed; retire the entry"))
++            continue
++        sig = observed_signature(evidence_dir, name, code)
++        if entry is None:
++            rows.append(("NEW", name, f"unregistered failure: {sig}"))
++        else:
++            defect, expected = entry
++            if sig == expected:
++                rows.append(("KNOWN", name, f"{defect}: {sig}"))
++            else:
++                rows.append(("CHANGED", name, f"{defect}: expected {expected!r}, observed {sig!r}"))
++    for name in registry:
++        if name not in codes:
++            rows.append(("STALE", name, "registered but absent from this run"))
++    return rows
++
++
++FAILING = {"NEW", "CHANGED", "RETIRE"}
++
++
++def main(argv=None):
++    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
++    parser.add_argument("--registry", required=True)
++    parser.add_argument("--evidence", required=True)
++    args = parser.parse_args(argv)
++
++    try:
++        registry = load_registry(args.registry)
++    except (OSError, ValueError) as exc:
++        sys.stdout.write(f"suite: FAILED  [cannot read registry: {exc}]\n")
++        return 1
++    try:
++        codes = load_exit_codes(args.evidence)
++    except (OSError, ValueError) as exc:
++        sys.stdout.write(f"suite: FAILED  [cannot read evidence: {exc}]\n")
++        return 1
++    if not codes:
++        # An empty run must never read as green: zero failures from zero tests is not a pass.
++        sys.stdout.write(f"suite: FAILED  [no test exit codes in {args.evidence}]\n")
++        return 1
++    rows = classify(registry, codes, args.evidence)
++
++    counts = {}
++    for verdict, _, _ in rows:
++        counts[verdict] = counts.get(verdict, 0) + 1
++    suite_ok = not any(v in FAILING for v, _, _ in rows)
++
++    lines = [f"{v:8} {n}  {d}".rstrip() for v, n, d in sorted(rows, key=lambda r: (r[0], r[1]))]
++    summary = ", ".join(f"{k}={counts[k]}" for k in sorted(counts))
++    lines.append(f"suite: {'GREEN (known failures only)' if suite_ok else 'FAILED'}  [{summary}]")
++    report = "\n".join(lines) + "\n"
++    sys.stdout.write(report)
++    with open(os.path.join(args.evidence, "known-failure-verdict.txt"), "w", encoding="utf-8") as fh:
++        fh.write(report)
++    return 0 if suite_ok else 1
++
++
++if __name__ == "__main__":
++    sys.exit(main())
+diff --git a/tools/validation-env-tests.py b/tools/validation-env-tests.py
+new file mode 100644
+index 0000000..bc89c9d
+--- /dev/null
++++ b/tools/validation-env-tests.py
+@@ -0,0 +1,56 @@
++#!/usr/bin/env python3
++"""One entry point for the validation-environment test suite.
++
++Runs, in order, every check that guards the async validation tooling:
++  1. known-failures-selftest.py   classifier verdicts, decoding, registry, exit rules, CLI
++  2. known-failures-mutation.py   the self-test must catch every planted classifier defect
++  3. gate-wiring-selftest.py      gate runner list, per-suite .cmd files, CMake, registry
++  4. gate-parse-check.ps1         the Windows gate script parses (Windows only)
++
++Each step runs as its own process. The overall exit status is 0 only when
++every step exits 0. A step that cannot run (missing interpreter or script) is a
++failure, never a skip.
++"""
++import os
++import shutil
++import subprocess
++import sys
++
++HERE = os.path.dirname(os.path.abspath(__file__))
++
++
++def run(label, argv):
++    print(f"== {label}")
++    sys.stdout.flush()
++    try:
++        proc = subprocess.run(argv, cwd=os.path.dirname(HERE), timeout=900, stdin=subprocess.DEVNULL)
++    except (OSError, subprocess.SubprocessError) as exc:
++        print(f"   could not run: {exc}")
++        return False
++    ok = proc.returncode == 0
++    print(f"   {'OK' if ok else 'FAILED'} (exit {proc.returncode})")
++    return ok
++
++
++def main():
++    steps = [
++        ("known-failures self-test", [sys.executable, os.path.join(HERE, "known-failures-selftest.py")]),
++        ("known-failures mutation check", [sys.executable, os.path.join(HERE, "known-failures-mutation.py")]),
++        ("gate wiring check", [sys.executable, os.path.join(HERE, "gate-wiring-selftest.py")]),
++    ]
++    if os.name == "nt":
++        ps = shutil.which("powershell") or "powershell"
++        steps.append(("gate parse check",
++                      [ps, "-NoProfile", "-File", os.path.join(HERE, "gate-parse-check.ps1")]))
++
++    results = [(label, run(label, argv)) for label, argv in steps]
++    failed = [label for label, ok in results if not ok]
++    print()
++    for label, ok in results:
++        print(f"{'PASS' if ok else 'FAIL'}  {label}")
++    print(f"validation-env: {'ALL GREEN' if not failed else 'FAILED: ' + ', '.join(failed)}")
++    return 0 if not failed else 1
++
++
++if __name__ == "__main__":
++    sys.exit(main())
+diff --git a/tools/verify-gameplay.ps1 b/tools/verify-gameplay.ps1
+index a09afa3..50a80e6 100644
+--- a/tools/verify-gameplay.ps1
++++ b/tools/verify-gameplay.ps1
+@@ -27,10 +27,14 @@ $before=SourceFingerprint
+ $argsList=@(':app:assembleDebug',':app:assembleDebugAndroidTest',':app:testDebugUnitTest',':app:lintDebug',':controller-diagnostics:assembleDebug','--console=plain')
+ if($RerunTasks) { $argsList+='--rerun-tasks' }
+ $failed=0
++# Only results written by THIS run count. Stale XML from an earlier build must never
++# be reported as this gate's JUnit totals (a gradle failure leaves them behind).
++$gateStart=Get-Date
+ $code=Invoke-Logged '.\gradlew.bat' $argsList 'gradle'; if($code -ne 0) { $failed++ }
+-foreach($runner in @('host','arena','boss','boss-feedback','boss-flow','chicken-pressure','arrival','cooperative','phoenix','poltriumph','checkpoint','pickup','collision3d','opening','restaurant','narrative','cat','weather','world','sites','tether','seamless-loading','seamless-gate','seamless-camera','profile','winter','fortune','dialogue','area-dialogue','area-dialogue-more','walkup-speakers','players','character-profile','save-migration','jni-contract','twelve-player','twelve-player-soak','profile-routing','camera-accommodation','counter-seats','world-systems','phase-f-checks','boss-scaling','save-progression','quests','story','culinary','cooking','customer','progression-integration','bowl-builder','narrative-validation','cooperative-builds','mastery','noodle','bowl-builder-display','box-batch','black-hole','poison-pool','pixel-feedback','geno','combat-validation','pressure-challenge','boss-registry','kettle-warden','kettle-world','brine-matriarch','chalk-comb','lattice-bantam','blizzard-broody','orchard-hen','chimney-rooster','bellringer','archivist-chick','broth-broker','lantern-fowl','boss-models-a','boss-models-b','boss-models-c','fourteen-seals-integration','fourteen-seals-campaign','qte','cinematic','fourth-egg','camera','mesh','models','environment','pause-menu','world-map','phase-cinematic','regional-cinematic','susano-cinematics','census-glassbeak','census-glassbeak-world','campaign','convergence','historical-landmarks','historical-easter-eggs','street-connectivity','miss-ramen-exterior','miss-ramen-interior','totality-wall','worcester-common','kelley-scene','common-scene','lake-scene','union-station','portland-scene','mechanics-hall','blackstone-canal','canal-scene','bancroft-tower','green-hill-park','antiquarian-society','vistas','historical-map','susano','secret-ending','xp-awards','hurricane-bettys-exterior','hurricane-bettys-interior','southbridge-npcs','southbridge-scene','domain-wiring','broth-walkers','public-art','pigs','pigs-world','chashu-heat','pig-difficulty','tonkotsu-emulsion','truffle-trial','pig-mechanics','guard','display-scaling','regional-presentation','golden-rematch','stuggle-brother','turtle-boy','scooter','worcester-npcs','pedestrians','norwich-scene','npc-memory','technocopia','technocopia-scene','session-integration','music-assets','walkin','progression','baseline','nightmare','counter-input','visuals','reward-save','fireball','market-space','market-scene','market-interior','pause-navigation','lobby-navigation','java-checks','controller-registry','controller-mapper','layout-format','wireless-checks','controllers-compile','debate','restaurant-quest','competition','festival','late-night','gl-state','stream','box-instance','actor-pose','street-kit','atmosphere','visual-test-util','polish-kit','render-cost','player-models','player-number','npc-model','render-cache','perf-scaling','haptic-events','haptic-router','virtual-gamepad','acceptance-matrix','save-integrity','exploration-guide','companion-label','boss-disc','post-fight-retry','moves-tutorial','anime-figure','golden-phase1','golden-phases','susano-model','market-showcase','anime-breathing','anime-templates','anime-qa','npc-separation','npc-selection','voice','district-cache','fight-hud','text-focus','upscale-manifest','upscale-selection','upscale-miss-policy','upscale-thermal-policy','upscale-gl','egg-guarantee','arena-zone','arena-lethality','npc-scheduler','npc-density','npc-mesh-cache','npc-lod','npc-resident','gpu-timeline','disconnect-fairness','post-defeat-errand','replay','telemetry','qa-lab','mathadv-baseline','mathadv-phase1','mathadv-boss-sweep','mathadv-phase6','long-duration-soak','pickup-feedback','lock-aim','transition-cutscene','domain-show','amaterasu-flame','guard-aware-routes','guard-guidance-both-routes','fight-end-travel','guidance-fixes','r1-journal-story','r1-guidance-map','r1-record-crosscheck','r1-mirror','r1-derivation','r1-resolver','r1-journal-repoint','r1-journal-stage','r1-m4-guidance','r1-m4-markers','r1-m5','r1-review-fix','r4-journal','boss-suite-s0','counter-collect-guard','canal-retreat','tour-beat-interrupt','poltriumph-rescue','market-story-guard','counter-rest','counter-story-branch','boss-suite-s1','boss-suite-s1-isolation','boss-suite-s2','boss-suite-s3','regional-wipe-retry','phase-stage-display','venue-name-agreement','r3-handoff','wayfinding','wipe-disconnect','first-fight-attacks','gate-transition','r2-active','r2-bridge','r2-journal-query','historical-npcs','job-pool','arena-props','signal-tests','errand-xp-tests','charge-stack','h-torn-commit','h-batch','h-teach','walking-space','boss-overhead-bar','boss-resident','market-npc-clipping','npc-tpu-brain')) {
++$runnerFailed=0
++foreach($runner in @('host','arena','boss','boss-feedback','boss-flow','chicken-pressure','arrival','cooperative','phoenix','poltriumph','checkpoint','pickup','collision3d','opening','restaurant','narrative','cat','weather','world','sites','tether','seamless-loading','seamless-gate','seamless-camera','profile','winter','fortune','dialogue','area-dialogue','area-dialogue-more','walkup-speakers','players','character-profile','save-migration','jni-contract','twelve-player','twelve-player-soak','profile-routing','camera-accommodation','counter-seats','world-systems','phase-f-checks','boss-scaling','save-progression','quests','story','culinary','cooking','customer','progression-integration','bowl-builder','narrative-validation','cooperative-builds','mastery','noodle','bowl-builder-display','box-batch','black-hole','poison-pool','pixel-feedback','geno','combat-validation','pressure-challenge','boss-registry','kettle-warden','kettle-world','brine-matriarch','chalk-comb','lattice-bantam','blizzard-broody','orchard-hen','chimney-rooster','bellringer','archivist-chick','broth-broker','lantern-fowl','boss-models-a','boss-models-b','boss-models-c','fourteen-seals-integration','fourteen-seals-campaign','qte','cinematic','fourth-egg','camera','mesh','models','environment','pause-menu','world-map','phase-cinematic','regional-cinematic','susano-cinematics','census-glassbeak','census-glassbeak-world','campaign','convergence','historical-landmarks','historical-easter-eggs','street-connectivity','miss-ramen-exterior','miss-ramen-interior','totality-wall','worcester-common','kelley-scene','common-scene','lake-scene','union-station','portland-scene','mechanics-hall','blackstone-canal','canal-scene','bancroft-tower','green-hill-park','antiquarian-society','vistas','historical-map','susano','secret-ending','xp-awards','hurricane-bettys-exterior','hurricane-bettys-interior','southbridge-npcs','southbridge-scene','domain-wiring','broth-walkers','public-art','pigs','pigs-world','chashu-heat','pig-difficulty','tonkotsu-emulsion','truffle-trial','pig-mechanics','guard','display-scaling','regional-presentation','golden-rematch','stuggle-brother','turtle-boy','scooter','worcester-npcs','pedestrians','norwich-scene','npc-memory','technocopia','technocopia-scene','session-integration','music-assets','walkin','progression','baseline','nightmare','counter-input','visuals','reward-save','fireball','market-space','market-scene','market-interior','pause-navigation','lobby-navigation','java-checks','controller-registry','controller-mapper','layout-format','wireless-checks','controllers-compile','debate','restaurant-quest','competition','festival','late-night','gl-state','stream','box-instance','actor-pose','street-kit','atmosphere','visual-test-util','polish-kit','render-cost','player-models','player-number','npc-model','render-cache','perf-scaling','haptic-events','haptic-router','virtual-gamepad','acceptance-matrix','save-integrity','exploration-guide','companion-label','boss-disc','post-fight-retry','moves-tutorial','anime-figure','golden-phase1','golden-phases','susano-model','market-showcase','anime-breathing','anime-templates','anime-qa','npc-separation','npc-selection','voice','district-cache','fight-hud','text-focus','upscale-manifest','upscale-selection','upscale-miss-policy','upscale-thermal-policy','upscale-gl','egg-guarantee','arena-zone','arena-lethality','npc-scheduler','npc-density','npc-mesh-cache','npc-lod','npc-resident','gpu-timeline','disconnect-fairness','post-defeat-errand','replay','telemetry','qa-lab','entry-state','validation-env','mathadv-baseline','mathadv-phase1','mathadv-boss-sweep','mathadv-phase6','long-duration-soak','pickup-feedback','lock-aim','transition-cutscene','domain-show','amaterasu-flame','guard-aware-routes','guard-guidance-both-routes','fight-end-travel','guidance-fixes','r1-journal-story','r1-guidance-map','r1-record-crosscheck','r1-mirror','r1-derivation','r1-resolver','r1-journal-repoint','r1-journal-stage','r1-m4-guidance','r1-m4-markers','r1-m5','r1-review-fix','r4-journal','boss-suite-s0','counter-collect-guard','canal-retreat','tour-beat-interrupt','poltriumph-rescue','market-story-guard','counter-rest','counter-story-branch','boss-suite-s1','boss-suite-s1-isolation','boss-suite-s2','boss-suite-s3','regional-wipe-retry','phase-stage-display','venue-name-agreement','r3-handoff','wayfinding','wipe-disconnect','first-fight-attacks','gate-transition','r2-active','r2-bridge','r2-journal-query','historical-npcs','job-pool','arena-props','signal-tests','errand-xp-tests','charge-stack','h-torn-commit','h-batch','h-teach','walking-space','boss-overhead-bar','boss-resident','market-npc-clipping','npc-tpu-brain')) {
+  $code=Invoke-Logged 'cmd.exe' @('/c',"tests\run-$runner.cmd") $runner
+- if($code -ne 0) { $failed++ }
++ if($code -ne 0) { $runnerFailed++ }
+  if($runner -eq 'controllers-compile') { $controllersCode=$code }
+ }
+ # A-F2 (Grok G-037): a controllers-compile SKIP exits 0, exactly like a
+@@ -44,6 +48,17 @@ if($controllersCode -eq 0) {
+  Write-Host $controllersVerdict
+  [IO.File]::WriteAllText((Join-Path $PWD (Join-Path $step 'controllers-compile-verdict.txt')),$controllersVerdict,$utf8)
+ }
++# Known-failure registry (async validation, steps 1-2). A runner that exits nonzero
++# fails the gate only if tools/known-failures.py classifies it NEW, CHANGED or RETIRE.
++# A registered failure with its exact signature is KNOWN and does not fail the gate.
++# With an empty registry this is identical to counting every runner failure.
++if(!(Get-Command python -ErrorAction SilentlyContinue)) { Write-Host 'known-failures: python not found; cannot classify runner failures'; $failed++ }
++else {
++ $classifyCode=Invoke-Logged 'python' @('tools\known-failures.py','--registry','tests\known_failures.tsv','--evidence',$step) 'known-failures'
++ $verdictPath=Join-Path $PWD (Join-Path $step 'known-failure-verdict.txt')
++ if(Test-Path $verdictPath) { Write-Host ([IO.File]::ReadAllText($verdictPath)) }
++ if($classifyCode -ne 0) { $failed++ }
++}
+ # Host-only benchmark and non-secret machine metadata; never device metrics.
+ $cpu=Get-CimInstance Win32_Processor | Select-Object -First 1
+ $os=Get-CimInstance Win32_OperatingSystem
+@@ -58,7 +73,7 @@ try {
+  [IO.File]::WriteAllText((Join-Path $PWD (Join-Path $step 'profile-json-validation.txt')),'Synthetic host-test diagnostic JSON parsed successfully; 13 metrics; persisted=false; NOT device measurements.',$utf8)
+ } catch { $failed++; [IO.File]::WriteAllText((Join-Path $PWD (Join-Path $step 'profile-json-validation.txt')),"FAILED: $_",$utf8) }
+ $total=0; $failures=0; $errors=0; $skipped=0
+-foreach($f in @(Get-ChildItem 'app/build/test-results/testDebugUnitTest' -Filter '*.xml' -File)) {
++foreach($f in @(Get-ChildItem 'app/build/test-results/testDebugUnitTest' -Filter '*.xml' -File | Where-Object { $_.LastWriteTime -ge $gateStart })) {
+  [xml]$xml=[IO.File]::ReadAllText($f.FullName)
+  $total+=[int]$xml.testsuite.tests; $failures+=[int]$xml.testsuite.failures; $errors+=[int]$xml.testsuite.errors; $skipped+=[int]$xml.testsuite.skipped
+  [IO.File]::WriteAllText((Join-Path $PWD (Join-Path $step $f.Name)),(Redact ([IO.File]::ReadAllText($f.FullName))),$utf8)
+@@ -71,7 +86,7 @@ if(Test-Path $lintPath) {
+  $match=[regex]::Match($text,'\d+ errors?, \d+ warnings?'); if($match.Success) { $lint=$match.Value }
+ }
+ $stable=(SourceFingerprint) -eq $before
+-$summary="Android verification $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss') America/New_York`nCommand: .\gradlew.bat $($argsList -join ' ')`nFailed commands: $failed`nJUnit: $total tests, $failures failures, $errors errors, $skipped skipped`nLint: $lint`nSource unchanged during verification: $stable`nNative runners: host, arena, boss, boss-feedback, cooperative, phoenix, poltriumph, checkpoint, pickup, collision3d, opening, restaurant, narrative, cat, weather, world, profile, winter, fortune, dialogue, players, quests, story, culinary, progression-integration, music-assets, walkin, progression, baseline, nightmare (see individual logs and exit-codes.txt)`nHost-only benchmark: host-bench.log and host-environment.txt; not Pixel/GPU/FPS measurements. Profile JSON parse validation retained. No device installation or hardware checks are performed by this script.`n"
++$summary="Android verification $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss') America/New_York`nCommand: .\gradlew.bat $($argsList -join ' ')`nFailed commands: $failed`nRunner exit failures (classified against tests/known_failures.tsv): $runnerFailed; verdict in known-failure-verdict.txt`nJUnit: $total tests, $failures failures, $errors errors, $skipped skipped`nLint: $lint`nSource unchanged during verification: $stable`nNative runners: host, arena, boss, boss-feedback, cooperative, phoenix, poltriumph, checkpoint, pickup, collision3d, opening, restaurant, narrative, cat, weather, world, profile, winter, fortune, dialogue, players, quests, story, culinary, progression-integration, music-assets, walkin, progression, baseline, nightmare (see individual logs and exit-codes.txt)`nHost-only benchmark: host-bench.log and host-environment.txt; not Pixel/GPU/FPS measurements. Profile JSON parse validation retained. No device installation or hardware checks are performed by this script.`n"
+ [IO.File]::WriteAllText((Join-Path $PWD (Join-Path $step 'verification.md')),$summary,$utf8)
+ Write-Output $summary
+ Write-Output "EVIDENCE=$step"

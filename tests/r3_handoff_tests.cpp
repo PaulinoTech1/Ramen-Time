@@ -291,7 +291,7 @@ int main() {
   // so the guide head is the goal sentences, then the kept handoff
   // sentences. victoryHandoffText itself is unchanged above.
   require(guideLines.size()>=2 && guideLines[0]=="Next: A seal holder waits in Canal District.","victory: the objective head stays the first guide line");
-  require(has(s.explorationGuideText(1),"First, visit the ramen counter. Then go to Canal District."),"victory: the kept handoff sentences ride after the objective");
+  require(has(s.explorationGuideText(1),"First, visit the ramen counter.\nThen go to Canal District."),"victory: the kept handoff sentences ride after the objective");
   require(s.explorationGuideText(1).find("Take the east gate.")==s.explorationGuideText(1).rfind("Take the east gate."),"victory: the gate direction is stated once in the guide");
   for(int b=0;b<static_cast<int>(BossId::Count);b++) require(lacks(s.victoryHandoffText(),bossShortName(static_cast<BossId>(b))),"victory: the handoff names no holder");
   require(!hasEmDash(s.victoryHandoffText()),"victory: no em dash in the handoff");
@@ -390,7 +390,7 @@ int main() {
   require(loadProgress(progRec,r.progress) && loadNarrative(storyRec,r.story) && loadBossProgress(bossRec,r.bossProgress) && loadWorld(worldRec,r.world),"victory: Continue records restore");
   require(r.victoryHandoffText()==handoff,"victory: Continue restores the identical handoff");
   const auto guide1=s.explorationGuideText(1); const auto guide15=s.explorationGuideText(15);
-  require(has(guide1,"First, visit the ramen counter. Then go to Canal District.") && has(guide15,"First, visit the ramen counter. Then go to Canal District."),"victory: the kept handoff sentences show at every presence (text depth 3 dedupe)");
+  require(has(guide1,"First, visit the ramen counter.\nThen go to Canal District.") && has(guide15,"First, visit the ramen counter.\nThen go to Canal District."),"victory: the kept handoff sentences show at every presence (text depth 3 dedupe)");
   require(lacks(progressText(s.progress,s.meal,1),"First, visit"),"victory: progressText itself carries no handoff (the JNI appends it)");
   // Voice: the victory result speaks the handoff; defeat never does.
   HEAP_SESSION(f); f.opening.stage=OpeningStage::Fight; grantVictory(f); f.progress.result=RunResult::Victory; f.arena.targetHealth=0;
@@ -403,7 +403,7 @@ int main() {
   HEAP_SESSION(s); s.opening.stage=OpeningStage::Fight; s.progress.result=RunResult::Victory; grantVictory(s);
   require(s.counterQuestHandoffText().empty(),"counter: no lines before the first visit");
   require(s.openCounter(),"counter: first visit opens");
-  require(s.story.visits==1 && s.quests.stages[0]==1 && s.quests.stages[1]==1,"counter: visit 1 discovers both arc quests");
+  require(s.story.visits==1 && s.quests.stages[0]==0 && s.quests.stages[1]==1,"counter: visit 1 discovers The Right Ramen; his scene waits for Square");
   require(s.counterQuestHandoffText().empty(),"counter: discovered-only quests name no next step");
   // Acknowledge scene 0 through the real Narrative machine: release,
   // Collect to talk, wait out the min ticks, Confirm to acknowledge.
@@ -415,20 +415,20 @@ int main() {
   require(s.story.stage==1,"counter: the acknowledge advances the narrative");
   s.syncHandBuiltQuestMirrors();
   require(s.quests.stages[1]==2,"counter: the mirror activates The Right Ramen");
-  require(s.counterQuestHandoffText()=="The Right Ramen: Kuru Kuru counter is where the customer compares portions. Keep coming back and watch the cat find its place.","counter: visit 1 names the Right Ramen next step");
+  require(s.counterQuestHandoffText()=="The Right Ramen: Kuru Kuru counter is where he compares portions. Square plays the scene through at the counter.","counter: visit 1 names the Right Ramen next step");
   s.meal.counterOpen=false;
   require(s.openCounter(),"counter: second visit opens");
-  require(s.story.visits==2 && s.hospital.observations==2,"counter: visit 2 advances both clocks");
+  require(s.story.visits==2 && s.hospital.observations==0,"counter: visit 2 moves the story clock, not his scene");
   require(has(s.counterQuestHandoffText(),"The Right Ramen:"),"counter: visit 2 keeps the Right Ramen line");
   require(lacks(s.counterQuestHandoffText(),"Solo Bowl:"),"counter: visit 2 has no Solo Bowl line yet");
   s.meal.counterOpen=false;
   require(s.openCounter(),"counter: third visit opens");
-  require(s.hospital.stage==HospitalStage::Routine && s.quests.stages[0]==2,"counter: visit 3 activates Solo Bowl");
-  require(s.counterQuestHandoffText()=="Solo Bowl: Kuru Kuru counter is where the two-bowl order repeats. Keep coming back and watch what changes.\nThe Right Ramen: Kuru Kuru counter is where the customer compares portions. Keep coming back and watch the cat find its place.","counter: visit 3 names both next steps in registry order");
+  require(s.hospital.stage==HospitalStage::Unseen,"counter: his scene still waits for Square");
+  require(s.counterQuestHandoffText()=="The Right Ramen: Kuru Kuru counter is where he compares portions. Square plays the scene through at the counter.","counter: visit 3 names the scene still open");
   s.meal.counterOpen=false;
   require(s.openCounter(),"counter: fourth visit opens");
-  require(s.hospital.stage==HospitalStage::Changed && s.quests.stages[0]==3,"counter: visit 4 completes Solo Bowl");
-  require(lacks(s.counterQuestHandoffText(),"Solo Bowl:"),"counter: a completed quest names no next step");
+  require(s.hospital.stage==HospitalStage::Unseen,"counter: opening the counter still does not play his scene");
+  require(lacks(s.counterQuestHandoffText(),"Solo Bowl:"),"counter: an unplayed scene names no Solo Bowl step");
   require(has(s.counterQuestHandoffText(),"The Right Ramen:"),"counter: visit 4 keeps the Right Ramen line");
  }
  // --- Counter handoff: derived from the record stage, never hand-written. ---

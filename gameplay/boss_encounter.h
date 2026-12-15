@@ -110,7 +110,11 @@ struct RegionalBossEncounter {
   // Boss depth 6: corrupt pool inputs overflowed (INT_MAX base with
   // per-player scaling) or made a negative pool that defeated itself
   // for free on the first step. Saturate into a real pool.
-  bossMaxHealth=static_cast<int>(std::clamp<long long>(static_cast<long long>(baseHealth)+static_cast<long long>(perPlayer)*std::max(0,n-1),1,100000000));
+  // Couch party: half a step for each of the first three extra humans.
+  // A fifth cook does not thicken the bar further.
+  const int extras=std::min(std::max(0,n-1),3);
+  const int step=perPlayer>0?std::max(1,perPlayer/2):perPlayer;
+  bossMaxHealth=static_cast<int>(std::clamp<long long>(static_cast<long long>(baseHealth)+static_cast<long long>(step)*extras,1,100000000));
   bossHealth=bossMaxHealth;
   for(int p=0;p<12;p++) { arena.players[static_cast<std::size_t>(p)].inventory=12; arena.players[static_cast<std::size_t>(p)].health=100; }
   // Nobody starts embedded in shop furniture (arena depth 3).
@@ -270,6 +274,17 @@ struct RegionalBossEncounter {
    if(p.charging && arena.build[static_cast<std::size_t>(i)].chargeShield) bossDmgWide=bossDmgWide*(100-std::clamp(arena.build[static_cast<std::size_t>(i)].chargeShieldPercent,0,100))/100;
    int bossDmg=arena.applyGuard(static_cast<int>(std::clamp<long long>(bossDmgWide,0,100000000)),i);
    if(bossDmg<0) bossDmg=0; // Guard halves direct boss damage (rounded down); GuardShield shop buff cuts guarded hits a further 25%; poison, burn, and hazards are unaffected
+   // A friend standing on the boss, not charging, is the second job:
+   // they draw the hit off the cook who is charging a throw.
+   if(bossDmg>1 && p.charging) {
+    const float victimD=(p.x-boss.x)*(p.x-boss.x)+(p.z-boss.z)*(p.z-boss.z);
+    for(int c=0;c<12;++c) if(c!=i) {
+     const auto& cover=arena.players[static_cast<std::size_t>(c)];
+     if(!cover.connected || cover.health<=0 || cover.charging) continue;
+     const float dx=cover.x-boss.x,dz=cover.z-boss.z,cd=dx*dx+dz*dz;
+     if(cd<=4.84f && cd<victimD) { bossDmg=std::max(1,bossDmg/2); break; }
+    }
+   }
    p.health=std::max(0,p.health-bossDmg);
    p.events|=32;
    boss.hitMask|=1u<<i;

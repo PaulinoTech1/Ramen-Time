@@ -181,10 +181,12 @@ int main() {
   p.step(idle(),7);
   require(p.world.tetherClampTicks==240 && p.world.lastTetherClampPlayer==1,"a spread party clamps and the observation records the last mover held");
   require(p.explorationGuideText(7).find("Stay together: P2 (Theo) was held at the party edge.")!=std::string::npos,"the clamp names the player who was held");
-  p.world.walkers[0]={-1.8f,1.5f}; p.world.walkers[1]={-0.6f,1.5f};
+  p.world.walkers[0]={-1.8f,1.5f}; p.world.walkers[1]={-0.6f,1.5f}; p.world.walkers[2]={-1.2f,1.5f};
   for(int t=0;t<240;t++) p.step(idle(),7);
   require(p.world.tetherClampTicks==0,"the clamp notice expires after 240 ticks");
   require(p.explorationGuideText(7).find("Stay together: the party travels as one.")!=std::string::npos && p.explorationGuideText(7).find("was held")==std::string::npos,"the notice falls back to the standing rule");
+  p.world.walkers[2]={6.5f,1.5f};
+  require(p.explorationGuideText(7).find("Hold Guard and Dodge to regroup. The picture stays with the players near the lead.")!=std::string::npos,"a cook past the picture is told how to regroup");
   // The observation is transient: it never reaches the save record.
   DistrictWorld w; w.enter(15); w.tetherClampTicks=240; w.lastTetherClampPlayer=1;
   DistrictWorld plain; plain.enter(15);

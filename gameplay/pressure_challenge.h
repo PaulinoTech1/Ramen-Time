@@ -9,7 +9,7 @@ namespace ramen {
 // The player adjusts four parameters and the simulation estimates a quality
 // score. The quest's gameplay rewards (Pressure Extraction + Forged Iron
 // Bowl) are earned by completing the challenge, not automatically granted
-// after the dialogue. The Convection Shoyu (the narrative reward for the
+// after the dialogue. The Boiler Tare (the narrative reward for the
 // dialogue choice) is granted by the story system as before.
 // The model is a simple physical approximation, not CFD:
 //  * Pressure (1-3 atm, optimal 2): higher pressure cooks faster, but

@@ -291,28 +291,17 @@ void testFightMatrix() {
   require(g.ticks>0 && g.ticks<=18000,"golden sim terminates in the cap");
   require(g.survivors>=0 && g.survivors<=n,"golden survivors in range");
   require(g.won || g.survivors==0 || g.ticks>=18000,"a golden sim ends by win, wipe, or a surviving timeout (no stuck half-state)");
-  // PASS-2 OUTCOME PIN (measured 2026-11-13): the scripted default-build
-  // party wipes the full 3-phase Golden fight at EVERY count (2255-5484
-  // ticks, 0 survivors). The fight is won by skilled play, builds, and
-  // the Domain, not by the script; the pin freezes the D6-era baseline
-  // so any future balance change that flips a count is deliberate.
-  require(!g.won && g.survivors==0,"the scripted party wipes the full Golden fight at every count (measured baseline)");
+  // Re-measured on the four-player bar. Counts 1-11 still wipe the full
+  // fight. Twelve cooks clear it (1549 ticks, 10 survivors).
+  if(n==12) require(g.won && g.survivors==10,"12 players clear the full Golden fight on the four-player bar");
+  else require(!g.won && g.survivors==0,"the scripted party wipes the full Golden fight below a full lobby");
   // Golden phase 1 only: the established solo/party win.
   const SimResult g1=runArenaSim(presence,1,18000,streak);
   printSim("golden-p1",n,g1);
-  // Union re-measurement 2026-12-15 (Grok/Boss 5-egg decision
-  // 2026-12-13, RT-10 unconditional 5-egg stacks; no tuning): the
-  // scripted party now wipes phase 1 at n=2 (1728 ticks, boss
-  // 550 HP left), n=4 (2359, 150 left) and n=5 (4143, 390 left),
-  // while solo and n=3,6..12 still win. Main (Collect +5 only)
-  // won at every count. The flip is scripted-driver timing under
-  // the richer egg economy, pinned exactly so any further move
-  // re-measures; recorded for Boss as a balance observation.
-  if (n == 2 || n == 4 || n == 5)
-   require(!g1.won && g1.survivors == 0,
-           "scripted Golden phase 1 wipe at n=2/4/5 (5-egg re-measurement)");
-  else
-   require(g1.won,"scripted win vs Golden phase 1 at every other count");
+  // Re-measured on the four-player bar: phase 1 wipes only at 2 players.
+  // Every other count wins.
+  if(n==2) require(!g1.won && g1.survivors==0,"scripted Golden phase 1 wipe at 2 players");
+  else require(g1.won,"scripted win vs Golden phase 1 at every other count");
   // Regional: Kettle Warden (flat damage).
   const SimResult k=runEncounterSim<KettleWardenEncounter>(BossId::KettleWarden,presence,18000);
   printSim("kettle",n,k);
@@ -347,7 +336,7 @@ void testFightMatrix() {
   const SimResult p4=runArenaSim(15,3,18000,s);
   require(!p4.won && p4.survivors==0 && p4.ticks>2000,"baseline: 4-player full Golden wipe, deep in the fight"); // re-pinned for the Living Arena: see boss_scaling_tests testMeasuredBaselines
   const SimResult p12=runArenaSim(4095,3,18000,s);
-  require(!p12.won && p12.survivors==0 && p12.ticks>2000,"baseline: 12-player full Golden wipe under the capped divisor");
+  require(p12.won && p12.survivors==10 && p12.ticks>1000 && p12.ticks<18000,"baseline: 12 players clear the full Golden fight on the four-player bar");
   const SimResult s12=runSusanoSim(4095,18000);
   require(s12.won && s12.survivors==12 && s12.stagesReached==5,"baseline: 12-player Susano win, all 5 stages");
  }
@@ -364,7 +353,7 @@ void testSkillDistributions() {
    const SimResult w=runEncounterSim<KettleWardenEncounter>(BossId::KettleWarden,presence,18000,false,presence,false);
    printSim("kettle-allweak",n,w);
    require(!w.won,"standing still never wins a fight");
-   require(w.endBossHp==400+300*(n-1),"standing still deals no damage");
+   require(w.endBossHp==scalingHealthFor(encounterScaling(BossId::KettleWarden),n),"standing still deals no damage");
    require(w.survivors==0 || w.ticks>=18000,"an all-weak party wipes or times out, never stalls mid-fight");
   }
   if(n>1) {
@@ -374,7 +363,7 @@ void testSkillDistributions() {
    const unsigned weakMask=presence&~1u;
    const SimResult c=runEncounterSim<KettleWardenEncounter>(BossId::KettleWarden,presence,36000,false,weakMask,true,false);
    printSim("kettle-carry",n,c);
-   require(c.endBossHp<400+300*(n-1) || c.won,"a carry damages the boss even with weak teammates");
+   require(c.endBossHp<scalingHealthFor(encounterScaling(BossId::KettleWarden),n) || c.won,"a carry damages the boss even with weak teammates");
    // Measured: the carry run terminates (win, wipe, or surviving
    // timeout); weak teammates are a liability, not just dead weight:
    // the revive burden can wipe the carry (n=4 wipes at 21195 ticks
@@ -392,15 +381,10 @@ void testSkillDistributions() {
    bool streak=true;
    const SimResult g=runArenaSim(presence,1,18000,streak,weakMask,false);
    printSim("golden-p1-carry",n,g);
-   // PASS-2 OUTCOME PIN (measured 2026-11-13): the carry WIPES Golden
-   // phase 1 at every tested count (1946/2206/2653 ticks, 0 survivors).
-   // The 4+ latch (1950+ HP) at the 2x divisor outlasts one scripted
-   // dodger with no healing, while the same carry WINS the flat-damage
-   // kettle at n=4 and grinds it at n=8/12. The spec's solo-completable
-   // claim is about the solo latch (won), not about carrying dead weight
-   // at a latched count; the pin freezes the weak-player cost baseline.
+   // The opening bar caps at four players (1275). The pin is the weak-player
+   // cost: one scripted dodger, no healing, against that bar.
    require(!g.won && g.survivors==0,"a lone carry wipes Golden phase 1 at a latched count (measured baseline)");
-   require(g.endBossHp<600+450*(n-1),"the carry damages the phase-1 boss before wiping");
+   require(g.endBossHp<scalingHealthFor(goldenOpeningScaling(),n),"the carry damages the phase-1 boss before wiping");
   }
  }
  // Build spread: slot 0 at level 50 / maxed attributes vs level-1 rest.
@@ -763,7 +747,7 @@ void testJoinLeave() {
    // ~160 ticks before combat; wait it out, then pin the latched pool.
    qt=0; for(;qt<400 && s.cinematicDef!=nullptr;qt++) s.step(idle(4095),4095);
    for(int t=0;t<10;t++) s.step(idle(4095),4095);
-   require(s.regional->bossMaxHealth()==400+300*11,"the next fight latches the full-count pool at construction");
+   require(s.regional->bossMaxHealth()==scalingHealthFor(encounterScaling(BossId::KettleWarden),12),"the next fight latches the four-player bar at 12");
   }
   // E4: reconnect reclaim: a dropped slot's state is preserved exactly.
   {
@@ -782,7 +766,7 @@ void testJoinLeave() {
   // E5: retune at checkpoint: a fresh encounter latches the current party.
   {
    KettleWardenEncounter e(BossId::KettleWarden,presence);
-   require(e.bossMaxHealth==400+300*(n-1),"a fresh encounter latches the current party size");
+   require(e.bossMaxHealth==scalingHealthFor(encounterScaling(BossId::KettleWarden),n),"a fresh encounter latches the capped party bar");
   }
  }
  // E3: disconnect mid-fight (kettle, flat damage): the survivor keeps
@@ -792,7 +776,11 @@ void testJoinLeave() {
   const unsigned presence=presenceFor(n);
   KettleWardenEncounter e(BossId::KettleWarden,presence);
   const int latched=e.bossMaxHealth;
-  for(int t=0;t<200;t++) { e.arena.clearEvents(); e.step(simInputs(e.arena,e.boss.x,e.boss.z,e.boss.state,presence,false,false,0)); }
+  // Stop around half health. A full lobby kills the four-player bar in
+  // about two seconds, so a fixed 200-tick window used to find a dead boss.
+  const int half=std::max(1,latched/2);
+  for(int t=0;t<200 && e.bossHealth>half;t++) { e.arena.clearEvents(); e.step(simInputs(e.arena,e.boss.x,e.boss.z,e.boss.state,presence,false,false,0)); }
+  require(e.bossHealth>0 && e.bossHealth<latched,"the party damaged a still-living boss before the drop");
   const int hpAtDrop=e.bossHealth;
   int droppedHealth[12]; for(int i=0;i<12;i++) droppedHealth[i]=e.arena.players[static_cast<std::size_t>(i)].health;
   // Drop everyone but slot 0: only slot 0 stays connected.
@@ -806,7 +794,7 @@ void testJoinLeave() {
   for(int i=1;i<n;i++) require(e.arena.players[static_cast<std::size_t>(i)].health==droppedHealth[i],"dropped slots take no damage while absent");
   require(e.arena.players[0].health>0,"the survivor is alive after the disconnect window");
   // The survivor can still win the latched fight (generous cap: the
-  // latched HP is up to 3700, the solo script needs ~55k ticks).
+  // latched HP is the four-player bar (850 for the Kettle Warden), the solo script needs ~55k ticks).
   bool won=false;
   for(int t=0;t<90000 && !won;t++) {
    auto in=simInputs(e.arena,e.boss.x,e.boss.z,e.boss.state,1,false,false,0);
@@ -849,8 +837,9 @@ void testSaveRestoreMatrix() {
    s.progress.beginRun(RunKind::Opening);
    s.arena=makeOpeningFight(); s.applyBuilds(); s.arena.setPresence(presence);
    s.meal.beginFight();
-   for(int t=0;t<200;t++) {
-    require(s.cinematicDef==nullptr,"no cinematic inside the lockstep window");
+   // A full lobby clears phase 1 inside this window on the four-player bar.
+   // Stop before the transition cinematic; the digest check is the point.
+   for(int t=0;t<200 && s.cinematicDef==nullptr && s.arena.targetHealth>0 && s.arena.boss.state!=BossState::Transition && s.arena.boss.state!=BossState::Defeated;t++) {
     s.step(simInputs(s.arena,s.arena.boss.x,s.arena.boss.z,s.arena.boss.state,presence,true,false,0),presence);
    }
    const std::string arenaText=saveArenaState(s.arena);
@@ -872,8 +861,7 @@ void testSaveRestoreMatrix() {
    s2.applyBuilds();
    require(arenaDigest(s2.arena)==arenaDigest(s.arena),"restored arena digest equals the saved digest");
    require(s2.arena.encounterPartySize==s.arena.encounterPartySize && s2.arena.phaseMaxHealth==s.arena.phaseMaxHealth,"restored latch equals the saved latch");
-   for(int t=0;t<200;t++) {
-    require(s.cinematicDef==nullptr && s2.cinematicDef==nullptr,"no cinematic inside the continuation window");
+   for(int t=0;t<200 && s.cinematicDef==nullptr && s2.cinematicDef==nullptr && s.arena.targetHealth>0 && s.arena.boss.state!=BossState::Transition && s.arena.boss.state!=BossState::Defeated;t++) {
     s.step(simInputs(s.arena,s.arena.boss.x,s.arena.boss.z,s.arena.boss.state,presence,true,false,0),presence);
     s2.step(simInputs(s2.arena,s2.arena.boss.x,s2.arena.boss.z,s2.arena.boss.state,presence,true,false,0),presence);
     if(t%50==49) {
@@ -1100,7 +1088,7 @@ void testConvergenceSusano() {
   recordDomainOnFinalGolden(open.domain);
   require(susanoGateOpen(open.bossProgress,open.domain),"the gate opens with all conditions");
   require(open.startSusanoFight(4095),"the Susano fight starts at 12");
-  require(open.regional->bossMaxHealth()==7500,"Susano latches the 12-player pool");
+  require(open.regional->bossMaxHealth()==scalingHealthFor(encounterScaling(BossId::SusanoChicken),12),"Susano latches the four-player bar at 12");
  }
 }
 

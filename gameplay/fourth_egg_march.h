@@ -36,7 +36,7 @@
 // step (2 = the march ended at the venue), the result stage
 // advanceParam (12) masks the earned option. The march itself is
 // transient Session state, never saved: a game closed mid-march offers
-// the march again. The choice and the Static Shoyu reward flow through
+// the march again. The choice and the Four-Egg Tare reward flow through
 // storyChoose at the counter, which guards against a second grant.
 #include <algorithm>
 #include <array>

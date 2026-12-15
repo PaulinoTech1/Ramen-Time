@@ -84,25 +84,25 @@ int main() {
  { Bundle b; b.log.stages[6]=2; // quest 6 active, no choice recorded
    const QuestDerivationInputs in=b.inputs();
    require(questRewardDisplay(*questRecord(6),questStageView(6,in),b.ctx()).empty(),"H-F1: an active branch quest shows no reward before its choice");
-   require(lacks(b.journal(),"Dialectic Shoyu"),"H-F1: the journal shows no Dialectic Shoyu before the quest 6 choice"); }
- { Bundle b; b.log.stages[6]=2; b.log.choices[6]=1; // option 1: Dialectic Shoyu
+   require(lacks(b.journal(),"Clear Table Shoyu"),"H-F1: the journal shows no Clear Table Shoyu before the quest 6 choice"); }
+ { Bundle b; b.log.stages[6]=2; b.log.choices[6]=1; // option 1: Clear Table Shoyu
    const QuestDerivationInputs in=b.inputs();
-   require(questRewardDisplay(*questRecord(6),questStageView(6,in),b.ctx())=="Reward: Dialectic Shoyu (pending)","H-F1: after the choice the chosen option's reward shows, pending");
-   require(has(b.journal(),"Dialectic Shoyu (pending)"),"H-F1: the journal shows the chosen reward pending"); }
+   require(questRewardDisplay(*questRecord(6),questStageView(6,in),b.ctx())=="Reward: Clear Table Shoyu (pending)","H-F1: after the choice the chosen option's reward shows, pending");
+   require(has(b.journal(),"Clear Table Shoyu (pending)"),"H-F1: the journal shows the chosen reward pending"); }
  { Bundle b; b.log.stages[6]=2; b.log.choices[6]=1;
    b.progress.owned[0]|=1u<<static_cast<unsigned>(Soy::Dialectic);
    const QuestDerivationInputs in=b.inputs();
-   require(questRewardDisplay(*questRecord(6),questStageView(6,in),b.ctx())=="Reward: Dialectic Shoyu (granted)","H-F1: an owned soy reads granted, not pending"); }
+   require(questRewardDisplay(*questRecord(6),questStageView(6,in),b.ctx())=="Reward: Clear Table Shoyu (granted)","H-F1: an owned soy reads granted, not pending"); }
  { Bundle b; b.log.stages[6]=3; b.log.endings[6]=1; b.log.choices[6]=1; // completed, chosen
    const QuestDerivationInputs in=b.inputs();
-   require(has(questRewardDisplay(*questRecord(6),questStageView(6,in),b.ctx()),"Dialectic Shoyu (pending)"),"H-F1: a completed branch quest still shows its chosen reward"); }
+   require(has(questRewardDisplay(*questRecord(6),questStageView(6,in),b.ctx()),"Clear Table Shoyu (pending)"),"H-F1: a completed branch quest still shows its chosen reward"); }
  { Bundle b; b.log.stages[8]=2; // quest 8 active, no choice recorded
    const QuestDerivationInputs in=b.inputs();
    require(questRewardDisplay(*questRecord(8),questStageView(8,in),b.ctx()).empty(),"H-F1: an active quest 8 shows no prospective record reward");
    require(lacks(b.journal(),"Artisan Ramen Bowl"),"H-F1: the journal shows no Artisan Bowl for an active unchosen quest 8"); }
  { Bundle b; b.log.stages[8]=3; b.log.endings[8]=1; b.log.choices[8]=0; // unchosen completion: fallback unchanged
    const QuestDerivationInputs in=b.inputs();
-   require(questRewardDisplay(*questRecord(8),questStageView(8,in),b.ctx())=="Reward: Open Broth Shoyu (pending), Artisan Ramen Bowl (pending), Black Garlic Mayu ingredient (pending)","H-F1: an unchosen quest 8 completion still falls back to the record reward"); }
+   require(questRewardDisplay(*questRecord(8),questStageView(8,in),b.ctx())=="Reward: Supplier's Shoyu (pending), Artisan Ramen Bowl (pending), Black Garlic Mayu ingredient (pending)","H-F1: an unchosen quest 8 completion still falls back to the record reward"); }
  { Bundle b; b.log.stages[0]=3; b.log.endings[0]=1; b.log.choices[0]=1; // quest 0 completed: granted achievement keeps showing
    require(has(b.journal(),"Solo Bowl"),"H-F1: a completed quest 0 still shows its granted Solo Bowl achievement"); }
  { Bundle b; b.log.stages[0]=1; // quest 0 discovered, non-branch: the determined reward shows pending (C8)

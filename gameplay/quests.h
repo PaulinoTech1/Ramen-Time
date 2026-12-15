@@ -34,32 +34,32 @@ inline constexpr std::array<QuestDef,kQuestCount> kQuestRegistry{{
  {"two_bowls_winter","Two Bowls in Winter",kQuestRomantic|kQuestHappy,QuestLength::Long,"","Warmth for Two"},
  {"topology_rain","The Topology of Rain",kQuestCrazy|kQuestAmbiguous,QuestLength::Medium,"","Base Rate"},
  {"last_noodle","The Last Noodle",kQuestSad|kQuestAmbiguous,QuestLength::Long,"","The Last Noodle"},
- {"great_debate","The Great Ramen Debate",kQuestCrazy|kQuestHappy,QuestLength::Medium,"Dialectic Shoyu",""},
- {"perfect_pressure","The Perfect Pressure",kQuestCrazy|kQuestHappy,QuestLength::Medium,"Convection Shoyu",""},
- {"stolen_broth","The Stolen Broth",kQuestAmbiguous|kQuestHappy,QuestLength::Medium,"Open Broth Shoyu",""},
- {"medicinal_bowl","The Medicinal Bowl",kQuestSad|kQuestHappy,QuestLength::Long,"Antivenom Shoyu",""},
+ {"great_debate","The Great Ramen Debate",kQuestCrazy|kQuestHappy,QuestLength::Medium,"Clear Table Shoyu",""},
+ {"perfect_pressure","The Perfect Pressure",kQuestCrazy|kQuestHappy,QuestLength::Medium,"Boiler Tare",""},
+ {"stolen_broth","The Stolen Broth",kQuestAmbiguous|kQuestHappy,QuestLength::Medium,"Supplier's Shoyu",""},
+ {"medicinal_bowl","The Medicinal Bowl",kQuestSad|kQuestHappy,QuestLength::Long,"Vinegar Tare",""},
  {"listening_bowl","The Listening Bowl",kQuestAmbiguous|kQuestHappy,QuestLength::Short,"",""},
- {"fourth_egg","Fourth Egg Syndrome",kQuestCrazy,QuestLength::Medium,"Static Shoyu",""},
+ {"fourth_egg","Fourth Egg Syndrome",kQuestCrazy,QuestLength::Medium,"Four-Egg Tare",""},
  {"alleyway_chairman","The Alleyway Chairman",kQuestCrazy|kQuestHappy,QuestLength::Medium,"","Chairman of the Alley"},
- {"restaurant_213","The Restaurant at 2:13 AM",kQuestCrazy|kQuestAmbiguous,QuestLength::Medium,"Midnight Shoyu",""},
+ {"restaurant_213","The Restaurant at 2:13 AM",kQuestCrazy|kQuestAmbiguous,QuestLength::Medium,"After-Close Shoyu",""},
  {"unfinished_table","The Unfinished Table",kQuestSad|kQuestRomantic,QuestLength::Long,"",""},
- {"saved_restaurant","The Ramen That Saved the Restaurant",kQuestHappy|kQuestSad,QuestLength::Long,"Hearth Shoyu",""},
+ {"saved_restaurant","The Ramen That Saved the Restaurant",kQuestHappy|kQuestSad,QuestLength::Long,"The Regular's Shoyu",""},
  {"impossible_order","The Impossible Ramen Order",kQuestCrazy,QuestLength::Short,"","Technically Ramen"},
- {"noodles_storm","Noodles in the Storm",kQuestHappy,QuestLength::Medium,"Storm Shoyu",""},
- {"broth_orchestra","The Broth Orchestra",kQuestCrazy|kQuestHappy,QuestLength::Medium,"Resonant Shoyu",""},
+ {"noodles_storm","Noodles in the Storm",kQuestHappy,QuestLength::Medium,"Rider's Tare",""},
+ {"broth_orchestra","The Broth Orchestra",kQuestCrazy|kQuestHappy,QuestLength::Medium,"Pot-Room Shoyu",""},
  {"fourth_chair","The Fourth Chair",kQuestRomantic|kQuestSad|kQuestAmbiguous,QuestLength::Long,"","The Fourth Chair"},
  {"recipe_gone","The Recipe of Someone Who Is Gone",kQuestSad|kQuestHappy,QuestLength::Medium,"",""},
- {"chicken_sitin","The Great Chicken Sit-In",kQuestCrazy,QuestLength::Medium,"Shellguard Shoyu",""},
+ {"chicken_sitin","The Great Chicken Sit-In",kQuestCrazy,QuestLength::Medium,"Counter-Lip Shoyu",""},
  {"ramen_never_arrived","The Ramen That Never Arrived",kQuestAmbiguous|kQuestSad,QuestLength::Medium,"",""},
- {"last_bowl","The Last Bowl of Worcester",kQuestHappy|kQuestCrazy,QuestLength::Long,"Harmony Shoyu",""},
+ {"last_bowl","The Last Bowl of Worcester",kQuestHappy|kQuestCrazy,QuestLength::Long,"The Old Chef's Shoyu",""},
 }};
 // The 11 quest soy sauces are data only until their quests arrive. They must
 // stay mechanically distinct from the 7 shop sauces (soy.h): Antivenom is
 // poison resistance by equipment rules, not Garlic's halved tick rate;
 // Static/Hearth are bounded resistances, not Tamari/Dark duplicates.
 inline constexpr std::array<const char*,11> kQuestSoyNames{{
- "Dialectic Shoyu","Convection Shoyu","Open Broth Shoyu","Antivenom Shoyu","Static Shoyu",
- "Midnight Shoyu","Hearth Shoyu","Storm Shoyu","Resonant Shoyu","Shellguard Shoyu","Harmony Shoyu"
+ "Clear Table Shoyu","Boiler Tare","Supplier's Shoyu","Vinegar Tare","Four-Egg Tare",
+ "After-Close Shoyu","The Regular's Shoyu","Rider's Tare","Pot-Room Shoyu","Counter-Lip Shoyu","The Old Chef's Shoyu"
 }};
 inline constexpr int kAchievementCount=9;
 // The ninth achievement is the secret ending: defeating the Susano

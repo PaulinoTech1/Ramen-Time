@@ -74,7 +74,7 @@ int main() {
   a.step(in);
   require(a.players[11].x>x0,"slot 11 moves");
   require(a.encounterPartySize==12,"latch counts 12");
-  require(a.phaseMaxHealth==5550,"latch scales to 5550 at 12 players");
+  require(a.phaseMaxHealth==1275,"latch scales to 1275 at 12 players, the same bar as four");
   a.players[11].health=0;
   a.players[0].x=a.players[11].x; a.players[0].z=a.players[11].z;
   auto revive=idle();
@@ -88,7 +88,7 @@ int main() {
   a.setPresence(15);
   a.step(idle());
   require(a.encounterPartySize==4,"latch counts 4 at presence 15");
-  require(a.phaseMaxHealth==1950,"latch stays 1950 at 4 players");
+  require(a.phaseMaxHealth==1275,"latch stays 1275 at 4 players");
   Arena solo(true);
   solo.setPresence(1);
   solo.step(idle());

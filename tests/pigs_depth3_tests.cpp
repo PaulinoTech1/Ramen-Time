@@ -23,11 +23,11 @@ int main(){
  // Party scaling: solo base, +350 per extra player, clamped 1..12.
  for(int p=0;p<3;p++){
   require(scalingHealthFor(encounterScaling(pigs[p]),1)==base[p],"pig solo HP is the table base");
-  require(scalingHealthFor(encounterScaling(pigs[p]),2)==base[p]+350,"pig duo HP adds one step");
-  require(scalingHealthFor(encounterScaling(pigs[p]),4)==base[p]+1050,"pig quad HP adds three steps");
-  require(scalingHealthFor(encounterScaling(pigs[p]),12)==base[p]+3850,"pig 12P HP adds eleven steps");
+  require(scalingHealthFor(encounterScaling(pigs[p]),2)==base[p]+175,"pig duo HP adds one half-step");
+  require(scalingHealthFor(encounterScaling(pigs[p]),4)==base[p]+525,"pig quad HP adds three half-steps");
+  require(scalingHealthFor(encounterScaling(pigs[p]),12)==base[p]+525,"pig 12P HP matches a party of four");
   require(scalingHealthFor(encounterScaling(pigs[p]),0)==base[p],"pig HP clamps party size at 1");
-  require(scalingHealthFor(encounterScaling(pigs[p]),99)==base[p]+3850,"pig HP clamps party size at 12");
+  require(scalingHealthFor(encounterScaling(pigs[p]),99)==base[p]+525,"pig HP clamps party size at the four-player bar");
   require(bossVictoryXp(pigs[p])==600,"pig victory XP is 600");
  }
  // Callouts: 3 attacks per pig named; corrupt ordinals empty.

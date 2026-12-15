@@ -165,7 +165,7 @@ int main() {
   LanternFowlEncounter solo{BossId::LanternFowl,900,350,1};
   require(solo.bossMaxHealth==900,"solo Lantern Fowl has 900 HP");
   LanternFowlEncounter quad{BossId::LanternFowl,900,350,15};
-  require(quad.bossMaxHealth==1950,"four-player Lantern Fowl has 1950 HP");
+  require(quad.bossMaxHealth==1425,"four-player Lantern Fowl has 1425 HP");
   require(!quad.boss.stuns() && !quad.boss.poisons() && !quad.boss.grabs(),"the Fowl neither stuns, poisons, nor shoves");
   require(!quad.boss.ventPanelAt(0,0) && !quad.boss.suctionActive(),"the Fowl has no vent or suction mechanic");
   LanternFowlEncounter e{BossId::LanternFowl,900,350,1};

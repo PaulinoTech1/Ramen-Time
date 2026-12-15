@@ -171,7 +171,7 @@ int main() {
   ArchivistChickEncounter solo{BossId::ArchivistChick,800,350,1};
   require(solo.bossMaxHealth==800,"solo Archivist Chick has 800 HP");
   ArchivistChickEncounter quad{BossId::ArchivistChick,800,350,15};
-  require(quad.bossMaxHealth==1850,"four-player Archivist Chick has 1850 HP");
+  require(quad.bossMaxHealth==1325,"four-player Archivist Chick has 1325 HP");
   require(!quad.boss.stuns() && !quad.boss.poisons(),"the Archivist neither stuns nor poisons");
   require(!quad.boss.ventPanelAt(0,0) && !quad.boss.suctionActive(),"the Archivist has no vent or suction mechanic");
   ArchivistChickEncounter e{BossId::ArchivistChick,800,350,1};

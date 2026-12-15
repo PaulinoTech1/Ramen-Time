@@ -1,7 +1,7 @@
 // The Last Bowl competition (story quest 23): register, cook, judged.
 // Transparent criteria, per-judge priorities. The engineer score
 // (Technique) is NOT objectively superior: a technique-maximizing bowl
-// does not win on its own. Harmony Shoyu granted exactly once.
+// does not win on its own. The Old Chef's Shoyu granted exactly once.
 #include <iostream>
 #include <string>
 #include "../gameplay/session.h"
@@ -159,7 +159,7 @@ int main() {
   for(int i=0;i<4;i++) { auto nav=inputWith(false,1.f); require(storyStep(runtime,nav,1,log,progress,30,StoryTrigger::Counter,false),"A: nav to the highest praise"); require(storyStep(runtime,inputWith(false),1,log,progress,30,StoryTrigger::Counter,false),"A: nav release"); }
   require(storyStep(runtime,inputWith(true),1,log,progress,30,StoryTrigger::Counter,false),"A: highest praise chosen");
   require(log.stages[23]==3 && log.endings[23]==1,"A: the highest praise completes Happy");
-  require((progress.owned[0]&(1u<<static_cast<unsigned>(Soy::Harmony)))!=0,"A: the highest praise grants Harmony Shoyu");
+  require((progress.owned[0]&(1u<<static_cast<unsigned>(Soy::Harmony)))!=0,"A: the highest praise grants The Old Chef's Shoyu");
   require(has(storyText(log,31,StoryTrigger::Counter,false,0,&runtime.debate,&runtime.restaurant,&runtime.competition),"remember"),"A: the result shows on the next visit");
   require(!has(storyText(log,32,StoryTrigger::Counter,false,0,&runtime.debate,&runtime.restaurant,&runtime.competition),"remember"),"A: the result is gone the visit after");
   require(!storyChoose(log,progress,23,4,31,false),"A: a completed competition cannot be chosen again");
@@ -182,7 +182,7 @@ int main() {
   for(int i=0;i<3;i++) { auto nav=inputWith(false,1.f); require(storyStep(runtime,nav,1,log,progress,30,StoryTrigger::Counter,false),"B: nav to the retirement"); require(storyStep(runtime,inputWith(false),1,log,progress,30,StoryTrigger::Counter,false),"B: nav release"); }
   require(storyStep(runtime,inputWith(true),1,log,progress,30,StoryTrigger::Counter,false),"B: bittersweet retirement chosen");
   require(log.stages[23]==3 && log.endings[23]==2,"B: the retirement completes Sad");
-  require((progress.owned[0]&(1u<<static_cast<unsigned>(Soy::Harmony)))!=0,"B: the retirement still grants Harmony Shoyu");
+  require((progress.owned[0]&(1u<<static_cast<unsigned>(Soy::Harmony)))!=0,"B: the retirement still grants The Old Chef's Shoyu");
  }
  // --- Integration: event-gated, not visit-gated ---
  {

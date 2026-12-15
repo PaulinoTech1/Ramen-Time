@@ -32,7 +32,7 @@
 // persisted in RTQUEST): the branch stage advanceParam (3) masks the
 // step (1 = investigating), and bits 4..6 hold the evidence. The
 // result stage carries 0. The choice flows through storyChoose, which
-// guards the Open Broth Shoyu against a second grant.
+// guards the Supplier's Shoyu against a second grant.
 #include <algorithm>
 #include <array>
 #include <cmath>

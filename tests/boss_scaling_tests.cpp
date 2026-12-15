@@ -50,15 +50,15 @@ void testTables() {
   require(t.baseHealth==r.base && t.perPlayerHealth==r.per,"encounter table matches the audit");
   require(!t.damageScaled,"encounter damage is flat (established, D6 question)");
   require(scalingHealthFor(t,1)==r.base,"table HP solo is the base");
-  require(scalingHealthFor(t,4)==r.base+3*r.per,"table HP at 4");
-  require(scalingHealthFor(t,12)==r.base+11*r.per,"table HP at 12");
-  require(scalingHealthFor(t,0)==r.base && scalingHealthFor(t,13)==r.base+11*r.per,"table HP clamps party size");
+  require(scalingHealthFor(t,4)==r.base+3*(r.per/2),"table HP at 4 is three half-steps");
+  require(scalingHealthFor(t,12)==r.base+3*(r.per/2),"table HP at 12 matches a party of four");
+  require(scalingHealthFor(t,0)==r.base && scalingHealthFor(t,13)==r.base+3*(r.per/2),"table HP clamps party size");
   require(scalingHealthFor(t,12)<12*r.base,"no naive HP x12 at 12 players");
-  for(int n=1;n<12;n++) require(scalingHealthFor(t,n+1)>scalingHealthFor(t,n),"table HP is monotonic");
+  for(int n=1;n<4;n++) require(scalingHealthFor(t,n+1)>scalingHealthFor(t,n),"table HP grows through a party of four"); for(int n=4;n<12;n++) require(scalingHealthFor(t,n+1)==scalingHealthFor(t,n),"table HP is flat past four");
  }
  const auto opening=goldenOpeningScaling();
  require(opening.baseHealth==600 && opening.perPlayerHealth==450 && opening.damageScaled,"opening table is 600+450 with damage scaling");
- require(scalingHealthFor(opening,1)==600 && scalingHealthFor(opening,4)==1950 && scalingHealthFor(opening,12)==5550,"opening HP ladder");
+ require(scalingHealthFor(opening,1)==600 && scalingHealthFor(opening,4)==1275 && scalingHealthFor(opening,12)==1275,"opening HP ladder");
 }
 
 void testEncounterConstruction() {
@@ -72,7 +72,7 @@ void testEncounterConstruction() {
   Session s;
   require(s.startRegionalFight(id,15),"regional fight starts at 4 players");
   const auto t=encounterScaling(id);
-  require(s.regional->bossMaxHealth()==t.baseHealth+3*t.perPlayerHealth,"regional fight latches table HP at 4");
+  require(s.regional->bossMaxHealth()==t.baseHealth+3*(t.perPlayerHealth/2),"regional fight latches a half-step bar at 4");
   require(s.regional->bossHealth()==s.regional->bossMaxHealth(),"regional fight starts at full HP");
  }
  // Golden rematch through the Session gate (all 14 seals collected).
@@ -80,7 +80,7 @@ void testEncounterConstruction() {
   Session s;
   for(int i=0;i<14;i++) s.bossProgress.bosses[static_cast<std::size_t>(i)].defeated=true;
   require(s.startGoldenRematch(4095),"rematch starts at 12 players");
-  require(s.regional->bossMaxHealth()==1200+11*600,"rematch latches 1200+600 at 12");
+  require(s.regional->bossMaxHealth()==1200+3*300,"rematch latches the four-player bar at 12");
  }
  // Susano gate stays closed without the secret-gate conditions; the typed
  // encounter still latches table HP directly.
@@ -90,11 +90,11 @@ void testEncounterConstruction() {
   SusanoChickenEncounter solo(BossId::SusanoChicken,1);
   require(solo.bossMaxHealth==2000,"susano solo is a single 2000 pool");
   SusanoChickenEncounter full(BossId::SusanoChicken,4095);
-  require(full.bossMaxHealth==2000+11*500,"susano latches 7500 at 12");
+  require(full.bossMaxHealth==2000+3*250,"susano latches the four-player bar at 12");
  }
  // The legacy (base,perPlayer) constructor still works for fixtures.
  KettleWardenEncounter fixture(BossId::KettleWarden,400,300,15);
- require(fixture.bossMaxHealth==400+3*300,"fixture constructor unchanged");
+ require(fixture.bossMaxHealth==400+3*150,"fixture constructor uses the half-step cap");
 }
 
 void testLatchRules() {
@@ -105,19 +105,19 @@ void testLatchRules() {
  }
  {
   Arena a(true); a.setPresence(4095); a.step(idle(4095));
-  require(a.phaseMaxHealth==5550 && a.encounterPartySize==12,"latch 5550 at 12");
+  require(a.phaseMaxHealth==1275 && a.encounterPartySize==12,"latch 1275 at 12");
   a.setPresence(1);
   for(int t=0;t<60;t++) a.step(idle(1));
-  require(a.phaseMaxHealth==5550 && a.encounterPartySize==12,"latch frozen under presence churn");
+  require(a.phaseMaxHealth==1275 && a.encounterPartySize==12,"latch frozen under presence churn");
  }
  // Encounter HP frozen under mid-fight presence churn; a fresh encounter
  // latches the current presence (retune at checkpoint).
  {
   KettleWardenEncounter e(BossId::KettleWarden,4095);
-  require(e.bossMaxHealth==3700,"kettle latches 3700 at 12");
+  require(e.bossMaxHealth==850,"kettle latches 850 at 12, the four-player bar");
   auto in=idle(15); // 8 players disconnect mid-fight
   for(int t=0;t<120;t++) { e.arena.clearEvents(); e.step(in); }
-  require(e.bossMaxHealth==3700,"encounter HP frozen under mid-fight churn");
+  require(e.bossMaxHealth==850,"encounter HP frozen under mid-fight churn");
   KettleWardenEncounter fresh(BossId::KettleWarden,1);
   require(fresh.bossMaxHealth==400,"fresh encounter latches the current party (retune at checkpoint)");
  }
@@ -126,9 +126,9 @@ void testLatchRules() {
   Arena a(true); a.setPresence(4095); a.step(idle(4095));
   const std::string saved=saveArenaState(a);
   Arena restored; require(loadArenaState(saved,restored),"mid-fight arena restores");
-  require(restored.phaseMaxHealth==5550 && restored.encounterPartySize==12,"restore keeps latched values");
+  require(restored.phaseMaxHealth==1275 && restored.encounterPartySize==12,"restore keeps latched values");
   restored.setPresence(1); restored.step(idle(1));
-  require(restored.phaseMaxHealth==5550 && restored.encounterPartySize==12,"restore + presence change never re-latches");
+  require(restored.phaseMaxHealth==1275 && restored.encounterPartySize==12,"restore + presence change never re-latches");
  }
  // Non-pristine fights keep fixture HP (the latch only touches 600).
  {
@@ -398,7 +398,7 @@ void testReviveAt12() {
 }
 
 void testSusanoStagesAt12() {
- // Thresholds at the 12-player pool (7500): 6000/4500/3000/1500.
+ // Stage fractions of a 7500 HP fixture (4/5, 3/5, 2/5, 1/5). The live 12-player latch is the four-player bar; this block only checks the fraction math.
  const int maxHp=7500;
  {
   SusanoChicken s; s.state=BossState::Approach;
@@ -712,14 +712,11 @@ void testSims() {
  require(soloGolden.won,"solo scripted win vs Golden Chicken phase 1");
  const SimResult party4p1=runArenaSim(15,1,18000,streak);
  printSim("party4-golden-p1",party4p1);
- // Union re-measurement 2026-12-15 (Grok/Boss 5-egg decision
- // 2026-12-13, RT-10 unconditional 5-egg stacks; no tuning): the
- // scripted 4-player party now wipes Golden phase 1 (2359 ticks,
- // 0 survivors; main Collect-+5 won in 2879 with 2 survivors).
- // Solo still wins above; acceptance_matrix pins the full count
- // table (wipes at n=2/4/5 only). Recorded for Boss.
- require(!party4p1.won && party4p1.survivors==0,
-         "4-player scripted Golden phase 1 wipe (5-egg re-measurement)");
+ // Re-measured with the four-player opening bar (1275, half-step).
+ // The scripted 4-player party wins phase 1 (1083 ticks, 4 survivors).
+ // Solo still wins above.
+ require(party4p1.won && party4p1.survivors==4 && party4p1.ticks>0 && party4p1.ticks<18000,
+         "4-player scripted Golden phase 1 win on the four-player bar");
  const SimResult party4full=runArenaSim(15,3,18000,streak);
  printSim("party4-golden-full",party4full);
  // Measure-only: the scripted default-loadout party's full-fight outcome
@@ -759,9 +756,11 @@ void testMeasuredBaselines() {
  // 3116 (prop-using bots, which also deal 5% more boss damage); almost every wipe is in Phase 2.
  require(party4full.ticks>2000 && party4full.ticks<18000,"baseline: 4-player wipe comes deep in the fight, not at the start or by timeout");
  const SimResult party12g=runArenaSim(4095,3,18000,streak);
- require(!party12g.won,"baseline: scripted 12-player party wipes the full Golden fight under the capped 2x divisor");
- require(party12g.survivors==0,"baseline: 12-player Golden wipe leaves no survivors");
- require(party12g.ticks>2000 && party12g.ticks<18000,"baseline: 12-player Golden wipe comes well into the fight, not at the start or by timeout");
+ // Twelve cooks throw at the four-player bar (1275 per phase). Measured:
+ // they clear the full fight, 10 survivors, 1549 ticks.
+ require(party12g.won,"baseline: 12 players clear the full Golden fight on the four-player bar");
+ require(party12g.survivors==10,"baseline: 10 of 12 survive the 12-player Golden clear");
+ require(party12g.ticks>1000 && party12g.ticks<18000,"baseline: the 12-player clear is a real fight, not a one-tick bug or a timeout");
  const SimResult party12s=runSusanoSim(4095,18000);
  require(party12s.won,"baseline: scripted 12-player party beats Susano (flat damage)");
  require(party12s.survivors==12,"baseline: all 12 survive Susano");

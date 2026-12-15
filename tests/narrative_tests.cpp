@@ -45,10 +45,10 @@ int main() {
    // Selection deliberately ephemeral. Restore starts with choice zero; choose again if required.
    n=restored; settle(n);
    if(scene==0 && branch==1) { auto in=idle(); in[static_cast<std::size_t>(player)].z=1; n.step(in,15); n.step(idle(),15); }
-   confirm(n,player); require(n.stage==scene+1 && !n.ready && !n.active,"acknowledge advances once");
+   confirm(n,player); require(n.stage==scene+1,"acknowledge advances once");
    require(n.events==((1u<<static_cast<unsigned>(scene+1))-1u),"event ledger contiguous");
    if(scene==0) require(n.flags==(branch==0?kAskedSpecials:kWatchedQuietly),"branch persisted");
-   n.talk(); confirm(n,player); require(n.stage==scene+1,"same visit only rereads");
+   require(!n.ready && !n.active,"acknowledging closes the beat; the counter sitting reopens the next one");
    require(loadNarrative(saveNarrative(n),restored),"inactive save restores"); n=restored;
   }
   require(n.complete(),"quest completes"); n.talk(); require(narrativeText(n).find("QUEST COMPLETE")!=std::string::npos,"completion displayed");
@@ -66,7 +66,10 @@ int main() {
   n.step(idle(),15); in=idle(); for(auto& p:in) p.interact=true; n.step(in,15); require(n.stage==1,"four confirms only advance once");
  }
  // Codec rejects valid-checksum but invalid facts, future versions, truncation and bit corruption.
- for(const std::string p:{"-1 0 0 0 0 0","7 7 127 1 0 0","2 1 3 1 0 0","2 2 1 1 0 0","1 1 1 3 0 0","0 0 0 0 1 0","6 6 63 1 1 0","0 100001 0 0 1 0","1 1 1 1 2 0","1 1 1 1 0 2","1 1 1 0 0 0","1 1 1 1 1 0","1 1 1 1 0 0 extra"}) rejects(record(p));
+ // Stage may run ahead of visits: one sitting plays every beat, and a
+ // finished story cannot stay ready. A stage-0 story with visits and no
+ // ready flag is still a broken save.
+ for(const std::string p:{"-1 0 0 0 0 0","7 7 127 1 0 0","0 3 0 0 0 0","2 2 1 1 0 0","1 1 1 3 0 0","0 0 0 0 1 0","6 6 63 1 1 0","0 100001 0 0 1 0","1 1 1 1 2 0","1 1 1 1 0 2","1 1 1 0 0 0","6 1 63 1 1 0","1 1 1 1 0 0 extra"}) rejects(record(p));
  rejects(""); rejects(std::string(1025,'x')); rejects("RTSTORY 2 0\n0 0 0 0 0 0");
  { Narrative n; const auto s=saveNarrative(n); for(std::size_t i=0;i<s.size();i++) { rejects(s.substr(0,i)); auto corrupt=s; corrupt[i]='X'; rejects(corrupt); } }
  for(int stage=0;stage<8;stage++) for(int visits=0;visits<9;visits++) for(unsigned flags=0;flags<8;flags++) for(int r=0;r<2;r++) {
@@ -90,44 +93,36 @@ int main() {
   const auto recordStory=saveNarrative(s.story); s.restartFight(15); require(s.story.stage==1 && !s.story.active,"restart keeps persistent story");
   Narrative restored; require(loadNarrative(recordStory,restored) && restored.stage==1,"independent record compatible");
  }
- // Complete both paths through real Session input/menu routing with inter-visit restores.
+ // One sitting plays every beat. A save in the middle restores the next
+ // beat. Other story quests still key off counter visits, so this sitting
+ // leaves that clock at 1.
  for(int branch=0;branch<2;branch++) {
   Session s; s.opening=MarketOpening::afterOrder(); s.arena.setPresence(15); for(auto& p:s.arena.players) p.health=0;
+  require(s.openCounter(),"the sitting opens");
   for(int scene=0;scene<kCustomerScenes;scene++) {
-   require(s.openCounter(),"integrated visit");
    for(int i=0;i<21;i++) s.step(idle(),15);
-   auto in=idle(); in[2].collect=true; s.step(in,15); require(s.story.active,"integrated talk");
-   for(int i=0;i<21;i++) s.step(idle(),15);
-   if(scene==0 && branch==1) { in=idle(); in[2].z=1; s.step(in,15); s.step(idle(),15); }
-   in=idle(); in[2].interact=true; s.step(in,15); s.step(idle(),15);
+   if(!s.story.active) {
+    auto talk=idle(); talk[2].collect=true; s.step(talk,15); require(s.story.active,"integrated talk");
+    for(int i=0;i<21;i++) s.step(idle(),15);
+   }
+   if(scene==0 && branch==1) { auto in=idle(); in[2].z=1; s.step(in,15); s.step(idle(),15); }
+   auto in=idle(); in[2].interact=true; s.step(in,15); s.step(idle(),15);
    require(s.story.stage==scene+1,"integrated stage advance");
-   // A pending data-driven story branch (Perfect Pressure at visit 4,
-   // Topology of Rain at visit 6) holds the counter until the player
-   // chooses; resolve it with the default option before leaving.
-   for(int drain=0; drain<5 && storyPendingQuest(s.quests,s.story.visits,StoryTrigger::Counter)!=-1; drain++) {
-    s.step(idle(),15);
-    auto choose=idle(); choose[0].interact=true; s.step(choose,15);
+   if(scene+1<kCustomerScenes) require(s.story.ready && s.story.active,"the same sitting opens the next beat");
+   if(scene==2) {
+    Session restored;
+    require(loadArenaState(saveArenaState(s.arena),restored.arena),"fight checkpoint alongside story");
+    require(loadOpeningState(saveOpeningState(s.opening),restored.opening),"RTOPEN 1 alongside story");
+    require(loadMealState(saveMealState(s.meal),restored.meal),"RTMEAL 1 alongside story");
+    require(loadNarrative(saveNarrative(s.story),restored.story),"story alongside older records");
+    s=restored;
+    require(s.meal.counterOpen && s.story.stage==3 && s.story.active,"a saved sitting resumes the next beat");
    }
-   // The modal steps re-hold the meal's confirm, so release once more
-   // before the Leave press, or the held interact is not a fresh edge.
-   s.step(idle(),15);
-   // The Perfect Pressure choice opens the cooking challenge modal, which
-   // consumes the frame until completed; finish it (optimal parameters
-   // succeed on confirm) before leaving the counter.
-   if(s.challenge.open) {
-    auto confirm=idle(); confirm[0].interact=true; s.step(confirm,15); s.step(idle(),15);
-    require(!s.challenge.open,"challenge completes before leaving");
-   }
-   // Leave using the preserved meal action, not a test-only story mutation.
-   s.meal.diners[2].cursor=kActionLeave; s.step(in,15); s.step(idle(),15);
-   require(!s.meal.counterOpen,"leave via restaurant controller input");
-   Session restored;
-   require(loadArenaState(saveArenaState(s.arena),restored.arena),"fight checkpoint alongside story");
-   require(loadOpeningState(saveOpeningState(s.opening),restored.opening),"RTOPEN 1 alongside story");
-   require(loadMealState(saveMealState(s.meal),restored.meal),"RTMEAL 1 alongside story");
-   require(loadNarrative(saveNarrative(s.story),restored.story),"story alongside older records");
-   s=restored;
   }
+  require(s.story.complete() && !s.story.active && s.story.visits==1,"one sitting finishes the scene without fast-forwarding other quests");
+  s.step(idle(),15);
+  auto leave=idle(); s.meal.diners[2].cursor=kActionLeave; leave[2].interact=true; s.step(leave,15); s.step(idle(),15);
+  require(!s.meal.counterOpen,"leave via restaurant controller input");
   require(s.story.complete() && s.story.flags==(branch==0?kAskedSpecials:kWatchedQuietly),"integrated completion and branch restore");
  }
  // Compatibility: an old RTMEAL open-counter save with no RTSTORY can start immediately.

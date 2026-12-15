@@ -38,7 +38,7 @@ int main() {
   require(s.story.active,"the first fresh Collect after entry opens the story scene");
   for(int t=0;t<25;t++) s.step(idle(),7);
   auto confirm=idle(); confirm[0].interact=true; s.step(confirm,7);
-  require(s.story.stage==1 && !s.story.active,"the seeded scene acknowledges normally");
+  require(s.story.stage==1 && s.story.active && s.story.ready,"acknowledging opens the next beat in the same sitting");
  }
  // --- The press that opened the counter stays guarded until release. ---
  // Holding the opening Collect must not also open the scene: one press,

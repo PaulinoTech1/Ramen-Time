@@ -1,7 +1,7 @@
 // The shop at 2:13 AM (story quest 13, Part XVIII): one late-night
 // encounter, made playable. World-clock based, never wall clock. The
 // player discovers the shop, reaches it at 2:13 AM in-game time, cooks a
-// bowl for the chef, and resolves the story branch. Midnight Shoyu granted
+// bowl for the chef, and resolves the story branch. After-Close Shoyu granted
 // exactly once.
 #include <iostream>
 #include <string>
@@ -127,7 +127,7 @@ int main() {
   require(has(storyText(log,3,StoryTrigger::Market,false,0,&runtime.debate,&runtime.restaurant,&runtime.competition,&runtime.lateNight,133),"It was a pop-up"),"A: the Branch menu renders");
   require(storyStep(runtime,inputWith(true),1,log,progress,3,StoryTrigger::Market,false,133),"A: the pop-up chosen");
   require(log.stages[13]==3 && log.endings[13]==1,"A: the pop-up completes Happy");
-  require((progress.owned[0]&(1u<<static_cast<unsigned>(Soy::Midnight)))!=0,"A: the pop-up grants Midnight Shoyu");
+  require((progress.owned[0]&(1u<<static_cast<unsigned>(Soy::Midnight)))!=0,"A: the pop-up grants After-Close Shoyu");
   require(has(storyText(log,4,StoryTrigger::Market,false,0,&runtime.debate,&runtime.restaurant,&runtime.competition,&runtime.lateNight,133),"pop-up"),"A: the result shows on the next visit");
   require(!has(storyText(log,5,StoryTrigger::Market,false,0,&runtime.debate,&runtime.restaurant,&runtime.competition,&runtime.lateNight,133),"pop-up"),"A: the result is gone the visit after");
   require(!storyChoose(log,progress,13,0,4,false),"A: a completed late-night shop cannot be chosen again");
@@ -147,7 +147,7 @@ int main() {
   for(int i=0;i<2;i++) { auto nav=inputWith(false,1.f); require(storyStep(runtime,nav,1,log,progress,3,StoryTrigger::Market,false,133),"B: nav to the underground competition"); require(storyStep(runtime,inputWith(false),1,log,progress,3,StoryTrigger::Market,false,133),"B: nav release"); }
   require(storyStep(runtime,inputWith(true),1,log,progress,3,StoryTrigger::Market,false,133),"B: the underground competition chosen");
   require(log.stages[13]==3 && log.endings[13]==4,"B: the underground competition completes Crazy");
-  require((progress.owned[0]&(1u<<static_cast<unsigned>(Soy::Midnight)))!=0,"B: the underground competition still grants Midnight Shoyu");
+  require((progress.owned[0]&(1u<<static_cast<unsigned>(Soy::Midnight)))!=0,"B: the underground competition still grants After-Close Shoyu");
  }
  // --- Integration: event-gated, not visit-gated ---
  {
@@ -193,7 +193,7 @@ int main() {
   s.step(idle(15),15);
   require(s.storyQuests.lateNight.open() && s.storyQuests.lateNight.stage==LateNightStage::Branch,"S: the Branch opens after the bowl");
   s.step(withConfirm(0,15),15); // Branch: It was a pop-up (selection 0)
-  require(s.quests.stages[13]==3 && s.quests.endings[13]==1 && (s.progress.owned[0]&(1u<<static_cast<unsigned>(Soy::Midnight)))!=0,"S: the Session chain resolves to the pop-up and grants Midnight Shoyu");
+  require(s.quests.stages[13]==3 && s.quests.endings[13]==1 && (s.progress.owned[0]&(1u<<static_cast<unsigned>(Soy::Midnight)))!=0,"S: the Session chain resolves to the pop-up and grants After-Close Shoyu");
  }
  std::cout<<"late_night checks="<<checks<<" PASS\n"; return 0;
 }

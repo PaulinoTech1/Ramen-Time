@@ -222,9 +222,9 @@ int main() {
  }
  // 4-player HP scaling: latched once at fight start, never re-scaled, fixtures untouched.
  { Arena a(true); a.setPresence(1); a.step(idle()); check(a.phaseMaxHealth == 600 && a.targetHealth == 600); }
- { Arena a(true); a.setPresence(3); a.step(idle()); check(a.phaseMaxHealth == 1050 && a.targetHealth == 1050); }
- { Arena a(true); a.setPresence(7); a.step(idle()); check(a.phaseMaxHealth == 1500 && a.targetHealth == 1500); }
- { Arena a(true); a.setPresence(15); a.step(idle()); check(a.phaseMaxHealth == 1950 && a.targetHealth == 1950); }
+ { Arena a(true); a.setPresence(3); a.step(idle()); check(a.phaseMaxHealth == 825 && a.targetHealth == 825); }
+ { Arena a(true); a.setPresence(7); a.step(idle()); check(a.phaseMaxHealth == 1050 && a.targetHealth == 1050); }
+ { Arena a(true); a.setPresence(15); a.step(idle()); check(a.phaseMaxHealth == 1275 && a.targetHealth == 1275); }
  { Arena a(true); a.setPresence(1); a.step(idle()); a.setPresence(15); a.step(idle()); check(a.phaseMaxHealth == 600 && a.targetHealth == 600); }
  { Arena a(false); a.step(idle()); check(a.phaseMaxHealth == 600 && a.targetHealth == 100); }
  { Arena a(true); a.targetHealth = 10; a.step(idle()); check(a.phaseMaxHealth == 600 && a.targetHealth == 10); }
@@ -249,7 +249,7 @@ int main() {
    const auto text = saveArenaState(a);
    Arena b;
    check(loadArenaState(text, b) && saveArenaState(b) == text);
-   check(b.boss.state == BossState::Transition && b.boss.transitionTo == 3 && b.boss.velX == .15f && b.boss.comboPending && b.boss.enraged && b.boss.orbitTimer == 90 && b.boss.hazardActive[0] && b.players[0].stunImmuneTicks == 120 && b.phaseMaxHealth == 1950 && b.scalingLatched);
+   check(b.boss.state == BossState::Transition && b.boss.transitionTo == 3 && b.boss.velX == .15f && b.boss.comboPending && b.boss.enraged && b.boss.orbitTimer == 90 && b.boss.hazardActive[0] && b.players[0].stunImmuneTicks == 120 && b.phaseMaxHealth == 1275 && b.scalingLatched);
    for(int t = 0; t < 600; ++t) { a.step(in); b.step(in); check(saveArenaState(a) == saveArenaState(b)); }
  }
  // Legacy saves load with the new fields defaulted.

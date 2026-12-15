@@ -345,8 +345,8 @@ int main() {
    s.enterBossSuite();
    require(s.launchSuiteFight(SuiteFightKind::Opening,BossId::GoldenChicken,presence),"the opening fight launches");
    s.step(idle(),presence); // the first step latches scaling
-   require(s.arena.phaseMaxHealth==600+450*(n-1),"the phase HP follows goldenOpeningScaling");
-   require(s.arena.targetHealth==600+450*(n-1),"the boss HP follows goldenOpeningScaling");
+   require(s.arena.phaseMaxHealth==scalingHealthFor(goldenOpeningScaling(),n),"the phase HP follows the capped opening bar");
+   require(s.arena.targetHealth==scalingHealthFor(goldenOpeningScaling(),n),"the boss HP follows the capped opening bar");
    require(s.arena.encounterPartySize==n,"the scaling latch records the party size");
    require(s.suite.fightPartySize==n,"the fight latch records the party size");
   }
@@ -902,7 +902,7 @@ int main() {
   two.enterBossSuite();
   require(two.launchSuiteFight(SuiteFightKind::Opening,BossId::GoldenChicken,3),"the 2-player fight starts");
   two.step(idle(),3); // the first step latches scaling
-  require(two.arena.phaseMaxHealth==1050,"the 2-player fight scales to 1050");
+  require(two.arena.phaseMaxHealth==825,"the 2-player fight scales to 825");
   driveOpeningVictory(two,3);
   require(two.suite.openingBestTicks[0][2]==static_cast<std::int64_t>(two.suite.resultTicks),"the 2-player victory records its own best time");
   require(two.suite.openingBestTicks[0][1]==-1,"the solo best time is untouched by the 2-player victory");

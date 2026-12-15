@@ -117,7 +117,7 @@ int main() {
  // D-2 exact literals, derived by hand from the composition rule
  // (title + resolved objective + direction clause).
  { auto h=nextSeal(); visitAll(*h); setLifecycle(*h,0,2); require(h->setActiveQuest(0),"D-2 literal: set quest 0");
-   require(h->explorationGoal()=="Next: Solo Bowl. Kuru Kuru counter is where the two-bowl order repeats. Keep coming back and watch what changes.","D-2 literal: quest 0 in area"); }
+   require(h->explorationGoal()=="Next: Solo Bowl. Kuru Kuru counter is where he orders. Square plays his scene through at the counter.","D-2 literal: quest 0 in area"); }
  { auto h=nextSeal(); visitAll(*h); setLifecycle(*h,3,2); require(h->setActiveQuest(3),"D-2 literal: set quest 3");
    require(h->explorationGoal()=="Next: Two Bowls in Winter. Copper Spoon Ramen table is where the story unfolds across the seasons. Keep returning and follow the moments as they come. Take the east gate. A boss waits just inside; the house challenge is optional, no seal hangs on it. Press Square to return to the Market if you need to leave.","D-2 literal: quest 3 remote visited"); }
  { auto h=nextSeal(); visitAll(*h); setLifecycle(*h,4,2); require(h->setActiveQuest(4),"D-2 literal: set quest 4");

@@ -2,7 +2,7 @@
 // Position + supporting evidence; only a sound argument reaches the
 // authored outcome; a wrong support collapses the argument with no choice
 // recorded and no reward granted; the debate reopens next visit; the
-// Dialectic Shoyu is granted exactly once.
+// Clear Table Shoyu is granted exactly once.
 #include <iostream>
 #include <string>
 #include "../gameplay/session.h"
@@ -65,9 +65,9 @@ int main() {
   for(int i=0;i<2;i++) { auto nav=inputWith(false,1.f); require(storyStep(runtime,nav,1,log,progress,7,StoryTrigger::Counter,false),"A: support moves to the harm question"); require(storyStep(runtime,inputWith(false),1,log,progress,7,StoryTrigger::Counter,false),"A: support nav release"); }
   require(storyStep(runtime,inputWith(true),1,log,progress,7,StoryTrigger::Counter,false),"A: harm evidence presented");
   require(log.stages[6]==3 && log.endings[6]==1,"A: reasoned victory completes Happy");
-  require((progress.owned[0]&(1u<<static_cast<unsigned>(Soy::Dialectic)))!=0,"A: Dialectic Shoyu granted");
-  require(has(storyText(log,8,StoryTrigger::Counter,false,0,&runtime.debate),"For the best reasoning"),"A: the result shows on the next visit");
-  require(!has(storyText(log,9,StoryTrigger::Counter,false,0,&runtime.debate),"For the best reasoning"),"A: the result is gone the visit after");
+  require((progress.owned[0]&(1u<<static_cast<unsigned>(Soy::Dialectic)))!=0,"A: Clear Table Shoyu granted");
+  require(has(storyText(log,8,StoryTrigger::Counter,false,0,&runtime.debate),"already on the table"),"A: the result shows on the next visit");
+  require(!has(storyText(log,9,StoryTrigger::Counter,false,0,&runtime.debate),"already on the table"),"A: the result is gone the visit after");
   require(!storyChoose(log,progress,6,0,8,false),"A: a completed debate cannot be chosen again");
  }
  // --- Integration: stalemate (position 1 + need count, support 0) grants nothing ---
@@ -81,7 +81,7 @@ int main() {
   require(storyStep(runtime,inputWith(false),1,log,progress,7,StoryTrigger::Counter,false),"B: support release");
   require(storyStep(runtime,inputWith(true),1,log,progress,7,StoryTrigger::Counter,false),"B: need count presented");
   require(log.stages[6]==3 && log.endings[6]==3,"B: stalemate completes Ambiguous");
-  require((progress.owned[0]&(1u<<static_cast<unsigned>(Soy::Dialectic)))==0,"B: stalemate grants no Dialectic Shoyu");
+  require((progress.owned[0]&(1u<<static_cast<unsigned>(Soy::Dialectic)))==0,"B: stalemate grants no Clear Table Shoyu");
  }
  // --- Integration: chickens (position 2 + exhibit, support 1) keeps the crazy ending ---
  {
@@ -96,7 +96,7 @@ int main() {
   { auto nav=inputWith(false,1.f); require(storyStep(runtime,nav,1,log,progress,7,StoryTrigger::Counter,false),"C: support moves to the exhibit"); }
   require(storyStep(runtime,inputWith(true),1,log,progress,7,StoryTrigger::Counter,false),"C: exhibit presented");
   require(log.stages[6]==3 && log.endings[6]==4,"C: chickens completes Crazy");
-  require((progress.owned[0]&(1u<<static_cast<unsigned>(Soy::Dialectic)))==0,"C: chickens grants no Dialectic Shoyu");
+  require((progress.owned[0]&(1u<<static_cast<unsigned>(Soy::Dialectic)))==0,"C: chickens grants no Clear Table Shoyu");
  }
  // --- Integration: collapse records nothing, defers to next visit, retry resolves ---
  {
@@ -109,7 +109,7 @@ int main() {
   { auto nav=inputWith(false,1.f); require(storyStep(runtime,nav,1,log,progress,7,StoryTrigger::Counter,false),"D: support moves to the exhibit"); }
   require(storyStep(runtime,inputWith(true),1,log,progress,7,StoryTrigger::Counter,false),"D: wrong support collapses the argument");
   require(log.stages[6]==2 && log.choices[6]==0,"D: the collapse records no choice");
-  require((progress.owned[0]&(1u<<static_cast<unsigned>(Soy::Dialectic)))==0,"D: the collapse grants no Dialectic Shoyu");
+  require((progress.owned[0]&(1u<<static_cast<unsigned>(Soy::Dialectic)))==0,"D: the collapse grants no Clear Table Shoyu");
   require(has(storyText(log,7,StoryTrigger::Counter,false,0,&runtime.debate),"falls apart"),"D: the collapse notice shows");
   require(storyStep(runtime,inputWith(false),1,log,progress,7,StoryTrigger::Counter,false),"D: collapse notice holds on release");
   require(!storyStep(runtime,inputWith(true),1,log,progress,7,StoryTrigger::Counter,false),"D: dismissing the collapse closes the modal for this visit");
@@ -132,7 +132,7 @@ int main() {
   for(int i=0;i<3;i++) { auto nav=inputWith(false,1.f); require(storyStep(runtime,nav,1,log,progress,7,StoryTrigger::Counter,false),"E: nav to Not now"); require(storyStep(runtime,inputWith(false),1,log,progress,7,StoryTrigger::Counter,false),"E: nav release"); }
   require(!storyStep(runtime,inputWith(true),1,log,progress,7,StoryTrigger::Counter,false),"E: Not now closes the modal for this visit");
   require(log.stages[6]==2 && log.choices[6]==0,"E: Not now records no choice");
-  require((progress.owned[0]&(1u<<static_cast<unsigned>(Soy::Dialectic)))==0,"E: Not now grants no Dialectic Shoyu");
+  require((progress.owned[0]&(1u<<static_cast<unsigned>(Soy::Dialectic)))==0,"E: Not now grants no Clear Table Shoyu");
   require(has(storyText(log,7,StoryTrigger::Counter,false,0,&runtime.debate),"Come back on another visit"),"E: the deferral notice shows this visit");
   require(storyStep(runtime,inputWith(false),1,log,progress,8,StoryTrigger::Counter,false),"E: the debate reopens next visit");
   require(storyStep(runtime,inputWith(true),1,log,progress,8,StoryTrigger::Counter,false),"E: retry position 0 argued");

@@ -102,23 +102,22 @@ int main() {
   require(!s.guidanceCollapsed(),"recall expands guide");
   require(s.explorationGuideText(1,true).size()>collapsed.size(),"expanded guide fuller than collapsed");
  }
- // Six-step Recovery objective: current step heads every surface;
- // the full list remains the journal derivation (explorationGoal).
+ // The errand after the diner is one scene, on every surface.
  {
   HEAP_SESSION(s); exploreIn(s,AreaId::Market);
   s.progress.defeats=1;
   s.missInterior.sequenceComplete=true;
   const std::string full=s.explorationGoal();
-  require(full.size()>700,"six-step objective is the long paragraph");
-  require(full.find("6)")!=std::string::npos,"journal derivation keeps all six steps");
+  require(full.find("Mabel is at the counter")!=std::string::npos,"the errand names the scene in front of you");
+  require(full.find("6)")==std::string::npos,"the errand is not a six-step list");
   const std::string quest=s.questGuidance();
-  require(quest.find("6)")==std::string::npos,"Quest line is current step only");
-  require(quest.size()<=260,"Quest line short");
+  require(quest.find("Mabel is at the counter")!=std::string::npos,"Quest line is that scene");
+  require(quest.find("More steps")==std::string::npos,"a single scene is not sent to the journal");
   const std::string place=s.placeObjectiveText();
-  require(place.find("6)")==std::string::npos && place.size()<=260,"pause place line is current step only");
+  require(place.find("Mabel is at the counter")!=std::string::npos,"pause place line is that scene");
   const std::string guide=s.explorationGuideText(1);
-  require(guide.find("2) Tickets")==std::string::npos,"guide head drops the numbered list");
-  require(guide.find("More steps: Pause > Quest Journal.")!=std::string::npos,"guide points at journal home");
+  require(guide.find("2) Tickets")==std::string::npos,"guide head has no numbered list");
+  require(guide.find("Mabel is at the counter")!=std::string::npos,"guide head shows the scene");
  }
  std::cout<<"living_worcester_phase_e1 checks="<<checks<<" PASS\n";
 }

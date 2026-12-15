@@ -4,7 +4,7 @@
 // no longer forces a deliberate collapse or an unwanted win) and
 // defers from Position; a nav edge and a Confirm edge on the same
 // tick move only, so nobody confirms a line that just scrolled under
-// the cursor unread; the reward note names the Dialectic Shoyu and
+// the cursor unread; the reward note names the Clear Table Shoyu and
 // states that only the best reasoning earns it (two of the three
 // sound arguments settle the debate with no reward) and that a sound
 // argument is final.
@@ -120,8 +120,8 @@ int main() {
   require(storyChoose(log,progress,7,0,7,false),"setup: Perfect Pressure resolved first");
   Debate d; d.begin();
   const std::string t=storyText(log,7,StoryTrigger::Counter,false,0,&d);
-  require(has(t,"Dialectic Shoyu"),"reward named before arguing");
-  require(has(t,"Only the best reasoning earns"),"reward condition stated honestly");
+  require(has(t,"Clear Table Shoyu"),"reward named before arguing");
+  require(has(t,"already on the table"),"reward condition stated honestly");
   require(has(t,"settles the debate for good"),"finality stated before arguing");
   require(!has(t,"Only a sound argument earns the reward."),"no false sound-argument reward claim");
  }

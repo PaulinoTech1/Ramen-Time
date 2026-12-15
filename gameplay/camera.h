@@ -173,11 +173,22 @@ struct ExplorationCamera {
  float glideFromX{}, glideFromZ{}; // rendered pan at glide start, new-area local
  float panX{}, panZ{}; // last rendered pan, current-area local
  // Advance one tick from the live world. presence is the 12-bit player
- // mask; the centroid is the same presence-weighted centroid refresh()
- // uses, so the camera and the streaming focus never disagree.
+ // mask. The picture stays with the lowest present slot and the players
+ // within 4.5 of them, so a wanderer at the far gate does not shrink the district.
  void update(const DistrictWorld& world,unsigned presence) {
+  // The picture stays with the lead and whoever is near them. A cook
+  // who wanders to the far gate does not shrink the district for
+  // everyone else. Hold Guard and Dodge to pull them back.
+  int lead=-1;
+  for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) { lead=static_cast<int>(i); break; }
   float cx=0,cz=0; int count=0;
-  for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) { cx+=world.walkers[i].x; cz+=world.walkers[i].z; ++count; }
+  if(lead>=0) {
+   const float lx=world.walkers[static_cast<unsigned>(lead)].x, lz=world.walkers[static_cast<unsigned>(lead)].z;
+   for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) {
+    const float dx=world.walkers[i].x-lx, dz=world.walkers[i].z-lz;
+    if(dx*dx+dz*dz<=20.25f) { cx+=world.walkers[i].x; cz+=world.walkers[i].z; ++count; } // 4.5 units of the lead
+   }
+  }
   if(count) { cx/=static_cast<float>(count); cz/=static_cast<float>(count); } else { cx=world.walkers[0].x; cz=world.walkers[0].z; }
   if(!anchored) { area=world.area; offsetX=0; offsetZ=0; focusX=cx; focusZ=cz; panX=cx; panZ=cz; anchored=true; return; }
   if(world.area!=area) {
@@ -313,7 +324,7 @@ struct CinematicCamera {
  CameraFrame frame() const { return current; }
  // Exploration follow (seamless world, decision M-S4): when no return
  // blend or shake owns the camera and the party is exploring, pan the
- // camera to the party centroid in continuous world coordinates,
+ // camera to the lead and the players within 4.5 of them,
  // composed with the accommodated gameplayBase (tilt/offset/zoom from
  // the base, pan from the world focus). Reduced motion is gated by the
  // Session call site, not here: the follow moves the camera, which is

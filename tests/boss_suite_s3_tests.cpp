@@ -249,7 +249,7 @@ int main() {
  {
   require(suiteTierDetailLine(SuiteTier::Fresh)=="Level 1 | Ordinary Ceramic Bowl | 1 technique | Apprentice | No sauce","the Fresh detail line pins its defining facts");
   require(suiteTierDetailLine(SuiteTier::Seasoned)=="Level 25 | Artisan Ramen Bowl | 4 techniques | Skilled | Aged Shoyu","the Seasoned detail line pins its defining facts");
-  require(suiteTierDetailLine(SuiteTier::Maxed)=="Level 50 | Legendary Worcester Bowl | 5 techniques | Master | Harmony Shoyu","the Maxed detail line pins its defining facts");
+  require(suiteTierDetailLine(SuiteTier::Maxed)=="Level 50 | Legendary Worcester Bowl | 5 techniques | Master | The Old Chef's Shoyu","the Maxed detail line pins its defining facts");
   for(SuiteTier tier:{SuiteTier::Fresh,SuiteTier::Seasoned,SuiteTier::Maxed}) {
    const std::string line=suiteTierDetailLine(tier);
    const PlayerLoadout loadout=suiteTierLoadout(tier);

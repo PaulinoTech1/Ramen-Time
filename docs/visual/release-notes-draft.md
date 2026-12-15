@@ -322,7 +322,7 @@ Scene notes:
   existed. Medical stories were DELIBERATELY excluded in the opening pass
   (narrative_canon.md:32,42,61); the proposal asks Boss to revisit that
   exclusion for the Medicinal Bowl alone. Medicinal Bowl is quest 10,
-  Planned, reward Antivenom Shoyu (data only in soy.h:26). No hospital
+  Planned, reward Vinegar Tare (data only in soy.h:26). No hospital
   area exists in the world. Proposal only; needs Boss's word.
 - b06 performance profile: docs/visual/performance-profile.md, 793 lines,
   docs only. Re-ran all 9 scene test suites read-only; counts match the

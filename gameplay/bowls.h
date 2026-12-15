@@ -11,11 +11,11 @@ struct BowlDef { const char* id; const char* name; int slots; int capacity; cons
 inline constexpr std::array<BowlDef,7> kBowls{{
  {"ordinary_ceramic","Ordinary Ceramic Bowl",2,3,"Balanced. No special advantages.","Starting equipment"},
  {"reinforced_street","Reinforced Street Bowl",3,5,"Sturdy. +5 max health.","Early progression"},
- {"artisan","Artisan Ramen Bowl",4,7,"Balanced. +5% egg damage.","Restaurant quest"},
- {"forged_iron","Forged Iron Bowl",5,9,"Iron. 10% less boss damage.","Engineering quest"},
+ {"artisan","Artisan Ramen Bowl",4,7,"Balanced. +5% egg damage.","The bowl both kitchens were already serving"},
+ {"forged_iron","Forged Iron Bowl",5,9,"Iron. 10% less boss damage.","An iron bowl from the Canal pressure house"},
  {"master_chef","Master Chef Bowl",6,12,"Masterwork. +10% synergy effectiveness.","Advanced culinary challenge"},
- {"imperial","Imperial Ramen Bowl",7,14,"Imperial. +10 max health, +5% egg damage.","Major late-game quest"},
- {"legendary_worcester","Legendary Worcester Bowl",8,17,"Legendary. +10 max health, +10% synergy effectiveness.","Legendary questline"},
+ {"imperial","Imperial Ramen Bowl",7,14,"The old chef's service bowl. +10 max health, +5% egg damage.","The bottle and bowl already on her station"},
+ {"legendary_worcester","Legendary Worcester Bowl",8,17,"Kuru Kuru's best ceramic. +10 max health, +10% synergy effectiveness.","The Market's holiday bowl"},
 }};
 inline const BowlDef* bowlById(const std::string& id) {
  for(const auto& b:kBowls) if(id==b.id) return &b;

@@ -1507,20 +1507,27 @@ struct Session {
    const std::string errandPlace=errand.name+" "+errand.areaPhrase;
    std::string line;
    if(missInterior.sequenceComplete) {
-    // F9 + playtest fix 2026-12-12: numbered retry steps naming the
-    // Collect return (Square anywhere, Technocopia included, returns
-    // to the Market; Square again opens the counter), ticket balance
-    // and sources, the Mabel/cook/serve sub-steps, Bowl Builder
-    // access, Satisfied fullness, and that the rematch itself is not
-    // gated by tickets, Level 2, or Satisfied. Text only.
-    if(world.area==AreaId::Market) line="Next: The errand is done. 1) Press Square (Collect) to open the ramen counter (anywhere else, Square returns you to the Market first; press it again there to open the counter). 2) Tickets: you started with 8, and the errand tour's #812 bowl needed no tickets; earn more by cooking (first cook +2 tickets), serving Mabel (first service +3 tickets), or winning fights. 3) On the counter's Kitchen & Regulars tab, talk to Mabel, ask her to clarify her order, cook a bowl grading 60 or better, and serve it to her. 4) Open the Bowl Builder (touch button or pause menu, with the counter open) to strengthen your bowl and equipment. 5) Eat until Satisfied (fullness 60 or more). 6) Choose \"Challenge the Golden Chicken again\" when ready; it is not gated by tickets, Level 2, or Satisfied.";
-    else line=std::string("Next: The errand is done. 1) ")+(shopVisit.active?"Step outside first (walk out the south door), then press":"Press")+" Square (Collect) to return to the Market from anywhere outside a shop, Technocopia included, then press Square again to open the ramen counter. 2) Tickets: you started with 8, and the errand tour's #812 bowl needed no tickets; earn more by cooking (first cook +2 tickets), serving Mabel (first service +3 tickets), or winning fights. 3) On the counter's Kitchen & Regulars tab, talk to Mabel, ask her to clarify her order, cook a bowl grading 60 or better, and serve it to her. 4) Open the Bowl Builder (touch button or pause menu, with the counter open) to strengthen your bowl and equipment. 5) Eat until Satisfied (fullness 60 or more). 6) Choose \"Challenge the Golden Chicken again\" when ready; it is not gated by tickets, Level 2, or Satisfied.";
-    // Intuitiveness (F6): while a party member is mid-path to level 2,
-    // name the remaining designed XP steps (first cook, Mabel's first
-    // service), reusing the defeat lesson's derivation, so a
-    // guidance-following player does not reach the rematch at level 1.
-    bool midPath=false; for(const auto& c:levels) if(c.level<2 && c.xp>0) midPath=true;
-    if(midPath) line+=" First cook 25 XP and Mabel's first service 25 XP reach Level 2.";
+    // One scene, from the counter you are actually standing in.
+    // The old six-step list named every remaining chore at once.
+    std::string scene;
+    const bool servedMabel=customer.orderState>=3;
+    bool hungry=false; bool anyPresent=false;
+    for(unsigned i=0;i<12;i++) if((lastPresenceMask&(1u<<i))!=0) { anyPresent=true; if(meal.diners[i].fullness<60) hungry=true; }
+    if(!anyPresent) hungry=meal.diners[0].fullness<60;
+    if(!servedMabel) {
+     if(customer.orderState<=0) scene="Mabel is at the counter. Ask what she wants.";
+     else if(customer.orderState==1) scene="Ask Mabel to say the bowl plainly.";
+     else scene="Cook Mabel a clear broth with salt tare and serve it.";
+     bool midPath=false; for(const auto& c:levels) if(c.level<2 && c.xp>0) midPath=true;
+     if(midPath) scene+=cooking.firstBowlDone?" Serving her pays the rest of Level 2.":" Cooking her bowl pays toward Level 2.";
+    } else if(hungry) scene="Eat at the counter until you are Satisfied.";
+    else scene="The Golden Chicken is in the Market. Challenge it when you want another try.";
+    line="Next: The errand is done. ";
+    if(world.area!=AreaId::Market) {
+     if(shopVisit.active) line+="Step outside. Square returns you to the Market. ";
+     else line+="Square returns you to the Market. ";
+    }
+    line+=scene;
    }
    else if(world.area==AreaId::SouthbridgeStreet) {
     // Wayfinding (re-base): the patch's shorter diner sentence plus
@@ -3715,7 +3722,20 @@ struct Session {
   if(presentCount>1) {
    head+="\n";
    if(world.tetherClampTicks>0 && world.lastTetherClampPlayer>=0) head+="Stay together: "+playerLabel(static_cast<unsigned>(world.lastTetherClampPlayer))+" was held at the party edge. Move the party together; a teammate who stops moving stops holding the party.";
-   else head+="Stay together: the party travels as one.";
+   else {
+    bool spread=false;
+    int lead=-1;
+    for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) { lead=static_cast<int>(i); break; }
+    if(lead>=0) {
+     const float lx=world.walkers[static_cast<unsigned>(lead)].x, lz=world.walkers[static_cast<unsigned>(lead)].z;
+     for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0 && static_cast<int>(i)!=lead) {
+      const float dx=world.walkers[i].x-lx, dz=world.walkers[i].z-lz;
+      if(dx*dx+dz*dz>20.25f) spread=true;
+     }
+    }
+    if(spread) head+="Hold Guard and Dodge to regroup. The picture stays with the players near the lead.";
+    else head+="Stay together: the party travels as one.";
+   }
   }
   // Feel Alive A25: the retreat is taught only by the Market arrival
   // line, so the guide names it while exploring away from the Market.
@@ -5298,7 +5318,7 @@ struct Session {
  std::string pendingBountyNote{}; // daily 508 bounty grant, appended to the victory banner so it is never silent
  // The Perfect Pressure cooking-engineering challenge modal: opened when
  // the q7 engineers quest choice is made. It gates the Pressure Extraction
- // technique and Forged Iron Bowl rewards (the Convection Shoyu narrative
+ // technique and Forged Iron Bowl rewards (the Boiler Tare narrative
  // reward is granted by the dialogue choice itself). Dodge does not close
  // it; the player completes the challenge to earn the rewards.
  PressureChallenge challenge{};
@@ -6488,21 +6508,28 @@ struct Session {
   ambientTextTicks=300;
   return true;
  }
+ // Solo Bowl is a scene at the counter, not a visit counter. Opening the
+ // counter does not play it; Square does, and Confirm continues the beats.
+ void noteSoloBowl(bool changed) {
+  if(hospital.observations>0) quests.discover(0);
+  if(hospital.stage==HospitalStage::Routine) quests.activate(0);
+  if(changed) { quests.unlockAchievement(0); if(quests.complete(0,3)) { ambientText="Quest complete: Solo Bowl. Reward: Solo Bowl achievement."; ambientTextTicks=bannerDwellTicks(ambientText,300,longerPrompts); } }
+ }
+ bool watchSoloBowl() {
+  if(hospital.stage==HospitalStage::Epilogue) return false;
+  const bool changed=hospital.observeCounterVisit();
+  noteSoloBowl(changed);
+  if(hospital.stage==HospitalStage::Epilogue) hospital.watching=false;
+  return changed;
+ }
  bool openCounter(const std::array<Input,12>* in=nullptr,unsigned presence=0) { if(progress.shopOpen || builder.open || fortuneBlocking() || chats.active() || !counterAllowed() || (world.exploring && world.area!=AreaId::Market)) return false; progress.retryArmed=false; clearRegionalWipeRetry(); // A28/A8: leaving the post-fight screen disarms the retry; opening the counter ends the wipe return
-  if(world.exploring) world.returnMarket(); if(!meal.counterOpen) { marketFront.counterEnteredFromFront=false; meal.open(); { const std::string crew=crewMomentText(CrewMoment::Counter,companions.mask,story.visits); if(!crew.empty()) { ambientText=crew; ambientTextTicks=240; } } story.emit(StoryEvent::CounterVisit); if(in!=nullptr) story.seedTalkRelease(*in,presence); derivePressureChallengePending(); // H4: a restored q7 choice re-arms the challenge for this visit
+  if(world.exploring) world.returnMarket(); if(!meal.counterOpen) { marketFront.counterEnteredFromFront=false; meal.open(); { const std::string crew=crewMomentText(CrewMoment::Counter,companions.mask,story.visits); if(!crew.empty()) { ambientText=crew; ambientTextTicks=240; } } story.emit(StoryEvent::CounterVisit); if(in!=nullptr) story.seedTalkRelease(*in,presence); hospital.seedTalk(in,presence); derivePressureChallengePending(); // H4: a restored q7 choice re-arms the challenge for this visit
   deriveStoryLoadoutRewards(); // D9-6: a torn q8/q9/q11/q15/q17/q23 completion re-derives its loadout grants for this visit
   // Tasting: each counter visit, every player tastes one new ingredient
   // (in catalog order) they do not own yet. After eight visits the tasting
   // set is complete; the counter is where tasting happens.
   static const char* kTastingOrder[]={"shio_tare","chicken_fat_oil","scallion_oil","sesame_oil","menma","ajitama","narutomaki","wood_ear"};
   for(auto& l:loadouts) for(const char* id:kTastingOrder) { const int idx=ingredientIndex(id); if(idx>=0 && !(l.ownedIngredients&(1u<<static_cast<unsigned>(idx)))) { grantIngredient(l,id); break; } }
-  // Solo Bowl (Quest 01): each counter opening is one observed day. The quest
-  // log mirrors the visitor's stage; the achievement unlocks exactly once,
-  // on the visit the order changes, with no combat reward attached.
-  const bool changed=hospital.observeCounterVisit();
-  if(hospital.observations>0) quests.discover(0);
-  if(hospital.stage==HospitalStage::Routine) quests.activate(0);
-  if(changed) { quests.unlockAchievement(0); if(quests.complete(0,3)) { ambientText="Quest complete: Solo Bowl. Reward: Solo Bowl achievement."; ambientTextTicks=bannerDwellTicks(ambientText,300,longerPrompts); } }
   // Data-driven story quests (Phases C-G): the counter-visit clock is the
   // Narrative's visit count. Sync discovers/activates the quests whose
   // first beat has been reached, and record the Topology of Rain's
@@ -6973,7 +7000,7 @@ struct Session {
   if(quest==7) {
    // Perfect Pressure: the engineers' loadout rewards (Pressure Extraction
    // technique + Forged Iron Bowl) are earned through the cooking-engineering
-   // challenge, not granted by the dialogue choice. The Convection Shoyu
+   // challenge, not granted by the dialogue choice. The Boiler Tare
    // narrative reward was already granted by storyChoose. Open the challenge
    // modal; the loadout rewards are granted on success. The legendary-bowl
    // questline check still runs here (completing all 20 story quests is
@@ -7844,6 +7871,23 @@ struct Session {
     if(lead<0) for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) { lead=static_cast<int>(i); break; }
     std::string note;
     for(unsigned i=0;i<12;i++) if((joined&(1u<<i))!=0) {
+     int caughtUpTo=0;
+     if(!companions.isCompanion(static_cast<int>(i))) {
+      int best=1;
+      for(unsigned j=0;j<12;j++) if(j!=i && (presence&(1u<<j))!=0 && !companions.isCompanion(static_cast<int>(j))) best=std::max(best,levels[j].level);
+      const int share=std::max(1,best/2);
+      if(levels[i].level<share) {
+       while(levels[i].level<share && levels[i].level<kMaxLevel) {
+        addXp(levels[i],xpForLevel(levels[i].level),false);
+        grantLevelRewards(i,levels[i].level);
+       }
+       bool partyWon=false;
+       for(unsigned j=0;j<12;j++) if(j!=i && (presence&(1u<<j))!=0 && levels[j].bossWins>0) partyWon=true;
+       if(partyWon) grantBowl(loadouts[i],"reinforced_street");
+       applyBuilds();
+       caughtUpTo=levels[i].level;
+      }
+     }
      if(inLiveFight) {
       Arena& ar=regional.has_value()?regional->arena():arena;
       auto& p=ar.players[i];
@@ -7852,6 +7896,14 @@ struct Session {
       // layout; construction clears them, a mid-fight joiner
       // placed on the raw pad re-embedded in furniture.
       if(regional.has_value()) clearBossShopSpawn(regional->id(),p.x,p.z,0.32f,ar.playerHalfWidth());
+      if(caughtUpTo>1) {
+       ar.build[i]=arena.build[i];
+       if(p.health>0) {
+        const int maxHp=ar.build[i].maxHealth>0?ar.build[i].maxHealth:100;
+        p.health=maxHp;
+        p.lockPrevHealth=maxHp;
+       }
+      }
       if(p.health>0) p.reviveProtectionTicks=std::max(p.reviveProtectionTicks,60);
      } else if(world.exploring && lead>=0 && static_cast<int>(i)!=lead) {
       // Co-op depth 3: one arrival spot per slot. The old parity offset
@@ -7871,6 +7923,7 @@ struct Session {
      }
      if(!note.empty()) note+=" ";
      note+=playerLabel(i)+" joined the party.";
+     if(caughtUpTo>1) note+=" Caught up to level "+std::to_string(caughtUpTo)+".";
     }
     for(unsigned i=0;i<12;i++) if((left&(1u<<i))!=0) {
      if(pendingBossChallengeBy==static_cast<int>(i)) { pendingBossChallenge.reset(); pendingBossChallengeTicks=0; pendingBossChallengeBy=-1; }
@@ -9777,6 +9830,22 @@ struct Session {
       const bool atSeam=(side==-1 && wp.x<=-kWalkBoundX+0.15f) || (side==1 && wp.x>=kWalkBoundX-0.15f) || (side==-2 && wp.z>=kWalkBoundZ-0.15f) || (side==2 && wp.z<=-kWalkBoundZ+0.15f);
       if(!atSeam) continue;
       if(streetGateGuard(world.area,side)!=BossId::Count) continue;
+      // The gate waits for the players who are already on their way.
+      // Someone farther than 8 units is not coming and does not hold
+      // the street. Someone inside 3.2 is at the mouth.
+      bool coming=false;
+      for(unsigned j=0;j<12;j++) {
+       if(j==i || (presence&(1u<<j))==0 || !in[j].connected || companions.isCompanion(static_cast<int>(j))) continue;
+       const float dx=world.walkers[j].x-wp.x, dz=world.walkers[j].z-wp.z, d=dx*dx+dz*dz;
+       if(d>10.24f && d<64.f) coming=true;
+      }
+      if(coming) {
+       if(ambientText.find("The gate is waiting")==std::string::npos && ambientTextTicks<30) {
+        ambientText="The gate is waiting for the players still coming. Hold Guard and Dodge to regroup.";
+        ambientTextTicks=bannerDwellTicks(ambientText,120,longerPrompts);
+       }
+       continue;
+      }
       const auto areaBefore=world.area;
       if(world.travel(i,presence,profiler)) {
        finishDistrictCrossing(areaBefore,presence);
@@ -9810,8 +9879,39 @@ struct Session {
   if(meal.counterOpen) {
    { ProfileSpan npc(profiler,ProfileMetric::Npc); cat.tick(story); }
    if(cat.menuOpen) { cat.stepMenu(in,presence,story,meal); meal.requireRelease(); story.requireRelease(); if(meal.openTicks<100000) ++meal.openTicks; return; }
+   if(hospital.watching) {
+    const bool changed=hospital.watchBeat(in,presence);
+    noteSoloBowl(changed);
+    meal.requireRelease(); story.requireRelease();
+    if(meal.openTicks<100000) ++meal.openTicks;
+    return;
+   }
+   if(!story.active && !story.ready && hospital.stage!=HospitalStage::Epilogue) {
+    bool talkEdge=false;
+    for(unsigned i=0;i<12;i++) {
+     const bool connected=(presence&(1u<<i))!=0 && in[i].connected && !in[i].cancel;
+     const bool down=connected && in[i].collect;
+     talkEdge=talkEdge || (down && !hospital.talkHeld[i]);
+     hospital.talkHeld[i]=down;
+    }
+    if(talkEdge) {
+     hospital.watching=true; hospital.lineTicks=0; hospital.confirmHeld.fill(true);
+     noteSoloBowl(false);
+     meal.requireRelease(); story.requireRelease();
+     if(meal.openTicks<100000) ++meal.openTicks;
+     return;
+    }
+   }
+   const int stageBefore=story.stage;
    const bool wasStory=story.active;
    { ProfileSpan npc(profiler,ProfileMetric::Npc); story.step(in,presence); }
+   // The Right Ramen is one sitting. Acknowledging a beat closes the page
+   // (chats and the winter talks share that machine and stay one page).
+   // Here the next beat opens immediately, and the confirm latch is
+   // re-armed so the press that advanced this beat cannot skip the next.
+   if(wasStory && story.stage>stageBefore && story.stage<kCustomerScenes) {
+    story.ready=true; story.active=true; story.selection=0; story.lineTicks=0; story.requireRelease();
+   }
    syncHandBuiltQuestMirrors(); // R1 M2: quest 1 follows narrative acknowledgements at the counter.
    if(wasStory || story.active) { meal.requireRelease(); if(meal.openTicks<100000) ++meal.openTicks; return; }
    if(storyPendingQuest(quests,story.visits,StoryTrigger::Counter)!=-1) {

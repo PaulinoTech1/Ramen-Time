@@ -13,7 +13,7 @@ int main() {
  // exist in the soy/achievement catalogs.
  require(kQuestCount==24 && validQuestDefs(),"24-quest registry is valid");
  require(std::string(kQuestRegistry[0].id)=="solo_bowl" && std::string(kQuestRegistry[23].id)=="last_bowl","registry runs Solo Bowl to Last Bowl of Worcester");
- require(kQuestRegistry[6].soyReward==std::string("Dialectic Shoyu") && kQuestRegistry[23].soyReward==std::string("Harmony Shoyu"),"debate and final competition carry their proposed sauces");
+ require(kQuestRegistry[6].soyReward==std::string("Clear Table Shoyu") && kQuestRegistry[23].soyReward==std::string("The Old Chef's Shoyu"),"debate and final competition carry their proposed sauces");
  // Quest log: forward-only stages, endings recorded on completion, no
  // regressions, no invalid endings.
  QuestLog q;
@@ -53,19 +53,20 @@ int main() {
  require(!loadHospital("",soloRestored) && !loadHospital("RTSOLO 2 0\n0",soloRestored),"empty and wrong-version hospital records rejected");
  { HospitalVisitor bad; bad.observations=3; bad.stage=HospitalStage::Unseen; require(!validHospital(bad),"three observations cannot be unseen");
   bad=HospitalVisitor{}; bad.observations=2; bad.stage=HospitalStage::Routine; require(!validHospital(bad),"a routine needs three observations"); }
- // Session integration: counter visits drive the story; the achievement
- // unlocks once, with no combat reward attached.
+ // Session integration: opening the counter does not play his scene.
+ // Watching the beats does, and the achievement still unlocks once.
  Session s=ready();
  const auto progressBefore=saveProgress(s.progress);
- require(s.openCounter() && s.hospital.observations==1,"first counter opening observes the visitor");
- leaveCounter(s); require(s.openCounter() && s.hospital.observations==2,"second opening");
- leaveCounter(s); require(s.openCounter() && s.hospital.stage==HospitalStage::Routine && s.quests.stages[0]==2,"third opening: routine known, quest active");
- leaveCounter(s); require(s.openCounter() && s.hospital.stage==HospitalStage::Changed,"fourth opening: the order changes");
+ require(s.openCounter() && s.hospital.observations==0,"opening the counter does not play his scene");
+ require(!s.watchSoloBowl() && s.hospital.observations==1,"first beat: two bowls to go");
+ require(!s.watchSoloBowl() && s.hospital.observations==2,"second beat: two bowls to go");
+ require(!s.watchSoloBowl() && s.hospital.stage==HospitalStage::Routine && s.quests.stages[0]==2,"third beat: the routine, quest active");
+ require(s.watchSoloBowl() && s.hospital.stage==HospitalStage::Changed,"fourth beat: the order changes");
  require(s.quests.hasAchievement(0) && s.quests.stages[0]==3 && s.quests.endings[0]==3,"SOLO BOWL achievement unlocks, quest completes with the ambiguous ending");
  require(!s.quests.unlockAchievement(0),"the achievement cannot unlock twice");
  require(saveProgress(s.progress)==progressBefore,"witnessing grief grants no soy, no tickets, no combat power");
- leaveCounter(s); require(s.openCounter() && s.hospital.visitsSinceChange==1,"fifth opening: one bowl");
- leaveCounter(s); require(s.openCounter() && s.hospital.stage==HospitalStage::Epilogue,"sixth opening: epilogue");
+ require(!s.watchSoloBowl() && s.hospital.visitsSinceChange==1,"fifth beat: one bowl");
+ require(!s.watchSoloBowl() && s.hospital.stage==HospitalStage::Epilogue,"sixth beat: the epilogue");
  const auto qSaved=saveQuests(s.quests),hSaved=saveHospital(s.hospital);
  QuestLog q2; HospitalVisitor h2;
  require(loadQuests(qSaved,q2) && loadHospital(hSaved,h2) && q2.hasAchievement(0) && h2.stage==HospitalStage::Epilogue,"session quest and hospital records persist across saves");

@@ -56,7 +56,7 @@ int main() {
      check(s.x>=GoldenChicken::kMarkMinX && s.x<=GoldenChicken::kMarkMaxX && s.z>=-4 && s.z<=4.5f); }
    check(seen==((1u<<1)|(1u<<4)|(1u<<5)|(1u<<6)|(1u<<14)|(1u<<19)|(1u<<20)|(1u<<24)|(1u<<25))); // + False Phoenix feint + Ember Ring (bit 20, Boss 2026-11-12) + Phoenix Dive (bit 24) + Ash Volley (bit 25, Boss 2026-11-19)
  }
- // Winnability sanity: three inventory cycles cover the 4-player scaled phase max (1950); refills are unlimited.
- check(4*24*10*3>=600+450*3);
+ // Winnability sanity: three inventory cycles cover the 4-player opening bar (1275); refills are unlimited.
+ check(4*24*10*3>=600+225*3);
  std::cout<<"Phoenix Flower: transition, legacy fixture, scream stun/dodge, telegraphed teleport, burnt egg, seeded 20000-tick determinism/bounds/attack set PASS ("<<checks<<" checks)\n";
 }

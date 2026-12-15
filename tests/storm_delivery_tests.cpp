@@ -280,7 +280,7 @@ int main() {
    require(stormRidden(s.quests) && stormEarnedOption(s.quests)==(mode==1?2:0),std::string(sc.name)+": a scooter ride brings every bowl in hot");
    require(res.secondsLeft*60>=res.budget/5,std::string(sc.name)+": the scooter ride finishes with at least a fifth of the clock to spare");
    require(has(s.ambientText,"bowls arrived hot") && has(s.ambientText,"counter"),std::string(sc.name)+": the end banner sends the party back to the counter");
-   // Debrief at the counter resolves the ending and grants Storm Shoyu once.
+   // Debrief at the counter resolves the ending and grants Rider's Tare once.
    if(s.world.area!=AreaId::Market) require(s.retreatToMarket(1),std::string(sc.name)+": the party heads home to the Market");
    require(s.openCounter(),std::string(sc.name)+": back to the counter");
    s.story.visits=clock+1;
@@ -289,7 +289,7 @@ int main() {
    require(s.storyQuests.storm.open() && s.storyQuests.storm.stage==StormStage::Debrief,std::string(sc.name)+": the debrief opens");
    press(s,confirmOn());
    require(s.quests.stages[kStormQuest]==3 && s.quests.choices[kStormQuest]==static_cast<std::uint8_t>((mode==1?2:0)+1),std::string(sc.name)+": the quest completes with the ridden ending");
-   require((s.progress.owned[0]&(1u<<static_cast<unsigned>(Soy::Storm)))!=0,std::string(sc.name)+": Storm Shoyu granted");
+   require((s.progress.owned[0]&(1u<<static_cast<unsigned>(Soy::Storm)))!=0,std::string(sc.name)+": Rider's Tare granted");
   }
  }
  // A ride where every bowl goes cold records nothing and the brief

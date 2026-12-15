@@ -63,12 +63,12 @@ medical-flavored quest that exists only as a registry row. Detail follows.
 
 - **The Medicinal Bowl quest, registry row only** (`gameplay/quests.h:27`,
   `docs/narrative/quest_catalog.md:27`): quest 10, id `medicinal_bowl`,
-  categories Sad and Happy, length Long, reward Antivenom Shoyu, status
+  categories Sad and Happy, length Long, reward Vinegar Tare, status
   **Planned**. There is no quest design, no dialogue, no state machine, and
   no scene anywhere in the repo. The narrative validation tests
   (`tests/narrative_validation_tests.cpp`) only check that the registry row
   is internally consistent.
-- **Antivenom Shoyu, data only** (`gameplay/soy.h:26`,
+- **Vinegar Tare, data only** (`gameplay/soy.h:26`,
   `gameplay/quests.h:47-48`): "Poison never stacks past one dose", listed in
   `kQuestSoyNames` as the Medicinal Bowl reward. It is data only, not
   buyable or equipable until its quest arrives, and it must stay mechanically
@@ -217,7 +217,7 @@ fictional, not advice. Any design that reads as a health claim is out.
 Concretely, and all PROPOSAL:
 
 - **The Medicinal Bowl quest, designed at last (PROPOSAL).** The registry
-  row already fixes the frame: Sad and Happy, Long, reward Antivenom Shoyu
+  row already fixes the frame: Sad and Happy, Long, reward Vinegar Tare
   (`gameplay/quests.h:27`). PROPOSAL sketch, to be approved or replaced:
   a hospital worker (night-shift nurse, orderly, or visitor; NPC undecided,
   see open questions) asks for a bowl that is gentle, warm, and easy to eat
@@ -225,13 +225,13 @@ Concretely, and all PROPOSAL:
   about showing up repeatedly, like Solo Bowl's counter-visit clock, and
   about the cook learning what "gentle" means as a cooking judgment (soft
   texture target, warm temperature, balanced tare, no chili heat), not about
-  any ingredient having a medical property. The Antivenom Shoyu reward stays
+  any ingredient having a medical property. The Vinegar Tare reward stays
   as data defines it: poison resistance in combat, a game mechanic with a
   fictional name, not a medical claim.
 - **Tone rules carried over from Solo Bowl (PROPOSAL, following existing
   directive):** do not name any illness, patient, or outcome; do not let the
   player investigate hospital records; do not reward witnessing grief or
-  exhaustion with combat power (the Antivenom Shoyu is a quest reward for
+  exhaustion with combat power (the Vinegar Tare is a quest reward for
   completing the cooking task, not a reward for witnessing suffering, and
   that distinction should be explicit in the quest text if Boss approves
   this shape); the achievement, if any, stays restrained.
@@ -287,11 +287,11 @@ Concretely, and all PROPOSAL:
 2. **Medicinal Bowl NPC:** who asks for the bowl? A night-shift hospital
    worker, the Solo Bowl visitor returning, a new NPC, or someone else?
    And which area do they appear in?
-3. **Medicinal Bowl shape:** quest (RTQUEST stages, Long, Antivenom Shoyu
+3. **Medicinal Bowl shape:** quest (RTQUEST stages, Long, Vinegar Tare
    as already registered) or free-play content (a repeatable gentle-bowl
    request with no quest log entry and no soy reward)? The registry row
    assumes quest; free-play would need the row revisited.
-4. **Reward:** is Antivenom Shoyu ("Poison never stacks past one dose")
+4. **Reward:** is Vinegar Tare ("Poison never stacks past one dose")
    still the right reward for the Medicinal Bowl, or should the reward
    change? It is currently data only and must stay mechanically distinct
    from the shop sauces.

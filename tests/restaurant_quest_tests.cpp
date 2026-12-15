@@ -1,7 +1,7 @@
 // The Ramen That Saved the Restaurant (story quest 15): a playable chain.
 // Taste, cook a signature bowl, enter the competition. Event-gated, not
 // visit-gated. The bittersweet Closure ending stays possible; Recovery
-// needs a Solid-or-better entry bowl. Hearth Shoyu granted exactly once.
+// needs a Solid-or-better entry bowl. The Regular's Shoyu granted exactly once.
 #include <iostream>
 #include <string>
 #include "../gameplay/session.h"
@@ -129,7 +129,7 @@ int main() {
   require(storyStep(runtime,inputWith(false),1,log,progress,16,StoryTrigger::Counter,false),"A: Branch release");
   require(storyStep(runtime,inputWith(true),1,log,progress,16,StoryTrigger::Counter,false),"A: Recovery chosen");
   require(log.stages[15]==3 && log.endings[15]==1,"A: Recovery completes Happy");
-  require((progress.owned[0]&(1u<<static_cast<unsigned>(Soy::Hearth)))!=0,"A: Recovery grants Hearth Shoyu");
+  require((progress.owned[0]&(1u<<static_cast<unsigned>(Soy::Hearth)))!=0,"A: Recovery grants The Regular's Shoyu");
   require(has(storyText(log,17,StoryTrigger::Counter,false,0,&runtime.debate,&runtime.restaurant),"dining room fills"),"A: the result shows on the next visit");
   require(!has(storyText(log,18,StoryTrigger::Counter,false,0,&runtime.debate,&runtime.restaurant),"dining room fills"),"A: the result is gone the visit after");
   require(!storyChoose(log,progress,15,0,17,false),"A: a completed restaurant quest cannot be chosen again");
@@ -154,7 +154,7 @@ int main() {
   { auto nav=inputWith(false,1.f); require(storyStep(runtime,nav,1,log,progress,16,StoryTrigger::Counter,false),"B: nav reaches Closure"); }
   require(storyStep(runtime,inputWith(true),1,log,progress,16,StoryTrigger::Counter,false),"B: Closure chosen");
   require(log.stages[15]==3 && log.endings[15]==2,"B: Closure completes Sad");
-  require((progress.owned[0]&(1u<<static_cast<unsigned>(Soy::Hearth)))==0,"B: Closure grants no Hearth Shoyu");
+  require((progress.owned[0]&(1u<<static_cast<unsigned>(Soy::Hearth)))==0,"B: Closure grants no The Regular's Shoyu");
  }
  // --- Integration: event-gated, not visit-gated ---
  {

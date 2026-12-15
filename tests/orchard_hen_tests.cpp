@@ -169,7 +169,7 @@ int main() {
   OrchardHenEncounter solo{BossId::OrchardHen,650,350,1};
   require(solo.bossMaxHealth==650,"solo Orchard Hen has 650 HP");
   OrchardHenEncounter quad{BossId::OrchardHen,650,350,15};
-  require(quad.bossMaxHealth==1700,"four-player Orchard Hen has 1700 HP");
+  require(quad.bossMaxHealth==1175,"four-player Orchard Hen has 1175 HP");
   require(!quad.boss.stuns() && !quad.boss.poisons() && !quad.boss.grabs(),"the Hen neither stuns, poisons, nor grabs");
   require(!quad.boss.ventPanelAt(0,0) && !quad.boss.suctionActive(),"the Hen has no vent or suction mechanic");
   OrchardHenEncounter e{BossId::OrchardHen,650,350,1};

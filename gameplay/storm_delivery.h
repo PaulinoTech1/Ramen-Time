@@ -31,7 +31,7 @@
 // step (0 not ridden, 2 ridden), the result stage advanceParam (12)
 // masks the earned option index. The ride itself is transient Session
 // state, never saved: a game closed mid-ride simply offers the run
-// again. The choice and the Storm Shoyu reward flow through
+// again. The choice and the Rider's Tare reward flow through
 // storyChoose, which guards against a second grant.
 #include <algorithm>
 #include <cmath>

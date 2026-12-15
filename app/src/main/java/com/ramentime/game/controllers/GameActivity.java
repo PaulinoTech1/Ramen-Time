@@ -3011,7 +3011,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
     if((mask&(1<<p))!=0 && snapshot[p*10+3]<=0) humanDown=true;
    }
    if(humanDown && crewMask!=0) prompts.append("Your crew is coming to revive you!\n");
-   else if(anyDown && Integer.bitCount(displayMask)>1) prompts.append("Hold "+glyphName("Confirm")+" near a downed teammate to revive.\n");
+   else if(anyDown && Integer.bitCount(displayMask)>1) prompts.append("Hold "+glyphName("Confirm")+" near a downed teammate to revive. A second player beside them makes it faster. A downed player can hold "+glyphName("Confirm")+" to pass eggs. Stand on the boss, not charging, to cover a friend who is charging.\n");
    if(paused) prompts.append("Move: left stick | Aim: right stick | "+glyphName("Throw")+" throw | "+glyphName("Dodge")+" dodge | Hold/release "+glyphName("Charge")+" charge | "+glyphName("Collect")+" pickup at piles | "+glyphName("Guard")+" guard | Hold "+glyphName("Guard")+" + Press "+glyphName("Confirm")+": Antidote | "+glyphName("Soy sauce")+" soy sauces | "+glyphName("Explore")+" explore\n");
    if(!regional && (snapshot[125]==1 || snapshot[125]==2)) prompts.append(glyphName("Explore")+" (Explore binding) / EXPLORE DISTRICT: walk Market and Canal District.\n");
    // HUD reformat: a live fight shows one compact party line (P-number

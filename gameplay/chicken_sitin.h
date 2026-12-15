@@ -12,7 +12,7 @@
 //  - five or more of the eight eggs saved: "Order four ajitama"
 //    (option 2). Four go in a bowl, the party walks in and orders
 //    them, and the fight is on (Session::storyChoiceFight starts it).
-//    The Shellguard Shoyu reward flows through storyChoose.
+//    The Counter-Lip Shoyu reward flows through storyChoose.
 //  - two to four saved: "An ordinary explanation" (option 0).
 //  - none or one: "An absurd escalation" (option 1): broken eggs at
 //    the counter draw more chickens, and more protesters.
@@ -247,7 +247,7 @@ struct SitInModal {
    out+=std::string(selection==0?"> ":"  ")+(earned==2?"Walk in and order four ajitama (starts a fight)":"Tell the protesters how it went")+"\n";
    out+=std::string(selection==1?"> ":"  ")+"Sit in again\n";
    out+=std::string(selection==2?"> ":"  ")+"Not now\n";
-   if(earned==2) out+="The choice is final. The bowl comes with a fight and Shellguard Shoyu.\n";
+   if(earned==2) out+="The choice is final. The bowl comes with a fight, and the Counter-Lip Shoyu wiped off that counter comes with you.\n";
    else out+=std::string("Telling them is final. Sit in again and save ")+std::to_string(kSitInSaveGoal)+" eggs to order four.\n";
    out+="Left stick up/down: choose | Cross/R1: decide | Circle: back.";
    return out;

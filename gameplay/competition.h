@@ -13,7 +13,7 @@
 // 2 Judged), bit 2 the entry earned the highest praise (the chef's card
 // says 'remember'). The judging itself is transient: the judges' scores
 // are shown in the modal when the bowl is cooked, and only the praise flag
-// persists. The choice and the Harmony Shoyu reward flow through
+// persists. The choice and the The Old Chef's Shoyu reward flow through
 // storyChoose, which still guards against a second grant. The step
 // mask and the praise flag bit live in the quest record's branch
 // and result stage advanceParams; the accessors read them from the

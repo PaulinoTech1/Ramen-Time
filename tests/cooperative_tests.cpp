@@ -31,6 +31,26 @@ int main() {
  auto both=scenario(); both.players[2].x=1; both.players[2].z=1; in[2].interact=true;
  for(int t=0;t<90;t++) both.step(in);
  REQUIRE(both.players[1].health==50 && both.players[1].inventory<=24);
+ // Two helpers on the same downed cook: each channel adds 2 ticks, so 45 ticks finishes what used to take 90.
+ auto fast=scenario(); fast.players[2].x=1.f; fast.players[2].z=0.f; in[2].interact=true;
+ for(int t=0;t<44;t++) fast.step(in);
+ REQUIRE(fast.players[1].health==0 && fast.players[0].reviveTicks==88);
+ fast.step(in); REQUIRE(fast.players[1].health==50);
+ in[2].interact=false;
+ // A downed cook holding Confirm passes a handful of eggs to the nearest living friend.
+ auto call=scenario(); call.players[0].health=0; call.players[2].inventory=0; call.players[2].x=1.f; call.players[2].z=0.f;
+ in[0].interact=true;
+ call.step(in); REQUIRE(call.players[2].inventory==4 && call.players[2].lastPickupDelta==4);
+ call.step(in); REQUIRE(call.players[2].inventory==4);
+ in[0].interact=false;
+ // Opening fight: a friend standing on the boss, not charging, halves the hit on the cook who is charging.
+ auto covered=scenario(); covered.players[0].x=0; covered.players[0].z=0; covered.players[2].x=0; covered.players[2].z=-1.6f; covered.players[2].health=100;
+ covered.boss.state=ramen::BossState::Execute; covered.boss.attack=ramen::BossAttack::Fire; covered.boss.timer=30; covered.boss.x=0; covered.boss.z=-2;
+ auto charging=in; charging[0].charge=true;
+ covered.step(charging);
+ const int full=100-30*(100+100*(covered.encounterPartySize-1)/3)/100;
+ REQUIRE(covered.players[0].health==100-(full>1?std::max(1,(100-full)/2):(100-full)));
+ in[0].interact=true; in[2].interact=true;
  auto down=scenario(); down.players[0].health=0; for(int t=0;t<100;t++) down.step(in); REQUIRE(down.players[1].health==0);
  auto protectedPlayer=scenario(); protectedPlayer.players[0].reviveProtectionTicks=60; protectedPlayer.boss.x=0; protectedPlayer.boss.z=-2;
  protectedPlayer.boss.state=ramen::BossState::Execute; protectedPlayer.boss.attack=ramen::BossAttack::Fire; protectedPlayer.boss.timer=1000;

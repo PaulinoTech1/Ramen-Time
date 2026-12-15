@@ -34,7 +34,7 @@ int main() {
  }
  // Completion feedback: choosing completes the quest and grants rewards;
  // the banner must say so, naming each granted part. Quest 6 grants
- // Dialectic Shoyu through the option; quest 8 also grants loadout
+ // Clear Table Shoyu through the option; quest 8 also grants loadout
  // parts (Artisan Ramen Bowl, Black Garlic Mayu) through the record.
  {
   Session s; s.setProgressionV2(true);
@@ -44,7 +44,7 @@ int main() {
   s.storyChoiceFight(1u);
   require(has(s.ambientText,"Quest complete"),"completion is announced, not silent");
   require(has(s.ambientText,"The Great Ramen Debate"),"banner names the completed quest");
-  require(has(s.ambientText,"Dialectic Shoyu"),"banner names the granted soy");
+  require(has(s.ambientText,"Clear Table Shoyu"),"banner names the granted soy");
   require(has(s.ambientText,"250 XP"),"banner states the XP grant");
   require(s.ambientTextTicks>0,"banner rides the ambient channel with a lifetime");
   require(s.counterQuestCompletionText()==s.ambientText,"counter HUD receives the reward banner");
@@ -58,7 +58,7 @@ int main() {
   s.storyQuests.lastChoiceQuest=8; s.storyQuests.lastChoiceOption=0;
   s.storyChoiceFight(1u);
   require(has(s.ambientText,"Quest complete") && has(s.ambientText,"The Stolen Broth"),"quest 8 completion announced");
-  require(has(s.ambientText,"Open Broth Shoyu"),"banner names option soy");
+  require(has(s.ambientText,"Supplier's Shoyu"),"banner names option soy");
   require(has(s.ambientText,"Artisan Ramen Bowl"),"banner names record bowl reward");
   require(has(s.ambientText,"Black Garlic Mayu"),"banner names record ingredient reward");
  }

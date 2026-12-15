@@ -173,7 +173,7 @@ int main() {
   BellringerEncounter solo{BossId::Bellringer,750,350,1};
   require(solo.bossMaxHealth==750,"solo Bellringer has 750 HP");
   BellringerEncounter quad{BossId::Bellringer,750,350,15};
-  require(quad.bossMaxHealth==1800,"four-player Bellringer has 1800 HP");
+  require(quad.bossMaxHealth==1275,"four-player Bellringer has 1275 HP");
   require(!quad.boss.stuns() && !quad.boss.poisons(),"the Bellringer neither stuns nor poisons");
   require(!quad.boss.ventPanelAt(0,0) && !quad.boss.suctionActive(),"the Bellringer has no vent or suction mechanic");
   BellringerEncounter e{BossId::Bellringer,750,350,1};

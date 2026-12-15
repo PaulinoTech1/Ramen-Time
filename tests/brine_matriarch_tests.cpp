@@ -181,7 +181,7 @@ int main() {
   RailConductorEncounter ladder{BossId::RailConductor,550,350,1};
   require(ladder.bossMaxHealth==550,"the HP ladder continues: 550 before the Matriarch's 600");
   BrineMatriarchEncounter quad{BossId::BrineMatriarch,600,350,15};
-  require(quad.bossMaxHealth==1650,"four-player Brine Matriarch has 1650 HP");
+  require(quad.bossMaxHealth==1125,"four-player Brine Matriarch has 1125 HP");
   require(!quad.boss.poisons() && !quad.boss.grabs(),"the Matriarch never poisons or grabs");
   require(!quad.boss.ventPanelAt(0,0),"the Matriarch has no vent mechanic");
   BrineMatriarchEncounter e{BossId::BrineMatriarch,600,350,1};

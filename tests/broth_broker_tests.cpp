@@ -166,7 +166,7 @@ int main() {
   BrothBrokerEncounter solo{BossId::BrothBroker,850,350,1};
   require(solo.bossMaxHealth==850,"solo Broth Broker has 850 HP");
   BrothBrokerEncounter quad{BossId::BrothBroker,850,350,15};
-  require(quad.bossMaxHealth==1900,"four-player Broth Broker has 1900 HP");
+  require(quad.bossMaxHealth==1375,"four-player Broth Broker has 1375 HP");
   require(!quad.boss.poisons(),"the Broker never poisons");
   require(!quad.boss.ventPanelAt(0,0) && !quad.boss.suctionActive(),"the Broker has no vent or suction mechanic");
   BrothBrokerEncounter e{BossId::BrothBroker,850,350,1};

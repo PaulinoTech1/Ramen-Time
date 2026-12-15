@@ -242,7 +242,7 @@ The Golden Chicken opening encounter remains beatable without upgrades.
   **RESOLVED on branch `codex/attribute-points-bowl-builder`:** the q7
   choice now opens the Perfect Pressure cooking-engineering challenge;
   Pressure Extraction + Forged Iron Bowl are earned by completing it
-  (quality 70+), while Convection Shoyu still comes from the choice.
+  (quality 70+), while Boiler Tare still comes from the choice.
   Dodging closes the modal without rewards; it reopens next counter visit.
 
 ## Next implementation priorities

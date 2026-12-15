@@ -62,12 +62,25 @@ inline ScalingTable encounterScaling(BossId id) {
 // solo, +450 per extra player, latched at fight start. Incoming damage
 // scales via damageScalePercent on this path.
 inline ScalingTable goldenOpeningScaling() { return {600,450,true}; }
-// HP for a party of partySize players under a table. Party size clamps
-// to 1..12 (the latch clamp); the formula is linear, never a naive x12.
-inline int scalingHealthFor(const ScalingTable& table,int partySize) {
+// How many extra humans actually thicken the bar. Solo is unchanged.
+// The next three humans each add half a step. Players 5-12 add nothing:
+// a big lobby is not a longer chicken. The table's perPlayerHealth stays
+// the full step so the audit numbers remain readable; the half is applied
+// here, once, for every fight that latches HP.
+inline int partyHealthExtras(int partySize) {
  const int n=std::clamp(partySize,1,12);
- // Saturating: a corrupt table cannot overflow or go negative.
- const long long hp=static_cast<long long>(table.baseHealth)+static_cast<long long>(table.perPlayerHealth)*(n-1);
+ return std::min(n-1,3);
+}
+inline int partyHealthStep(int perPlayer) {
+ if(perPlayer<=0) return perPlayer;
+ return std::max(1,perPlayer/2);
+}
+// HP for a party of partySize players under a table. Party size clamps
+// to 1..12 (the latch clamp). Solo is the base. A party of four is the
+// thickest bar; larger parties stay there.
+inline int scalingHealthFor(const ScalingTable& table,int partySize) {
+ const int extras=partyHealthExtras(partySize);
+ const long long hp=static_cast<long long>(table.baseHealth)+static_cast<long long>(partyHealthStep(table.perPlayerHealth))*extras;
  return static_cast<int>(std::clamp(hp,0LL,static_cast<long long>(2147483647)));
 }
 // Incoming-damage scale, in percent, for a party of partySize players

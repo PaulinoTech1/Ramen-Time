@@ -188,6 +188,7 @@ struct Arena {
  // cure while poisoned, which in the final phase meant no revive at
  // all. Transient, never serialized.
  std::array<int,12> reviveHoldHp{};
+ std::array<int,12> downedCallWait{}; // a downed cook can pass eggs again after this many ticks
  // Technique mastery XP: accumulated grants per player per technique
  // (13 kTech* indices), drained by Session::drainMasteryXp after each
  // arena step. masteryCooldown is the anti-farm gate: after a technique
@@ -661,7 +662,18 @@ struct Arena {
      // More players bring greater attack pressure, not another HP increase.
      // Latch the party size for this fight; losing a teammate does not lower it.
      bossDmg=std::min(80,bossDmg*damageScalePercent(encounterPartySize)/100);
-     bossDmg=bossDmg*build[i].bossDamagePercent/100*modifierTakenPercent/100; if(garlicMarkTicks>0 && garlicMarkCutsDamage) bossDmg=bossDmg*(100-garlicMarkCutPercent)/100; if(p.charging && build[i].chargeShield) bossDmg=bossDmg*(100-build[i].chargeShieldPercent)/100; bossDmg=applyGuard(bossDmg,i); if(reviveCoverActive[static_cast<std::size_t>(i)]) bossDmg=std::max(1,bossDmg/2); p.health=std::max(0,p.health-bossDmg); p.events|=32; boss.hitMask|=1u<<i; if(p.charging && build[i].chargeShield) grantMastery(i,kTechBrothEmulsification); grantMastery(i,kTechChashuBraise);
+     bossDmg=bossDmg*build[i].bossDamagePercent/100*modifierTakenPercent/100; if(garlicMarkTicks>0 && garlicMarkCutsDamage) bossDmg=bossDmg*(100-garlicMarkCutPercent)/100; if(p.charging && build[i].chargeShield) bossDmg=bossDmg*(100-build[i].chargeShieldPercent)/100; bossDmg=applyGuard(bossDmg,i); if(reviveCoverActive[static_cast<std::size_t>(i)]) bossDmg=std::max(1,bossDmg/2);
+     // A friend standing on the boss, not charging, draws the hit off a cook who is charging a throw. Same job as the regional encounter path.
+     if(bossDmg>1 && p.charging) {
+      const float victimD=(p.x-boss.x)*(p.x-boss.x)+(p.z-boss.z)*(p.z-boss.z);
+      for(int c=0;c<12;++c) if(c!=i) {
+       const auto& cover=players[c];
+       if(!cover.connected || cover.health<=0 || cover.charging) continue;
+       const float dx=cover.x-boss.x,dz=cover.z-boss.z,cd=dx*dx+dz*dz;
+       if(cd<=4.84f && cd<victimD) { bossDmg=std::max(1,bossDmg/2); break; }
+      }
+     }
+     p.health=std::max(0,p.health-bossDmg); p.events|=32; boss.hitMask|=1u<<i; if(p.charging && build[i].chargeShield) grantMastery(i,kTechBrothEmulsification); grantMastery(i,kTechChashuBraise);
      if(boss.attack==BossAttack::Cluck) p.events|=64;
      if(boss.attack==BossAttack::Scream) p.events|=512;
      if(boss.attack==BossAttack::Teleport) p.events|=1024;
@@ -760,6 +772,35 @@ struct Arena {
    if(++p.poisonTicks>=30) { p.poisonTicks=0; if(soy[i]!=Soy::Garlic || ((ticks/30u)&1u)!=0) { const int beforeDrain=p.health; p.health=std::max(0,p.health-p.poisonDoses); reviveHoldHp[static_cast<std::size_t>(i)]-=beforeDrain-p.health; p.events|=32; } if(p.health==0) { if(!(combat && boss.phase==3)) p.poisonDoses=0; cancelActions(i); } }
    if(combat && p.poisonDoses>=2) for(std::uint32_t jm=connectedMask;jm;jm&=(jm-1u)) { const int j=std::countr_zero(jm); if(j!=i && players[j].connected && players[j].health>0 && players[j].poisonDoses==0) { float dx=players[j].x-p.x,dz=players[j].z-p.z; if(dx*dx+dz*dz<=.81f) { players[j].poisonDoses=1; players[j].events|=4096; } } } // contagion stays combat-only: regional doses cap at 1, so it cannot trigger in a regional fight, and spreading in non-combat arenas stalls the cure channel (save_progression fixture). Targets are connected-gated (D1, same as the grab contagion above): a disconnected player cannot be infected while dropped.
   }
+  // A downed cook can still call the egg pile: hold interact and the
+  // nearest living friend receives a handful. Solo fights never have a
+  // friend to receive them, so this does nothing alone.
+  for(int i=0;i<12;i++) if(downedCallWait[static_cast<std::size_t>(i)]>0) --downedCallWait[static_cast<std::size_t>(i)];
+  if((combat && targetHealth>0) || allowRevive) for(std::uint32_t dm=presentMask;dm;dm&=(dm-1u)) {
+   const int i=std::countr_zero(dm);
+   auto& downed=players[i];
+   const auto& din=inputs[i];
+   // Player::connected means alive. A downed cook is still holding a pad:
+   // the input's connected flag is what counts here.
+   if(!downed.present || !din.connected || downed.health>0 || !din.interact || downedCallWait[static_cast<std::size_t>(i)]>0) continue;
+   int ally=-1; float best=64.f;
+   for(std::uint32_t am=presentMask;am;am&=(am-1u)) {
+    const int j=std::countr_zero(am);
+    if(j==i || players[j].health<=0 || !players[j].connected) continue;
+    const float dx=players[j].x-downed.x,dz=players[j].z-downed.z,d=dx*dx+dz*dz;
+    if(d<best) { best=d; ally=j; }
+   }
+   if(ally<0) continue;
+   auto& recv=players[ally];
+   const int cap=combat?24:8;
+   const int give=std::min(4,cap-recv.inventory);
+   if(give<=0) { downedCallWait[static_cast<std::size_t>(i)]=30; continue; }
+   recv.inventory+=give;
+   recv.events|=1;
+   recv.lastPickupDelta=give;
+   recv.lastPickupTick=ticks;
+   downedCallWait[static_cast<std::size_t>(i)]=120;
+  }
   if((combat && targetHealth>0) || allowRevive) for(std::uint32_t pm=presentMask;pm;pm&=(pm-1u)) {
    const int i=std::countr_zero(pm);
    auto& helper=players[i]; const auto& in=inputs[i]; int target=-1; float nearest=3.0625f;
@@ -775,7 +816,19 @@ struct Arena {
    }
    if(target<0) { helper.reviveTicks=0; helper.reviveTarget=-1; continue; }
    if(helper.reviveTarget!=target) { helper.reviveTarget=target; helper.reviveTicks=0; }
-   if(++helper.reviveTicks>=reviveChannelTicks(shopBuffKind)) { // ReviveSpeed shop buff: 20% faster channel
+   // A second living player standing on the same downed cook, also
+   // holding interact, cuts the channel in half.
+   int channel=1;
+   for(std::uint32_t hm=presentMask;hm;hm&=(hm-1u)) {
+    const int h=std::countr_zero(hm);
+    if(h==i || players[h].health<=0 || !players[h].connected) continue;
+    const auto& hin=inputs[h];
+    if(!hin.interact) continue;
+    const float dx=players[h].x-players[target].x,dz=players[h].z-players[target].z;
+    if(dx*dx+dz*dz<=3.0625f) { channel=2; break; }
+   }
+   helper.reviveTicks+=channel;
+   if(helper.reviveTicks>=reviveChannelTicks(shopBuffKind)) { // ReviveSpeed shop buff: 20% faster channel
     auto& revived=players[target];
     if(revived.health>0) { revived.poisonDoses=0; revived.poisonTicks=0; revived.events|=16384; if(cureCompletions[static_cast<std::size_t>(i)]<100000) ++cureCompletions[static_cast<std::size_t>(i)]; helper.reviveTicks=0; helper.reviveTarget=-1; helper.events|=256; continue; }
     revived.health=50; revived.connected=inputs[target].connected; revived.inventory=std::max(6,revived.inventory); cancelActions(target); revived.reviveProtectionTicks=60; revived.events|=128; if(reviveCompletions[static_cast<std::size_t>(i)]<100000) ++reviveCompletions[static_cast<std::size_t>(i)];

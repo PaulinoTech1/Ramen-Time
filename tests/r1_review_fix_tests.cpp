@@ -128,7 +128,7 @@ static void c1UnionTests() {
    require(questRewardDisplay(*questRecord(8),questStageView(8,inC),c.ctx())=="Reward: Artisan Ramen Bowl (pending), Black Garlic Mayu ingredient (pending)","C1: quest 8 via the other rewardless option shows the same grants"); }
  { Bundle b; b.log.stages[7]=3; b.log.endings[7]=1; b.log.choices[7]=2; // quest 7, any option
    const QuestDerivationInputs in=b.inputs();
-   require(questRewardDisplay(*questRecord(7),questStageView(7,in),b.ctx())=="Reward: Convection Shoyu (pending), Forged Iron Bowl (pending), Pressure Extraction technique (pending)","C1: quest 7 shows the soy plus the challenge-gated loadout parts, pending until the challenge lands"); }
+   require(questRewardDisplay(*questRecord(7),questStageView(7,in),b.ctx())=="Reward: Boiler Tare (pending), Forged Iron Bowl (pending), Pressure Extraction technique (pending)","C1: quest 7 shows the soy plus the challenge-gated loadout parts, pending until the challenge lands"); }
  { Bundle b; b.log.stages[9]=3; b.log.endings[9]=2; b.log.choices[9]=2; // quest 9, rewardless option 2
    const QuestDerivationInputs in=b.inputs();
    require(questRewardDisplay(*questRecord(9),questStageView(9,in),b.ctx())=="Reward: Kombu ingredient (pending)","C1: quest 9 via a rewardless option shows Kombu only, no soy resurrected"); }
@@ -151,10 +151,10 @@ static void c1UnionTests() {
  // show no reward before the branch choice (H-F1).
  { Bundle b; b.log.stages[8]=3; b.log.endings[8]=1; b.log.choices[8]=0;
    const QuestDerivationInputs in=b.inputs();
-   require(questRewardDisplay(*questRecord(8),questStageView(8,in),b.ctx())=="Reward: Open Broth Shoyu (pending), Artisan Ramen Bowl (pending), Black Garlic Mayu ingredient (pending)","C1: an unchosen quest 8 completion falls back to the record reward");
+   require(questRewardDisplay(*questRecord(8),questStageView(8,in),b.ctx())=="Reward: Supplier's Shoyu (pending), Artisan Ramen Bowl (pending), Black Garlic Mayu ingredient (pending)","C1: an unchosen quest 8 completion falls back to the record reward");
    Bundle c; c.log.stages[8]=3; c.log.endings[8]=1; c.log.choices[8]=9;
    const QuestDerivationInputs inC=c.inputs();
-   require(questRewardDisplay(*questRecord(8),questStageView(8,inC),c.ctx())=="Reward: Open Broth Shoyu (pending), Artisan Ramen Bowl (pending), Black Garlic Mayu ingredient (pending)","C1: an invalid quest 8 choice falls back to the record reward");
+   require(questRewardDisplay(*questRecord(8),questStageView(8,inC),c.ctx())=="Reward: Supplier's Shoyu (pending), Artisan Ramen Bowl (pending), Black Garlic Mayu ingredient (pending)","C1: an invalid quest 8 choice falls back to the record reward");
    Bundle d; d.log.stages[8]=2;
    const QuestDerivationInputs inD=d.inputs();
    require(questRewardDisplay(*questRecord(8),questStageView(8,inD),d.ctx()).empty(),"H-F1: an active quest 8 shows no prospective record reward before its choice"); }
@@ -163,9 +163,9 @@ static void c1UnionTests() {
  { Bundle b; b.log.stages[7]=3; b.log.endings[7]=1; b.log.choices[7]=1;
    grantBowl(b.loadouts[0],"forged_iron"); grantTechnique(b.loadouts[0],"pressure_extraction");
    const QuestDerivationInputs in=b.inputs();
-   require(questRewardDisplay(*questRecord(7),questStageView(7,in),b.ctx())=="Reward: Convection Shoyu (pending), Forged Iron Bowl (granted), Pressure Extraction technique (granted)","C1: landed challenge grants read granted, the ungranted soy stays pending");
+   require(questRewardDisplay(*questRecord(7),questStageView(7,in),b.ctx())=="Reward: Boiler Tare (pending), Forged Iron Bowl (granted), Pressure Extraction technique (granted)","C1: landed challenge grants read granted, the ungranted soy stays pending");
    b.progress.grantSoy(Soy::Convection);
-   require(questRewardDisplay(*questRecord(7),questStageView(7,in),b.ctx())=="Reward: Convection Shoyu (granted), Forged Iron Bowl (granted), Pressure Extraction technique (granted)","C1: all quest 7 parts read granted once every grant has landed"); }
+   require(questRewardDisplay(*questRecord(7),questStageView(7,in),b.ctx())=="Reward: Boiler Tare (granted), Forged Iron Bowl (granted), Pressure Extraction technique (granted)","C1: all quest 7 parts read granted once every grant has landed"); }
 }
 static std::string storyLineOf(const Session& s) {
  const QuestDerivationInputs in{s.quests,s.story,s.hospital,s.fortune,s.winter,s.world};

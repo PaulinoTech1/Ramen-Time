@@ -171,9 +171,9 @@ int main() {
   require(s.missInterior.sequenceComplete,"five interior beats complete the tour");
   require(s.objectiveArea()==AreaId::Market,"the completed errand plots the Market");
   require(has(s.explorationGoal(),"The errand is done"),"the completed errand names the return");
-  require(has(s.explorationGoal(),"Press Square (Collect) to return to the Market"),"the return beat names the Collect retreat");
+  require(has(s.explorationGoal(),"Mabel is at the counter"),"the finished errand names Mabel, the scene at the Market");
   s.world.returnMarket();
-  require(s.explorationGoal()=="Next: The errand is done. 1) Press Square (Collect) to open the ramen counter (anywhere else, Square returns you to the Market first; press it again there to open the counter). 2) Tickets: you started with 8, and the errand tour's #812 bowl needed no tickets; earn more by cooking (first cook +2 tickets), serving Mabel (first service +3 tickets), or winning fights. 3) On the counter's Kitchen & Regulars tab, talk to Mabel, ask her to clarify her order, cook a bowl grading 60 or better, and serve it to her. 4) Open the Bowl Builder (touch button or pause menu, with the counter open) to strengthen your bowl and equipment. 5) Eat until Satisfied (fullness 60 or more). 6) Choose \"Challenge the Golden Chicken again\" when ready; it is not gated by tickets, Level 2, or Satisfied. First cook 25 XP and Mabel's first service 25 XP reach Level 2.","back at the Market, the errand hands off to the retry line");
+  require(s.explorationGoal()=="Next: The errand is done. Mabel is at the counter. Ask what she wants. Serving her pays the rest of Level 2.","back at the Market, the errand hands off to Mabel");
   // The retrieved bowls persist on the tray (RTMEAL), and eating them
   // does not regress the errand: completion keys on the tour, not the tray.
   auto& diner=s.meal.diners[0];
@@ -182,7 +182,14 @@ int main() {
   require(loadMealState(saveMealState(s.meal),restoredMeal),"the meal record round-trips");
   require(restoredMeal.diners[0].missTray[0]==1,"the retrieved bowl survives a save and restore");
   require(eatMiss(diner,0)==MealResult::Ate && diner.missTrayCount()==0,"eating the bowl empties the tray");
-  require(s.explorationGoal()=="Next: The errand is done. 1) Press Square (Collect) to open the ramen counter (anywhere else, Square returns you to the Market first; press it again there to open the counter). 2) Tickets: you started with 8, and the errand tour's #812 bowl needed no tickets; earn more by cooking (first cook +2 tickets), serving Mabel (first service +3 tickets), or winning fights. 3) On the counter's Kitchen & Regulars tab, talk to Mabel, ask her to clarify her order, cook a bowl grading 60 or better, and serve it to her. 4) Open the Bowl Builder (touch button or pause menu, with the counter open) to strengthen your bowl and equipment. 5) Eat until Satisfied (fullness 60 or more). 6) Choose \"Challenge the Golden Chicken again\" when ready; it is not gated by tickets, Level 2, or Satisfied. First cook 25 XP and Mabel's first service 25 XP reach Level 2.","eating the retrieved bowls does not resurrect the errand");
+  require(s.explorationGoal()=="Next: The errand is done. Mabel is at the counter. Ask what she wants. Serving her pays the rest of Level 2.","eating the retrieved bowls does not skip Mabel");
+  s.customer.orderState=2;
+  require(has(s.explorationGoal(),"Cook Mabel a clear broth with salt tare and serve it."),"once Mabel has named the bowl, the errand is the cook");
+  s.customer.orderState=3;
+  s.meal.diners[0].fullness=70;
+  require(has(s.explorationGoal(),"Challenge it when you want another try"),"after Mabel is served and the party is Satisfied, the chicken is the scene");
+  s.customer.orderState=0;
+  s.meal.diners[0].fullness=40;
   // The retry path still works from the counter after the errand.
   require(s.openCounter(),"the counter opens after returning to the Market");
   s.restartFight(1);

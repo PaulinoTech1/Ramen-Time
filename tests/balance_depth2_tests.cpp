@@ -90,8 +90,8 @@ Result runFight(BossId boss, Archetype kind, int party, std::uint32_t seed) {
 }
 }  // namespace
 int main() {
-  // Scaling formula pins: HP is base + perPlayer*(n-1), clamped 1..12,
-  // monotonic in party size for every boss in the table (19/19).
+  // Scaling formula pins: half a step for each of the first three friends,
+  // flat from four players through twelve, for every boss in the table.
   for (int b = 0; b < kBossCount; ++b) {
     const auto table = encounterScaling(static_cast<BossId>(b));
     require(table.baseHealth > 0 && table.perPlayerHealth > 0,
@@ -99,9 +99,11 @@ int main() {
     int prev = 0;
     for (int n : {1, 2, 4, 8, 12}) {
       const int hp = scalingHealthFor(table, n);
-      require(hp == table.baseHealth + table.perPlayerHealth * (n - 1),
-              "scaling HP formula holds");
-      require(hp > prev, "scaling HP monotonic in party size");
+      const int extras = std::min(std::max(n, 1) - 1, 3);
+      const int step = table.perPlayerHealth / 2;
+      require(hp == table.baseHealth + step * extras,
+              "scaling HP adds half a step for the first three friends");
+      require(n <= 4 ? hp > prev : hp == prev, "scaling HP grows through four, then holds");
       prev = hp;
     }
     require(scalingHealthFor(table, 99) == scalingHealthFor(table, 12),
@@ -166,11 +168,13 @@ int main() {
   // More players never hurt the aggressive party in aggregate.
   require(wins[2][0] >= wins[1][0] && wins[1][0] >= wins[0][0],
           "aggressive wins monotonic in party size");
-  // Full-party aggressive time-to-kill stays in a sane band when it wins:
-  // no instant deletes, no four-minute slogs (measured 17-48s median by
-  // boss at 8 seeds; per-fight band is deliberately wide).
-  for (int t : ttk12Aggressive)
-    require(t >= 300 && t <= 7200, "12P aggressive TTK inside 5s..120s band");
+  // A full lobby throws at the four-player bar, so a clear can land inside
+  // five seconds. The floor only rejects a one-second delete. The ceiling
+  // still rejects a four-minute slog.
+  for (int t : ttk12Aggressive) {
+    if (t < 60 || t > 7200) std::cerr << "12P aggressive TTK ticks " << t << "\n";
+    require(t >= 60 && t <= 7200, "12P aggressive TTK inside 1s..120s on the four-player bar");
+  }
   std::cout << "balance_depth2 tests: " << checks << " checks passed; "
             << "wins solo/4P/12P aggressive " << wins[0][0] << "/" << wins[1][0]
             << "/" << wins[2][0] << " of 34, passive " << wins[0][1] << "/"

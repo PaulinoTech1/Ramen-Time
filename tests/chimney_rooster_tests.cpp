@@ -168,7 +168,7 @@ int main() {
   ChimneyRoosterEncounter solo{BossId::ChimneyRooster,700,350,1};
   require(solo.bossMaxHealth==700,"solo Chimney Rooster has 700 HP");
   ChimneyRoosterEncounter quad{BossId::ChimneyRooster,700,350,15};
-  require(quad.bossMaxHealth==1750,"four-player Chimney Rooster has 1750 HP");
+  require(quad.bossMaxHealth==1225,"four-player Chimney Rooster has 1225 HP");
   require(!quad.boss.stuns() && !quad.boss.poisons(),"the Rooster neither stuns nor poisons");
   require(!quad.boss.ventPanelAt(0,0) && !quad.boss.suctionActive(),"the Rooster has no vent or suction mechanic");
   ChimneyRoosterEncounter e{BossId::ChimneyRooster,700,350,1};

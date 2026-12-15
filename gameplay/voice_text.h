@@ -441,6 +441,7 @@ inline std::string voiceCounterText(const Session& s,unsigned presence) {
  };
  const std::string modal=storyModalText(s.quests,s.story.visits,StoryTrigger::Counter,&s.storyQuests.debate,&s.storyQuests.restaurant,&s.storyQuests.competition,&s.storyQuests.lateNight,s.clock.minuteOfDay,s.storyQuests.selection);
  if(s.story.active) add(voiceShapeModalText(narrativeText(s.story),true));
+ else if(s.hospital.watching) add(voiceShapeModalText(hospitalSceneText(s.hospital),true));
  else if(!modal.empty()) add(voiceShapeModalText(modal,false));
  else if(s.customer.open) add(voiceShapeModalText(customerText(s.customer),false));
  else if(s.festival.open()) add(voiceShapeModalText(s.festival.text(),false));

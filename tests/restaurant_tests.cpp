@@ -221,7 +221,7 @@ int main() {
   for(int i=0;i<7;i++) nav(s,0,-1.f); // wrap down: Rest, Antidote, Festival, Talk, Cook, Leave, Fight Again
   require(s.meal.diners[0].cursor==ramen::kActionFightAgain,"the cursor lands on Fight Again");
   press(s,0);
-  require(!s.meal.counterOpen && !ramen::fightOver(s.arena) && s.arena.targetHealth==1950,"Fight Again closes the counter and restarts the fight"); // 4-player presence: 600+450*3
+  require(!s.meal.counterOpen && !ramen::fightOver(s.arena) && s.arena.targetHealth==1275,"Fight Again closes the counter and restarts the fight"); // 4-player presence: 600+225*3
  }
  { // 200000-tick four-player fuzz over the whole session: invariants always hold.
   std::uint32_t seed=987654321u; auto next=[&seed]() { seed=seed*1664525u+1013904223u; return seed>>8; };

@@ -285,11 +285,11 @@ int main() {
  {
   HEAP_SESSION(s); exploreIn(s,AreaId::Market,1); s.progress.defeats=1; s.progress.result=RunResult::Defeat;
   s.missInterior.sequenceComplete=true;
-  require(s.explorationGoal()=="Next: The errand is done. 1) Press Square (Collect) to open the ramen counter (anywhere else, Square returns you to the Market first; press it again there to open the counter). 2) Tickets: you started with 8, and the errand tour's #812 bowl needed no tickets; earn more by cooking (first cook +2 tickets), serving Mabel (first service +3 tickets), or winning fights. 3) On the counter's Kitchen & Regulars tab, talk to Mabel, ask her to clarify her order, cook a bowl grading 60 or better, and serve it to her. 4) Open the Bowl Builder (touch button or pause menu, with the counter open) to strengthen your bowl and equipment. 5) Eat until Satisfied (fullness 60 or more). 6) Choose \"Challenge the Golden Chicken again\" when ready; it is not gated by tickets, Level 2, or Satisfied.","errand-done Market line names the counter action");
+  require(s.explorationGoal()=="Next: The errand is done. Mabel is at the counter. Ask what she wants.","errand-done Market line names the one scene in front of you");
   s.world.area=AreaId::PortlandStreet;
-  require(s.explorationGoal()=="Next: The errand is done. 1) Press Square (Collect) to return to the Market from anywhere outside a shop, Technocopia included, then press Square again to open the ramen counter. 2) Tickets: you started with 8, and the errand tour's #812 bowl needed no tickets; earn more by cooking (first cook +2 tickets), serving Mabel (first service +3 tickets), or winning fights. 3) On the counter's Kitchen & Regulars tab, talk to Mabel, ask her to clarify her order, cook a bowl grading 60 or better, and serve it to her. 4) Open the Bowl Builder (touch button or pause menu, with the counter open) to strengthen your bowl and equipment. 5) Eat until Satisfied (fullness 60 or more). 6) Choose \"Challenge the Golden Chicken again\" when ready; it is not gated by tickets, Level 2, or Satisfied.","errand-done remote line names Collect + the counter action");
+  require(s.explorationGoal()=="Next: The errand is done. Square returns you to the Market. Mabel is at the counter. Ask what she wants.","errand-done remote line names the walk back and Mabel");
   s.world.area=AreaId::TechnocopiaResearch;
-  require(s.explorationGoal()=="Next: The errand is done. 1) Press Square (Collect) to return to the Market from anywhere outside a shop, Technocopia included, then press Square again to open the ramen counter. 2) Tickets: you started with 8, and the errand tour's #812 bowl needed no tickets; earn more by cooking (first cook +2 tickets), serving Mabel (first service +3 tickets), or winning fights. 3) On the counter's Kitchen & Regulars tab, talk to Mabel, ask her to clarify her order, cook a bowl grading 60 or better, and serve it to her. 4) Open the Bowl Builder (touch button or pause menu, with the counter open) to strengthen your bowl and equipment. 5) Eat until Satisfied (fullness 60 or more). 6) Choose \"Challenge the Golden Chicken again\" when ready; it is not gated by tickets, Level 2, or Satisfied.","errand-done Technocopia line names the exit + the counter action");
+  require(s.explorationGoal()=="Next: The errand is done. Square returns you to the Market. Mabel is at the counter. Ask what she wants.","errand-done Technocopia line names the walk back and Mabel");
   require(lacks(s.explorationGoal(),"Retry the chicken"),"no retry line keeps the old underspecified wording");
  }
  {
@@ -297,9 +297,9 @@ int main() {
   // remaining designed XP steps; at level 2 the clause drops.
   HEAP_SESSION(s); exploreIn(s,AreaId::Market,1); s.progress.defeats=1; s.progress.result=RunResult::Defeat;
   s.missInterior.sequenceComplete=true; s.levels[0].level=1; s.levels[0].xp=50;
-  require(has(s.explorationGoal(),"First cook 25 XP and Mabel's first service 25 XP reach Level 2."),"errand-done line names the level-2 XP steps mid-path");
+  require(has(s.explorationGoal(),"Cooking her bowl pays toward Level 2."),"errand-done line names the level-2 step still in front of you");
   s.levels[0].level=2;
-  require(lacks(s.explorationGoal(),"reach Level 2"),"errand-done line drops the XP steps at level 2");
+  require(lacks(s.explorationGoal(),"Level 2"),"errand-done line drops the level note once you are there");
  }
  {
   // F14 append: seals before the opening victory ride the Recovery

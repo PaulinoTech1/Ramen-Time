@@ -142,7 +142,7 @@ int main() {
   RailConductorEncounter solo{BossId::RailConductor,550,350,1};
   require(solo.bossMaxHealth==550,"solo Rail Conductor has 550 HP");
   RailConductorEncounter quad{BossId::RailConductor,550,350,15};
-  require(quad.bossMaxHealth==1600,"four-player Rail Conductor has 1600 HP");
+  require(quad.bossMaxHealth==1075,"four-player Rail Conductor has 1075 HP");
   require(!quad.boss.stuns() && !quad.boss.poisons() && !quad.boss.grabs(),"the Conductor neither stuns, poisons, nor grabs");
   require(!quad.boss.ventPanelAt(0,0) && !quad.boss.suctionActive(),"the Conductor has no vent or suction mechanic");
   RailConductorEncounter e{BossId::RailConductor,550,350,1};

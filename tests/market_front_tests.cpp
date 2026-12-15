@@ -196,12 +196,10 @@ int main() {
   HEAP_SESSION(s); s.marketFrontOnDefeat=true; startOpening(s); loseUntilLesson(s); dismissLesson(s);
   s.marketFront.end(); s.missInterior.sequenceComplete=true;
   const auto goal=s.explorationGoal();
-  require(goal.find(" 2) ")!=std::string::npos && goal.size()>400,"the post-errand objective is the long numbered list");
+  require(goal.find(" 2) ")==std::string::npos && goal.find("Mabel is at the counter")!=std::string::npos,"the post-errand objective is one scene, not a numbered list");
   const auto step=Session::compactQuestStep(goal);
-  require(step.rfind("The errand is done. Press Square (Collect)",0)==0,"the quest shows the lead and step 1, unnumbered");
-  require(step.find(" 2) ")==std::string::npos && step.find("Mabel")==std::string::npos,"later steps leave the HUD");
-  require(step.find("More steps: Pause > Quest Journal.")!=std::string::npos,"a cut quest says where the rest lives");
-  require(step.size()<goal.size()/2,"the quest line is a fraction of the objective");
+  require(step.find("Mabel is at the counter")!=std::string::npos,"the quest shows the scene, Mabel included");
+  require(step.find("More steps:")==std::string::npos,"a single scene is not cut into a journal list");
   require(Session::compactQuestStep("Next: Walk to the counter.")=="Walk to the counter.","a short goal is unchanged apart from the Next prefix");
   require(Session::compactQuestStep("").empty(),"no goal, no quest");
  }

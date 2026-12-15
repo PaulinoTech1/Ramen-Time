@@ -299,21 +299,21 @@ static void rewardNextTests() {
  { // Reward lines render in the journal only once the branch choice
   // is recorded (H-F1); an active quest with no choice shows none.
   Bundle b; b.activate(23);
-  require(!has(b.journal(),"Reward: Harmony Shoyu"),"H-F1: an active quest with no choice shows no reward line");
+  require(!has(b.journal(),"Reward: The Old Chef's Shoyu"),"H-F1: an active quest with no choice shows no reward line");
   require(!has(b.journal(),"Bowl bowl"),"reward: bowl names are not suffixed twice (regression)");
   const QuestRecord& rec=kQuestRecords[23];
   require(rec.reward.soy>=0,"reward: Q23 names a soy reward");
   b.log.choices[23]=1; // the choice is recorded: the chosen reward shows
-  require(has(b.journal(),"Reward: Harmony Shoyu (pending), Imperial Ramen Bowl (pending)"),"H-F1: after the choice the journal shows the chosen reward with pending state");
+  require(has(b.journal(),"Reward: The Old Chef's Shoyu (pending), Imperial Ramen Bowl (pending)"),"H-F1: after the choice the journal shows the chosen reward with pending state");
   b.progress.owned[0]|=1u<<static_cast<unsigned>(rec.reward.soy);
-  require(has(b.journal(),"Harmony Shoyu (granted)"),"reward: granting the soy flips the journal state to granted");
+  require(has(b.journal(),"The Old Chef's Shoyu (granted)"),"reward: granting the soy flips the journal state to granted");
  }
  { // Completed entry carries its reward line too: the chosen
   // option reward for a valid choice, the record reward otherwise.
   Bundle b; b.complete(7,1,2);
-  require(has(b.journal(),"Reward: Convection Shoyu (pending)"),"reward: completed entries carry the chosen option reward");
+  require(has(b.journal(),"Reward: Boiler Tare (pending)"),"reward: completed entries carry the chosen option reward");
   Bundle b2; b2.complete(7,1,0);
-  require(has(b2.journal(),"Reward: Convection Shoyu (pending), Forged Iron Bowl (pending), Pressure Extraction technique (pending)"),"reward: an unchosen completion falls back to the record reward");
+  require(has(b2.journal(),"Reward: Boiler Tare (pending), Forged Iron Bowl (pending), Pressure Extraction technique (pending)"),"reward: an unchosen completion falls back to the record reward");
  }
  { // Synthetic chained record: the next-QUEST title shows only on
   // completion; the next-STEP pointer (teach batch M7) shows while

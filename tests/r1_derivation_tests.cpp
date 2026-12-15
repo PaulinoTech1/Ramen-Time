@@ -333,8 +333,8 @@ int main() {
   // Result recap: the modal shows the result only on the exact visit
   // after the choice; derivation keeps it available persistently.
   QuestLog done; setStage(done,7,3,1,0,4,1);
-  require(has(storyText(done,5,StoryTrigger::Counter,false,0),"They add a column for taste. The next bowl is worse on paper and better in every way that matters. They give you their experimental sauce."),"A2 distinction: the modal shows the result on the visit after the choice");
-  require(lacks(storyText(done,9,StoryTrigger::Counter,false,0),"They add a column for taste. The next bowl is worse on paper and better in every way that matters. They give you their experimental sauce."),"A2 distinction: the modal drops the result on later visits");
+  require(has(storyText(done,5,StoryTrigger::Counter,false,0),"They add a column for taste. The next bowl is worse on paper and better in every way that matters. They send you home with a jar of the Boiler Tare the pressure house already reduces."),"A2 distinction: the modal shows the result on the visit after the choice");
+  require(lacks(storyText(done,9,StoryTrigger::Counter,false,0),"They add a column for taste. The next bowl is worse on paper and better in every way that matters. They send you home with a jar of the Boiler Tare the pressure house already reduces."),"A2 distinction: the modal drops the result on later visits");
   Bundle bd; setStage(bd.log,7,3,1,0,4,1); bd.narrative.visits=9;
   const auto v=questStageView(7,inputsOf(bd));
   require(v.fine==questRecord(7)->stageCount-1 && v.resultAvailable,"A2 distinction: derivation keeps the result available on later visits");

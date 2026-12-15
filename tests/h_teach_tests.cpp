@@ -145,7 +145,7 @@ void m7Pointer() {
   HEAP_SESSION(s);
   midArc(*s);
   const auto counter=s->counterQuestHandoffText();
-  require(has(counter,"The Right Ramen: Kuru Kuru counter is where the customer compares portions. Keep coming back and watch the cat find its place."),"§3: the Q1 pointer resolves to the Kuru Kuru counter");
+  require(has(counter,"The Right Ramen: Kuru Kuru counter is where he compares portions. Square plays the scene through at the counter."),"§3: the Q1 pointer resolves to the Kuru Kuru counter");
   require(has(counter,"The Soft Soul: Worcester Public Market entrance is where the reading happens. Hear the prediction and let it stand unexplained."),"§3: the Q2 pointer resolves to the Market entrance");
   require(has(counter,"Two Bowls in Winter: Copper Spoon Ramen table is where the story unfolds across the seasons. Keep returning and follow the moments as they come."),"§3: the Q3 pointer resolves to the Copper Spoon table");
   require(lacks(counter,"???"),"§3: no placeholder name in a resolved counter view");

@@ -1,7 +1,7 @@
 // Perfect Pressure cooking-engineering challenge (quest 7): the quality
 // model, the modal interaction, and the Session integration that gates the
 // Pressure Extraction technique + Forged Iron Bowl on challenge success
-// (the Convection Shoyu narrative reward stays with the dialogue choice).
+// (the Boiler Tare narrative reward stays with the dialogue choice).
 #include <iostream>
 #include <string>
 #include "../gameplay/session.h"
@@ -33,7 +33,7 @@ static Session choosePerfectPressure() {
  auto in=idle(); in[0].interact=false; tick(s,in,15);
  in=idle(); in[0].interact=true; tick(s,in,15); tick(s,idle(),15);
  require(s.quests.stages[7]==3,"q7 completes on the choice");
- require((s.progress.owned[0]&(1u<<static_cast<unsigned>(Soy::Convection)))!=0,"Convection Shoyu granted by the dialogue choice");
+ require((s.progress.owned[0]&(1u<<static_cast<unsigned>(Soy::Convection)))!=0,"Boiler Tare granted by the dialogue choice");
  return s;
 }
 int main() {
@@ -161,13 +161,13 @@ int main() {
  // --- Phase 4 (MAKE WORCESTER PLAYABLE): the challenge's result is a broth you cook with ---
  {
   // The narrative branches are preserved: all three q7 options still
-  // grant Convection Shoyu, and the beats are unchanged. The model still
+  // grant Boiler Tare, and the beats are unchanged. The model still
   // never tastes the result; the player now cooks with it instead.
   const auto* rec=questRecord(7);
   require(rec!=nullptr && rec->trigger==QuestTrigger::Counter,"q7 is still a counter quest");
   const auto* branch=questStage(*rec,rec->dialogueHooks.branchStage);
-  const int shoyu=static_cast<int>(soyByName("Convection Shoyu"));
-  require(kQuestOptions[static_cast<std::size_t>(branch->optionsOffset)].reward.soy==shoyu && kQuestOptions[static_cast<std::size_t>(branch->optionsOffset+1)].reward.soy==shoyu && kQuestOptions[static_cast<std::size_t>(branch->optionsOffset+2)].reward.soy==shoyu,"all three q7 options still grant Convection Shoyu");
+  const int shoyu=static_cast<int>(soyByName("Boiler Tare"));
+  require(kQuestOptions[static_cast<std::size_t>(branch->optionsOffset)].reward.soy==shoyu && kQuestOptions[static_cast<std::size_t>(branch->optionsOffset+1)].reward.soy==shoyu && kQuestOptions[static_cast<std::size_t>(branch->optionsOffset+2)].reward.soy==shoyu,"all three q7 options still grant Boiler Tare");
   require(std::string(questStage(*rec,0)->text).find("OPTIMAL RAMEN")!=std::string::npos && std::string(questStage(*rec,2)->text).find("spreadsheet")!=std::string::npos,"the q7 beats are unchanged (the model still never tastes the result)");
   // The heat band is a property of the chosen broth.
   require(cookingHeatBandMin(27)==75 && cookingHeatBandMax(27)==97,"the pressure broth cooks in a wider band (75-97)");

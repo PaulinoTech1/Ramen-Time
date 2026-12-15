@@ -32,7 +32,7 @@ int main(){
  a.boss.phase=2;a.boss.state=BossState::Transition;require(!a.boss.flameContact(a.boss.x+.95f,a.boss.z,0),"flames cannot hit during transformation");
  require(GoldenChicken::approachTicks(1)==18 && GoldenChicken::recoveryTicks(1)==18,"shorter approach and recovery increase pressure");
  require(a.targetHealth==600,"aggression does not inflate solo boss health");
- Arena party(true);party.setPresence(15);party.step(in);require(party.phaseMaxHealth==1950,"existing party HP scaling is unchanged");
+ Arena party(true);party.setPresence(15);party.step(in);require(party.phaseMaxHealth==1275,"party HP adds three half-steps and stops");
  HEAP_SESSION(s);s.opening=MarketOpening::afterOrder();s.fortune.page=3;s.arena.setPresence(1);
  s.arena.boss.phase=2;s.arena.boss.state=BossState::Approach;s.arena.ticks=0;s.closeQteCooldown=0;
  s.arena.players[0].x=s.arena.boss.x;s.arena.players[0].z=s.arena.boss.z+1.5f;

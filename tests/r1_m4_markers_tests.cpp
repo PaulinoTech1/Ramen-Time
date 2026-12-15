@@ -169,7 +169,7 @@ int main() {
    const auto one=questMapMarkers(in,&bosses);
    require(one.size()==1u,"m4 markers: one active quest yields one marker");
    require(one[0].area==AreaId::Market,"m4 markers: the counter venue sits in the Market");
-   require(one[0].line=="[place] Solo Bowl: Kuru Kuru counter is where the two-bowl order repeats. Keep coming back and watch what changes.","m4 markers: exact venue marker line");
+   require(one[0].line=="[place] Solo Bowl: Kuru Kuru counter is where he orders. Square plays his scene through at the counter.","m4 markers: exact venue marker line");
    setStage(log,0,1);
    require(questMapMarkers(in,&bosses).empty(),"m4 markers: discovered only yields none");
    setStage(log,0,3); log.endings[0]=3;
@@ -180,7 +180,7 @@ int main() {
    const QuestDerivationInputs in{log,narrative,hospital,fortune,winter,world};
    const auto markers=questMapMarkers(in,&bosses);
    require(markers.size()==3u,"m4 markers: three active quests yield three markers");
-   require(markers[0].line=="[place] The Right Ramen: Kuru Kuru counter is where the customer compares portions. Keep coming back and watch the cat find its place.","m4 markers: hand-built venue marker");
+   require(markers[0].line=="[place] The Right Ramen: Kuru Kuru counter is where he compares portions. Square plays the scene through at the counter.","m4 markers: hand-built venue marker");
    require(markers[1].line=="[place] The Soft Soul: Worcester Public Market entrance is where the reading happens. Hear the prediction and let it stand unexplained.","m4 markers: entrance venue marker");
    require(markers[2].line=="[person] The Topology of Rain: The mathematician predicts rain. Hear the model, check the log, and decide what to say.","m4 markers: legacy person marker");
    for(const auto& m:markers) require(lacks(m.line,"{target}"),"m4 markers: every template is filled");
@@ -219,7 +219,7 @@ int main() {
  { HEAP_SESSION(s); setStage(s.quests,0,2);
    const QuestDerivationInputs in{s.quests,s.story,s.hospital,s.fortune,s.winter,s.world};
    const auto markers=questMapMarkers(in,&s.bossProgress);
-   require(mapText(s.world,s.bossProgress,AreaId::Count,nullptr,&markers)=="WORLD MAP (no fast travel; walk or scooter)\nSeals: 0/14. Defeat the seal holders to open the final Golden Chicken rematch.\nExplored: 1/12 areas; ??? rows are still to find.\nLegend: > you are here. (destination) mark. [ACTIVE] pick. [door] restaurant entrance.\nBosses: (seal) counts to 14; (optional) no seal; (rematch) final.\nSchematic: cube you; frame destination; spike challenge; slab beaten; post site.\nOwner D-pad left/right: pick visited destination. Owner Map/Dodge: close.\n  ??? (unvisited)\n  ??? (unvisited)\n> Worcester Public Market - Green Street food hall\n    [place] Solo Bowl: Kuru Kuru counter is where the two-bowl order repeats. Keep coming back and watch what changes.\n    [door] Kuru Kuru Ramen Counter - Foundational ramen counter, centre stall, north wall.\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n","m4 map: one added marker line under the Market, everything else identical");
+   require(mapText(s.world,s.bossProgress,AreaId::Count,nullptr,&markers)=="WORLD MAP (no fast travel; walk or scooter)\nSeals: 0/14. Defeat the seal holders to open the final Golden Chicken rematch.\nExplored: 1/12 areas; ??? rows are still to find.\nLegend: > you are here. (destination) mark. [ACTIVE] pick. [door] restaurant entrance.\nBosses: (seal) counts to 14; (optional) no seal; (rematch) final.\nSchematic: cube you; frame destination; spike challenge; slab beaten; post site.\nOwner D-pad left/right: pick visited destination. Owner Map/Dodge: close.\n  ??? (unvisited)\n  ??? (unvisited)\n> Worcester Public Market - Green Street food hall\n    [place] Solo Bowl: Kuru Kuru counter is where he orders. Square plays his scene through at the counter.\n    [door] Kuru Kuru Ramen Counter - Foundational ramen counter, centre stall, north wall.\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n  ??? (unvisited)\n","m4 map: one added marker line under the Market, everything else identical");
  }
  { DistrictWorld w; w.visited=0x3FFu; w.area=AreaId::Canal; BossProgress p;
    auto setBoss=[&](BossId id,bool discovered,bool defeated) { auto& r=p.bosses[static_cast<std::size_t>(id)]; r.discovered=discovered; if(defeated) { r.encountered=true; r.defeated=true; r.bestPhase=1; } };

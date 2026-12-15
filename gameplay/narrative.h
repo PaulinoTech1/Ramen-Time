@@ -60,14 +60,14 @@ struct Narrative {
   if(event==StoryEvent::CounterVisit) { visits=std::min(100000,visits+1); ready=!complete(); active=false; selection=0; lineTicks=0; requireRelease(); return true; }
   if(event!=StoryEvent::Acknowledge || !active || !ready || complete()) return false;
   const auto& t=kCustomerTransitions[static_cast<std::size_t>(stage)];
-  if(visits<t.minVisits || (t.anyFlags!=0 && (flags&t.anyFlags)==0)) return false;
+  if(t.anyFlags!=0 && (flags&t.anyFlags)==0) return false;
   if(stage==0) flags=selection==0?kAskedSpecials:kWatchedQuietly;
   events|=1u<<static_cast<unsigned>(stage); stage=t.to; ready=false; active=false; return true;
  }
  void talk() { active=true; selection=0; lineTicks=0; requireRelease(); }
  void close() { active=false; requireRelease(); }
  // Square observes/talks at the counter. Cross/R1 acknowledges; first scene has two choices.
- // After one scene, reopening only rereads it; another counter visit unlocks the next scene.
+ // Acknowledging a beat opens the next beat in the same sitting.
  void step(const std::array<Input,12>& in,unsigned presence) {
   if(lineTicks<100000) ++lineTicks;
   bool talkEdge=false,confirm=false; int nav=0;
@@ -94,10 +94,10 @@ struct Narrative {
  }
 };
 inline bool validNarrative(const Narrative& n) {
- if(n.stage<0 || n.stage>kCustomerScenes || n.visits<0 || n.visits>100000 || n.visits<n.stage) return false;
+ if(n.stage<0 || n.stage>kCustomerScenes || n.visits<0 || n.visits>100000) return false;
  if(n.events!=((1u<<static_cast<unsigned>(n.stage))-1u)) return false;
  if(n.stage==0?n.flags!=0:(n.flags!=kAskedSpecials && n.flags!=kWatchedQuietly)) return false;
- if(n.ready && (n.complete() || n.visits<n.stage+1)) return false;
+ if(n.ready && n.complete()) return false;
  if(n.stage==0 && ((n.visits==0 && (n.ready || n.active)) || (n.visits>0 && !n.ready))) return false;
  return true;
 }
@@ -110,7 +110,7 @@ inline std::string narrativeText(const Narrative& n) {
  if(page==2 && n.flags==kWatchedQuietly) text+="\nYou leave him room to read the board. He gives a small nod.";
  if(page==3 || page==4) text+=std::string("\n")+kCatSafetyNotice;
  if(n.stage==0 && n.ready) text+=std::string("\n")+(n.selection==0?"> ":"  ")+"Ask which special he is considering\n"+(n.selection==1?"> ":"  ")+"Let him compare quietly";
- text+=n.ready?"\nCross/R1: continue (next scene on another counter visit)":"\nCross/R1: return to menu";
+ text+=n.ready?"\nCross/R1: the scene continues":"\nCross/R1: return to menu";
  if(n.complete()) text+="\nQUEST COMPLETE - The right ramen. No currency or food reward.";
  return text;
 }
