@@ -324,6 +324,51 @@ inline std::array<ShopInteriorBox,kBossShopInteriorCount> shopVisitInteriorBoxes
     } break;
    default: break;
   }
+  // Living Worcester remaining-items: distinct readable
+  // arrangement, not only dressing. Non-colliding furniture moves
+  // to a per-venue layout (stool spacing and row depth, lantern
+  // span and height, noren spread, menu and shelf offset), so the
+  // room layout itself differs by establishment while the counter,
+  // tables, ticket machine, and shopkeeper footprints (the
+  // colliders and the fight geometry) stay exactly shared. Stools
+  // stay in front of the counter, the south exit lane stays clear,
+  // and identity reads by shape and position, never colour alone.
+  struct Arrangement { float stoolSpread,stoolZ,lanternX,lanternY,norenSpread,menuX,shelfX; };
+  static constexpr std::array<Arrangement,kBossCount> kArrangements{{
+   {2.60f,-3.55f,3.90f,2.00f,2.40f,0.00f,0.00f}, // Kettle: heavy row close to the kettle counter
+   {2.00f,-3.85f,3.20f,2.20f,1.80f,-0.60f,0.40f}, // Ledger: audited queue row
+   {2.80f,-3.65f,4.10f,2.30f,2.60f,0.00f,-0.30f}, // Conservatory: wide garden row, high globes
+   {1.90f,-3.70f,3.40f,2.15f,2.00f,0.50f,0.00f}, // Track Two: bolted commuter row
+   {2.70f,-3.80f,3.80f,1.95f,2.30f,-0.40f,0.30f}, // Regatta: dock-rail row
+   {2.20f,-3.90f,3.30f,2.25f,1.90f,0.00f,-0.50f}, // Proof Kitchen: seminar row
+   {2.50f,-3.60f,3.60f,2.05f,2.10f,0.60f,0.20f}, // Dead City: bench row
+   {2.30f,-3.75f,3.50f,2.10f,2.20f,-0.50f,-0.20f}, // Footbridge: kiosk row
+   {2.90f,-3.85f,4.00f,1.90f,2.50f,0.30f,0.50f}, // Orchard Shed: awning row
+   {2.40f,-3.50f,3.70f,2.00f,2.00f,0.00f,-0.40f}, // Vernon Hill: warm counter row
+   {2.10f,-3.95f,3.10f,2.35f,1.70f,-0.30f,0.00f}, // Bell Chamber: quiet row, high bells
+   {2.00f,-3.80f,3.25f,2.20f,1.85f,0.40f,-0.60f}, // Reading Room: catalogue row
+   {2.65f,-3.65f,3.85f,2.12f,2.35f,-0.60f,0.60f}, // Exchange: trading-pit row
+   {2.45f,-3.70f,3.55f,1.92f,2.15f,0.20f,-0.30f}, // Lantern House: low signed lanterns
+   {2.40f,-3.70f,3.60f,2.10f,2.20f,0.00f,0.00f}, // Kuru Kuru: the shared home row, unchanged
+   {2.75f,-3.60f,3.95f,2.02f,2.45f,0.50f,0.40f}, // Peanut: braising row
+   {2.15f,-3.90f,3.35f,2.28f,1.95f,-0.50f,-0.50f}, // Vessel Nine: clinical row
+   {2.85f,-3.95f,4.15f,2.32f,2.55f,0.00f,0.30f}, // Gilded Ladle: formal spaced row
+   {1.80f,-3.70f,3.00f,2.40f,1.60f,0.00f,0.00f}, // Fifth Bowl: spare row, five rings carry it
+  }};
+  const Arrangement& a=kArrangements[static_cast<std::size_t>(v.boss)];
+  int stool=0,noren=0;
+  for(auto& b:boxes) switch(b.kind) {
+   case ShopInteriorKind::Stool: {
+    const float t=static_cast<float>(stool++)/3.f; // 0..1 across the row
+    b.x=-a.stoolSpread+2.f*a.stoolSpread*t; b.z=a.stoolZ; break; }
+   case ShopInteriorKind::Lantern:
+    b.x=(b.x<0.f?-a.lanternX:a.lanternX); b.y=a.lanternY; break;
+   case ShopInteriorKind::Noren: {
+    const int n=noren++; b.x=(n==0?-a.norenSpread:(n==1?0.f:a.norenSpread)); break; }
+   case ShopInteriorKind::MenuBoard: b.x=a.menuX; break;
+   case ShopInteriorKind::Shelf: b.x=a.shelfX; break;
+   default: break; // counter, tables, ticket machine, shopkeeper, steam pots: shared footprints
+  }
   return boxes;
  }
  auto boxes=bossShopInterior(BossId::GoldenChicken);
@@ -344,6 +389,19 @@ inline std::array<ShopInteriorBox,kBossShopInteriorCount> shopVisitInteriorBoxes
   case ShopInteriorKind::Lantern: b.hx=0.18f; b.hy=0.18f; b.hz=0.18f; b.r=0.95f; b.g=0.90f; b.b=0.78f; break;
   default: break;
  }
+ // Lunch-car arrangement: a narrow stool row close to the counter,
+ // low period globes, tight noren. Colliding footprints unchanged.
+ { int stool=0,noren=0;
+   for(auto& b:boxes) switch(b.kind) {
+    case ShopInteriorKind::Stool: {
+     const float t=static_cast<float>(stool++)/3.f;
+     b.x=-2.0f+4.0f*t; b.z=-3.55f; break; }
+    case ShopInteriorKind::Lantern: b.x=(b.x<0.f?-3.0f:3.0f); b.y=1.95f; break;
+    case ShopInteriorKind::Noren: {
+     const int n=noren++; b.x=(n==0?-1.8f:(n==1?0.f:1.8f)); break; }
+    case ShopInteriorKind::MenuBoard: b.x=-0.4f; break;
+    default: break;
+   } }
  return boxes;
 }
 } // namespace ramen

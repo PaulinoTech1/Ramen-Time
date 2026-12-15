@@ -235,6 +235,39 @@ int main() {
   press(s); press(s);
   require(s.regionalActive() && s.regional->id()==id,"ordering starts every covered boss fight");
  }
+ // 7. Living Worcester remaining-items: distinct readable
+ // arrangement per venue. Non-colliding furniture positions form a
+ // unique layout signature for every boss visit and Miss Ramen;
+ // colliding footprints (counter, tables, ticket machine) and the
+ // shopkeeper stay exactly shared, stools stay in front of the
+ // counter, and no arranged box enters the south exit lane.
+ {
+  const auto shared=bossShopInterior(BossId::GoldenChicken);
+  std::string signatures[20];
+  for(int i=0;i<20;i++) {
+   ShopInteriorVisit v; v.active=true;
+   if(i<kBossCount) { v.kind=ShopVisitKind::BossShop; v.boss=static_cast<BossId>(i); }
+   else v.kind=ShopVisitKind::MissRamen;
+   const auto boxes=shopVisitInteriorBoxes(v);
+   for(std::size_t k=0;k<boxes.size();k++) {
+    const auto& b=boxes[k];
+    if(b.kind==ShopInteriorKind::Counter || b.kind==ShopInteriorKind::Table ||
+       b.kind==ShopInteriorKind::TicketMachine || b.kind==ShopInteriorKind::Shopkeeper)
+     require(b.x==shared[k].x && b.z==shared[k].z && b.hx==shared[k].hx && b.hz==shared[k].hz,
+      "colliding footprints stay shared in every arrangement");
+    if(b.kind==ShopInteriorKind::Stool)
+     require(std::fabs(b.x)<=3.2f && b.z>=-4.1f && b.z<=-3.3f,
+      "stools stay in front of the counter");
+    require(b.z<1.0f || b.kind==ShopInteriorKind::Table,
+     "arranged furniture stays out of the south exit lane");
+    signatures[i]+=std::to_string(static_cast<int>(b.x*100))+","+
+     std::to_string(static_cast<int>(b.y*100))+","+
+     std::to_string(static_cast<int>(b.z*100))+";";
+   }
+  }
+  for(int i=0;i<20;i++) for(int j=i+1;j<20;j++)
+   require(signatures[i]!=signatures[j],"every venue arrangement layout is distinct");
+ }
  std::cout<<"boss_shop_visit: "<<checks<<" checks passed\n";
  return 0;
 }
