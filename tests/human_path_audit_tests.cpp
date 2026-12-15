@@ -353,6 +353,7 @@ struct Follower {
   write("bettysInterior", ramen::saveHurricaneBettysInterior(session.bettysInterior));
   write("southbridgeNpcs", ramen::saveSouthbridgeNpcs(session.southbridgeNpcs));
   write("historicalNpcs", ramen::saveHistoricalNpcs(session.historicalNpcs));
+  write("gear", ramen::saveGear(session.gear));
   write("brothWalkers", ramen::saveBrothWalkers(session.brothWalkers));
   write("npcs", ramen::saveNpcRoster(session.npcs));
   write("npcMemory", ramen::saveNpcMemory(session.npcMemory));

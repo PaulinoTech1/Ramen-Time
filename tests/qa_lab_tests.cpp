@@ -4,7 +4,7 @@
 // replay asset is byte-identical to the checked-in golden, a
 // single replay run completes with the recorded checkpoints, two
 // runs agree (determinism), a mismatched seed refuses the run,
-// the 1 MiB text cap is enforced, the codec round-trips all 43
+// the 1 MiB text cap is enforced, the codec round-trips all 44
 // records from two scratch states with hash equality and
 // corruption rejection, and the result-line format stays
 // parseable single-line key=value text. The checks take no live
@@ -134,7 +134,7 @@ int main() {
  const QaCodecOutcome codec = qaCodecRoundTrip();
  check(codec.ok, "codec round-trip succeeds");
  check(codec.error.empty(), "codec round-trip has no setup error");
- check(codec.passed == 86, "codec round-trip passes 86 records (43 x 2 states)");
+ check(codec.passed == 88, "codec round-trip passes 88 records (44 x 2 states; RTGEAR added 2026-12-14)");
  check(codec.failed == 0, "codec round-trip fails 0 records");
  check(codec.hashMatch, "whole-session hash matches after a full reload");
  check(codec.detail.find("arena:ok;") != std::string::npos, "codec detail pins the arena record");
@@ -147,7 +147,7 @@ int main() {
  const std::string codecLine = qaCodecResultLine(codec);
  check(codecLine.find('\n') == std::string::npos, "codec result line has no newline");
  check(fieldValue(codecLine, "ok") == "1", "codec result line ok=1");
- check(fieldValue(codecLine, "passed") == "86", "codec result line passed=86");
+ check(fieldValue(codecLine, "passed") == "88", "codec result line passed=88");
  check(fieldValue(codecLine, "hash_match") == "1", "codec result line hash_match=1");
  // --- single-record helpers --------------------------------------
  {
