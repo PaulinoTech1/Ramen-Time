@@ -65,6 +65,20 @@ inline constexpr std::array<RegionalShopUnlock, kDistrictShopCount> kRegionalSho
  {"vegetable_broth",       "Vegetable Broth",       2},   // 9: Elm Park Bridge Noodle Cart
  {"paitan_broth",          "Paitan Broth",          2},   // 10: Underground Broth Laboratory (Tonkotsu Titan)
  {"wood_ear",              "Wood Ear Mushrooms",    2},   // 11: The Gilded Ladle (Truffle Tyrant)
+ // Liberated service append (Boss decision 2026-12-15): first-taste
+ // unlocks for indices 12-17, standard 2 bonus tickets. Ingredient
+ // ids are existing catalog entries not used by any earlier shop
+ // unlock, chosen to match the bowl: firm noodles that hold a
+ // departure schedule, the narutomaki spiral for the geometry
+ // kitchen, scallion oil for the harvest bowl, kombu for the clear
+ // resonance broth, miso tare for Margin-Note Miso, and golden
+ // chicken fat oil for the lantern house.
+ {"firm_low_hydration_noodles","Firm Low-Hydration Noodles",2}, // 12: Track Two
+ {"narutomaki",            "Narutomaki",            2},   // 13: The Proof Kitchen
+ {"scallion_oil",          "Scallion Oil",          2},   // 14: The Orchard Shed
+ {"kombu",                 "Kombu",                 2},   // 15: The Bell Chamber
+ {"miso_tare",             "Miso Tare",             2},   // 16: The Reading Room
+ {"chicken_fat_oil",       "Chicken Fat Oil",       2},   // 17: The Lantern House
 }};
 
 // Returns the smallest amount any present player actually received, so

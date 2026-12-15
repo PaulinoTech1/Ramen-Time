@@ -146,7 +146,7 @@ int main() {
   }
   // --- District ramen shops: serve/heal in every district that has one ---
   {
-    require(kDistrictShopCount == 12, "twelve district ramen shops are authored");
+    require(kDistrictShopCount == 18, "eighteen district ramen shops are authored (Boss 2026-12-15 liberated-service append)");
     std::set<AreaId> districtsWithShops;
     for (const auto& shop : kDistrictRamenShops) {
       districtsWithShops.insert(shop.area);

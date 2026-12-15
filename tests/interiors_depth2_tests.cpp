@@ -27,8 +27,9 @@ int main() {
  // --- Audit denominator: interiors and counter surfaces ---
  // Market hall counter, Technocopia lobby, Technocopia floor 6,
  // Miss Ramen interior + ordering, Hurricane Betty's interior,
- // 12 district shops, including the two liberated pig venues.
- require(kDistrictShopCount==12,"district shop catalog includes both liberated pig venues");
+ // 18 district shops: the two liberated pig venues plus the six
+ // seal venues liberated by Boss decision 2026-12-15 (indices 12-17).
+ require(kDistrictShopCount==18,"district shop catalog includes pig venues and the six 2026-12-15 liberated seal venues");
  require(MissRamenInterior::stepCount()==5 && HurricaneBettysInterior::stepCount()==5,"both diner tours audited");
 
  // --- 1. Miss Ramen order menu states how to choose and how to leave ---
