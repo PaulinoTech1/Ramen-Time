@@ -201,7 +201,7 @@ inline const char* slotBundleKeyMagic(const std::string& key) {
   {"historicalEasterEggs","RTHISTEGG"},
   {"historicalMap","RTHISTMAP"},{"bettysExterior","RTBETTYS"},
   {"bettysInterior","RTBETTIN"},{"southbridgeNpcs","RTSBNPC"},
-  {"historicalNpcs","RTHISTNPC"},{"brothWalkers","RTBROTH"},
+  {"historicalNpcs","RTHISTNPC"},{"gear","RTGEAR"},{"brothWalkers","RTBROTH"},
   {"npcs","RTNPC"},{"npcMemory","RTNPCMEM"},
   {"technocopia","RTTECHNO"},{"boss","RTBOSS"},
   {"domain","RTDOMAIN"},{"convergence","RTCONVERGE"},

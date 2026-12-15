@@ -1017,6 +1017,8 @@ void exploreCommon(Session& s,unsigned presence) {
 // One bowl offer from one slot: a fresh interact edge, then the dialogue
 // window elapses. Returns the stepsDone count after the offer.
 int offerBowl(Session& s,int slot,unsigned presence) {
+ float dx=0,dz=0; Convergence::seatOffset(s.convergence.stepsDone,dx,dz); // Phase E3 seat
+ s.world.walkers[static_cast<std::size_t>(slot)]={kConvergenceX+dx,kConvergenceZ+dz};
  auto press=idle(presence);
  press[static_cast<std::size_t>(slot)].interact=true;
  s.step(press,presence);

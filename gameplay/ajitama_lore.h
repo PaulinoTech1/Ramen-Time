@@ -191,33 +191,26 @@ inline std::string ajitamaLoreLine(AjitamaSpeakerKind kind,int key,bool postLoss
  else if(seals>=1) { out+=" "; out+=e->mid; }
  return out;
 }
-// Talk-banner dwell for a line carrying lore: the rumor runs long,
-// so the banner outlasts the fixed 240-tick talk banner and covers
-// the FULL composed text (talk line plus lore, 330-510 chars) at
-// the repo reading budget of 15-17 chars/sec: a 1.5 s glance
-// allowance plus 5 ticks per visible character (12 chars/sec
-// marginal, so speech slaved to the banner timer is never cut off
-// mid-sentence). Playtest fix 2026-12-12: the old formula saturated
-// at 300 chars and capped at 900 ticks, expiring long banners
-// early. The visible count saturates only at 702 chars (3600
-// ticks, past every composed lore banner) so corrupt text cannot
-// pin the surface or overflow.
+// Talk-banner dwell (Phase E2 banner discipline): lore text pages
+// at 170 chars with Confirm (text_presentation.h bannerPage), so
+// this dwell is per page, capped at the 6 s ceiling, and Session
+// holds the banner while pages remain: the reader paces lore, the
+// timer does not pin the card 29-44 s as the old full-text formula
+// (90+5/char uncapped) did. TTS completion is decoupled separately
+// (bannerSpeechTicks hold in voice_text.h), so speech is never cut
+// by page turns or banner expiry.
 inline int ajitamaLoreDwellTicks(const std::string& text) {
  std::size_t visible=0;
- for(char c:text) if(c!='\n' && visible<702) ++visible;
- const int reading=90+5*static_cast<int>(visible);
- return reading<240?240:reading;
+ for(char c:text) if(c!='\n' && visible<170) ++visible;
+ const int reading=90+3*static_cast<int>(visible);
+ return reading<240?240:(reading>360?360:reading);
 }
-// Text depth 4: the lore talk banner was the one reading-budget dwell
-// Longer prompts never reached (five talk sites). Longer stretches
-// floor, per-character budget, and cap by half again, like
-// bannerDwellTicks; off is byte-identical above.
 inline int ajitamaLoreDwellTicks(const std::string& text,bool longerPrompts) {
  if(!longerPrompts) return ajitamaLoreDwellTicks(text);
  std::size_t visible=0;
- for(char c:text) if(c!='\n' && visible<702) ++visible;
- const int reading=135+(15*static_cast<int>(visible))/2;
- return reading<360?360:reading;
+ for(char c:text) if(c!='\n' && visible<170) ++visible;
+ const int reading=135+5*static_cast<int>(visible);
+ return reading<360?360:(reading>540?540:reading);
 }
 inline bool validAjitamaLore() {
  int perArea[12]={};

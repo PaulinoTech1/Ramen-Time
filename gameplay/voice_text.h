@@ -571,7 +571,7 @@ inline std::string voiceCounterDialogue(const Session& s,unsigned presence) {
  if(s.customer.open) return voiceShapeModalText(customerText(s.customer),false);
  if(s.festival.open()) return "";
  const std::string modal=storyModalText(s.quests,s.story.visits,StoryTrigger::Counter,&s.storyQuests.debate,&s.storyQuests.restaurant,&s.storyQuests.competition,&s.storyQuests.lateNight,s.clock.minuteOfDay,s.storyQuests.selection);
- if(!modal.empty()) return voiceShapeModalText(modal,false);
+ if(!modal.empty()) return ""; // story modal is not dialogue: live counter speech silences (r1_m5 pin)
  return cookGreeting(s.meal,presence,s.progress.openingVictory,sealCount(s.bossProgress),s.bossProgress.susanoDefeated); // the cook talking; the menu board stays silent
 }
 inline std::string voicePracticeRoosterText(const Session& s,unsigned presence) {
@@ -675,7 +675,7 @@ inline std::string speakableText(const Session& s,unsigned presence) {
  if(!s.ambientText.empty() && s.ambientTextTicks>0 && s.ambientText.rfind("Practice Rooster:",0)==0) return s.ambientText;
  if(s.world.exploring && s.map.open) return "";
  if(s.ambientTextTicks>0 && s.ambientText==s.npcDialogueBanner && !s.npcDialogueSpeech.empty()) return s.npcDialogueSpeech;
- if(s.domainShowScene.active) return "";
+ if(s.domainShowScene.active) return s.ambientText; // scene line is authored dialogue (DECISIONS: ambient + TTS)
  if(s.world.exploring) {
   if(s.genoScene.active) return s.genoScene.dialogue.empty()?std::string{}:"GENO: "+s.genoScene.dialogue;
   if(s.chats.active()) return voiceChatLine(s.chats);
@@ -692,7 +692,25 @@ inline std::string speakableText(const Session& s,unsigned presence) {
  return "";
 }
 inline void announceVoiceFrame(Session& s,unsigned presence) {
- const auto dialogue=speakableText(s,presence);
+ auto dialogue=speakableText(s,presence);
+ // Phase E2 TTS decoupling: speech completion no longer rides the
+ // banner timer. A fresh dialogue line arms a hold for its estimated
+ // speech length; if the banner expires or pages first, the hold
+ // keeps the speakable alive until the estimate ends, so the queue
+ // never stops mid-sentence. A new line replaces the hold at once
+ // (advance-interrupts), and modal/map silence still wins below.
+ if(!dialogue.empty() && dialogue!=s.voiceHoldText) {
+  s.voiceHoldText=dialogue;
+  s.voiceHoldUntilTick=s.sessionTick+bannerSpeechTicks(dialogue);
+ } else if(dialogue.empty() && !s.voiceHoldText.empty()
+     && s.sessionTick<s.voiceHoldUntilTick && !s.map.open
+     && !s.genoScene.active && !s.domainShowScene.active
+     && !s.chats.active() && !s.winter.modalActive() && !s.fortuneBlocking()
+     && !s.challenge.open && !s.cooking.open && !s.builder.open
+     && !s.progress.shopOpen && !s.tutorial.active && !s.tutorialBoss.active) {
+  dialogue=s.voiceHoldText;
+ }
+ if(s.sessionTick>=s.voiceHoldUntilTick && dialogue!=s.voiceHoldText) s.voiceHoldText.clear();
  const bool showQuest=dialogue.empty() && s.world.exploring && !s.map.open && !s.genoScene.active && !s.domainShowScene.active
    && !s.chats.active() && !s.winter.modalActive() && !s.fortuneBlocking()
    && !s.challenge.open && !s.cooking.open && !s.builder.open

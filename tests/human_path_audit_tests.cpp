@@ -174,17 +174,39 @@ struct Follower {
  // fight, a modal, or the cap.
  bool walkTo(float tx, float tz, float radius, int cap) {
   const AreaId start = s->world.area;
+  float best = 1e9f; int sinceBest = 0, sidestep = 0; float side = 1.f;
   for (int t = 0; t < cap; ++t) {
    if (!s->world.exploring || s->regional.has_value() || modalOpen() || s->world.area != start) return false;
    const auto& w0 = s->world.walkers[0];
-   if (std::hypot(tx - w0.x, tz - w0.z) <= radius) return true;
+   const float dist = std::hypot(tx - w0.x, tz - w0.z);
+   if (dist <= radius) return true;
+   // Facade clusters (entrance posts + menu board) can pin a
+   // straight-line walker in a pocket a human would sidestep out
+   // of: after 120 ticks without closing distance, walk
+   // perpendicular for 60 ticks, alternating sides.
+   if (dist < best - 0.05f) { best = dist; sinceBest = 0; }
+   else if (++sinceBest > 120 && sidestep == 0) {
+    sidestep = 30; sinceBest = 0;
+    // Alternate sides, but near a walk bound sidestep toward the
+    // district centre, never out through a gate.
+    side = -side;
+    if (std::abs(w0.x) > 5.5f || std::abs(w0.z) > 7.5f) {
+     const float dx = tx - w0.x, dz = tz - w0.z, d = std::hypot(dx, dz);
+     const float px = -dz / d, pz = dx / d;
+     side = (std::hypot(w0.x + px, w0.z + pz) < std::hypot(w0.x - px, w0.z - pz)) ? 1.f : -1.f;
+    }
+   }
    Inputs in = makeIdle(presence);
    for (unsigned i = 0; i < 12; ++i) {
     if ((humans() & (1u << i)) == 0) continue;
     const auto& w = s->world.walkers[i];
     const float dx = tx - w.x, dz = tz - w.z, d = std::hypot(dx, dz);
-    if (d > 0.05f) { in[i].x = dx / d; in[i].z = dz / d; }
+    if (d > 0.05f) {
+     if (sidestep > 0) { in[i].x = side * -dz / d; in[i].z = side * dx / d; }
+     else { in[i].x = dx / d; in[i].z = dz / d; }
+    }
    }
+   if (sidestep > 0) --sidestep;
    step(in);
   }
   return false;
@@ -331,6 +353,7 @@ struct Follower {
   write("bettysInterior", ramen::saveHurricaneBettysInterior(session.bettysInterior));
   write("southbridgeNpcs", ramen::saveSouthbridgeNpcs(session.southbridgeNpcs));
   write("historicalNpcs", ramen::saveHistoricalNpcs(session.historicalNpcs));
+  write("gear", ramen::saveGear(session.gear));
   write("brothWalkers", ramen::saveBrothWalkers(session.brothWalkers));
   write("npcs", ramen::saveNpcRoster(session.npcs));
   write("npcMemory", ramen::saveNpcMemory(session.npcMemory));
@@ -639,7 +662,16 @@ bool follow(Follower& f) {
    }
   }
 
-  // 1. Collect instructions.
+  // 1. Collect instructions. Inside a shop Collect is a no-op:
+  //    leave by the south door first, as the shop text names.
+  if (s.shopVisit.active && has(goal, "Square (Collect)")) {
+   for (int t = 0; t < 1500 && f.s->shopVisit.active; ++t) {
+    Inputs walk = makeIdle(f.presence); walk[0].z = 1.f;
+    walk[0].x = std::clamp(0.f - f.s->shopVisit.x[0], -1.f, 1.f);
+    f.step(walk);
+   }
+   continue;
+  }
   if (has(goal, "Press Square (Collect)") && s.world.area != AreaId::Market) { f.press(&Input::collect); continue; }
   // The objective sends the player to the ramen counter: the guide's
   // button legend names the key that opens it in the Market.
@@ -722,7 +754,13 @@ bool follow(Follower& f) {
     continue;
    }
   }
-  f.walkTo(tx, tz, 0.7f, 1500);
+  // A boss door prompts within radius 2 of its spot; a person
+  // presses Confirm when the prompt appears instead of walking
+  // into the facade cluster (or, at the Golden rematch, on into
+  // the overlapping west-gate disc, which auto-crosses on phone).
+  const bool doorTarget = mapArea == s.world.area &&
+      (objective.phase == Phase::NextSeal || objective.phase == Phase::GoldenRematch || objective.phase == Phase::DomainCharge);
+  f.walkTo(tx, tz, doorTarget ? 1.4f : 0.7f, 1500);
   if (f.s->world.area != before || f.s->regional.has_value() || f.modalOpen()) continue;
   const int side = f.gateSideAt(tx, tz);
   for (int c = 0; c < 40 && f.s->world.gateCooldown > 0; ++c) f.idle();

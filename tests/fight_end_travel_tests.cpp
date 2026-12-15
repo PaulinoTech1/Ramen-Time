@@ -354,7 +354,7 @@ int main() {
   { auto& gld=s.bossProgress.bosses[static_cast<std::size_t>(BossId::GoldenChicken)]; gld.defeated=true; gld.encountered=true; gld.bestPhase=3; }
   for(int t=0;t<25;t++) s.step(idle(),1); // drain the enter cooldown
   require(s.world.gateCooldown==0,"the enter cooldown is drained");
-  s.world.walkers[0]={5.f,-2.f};
+  { float dx,dz; Convergence::seatOffset(0,dx,dz); s.world.walkers[0]={5.f+dx,-2.f+dz}; } // E3: first bowl seat
   require(s.world.nearConvergenceCircle(0),"the walker stands at the convergence circle");
   auto press=idle(); press[0].interact=true; s.step(press,1); // step inside the shop
   for(int t=0;t<1500 && s.shopVisit.active && !s.shopVisit.nearCounter(0);t++){auto w=idle();w[0].z=-1.f;w[0].x=std::clamp(((t/150)%5==0?0.f:(t/150)%5==1?2.6f:(t/150)%5==2?-2.6f:(t/150)%5==3?4.8f:-4.8f)-s.shopVisit.x[0],-1.f,1.f);s.step(w,1);}

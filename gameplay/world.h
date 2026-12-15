@@ -374,7 +374,7 @@ struct ChunkDetail { int chunk{-1},count{}; WorldLod lod{WorldLod::Unloaded}; st
 // Hill, Golden rematch, Bancroft miniature), gate plates, and
 // facade rows outside the walk bounds are deliberately not colliders.
 struct PropCollider { AreaId area; float x; float z; float r; const char* name; };
-inline constexpr std::array<PropCollider,226> kPropColliders{{
+inline constexpr std::array<PropCollider,175> kPropColliders{{
  {AreaId::WorcesterCommon,0.f,0.f,1.25f,"Burnside Fountain basin"},
  {AreaId::WorcesterCommon,-6.8f,3.4f,0.5f,"Common tree planter"},
  {AreaId::WorcesterCommon,6.8f,3.4f,0.5f,"Common tree planter"},
@@ -401,7 +401,7 @@ inline constexpr std::array<PropCollider,226> kPropColliders{{
  {AreaId::SouthbridgeStreet,kMissRamenX,kMissRamenZ,0.45f,"Miss Ramen diner"},
  {AreaId::SouthbridgeStreet,-5.95f,-2.9f,0.25f,"Miss Ramen entrance west post"},
  {AreaId::SouthbridgeStreet,-4.15f,-2.9f,0.2f,"Miss Ramen entrance east post"},
- {AreaId::SouthbridgeStreet,-3.65f,-2.9f,0.3f,"Miss Ramen menu board"},
+ {AreaId::SouthbridgeStreet,-3.65f,-2.9f,0.12f,"Miss Ramen menu board"},
  {AreaId::SouthbridgeStreet,kHurricaneBettysX,kHurricaneBettysZ,0.45f,"Hurricane Betty's"},
  {AreaId::SouthbridgeStreet,kTotalityWallX,kTotalityWallZ,0.45f,"Totality wall"},
  {AreaId::SouthbridgeStreet,kChimneyworksX,kChimneyworksZ,0.45f,"chimneyworks"},
@@ -584,64 +584,6 @@ inline constexpr std::array<PropCollider,226> kPropColliders{{
  {AreaId::ElmPark,0.f,-3.5f,0.45f,"snowfield kiosk counter"},
  {AreaId::WorcesterCommon,kBellTowerX,kBellTowerZ,0.45f,"bell tower counter"},
  {AreaId::Market,-5.f,-2.f,0.45f,"Golden rematch counter"},
- // Living Worcester Phase D1 entrance frames (Portland Street and
- // Worcester Common): posts and menu boards at the functional
- // triggers, imposed like the Harding Kettle porch. The approach
- // lane between the posts stays clear.
- {AreaId::PortlandStreet,-5.99f,1.1f,0.25f,"Ledger & Ladle entrance west post"},
- {AreaId::PortlandStreet,-4.01f,1.1f,0.25f,"Ledger & Ladle entrance east post"},
- {AreaId::PortlandStreet,-3.55f,1.1f,0.3f,"Ledger & Ladle menu board"},
- {AreaId::PortlandStreet,4.01f,1.1f,0.25f,"Track Two entrance west post"},
- {AreaId::PortlandStreet,5.99f,1.1f,0.25f,"Track Two entrance east post"},
- {AreaId::PortlandStreet,6.45f,1.1f,0.3f,"Track Two menu board"},
- {AreaId::PortlandStreet,-5.99f,-2.9f,0.25f,"Lantern House entrance west post"},
- {AreaId::PortlandStreet,-4.01f,-2.9f,0.25f,"Lantern House entrance east post"},
- {AreaId::PortlandStreet,-3.55f,-2.9f,0.3f,"Lantern House menu board"},
- {AreaId::WorcesterCommon,4.01f,1.1f,0.25f,"Conservatory entrance west post"},
- {AreaId::WorcesterCommon,5.99f,1.1f,0.25f,"Conservatory entrance east post"},
- {AreaId::WorcesterCommon,6.45f,1.1f,0.3f,"Conservatory menu board"},
- {AreaId::WorcesterCommon,-0.99f,7.58f,0.25f,"Proof Kitchen entrance west post"},
- {AreaId::WorcesterCommon,0.99f,7.58f,0.25f,"Proof Kitchen entrance east post"},
- {AreaId::WorcesterCommon,1.45f,7.58f,0.3f,"Proof Kitchen menu board"},
- {AreaId::WorcesterCommon,-4.99f,8.0f,0.25f,"Bell Chamber entrance west post"},
- {AreaId::WorcesterCommon,-3.01f,8.0f,0.25f,"Bell Chamber entrance east post"},
- {AreaId::WorcesterCommon,-2.55f,8.0f,0.3f,"Bell Chamber menu board"},
- {AreaId::WorcesterCommon,-5.99f,1.1f,0.25f,"Gilded Ladle entrance west post"},
- {AreaId::WorcesterCommon,-4.01f,1.1f,0.25f,"Gilded Ladle entrance east post"},
- {AreaId::WorcesterCommon,-3.55f,1.1f,0.3f,"Gilded Ladle menu board"},
- // Living Worcester Phase D2 entrance frames (citywide remainder):
- // posts and menu boards at the functional triggers, imposed like
- // the Harding Kettle porch; approach lanes stay clear.
- {AreaId::Canal,-5.99f,-2.90f,0.25f,"Vessel Nine entrance west post"},
- {AreaId::Canal,-4.01f,-2.90f,0.25f,"Vessel Nine entrance east post"},
- {AreaId::Canal,-3.55f,-2.90f,0.3f,"Vessel Nine menu board"},
- {AreaId::KelleySquare,-5.99f,-2.90f,0.25f,"The Peanut entrance west post"},
- {AreaId::KelleySquare,-4.01f,-2.90f,0.25f,"The Peanut entrance east post"},
- {AreaId::KelleySquare,-3.55f,-2.90f,0.3f,"The Peanut menu board"},
- {AreaId::KelleySquare,2.01f,-3.90f,0.25f,"The Reading Room entrance west post"},
- {AreaId::KelleySquare,3.99f,-3.90f,0.25f,"The Reading Room entrance east post"},
- {AreaId::KelleySquare,4.45f,-3.90f,0.3f,"The Reading Room menu board"},
- {AreaId::NorwichStreet,2.01f,2.10f,0.25f,"Dead City Midnight Broth Stand entrance west post"},
- {AreaId::NorwichStreet,3.99f,2.10f,0.25f,"Dead City Midnight Broth Stand entrance east post"},
- {AreaId::NorwichStreet,4.45f,2.10f,0.3f,"Dead City Midnight Broth Stand menu board"},
- {AreaId::SouthbridgeStreet,-0.99f,2.10f,0.25f,"Vernon Hill Wok-Hei entrance west post"},
- {AreaId::SouthbridgeStreet,0.99f,2.10f,0.25f,"Vernon Hill Wok-Hei entrance east post"},
- {AreaId::SouthbridgeStreet,1.45f,2.10f,0.3f,"Vernon Hill Wok-Hei menu board"},
- {AreaId::QuinsigamondLake,2.21f,3.30f,0.25f,"Regatta Point Brine Shack entrance west post"},
- {AreaId::QuinsigamondLake,4.19f,3.30f,0.25f,"Regatta Point Brine Shack entrance east post"},
- {AreaId::QuinsigamondLake,4.65f,3.30f,0.3f,"Regatta Point Brine Shack menu board"},
- {AreaId::QuinsigamondLake,2.01f,-3.90f,0.25f,"The Orchard Shed entrance west post"},
- {AreaId::QuinsigamondLake,3.99f,-3.90f,0.25f,"The Orchard Shed entrance east post"},
- {AreaId::QuinsigamondLake,4.45f,-3.90f,0.3f,"The Orchard Shed menu board"},
- {AreaId::ElmPark,-0.99f,-4.40f,0.25f,"The Footbridge entrance west post"},
- {AreaId::ElmPark,0.99f,-4.40f,0.25f,"The Footbridge entrance east post"},
- {AreaId::ElmPark,1.45f,-4.40f,0.3f,"The Footbridge menu board"},
- {AreaId::ShrewsburyStreet,4.01f,2.10f,0.25f,"Shrewsbury Exchange Noodle Bar entrance west post"},
- {AreaId::ShrewsburyStreet,5.99f,2.10f,0.25f,"Shrewsbury Exchange Noodle Bar entrance east post"},
- {AreaId::ShrewsburyStreet,6.45f,2.10f,0.3f,"Shrewsbury Exchange Noodle Bar menu board"},
- {AreaId::ShrewsburyStreet,-0.99f,-3.40f,0.25f,"Restaurant Row Tasting Hall entrance west post"},
- {AreaId::ShrewsburyStreet,0.99f,-3.40f,0.25f,"Restaurant Row Tasting Hall entrance east post"},
- {AreaId::ShrewsburyStreet,1.45f,-3.40f,0.3f,"Restaurant Row Tasting Hall menu board"},
 }};
 // Push a walker out of every solid prop in the area. Returns true if
 // any push happened. A walker exactly at a prop centre is pushed
@@ -1736,7 +1678,7 @@ inline std::string worldText(const DistrictWorld& w,unsigned presence,bool canal
   if(w.area==AreaId::Market) { text+=areaArrivalLine(w.area,missRamenEnterable,bossDiscovered); text+="\n"; }
   if(w.area==AreaId::Market) {
    if(goldenDefeated) text+="The Golden Chicken is beaten, but it returns for a rematch. Step inside the Kuru Kuru Ramen Counter and press Confirm to step inside, walk to the counter, and order The Four-Ajitama Bowl again.\n";
-   else if(goldenRematchAvailable) text+="The Golden Chicken has returned to the Market. All fourteen seals are collected. Step inside the Kuru Kuru Ramen Counter and press Confirm to step inside, walk to the counter, and order The Four-Ajitama Bowl for the final rematch.\n";
+   else if(goldenRematchAvailable) text+="The Golden Chicken has returned to the Market.\nAll fourteen seals are collected.\nStep inside the Kuru Kuru Ramen Counter and press Confirm to step inside, walk to the counter, and order The Four-Ajitama Bowl for the final rematch.\n";
    text+="Green Hill Park (east): Worcester's largest park, almost 500 acres, Green family estate since 1754. Press Confirm to examine it.\n";
    // Historical Easter eggs (M7): bitmask follows kHistoricalEasterEggs
    // order (see gameplay/historical_easter_eggs.h): bit 0 smiley, 1 valentines.

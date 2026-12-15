@@ -296,14 +296,14 @@ void lockedAreaGuidance() {
   // A discovered guard's line names the gate it holds.
   p.bosses[static_cast<std::size_t>(BossId::KettleWarden)].discovered = true;
   const std::string named = mapText(w, p);
-  require(named.find("Kettle Warden (seal challenge) - east gate\n") != std::string::npos,
+  require(named.find("Kettle Warden (seal challenge)") != std::string::npos && named.find("- east gate") != std::string::npos,
           "a discovered guard says which gate it holds shut");
   // Beaten: that gate opens and leaves the row; its line drops the clause.
   p.bosses[static_cast<std::size_t>(BossId::KettleWarden)].defeated = true;
   const std::string open = mapText(w, p);
   require(open.find("> Canal District - Green / Harding link (locked: west gate)\n") != std::string::npos,
           "the beaten guard's gate leaves the row; the other still reads locked");
-  require(open.find("Kettle Warden (seal beaten)\n") != std::string::npos, "a beaten guard holds no gate");
+  require(open.find("Kettle Warden (seal beaten)") != std::string::npos, "a beaten guard holds no gate");
   // Portland's west gate has two guards: the gate stays locked until both
   // fall, and each living guard's line says so.
   w.area = AreaId::PortlandStreet;

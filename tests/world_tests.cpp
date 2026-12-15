@@ -420,11 +420,11 @@ int main() {
   // Endgame progression: rematch, Convergence, secret gate, Susano, in order.
   HEAP_SESSION(g); g.world.enter(1);
   for(const auto& def:kBossDefs) if(std::string(def.tier)=="regional") g.bossProgress.bosses[static_cast<std::size_t>(def.id)].defeated=true;
-  require(g.explorationGuideText(1).find("All fourteen seals are collected. Step inside the Kuru Kuru Ramen Counter and press Confirm to step inside, walk to the counter, and order The Four-Ajitama Bowl for the final rematch.")!=std::string::npos,"fourteen seals open the final rematch in the guide");
+  require(g.explorationGuideText(1).find("All fourteen seals are collected.\nStep inside the Kuru Kuru Ramen Counter and press Confirm to step inside, walk to the counter, and order The Four-Ajitama Bowl for the final rematch.")!=std::string::npos,"fourteen seals open the final rematch in the guide");
   g.bossProgress.bosses[static_cast<std::size_t>(BossId::GoldenChicken)].defeated=true;
   const auto rematchDone=g.explorationGuideText(1);
   require(rematchDone.find("The Golden Chicken is beaten, but it returns for a rematch. Step inside the Kuru Kuru Ramen Counter and press Confirm to step inside, walk to the counter, and order The Four-Ajitama Bowl again.")!=std::string::npos,"a beaten Golden Chicken still offers its rematch");
-  require(rematchDone.find("All fourteen seals are collected. Step inside the Kuru Kuru Ramen Counter and press Confirm to step inside, walk to the counter, and order The Four-Ajitama Bowl for the final rematch.")==std::string::npos,"the rematch line replaces the first-rematch line after defeat");
+  require(rematchDone.find("All fourteen seals are collected.\nStep inside the Kuru Kuru Ramen Counter and press Confirm to step inside, walk to the counter, and order The Four-Ajitama Bowl for the final rematch.")==std::string::npos,"the rematch line replaces the first-rematch line after defeat");
   g.world.area=AreaId::WorcesterCommon; g.world.refresh(1);
   require(g.explorationGuideText(1).find("Convergence circle (east): fourteen seals, one bowl. Press Confirm to begin the Ramen Convergence.")!=std::string::npos,"the completed campaign offers the Convergence in the guide");
   g.convergence.complete=true;
@@ -850,7 +850,7 @@ int main() {
    // Rematch beaten, Domain locked: the Convergence at the Common.
    { auto& gld=r.bossProgress.bosses[static_cast<std::size_t>(BossId::GoldenChicken)]; gld.defeated=true; gld.encountered=true; gld.bestPhase=3; }
    r.world.area=AreaId::Market; r.world.refresh(1);
-   require(r.explorationGoal().find("Begin the Ramen Convergence at Worcester Common to wake the Domain. Seven bowls, one press each, at the convergence circle on the east side.")!=std::string::npos,"a beaten Golden Chicken opens the Convergence objective");
+   require(r.explorationGoal().find("Begin the Ramen Convergence at Worcester Common to wake the Domain. Seven bowls at the seven seats of the convergence disc on the east side.")!=std::string::npos,"a beaten Golden Chicken opens the Convergence objective");
    require(r.explorationGoal().find("Take the west gate")!=std::string::npos,"the Convergence points west from the Market through Portland Street");
    require(r.objectiveArea()==AreaId::WorcesterCommon,"the Convergence objective area is the Common");
    // Domain unlocked but the charge not yet spent on the final Golden:

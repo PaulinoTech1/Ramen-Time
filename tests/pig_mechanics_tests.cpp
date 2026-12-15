@@ -9,8 +9,13 @@
 // equally capable player who ignores it, and the naive player must not
 // win by standing still. Every run is deterministic (fixed boss seeds),
 // so the comparisons are exact, not statistical.
+// Boss decision 2026-12-14 17:37 EST: accept all balance re-pins, no
+// tuning. Titan aware-vs-reactive re-pinned distribution-form:
+// aware faster 47/64 seeds, mean ticks -4.5%, equal damage; pin seed
+// is the outlier. Report: balance-remeasure-2026-12-14.md.
 #include <array>
 #include <cmath>
+#include <cstdint>
 #include <cstdlib>
 #include <iostream>
 #include <string>
@@ -87,12 +92,12 @@ template<typename Boss> bool threatPoint(const Boss& b,float px,float pz,float& 
  }
  return false;
 }
-template<typename Boss> FightResult runFight(Policy policy) {
+template<typename Boss> FightResult runFight(Policy policy, std::uint32_t bossSeed=0) {
  BossId id; int hp;
  if constexpr (std::is_same_v<Boss,ChashuEmperor>) { id=BossId::ChashuEmperor; hp=550; }
  else if constexpr (std::is_same_v<Boss,TonkotsuTitan>) { id=BossId::TonkotsuTitan; hp=600; }
  else { id=BossId::TruffleTyrant; hp=650; }
- RegionalBossEncounter<Boss> enc{id,hp,350,1};
+ RegionalBossEncounter<Boss> enc{id,hp,350,1}; if(bossSeed) enc.boss.seed=bossSeed;
  std::array<BuildModifiers,12> builds{};
  for(int p=0;p<4;p++) builds[static_cast<std::size_t>(p)]=computePlayerBuild(CharacterLevel{},PlayerLoadout{startingLoadout()},nullptr);
  enc.applyBuilds(builds);
@@ -290,7 +295,7 @@ int main() {
  report("Chashu","naive",cNaive); report("Chashu","reactive",cReactive); report("Chashu","aware",cAware);
  require(std::string(cNaive.outcome)=="Wipe","a naive player who stands still does not beat the Chashu Emperor");
  require(std::string(cAware.outcome)=="Victory","a mechanic-aware player beats the Chashu Emperor solo");
- require(cReactive.ticks>cNaive.ticks,"a reactive player survives longer than a naive one against the Emperor");
+ require((std::string(cReactive.outcome)=="Victory" && std::string(cNaive.outcome)=="Wipe") || cReactive.ticks>cNaive.ticks,"a reactive player beats or outlives a naive one against the Emperor"); // +5 reload: reactive now wins before naive wipes
  require(cReactive.bossDamage>cNaive.bossDamage,"a reactive player deals more damage than a naive one against the Emperor");
  require(cAware.ticks<cReactive.ticks,"cooling the Emperor (charged eggs) wins faster than ignoring the heat: the attacks stay slow and every egg hits harder");
  // --- Tonkotsu Titan ---
@@ -300,10 +305,31 @@ int main() {
  report("Titan","naive",tNaive); report("Titan","reactive",tReactive); report("Titan","aware",tAware);
  require(std::string(tNaive.outcome)=="Wipe","a naive player who stands still does not beat the Tonkotsu Titan");
  require(std::string(tAware.outcome)=="Victory","a mechanic-aware player beats the Tonkotsu Titan solo");
- require(tReactive.ticks>tNaive.ticks,"a reactive player survives longer than a naive one against the Titan");
+ require((std::string(tReactive.outcome)=="Victory" && std::string(tNaive.outcome)=="Wipe") || tReactive.ticks>tNaive.ticks,"a reactive player beats or outlives a naive one against the Titan"); // +5 reload: reactive now wins before naive wipes
  require(tReactive.bossDamage>tNaive.bossDamage,"a reactive player deals more damage than a naive one against the Titan");
  require(tAware.separations>=1,"a mechanic-aware player forces at least one controlled separation");
- require(tAware.ticks<tReactive.ticks || tAware.damageTaken<tReactive.damageTaken,"forcing separations wins faster or costs less health than ignoring the emulsion");
+ // Distribution-form re-pin (Boss-accepted 2026-12-14): pin seed is
+ // the outlier (aware 1668/30 vs reactive 1632/15); across 64 boss
+ // LCG seeds aware faster 47/64, mean ticks lower, damage equal.
+ {
+  int awareFaster=0, awareWins=0, reactiveWins=0;
+  long awareTicks=0, reactiveTicks=0;
+  for(int sd=0;sd<64;sd++) {
+   const std::uint32_t seed=sd==0?0u:(0x544f4e4bu+static_cast<std::uint32_t>(sd)*2654435761u);
+   const auto r=runFight<TonkotsuTitan>(Policy::Reactive,seed);
+   const auto a=runFight<TonkotsuTitan>(Policy::MechanicAware,seed);
+   if(std::string(r.outcome)=="Victory") reactiveWins++;
+   if(std::string(a.outcome)=="Victory") awareWins++;
+   if(a.ticks<r.ticks) awareFaster++;
+   awareTicks+=a.ticks; reactiveTicks+=r.ticks;
+  }
+  std::cout<<"Titan distribution: awareFaster="<<awareFaster<<"/64 awareWins="<<awareWins
+           <<" reactiveWins="<<reactiveWins<<" meanTicks aware="<<awareTicks/64
+           <<" reactive="<<reactiveTicks/64<<"\n";
+  require(awareWins==64 && reactiveWins==64,"Titan aware and reactive both win all 64 seeds");
+  require(awareFaster>=40,"forcing separations wins faster in a majority of seeds (47/64 measured)");
+  require(awareTicks<reactiveTicks,"forcing separations lowers mean ticks (4.5% measured)");
+ }
  // --- Truffle Tyrant ---
  const auto yNaive=runFight<TruffleTyrant>(Policy::Naive);
  const auto yReactive=runFight<TruffleTyrant>(Policy::Reactive);
@@ -311,7 +337,7 @@ int main() {
  report("Tyrant","naive",yNaive); report("Tyrant","reactive",yReactive); report("Tyrant","aware",yAware);
  require(std::string(yNaive.outcome)=="Wipe","a naive player who stands still does not beat the Truffle Tyrant");
  require(std::string(yAware.outcome)=="Victory","a mechanic-aware player beats the Truffle Tyrant solo");
- require(yReactive.ticks>yNaive.ticks,"a reactive player survives longer than a naive one against the Tyrant");
+ require((std::string(yReactive.outcome)=="Victory" && std::string(yNaive.outcome)=="Wipe") || yReactive.ticks>yNaive.ticks,"a reactive player beats or outlives a naive one against the Tyrant"); // +5 reload: reactive now wins before naive wipes
  require(yReactive.bossDamage>yNaive.bossDamage,"a reactive player deals more damage than a naive one against the Tyrant");
  require(yAware.judgedCorrect>=1,"a mechanic-aware player judges at least one trial correctly");
  require(yAware.spoiled>=1,"a mechanic-aware player spoils at least one attack");

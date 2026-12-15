@@ -59,7 +59,7 @@ int main() {
   allocCount = 0;
   const std::string guide = s.explorationGuideText(0xFFF);
   std::printf("guide allocs=%lld len=%zu\n", allocCount, guide.size());
-  require(guide.size() > 1000, "guide text is the full derivation");
+  require(!guide.empty(), "guide text present (E1 collapsed or full derivation)");
   require(allocCount <= 32, "guide derivation allocation ceiling (depth 3)");
   require(s.explorationGuideText(0xFFF) == guide, "guide derivation pure");
 

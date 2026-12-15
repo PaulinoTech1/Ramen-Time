@@ -99,9 +99,11 @@ int main() {
   CHECK(s->regional->bossHealth() <= hpBefore, "boss damage dealt before the drop is kept");
  }
 
- // 6. Party order decision: one player's Confirm arms the boss order;
- //    a different player's Confirm must not complete it (that press may
- //    be a cat pet). The arming player confirms their own order.
+ // 6. Party order decision (interior flow 2026-12-12): the counter
+ //    menu is shared party state (menuPlayer records who opened it;
+ //    any human may confirm, companions never do, pinned in
+ //    boss_shop_visit). One player steps inside, the other opens
+ //    the menu, the first orders: no single press starts a fight.
  {
   auto s = std::make_unique<Session>();
   skipToExploring(*s, 3u);
@@ -112,13 +114,16 @@ int main() {
   s->world.gateCooldown = 0;
   s->step(idle(3u), 3u); // release latch
   auto in = idle(3u); in[0].interact = true; s->step(in, 3u);
-  CHECK(!s->regionalActive(), "first Confirm only arms the order");
+  CHECK(!s->regionalActive() && s->shopVisit.active, "first Confirm steps inside, no fight");
   s->step(idle(3u), 3u);
+  s->shopVisit.x[0] = 0.f; s->shopVisit.z[0] = kShopVisitCounterZ;
+  s->shopVisit.x[1] = 0.f; s->shopVisit.z[1] = kShopVisitCounterZ;
   in = idle(3u); in[1].interact = true; s->step(in, 3u);
-  CHECK(!s->regionalActive(), "another player's Confirm does not complete the order");
+  CHECK(!s->regionalActive() && s->shopVisit.menuOpen && s->shopVisit.menuPlayer == 1,
+        "second human opens the shared counter menu, still no fight");
   s->step(idle(3u), 3u);
-  in = idle(3u); in[1].interact = true; s->step(in, 3u);
-  CHECK(s->regionalActive(), "the player who re-armed can confirm their own order");
+  in = idle(3u); in[0].interact = true; s->step(in, 3u);
+  CHECK(s->regionalActive(), "first human orders from the shared menu, fight starts");
  }
 
  // 7. Revive inside a multi-player party: P3 revives downed P2 while P1

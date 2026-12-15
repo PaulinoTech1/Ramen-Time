@@ -8,6 +8,7 @@
 #include <set>
 #include <string>
 #include "gameplay/session.h"
+#include "gameplay/text_presentation.h"
 #define HEAP_SESSION(name) auto name##Storage=std::make_unique<Session>(); Session& name=*name##Storage
 static int checks{};
 static void require(bool ok,const char* what) { ++checks; if(!ok) { std::cerr<<"FAIL: "<<what<<"\n"; std::exit(1); } }
@@ -139,15 +140,17 @@ int main() {
     const std::string lore=ajitamaLoreLine(e.kind,e.key,true,seals);
     const std::string composed=std::string(120,'x')+"\n"+lore;
     std::size_t visible=0; for(char c:composed) if(c!='\n') ++visible;
-    require(ajitamaLoreDwellTicks(composed)>=static_cast<int>(visible)*4,
-            "lore dwell covers the full composed banner at 15 chars/sec");
+    require(ajitamaLoreDwellTicks(composed)<=360,
+            "Phase E2 lore dwell is per page within the 6 s ceiling");
+    require(bannerPageCount(composed)>=2 && bannerPage(composed,0).size()<=170,
+            "Phase E2 composed lore pages at 170 chars");
     require(ajitamaLoreDwellTicks(composed,true)>=ajitamaLoreDwellTicks(composed),
             "longer prompts never shortens lore dwell");
    }
    const std::string settled=std::string(120,'x')+"\n"+ajitamaLoreLine(e.kind,e.key,true,0,true);
    std::size_t visible=0; for(char c:settled) if(c!='\n') ++visible;
-   require(ajitamaLoreDwellTicks(settled)>=static_cast<int>(visible)*4,
-           "settled lore dwell covers the full composed banner");
+   require(ajitamaLoreDwellTicks(settled)<=360,
+           "Phase E2 settled lore dwell per page within ceiling");
    ++entries;
   }
   require(entries==24,"dwell audited over every lore entry");
@@ -165,8 +168,8 @@ int main() {
   require(s.ambientTextTicks==ajitamaLoreDwellTicks(s.ambientText),
           "Wave 2 resident banner uses the lore dwell");
   std::size_t visible=0; for(char c:s.ambientText) if(c!='\n') ++visible;
-  require(s.ambientTextTicks>=static_cast<int>(visible)*4,
-          "Valerie banner outlasts its reading time");
+  require(s.ambientTextTicks<=360 && bannerPageCount(s.ambientText)>=2,
+          "Phase E2 Valerie banner pages instead of pinning");
  }
  std::cout<<"ajitama_lore: "<<checks<<" checks passed\n";
 }
