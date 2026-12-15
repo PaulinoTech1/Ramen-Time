@@ -251,7 +251,8 @@ inline std::array<ShopInteriorBox,kBossShopInteriorCount> shopVisitInteriorBoxes
      case ShopInteriorKind::Lantern: b.hx=0.16f; b.hy=0.16f; b.hz=0.16f; b.r=0.92f; b.g=0.88f; b.b=0.76f; break;
      case ShopInteriorKind::Stool: b.hx=0.24f; b.hz=0.24f; break;
      default: break;
-    } break;
+    }
+   break;
    case BossId::Glassbeak: // The Conservatory: tall glass noren, seedling shelf, globe lanterns
     for(auto& b:boxes) switch(b.kind) {
      case ShopInteriorKind::Noren: b.hy=0.95f; b.r=0.62f; b.g=0.78f; b.b=0.72f; break;
@@ -259,7 +260,8 @@ inline std::array<ShopInteriorBox,kBossShopInteriorCount> shopVisitInteriorBoxes
      case ShopInteriorKind::SteamPot: b.hx=0.34f; b.hy=0.24f; b.hz=0.34f; break;
      case ShopInteriorKind::Lantern: b.hx=0.20f; b.hy=0.20f; b.hz=0.20f; b.r=0.94f; b.g=0.92f; b.b=0.80f; break;
      default: break;
-    } break;
+    }
+   break;
    case BossId::RailConductor: // Track Two: bolted stools, departure-board shelf, iron noren
     for(auto& b:boxes) switch(b.kind) {
      case ShopInteriorKind::Noren: b.hx=0.50f; b.r=0.28f; b.g=0.30f; b.b=0.36f; break;
@@ -267,7 +269,8 @@ inline std::array<ShopInteriorBox,kBossShopInteriorCount> shopVisitInteriorBoxes
      case ShopInteriorKind::Stool: b.y=0.36f; b.hy=0.36f; b.r=0.32f; b.g=0.34f; b.b=0.38f; break;
      case ShopInteriorKind::Lantern: b.hx=0.18f; b.hy=0.24f; b.hz=0.18f; break;
      default: break;
-    } break;
+    }
+   break;
    case BossId::ChalkComb: // The Proof Kitchen: chalkboard shelf, narrow stools, paper lanterns
     for(auto& b:boxes) switch(b.kind) {
      case ShopInteriorKind::Shelf: b.y=1.95f; b.hy=0.42f; b.r=0.22f; b.g=0.26f; b.b=0.24f; break;
@@ -275,7 +278,8 @@ inline std::array<ShopInteriorBox,kBossShopInteriorCount> shopVisitInteriorBoxes
      case ShopInteriorKind::Stool: b.hx=0.22f; b.hz=0.22f; break;
      case ShopInteriorKind::SteamPot: b.hx=0.36f; b.hz=0.36f; break;
      default: break;
-    } break;
+    }
+   break;
    case BossId::Bellringer: // The Bell Chamber: felt stools, rope shelf, small bell lanterns
     for(auto& b:boxes) switch(b.kind) {
      case ShopInteriorKind::Stool: b.hx=0.30f; b.hz=0.30f; b.r=0.44f; b.g=0.40f; b.b=0.36f; break;
@@ -283,7 +287,8 @@ inline std::array<ShopInteriorBox,kBossShopInteriorCount> shopVisitInteriorBoxes
      case ShopInteriorKind::Lantern: b.hx=0.15f; b.hy=0.20f; b.hz=0.15f; b.r=0.78f; b.g=0.66f; b.b=0.40f; break;
      case ShopInteriorKind::Noren: b.hy=0.80f; b.r=0.52f; b.g=0.48f; b.b=0.42f; break;
      default: break;
-    } break;
+    }
+   break;
    case BossId::TruffleTyrant: // The Gilded Ladle: formal spacing, cloche shelf, globe lanterns
     for(auto& b:boxes) switch(b.kind) {
      case ShopInteriorKind::Shelf: b.y=1.80f; b.hz=0.26f; b.r=0.30f; b.g=0.26f; b.b=0.22f; break;
@@ -292,14 +297,16 @@ inline std::array<ShopInteriorBox,kBossShopInteriorCount> shopVisitInteriorBoxes
      case ShopInteriorKind::Lantern: b.hx=0.19f; b.hy=0.19f; b.hz=0.19f; b.r=0.96f; b.g=0.90f; b.b=0.74f; break;
      case ShopInteriorKind::SteamPot: b.hx=0.30f; b.hy=0.20f; b.hz=0.30f; break;
      default: break;
-    } break;
+    }
+   break;
    case BossId::LanternFowl: // The Lantern House: signed lanterns at the counter, warm noren
     for(auto& b:boxes) switch(b.kind) {
      case ShopInteriorKind::Lantern: b.y=1.95f; b.hx=0.26f; b.hy=0.34f; b.hz=0.26f; b.r=0.98f; b.g=0.82f; b.b=0.46f; break;
      case ShopInteriorKind::Noren: b.r=0.72f; b.g=0.52f; b.b=0.30f; break;
      case ShopInteriorKind::Shelf: b.y=1.45f; break;
      default: break;
-    } break;
+    }
+   break;
    // Living Worcester Phase D2 interior identity (citywide
    // remainder): same non-colliding dressing rule as D1.
    case BossId::TonkotsuTitan: // Vessel Nine: tank pots, clipboard shelf, clinical noren
@@ -309,7 +316,8 @@ inline std::array<ShopInteriorBox,kBossShopInteriorCount> shopVisitInteriorBoxes
      case ShopInteriorKind::Noren: b.hx=0.42f; b.r=0.66f; b.g=0.72f; b.b=0.74f; break;
      case ShopInteriorKind::Lantern: b.hx=0.16f; b.hy=0.16f; b.hz=0.16f; b.r=0.92f; b.g=0.94f; b.b=0.90f; break;
      default: break;
-    } break;
+    }
+   break;
    case BossId::ChashuEmperor: // The Peanut: braising pots, imperial shelf, heavy stools
     for(auto& b:boxes) switch(b.kind) {
      case ShopInteriorKind::SteamPot: b.hx=0.50f; b.hy=0.40f; b.hz=0.50f; b.r=0.34f; b.g=0.28f; b.b=0.24f; break;
@@ -317,7 +325,8 @@ inline std::array<ShopInteriorBox,kBossShopInteriorCount> shopVisitInteriorBoxes
      case ShopInteriorKind::Stool: b.hx=0.34f; b.hz=0.34f; break;
      case ShopInteriorKind::Noren: b.r=0.58f; b.g=0.34f; b.b=0.22f; break;
      default: break;
-    } break;
+    }
+   break;
    case BossId::ArchivistChick: // The Reading Room: stack shelf, catalogue noren, lamp globes
     for(auto& b:boxes) switch(b.kind) {
      case ShopInteriorKind::Shelf: b.y=1.95f; b.hy=0.55f; b.hz=0.36f; b.r=0.40f; b.g=0.32f; b.b=0.24f; break;
@@ -325,7 +334,8 @@ inline std::array<ShopInteriorBox,kBossShopInteriorCount> shopVisitInteriorBoxes
      case ShopInteriorKind::Lantern: b.hx=0.17f; b.hy=0.17f; b.hz=0.17f; b.r=0.94f; b.g=0.86f; b.b=0.66f; break;
      case ShopInteriorKind::Stool: b.hx=0.26f; b.hz=0.26f; break;
      default: break;
-    } break;
+    }
+   break;
    case BossId::LatticeBantam: // Dead City stand: bench pots, pegboard shelf, steel noren
     for(auto& b:boxes) switch(b.kind) {
      case ShopInteriorKind::SteamPot: b.hx=0.46f; b.hy=0.34f; b.hz=0.46f; b.r=0.44f; b.g=0.46f; b.b=0.48f; break;
@@ -333,7 +343,8 @@ inline std::array<ShopInteriorBox,kBossShopInteriorCount> shopVisitInteriorBoxes
      case ShopInteriorKind::Noren: b.hx=0.44f; b.r=0.38f; b.g=0.40f; b.b=0.42f; break;
      case ShopInteriorKind::Stool: b.hx=0.30f; b.hz=0.30f; b.r=0.36f; b.g=0.34f; b.b=0.32f; break;
      default: break;
-    } break;
+    }
+   break;
    case BossId::ChimneyRooster: // Vernon Hill Wok-Hei: flue pots, soot shelf, warm stools
     for(auto& b:boxes) switch(b.kind) {
      case ShopInteriorKind::SteamPot: b.y=0.92f; b.hx=0.48f; b.hy=0.38f; b.hz=0.48f; b.r=0.30f; b.g=0.26f; b.b=0.24f; break;
@@ -341,7 +352,8 @@ inline std::array<ShopInteriorBox,kBossShopInteriorCount> shopVisitInteriorBoxes
      case ShopInteriorKind::Noren: b.r=0.52f; b.g=0.36f; b.b=0.26f; break;
      case ShopInteriorKind::Lantern: b.r=0.98f; b.g=0.76f; b.b=0.42f; break;
      default: break;
-    } break;
+    }
+   break;
    case BossId::BrineMatriarch: // Regatta Point: dock pots, pennant shelf, salt stools
     for(auto& b:boxes) switch(b.kind) {
      case ShopInteriorKind::SteamPot: b.hx=0.44f; b.hz=0.44f; b.r=0.58f; b.g=0.62f; b.b=0.64f; break;
@@ -349,7 +361,8 @@ inline std::array<ShopInteriorBox,kBossShopInteriorCount> shopVisitInteriorBoxes
      case ShopInteriorKind::Noren: b.r=0.40f; b.g=0.56f; b.b=0.62f; break;
      case ShopInteriorKind::Stool: b.hx=0.28f; b.hz=0.28f; b.r=0.52f; b.g=0.44f; b.b=0.34f; break;
      default: break;
-    } break;
+    }
+   break;
    case BossId::OrchardHen: // The Orchard Shed: crate shelf, orchard-sign noren, light stools
     for(auto& b:boxes) switch(b.kind) {
      case ShopInteriorKind::Shelf: b.y=1.40f; b.hz=0.38f; b.r=0.56f; b.g=0.44f; b.b=0.30f; break;
@@ -357,7 +370,8 @@ inline std::array<ShopInteriorBox,kBossShopInteriorCount> shopVisitInteriorBoxes
      case ShopInteriorKind::SteamPot: b.hx=0.36f; b.hz=0.36f; break;
      case ShopInteriorKind::Stool: b.hx=0.24f; b.hz=0.24f; break;
      default: break;
-    } break;
+    }
+   break;
    case BossId::BlizzardBroody: // The Footbridge: frost noren, mitten shelf, radiator lanterns
     for(auto& b:boxes) switch(b.kind) {
      case ShopInteriorKind::Noren: b.hy=0.88f; b.r=0.74f; b.g=0.82f; b.b=0.86f; break;
@@ -365,7 +379,8 @@ inline std::array<ShopInteriorBox,kBossShopInteriorCount> shopVisitInteriorBoxes
      case ShopInteriorKind::Lantern: b.r=0.98f; b.g=0.84f; b.b=0.52f; break;
      case ShopInteriorKind::Stool: b.hx=0.28f; b.hz=0.28f; break;
      default: break;
-    } break;
+    }
+   break;
    case BossId::BrothBroker: // Shrewsbury Exchange: ticker shelf, exchange noren, pit stools
     for(auto& b:boxes) switch(b.kind) {
      case ShopInteriorKind::Shelf: b.y=2.02f; b.hy=0.14f; b.r=0.24f; b.g=0.24f; b.b=0.22f; break;
@@ -373,7 +388,8 @@ inline std::array<ShopInteriorBox,kBossShopInteriorCount> shopVisitInteriorBoxes
      case ShopInteriorKind::Stool: b.hx=0.26f; b.hz=0.26f; break;
      case ShopInteriorKind::SteamPot: b.hx=0.40f; b.hz=0.40f; break;
      default: break;
-    } break;
+    }
+   break;
    default: break;
   }
   // Living Worcester remaining-items: distinct readable
