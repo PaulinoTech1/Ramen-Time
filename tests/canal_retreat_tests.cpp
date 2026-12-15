@@ -73,6 +73,15 @@ static int deferTick(Session& s,unsigned presence,int n,Inputs (*gen)(int)) {
  }
  return -1;
 }
+// Quest 12 (the Alleyway Chairman) reaches its branch on Market visit 3
+// and comes first in story order. It is a walking event that never opens
+// a branch, so a check of the generic quest 13 branch across visits
+// settles it the way a player would.
+static void settleChairman(Session& s) {
+ s.quests.discover(12); s.quests.activate(12);
+ chairmanRecord(s.quests,true,0,false);
+ storyChoose(s.quests,s.progress,12,0,3,false);
+}
 int main() {
  // --- 1. Retreat opens the quest-13 branch visibly; X dismisses it. ---
  {
@@ -106,43 +115,39 @@ int main() {
   require(s.quests.choices[13]==0 && s.quests.stages[13]==2,"no-input: the quest stays pending after auto-defer");
   require(walksRight(s,3),"no-input: P1 walks after auto-defer");
  }
- // --- 3. Generic Market branch (quest 12): one Confirm resolves it. ---
+ // --- 3. Quest 12 (the Alleyway Chairman) is a walking event: after a
+ // retreat it never takes the frame, P1 walks at once, and the Market
+ // line says where the regulars' crate is. ---
  {
   HEAP_SESSION(s); exploreIn(s,AreaId::Canal,3);
-  // Quest 12's branch clock is 3: pre-seed visits so it is at branch
-  // on the first Market visit (as the probe did), else quest 13 owns
-  // the frame instead.
+  // Quest 12's branch clock is 3: pre-seed visits so it is pending on
+  // the first Market visit (as the probe did).
   s.world.visits[0]=10; s.storyQuests.lastMarketVisit=10;
   require(s.quests.discover(12),"quest 12 discovered");
   require(s.quests.activate(12),"quest 12 activated");
   require(retreats(s,3),"quest 12: retreat reaches the Market");
   s.step(idle(),3);
-  require(s.marketStoryModalOpen(),"quest 12: branch owns the frame after arrival");
-  require(!s.marketStoryModalText().empty(),"quest 12: branch text renders");
-  pressX(s,3,0);
-  require(s.quests.choices[12]==1,"quest 12: one Confirm records the choice");
-  // Quest 13 is next in order and now owns the frame; dismiss it too
-  // (Rumor: first Confirm notes the wrong hour, second defers).
-  require(s.marketStoryModalOpen(),"quest 12: the next branch (quest 13) follows");
-  pressX(s,3,0); pressX(s,3,0);
-  require(!s.marketStoryModalOpen(),"quest 12: branches close after the choices");
-  require(walksRight(s,3),"quest 12: P1 walks after the choice");
+  require(!s.marketStoryModalOpen(),"quest 12: the Chairman never takes the frame on arrival");
+  require(s.marketSignalLine().find("crate")!=std::string::npos,"quest 12: the Market line points at the regulars' crate");
+  require(walksRight(s,3),"quest 12: P1 walks straight after the retreat");
+  require(s.quests.choices[12]==0 && s.quests.stages[12]==2,"quest 12: nothing is chosen by arriving");
  }
- // --- 4. Generic branch auto-defers with no input; re-opens next visit. ---
+ // --- 4. Generic branch (quest 13) auto-defers with no input; re-opens next visit. ---
  {
   HEAP_SESSION(s); exploreIn(s,AreaId::Canal,3);
-  // Pre-seed visits so quest 12 is at branch (branch clock 3).
-  s.world.visits[0]=10; s.storyQuests.lastMarketVisit=10;
-  require(s.quests.discover(12),"quest 12b discovered");
-  require(s.quests.activate(12),"quest 12b activated");
-  require(retreats(s,3),"quest 12b: retreat reaches the Market");
+  require(retreats(s,3),"quest 13b: retreat reaches the Market");
+  s.step(idle(),3);
+  require(s.marketStoryModalOpen(),"quest 13b: the branch owns the frame after arrival");
   for(int t=0;t<1500;t++) s.step(idle(),3);
-  require(!s.marketStoryModalOpen(),"quest 12b: branch auto-defers with no input");
-  require(s.quests.choices[12]==0 && s.quests.stages[12]==2,"quest 12b: the quest stays pending after auto-defer");
-  require(walksRight(s,3),"quest 12b: P1 walks after auto-defer");
+  require(!s.marketStoryModalOpen(),"quest 13b: branch auto-defers with no input");
+  require(s.quests.choices[13]==0 && s.quests.stages[13]==2,"quest 13b: the quest stays pending after auto-defer");
+  require(walksRight(s,3),"quest 13b: P1 walks after auto-defer");
+  // Quest 12 comes up on visit 2 and is first in story order; settle it
+  // as a player would so the generic branch is what this checks.
+  settleChairman(s);
   s.world.visits[0]++; // a new Market visit
   s.step(idle(),3);
-  require(s.marketStoryModalOpen(),"quest 12b: the branch re-opens on the next visit");
+  require(s.marketStoryModalOpen(),"quest 13b: the branch re-opens on the next visit");
  }
  // --- 5. Trapped-save repair: REAL round-trip (save -> fresh Session -> load). ---
  // Trap a session, serialize RTQUEST + RTWORLD, restore into a FRESH
@@ -157,6 +162,9 @@ int main() {
    s.world.visits[0]=40; s.storyQuests.lastMarketVisit=40;
    require(s.quests.discover(13),"repair: quest 13 discovered");
    require(s.quests.activate(13),"repair: quest 13 activated");
+   // Quest 12 is first in story order and is a walking event now; a save
+   // at visit 40 has long since settled it, so the reopen below is quest 13's.
+   settleChairman(s);
    s.step(idle(),3);
    require(s.marketStoryModalOpen(),"repair: trapped state has the branch open");
    qtxt=saveQuests(s.quests); wtxt=saveWorld(s.world);
@@ -200,21 +208,19 @@ int main() {
  // so without the absolute cap this branch would never defer. The cap
  // must fire at 3600 open ticks regardless of waggle.
  {
+  // Quest 12 is a walking event now and the only visit-gated Market
+  // quests (12, 21) never open a branch, so there is no generic branch
+  // to starve. Waggling past the old cap never opens one or holds P1.
   HEAP_SESSION(s); exploreIn(s,AreaId::Canal,3);
   s.world.visits[0]=10; s.storyQuests.lastMarketVisit=10;
   require(s.quests.discover(12),"waggle12 discovered");
   require(s.quests.activate(12),"waggle12 activated");
   require(retreats(s,3),"waggle12: retreat reaches the Market");
-  s.step(idle(),3);
-  require(s.marketStoryModalOpen(),"waggle12: branch owns the frame after arrival");
-  for(int t=0;t<3000;t++) s.step(waggleGen(t),3);
-  require(s.marketStoryModalOpen(),"waggle12: nav waggle holds the branch open past the idle limit (cap not yet fired)");
-  const int d=deferTick(s,3,1000,waggleGen);
-  require(d>0 && d<=1000,"waggle12: branch defers under continued waggle (absolute open cap)");
-  require(s.quests.choices[12]==0 && s.quests.stages[12]==2,"waggle12: the quest stays pending after cap defer");
-  require(walksRight(s,3),"waggle12: P1 walks after cap defer");
-  s.world.visits[0]++; s.step(idle(),3);
-  require(s.marketStoryModalOpen(),"waggle12: the branch re-opens on the next visit");
+  bool everOpen=false;
+  for(int t=0;t<4000;t++) { s.step(waggleGen(t),3); everOpen=everOpen || s.marketStoryModalOpen(); }
+  require(!everOpen,"waggle12: the Chairman never opens a branch on its own, waggle or not");
+  require(s.quests.choices[12]==0 && s.quests.stages[12]==2,"waggle12: the quest stays pending");
+  require(walksRight(s,3),"waggle12: P1 walks");
  }
  // --- 8. Fix-round: quest-13 late-night branch + nav waggle still defers. ---
  // Same starvation in the late-night path: any selection/stage change
@@ -230,19 +236,21 @@ int main() {
   require(d>0 && d<=1000,"waggle13: branch defers under continued waggle (absolute open cap)");
   require(s.quests.choices[13]==0 && s.quests.stages[13]==2,"waggle13: the quest stays pending after cap defer");
   require(walksRight(s,3),"waggle13: P1 walks after cap defer");
+  settleChairman(s);
   s.world.visits[0]++; s.step(idle(),3);
   require(s.marketStoryModalOpen(),"waggle13: the branch re-opens on the next visit");
  }
  // --- 9. Fix-round: non-host-slot waggle still defers (cap), never resolves. ---
- // Direct storyStep with hostSlot=0: slot 1 waggles every 2 ticks and
+ // Quest 13 is the one Market quest that still opens a branch (12 and 21
+ // are walking events). Direct storyStep with hostSlot=0: slot 1 waggles every 2 ticks and
  // Confirms every 30 ticks. Slot-1 nav resets the idle counter and
  // slot-1 Confirm must never resolve the choice; the cap must fire.
  {
   StoryQuestRuntime rt; QuestLog log; CampaignProgress prog;
-  require(log.discover(12),"hostwaggle discovered");
-  require(log.activate(12),"hostwaggle activated");
-  const int clock=10; // >= storyBranchClock(12)
-  require(storyPendingQuest(log,clock,StoryTrigger::Market)==12,"hostwaggle: pending quest is 12");
+  require(log.discover(13),"hostwaggle discovered");
+  require(log.activate(13),"hostwaggle activated");
+  const int clock=1; // quest 13 is always at its branch; quest 12 (a walking event, branch clock 3) is not yet
+  require(storyPendingQuest(log,clock,StoryTrigger::Market)==13,"hostwaggle: pending quest is 13");
   int open=0; bool deferred=false;
   for(int t=0;t<4000;t++) {
    auto in=idle();
@@ -253,7 +261,7 @@ int main() {
   }
   require(open>=3000,"hostwaggle: non-host waggle holds the branch open past the idle limit");
   require(deferred,"hostwaggle: the branch defers under non-host waggle (absolute open cap)");
-  require(log.choices[12]==0,"hostwaggle: non-host Confirm never resolves the choice");
+  require(log.choices[13]==0,"hostwaggle: non-host Confirm never resolves the choice");
  }
  // --- 10. Fix-round: Counter trigger never defers (cap is Market-only). ---
  // Quest 6's debate branch under the Counter trigger must stay open
