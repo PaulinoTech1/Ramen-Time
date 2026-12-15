@@ -45,8 +45,8 @@ int main() {
   require(std::string(e.mid)!=e.late,"mid and late codas differ per speaker");
  }
  for(int o=0;o<4;o++) require(perOpinion[o]==6,"six speakers per opinion");
- require(perName[static_cast<int>(AjitamaEventName::ShellShock)]==16,"Shell Shock is the majority name");
- require(perName[static_cast<int>(AjitamaEventName::HumanitysLastBowl)]==1,"the nihilist name stays rare");
+ require(perName[static_cast<int>(AjitamaEventName::ShellShock)]==10,"Shell Shock 10/24 plurality, under half (Boss 2026-12-15)");
+ require(perName[static_cast<int>(AjitamaEventName::HumanitysLastBowl)]==2,"the nihilist name stays rarest at 2/24");
  // No covered area argues with one voice: its two speakers differ.
  for(int a=0;a<12;a++) {
   int seen=-1; int count=0;
