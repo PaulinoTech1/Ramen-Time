@@ -1522,16 +1522,18 @@ struct Session {
    else if(world.area==AreaId::SouthbridgeStreet) {
     // Wayfinding (re-base): the patch's shorter diner sentence plus
     // the remaining-press counter (audit M2), composed with the live
-    // resolver name. The live "Do not leave Southbridge Street until
-    // the tour is done." clause is kept: it is the only line that
-    // tells the player not to abandon the tour mid-way. The "five
-    // times outside / five more times inside" prose is subsumed by
-    // the counter ("Looks left outside: 5 of 5." fresh).
+    // resolver name. The gates still stay shut until the #812 is
+    // cooked; the sentence invites June instead of forbidding the
+    // street. The "five times outside / five more times inside"
+    // prose is subsumed by the counter ("Looks left outside: 5 of 5."
+    // fresh).
     // Living Worcester PR4: no click-through examine gate. The
     // diner door admits the party directly; the tour content is
     // optional inspection inside ("Look around the diner").
+    // The stay lock still holds the gates. The sentence invites
+    // June's cook instead of forbidding the street.
     line="Next: "+errandName+" is the lunch car diner on the west side. Press Confirm (X) to step inside and cook the #812 with June.";
-    line+=" Do not leave Southbridge Street until the #812 is cooked.";
+    line+=" June will cook it with you when you step inside.";
    }
    else if(world.area==AreaId::Market || world.area==AreaId::PortlandStreet || world.area==AreaId::QuinsigamondLake) {
     const auto dir=firstGateDirection(AreaId::SouthbridgeStreet);
@@ -2024,7 +2026,7 @@ struct Session {
  std::string stayInAreaReason() const {
   const auto o=objectiveState();
   if(o.phase==ObjectivePhase::Recovery && !missInterior.sequenceComplete && world.area==AreaId::SouthbridgeStreet)
-   return "Stay on Southbridge Street until the #812 is cooked.";
+   return "The #812 is waiting with June inside.";
   return "";
  }
  // Guidance depth 2: low HP routed to healing only through the
@@ -2887,6 +2889,24 @@ struct Session {
   if(!out.empty()) { const std::string sig=promptSignalSuffix(); if(!sig.empty()) out+="\n"+sig; }
   return out;
  }
+ // People the Confirm press would actually talk to. Away-lines are
+ // not included: nobody is there. Used so the quest line yields the
+ // top of the guide, and the voice, to a person in reach.
+ std::string nearbyTalkPrompt(unsigned presence) const {
+  std::string out;
+  auto add=[&](const std::string& block) {
+   if(block.find("to talk")==std::string::npos && block.find("to chat")==std::string::npos) return;
+   if(!out.empty()) out.push_back('\n');
+   out+=block;
+  };
+  add(selectionPromptLines(presence));
+  add(chatPromptLines(presence));
+  add(npcPromptLines(presence));
+  add(walkupPromptLines(presence));
+  add(crazyNpcPromptLines(presence));
+  add(storyNpcBodyPromptLines(presence));
+  return out;
+ }
  // Batch F (R5): the signal vocabulary, defined once here and reused
  // by the prompt helpers, the guide head, and the counter text
  // (native.cpp). Every signal pairs a symbol with text, uses no hue
@@ -3251,18 +3271,30 @@ struct Session {
  // full guide for the show window; map and journal stay complete.
  std::string collapsedGuideText(unsigned presence) const {
   std::string out;
+  // A person in reach leads. The quest stays as a shorter
+  // encouragement under them, so the objective does not hide the talk.
+  const auto people=nearbyTalkPrompt(presence);
   const auto wipe=regionalWipeRetryLine(presence);
   if(!wipe.empty()) out=guidanceBudgetTrim(wipe,kCurrentStepBudget);
   else {
    const auto quest=questGuidance();
-   if(!quest.empty()) out=guidanceBudgetTrim(quest,kCurrentStepBudget);
+   if(!quest.empty()) out=guidanceBudgetTrim(quest,people.empty()?kCurrentStepBudget:96);
+  }
+  if(!people.empty()) {
+   const auto lead=guidanceFirstPromptLine(people);
+   if(!lead.empty()) out=out.empty()?lead:lead+"\n"+out;
   }
   std::string prompt;
   const auto bosses=bossPromptLines(presence);
   if(!bosses.empty()) prompt=guidanceFirstPromptLine(bosses);
   if(prompt.empty()) { const auto gates=gatePromptLines(presence); if(!gates.empty()) prompt=guidanceFirstPromptLine(gates); }
-  if(prompt.empty()) { const auto heal=healGuidanceLine(presence); if(!heal.empty()) prompt=guidanceFirstPromptLine(heal); }
-  if(prompt.empty()) { const auto talk=npcPromptLines(presence); if(!talk.empty()) prompt=guidanceFirstPromptLine(talk); }
+  // Talk is already the lead when someone is in reach. Heal fills
+  // the prompt slot only when nobody is.
+  if(prompt.empty() && people.empty()) {
+   const auto heal=healGuidanceLine(presence);
+   if(!heal.empty()) prompt=guidanceFirstPromptLine(heal);
+   if(prompt.empty()) { const auto talk=npcPromptLines(presence); if(!talk.empty()) prompt=guidanceFirstPromptLine(talk); }
+  }
   if(!prompt.empty()) { if(!out.empty()) out+='\n'; out+=prompt; }
   if(!out.empty()) out+='\n';
   out+=clockText(clock);
@@ -3331,7 +3363,7 @@ struct Session {
   // because the guide is re-derived live from walker positions.
   std::string head;
   head.reserve(1024+(completeGameMode?0:guide.size()));
-  // A8: the wipe-retry line reads first, ahead of the objective:
+  // A8: the wipe-retry line reads first, ahead of everything else:
   // it is the standing offer for the wiped boss, and the wiped
   // boss's own challenge prompt is suppressed below while the
   // offer is live. The wording scopes to the wiped boss's
@@ -3339,6 +3371,12 @@ struct Session {
   // not covered here.
   const auto wipeRetry=regionalWipeRetryLine(presence);
   if(!wipeRetry.empty()) head=wipeRetry;
+  // A person the press would talk to leads the quest. The objective
+  // stays under them as encouragement, so it does not hide the talk.
+  // The wipe offer, when live, stays above both.
+  const std::string people=nearbyTalkPrompt(presence);
+  const bool talkLed=!people.empty();
+  if(talkLed) { if(!head.empty()) head+='\n'; head+=people; }
   const auto goal=explorationGoal();
   const auto quest=separateQuest?questGuidance():std::string{};
   // Text depth 2: the goal is one derivation but several sentences;
@@ -3608,19 +3646,15 @@ struct Session {
   // talk prompts; their individual chat/NPC/walk-up lines are
   // suppressed by talkPromptSuppressedBySelection, and
   // single-candidate players keep today's prompts unchanged below.
+  // When a person is already leading the guide, these blocks are
+  // that lead; adding them again would repeat the invitation.
+  if(!talkLed) {
   const auto selection=selectionPromptLines(presence);
   if(!selection.empty()) { if(!head.empty()) head+="\n"; head+=selection; }
   // Feel Alive A14: NPC talk prompts sit with the boss prompts (both
   // are Confirm actions; bosses route first, so bosses read first).
   const auto talk=npcPromptLines(presence);
   if(!talk.empty()) { if(!head.empty()) head+="\n"; head+=talk; }
-  // Feel Alive A10: chat discovery rides with the talk prompts. The
-  // Nearby profile lines name who is standing near (a presence fact,
-  // shown even where a fight or landmark would win the press); the
-  // chat prompt lines name only the presses the chat branch would
-  // actually win. Chats route after landmarks and before NPC talk.
-  const auto nearby=nearbyProfiles(chats,world,presence&4095u,winter.progress.stage>0,fortune.complete());
-  if(!nearby.empty()) { if(!head.empty()) head+="\n"; head+=nearby.substr(0,nearby.size()-1); }
   const auto chatsPrompt=chatPromptLines(presence);
   if(!chatsPrompt.empty()) { if(!head.empty()) head+="\n"; head+=chatsPrompt; }
   // Feel Alive A11: walk-up talk prompts ride with the chat prompts
@@ -3632,6 +3666,14 @@ struct Session {
   if(!crazyPrompt.empty()) { if(!head.empty()) head+="\n"; head+=crazyPrompt; }
   const auto storyBodyPrompt=storyNpcBodyPromptLines(presence);
   if(!storyBodyPrompt.empty()) { if(!head.empty()) head+="\n"; head+=storyBodyPrompt; }
+  }
+  // Feel Alive A10: chat discovery rides with the talk prompts. The
+  // Nearby profile lines name who is standing near (a presence fact,
+  // shown even where a fight or landmark would win the press); the
+  // chat prompt lines name only the presses the chat branch would
+  // actually win. Chats route after landmarks and before NPC talk.
+  const auto nearby=nearbyProfiles(chats,world,presence&4095u,winter.progress.stage>0,fortune.complete());
+  if(!nearby.empty()) { if(!head.empty()) head+="\n"; head+=nearby.substr(0,nearby.size()-1); }
   // Day 3 G9/G10: the first-time hints sit after the action prompts, so
   // they never push the objective or a live prompt out of the first
   // lines, and before the area detail, so a new player reads them
@@ -9059,22 +9101,19 @@ struct Session {
      const auto nearSb=static_cast<SouthbridgeNpcId>(resolvedId);
      if(!world.nearGate(i)) {
       recordSouthbridgeTalkMemory(nearSb,static_cast<int>(i));
-      // Intuitiveness (F4): during Recovery, June points at the tour
-      // state instead of rotating lines; rotation is not consumed.
-      // Counts reuse the guide head's derivation.
+      // During Recovery, June still talks as herself. The errand is
+      // one encouragement after her line, not a replacement.
+      std::string juneNudge;
       if(nearSb==SouthbridgeNpcId::JuneCook && recoveryObjectiveActive()) {
-       std::string juneLine;
-       if(missInterior.sequenceComplete) juneLine="\"Errand's done. Order when you're ready.\"";
-       else juneLine="\"Step inside when you're ready. We'll cook the #812 together.\"";
-       ambientText=std::string(southbridgeNpcDef(nearSb).name)+": "+juneLine; markNpcDialogue(ambientText); ambientTextTicks=bannerDwellTicks(ambientText,240,longerPrompts);
-       world.requireRelease(); return;
+       if(missInterior.sequenceComplete) juneNudge="\"Errand's done. Order when you're ready.\"";
+       else juneNudge="\"Step inside when you want the #812. We'll cook it together.\"";
       }
       // Historical NPCs (M16): the local's rotating line, then one
       // history remark when they know something about this street.
       std::string talkText=std::string(southbridgeNpcDef(nearSb).name)+": "+southbridgeNpcs.talk(nearSb);
       if(const char* remark=historicalNpcs.remarkFor(nearSb,historicalMap)) { talkText+="\n"; talkText+=remark; }
       else talkText=withWorcesterRemark(talkText,world.area);
-      ambientText=withAjitamaLore(withNpcConditionCoda(talkText,NpcCodaKind::Southbridge,static_cast<int>(nearSb),npcCondition()),AjitamaSpeakerKind::Southbridge,static_cast<int>(nearSb)); markNpcDialogue(ambientText); ambientTextTicks=ajitamaLoreDwellTicks(ambientText,longerPrompts);
+      ambientText=withAjitamaLore(withNpcConditionCoda(talkText,NpcCodaKind::Southbridge,static_cast<int>(nearSb),npcCondition()),AjitamaSpeakerKind::Southbridge,static_cast<int>(nearSb)); appendQuestNudge(ambientText,juneNudge); markNpcDialogue(ambientText); ambientTextTicks=ajitamaLoreDwellTicks(ambientText,longerPrompts);
       world.requireRelease(); return;
      }
     }
@@ -9099,25 +9138,18 @@ struct Session {
      const auto line=memoryDialogue(npcMemory,subject,memorySnapshot());
      const auto& def=npcDef(near); std::string displayName=def.name; if(def.title!=nullptr && *def.title) { displayName+=" ("; displayName+=def.title; displayName+=")"; }
      if(line.line!=nullptr) { ambientText=withAjitamaLore(displayName+": "+line.line,AjitamaSpeakerKind::Roster,static_cast<int>(near)); markNpcDialogue(ambientText); ambientTextTicks=ajitamaLoreDwellTicks(ambientText,longerPrompts); acknowledgeMemoryLine(subject,line); world.requireRelease(); return; }
-     // R1 coherence G4 (design 2.6, pattern P15): stage-gated quest
-     // dialogue overrides, consulted after the memory line check and
-     // before the rotating lines. The helper applies the quest-stage
-     // check (discovered quests only, at the current fine stage).
-     // With zero entries the lookup returns null and this branch
-     // never fires, so roster talk output is unchanged; when entries
-     // exist, the override replaces the rotating line for that talk
-     // without consuming rotation (see questDialogueOverrideForNpc).
+     // Quest encouragement rides after the person's own line.
+     // Memory above stays the whole talk. A discovered quest at
+     // its nudge stage, and Geno's Recovery errand, append one
+     // line; neither replaces the rotating conversation, and
+     // rotation is consumed so the person still has something new
+     // to say next time.
+     std::string questNudge;
      const QuestDerivationInputs questIn{quests,story,hospital,fortune,winter,world};
-     if(const char* overrideLine=questDialogueOverrideForNpc(near,questIn)) { ambientText=withAjitamaLore(displayName+": "+overrideLine,AjitamaSpeakerKind::Roster,static_cast<int>(near)); markNpcDialogue(ambientText); ambientTextTicks=ajitamaLoreDwellTicks(ambientText,longerPrompts); world.requireRelease(); return; }
-     // Intuitiveness (F4): during Recovery, Geno points at the errand
-     // instead of rotating roster lines. Derived from objectiveState
-     // and the same first-hop direction the guide uses; rotation is
-     // not consumed, matching the override contract above.
+     if(const char* overrideLine=questDialogueOverrideForNpc(near,questIn)) questNudge=overrideLine;
      if(near==NpcId::Geno && recoveryObjectiveActive()) {
-      std::string genoLine;
-      if(missInterior.sequenceComplete) genoLine="\"The errand is done. Eat, strengthen your bowl, then challenge the chicken again.\"";
-      else { const auto genoDir=firstGateDirection(AreaId::SouthbridgeStreet,false); genoLine="\"The errand first. "+(genoDir.empty()?std::string("Head to Southbridge Street"):genoDir+" toward Southbridge Street")+", and cook the #812 at Miss Ramen.\""; }
-      ambientText=displayName+": "+genoLine; markNpcDialogue(ambientText); ambientTextTicks=bannerDwellTicks(ambientText,240,longerPrompts); world.requireRelease(); return;
+      if(missInterior.sequenceComplete) questNudge="\"The errand is done. Eat, strengthen your bowl, and challenge the chicken again when you want to.\"";
+      else { const auto genoDir=firstGateDirection(AreaId::SouthbridgeStreet,false); questNudge="\"When you want the errand: "+(genoDir.empty()?std::string("head to Southbridge Street"):genoDir+" toward Southbridge Street")+", and cook the #812 at Miss Ramen.\""; }
      }
      // Named NPC depth: the familiarity-5 recognition talk is
      // authored and one-shot, so the TPU line never replaces it
@@ -9126,7 +9158,7 @@ struct Session {
      const std::string baseLine=npcs.talk(near);
      const char* tpuLine=recognitionTalk?nullptr:npcTpu.consumeDialogueLine(npcBrainSlotForRoster(near),areaLiberatedForBrain(world.area),npcTpu.lastPollMs,static_cast<int>(partyView(presence).total()));
      const std::string rosterLine=withNpcConditionCoda(displayName+": "+(tpuLine!=nullptr?std::string(tpuLine):baseLine),NpcCodaKind::Roster,static_cast<int>(near),npcCondition());
-     ambientText=withAjitamaLore(recognitionTalk?rosterLine:withWorcesterRemark(rosterLine,world.area),AjitamaSpeakerKind::Roster,static_cast<int>(near)); markNpcDialogue(ambientText); ambientTextTicks=ajitamaLoreDwellTicks(ambientText,longerPrompts);
+     ambientText=withAjitamaLore(recognitionTalk?rosterLine:withWorcesterRemark(rosterLine,world.area),AjitamaSpeakerKind::Roster,static_cast<int>(near)); appendQuestNudge(ambientText,questNudge); markNpcDialogue(ambientText); ambientTextTicks=ajitamaLoreDwellTicks(ambientText,longerPrompts);
      world.requireRelease(); return;
      }
     }

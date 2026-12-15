@@ -83,14 +83,14 @@ inline bool nearStoryNpcBody(AreaId area,float x,float z) {
 // The talk line for one body, derived from story engine state at
 // the counter clock. Read-only: takes the log by const reference
 // and returns text; the caller shows it on the transient banner
-// exactly like roster talk. States:
-//  - undiscovered or discovered-not-active: the ambient line.
-//  - active, branch pending: directs the player to the counter
-//    choice; the body never opens the modal.
-//  - active, beats in progress: the most recent beat the clock
-//    has reached, verbatim from the stage table (one home for
-//    beat prose), framed as a recap with where the story
-//    continues. Before the first beat lands, the ambient line.
+// exactly like roster talk. The person speaks first. A live quest
+// adds one short encouragement toward the counter; it never
+// replaces the line, and the body never opens the modal.
+// States:
+//  - undiscovered, discovered-not-active, or active before the
+//    first beat: the ambient line alone.
+//  - active, beats in progress or branch pending: ambient, then
+//    one encouragement naming the quest and the counter.
 //  - complete: the closing line; on the result visit, a pointer
 //    to the result waiting at the counter.
 inline std::string storyNpcBodyTalkText(int bodyIndex,const QuestLog& log,int clock) {
@@ -106,14 +106,20 @@ inline std::string storyNpcBodyTalkText(int bodyIndex,const QuestLog& log,int cl
   return out;
  }
  if(st.lifecycle!=2) return speaker+": "+body.ambient;
- if(st.atBranch)
-  return "["+title+"] "+speaker+": \"We are waiting on your decision. It happens at the counter, when you are ready to order and choose.\"";
- const char* beat=nullptr;
+ // Active: their own voice, then one encouragement. The beat prose
+ // stays in the journal; repeating it here replaced the person.
+ std::string out=speaker+": "+body.ambient;
+ if(st.atBranch) {
+  out+="\n["+title+"] When you want to choose, the counter is ready.";
+  return out;
+ }
+ bool beatLanded=false;
  if(rec!=nullptr) for(int s=0;s<rec->stageCount;s++) {
   const QuestStageDef* stage=questStage(*rec,s);
-  if(stage!=nullptr && stage->advanceKind==StageAdvance::Visit && stage->text[0]!=0 && clock>=stage->advanceParam) beat=stage->text;
+  if(stage!=nullptr && stage->advanceKind==StageAdvance::Visit && stage->text[0]!=0 && clock>=stage->advanceParam) beatLanded=true;
  }
- if(beat==nullptr) return speaker+": "+body.ambient;
- return "["+title+"] "+beat+"\nThe story continues at the counter on another visit.";
+ if(!beatLanded) return out;
+ out+="\n["+title+"] The next part is at the counter, whenever you visit again.";
+ return out;
 }
 } // namespace ramen

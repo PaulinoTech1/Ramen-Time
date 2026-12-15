@@ -73,7 +73,8 @@ int main() {
   s.step(idle(),1); // release tick
   auto talk=idle(); talk[0].interact=true; s.step(talk,1);
   require(s.ambientText.find("Chef Geno (Tenka Manmen no Hasha · Ajitama Musō no Shinsen)")!=std::string::npos,"talking to Geno shows his full title");
-  require(s.ambientText.find("The errand first")!=std::string::npos && s.ambientText.find("west gate")!=std::string::npos,"F4: Geno points at the errand during Recovery");
+  require(s.ambientText.find("the chicken beat you")!=std::string::npos,"F4: Geno still talks as himself during Recovery");
+  require(s.ambientText.find("When you want the errand")!=std::string::npos && s.ambientText.find("west gate")!=std::string::npos,"F4: the errand is encouragement after his own line");
  }
  // Every game line that names Geno carries his full title.
  {

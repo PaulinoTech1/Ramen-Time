@@ -717,8 +717,27 @@ inline void announceVoiceFrame(Session& s,unsigned presence) {
    && !s.progress.shopOpen && !s.tutorial.active && !s.tutorialBoss.active
    && s.marketStoryModalText().empty();
  const bool freshInteraction=s.npcDialoguePending && !dialogue.empty() && dialogue==s.npcDialogueSpeech;
+ // Standing next to someone, the voice invites the talk and adds
+ // one sentence of the quest. The full objective stays on screen
+ // under that invitation; it is not read as a lecture over them.
+ std::string questSpoken;
+ if(showQuest) {
+  const auto people=s.nearbyTalkPrompt(presence);
+  if(people.empty()) questSpoken=s.questGuidance();
+  else {
+   questSpoken=guidanceFirstPromptLine(people);
+   const auto quest=s.questGuidance();
+   if(!quest.empty()) {
+    const auto cut=quest.find(". ");
+    std::string brief=cut==std::string::npos?quest:quest.substr(0,cut+1);
+    if(brief.size()>140) brief=guidanceBudgetTrim(brief,140);
+    if(!questSpoken.empty()) questSpoken.push_back('\n');
+    questSpoken+=brief;
+   }
+  }
+ }
  if(freshInteraction) s.voice.announce(dialogue,true);
- else s.voice.announceFrame(dialogue,showQuest?s.questGuidance():std::string{});
+ else s.voice.announceFrame(dialogue,questSpoken);
  s.npcDialoguePending=false;
 }
 inline std::string speakableTextAllSurfaces(const Session& s,unsigned presence) { // pre-2026-11-16 behaviour, kept for the correspondence tests

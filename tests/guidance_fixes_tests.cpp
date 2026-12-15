@@ -280,7 +280,7 @@ int main() {
   require(has(s.explorationGoal(),"Press Square (Collect) to return to the Market"),"guarded-pocket errand line keeps the retreat");
   require(lacks(s.explorationGoal(),"Geno"),"guarded-pocket errand line mentions no name");
   s.world.area=AreaId::SouthbridgeStreet;
-  require(s.explorationGoal()=="Next: Miss Ramen is the lunch car diner on the west side. Press Confirm (X) to step inside and cook the #812 with June. Do not leave Southbridge Street until the #812 is cooked.","Southbridge objective states the diner action with no examine counter (PR4; do-not-leave clause kept)");
+  require(s.explorationGoal()=="Next: Miss Ramen is the lunch car diner on the west side. Press Confirm (X) to step inside and cook the #812 with June. June will cook it with you when you step inside.","Southbridge objective invites the cook instead of forbidding the street");
  }
  {
   HEAP_SESSION(s); exploreIn(s,AreaId::Market,1); s.progress.defeats=1; s.progress.result=RunResult::Defeat;
