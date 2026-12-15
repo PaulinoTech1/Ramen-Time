@@ -62,6 +62,7 @@
 #include "npc_conditions.h"
 #include "ajitama_lore.h"
 #include "crazy_npc_monologue.h"
+#include "story_npc_bodies.h"
 #include "npc_separation.h"
 #include "npc_selection.h"
 #include "voice_queue.h"
@@ -2762,6 +2763,10 @@ struct Session {
   }
   if(brothWalkers.nearWalker(world.walkers,i)) return true;
   if(npcs.nearestNpc(world.walkers[i].x,world.walkers[i].z)!=NpcId::Count && !world.nearGate(i)) return true;
+  // Story-quest NPC bodies route after roster talk and before
+  // walk-ups (like Anselm Crowe in the Canal), so a body in reach
+  // claims the press over a walk-up speaker.
+  if(!world.nearGate(i) && nearStoryNpcBody(world.area,world.walkers[i].x,world.walkers[i].z)) return true;
   return false;
  }
  // walkupWinsForPlayer: the walk-up branch would win this player's
@@ -2781,6 +2786,32 @@ struct Session {
    out+=crazyNpc.active() && crazyNpc.owner==static_cast<int>(i)
      ?": Press Confirm for the next page of Professor Anselm Crowe's rant, or Dodge to walk away."
      :": Press Confirm to talk to Professor Anselm Crowe. He has opinions. Loud ones.";
+  }
+  return out;
+ }
+ // Story-quest NPC body prompt: one line per present player at a
+ // body's Market table whose Confirm press would talk to that
+ // body. Mirrors the routing precedence above the body branch
+ // (landmarks and boss triggers, chats, Broth Walkers, roster
+ // talk), so the prompt never names a body a higher branch would
+ // pre-empt in a talk-disc overlap lens.
+ int storyNpcBodyBranchIndex(unsigned i) const {
+  if(i>=12 || chats.active() || world.nearGate(i)) return -1;
+  if(interactClaimedAboveChats(i) || chatBranchId(i)>=0) return -1;
+  if(brothWalkers.nearWalker(world.walkers,i)) return -1;
+  if(npcs.nearestNpc(world.walkers[i].x,world.walkers[i].z)!=NpcId::Count) return -1;
+  return nearestStoryNpcBody(world.area,world.walkers[i].x,world.walkers[i].z);
+ }
+ std::string storyNpcBodyPromptLines(unsigned presence) const {
+  std::string out;
+  for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) {
+   const int body=storyNpcBodyBranchIndex(i);
+   if(body<0) continue;
+   if(!out.empty()) out+='\n';
+   appendPlayerLabel(out,i);
+   out+=": Press Confirm to talk to ";
+   out+=kStoryNpcBodies[static_cast<std::size_t>(body)].displayName;
+   out+='.';
   }
   return out;
  }
@@ -3543,6 +3574,8 @@ struct Session {
   if(!walkupsPrompt.empty()) { if(!head.empty()) head+="\n"; head+=walkupsPrompt; }
   const auto crazyPrompt=crazyNpcPromptLines(presence);
   if(!crazyPrompt.empty()) { if(!head.empty()) head+="\n"; head+=crazyPrompt; }
+  const auto storyBodyPrompt=storyNpcBodyPromptLines(presence);
+  if(!storyBodyPrompt.empty()) { if(!head.empty()) head+="\n"; head+=storyBodyPrompt; }
   // Day 3 G9/G10: the first-time hints sit after the action prompts, so
   // they never push the objective or a live prompt out of the first
   // lines, and before the area detail, so a new player reads them
@@ -7833,7 +7866,8 @@ struct Session {
        || (gearScrapAt(world.area,world.walkers[i].x,world.walkers[i].z)>=0 && !gear.scrapFound(gearScrapAt(world.area,world.walkers[i].x,world.walkers[i].z)))
        || (sitInRingWaiting() && sitInNearRing(world.area,world.walkers[i].x,world.walkers[i].z))
        || (chairmanCrateWaiting() && chairmanNearCrate(world.area,world.walkers[i].x,world.walkers[i].z))
-       || nearCrazyNpc(world.area,world.walkers[i].x,world.walkers[i].z)) continue; // Anselm pages himself
+       || nearCrazyNpc(world.area,world.walkers[i].x,world.walkers[i].z)
+       || nearStoryNpcBody(world.area,world.walkers[i].x,world.walkers[i].z)) continue; // Anselm and the story bodies answer themselves
     // E3: a Convergence seat press (or secret-gate choice) wins over a page turn.
     if(world.area==AreaId::WorcesterCommon && world.nearConvergenceCircle(i)
        && (convergence.nearNextSeat(world.walkers,i) || susanoGateOpen(bossProgress,domain))) continue;
@@ -8952,6 +8986,25 @@ struct Session {
       ambientTextTicks=ajitamaLoreDwellTicks(crazyNpc.pageText(),longerPrompts);
      }
      world.requireRelease(); return;
+    }
+    // Story-quest NPC bodies (Boss 2026-12-15, mandatory-spine
+    // subset): Confirm at a body's Market table shows its
+    // state-derived talk line on the transient banner, exactly
+    // like roster talk. Read-only by construction
+    // (storyNpcBodyTalkText takes the log by const reference):
+    // no clock advance, no discovery, no branch choice, no
+    // grant; beats, the choice, and the result stay at the
+    // counter. Routes after roster talk and before walk-ups,
+    // like Anselm Crowe; companions never reach here (the loop
+    // skips them above).
+    if(!world.nearGate(i)) {
+     const int body=nearestStoryNpcBody(world.area,world.walkers[i].x,world.walkers[i].z);
+     if(body>=0) {
+      ambientText=storyNpcBodyTalkText(body,quests,story.visits);
+      markNpcDialogue(ambientText);
+      ambientTextTicks=bannerDwellTicks(ambientText,240,longerPrompts);
+      world.requireRelease(); return;
+     }
     }
     // Feel Alive A11: walk-up speakers. Square near a speaker talks
     // to them: one rotating line per press, "Name: line", 240 ticks,
