@@ -171,5 +171,33 @@ int main() {
   require(s.ambientTextTicks<=360 && bannerPageCount(s.ambientText)>=2,
           "Phase E2 Valerie banner pages instead of pinning");
  }
+
+ // Reaction diversity (Boss 2026-12-15): no conformity. All 11
+ // reactions present over 24; early areas (Market, Canal, Kelley,
+ // Common, Portland, Southbridge = 12) weighted to disbelief,
+ // denial, and incorrect interpretations before seals fall.
+ {
+  int perReaction[11]={}; int earlyNonConform=0; int earlyTotal=0;
+  for(const auto& e:kAjitamaLore) {
+   perReaction[static_cast<int>(e.reaction)]++;
+   const bool earlyArea=e.area==AreaId::Market||e.area==AreaId::Canal||
+    e.area==AreaId::KelleySquare||e.area==AreaId::WorcesterCommon||
+    e.area==AreaId::PortlandStreet||e.area==AreaId::SouthbridgeStreet;
+   if(earlyArea) { earlyTotal++;
+    if(e.reaction==AjitamaReaction::Disbelief||e.reaction==AjitamaReaction::Denial||
+       e.reaction==AjitamaReaction::EggsToGo||e.reaction==AjitamaReaction::ExtraBowl)
+     earlyNonConform++; }
+   require(std::string(e.line).size()<=360,"reaction line pages within two banner pages");
+  }
+  for(int r=0;r<11;r++) require(perReaction[r]>=1,"every reaction category is present");
+  require(perReaction[static_cast<int>(AjitamaReaction::Disbelief)]==2,"disbelief counted");
+  require(perReaction[static_cast<int>(AjitamaReaction::EvilInfinite)]==2,"evil/infinite suspicion counted");
+  require(earlyTotal==12 && earlyNonConform>=5,"early game weighted disbelief/denial/misreading");
+  require(has(ajitamaLoreLine(AjitamaSpeakerKind::Roster,0,true,0),"beyond two eggs"),"Mara disbelief math");
+  require(has(ajitamaLoreLine(AjitamaSpeakerKind::Roster,6,true,0),"extra bowl from home"),"extra-bowl diversion interpretation");
+  require(has(ajitamaLoreLine(AjitamaSpeakerKind::Walkup,4,true,0),"to go"),"eggs-to-go interpretation");
+  require(has(ajitamaLoreLine(AjitamaSpeakerKind::Walkup,17,true,0),"infinite ajitama"),"infinite ajitama suspicion");
+  require(has(ajitamaLoreLine(AjitamaSpeakerKind::Walkup,15,true,0),"outside possible"),"beyond-possible awe");
+ }
  std::cout<<"ajitama_lore: "<<checks<<" checks passed\n";
 }
