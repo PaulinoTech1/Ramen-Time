@@ -27,23 +27,25 @@ inline constexpr int kDurationMin{5}, kDurationMax{20}, kDurationOptimal{12};
 inline constexpr int kPowerMin{1}, kPowerMax{5}, kPowerOptimal{3};
 inline constexpr int kVolumeMin{2}, kVolumeMax{6}, kVolumeOptimal{4};
 inline constexpr int kPressureQualityThreshold{70};
+inline constexpr int kPressureMaxAttempts{3};
 struct PressureChallenge {
- int pressure{kPressureOptimal};
- int duration{kDurationOptimal};
- int power{kPowerOptimal};
- int volume{kVolumeOptimal};
+ int pressure{3};
+ int duration{16};
+ int power{4};
+ int volume{2};
  bool open{};
+ bool failed{};
+ int attempts{};
  int cursor{}; // 0 pressure, 1 duration, 2 power, 3 volume
- int notice{}; // 0 none, 1 success, 2 try again (quality too low)
+ int notice{}; // 0 none, 1 success, 2 try again (quality too low), 3 blown seal (failed)
  int lastQuality{-1};
  std::array<bool,12> confirmHeld{}, navHeld{}, xHeld{};
  void requireRelease() { confirmHeld.fill(true); navHeld.fill(true); xHeld.fill(true); }
- // Open the modal for a fresh attempt: parameters start at the optimal
- // values (the player adjusts from a good baseline), and all held buttons
- // must be released before the first input registers (anti-mash).
+ // Open the modal for a fresh attempt: parameters start off-spec so the player
+ // tunes the cooker (up to 3 test batches before the safety seal blows).
  void openChallenge() {
-  pressure=kPressureOptimal; duration=kDurationOptimal; power=kPowerOptimal; volume=kVolumeOptimal;
-  cursor=0; notice=0; lastQuality=-1; open=true; requireRelease();
+  pressure=3; duration=16; power=4; volume=2;
+  attempts=0; failed=false; cursor=0; notice=0; lastQuality=-1; open=true; requireRelease();
  }
  // Quality score 0-100. Penalties are proportional to the distance from
  // the optimal value, plus interaction penalties for bad combinations.
@@ -96,8 +98,10 @@ struct PressureChallenge {
    if(zDirection!=0 && !navHeld[i]) { cursor=(cursor+zDirection+4)%4; notice=0; }
    navHeld[i]=std::abs(z)>.3f;
    if(edge) {
+    ++attempts;
     lastQuality=quality();
     if(success()) { notice=1; open=false; return true; }
+    if(attempts>=kPressureMaxAttempts) { failed=true; notice=3; open=false; return false; }
     notice=2;
    }
   }
@@ -106,8 +110,9 @@ struct PressureChallenge {
 };
 inline std::string pressureChallengeText(const PressureChallenge& c) {
  if(!c.open) return "";
- std::string text="PRESSURE CHALLENGE | Up/Down: parameter | Left/Right: adjust | Confirm: run | Circle: close\n";
- text+="The engineers hand you the pressure cooker. Set the parameters, then run the simulation.\n";
+ const int left=std::max(0,kPressureMaxAttempts-c.attempts);
+ std::string text="[The Perfect Pressure] Batch "+std::to_string(c.attempts+1)+" of "+std::to_string(kPressureMaxAttempts)+" ("+std::to_string(left)+" left) | Up/Down: dial | Left/Right: adjust | Confirm: run | Circle: close\n";
+ text+="Tune the cooker to 70+ quality before the safety seal blows on 3 bad batches.\n";
  const char* names[4]={"Pressure (atm)","Duration (min)","Heating power","Broth volume (cups)"};
  const int values[4]={c.pressure,c.duration,c.power,c.volume};
  for(int i=0;i<4;i++) {

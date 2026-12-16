@@ -54,9 +54,11 @@ inline constexpr std::array<std::array<const char*,3>,3> kDebateRebuttal{{
    "",
    "The attacking team objects. An unanswered question does not put the chickens on trial; it leaves the rule standing there. Your argument falls apart."}},
 }};
+inline constexpr int kDebateMaxCollapses=2;
 struct Debate {
  DebateStage stage{DebateStage::Closed};
  int position{-1}; int support{-1}; int selection{}; int closedAt{-1};
+ int collapses{}; bool failedOut{};
  // Slot whose Confirm edge last acted (attribution for the caller;
  // the generic branch path records its confirmer the same way).
  int confirmSlot{-1};
@@ -122,7 +124,10 @@ struct Debate {
    if(connected && in[i].dodge && !fresh && !opening) dodge=true;
   }
   if(stage==DebateStage::Collapsed) {
-   if(confirm || dodge) { close(); return DebateOutcome::Closed; }
+   if(confirm || dodge) {
+    if(failedOut) { position=1; return DebateOutcome::Resolved; }
+    close(); return DebateOutcome::Closed;
+   }
    return DebateOutcome::Open;
   }
   if(stage==DebateStage::Closed) return DebateOutcome::Closed;
@@ -168,6 +173,8 @@ struct Debate {
   }
   support=selection;
   if(support==kDebateCorrectSupport[static_cast<std::size_t>(position)]) return DebateOutcome::Resolved;
+  ++collapses;
+  if(collapses>=kDebateMaxCollapses) failedOut=true;
   stage=DebateStage::Collapsed; closedAt=clock; requireRelease(); return DebateOutcome::Collapsed;
  }
  // Modal text. positions are the three authored option texts for quest 6.
@@ -180,8 +187,9 @@ struct Debate {
     ? kDebateRebuttal[static_cast<std::size_t>(position)][static_cast<std::size_t>(support)] : "";
    out+=(rebuttal!=nullptr && *rebuttal)
     ? rebuttal
-    : "Your argument falls apart. That evidence does not support your position. The debate continues.";
-   out+="\nCross/R1 or Circle: return to the counter.";
+    : "Your argument falls apart. That evidence does not support your position.";
+   if(failedOut) out+="\nStrike 2 of 2: the moderator calls time. You lost the debate (no Clear Table Shoyu).\nCross/R1 or Circle: accept ruling.";
+   else out+="\nStrike "+std::to_string(collapses)+" of "+std::to_string(kDebateMaxCollapses)+": one more collapsed argument loses the debate.\nCross/R1 or Circle: return to the counter.";
    return out;
   }
   if(stage==DebateStage::Support) {

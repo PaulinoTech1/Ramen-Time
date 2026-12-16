@@ -58,6 +58,7 @@ inline constexpr std::array<BrothPot,kBrothNotes> kBrothScore{{
 inline constexpr int kBrothMaxScore=2*kBrothNotes;
 inline constexpr int kBrothEnormousScore=32; // 80%
 inline constexpr int kBrothSuccessHits=15;   // 15 of 20 notes struck on the right pot in time
+inline constexpr int kBrothMaxAttempts=3;    // up to 3 rehearsals before the show locks in
 inline const char* brothPotName(BrothPot p) {
  switch(p) { case BrothPot::Left: return "LEFT POT"; case BrothPot::Right: return "RIGHT POT"; case BrothPot::Lid: return "LID"; case BrothPot::Ladle: return "LADLE"; }
  return "?";
@@ -144,7 +145,8 @@ struct BrothModal {
  bool open() const { return stage!=BrothStage::Closed; }
  void begin() { stage=BrothStage::Brief; selection=0; option=-1; requireRelease(); }
  void close() { stage=BrothStage::Closed; run.active=false; requireRelease(); }
- int optionCount() const { return stage==BrothStage::Result?3:2; }
+ bool canRetry() const { return attempts<kBrothMaxAttempts; }
+ int optionCount() const { return stage==BrothStage::Result?(canRetry()?3:2):2; }
  BrothOutcome step(const std::array<Input,12>& in,unsigned presence,int clock,int hostSlot=-1) {
   if(stage==BrothStage::Playing) {
    bool stop=false;
@@ -180,9 +182,9 @@ struct BrothModal {
    close(); deferredAt=clock; return BrothOutcome::Closed;
   }
   // Result: 0 decide (the earned ending, or the quiet failure),
-  // 1 rehearse again, 2 not now.
+  // 1 rehearse again (while attempts < kBrothMaxAttempts), last not now.
   if(selection==0) { const int e=run.earnedOption(); option=e>=0?e:2; return BrothOutcome::Resolved; }
-  if(selection==1) { stage=BrothStage::Playing; run.start(); requireRelease(); return BrothOutcome::Open; }
+  if(canRetry() && selection==1) { stage=BrothStage::Playing; run.start(); requireRelease(); return BrothOutcome::Open; }
   close(); deferredAt=clock; return BrothOutcome::Closed;
  }
  // The approach bar for the next note: the cursor runs toward the
@@ -222,14 +224,18 @@ struct BrothModal {
   }
   if(stage==BrothStage::Result) {
    const int e=run.earnedOption();
-   out+="The rehearsal ends. Score "+std::to_string(run.score)+" of "+std::to_string(kBrothMaxScore)+" ("+std::to_string(run.perfects)+" perfect, "+std::to_string(run.goods)+" good, "+std::to_string(run.misses)+" missed, best streak "+std::to_string(run.bestStreak)+").\n";
+   out+="Rehearsal "+std::to_string(std::min(attempts,kBrothMaxAttempts))+" of "+std::to_string(kBrothMaxAttempts)+" ends. Score "+std::to_string(run.score)+" of "+std::to_string(kBrothMaxScore)+" ("+std::to_string(run.perfects)+" perfect, "+std::to_string(run.goods)+" good, "+std::to_string(run.misses)+" missed, best streak "+std::to_string(run.bestStreak)+").\n";
    if(e==1) out+="The pots ring true through the encore. She is already planning something enormous.\n";
    else if(e==0) out+=std::string("It holds together. ")+(run.encoreClean?"":"The encore wobbled. ")+"She calls it a success.\n";
-   else out+="It falls apart again. She is still smiling, but the room is quiet.\n";
+   else out+=canRetry()?"It falls apart again. She has "+std::to_string(kBrothMaxAttempts-attempts)+" rehearsal left before curtain time.\n":"All 3 rehearsals fell apart. Curtain time is here — the show goes on as a quiet failure.\n";
    const char* decide=e==1?options[1]:e==0?options[0]:options[2];
    out+=std::string(selection==0?"> ":"  ")+"Perform it: "+decide+"\n";
-   out+=std::string(selection==1?"> ":"  ")+"Rehearse again (80% with a clean encore for the biggest show)\n";
-   out+=std::string(selection==2?"> ":"  ")+"Not now\n";
+   if(canRetry()) {
+    out+=std::string(selection==1?"> ":"  ")+"Rehearse again ("+std::to_string(kBrothMaxAttempts-attempts)+" left; 80% + clean encore for biggest show)\n";
+    out+=std::string(selection==2?"> ":"  ")+"Not now\n";
+   } else {
+    out+=std::string(selection==1?"> ":"  ")+"Not now\n";
+   }
    out+="Left stick up/down: choose | Cross/R1: decide.";
    return out;
   }

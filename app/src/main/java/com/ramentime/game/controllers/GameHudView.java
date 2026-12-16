@@ -39,6 +39,20 @@ final class GameHudView extends LinearLayout {
  void pauseControls(boolean shown) { pauseBar.setVisibility(shown?VISIBLE:GONE); }
  void menuControls(boolean shown,boolean back,String actor) { menuBar.setVisibility(shown?VISIBLE:GONE); if(!menuActor.getText().toString().equals(actor))menuActor.setText(actor); menuActor.setVisibility(shown?VISIBLE:GONE); menuBack.setVisibility(back?VISIBLE:GONE); }
  private final ProgressBar bossBar;
+ private final LinearLayout questCard;
+ private final TextView questBadge,questTitle,questMeta;
+ private final ProgressBar questBar;
+ private final GradientDrawable questCardBg;
+ private static final Pattern BRACKET_QUEST=Pattern.compile("\\[([A-Za-z0-9' ,:-]{4,48})\\]");
+ private static final Pattern STORY_QUEST_LINE=Pattern.compile("(?m)^Story quest: ([^.\\n]+)\\.");
+ private static final Pattern PRESSURE_BATCH=Pattern.compile("Batch (\\d+) of (\\d+)");
+ private static final Pattern PRESSURE_QUAL=Pattern.compile("quality (\\d+)/100");
+ private static final Pattern BROTH_SCORE=Pattern.compile("Score (\\d+)");
+ private static final Pattern SITIN_LIVE=Pattern.compile("The Great Chicken Sit-In: (\\d+) saved, (\\d+) cracked, (\\d+) to come");
+ private static final Pattern SITIN_DEBRIEF=Pattern.compile("You saved (\\d+) of (\\d+) eggs");
+ private static final Pattern RAIN_LOG=Pattern.compile("(\\d+) of 15 drops caught");
+ private static final Pattern DEBATE_STRIKE=Pattern.compile("Strike (\\d+) of (\\d+)");
+ private static final Pattern STORM_LIVE=Pattern.compile("(\\d+) bowls? left, (\\d+):(\\d+) on the clock");
  private static final Pattern BOSS_HEALTH=Pattern.compile("(?:PHASE (I{1,3}) )?HP (\\d+)");
  private static final Pattern PARTY_STATS=Pattern.compile("^(P(1[0-2]|[1-9]) .*?) \\| HP (\\d+) \\| Eggs (\\d+)(.*)$");
  private static final Pattern SECTION_HEADING=Pattern.compile("(?m)^(Cook|Menu|Kuru Kuru Ramen)$");
@@ -80,6 +94,9 @@ final class GameHudView extends LinearLayout {
   menuActor.setTextSize(HudText.scaledSp(11f,textScale));
   counterHint.setTextSize(HudText.scaledSp(13f,textScale));
   damageLabel.setTextSize(HudText.scaledSp(14f,textScale));
+  questBadge.setTextSize(HudText.scaledSp(10f,textScale));
+  questTitle.setTextSize(HudText.scaledSp(13f,textScale));
+  questMeta.setTextSize(HudText.scaledSp(11f,textScale));
   scaleBar(menuBar,11f); scaleBar(navigationBar,11f); scaleBar(journalBar,11f); scaleBar(counterBar,12f); scaleBar(pauseBar,11f); // touch depth 3: the pause bar was the one bar UI Scale never reached
   setText(source);
  }
@@ -96,6 +113,7 @@ final class GameHudView extends LinearLayout {
   if(highContrast==value && panelDrawable!=null) return;
   highContrast=value;
   if(panelDrawable!=null) panelDrawable.setColor(GlassTextStylePolicy.panelArgb(highContrast));
+  if(questCardBg!=null) questCardBg.setColor(highContrast?GlassTextStylePolicy.ROW_HIGH_CONTRAST_ARGB:0xD82A1A11);
   tintBar(menuBar); tintBar(navigationBar); tintBar(journalBar); tintBar(counterBar); tintBar(pauseBar);
   pauseControl.setBackgroundTintList(ColorStateList.valueOf(GlassTextStylePolicy.buttonArgb(highContrast)));
   for(int i=0;i<party.getChildCount();i++) party.getChildAt(i).setBackgroundColor(GlassTextStylePolicy.rowArgb(highContrast));
@@ -116,6 +134,24 @@ final class GameHudView extends LinearLayout {
   bossStatus=label(11,GlassTextStylePolicy.MUTED_ARGB); addView(bossStatus);
   bossBar=new ProgressBar(context,null,android.R.attr.progressBarStyleHorizontal); bossBar.setProgressTintList(ColorStateList.valueOf(0xffeaa04c)); bossBar.setProgressBackgroundTintList(ColorStateList.valueOf(GlassTextStylePolicy.BAR_TRACK_ARGB));
   LayoutParams bar=new LayoutParams(-1,dp(7)); bar.topMargin=dp(5); bar.bottomMargin=dp(9); addView(bossBar,bar);
+  questCard=new LinearLayout(context); questCard.setOrientation(VERTICAL); questCard.setPadding(dp(10),dp(7),dp(10),dp(8));
+  questCardBg=new GradientDrawable(); questCardBg.setColor(0xD82A1A11); questCardBg.setCornerRadius(dp(10)); questCardBg.setStroke(dp(1),0xAAE8C882);
+  questCard.setBackground(questCardBg); questCard.setVisibility(GONE);
+  LinearLayout qHead=new LinearLayout(context); qHead.setGravity(android.view.Gravity.CENTER_VERTICAL);
+  questBadge=label(10,GlassTextStylePolicy.CREAM_ARGB); questBadge.setText("SIDE QUEST"); questBadge.setTypeface(Typeface.DEFAULT_BOLD);
+  questBadge.setPadding(dp(7),dp(2),dp(7),dp(2));
+  GradientDrawable qBadgeBg=new GradientDrawable(); qBadgeBg.setColor(0xFF9C3121); qBadgeBg.setCornerRadius(dp(6)); questBadge.setBackground(qBadgeBg);
+  qHead.addView(questBadge);
+  questTitle=label(13,GlassTextStylePolicy.GOLD_ARGB); questTitle.setTypeface(Typeface.DEFAULT_BOLD); questTitle.setPadding(dp(8),0,dp(6),0);
+  qHead.addView(questTitle,new LinearLayout.LayoutParams(0,-2,1));
+  questMeta=label(11,GlassTextStylePolicy.CREAM_ARGB);
+  qHead.addView(questMeta);
+  questCard.addView(qHead);
+  questBar=new ProgressBar(context,null,android.R.attr.progressBarStyleHorizontal);
+  questBar.setProgressTintList(ColorStateList.valueOf(0xFFEAA04C));
+  questBar.setProgressBackgroundTintList(ColorStateList.valueOf(GlassTextStylePolicy.BAR_TRACK_ARGB));
+  LayoutParams qbLp=new LayoutParams(-1,dp(6)); qbLp.topMargin=dp(5); questCard.addView(questBar,qbLp);
+  LayoutParams qcLp=new LayoutParams(-1,-2); qcLp.topMargin=dp(4); qcLp.bottomMargin=dp(6); addView(questCard,qcLp);
   body=label(14,GlassTextStylePolicy.CREAM_ARGB); body.setLineSpacing(dp(3),1.1f); addView(body);
   damageLabel=label(14,GlassTextStylePolicy.DAMAGE_ARGB); damageLabel.setTypeface(Typeface.DEFAULT_BOLD); damageLabel.setVisibility(GONE); addView(damageLabel);
   party=new LinearLayout(context); party.setOrientation(VERTICAL); LayoutParams players=new LayoutParams(-1,-2); players.topMargin=dp(8); addView(party,players);
@@ -211,6 +247,7 @@ final class GameHudView extends LinearLayout {
   LinearLayout.LayoutParams barSize=(LinearLayout.LayoutParams)bossBar.getLayoutParams();
   barSize.height=dp(combat?4:7); barSize.topMargin=dp(combat?2:5); barSize.bottomMargin=dp(combat?4:9); bossBar.setLayoutParams(barSize);
   if(combat) { int hp=Integer.parseInt(health.group(2)); bossStatus.setText(FightHudPolicy.bossStatusText(health.group(1),hp,maximum)); bossBar.setMax(maximum); bossBar.setProgress(hp); }
+  updateQuestGraphic(raw,combat);
   StringBuilder content=new StringBuilder();
   String[] lines=raw.split("\n");
   // Count-aware layout (Phase F, spec section 17): more than four
@@ -302,5 +339,90 @@ final class GameHudView extends LinearLayout {
    styled.setSpan(new StyleSpan(Typeface.BOLD),prompt.start(),prompt.end(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
   }
   body.setText(styled); body.setVisibility(styled.length()==0?GONE:VISIBLE); party.setVisibility(partyCount==0?GONE:VISIBLE);
+ }
+ private static String pips(int remaining,int total) {
+  StringBuilder sb=new StringBuilder();
+  for(int i=0;i<total;i++) { if(i>0) sb.append(' '); sb.append(i<remaining?'\u25cf':'\u25cb'); }
+  return sb.toString();
+ }
+ private void updateQuestGraphic(String raw,boolean combat) {
+  if(combat || raw==null || raw.isEmpty() || raw.startsWith("Paused")) { questCard.setVisibility(GONE); return; }
+  String qName=null,meta=""; int barVal=-1,barMax=100,barColor=0xFFEAA04C;
+  Matcher sitLive=SITIN_LIVE.matcher(raw);
+  Matcher stormLive=STORM_LIVE.matcher(raw);
+  if(sitLive.find()) {
+   int saved=Integer.parseInt(sitLive.group(1)),cracked=Integer.parseInt(sitLive.group(2));
+   qName="The Great Chicken Sit-In";
+   meta="Saved "+saved+"/4  \u00b7  Cracked "+cracked;
+   barVal=saved; barMax=8; barColor=saved>=4?0xFF4DD180:(cracked>=5?0xFFE5533C:0xFFEAA04C);
+  } else if(stormLive.find()) {
+   int left=Integer.parseInt(stormLive.group(1));
+   int sec=Integer.parseInt(stormLive.group(2))*60+Integer.parseInt(stormLive.group(3));
+   qName="Noodles in the Storm";
+   meta=(3-left)+"/3 hot  \u00b7  "+stormLive.group(2)+":"+stormLive.group(3);
+   barVal=Math.min(90,sec); barMax=90; barColor=sec<=15?0xFFE5533C:0xFFEAA04C;
+  } else {
+   Matcher bm=BRACKET_QUEST.matcher(raw);
+   while(bm.find()) {
+    String cand=bm.group(1).trim();
+    if(cand.equals("IN BOWL") || cand.equals("STARTS FIGHT") || cand.startsWith("R3:")) continue;
+    qName=cand; break;
+   }
+   if(qName==null) {
+    Matcher sm=STORY_QUEST_LINE.matcher(raw);
+    if(sm.find()) qName=sm.group(1).trim();
+   }
+  }
+  if(qName==null) { questCard.setVisibility(GONE); return; }
+  if(meta.isEmpty()) {
+   Matcher pb=PRESSURE_BATCH.matcher(raw);
+   if(pb.find()) {
+    int cur=Integer.parseInt(pb.group(1)),tot=Integer.parseInt(pb.group(2));
+    int rem=Math.max(0,tot-cur+1);
+    meta="Tries "+pips(rem,tot);
+    Matcher pq=PRESSURE_QUAL.matcher(raw);
+    if(pq.find()) { barVal=Integer.parseInt(pq.group(1)); barMax=100; barColor=barVal>=70?0xFF4DD180:0xFFE5533C; meta=barVal+"/100  \u00b7  "+meta; }
+   }
+   Matcher bs=BROTH_SCORE.matcher(raw);
+   if(meta.isEmpty() && bs.find()) {
+    barVal=Integer.parseInt(bs.group(1)); barMax=40;
+    barColor=barVal>=32?0xFF4DD180:(barVal>=20?0xFFEAA04C:0xFFE5533C);
+    meta="Score "+barVal+"/40";
+   }
+   Matcher sd=SITIN_DEBRIEF.matcher(raw);
+   if(meta.isEmpty() && sd.find()) {
+    barVal=Integer.parseInt(sd.group(1)); barMax=Math.max(1,Integer.parseInt(sd.group(2)));
+    barColor=barVal>=4?0xFF4DD180:0xFFE5533C;
+    meta="Eggs "+barVal+"/"+barMax;
+   }
+   Matcher rl=RAIN_LOG.matcher(raw);
+   if(meta.isEmpty() && rl.find()) {
+    barVal=Integer.parseInt(rl.group(1)); barMax=15;
+    barColor=barVal>=9?0xFF4DD180:(barVal>=4?0xFFEAA04C:0xFFE5533C);
+    meta="Drops "+barVal+"/15";
+   }
+   Matcher ds=DEBATE_STRIKE.matcher(raw);
+   if(meta.isEmpty() && ds.find()) {
+    int st=Integer.parseInt(ds.group(1)),tot=Integer.parseInt(ds.group(2));
+    barVal=Math.max(0,tot-st); barMax=tot; barColor=0xFFE5533C;
+    meta="Chances "+pips(Math.max(0,tot-st),tot);
+   }
+   if(raw.contains("failed") || raw.contains("quiet failure") || raw.contains("lost the debate")) {
+    barColor=0xFFE5533C;
+    if(meta.isEmpty()) meta="FAILED";
+   }
+  }
+  questTitle.setText(qName);
+  questMeta.setText(meta);
+  questMeta.setVisibility(meta.isEmpty()?GONE:VISIBLE);
+  if(barVal>=0) {
+   questBar.setMax(Math.max(1,barMax));
+   questBar.setProgress(Math.min(barMax,Math.max(0,barVal)));
+   questBar.setProgressTintList(ColorStateList.valueOf(barColor));
+   questBar.setVisibility(VISIBLE);
+  } else {
+   questBar.setVisibility(GONE);
+  }
+  questCard.setVisibility(VISIBLE);
  }
 }

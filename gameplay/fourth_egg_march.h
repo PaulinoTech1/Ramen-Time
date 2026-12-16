@@ -60,6 +60,7 @@ inline constexpr int kMarchSpiritMax=600;      // 10 s of drain
 inline constexpr int kMarchSpiritRegen=2;
 inline constexpr float kVenueRadius=3.f;       // leader and march both this close: at the venue
 inline constexpr int kSpeechTicks=600;         // 10 s holding the venue
+inline constexpr int kEggMaxDispersals=2;      // 2 dispersed marches resolves to fallback failure
 inline bool eggChickenVenue(BossId id) { const int i=static_cast<int>(id); return i>=0 && i<static_cast<int>(BossId::GoldenChicken); }
 // Chain encoding (QuestLog.marks[11]), read from the record's branch
 // and result stage advanceParams. A missing record reads step 0.
@@ -189,6 +190,7 @@ struct EggModal {
  int selection{}; int option{-1}; int deferredAt{-1};
  bool startMarch{false};
  bool lastMarchDispersed{false}; // the last march went home: the brief offers the fallback
+ int dispersals{};
  std::string venueLine{"a chicken's restaurant"}; // refreshed by the Session while the brief waits
  std::array<bool,12> confirmHeld{}, navHeld{}, backHeld{};
  void requireRelease() { confirmHeld.fill(true); navHeld.fill(true); backHeld.fill(true); }
@@ -236,7 +238,7 @@ struct EggModal {
    return out;
   }
   out+=std::string(beats[1])+"\n";
-  if(lastMarchDispersed) out+="Last time the march lost heart and went home. They want to try again.\n";
+  if(lastMarchDispersed) out+="Final march ("+std::to_string(dispersals)+"/"+std::to_string(kEggMaxDispersals)+" dispersed): if they lose heart again, the march fails!\n";
   out+="Lead the march to "+venueLine+". They walk slower than you and only follow a leader they can see: stay close, and bring them through each gate with you. ";
   out+="At the venue, press Confirm to face the chicken at full strength, or hold the venue with them for ten seconds while they give the speech.\n";
   out+=std::string(selection==0?"> ":"  ")+"Lead the march\n";

@@ -232,13 +232,15 @@ struct ChairmanModal {
  int selection{}; int option{-1};
  bool startApproach{false};
  int attempts{};
+ static constexpr int kMaxAttempts=3;
+ bool canRetry() const { return attempts<kMaxAttempts; }
  bool lastWalkedOff{false};
  std::array<bool,12> confirmHeld{}, navHeld{};
  void requireRelease() { confirmHeld.fill(true); navHeld.fill(true); }
  bool open() const { return stage!=ChairmanStage::Closed; }
  void begin(ChairmanStage s) { stage=s; selection=0; option=-1; startApproach=false; requireRelease(); }
  void close() { stage=ChairmanStage::Closed; requireRelease(); }
- int optionCount() const { return stage==ChairmanStage::Debrief?4:2; }
+ int optionCount() const { return stage==ChairmanStage::Debrief?(canRetry()?4:3):2; }
  ChairmanOutcome step(const std::array<Input,12>& in,unsigned presence,const QuestLog& log,int hostSlot=-1) {
   bool confirm=false,back=false; int nav=0;
   for(unsigned i=0;i<12;i++) {
@@ -265,7 +267,7 @@ struct ChairmanModal {
   }
   if(selection==0) { option=chairmanEarnedOption(log); return ChairmanOutcome::Resolved; }
   if(selection==1) { option=2; return ChairmanOutcome::Resolved; }
-  if(selection==2) { close(); startApproach=true; return ChairmanOutcome::ApproachRequested; }
+  if(canRetry() && selection==2) { close(); startApproach=true; return ChairmanOutcome::ApproachRequested; }
   close(); return ChairmanOutcome::Closed;
  }
  std::string text(const std::array<const char*,2>& beats,const QuestLog& log) const {
@@ -275,8 +277,12 @@ struct ChairmanModal {
    const bool accepted=chairmanEarnedOption(log)==0;
    out+=std::string(selection==0?"> ":"  ")+(accepted?"Sit with the Chairman":"Leave the alley to the Chairman")+"\n";
    out+=std::string(selection==1?"> ":"  ")+"Say it out loud: it is just a cat\n";
-   out+=std::string(selection==2?"> ":"  ")+"Try the saucer again\n";
-   out+=std::string(selection==3?"> ":"  ")+"Not now\n";
+   if(canRetry()) {
+    out+=std::string(selection==2?"> ":"  ")+"Try the saucer again ("+std::to_string(kMaxAttempts-attempts)+" left)\n";
+    out+=std::string(selection==3?"> ":"  ")+"Not now\n";
+   } else {
+    out+=std::string(selection==2?"> ":"  ")+"Not now (all 3 approaches used)\n";
+   }
    out+="The choice is final.\n";
    out+="Left stick up/down: choose | Cross/R1: decide | Circle: back.";
    return out;

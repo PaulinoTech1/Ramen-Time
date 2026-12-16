@@ -203,13 +203,15 @@ struct SitInModal {
  int selection{}; int option{-1};
  bool startSitIn{false};
  int attempts{};          // sit-ins started this session; odd attempts run mirrored
+ static constexpr int kMaxAttempts=3;
+ bool canRetry() const { return attempts<kMaxAttempts; }
  bool lastWalkedOff{false}; // the last sit-in was abandoned (the brief says so)
  std::array<bool,12> confirmHeld{}, navHeld{};
  void requireRelease() { confirmHeld.fill(true); navHeld.fill(true); }
  bool open() const { return stage!=SitInStage::Closed; }
  void begin(SitInStage s) { stage=s; selection=0; option=-1; startSitIn=false; requireRelease(); }
  void close() { stage=SitInStage::Closed; requireRelease(); }
- int optionCount() const { return stage==SitInStage::Debrief?3:2; }
+ int optionCount() const { return stage==SitInStage::Debrief?(canRetry()?3:2):2; }
  SitInOutcome step(const std::array<Input,12>& in,unsigned presence,const QuestLog& log,int hostSlot=-1) {
   bool confirm=false,back=false; int nav=0;
   for(unsigned i=0;i<12;i++) {
@@ -235,7 +237,7 @@ struct SitInModal {
    close(); return SitInOutcome::Closed;
   }
   if(selection==0) { option=sitInEarnedOption(log); return SitInOutcome::Resolved; }
-  if(selection==1) { close(); startSitIn=true; return SitInOutcome::SitRequested; }
+  if(canRetry() && selection==1) { close(); startSitIn=true; return SitInOutcome::SitRequested; }
   close(); return SitInOutcome::Closed;
  }
  std::string text(const std::array<const char*,2>& beats,const QuestLog& log) const {
@@ -245,8 +247,12 @@ struct SitInModal {
    out+="You saved "+std::to_string(saved)+" of "+std::to_string(kSitInEggs)+" eggs. "+sitInOutcomeLine(saved)+"\n";
    const int earned=sitInEarnedOption(log);
    out+=std::string(selection==0?"> ":"  ")+(earned==2?"Walk in and order four ajitama (starts a fight)":"Tell the protesters how it went")+"\n";
-   out+=std::string(selection==1?"> ":"  ")+"Sit in again\n";
-   out+=std::string(selection==2?"> ":"  ")+"Not now\n";
+   if(canRetry()) {
+    out+=std::string(selection==1?"> ":"  ")+"Sit in again ("+std::to_string(kMaxAttempts-attempts)+" left)\n";
+    out+=std::string(selection==2?"> ":"  ")+"Not now\n";
+   } else {
+    out+=std::string(selection==1?"> ":"  ")+"Not now (all 3 sit-ins used)\n";
+   }
    if(earned==2) out+="The choice is final. The bowl comes with a fight, and the Counter-Lip Shoyu wiped off that counter comes with you.\n";
    else out+=std::string("Telling them is final. Sit in again and save ")+std::to_string(kSitInSaveGoal)+" eggs to order four.\n";
    out+="Left stick up/down: choose | Cross/R1: decide | Circle: back.";

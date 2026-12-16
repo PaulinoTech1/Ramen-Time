@@ -6790,7 +6790,16 @@ struct Session {
    ambientText="The storm run is over: "+std::to_string(hot)+" of "+std::to_string(kStormBowls)+" bowls arrived hot. Go back to the counter and tell the riders.";
   } else {
    stormResetChain(quests); storyQuests.storm.lastRideCold=true;
-   ambientText="Every bowl went cold. The riders will ask again at the counter.";
+   ++storyQuests.storm.coldRuns;
+   if(storyQuests.storm.coldRuns>=kStormMaxColdRuns) {
+    quests.choices[kStormQuest]=2;
+    quests.chosenAt[kStormQuest]=static_cast<std::uint8_t>(std::clamp(story.visits,0,255));
+    quests.complete(kStormQuest,2); // Failed delivery: Sad ending, no Rider's Tare granted
+    progress.changed();
+    ambientText="Every bowl went cold a second time! The riders close up for the night — storm delivery quest failed (no Rider's Tare).";
+   } else {
+    ambientText="Every bowl went cold ("+std::to_string(storyQuests.storm.coldRuns)+"/"+std::to_string(kStormMaxColdRuns)+"). One more chance at the counter before the delivery fails!";
+   }
   }
   storyQuests.storm.close(); storyQuests.storm.deferredAt=-1;
   progress.changed();
@@ -6845,7 +6854,14 @@ struct Session {
    ambientText=std::string(eggOutcomeLine(option))+" Go back to the counter and tell the activists.";
   } else {
    eggResetChain(quests); storyQuests.egg.lastMarchDispersed=true;
-   ambientText="The march lost heart and went home. The activists will ask again at the counter.";
+   ++storyQuests.egg.dispersals;
+   if(storyQuests.egg.dispersals>=kEggMaxDispersals) {
+    storyChoose(quests,progress,kEggQuest,2,story.visits,progress.openingVictory);
+    storyQuests.egg.lastMarchDispersed=false;
+    ambientText="The march lost heart a second time and went home for good! Quest failed — everyone settles for three eggs (no Four-Egg Tare).";
+   } else {
+    ambientText="The march lost heart and went home ("+std::to_string(storyQuests.egg.dispersals)+"/"+std::to_string(kEggMaxDispersals)+"). One final march remains at the counter!";
+   }
   }
   storyQuests.egg.close(); storyQuests.egg.deferredAt=-1;
   progress.changed();
@@ -6935,7 +6951,7 @@ struct Session {
   return !(l.ownedTechniques&(1u<<static_cast<unsigned>(t))) || !(l.ownedBowls&(1u<<static_cast<unsigned>(b))) || !(l.ownedIngredients&(1u<<static_cast<unsigned>(g)));
  }
  void derivePressureChallengePending() {
-  if(quests.choices[7]==0) return;
+  if(quests.choices[7]==0 || quests.marks[7]!=0) return;
   for(const auto& l:loadouts) if(loadoutMissingPressureRewards(l)) { pressureChallengePending=true; pressureChallengeClosedAtCounter=false; return; }
  }
  // D9-6 (Boss 2026-11-22): story loadout rewards are derived from
@@ -8277,6 +8293,7 @@ struct Session {
    // grants nothing; the challenge reopens on the next counter visit.
    const bool success=challenge.step(in,presence);
    if(success) { grantStoryLoadoutRewards(7); for(auto& l:loadouts) grantIngredient(l,"pressure_broth"); pressureChallengePending=false; pressureChallengeClosedAtCounter=false; applyBuilds(); meal.requireRelease(); }
+   else if(challenge.failed) { quests.marks[7]=1; pressureChallengePending=false; pressureChallengeClosedAtCounter=false; ambientText="The pressure cooker's safety seal blew after 3 bad batches! Engineering challenge failed (no Forged Iron Bowl or Pressure Extraction)."; ambientTextTicks=bannerDwellTicks(ambientText,300,longerPrompts); progress.changed(); meal.requireRelease(); }
    else if(!challenge.open) { pressureChallengeClosedAtCounter=true; meal.requireRelease(); }
    return;
   }

@@ -1375,11 +1375,93 @@ void drawCustomer() {
   if(n.stage>=5) box(4.5f,.06f,-2.1f,.18f,.05f,.18f,.3f,.7f,.8f); // distinct fictional cat bowl
  }
 }
+void drawCounterSideQuestProps() {
+ // 1. The Broth Orchestra: 4 counter instruments (Left Pot, Right Pot, Brass Lid, Wooden Ladle)
+ if(session.storyQuests.broth.open()) {
+  const auto& modal=session.storyQuests.broth;
+  const auto& run=modal.run;
+  const int nextN=run.active?run.nextNote():-1;
+  const int targetPot=(nextN>=0 && nextN<ramen::kBrothNotes)?static_cast<int>(ramen::kBrothScore[static_cast<std::size_t>(nextN)]):-1;
+  const float pulse=0.78f+0.22f*std::sin(static_cast<float>(run.tick)*0.28f);
+  const bool flash=run.active && (run.tick-run.lastJudgeTick)<18;
+  const bool goodHit=flash && (run.lastJudge==ramen::BrothJudge::Perfect || run.lastJudge==ramen::BrothJudge::Good);
+  const bool badHit=flash && !goodHit && run.lastJudge!=ramen::BrothJudge::None;
+  const float xs[4]={-1.65f,-0.55f,0.55f,1.65f};
+  for(int p=0;p<4;p++) {
+   const float px=xs[p], pz=-3.15f;
+   const bool isTarget=(p==targetPot);
+   const float lift=isTarget?0.05f*pulse:0.f;
+   if(p==0 || p==1) { // Copper Left Pot & Iron Right Pot
+    const float br=p==0?0.78f:0.38f, bg=p==0?0.44f:0.40f, bb=p==0?0.22f:0.45f;
+    box(px,1.08f+lift,pz,0.26f,0.22f,0.24f,isTarget?0.98f*pulse:br,isTarget?0.80f*pulse:bg,isTarget?0.26f*pulse:bb);
+    box(px,1.31f+lift,pz,0.29f,0.03f,0.27f,0.88f,0.82f,0.68f); // pot rim & broth
+    const float steamY=1.42f+std::fmod(static_cast<float>(run.tick+p*17)*0.02f,0.45f);
+    box(px,steamY,pz,0.09f,0.09f,0.09f,0.95f,0.96f,0.98f);
+   } else if(p==2) { // Gleaming Brass Lid
+    box(px,1.04f+lift,pz,0.28f,0.05f,0.26f,isTarget?1.0f:0.86f,isTarget?0.88f*pulse:0.70f,0.24f);
+    box(px,1.14f+lift,pz,0.08f,0.06f,0.08f,0.94f,0.78f,0.30f);
+   } else { // Carved Wooden Ladle on stand
+    box(px,1.05f+lift,pz,0.06f,0.18f,0.06f,0.52f,0.34f,0.18f);
+    box(px,1.24f+lift,pz+0.08f,0.14f,0.07f,0.14f,isTarget?0.98f*pulse:0.72f,isTarget?0.82f*pulse:0.50f,0.24f);
+   }
+   if(isTarget) { // Beat approach ring above the target instrument
+    box(px,1.62f,pz,0.22f*pulse,0.04f,0.04f,1.0f,0.84f,0.25f);
+   }
+  }
+  if(flash) {
+   box(0.f,1.76f,-3.15f,1.85f,0.05f,0.05f,goodHit?0.28f:(badHit?0.92f:0.8f),goodHit?0.94f:(badHit?0.26f:0.8f),0.32f);
+  }
+ }
+ // 2. The Perfect Pressure: 3D industrial pressure cooker, burner flame, and live quality gauge
+ if(session.challenge.open) {
+  const auto& c=session.challenge;
+  const float cx=0.f, cz=-3.10f;
+  const float flame=0.04f+0.025f*static_cast<float>(c.power);
+  box(cx,0.92f,cz,0.34f,0.04f,0.32f,0.22f,0.22f,0.25f); // burner base
+  box(cx,0.98f,cz,0.28f,flame,0.26f,0.98f,0.46f,0.12f);  // live burner flame (tracks heating power)
+  box(cx,1.24f,cz,0.30f,0.24f,0.28f,0.74f,0.77f,0.82f);  // stainless cooker body
+  box(cx,1.50f,cz,0.33f,0.04f,0.31f,0.56f,0.60f,0.65f);  // heavy locking lid
+  box(cx,1.60f,cz,0.07f,0.08f,0.07f,0.88f,0.26f,0.20f);  // pressure regulator valve
+  // Broth volume sight-glass window on front of cooker
+  const float volFrac=static_cast<float>(c.volume-ramen::kVolumeMin)/static_cast<float>(ramen::kVolumeMax-ramen::kVolumeMin);
+  box(cx,1.10f+0.12f*volFrac,cz+0.29f,0.10f,0.04f+0.12f*volFrac,0.015f,0.88f,0.66f,0.24f);
+  // Vertical Quality / Pressure Gauge Tower beside cooker
+  const int q=c.quality();
+  const float qf=static_cast<float>(q)/100.f;
+  const bool ok=q>=ramen::kPressureQualityThreshold;
+  box(cx+0.62f,1.32f,cz,0.09f,0.38f,0.08f,0.18f,0.18f,0.20f); // gauge backing
+  box(cx+0.62f,0.96f+0.36f*qf,cz+0.05f,0.07f,std::max(0.03f,0.36f*qf),0.03f,ok?0.25f:0.94f,ok?0.90f:0.42f,ok?0.42f:0.18f);
+  box(cx+0.62f,0.96f+0.72f*0.70f,cz+0.07f,0.12f,0.015f,0.02f,1.0f,0.86f,0.32f); // 70% threshold tick mark
+  // Remaining attempt lamps (3 lamps)
+  for(int a=0;a<ramen::kPressureMaxAttempts;a++) {
+   const bool alive=a<(ramen::kPressureMaxAttempts-c.attempts);
+   box(cx-0.65f,1.10f+0.18f*static_cast<float>(a),cz+0.05f,0.06f,0.06f,0.06f,alive?0.30f:0.65f,alive?0.90f:0.18f,alive?0.45f:0.16f);
+  }
+ }
+ // 3. The Great Ramen Debate: two debate lecterns + EXHIBIT A chicken diagram easel
+ if(session.storyQuests.debate.open()) {
+  const auto& d=session.storyQuests.debate;
+  box(-1.35f,0.48f,-1.85f,0.26f,0.48f,0.20f,0.46f,0.30f,0.18f); // left lectern
+  box(-1.35f,0.98f,-1.85f,0.32f,0.04f,0.24f,0.58f,0.38f,0.22f);
+  box(1.35f,0.48f,-1.85f,0.26f,0.48f,0.20f,0.46f,0.30f,0.18f);  // right lectern
+  box(1.35f,0.98f,-1.85f,0.32f,0.04f,0.24f,0.58f,0.38f,0.22f);
+  // EXHIBIT A easel in center
+  box(0.f,0.55f,-2.05f,0.04f,0.55f,0.04f,0.36f,0.26f,0.16f);
+  box(0.f,1.08f,-2.00f,0.42f,0.30f,0.03f,0.94f,0.91f,0.82f); // poster board
+  box(0.f,1.08f,-1.96f,0.16f,0.16f,0.02f,0.92f,0.68f,0.18f); // chicken diagram silhouette
+  box(0.10f,1.20f,-1.95f,0.06f,0.05f,0.02f,0.88f,0.22f,0.18f); // comb
+  for(int s=0;s<ramen::kDebateMaxCollapses;s++) {
+   const bool struck=s<d.collapses;
+   box(-0.22f+0.44f*static_cast<float>(s),1.46f,-2.00f,0.07f,0.07f,0.05f,struck?0.92f:0.28f,struck?0.22f:0.86f,0.24f);
+  }
+ }
+}
 void drawCounter(const ramen::Restaurant& r,unsigned presence) {
  drawMarketHall();
  for(unsigned i=0;i<4;i++) if(presence&(1u<<i)) contactShadow(-1.8f+1.2f*float(i),-2.3f,.5f,.36f);
  drawCustomer();
  if(graphicsMode>=2) drawCachedCounter(r,presence); else drawModel(ramen::mergeModels(ramen::mergeModels(ramen::buildCounterModel(r,presence),ramen::buildMarketCounterPropsModel()),ramen::buildMarketInteriorModel())); // M9: the counter model (counter, menu, diners, fullness, trays)
+ drawCounterSideQuestProps();
 }
 }
 namespace {
@@ -1972,6 +2054,13 @@ void drawDistrict(unsigned presence) {
         const float glow = 0.85f + 0.15f * std::sin(static_cast<float>(npcTicks) * 0.08f);
         box(cx + 0.50f, 1.08f, cz + 0.30f, 0.06f, 0.08f, 0.06f, 0.98f * glow, 0.78f * glow, 0.32f * glow);
         if (ramen::npcVisible(v.x, v.z, v.look.height, currentCameraFrame, aspect, marketProjection)) drawNpc(v.x, v.z, v.look, npcTicks);
+        // The Last Noodle: 3D woven sample basket + golden noodle skeins + floating quest diamond when a sample is due here
+        if (ramen::noodleSampleForVendor(session.quests, pv) >= 0) {
+          const float bob = 0.08f * std::sin(static_cast<float>(npcTicks) * 0.12f);
+          box(cx - 0.36f, 0.78f, cz + 0.18f, 0.16f, 0.07f, 0.14f, 0.68f, 0.50f, 0.28f); // bamboo sample basket
+          box(cx - 0.36f, 0.87f, cz + 0.18f, 0.12f, 0.04f, 0.10f, 0.98f, 0.86f, 0.42f); // golden noodle skein
+          box(cx - 0.36f, 1.68f + bob, cz + 0.18f, 0.09f, 0.13f, 0.09f, 1.0f, 0.82f * glow, 0.22f); // quest beacon
+        }
       }
     }
     // The Sunday Hall (sunday_hall.h): Mo's folding table and sandwich
@@ -2335,6 +2424,110 @@ void drawDistrict(unsigned presence) {
           box(t.x, 0.49f, t.z + 0.02f, 0.50f, 0.02f, 0.22f, 0.86f, 0.84f, 0.80f);
         }
         box(t.x, 1.75f, t.z, 0.05f * glint, 0.05f * glint, 0.05f * glint, 0.98f * glint, 0.92f * glint, 0.70f * glint);
+      }
+    }
+    // Noodles in the Storm (storm_delivery.h): 3D delivery doorway beacons,
+    // Market loading-dock umbrella rally ring, and thermal bowl heat gauges.
+    if (session.stormRun.active) {
+      const auto& sr = session.stormRun;
+      const float pulse = 0.80f + 0.20f * std::sin(static_cast<float>(npcTicks) * 0.20f);
+      const float bob = 0.09f * std::sin(static_cast<float>(npcTicks) * 0.14f);
+      const float heatFrac = sr.budgetTicks > 0 ? std::clamp(static_cast<float>(sr.ticksLeft) / static_cast<float>(sr.budgetTicks), 0.f, 1.f) : 0.f;
+      // 1. Rally spot at the Market loading dock (umbrella cluster + hold progress bar)
+      if (sr.rallyPending() && world.area == ramen::kStormRallySpot.area) {
+        const float rx = ramen::kStormRallySpot.x, rz = ramen::kStormRallySpot.z;
+        const float holdFrac = std::clamp(static_cast<float>(sr.rallyTicks) / static_cast<float>(ramen::kStormRallyHoldTicks), 0.f, 1.f);
+        const float h = 1.15f;
+        box(rx, 0.010f, rz - h, h, 0.006f, 0.045f, 0.30f, 0.86f * pulse, 0.98f * pulse);
+        box(rx, 0.010f, rz + h, h, 0.006f, 0.045f, 0.30f, 0.86f * pulse, 0.98f * pulse);
+        box(rx - h, 0.010f, rz, 0.045f, 0.006f, h, 0.30f, 0.86f * pulse, 0.98f * pulse);
+        box(rx + h, 0.010f, rz, 0.045f, 0.006f, h, 0.30f, 0.86f * pulse, 0.98f * pulse);
+        // Neighbor umbrellas
+        for (int u = 0; u < 3; ++u) {
+          const float ux = rx - 0.55f + 0.55f * static_cast<float>(u), uz = rz - 0.35f + 0.22f * static_cast<float>(u % 2);
+          box(ux, 0.52f, uz, 0.025f, 0.52f, 0.025f, 0.24f, 0.24f, 0.26f);
+          box(ux, 1.06f, uz, 0.34f, 0.06f, 0.34f, u == 0 ? 0.90f : (u == 1 ? 0.24f : 0.96f), u == 1 ? 0.66f : 0.32f, u == 1 ? 0.88f : 0.20f);
+        }
+        if (holdFrac > 0.01f) {
+          box(rx, 1.52f, rz, 0.65f, 0.05f, 0.05f, 0.16f, 0.18f, 0.22f);
+          box(rx - 0.65f * (1.f - holdFrac), 1.52f, rz + 0.02f, 0.65f * holdFrac, 0.055f, 0.055f, 0.30f, 0.95f, 0.72f);
+        }
+      }
+      // 2. Delivery doorway beacons in the current district
+      for (int s = 0; s < ramen::kStormBowls; ++s) {
+        const auto& st = sr.stops[static_cast<std::size_t>(s)];
+        if (st.area != world.area) continue;
+        const bool done = sr.delivered[static_cast<std::size_t>(s)];
+        const float h = 0.95f;
+        const float cr = done ? 0.32f : 1.0f * pulse, cg = done ? 0.90f : 0.72f * pulse, cb = done ? 0.48f : 0.20f;
+        box(st.x, 0.010f, st.z - h, h, 0.006f, 0.045f, cr, cg, cb);
+        box(st.x, 0.010f, st.z + h, h, 0.006f, 0.045f, cr, cg, cb);
+        box(st.x - h, 0.010f, st.z, 0.045f, 0.006f, h, cr, cg, cb);
+        box(st.x + h, 0.010f, st.z, 0.045f, 0.006f, h, cr, cg, cb);
+        // Doorstep lantern post + hovering/settled ramen bowl
+        box(st.x + 0.62f, 0.65f, st.z, 0.04f, 0.65f, 0.04f, 0.28f, 0.22f, 0.18f);
+        box(st.x + 0.62f, 1.36f, st.z, 0.12f, 0.15f, 0.12f, cr, cg, cb);
+        const float by = done ? 0.14f : (1.15f + bob);
+        box(st.x, by, st.z, 0.22f, 0.10f, 0.22f, 0.86f, 0.26f, 0.18f); // lacquer ramen bowl
+        box(st.x, by + 0.09f, st.z, 0.19f, 0.03f, 0.19f, 0.96f, 0.84f, 0.48f); // hot broth top
+        if (!done) box(st.x, 1.75f + bob, st.z, 0.10f, 0.14f, 0.10f, 1.0f, 0.84f, 0.24f); // quest diamond
+      }
+      // 3. Thermal bowl heat indicator floating behind lead walker
+      for (unsigned i = 0; i < 12; ++i) {
+        if ((presence & (1u << i)) == 0 || session.companions.isCompanion(static_cast<int>(i))) continue;
+        const float wx = world.walkers[i].x, wz = world.walkers[i].z;
+        const float hr = 0.25f + 0.75f * heatFrac, hg = 0.45f + 0.35f * heatFrac, hb = 0.92f - 0.72f * heatFrac;
+        for (int b = 0; b < ramen::kStormBowls; ++b) {
+          if (sr.delivered[static_cast<std::size_t>(b)]) continue;
+          const float bx = wx - 0.28f + 0.28f * static_cast<float>(b);
+          box(bx, 1.92f, wz, 0.10f, 0.07f, 0.10f, hr, hg, hb);
+        }
+        box(wx, 2.10f, wz, 0.48f, 0.035f, 0.035f, 0.16f, 0.16f, 0.20f);
+        box(wx - 0.48f * (1.f - heatFrac), 2.10f, wz + 0.01f, 0.48f * heatFrac, 0.04f, 0.04f, hr, hg, hb);
+        break;
+      }
+    }
+    // Fourth Egg Syndrome (fourth_egg_march.h): 3D marching activist crowd with
+    // 4-ajitama picket signs, floating Spirit gauge, and venue speech podium.
+    if (session.eggMarch.active) {
+      const auto& em = session.eggMarch;
+      const float pulse = 0.80f + 0.20f * std::sin(static_cast<float>(npcTicks) * 0.18f);
+      const float spiritFrac = std::clamp(static_cast<float>(em.spirit) / static_cast<float>(ramen::kMarchSpiritMax), 0.f, 1.f);
+      if (em.area == world.area && ramen::npcVisible(em.x, em.z, 2.2f, currentCameraFrame, aspect, marketProjection)) {
+        const float offsets[4][2] = {{-0.42f, -0.35f}, {0.42f, -0.35f}, {-0.38f, 0.35f}, {0.38f, 0.35f}};
+        for (int m = 0; m < 4; ++m) {
+          const float mx = em.x + offsets[m][0], mz = em.z + offsets[m][1];
+          const float stride = em.following ? 0.06f * std::sin(static_cast<float>(npcTicks) * 0.22f + static_cast<float>(m) * 1.4f) : 0.f;
+          contactShadow(mx, mz, 0.28f, 0.22f);
+          box(mx, 0.42f + std::abs(stride), mz, 0.17f, 0.36f, 0.14f, m % 2 == 0 ? 0.82f : 0.26f, m % 2 == 0 ? 0.34f : 0.56f, 0.24f); // activist coat
+          box(mx, 0.92f + std::abs(stride), mz, 0.13f, 0.13f, 0.13f, 0.88f, 0.72f, 0.58f); // head
+          // Wooden picket stick + FOUR EGGS placard
+          box(mx + 0.22f, 0.95f + stride, mz, 0.025f, 0.55f, 0.025f, 0.48f, 0.34f, 0.20f);
+          box(mx + 0.22f, 1.48f + stride, mz, 0.24f, 0.16f, 0.025f, 0.96f, 0.92f, 0.80f);
+          // 4 golden ajitama dots on placard
+          for (int e = 0; e < 4; ++e) {
+            box(mx + 0.10f + 0.08f * static_cast<float>(e), 1.48f + stride, mz + 0.03f, 0.028f, 0.038f, 0.01f, 0.96f, 0.72f, 0.14f);
+          }
+        }
+        // Overhead 3D Spirit Bar above the march
+        const float sr = em.following ? 0.30f : 0.96f * pulse, sg = em.following ? 0.90f : 0.34f, sb = 0.36f;
+        box(em.x, 1.98f, em.z, 0.72f, 0.05f, 0.05f, 0.16f, 0.16f, 0.20f);
+        box(em.x - 0.72f * (1.f - spiritFrac), 1.98f, em.z + 0.02f, 0.72f * spiritFrac, 0.055f, 0.055f, sr, sg, sb);
+      }
+      // Venue speech ring & wooden podium when in the target district
+      if (em.venue.area == world.area) {
+        const float vx = em.venue.x, vz = em.venue.z, h = 1.45f;
+        const float spFrac = std::clamp(static_cast<float>(em.speechTicks) / static_cast<float>(ramen::kSpeechTicks), 0.f, 1.f);
+        box(vx, 0.010f, vz - h, h, 0.006f, 0.05f, 0.98f * pulse, 0.78f * pulse, 0.24f);
+        box(vx, 0.010f, vz + h, h, 0.006f, 0.05f, 0.98f * pulse, 0.78f * pulse, 0.24f);
+        box(vx - h, 0.010f, vz, 0.05f, 0.006f, h, 0.98f * pulse, 0.78f * pulse, 0.24f);
+        box(vx + h, 0.010f, vz, 0.05f, 0.006f, h, 0.98f * pulse, 0.78f * pulse, 0.24f);
+        box(vx, 0.32f, vz, 0.32f, 0.32f, 0.26f, 0.54f, 0.36f, 0.20f); // wooden soapbox podium
+        box(vx, 1.85f, vz, 0.11f, 0.15f, 0.11f, 1.0f, 0.84f * pulse, 0.24f); // venue beacon
+        if (spFrac > 0.01f) {
+          box(vx, 2.15f, vz, 0.80f, 0.055f, 0.055f, 0.16f, 0.16f, 0.20f);
+          box(vx - 0.80f * (1.f - spFrac), 2.15f, vz + 0.02f, 0.80f * spFrac, 0.06f, 0.06f, 0.32f, 0.96f, 0.54f);
+        }
       }
     }
     // AAA Slice 3.1 + 3.2: Dusk glowing shop lanterns, diegetic street signs, waving ramen chefs & rising steam puffs

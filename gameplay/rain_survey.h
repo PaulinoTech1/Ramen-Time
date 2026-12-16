@@ -216,6 +216,8 @@ enum class RainOutcome { Open, Started, Resolved, Closed };
 struct RainModal {
  RainStage stage{RainStage::Closed};
  int selection{}; int option{-1}; int deferredAt{-1}; int attempts{};
+ static constexpr int kMaxAttempts=3;
+ bool canRetry() const { return attempts<kMaxAttempts; }
  std::array<bool,12> confirmHeld{}, navHeld{}, backHeld{};
  void requireRelease() { confirmHeld.fill(true); navHeld.fill(true); backHeld.fill(true); }
  bool open() const { return stage!=RainStage::Closed; }
@@ -247,9 +249,10 @@ struct RainModal {
   // 1 goes back out (clearing the old log, so the next run replaces it).
   if(selection==0) {
    const int earned=rainEarnedOption(log);
-   if(earned<0) return RainOutcome::Open; // nothing to show: the line says so; stay
-   option=earned; return RainOutcome::Resolved;
+   if(earned<0 && (canRetry() || !rainLogged(log))) return RainOutcome::Open; // nothing to show yet while retries remain
+   option=earned>=0?earned:2; return RainOutcome::Resolved;
   }
+  if(!canRetry() && rainLogged(log)) { close(); deferredAt=clock; return RainOutcome::Closed; }
   rainStartSurvey(log); close(); deferredAt=clock; return RainOutcome::Started;
  }
  std::string text(const std::array<const char*,2>& beats,const QuestLog& log) const {
@@ -266,8 +269,9 @@ struct RainModal {
      :" That is not enough to show anyone.";
     out+="\n";
    }
-   out+=std::string(selection==0?"> ":"  ")+"Show him the log"+(earned<0?" (catch more drops first)":"")+"\n";
-   out+=std::string(selection==1?"> ":"  ")+(rainLogged(log)?"Survey the next rain instead":"Go and wait for rain")+"\n";
+   out+=std::string(selection==0?"> ":"  ")+"Show him the log"+(earned<0 && (canRetry() || !rainLogged(log))?" (catch more drops first)":earned<0?" (inconclusive — survey failed)":"")+"\n";
+   if(!canRetry() && rainLogged(log)) out+=std::string(selection==1?"> ":"  ")+"Not now (all 3 surveys used)\n";
+   else out+=std::string(selection==1?"> ":"  ")+(rainLogged(log)?"Survey the next rain instead ("+std::to_string(kMaxAttempts-attempts)+" left)":"Go and wait for rain")+"\n";
    out+="Left stick up/down: choose | Cross/R1: decide | Circle: back.";
    return out;
   }

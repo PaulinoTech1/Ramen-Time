@@ -62,6 +62,7 @@ inline constexpr float kStormRallyRadius=1.6f;
 inline constexpr int kStormRallyHoldTicks=4*60;
 // After the rally the bowls lose 4 ticks of heat for every 5 played.
 inline constexpr int kStormRallyDrainNum=4,kStormRallyDrainDen=5;
+inline constexpr int kStormMaxColdRuns=2;
 struct StormSpot { AreaId area; float x,z; const char* who; };
 // One doorway per outdoor district, indexed by AreaId. Each spot is
 // off the main street line, at least 2.5 from every gate centre,
@@ -274,6 +275,7 @@ struct StormModal {
  bool startRun{false}; // the player took the run; the caller closes the counter and starts the ride
  bool rallyChosen{false};
  bool lastRideCold{false}; // the last ride ended with every bowl cold (brief says so)
+ int coldRuns{};           // 2 completely cold runs fails the delivery quest
  int plannedSeconds{}; // the clock the ride would start with; the Session refreshes it from the plan
  std::array<bool,12> confirmHeld{}, navHeld{};
  void requireRelease() { confirmHeld.fill(true); navHeld.fill(true); }
@@ -320,7 +322,7 @@ struct StormModal {
    return out;
   }
   out+=std::string(beats[1])+"\n";
-  if(lastRideCold) out+="Last time every bowl went cold. The riders still want your help.\n";
+  if(lastRideCold) out+="Final chance ("+std::to_string(coldRuns)+"/"+std::to_string(kStormMaxColdRuns)+" cold runs): if every bowl goes cold again, the delivery fails!\n";
   out+="They are a pair of hands short: three bowls, three doorways across the flooded city, and the bowls go cold in "+stormClock(plannedSeconds)+". Every bowl that arrives in time arrives hot. Ride your scooter (Dodge outdoors).\n";
   out+="Rally the neighbors first: hold at the Market loading dock while they gather umbrellas. After that the bowls cool a fifth slower, but the stop runs on the same clock.\n";
   out+=std::string(selection==0?"> ":"  ")+"Ride the bowls out yourself\n";
