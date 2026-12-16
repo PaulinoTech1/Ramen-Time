@@ -376,8 +376,8 @@ int main() {
    }
   }
   require(ml<=52,"the default counter view stays within 52 lines (measured 51; +1 branch consequence line, quest depth pass 2)");
-  require(mc<=4600,"the default counter view stays within 4600 chars (measured 4199)");
-  require(mll<=280,"no default-view line exceeds 280 chars (measured 243)");
+  require(mc<=4700,"the default counter view stays within 4700 chars (measured 4659; 46c833ce order rows name Order & Eat and the +10% HP boss buff)");
+  require(mll<=290,"no default-view line exceeds 290 chars (measured 283: the 35ca6b2f Recovery outcome line in quest_records.h)");
  }
  {
   // The single-panel rungs: each panel alone, over its own states.
