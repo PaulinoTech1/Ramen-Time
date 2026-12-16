@@ -63,10 +63,15 @@ int main(){
   for(int t=0;t<30;t++) s.step(in,3u);
   const auto& cam=s.camera.explorationCamera();
   require(std::abs(cam.focusX)<1.5f && std::abs(cam.focusZ)<1.5f,"camera stays with connected player");
-  // Reconnect: centroid includes P2 again.
+  // Reconnect far away: 35ca6b2f keeps the picture on the lead and players
+  // within 4.5 of them, so a far wanderer does not pull the camera.
   in[1].connected=true;
   for(int t=0;t<30;t++) s.step(in,3u);
-  require(cam.focusX>1.5f,"camera re-includes reconnected player");
+  require(std::abs(cam.focusX)<1.5f && std::abs(cam.focusZ)<1.5f,"a reconnected far wanderer does not pull the camera (35ca6b2f)");
+  // Reconnected within reach of the lead: the picture includes P2 again.
+  s.world.walkers[1].x=4; s.world.walkers[1].z=0;
+  for(int t=0;t<120;t++) s.step(in,3u);
+  require(cam.focusX>1.5f,"camera re-includes a reconnected player near the lead");
  }
  // 4. Presence churn soak across surfaces.
  {

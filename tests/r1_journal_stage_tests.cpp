@@ -325,7 +325,7 @@ static void rewardNextTests() {
   QuestStageView view=questStageView(0,in);
   view.record=&chained;
   require(!has(questJournalEntryText(chained,view,b.ctx()),"Next: The Right Ramen"),"next: no next-quest title while the quest is active");
-  require(has(questJournalEntryText(chained,view,b.ctx()),"Next: Solo Bowl: Kuru Kuru counter is where the two-bowl order repeats."),"next: the active quest still shows its next-step pointer (teach batch M7)");
+  require(has(questJournalEntryText(chained,view,b.ctx()),"Next: Solo Bowl: Kuru Kuru counter is where he orders."),"next: the active quest still shows its next-step pointer (teach batch M7; 35ca6b2f wording)");
   Bundle b2; b2.complete(0,1);
   QuestDerivationInputs in2{b2.log,b2.narrative,b2.hospital,b2.fortune,b2.winter,b2.world};
   QuestStageView view2=questStageView(0,in2);

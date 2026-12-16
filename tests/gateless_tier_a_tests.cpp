@@ -89,6 +89,9 @@ int main() {
  {
   HEAP_SESSION(s); exploreIn(s,AreaId::Market,4095u);
   for(auto& b:s.bossProgress.bosses) b.defeated=true;
+  // 35ca6b2f: the gate waits for players 3.2-8 units away ("still coming"),
+  // so the party gathers at the mouth (inside 3.2) before the push.
+  for(unsigned j=1;j<12;j++) s.world.walkers[j]={kWalkBoundX-1.f,(static_cast<float>(j)-6.f)*0.2f};
   pushSeam(s,1,4095u);
   require(s.world.area==AreaId::Canal,"12-player: seam crossing carries the full party");
   require(validWorld(s.world),"12-player: arrived world stays valid");

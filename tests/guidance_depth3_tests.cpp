@@ -115,7 +115,10 @@ int main() {
   // head, so the verbatim goal string no longer appears; its first
   // sentence heads the guide instead.
   const std::string goal=s.explorationGoal();
-  require(guide.rfind(goal.substr(0,goal.find(". ")+1),0)==0,"full-party guide carries the objective");
+  // 0d0fda56: a talk prompt leads the guide; the objective follows the talk lines.
+  { const std::string first=goal.substr(0,goal.find(". ")+1); const auto at=guide.find(first);
+    bool onlyTalkAbove=at!=std::string::npos; if(onlyTalkAbove) { std::size_t p=0; while(p<at) { const auto e=guide.find('\n',p); const std::string l=guide.substr(p,(e==std::string::npos?guide.size():e)-p); if(e==std::string::npos || e>=at) break; if(l.find("Confirm to talk")==std::string::npos) onlyTalkAbove=false; p=e+1; } }
+    require(onlyTalkAbove,"full-party guide carries the objective right after any talk prompts"); }
   const std::string stay="Stay together";
   require(guide.find(stay)==guide.rfind(stay),"stay-together named once at 12 players");
  }

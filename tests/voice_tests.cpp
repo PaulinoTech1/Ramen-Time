@@ -519,6 +519,7 @@ static void testModalShape() {
  require(voiceShapeModalText("Line one\nLeft stick up/down: choose | Cross/R1: decide.\nLine two",false)=="Line one\nLine two","shape: Left stick footer dropped");
  require(voiceShapeModalText("STAGE 3 OF 5: HEAT | hints\nHeat [####----------------] 80 | Band 60-80 | Doneness 10% | Scorch 0%\n",false)=="STAGE 3 OF 5: HEAT","shape: heat meter dropped and heading stripped");
  require(voiceShapeModalText("PRESSURE CHALLENGE | Up/Down: parameter | Confirm: run\nBody",false)=="PRESSURE CHALLENGE\nBody","shape: challenge heading stripped");
+ require(voiceShapeModalText("[The Perfect Pressure] Batch 1 of 3 (3 left) | Up/Down: dial | Confirm: run\nBody",false)=="[The Perfect Pressure] Batch 1 of 3 (3 left)\nBody","shape: retitled challenge heading stripped (cf2b1ae3)");
  require(voiceShapeModalText("STAGE 1 OF 5: BROTH | Up/Down: choose\nBody",false)=="STAGE 1 OF 5: BROTH\nBody","shape: stage heading stripped");
  require(voiceShapeModalText("COOKING AT THE KURU KURU COUNTER | The cook shows you the pot.",false)=="COOKING AT THE KURU KURU COUNTER | The cook shows you the pot.","shape: cooking header kept whole");
  require(voiceShapeModalText("> Alpha\n  Beta\n  Gamma",false)=="Alpha","shape: an option group speaks its marked line only");
@@ -545,9 +546,9 @@ static void testChallenge() {
  for(int cur=0;cur<4;cur++) {
   c.cursor=cur; c.pressure=2; c.duration=12; c.power=3; c.volume=4; c.lastQuality=-1;
   const std::string speak=speakableTextAllSurfaces(s,15);
-  require(contains(speak,"PRESSURE CHALLENGE"),"challenge: title speaks");
+  require(contains(speak,"The Perfect Pressure"),"challenge: title speaks (cf2b1ae3 title)");
   require(!contains(speak,"Up/Down"),"challenge: header hints excluded");
-  require(contains(speak,"The engineers hand you the pressure cooker."),"challenge: flavor speaks");
+  require(contains(speak,"Tune the cooker to 70+ quality"),"challenge: flavor speaks (cf2b1ae3 flavor)");
   for(int n=0;n<4;n++) {
    if(n==cur) require(contains(speak,names[static_cast<std::size_t>(n)]),"challenge: the cursor parameter speaks");
    else require(!contains(speak,names[static_cast<std::size_t>(n)]),"challenge: unselected parameters stay silent until the cursor reaches them");
@@ -1005,7 +1006,7 @@ static void testMap() {
  HEAP_SESSION(m);
  exploreIn(m,AreaId::Market,15);
  m.map.open=true; m.challenge.open=true;
- require(contains(speakableTextAllSurfaces(m,15),"PRESSURE CHALLENGE"),"map: modal wins over the map");
+ require(contains(speakableTextAllSurfaces(m,15),"The Perfect Pressure"),"map: modal wins over the map (cf2b1ae3 title)");
  require(!contains(speakableTextAllSurfaces(m,15),"WORLD MAP"),"map: map summary suppressed under a modal");
  for(int a=0;a<static_cast<int>(AreaId::Count);a++) {
   s.world.area=static_cast<AreaId>(a); s.map.open=true; s.map.destination=static_cast<AreaId>(a);
@@ -1018,7 +1019,7 @@ static void testModalPriority() {
  s.challenge.open=true; s.cooking.open=true; s.builder.open=true; s.progress.shopOpen=true;
  s.fortune=FortuneEncounter::mainStory(); s.fortune.page=1; s.progress.genoGreeted=true; s.world.visited=7;
  s.chats.turn.active=true; s.chats.speaker=0; s.chats.variant=0;
- require(contains(speakableTextAllSurfaces(s,15),"PRESSURE CHALLENGE"),"priority2: challenge beats cooking, builder, soy, fortune, chat");
+ require(contains(speakableTextAllSurfaces(s,15),"The Perfect Pressure"),"priority2: challenge beats cooking, builder, soy, fortune, chat");
  s.challenge.open=false;
  require(contains(speakableTextAllSurfaces(s,15),"COOKING AT THE KURU KURU"),"priority2: cooking beats builder, soy, fortune, chat");
  s.cooking.open=false;

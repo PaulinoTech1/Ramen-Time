@@ -692,7 +692,10 @@ bool follow(Follower& f) {
 
   // 1. Collect instructions. Inside a shop Collect is a no-op:
   //    leave by the south door first, as the shop text names.
-  if (s.shopVisit.active && has(goal, "Square (Collect)")) {
+  // 35ca6b2f's post-errand line says "Square returns you to the Market"
+  // (with "Step outside." inside a shop); a reader acts on it the same way.
+  const bool collectLine = has(goal, "Square (Collect)") || has(goal, "Square returns you to the Market");
+  if (s.shopVisit.active && collectLine) {
    for (int t = 0; t < 1500 && f.s->shopVisit.active; ++t) {
     Inputs walk = makeIdle(f.presence); walk[0].z = 1.f;
     walk[0].x = std::clamp(0.f - f.s->shopVisit.x[0], -1.f, 1.f);
@@ -700,9 +703,20 @@ bool follow(Follower& f) {
    }
    continue;
   }
-  if (has(goal, "Press Square (Collect)") && s.world.area != AreaId::Market) { f.press(&Input::collect); continue; }
+  if ((has(goal, "Press Square (Collect)") || has(goal, "Square returns you to the Market")) && s.world.area != AreaId::Market) { f.press(&Input::collect); continue; }
   // The objective sends the player to the ramen counter: the guide's
   // button legend names the key that opens it in the Market.
+  // 35ca6b2f's one-scene post-errand line in the Market reads "Mabel is at
+  // the counter. Ask what she wants." and leaves the control to the
+  // on-screen legend; a reader takes it to the counter the same way.
+  const bool sceneAtCounter = !has(goal, "ramen counter") && has(goal, "at the counter") && s.world.area == AreaId::Market;
+  if (sceneAtCounter) {
+   for (int t = 0; t < 600 && s.ambientTextTicks > 0 && !f.modalOpen(); ++t) f.idle();
+   if (f.modalOpen()) continue;
+   if (!has(goal, "Square") && !has(f.screen(), "press Collect to open the counter") && !has(f.screen(), "Press Square (Collect) to open the ramen counter")) { f.issue("the counter scene names no control to open the counter, on screen or in the objective"); return false; }
+   f.press(&Input::collect);
+   continue;
+  }
   if (has(goal, "ramen counter") && s.world.area == AreaId::Market) {
    // A transient banner owns the HUD for a few seconds; wait it out to read the guide.
    for (int t = 0; t < 600 && s.ambientTextTicks > 0 && !f.modalOpen(); ++t) f.idle();
