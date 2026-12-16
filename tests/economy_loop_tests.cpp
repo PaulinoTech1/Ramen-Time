@@ -25,9 +25,9 @@ int main() {
  {
   Diner d; d.tickets = 8; d.lastItem = 1; d.last = order(d, 1); // Shoyu 4t
   const std::string t = resultText(d);
-  require(contains(t, "Ordered Shoyu Ramen"), "counter order names item");
-  require(contains(t, "4 tickets"), "counter order names cost paid");
-  require(contains(t, "4 left"), "counter order names tickets left");
+  require(contains(t, "Ate Shoyu Ramen"), "counter order names item (eaten at once, 46c833ce)");
+  require(contains(t, "Fullness"), "counter order states the fullness it grants");
+  require(d.tickets == 4, "counter order spends the 4 tickets");
  }
  // 2. Antidote purchase result names cost and balance.
  {
@@ -42,9 +42,9 @@ int main() {
  {
   Diner d; d.tickets = 8;
   const std::string t = MissRamenInterior::missResultText(orderMiss(d, 1), 1, d);
-  require(contains(t, "Ordered Showroom Special"), "miss order names bowl");
-  require(contains(t, "5 tickets"), "miss order names cost paid");
-  require(contains(t, "3 left"), "miss order names tickets left");
+  require(contains(t, "Showroom Special"), "miss order names bowl");
+  require(contains(t, "Fullness") || contains(t, "fullness"), "miss order states the fullness it grants (eaten at once, 46c833ce)");
+  require(d.tickets == 3, "miss order spends its 5 tickets");
  }
  // 4. Soy purchase announces price paid and balance; equip-only does not
  //    claim a purchase.

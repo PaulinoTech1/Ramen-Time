@@ -244,7 +244,7 @@ int main() {
   for(int i=0;i<10;i++) c.step(idle(1),1);
   require(c.doneness==coldDoneness,"below the band the noodles do not cook");
   for(int i=0;i<300;i++) c.step(idle(1),1);
-  require(c.temperature==0,"the temperature clamps at 0");
+  require(c.temperature==65,"released cooling settles at a simmer (65), not cold (9935d934)");
   require(c.stage==CookingStage::Heat,"a cold pot never ruins the bowl");
   // Hold forever: the pot scorches to ruin and restarts at the noodles.
   int guard=0;

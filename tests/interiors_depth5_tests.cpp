@@ -65,7 +65,7 @@ int main() {
   const std::string text=m.orderText(r,3);
   require(!has(text,"(tray full)"),"order label does not claim the ordering player's full tray");
   require(!has(text,"more)"),"order label does not claim the ordering player's ticket shortfall");
-  require(has(text,"Order #812"),"order label still names the bowl and price");
+  require(has(text,"#812 4t"),"the menu still names the bowl and price (46c833ce: 'Order & Eat' rows)");
  }
  // 3. Corrupt Miss cursor fails closed: no out-of-bounds menu read
  //    in the label, the result text, or a confirm press.

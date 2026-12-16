@@ -33,8 +33,8 @@ int main() {
   const std::string miss = actionLabel(d, kActionEatMissBase);
   require(contains(miss, "none on your tray"), "eat-miss-none label honest");
   require(!contains(miss, "+35 fullness"), "eat-miss-none no claim");
-  d.tray[1] = 1;
-  require(contains(actionLabel(d, kFoodCount + 1), "+35 fullness"),
+  d.missTray[1] = 1; // Showroom Special, 42 fullness (missTray read, 46c833ce)
+  require(contains(actionLabel(d, kActionEatMissBase + 1), "+42 fullness"),
           "eat label with bowl still states gain");
  }
  // NoTickets results state the shortfall.

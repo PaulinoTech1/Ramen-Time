@@ -118,7 +118,7 @@ int main() {
 
  // --- Hunger buff legibility where the player eats ---
  {
-  Diner d; d.tray[0]=1; d.fullness=40;
+  Diner d; d.missTray[0]=1; d.fullness=40; // Miss eat rows read missTray (46c833ce)
   const std::string label=actionLabel(d,kFoodCount); // eat menu item 0
   require(has(label,"fullness"),"eat action states the fullness it grants");
   d.last=MealResult::Ate; d.lastItem=0; d.fullness=70; // SATISFIED
