@@ -1523,6 +1523,9 @@ struct Session {
     } else if(hungry) scene="Eat at the counter until you are Satisfied.";
     else scene="The Golden Chicken is in the Market. Challenge it when you want another try.";
     line="Next: The errand is done. ";
+    // The phone layout shows no Market legend ("press Collect to open the
+    // counter"), so when the scene is at the counter it names the control.
+    if(world.area==AreaId::Market && completeGameMode && (!servedMabel || hungry)) line+="Press Square (Collect) to open the ramen counter. ";
     if(world.area!=AreaId::Market) {
      if(shopVisit.active) line+="Step outside. Square returns you to the Market. ";
      else line+="Square returns you to the Market. ";
