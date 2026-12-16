@@ -4166,12 +4166,12 @@ struct Session {
      text+="\n"+playerLabel(i)+" Fullness "+std::to_string(std::clamp(d.fullness,0,kMaxFullness))+" | Tickets "+std::to_string(std::clamp(d.tickets,0,kMaxTickets))+" | Tray "+std::to_string(std::min(kTrayCapacity,d.trayCount()+d.missTrayCount()))+"/"+std::to_string(kTrayCapacity);
     }
     text+="\n  > "+missVisitMenuLabel(shopVisit.menuCursor,presence);
-    text+="\nStick up/down: choose. Confirm: cook, order, or eat. Dodge: back from the counter.";
+    text+="\nStick/D-pad up/down: choose. Confirm: order & eat. Dodge: back.";
    } else {
     bool anyCounter=false;
     for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0 && !companions.isCompanion(static_cast<int>(i)) && shopVisit.nearCounter(i)) anyCounter=true;
-    text+=anyCounter?"\nPress Confirm at the counter to read the menu and order."
-                     :"\nWalk to the counter to order from June. Walk out the south door to leave.";
+    text+=anyCounter?"\nPress Confirm at the counter to read the menu and order. Dodge: leave shop."
+                     :"\nWalk to the counter to order from June. Walk out the south door or press Dodge to leave.";
    }
   }
   if(shopVisit.isBoss()) {
@@ -4184,12 +4184,12 @@ struct Session {
     for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) ++party;
     text+="\n"+bossShopOrderArmLine(shopVisit.boss,known,party==0?1:party);
     text+="\n  > "+bossVisitMenuLabel(shopVisit.menuCursor);
-    text+="\nStick up/down: choose.";
+    text+="\nStick/D-pad up/down: choose. Confirm: select. Dodge: back.";
    } else {
     bool anyCounter=false;
     for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0 && !companions.isCompanion(static_cast<int>(i)) && shopVisit.nearCounter(i)) anyCounter=true;
-    text+=anyCounter?"\nPress Confirm at the counter to read the menu."
-                     :"\nWalk to the counter to order. Walk out the south door to leave without ordering.";
+    text+=anyCounter?"\nPress Confirm at the counter to read the menu. Dodge: leave shop."
+                     :"\nWalk to the counter to order. Walk out the south door or press Dodge to leave.";
    }
   }
   if(!shopVisit.note.empty()) text+="\n"+shopVisit.note;
@@ -4349,7 +4349,13 @@ struct Session {
     const bool pressed=!in[i].cancel && in[i].interact;
     const bool edge=pressed && !shopVisit.confirmHeld[i];
     shopVisit.confirmHeld[i]=pressed;
-    shopVisit.dodgeHeld[i]=in[i].dodge;
+    const bool dodgePressed=in[i].dodge;
+    const bool dodgeEdge=dodgePressed && !shopVisit.dodgeHeld[i];
+    shopVisit.dodgeHeld[i]=dodgePressed;
+    if(dodgeEdge && shopVisit.ticks>30) {
+     leaveShopVisit(presence,shopVisit.isMiss()?"You step back outside Miss Ramen onto Southbridge Street.":"You step back outside without ordering.");
+     return true;
+    }
     if(edge && shopVisit.nearCounter(i)) {
      shopVisit.menuOpen=true; shopVisit.menuPlayer=static_cast<int>(i);
      for(auto& walk:shopVisit.walkCycles) walk.weight=0.f;

@@ -230,7 +230,7 @@ inline BuildModifiers computeBuild(const CharacterLevel& level,const Loadout& lo
  return m;
 }
 inline bool validBuild(const BuildModifiers& m) {
- if(m.maxHealth<100 || m.maxHealth>400) return false;
+ if(m.maxHealth<100 || m.maxHealth>440) return false;
  // The eight main percents only: chargeShieldPercent is 0/25/40 by design
  // and is not range-checked here.
  const int percents[]={m.eggDamagePercent,m.walkPercent,m.dodgeCooldownPercent,m.chargePercent,

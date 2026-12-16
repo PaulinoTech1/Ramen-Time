@@ -103,9 +103,9 @@ struct MissRamenInterior {
  // on the press that started it, so ending the display tail skips no
  // content; the per-visit count and sequenceComplete are untouched.
  void endBeat() { active=false; activePlayer=-1; dialogueTicks=0; }
- // Cursor actions: 0..2 order a bowl, 3..5 eat a bowl, 6 leave.
- static int missActionCount() { return 2*kMissMenuCount+1; }
- static int missLeaveAction() { return 2*kMissMenuCount; }
+ // Cursor actions: 0..2 order & eat a bowl, 3 leave.
+ static int missActionCount() { return kMissMenuCount+1; }
+ static int missLeaveAction() { return kMissMenuCount; }
  void requireOrderRelease() { orderConfirmHeld.fill(true); orderNavHeld.fill(true); orderDodgeHeld.fill(true); }
  // Enter the ordering menu. Returns false if the menu is already open or
  // the player slot is invalid. An active tour beat ends: the menu
@@ -143,11 +143,8 @@ struct MissRamenInterior {
   if(action<0 || action>missLeaveAction()) return "No action";
   const int item=action%kMissMenuCount;
   const auto& f=kMissMenu[static_cast<std::size_t>(item)];
-  if(action<kMissMenuCount) { std::string label=std::string("Order ")+f.name+" - "+std::to_string(f.cost)+" ticket"+(f.cost==1?"":"s")+", +"+std::to_string(f.fullness)+" fullness ("+f.blurb+")"; if(claimState && d.trayCount()+d.missTrayCount()>=kTrayCapacity) label+=" (tray full)"; else if(claimState && d.tickets<f.cost) label+=" (need "+std::to_string(f.cost-d.tickets)+" more)"; return label; }
-  // Interiors depth 4: any present player confirms on their own
-  // tray, so the shared cursor label claims no count; the per-player
-  // tray lines above carry the counts.
-  return std::string("Eat ")+f.name+" from your tray";
+  if(action<kMissMenuCount) { std::string label=std::string("Order & Eat ")+f.name+" - "+std::to_string(f.cost)+" ticket"+(f.cost==1?"":"s")+", +"+std::to_string(f.fullness)+" fullness ("+f.blurb+")"; if(claimState && d.fullness>=kTooFullToEat) label+=" (too full)"; else if(claimState && d.tickets<f.cost) label+=" (need "+std::to_string(f.cost-d.tickets)+" more)"; return label; }
+  return "No action";
  }
  enum class MissOrderResult { None, Leave };
  // One 60 Hz tick while the ordering menu is open. Mirrors the counter's
@@ -182,8 +179,7 @@ struct MissRamenInterior {
    if(edge && orderTicks>=kCounterMinTicks && result==MissOrderResult::None) {
     auto& d=meal.diners[i];
     if(orderCursor==missLeaveAction()) { result=MissOrderResult::Leave; }
-    else if(orderCursor<kMissMenuCount) lastOrderResult=missResultText(orderMiss(d,orderCursor),orderCursor,d);
-    else lastOrderResult=missResultText(eatMiss(d,orderCursor-kMissMenuCount),orderCursor-kMissMenuCount,d);
+    else lastOrderResult=missResultText(orderMiss(d,orderCursor),orderCursor,d);
    }
   }
   if(result==MissOrderResult::Leave) closeOrder();
