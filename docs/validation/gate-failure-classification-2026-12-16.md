@@ -28,9 +28,9 @@ Source: `host-build/gate-ctest.log` from the final gate run on `finish/0.2-basel
 | BAL | 5 | Owner decides the party/boss scaling numbers |
 | SAVE | 1 | Owner decides the checkpoint bounds (`46c833ce`) |
 | GOLDEN | 3 | Owner decides; no re-record by an agent |
-| REG | 2 | Fix the game (`pressure_challenge` may be unwinnable; `draw_result` semantics) |
+| REG | 3 | Fix the game (`pressure_challenge` may be unwinnable; `draw_result` semantics) |
 | PERF | 2 | Profile `perf_depth3/4` (also exit 0xc0000409) |
-| UNV | 16 | Single-suite runs, one at a time |
+| UNV | 15 | Single-suite runs: done, all reproduce (see below) |
 
 ## Per-suite table
 
@@ -70,7 +70,7 @@ Source: `host-build/gate-ctest.log` from the final gate run on `finish/0.2-basel
 | gateless_tier_a | UNV | 12-player seam crossing carries full party; no announced change | low |
 | replay | GOLDEN | opening_fight_600 diverges at tick 60; bb1c9a79 recaptured golden, later commits changed gameplay | high |
 | qa_lab | GOLDEN | host run matches golden hashes | high |
-| domain_show | UNV | no message captured | low |
+| domain_show | REG | crashes with SegFault when run alone (ctest "Exception: SegFault"); not an assertion | high |
 | story_npc_bodies | UNV | first run on MSVC (file never compiled before the D-G1 fix); "branch encourages the counter" pin | low |
 | guidance_depth3 | UNV | full-party guide objective; copy | low |
 | r1_journal_stage | UNV | next-step pointer (teach batch M7); copy | low |
@@ -86,3 +86,12 @@ Source: `host-build/gate-ctest.log` from the final gate run on `finish/0.2-basel
 | economy_depth6 | INT | 46c833ce; corrupt tray orders nothing | medium |
 | tutorial_refinement | UNV | D7 fix HUD compact (<=9 lines); copy | low |
 | living_worcester_phase_e3 | UNV | reader journal derivation steps; copy | low |
+
+## Single-suite confirmation (run 2026-12-16)
+
+All 37 INT and UNV suites were run alone with `ctest -R "^<name>$"` under `tests\vsdev.cmd`, one at a time. Logs: `.superpowers/sdd/2026-12-16-finished-product/single/`.
+
+- **37 of 37 fail when run alone**, so none of the failures came from parallel output mixing.
+- `domain_show` crashes with a SegFault, so it moves from UNV to REG (crash, P1 by plan default).
+- The INT rows are still inferences from commit messages. They are not yet tied to a specific line change.
+- Runner note: the batch script printed `%errorlevel%` literally, so exit codes were not captured. Results were read from each suite's log.
