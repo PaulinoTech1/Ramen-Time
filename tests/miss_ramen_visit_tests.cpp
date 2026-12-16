@@ -125,12 +125,10 @@ int main() {
   navTo(s,1); // order #812 (tour item is cursor 0)
   require(has(s.ambientText,"Order"),"cursor label names the order action");
   press(s);
-  require(s.meal.diners[0].missTray[0]==1 && s.meal.diners[0].tickets==tickets0-4,"ordering the #812 at the counter fills the tray for 4 tickets");
+  // 46c833ce: ordering eats the bowl at once, so nothing reaches the tray.
+  require(s.meal.diners[0].missTray[0]==0 && s.meal.diners[0].tickets==tickets0-4 && s.meal.diners[0].fullness>0,"ordering the #812 at the counter eats it at once for 4 tickets");
   require(!s.missInterior.sequenceComplete && s.levels[0].xp==0,"ordering before the tour pays no errand XP and skips no tour state");
-  navTo(s,4); // eat #812
-  const int full0=s.meal.diners[0].fullness;
-  press(s);
-  require(s.meal.diners[0].missTray[0]==0 && s.meal.diners[0].fullness==full0+35,"eating at the counter works");
+  // 46c833ce: eating is part of the order, so there is no separate eat step.
   // Dodge backs away from the counter without leaving the shop.
   auto dg=idle(); dg[0].dodge=true; s.step(dg,1); s.step(idle(),1);
   require(s.shopVisit.active && !s.shopVisit.menuOpen,"Dodge closes the menu, stays inside");
@@ -169,7 +167,7 @@ int main() {
   require(s.shopVisit.active,"re-entry works after walking out");
   walkToCounter(s); press(s);
   require(has(s.ambientText,"Order") && !has(s.ambientText,"Cook the #812 with June"),"returning menu orders first, no tour replay");
-  navTo(s,6); // step outside (order x3, eat x3, leave)
+  navTo(s,MissRamenInterior::missLeaveAction()); // step outside (46c833ce: orders, then leave; no separate eat block)
   press(s);
   require(!s.shopVisit.active,"menu Step outside leaves the shop");
  }
@@ -215,6 +213,8 @@ int main() {
   require(s.missRamen.sequenceComplete && !s.missInterior.sequenceComplete && s.levels[0].xp==0,"entry marks the door open, errand untouched, no XP");
   walkToCounter(s); press(s);
   require(s.shopVisit.menuOpen,"counter menu opens on first visit");
+  // Defect (46c833ce): the count still held the removed eat block, so three dead rows followed look-around.
+  require(s.missVisitMenuCount()==1+kMissMenuCount+2,"visit menu: tour item, three orders, leave, look around, and nothing after");
   navTo(s,s.missVisitMenuCount()-1);
   require(has(s.ambientText,"Look around the diner"),"look-around inspection is on the menu");
   press(s);
