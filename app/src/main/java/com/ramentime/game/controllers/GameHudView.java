@@ -138,7 +138,7 @@ final class GameHudView extends LinearLayout {
   questCardBg=new GradientDrawable(); questCardBg.setColor(0xD82A1A11); questCardBg.setCornerRadius(dp(10)); questCardBg.setStroke(dp(1),0xAAE8C882);
   questCard.setBackground(questCardBg); questCard.setVisibility(GONE);
   LinearLayout qHead=new LinearLayout(context); qHead.setGravity(android.view.Gravity.CENTER_VERTICAL);
-  questBadge=label(10,GlassTextStylePolicy.CREAM_ARGB); questBadge.setText("SIDE QUEST"); questBadge.setTypeface(Typeface.DEFAULT_BOLD);
+  questBadge=label(10,GlassTextStylePolicy.CREAM_ARGB); questBadge.setText("WORCESTER STORY"); questBadge.setTypeface(Typeface.DEFAULT_BOLD);
   questBadge.setPadding(dp(7),dp(2),dp(7),dp(2));
   GradientDrawable qBadgeBg=new GradientDrawable(); qBadgeBg.setColor(0xFF9C3121); qBadgeBg.setCornerRadius(dp(6)); questBadge.setBackground(qBadgeBg);
   qHead.addView(questBadge);

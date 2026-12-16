@@ -6314,7 +6314,7 @@ struct Session {
   selected+="\n";
   if(diner.fullness>=kTooFullToEat) return selected+"You're full. Fight option selects the chicken challenge.";
   if(diner.trayCount()+diner.missTrayCount()>=kTrayCapacity) return selected+"Your tray is full (6/6). Eat to free a slot.";
-  if(diner.trayCount()+diner.missTrayCount()>0) return selected+"Food is on your tray. Choose food selects an Eat action.";
+  if(diner.trayCount()+diner.missTrayCount()>0) return selected+"Food is on your tray. Choose food picks it to eat right away.";
   return selected+"Order food to fill your tray. Fight option selects the chicken challenge.";
  }
  // Discovery follows existing durable campaign facts, never app-global UI
@@ -6796,7 +6796,7 @@ struct Session {
     quests.chosenAt[kStormQuest]=static_cast<std::uint8_t>(std::clamp(story.visits,0,255));
     quests.complete(kStormQuest,2); // Failed delivery: Sad ending, no Rider's Tare granted
     progress.changed();
-    ambientText="Every bowl went cold a second time! The riders close up for the night — storm delivery quest failed (no Rider's Tare).";
+    ambientText="Every bowl went cold a second time! The riders close up for the night. The storm shift is lost, and there is no Rider's Tare this time.";
    } else {
     ambientText="Every bowl went cold ("+std::to_string(storyQuests.storm.coldRuns)+"/"+std::to_string(kStormMaxColdRuns)+"). One more chance at the counter before the delivery fails!";
    }
@@ -6858,7 +6858,7 @@ struct Session {
    if(storyQuests.egg.dispersals>=kEggMaxDispersals) {
     storyChoose(quests,progress,kEggQuest,2,story.visits,progress.openingVictory);
     storyQuests.egg.lastMarchDispersed=false;
-    ambientText="The march lost heart a second time and went home for good! Quest failed — everyone settles for three eggs (no Four-Egg Tare).";
+    ambientText="The march lost heart a second time and went home for good! Everyone settles for three eggs, and there is no Four-Egg Tare this time.";
    } else {
     ambientText="The march lost heart and went home ("+std::to_string(storyQuests.egg.dispersals)+"/"+std::to_string(kEggMaxDispersals)+"). One final march remains at the counter!";
    }
@@ -8293,7 +8293,7 @@ struct Session {
    // grants nothing; the challenge reopens on the next counter visit.
    const bool success=challenge.step(in,presence);
    if(success) { grantStoryLoadoutRewards(7); for(auto& l:loadouts) grantIngredient(l,"pressure_broth"); pressureChallengePending=false; pressureChallengeClosedAtCounter=false; applyBuilds(); meal.requireRelease(); }
-   else if(challenge.failed) { quests.marks[7]=1; pressureChallengePending=false; pressureChallengeClosedAtCounter=false; ambientText="The pressure cooker's safety seal blew after 3 bad batches! Engineering challenge failed (no Forged Iron Bowl or Pressure Extraction)."; ambientTextTicks=bannerDwellTicks(ambientText,300,longerPrompts); progress.changed(); meal.requireRelease(); }
+   else if(challenge.failed) { quests.marks[7]=1; pressureChallengePending=false; pressureChallengeClosedAtCounter=false; ambientText="The pressure cooker's safety seal blew after 3 bad batches! The engineers scrap the prototype (no Forged Iron Bowl or Pressure Extraction)."; ambientTextTicks=bannerDwellTicks(ambientText,300,longerPrompts); progress.changed(); meal.requireRelease(); }
    else if(!challenge.open) { pressureChallengeClosedAtCounter=true; meal.requireRelease(); }
    return;
   }

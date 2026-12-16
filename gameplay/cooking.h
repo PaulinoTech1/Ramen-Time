@@ -221,7 +221,7 @@ struct Cooking {
   heatParity=((heatParity%2)+2)%2;
   heatParity=(heatParity+1)%2;
   temperature=std::clamp(temperature,0,100);
-  if(heatParity==0) temperature=std::clamp(temperature+(heating?1:-1),0,100);
+  if(heatParity==0) temperature=std::clamp(temperature+(heating?1:(temperature>65?-1:0)),0,100); // the pot sits on a lit stove: releasing cools to a simmer, not to cold
   if(temperature>=cookingHeatBandMin(chosenBroth) && temperature<=cookingHeatBandMax(chosenBroth)) { if(inBandTicks<100000) inBandTicks++; if(doneness<kCookingDonenessTarget) doneness++; }
   else if(temperature>cookingHeatBandMax(chosenBroth)) { if(scorch<100) scorch++; peakScorch=std::max(std::clamp(peakScorch,0,100),scorch); }
   else if(scorch>0) scorch--; // the pot recovers when it cools back down

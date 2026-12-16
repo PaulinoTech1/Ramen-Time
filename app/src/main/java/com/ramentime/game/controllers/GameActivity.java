@@ -197,6 +197,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private final boolean[] exploreKeyHeld=new boolean[12]; // the Explore key (L2) held: aim-hold in fights
  private int presence,collectPending;
  private final boolean[] interacting=new boolean[12];
+ private final boolean[] interactLatched=new boolean[12]; // rising-edge latch: a Confirm tap shorter than one GL frame still reaches one native step
  private final boolean[] chargeButton=new boolean[12], chargeHeld=new boolean[12], triggerArmed={true,true,true,true,true,true,true,true,true,true,true,true};
  private volatile boolean restartPractice;
  private volatile boolean abandonSuiteFightRequested; // Batch S1: Back to Boss Select, consumed on the GL thread in onDrawFrame.
@@ -899,7 +900,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   practiceSkip=practiceHoldButton("Skip tutorial",true);
   Button restart=new Button(this); restart.setText("RESTART FIGHT"); restart.setFocusable(false); restart.setOnClickListener(v->showRestartDialog()); actions.addView(restart);
   Button collect=new Button(this); collect.setText("PICK UP EGGS"); collect.setFocusable(false); collect.setOnClickListener(v->{ if(!paused && focused && touchSlotAvailable()) { touchPlayer=true; synchronized(inputLock) { collectPending|=1; } publish(); } }); actions.addView(collect);
-  Button interact=new Button(this); interact.setText("INTERACT"); interact.setFocusable(false); interact.setOnTouchListener((v,e)->{ int a=e.getActionMasked(); boolean down=a==MotionEvent.ACTION_DOWN || a==MotionEvent.ACTION_POINTER_DOWN,up=a==MotionEvent.ACTION_UP || a==MotionEvent.ACTION_POINTER_UP || a==MotionEvent.ACTION_CANCEL; if(!up && (!touchSlotAvailable() || paused || !focused)) return false; if(!down && !up) return true; if(down) touchPlayer=true; touchInteractPointers=MenuControls.touchPointerCount(touchInteractPointers,down,up,a==MotionEvent.ACTION_CANCEL); synchronized(inputLock) { interacting[0]=touchInteractPointers>0; } publish(); if(up && touchInteractPointers==0) v.performClick(); return true; }); actions.addView(interact);
+  Button interact=new Button(this); interact.setText("INTERACT"); interact.setFocusable(false); interact.setOnTouchListener((v,e)->{ int a=e.getActionMasked(); boolean down=a==MotionEvent.ACTION_DOWN || a==MotionEvent.ACTION_POINTER_DOWN,up=a==MotionEvent.ACTION_UP || a==MotionEvent.ACTION_POINTER_UP || a==MotionEvent.ACTION_CANCEL; if(!up && (!touchSlotAvailable() || paused || !focused)) return false; if(!down && !up) return true; if(down) touchPlayer=true; touchInteractPointers=MenuControls.touchPointerCount(touchInteractPointers,down,up,a==MotionEvent.ACTION_CANCEL); synchronized(inputLock) { interacting[0]=touchInteractPointers>0; if(down) interactLatched[0]=true; } publish(); if(up && touchInteractPointers==0) v.performClick(); return true; }); actions.addView(interact);
   Button dodge=new Button(this); dodge.setText("DODGE / BACK"); dodge.setFocusable(false); dodge.setOnClickListener(v->{ if(!paused && focused && touchSlotAvailable()) { touchPlayer=true; synchronized(inputLock) { if(touchPlayer) { if(inCounter && counterPanel>=2 && counterPanel<=4) counterBackRequested=true; else pending[6]=1; } } hudDirty=true; publish(); } }); actions.addView(dodge);
   // Ramen Counter sits right after the core actions so it is never cut off at the end of the scrolling bar (Boss 2026-11-15).
   Button counter=new Button(this); counter.setText("RAMEN COUNTER"); counter.setFocusable(false); counter.setOnClickListener(v->{ if(!paused && focused) { openCounterRequested=true; hudDirty=true; } }); actions.addView(counter);
@@ -1532,7 +1533,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   }
   int touchActor=MenuControls.actor(controllers.assignments.devices);
   hud.menuControls(touchMode&&!paused&&menuActive(),counterPanel>=2&&counterPanel<=4,"Touch: P"+(touchActor+1)+" "+playerName(touchActor));
-  hud.counterControls(touchMode&&!paused&&inCounter&&counterPanel==1,!paused&&inCounter?counterMenuHint(touchActor):"");
+  hud.counterControls(touchMode&&!paused&&inCounter&&!inCooking&&!inChallenge&&counterPanel==1,!paused&&inCounter&&!inCooking&&!inChallenge?counterMenuHint(touchActor):"");
  }
  private void publish() {
   if(controllers==null) return;
@@ -1546,7 +1547,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
     pending[p*STRIDE+1]=inMenuAxis?MenuControls.vertical(axes.getOrDefault(MotionEvent.AXIS_Y,0f),axes.getOrDefault(MotionEvent.AXIS_HAT_Y,0f),menuUpHeld[p],menuDownHeld[p]):axes.getOrDefault(MotionEvent.AXIS_Y,0f);
     pending[p*STRIDE+2]=axes.getOrDefault(MotionEvent.AXIS_Z,0f); pending[p*STRIDE+3]=axes.getOrDefault(MotionEvent.AXIS_RZ,0f);
     pending[p*STRIDE+5]=id>=0?1:0;
-    pending[p*STRIDE+9]=interacting[p]?1:0;
+    pending[p*STRIDE+9]=(interacting[p]||interactLatched[p])?1:0;
     pending[p*STRIDE+7]=chargeHeld[p] && triggerArmed[p]?1:0;
     pending[p*STRIDE+10]=guardHeld[p]?1:0; // Guard is a held input, like charge; never cleared as a one-shot
     pending[p*STRIDE+12]=aimHeld(p)?1:0; // L2 held: aim mode in fights (the native side ignores it elsewhere)
@@ -2171,7 +2172,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
     if(e.getKeyCode()==KeyEvent.KEYCODE_DPAD_LEFT) menuLeftHeld[p]=down; else menuRightHeld[p]=down;
     publish(); return true;
    }
-   if(e.getKeyCode()==controllers.keyCodeFor(e.getDeviceId(),"Confirm")) { interacting[p]=down; publish(); }
+   if(e.getKeyCode()==controllers.keyCodeFor(e.getDeviceId(),"Confirm")) { synchronized(inputLock) { interacting[p]=down; if(down) interactLatched[p]=true; } publish(); }
    if(e.getKeyCode()==controllers.keyCodeFor(e.getDeviceId(),"Charge")) {
     chargeButton[p]=down;
     if(!down) triggerArmed[p]=true;
@@ -2769,7 +2770,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   if(openCatRequested) { catRefused=!openCat(); openCatRequested=false; hudDirty=true; }
   if(replayOpening) { startOpening(false); resetArena(); replayOpening=false; }
   int mask,collectMask;
-  synchronized(inputLock) { System.arraycopy(pending,0,controls,0,pending.length); mask=presence; applyTouchCue(qte,steps,mask); collectMask=steps>0?collectPending:0; if(steps>0) collectPending=0; if(steps>0) for(int p=0;p<12;p++) pending[p*STRIDE+4]=pending[p*STRIDE+6]=pending[p*STRIDE+8]=pending[p*STRIDE+11]=0; }
+  synchronized(inputLock) { System.arraycopy(pending,0,controls,0,pending.length); mask=presence; applyTouchCue(qte,steps,mask); collectMask=steps>0?collectPending:0; if(steps>0) collectPending=0; if(steps>0) for(int p=0;p<12;p++) { pending[p*STRIDE+4]=pending[p*STRIDE+6]=pending[p*STRIDE+8]=pending[p*STRIDE+11]=0; if(interactLatched[p]) { interactLatched[p]=false; pending[p*STRIDE+9]=interacting[p]?1:0; } } }
   if(steps>0 && menuActive()) synchronized(inputLock) {
    for(int p=0;p<12;p++) if(touchMenuNav[p]!=0) { controls[p*STRIDE+1]=touchMenuNav[p]; touchMenuNav[p]=0; }
   }
