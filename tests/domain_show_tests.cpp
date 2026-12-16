@@ -10,6 +10,7 @@
 #include <array>
 #include <cmath>
 #include <iostream>
+#include <memory>
 #include <string>
 #include "../gameplay/session.h"
 #include "../gameplay/voice_text.h"
@@ -21,6 +22,7 @@
 static int checks{};
 static void require(bool ok,const char* what) { checks++; if(!ok) { std::cout<<"FAIL: "<<what<<"\n"; std::exit(1); } }
 using namespace ramen;
+#define HEAP_SESSION(name) auto name##Storage=std::make_unique<Session>(); Session& name=*name##Storage
 using Inputs=std::array<Input,12>;
 static Inputs idle() { Inputs in{}; for(auto& i:in) i.connected=true; return in; }
 static bool contains(const std::string& text,const char* needle) { return text.find(needle)!=std::string::npos; }
@@ -236,7 +238,7 @@ int main() {
  }
  // --- First opening victory plays the scene and grants at the unlock beat ---
  {
-  Session s; startOpening(s);
+  HEAP_SESSION(s); startOpening(s);
   winOpening(s);
   require(s.domainShowScene.active,"the first opening victory starts the domain show");
   require(s.domainShowScene.beat()==DomainShowBeat::Draw,"the scene starts on the Draw beat");
@@ -259,7 +261,7 @@ int main() {
  }
  // --- The scene writes no boss record and touches only the unlock fields ---
  {
-  Session s; startOpening(s);
+  HEAP_SESSION(s); startOpening(s);
   winOpening(s);
   const auto bossAtStart=saveBossProgress(s.bossProgress);
   const auto domainAtStart=saveDomainState(s.domain);
@@ -282,7 +284,7 @@ int main() {
  }
  // --- Repeat opening victories show no scene ---
  {
-  Session s; startOpening(s);
+  HEAP_SESSION(s); startOpening(s);
   winOpening(s);
   dismissDomainShow(s);
   startOpening(s);
@@ -293,7 +295,7 @@ int main() {
  }
  // --- Defeat still shows the lesson, never the scene ---
  {
-  Session s; startOpening(s);
+  HEAP_SESSION(s); startOpening(s);
   loseOpening(s);
   require(s.genoScene.active,"defeat still fires the lesson");
   require(!s.domainShowScene.active,"defeat never starts the domain show");
@@ -301,7 +303,7 @@ int main() {
  }
  // --- Guards: the counter, fight restarts, and antidotes wait for the dismiss ---
  {
-  Session s; startOpening(s);
+  HEAP_SESSION(s); startOpening(s);
   winOpening(s);
   require(!s.counterAllowed(),"the counter is closed while the scene runs");
   s.startHungryFight(1);
@@ -314,7 +316,7 @@ int main() {
  }
  // --- The voice path speaks the scene line, with the exploring branch closed ---
  {
-  Session s; startOpening(s);
+  HEAP_SESSION(s); startOpening(s);
   winOpening(s);
   require(!s.world.exploring,"the scene runs outside exploration");
   require(speakableText(s,1)==s.ambientText,"the voice path speaks the scene line");
@@ -325,7 +327,7 @@ int main() {
  }
  // --- Disconnect during the scene suspends the beats; pause is step-driven ---
  {
-  Session s; startOpening(s);
+  HEAP_SESSION(s); startOpening(s);
   winOpening(s);
   auto disc=idle(); disc[0].connected=false;
   for(int t=0;t<60;t++) s.step(disc,1);
@@ -340,7 +342,7 @@ int main() {
  }
  // --- Twelve players: the scene runs and any player may dismiss ---
  {
-  Session s; startOpening(s,4095);
+  HEAP_SESSION(s); startOpening(s,4095);
   winOpening(s,4095);
   require(s.domainShowScene.active,"the scene starts with twelve players present");
   dismissDomainShow(s,4095,11);
@@ -348,7 +350,7 @@ int main() {
  }
  // --- Unlock-once, order A: the scene grants, the ritual then grants nothing ---
  {
-  Session s; startOpening(s);
+  HEAP_SESSION(s); startOpening(s);
   winOpening(s);
   dismissDomainShow(s);
   require(s.domain.domainUnlocked,"the scene granted the unlock");
@@ -362,7 +364,7 @@ int main() {
  }
  // --- Unlock-once, order B (realistic): Convergence first, the opening win is a repeat ---
  {
-  Session s; grantSeals(s,14); grantGoldenDefeated(s);
+  HEAP_SESSION(s); grantSeals(s,14); grantGoldenDefeated(s);
   s.bossProgress.bosses[static_cast<std::size_t>(BossId::GoldenChicken)].victoryCount=1; // the rematch win records a victory
   runRitual(s);
   require(s.domain.domainUnlocked,"the ritual granted the unlock");
@@ -374,7 +376,7 @@ int main() {
  }
  // --- Unlock-once, order B (constructed reprise): unlocked with victoryCount 0 ---
  {
-  Session s;
+  HEAP_SESSION(s);
   require(unlockDomain(s.domain),"the constructed state starts unlocked");
   const auto domainBeforeWin=saveDomainState(s.domain);
   startOpening(s);
@@ -389,7 +391,7 @@ int main() {
  }
  // --- The ritual stays runnable after an early unlock, including mid-ritual ---
  {
-  Session s; grantSeals(s,14); grantGoldenDefeated(s);
+  HEAP_SESSION(s); grantSeals(s,14); grantGoldenDefeated(s);
   for(int beat=0;beat<3;beat++) {
    require(s.convergence.interact(0,15,s.bossProgress,s.domain),"the first bowls land while locked");
    for(int t=0;t<241;t++) s.convergence.stepInteraction();
@@ -406,7 +408,7 @@ int main() {
  }
  // --- The ritual still refuses an unearned campaign, unlocked or not ---
  {
-  Session s;
+  HEAP_SESSION(s);
   require(unlockDomain(s.domain),"the constructed state starts unlocked");
   require(!s.convergence.interact(0,15,s.bossProgress,s.domain),"an unearned campaign earns no ritual");
   require(!convergenceEarned(s.bossProgress),"the earned gate agrees");
@@ -414,33 +416,33 @@ int main() {
  // --- Objective derivation with an early unlock: seals first, then the charge ---
  {
   {
-   Session s; s.progress.openingVictory=true;
+   HEAP_SESSION(s); s.progress.openingVictory=true;
    require(unlockDomain(s.domain),"the early unlock lands before any seal");
    const auto o=s.objectiveState();
    require(o.phase==Session::ObjectivePhase::NextSeal,"an early unlock with seals outstanding still points at the next seal");
   }
   {
-   Session s; s.progress.openingVictory=true; grantSeals(s,14);
+   HEAP_SESSION(s); s.progress.openingVictory=true; grantSeals(s,14);
    require(unlockDomain(s.domain),"the early unlock lands with all seals");
    const auto o=s.objectiveState();
    require(o.phase==Session::ObjectivePhase::GoldenRematch,"an early unlock with all seals still points at the rematch");
   }
   {
-   Session s; s.progress.openingVictory=true; grantSeals(s,14); grantGoldenDefeated(s);
+   HEAP_SESSION(s); s.progress.openingVictory=true; grantSeals(s,14); grantGoldenDefeated(s);
    require(unlockDomain(s.domain),"the early unlock lands with the campaign complete");
    const auto o=s.objectiveState();
    require(o.phase==Session::ObjectivePhase::DomainCharge,"an early unlock with the campaign complete points at spending the charge, not the Convergence");
    require(contains(s.explorationGoal(),"Domain is awake"),"the goal line says the Domain is awake");
   }
   {
-   Session s; s.progress.openingVictory=true; grantSeals(s,14); grantGoldenDefeated(s);
+   HEAP_SESSION(s); s.progress.openingVictory=true; grantSeals(s,14); grantGoldenDefeated(s);
    const auto o=s.objectiveState();
    require(o.phase==Session::ObjectivePhase::Convergence,"a locked campaign still points at the Convergence");
   }
  }
  // --- Save/reload mid-scene restarts cleanly; the Convergence remains the fallback ---
  {
-  Session s; startOpening(s);
+  HEAP_SESSION(s); startOpening(s);
   winOpening(s);
   auto in=idle();
   for(int t=0;t<100;t++) s.step(in,1);
@@ -448,7 +450,7 @@ int main() {
   const auto bossText=saveBossProgress(s.bossProgress);
   const auto domainText=saveDomainState(s.domain);
   const auto progressText=saveProgress(s.progress);
-  Session r; r.beginProgressRestore();
+  HEAP_SESSION(r); r.beginProgressRestore();
   require(r.restoreBossProgress(bossText),"the boss record restores");
   require(r.restoreDomain(domainText),"the domain record restores");
   require(loadProgress(progressText,r.progress),"the progress record restores");
@@ -465,7 +467,7 @@ int main() {
  // --- Replay determinism: identical inputs give identical save bytes; scene state is excluded ---
  {
   auto runOnce=[]() {
-   Session s; startOpening(s);
+   HEAP_SESSION(s); startOpening(s);
    winOpening(s);
    auto in=idle();
    for(int t=0;t<100;t++) s.step(in,1);
@@ -480,7 +482,7 @@ int main() {
  }
  // --- Routing precedence: the open gate and the runnable ritual coexist; the choice wins ---
  {
-  Session s; grantSeals(s,14); grantGoldenDefeated(s);
+  HEAP_SESSION(s); grantSeals(s,14); grantGoldenDefeated(s);
   require(unlockDomain(s.domain),"the early unlock lands");
   s.domain.domainActivatedOnFinalGolden=true; s.domain.domainLastSpentDay=1;
   require(susanoGateOpen(s.bossProgress,s.domain),"the secret gate stands open");
