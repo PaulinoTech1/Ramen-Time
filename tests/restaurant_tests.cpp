@@ -182,7 +182,7 @@ int main() {
  }
  { // RTMEAL 4 save: roundtrip, transactional rejection, bounds, v1/v2 migration.
   ramen::Restaurant r; r.diners[0].tray={2,1,0,0,0}; r.diners[0].missTray={1,0,2}; r.diners[1].tickets=99; r.diners[2].fullness=0; r.diners[3].decayTicks=599; r.fightRewarded=true; r.open();
-  const auto text=ramen::saveMealState(r); require(text.rfind("RTMEAL 4 ",0)==0,"versioned header");
+  const auto text=ramen::saveMealState(r); require(text.rfind("RTMEAL 5 ",0)==0,"versioned header (RTMEAL 5, 46c833ce: adds the Kuru health-buff flag)");
   ramen::Restaurant copy; require(ramen::loadMealState(text,copy) && ramen::saveMealState(copy)==text && copy.counterOpen && copy.fightRewarded,"roundtrip");
   require(copy.diners[0].missTrayCount()==3 && copy.diners[0].missTray[0]==1 && copy.diners[0].missTray[2]==2,"roundtrip preserves the Miss Ramen tray");
   auto in=idle(); in[0].interact=true; for(int t=0;t<100;t++) copy.step(in,15); require(copy.counterOpen && copy.diners[0].trayCount()==3,"held button across restore does not act");
@@ -199,7 +199,7 @@ int main() {
   require(!ramen::loadMealState(forged("2 0 40 8 0 0 0 0 0 0"+base),untouched),"bad flag rejected");
   require(!ramen::loadMealState(forged("0 0 40 2147483648 0 0 0 0 0 0"+base),untouched),"int overflow rejected");
   require(!ramen::loadMealState(forged("0 0 40 8 0 0 0 0 0 0"+base+" 7"),untouched),"trailing data rejected");
-  require(!ramen::loadMealState("RTMEAL 2 0\n0",untouched) && !ramen::loadMealState("RTMEAL 4 0\n0",untouched) && !ramen::loadMealState(std::string(5000,'x'),untouched),"version and size bounds");
+  require(!ramen::loadMealState("RTMEAL 2 0\n0",untouched) && !ramen::loadMealState("RTMEAL 5 0\n0",untouched) && !ramen::loadMealState(std::string(5000,'x'),untouched),"version and size bounds");
   // v2 migration: a v2 record (antidotes, no Miss Ramen tray) loads with an empty missTray.
   auto forged2=[](const std::string& payload) { return "RTMEAL 2 "+std::to_string(ramen::mealHash(payload))+"\n"+payload; };
   ramen::Restaurant migrated;
@@ -227,12 +227,13 @@ int main() {
    acknowledgeGeno(s); Inputs in{}; auto fill=[&](int k) { auto& i=in[static_cast<std::size_t>(k)]; const auto r=next(); i.connected=(r&1)!=0; i.interact=(r&6)==6; i.fire=(r&24)==24; i.cancel=(r&224)==224; i.collect=(r&768)==768; i.dodge=(r&114688)==114688; i.z=static_cast<float>(static_cast<int>(r>>10)%3-1); i.x=static_cast<float>(static_cast<int>(r>>12)%3-1); };
    for(int k=0;k<4;k++) fill(k); // slots 0-3 draw first: the fuzz keeps its original 4-player random stream (presence is the 5th draw, as before the expansion)
    const auto presence=next()&15u;
-   for(int k=4;k<12;k++) fill(k); /* slots 4-11 draw from the tail; presence-gated, so they cannot affect this 1-4 fuzz */ const bool wasOpen=s.meal.counterOpen; int trays=0; for(const auto& d:s.meal.diners) trays+=d.trayCount();
+   for(int k=4;k<12;k++) fill(k); /* slots 4-11 draw from the tail; presence-gated, so they cannot affect this 1-4 fuzz */ const bool wasOpen=s.meal.counterOpen; int ticketSum=0, fullSum=0; for(const auto& d:s.meal.diners) { ticketSum+=d.tickets; fullSum+=d.fullness; }
    if(t%3000==0 && !s.meal.counterOpen) { s.arena.targetHealth=0; s.arena.poltriumphDefeated=true; s.arena.boss.defeat(); }
    tick(s,in,presence);
    if(!wasOpen && s.meal.counterOpen) opens++;
    if(wasOpen && !s.meal.counterOpen && !ramen::fightOver(s.arena)) fights++;
-   int after=0; for(const auto& d:s.meal.diners) after+=d.trayCount(); if(after>trays) orders++; if(after<trays) eats++;
+   // 46c833ce: orders are eaten at once, so trays never grow. An order shows as tickets spent; an eat as fullness gained.
+   int ticketAfter=0, fullAfter=0; for(const auto& d:s.meal.diners) { ticketAfter+=d.tickets; fullAfter+=d.fullness; } if(ticketAfter<ticketSum) orders++; if(fullAfter>fullSum) eats++;
    for(const auto& d:s.meal.diners) require(ramen::validDiner(d),"fuzzed diner valid");
    if(!wasOpen && s.meal.counterOpen) require(s.counterAllowed(),"counter only opens after a fight");
    require(s.opening.fightReady() && s.opening.ajitama==4,"opening stays complete");
