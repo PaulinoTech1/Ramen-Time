@@ -9,6 +9,7 @@
 // entry alone does not discover. Covers 18/19 bosses (17 regionals +
 // Golden rematch); Golden opening and Susano exceptions unchanged.
 // Transient state only, no save change.
+#include <bit>
 #include <cmath>
 #include <iostream>
 #include <memory>
@@ -198,7 +199,7 @@ int main() {
   s.world.walkers[0]={kPressureHouseX,kPressureHouseZ};
   press(s);
   require(s.shopVisit.active,"solo+crew entry");
-  const unsigned comp=static_cast<unsigned>(__builtin_ctz(s.companions.mask));
+  const unsigned comp=static_cast<unsigned>(std::countr_zero(s.companions.mask));
   require(s.shopVisit.z[comp]>2.f,"companion spawns inside");
   walkToCounter(s);
   for(int t=0;t<120;t++) s.step(idle(),1);
