@@ -19,7 +19,7 @@ int main() {
   const std::string label=actionLabel(d,1); // Shoyu Ramen, 4 tickets
   require(has(label,"need 2 more"),"order label states the shortfall before the press");
   d.tickets=99; d.tray[0]=kTrayCapacity;
-  require(has(actionLabel(d,1),"tray full"),"order label states a full tray before the press");
+  require(!has(actionLabel(d,1),"tray full"),"order label no longer names a tray: orders eat at once (46c833ce)");
   d.tray[0]=0; d.tickets=8;
   require(!has(actionLabel(d,1),"need") && !has(actionLabel(d,1),"tray full"),
           "an affordable order carries no warning");

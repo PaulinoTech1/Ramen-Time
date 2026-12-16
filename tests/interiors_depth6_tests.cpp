@@ -27,7 +27,7 @@ int main() {
   require(r.diners[1].tickets==kStartTickets && r.diners[1].trayCount()==0,"counter joiner confirm does not order");
   in=idle(); r.step(in,3);
   in[1].interact=true; r.step(in,3);
-  require(r.diners[1].trayCount()==1,"counter joiner orders after release and fresh press");
+  require(r.diners[1].trayCount()==0 && r.diners[1].tickets<kStartTickets,"counter joiner orders and eats at once after release and fresh press (46c833ce)");
  }
  // 1b. Counter joiner holding Dodge must not close the counter
  //     for everyone; holding nav must not move their cursor.
@@ -49,7 +49,7 @@ int main() {
   require(r.diners[1].tickets==kStartTickets && r.diners[1].missTrayCount()==0,"miss joiner confirm does not order");
   in=idle(); m.stepOrder(in,3,r);
   in[1].interact=true; m.stepOrder(in,3,r);
-  require(r.diners[1].missTrayCount()==1,"miss joiner orders after release and fresh press");
+  require(r.diners[1].missTrayCount()==0 && r.diners[1].fullness>0 && r.diners[1].tickets<kStartTickets,"miss joiner orders and eats at once after release and fresh press (46c833ce)");
  }
  {
   Restaurant r; MissRamenInterior m;

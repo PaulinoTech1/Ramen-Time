@@ -189,7 +189,7 @@ int main() {
   m.begin(EggStage::Brief); m.step(idle(),1,20,log); m.step(stick(1.f),1,20,log); m.step(idle(),1,20,log); r=m.step(confirmOn(),1,20,log);
   require(r==EggOutcome::Closed && m.deferredAt==20,"Not now defers to the next visit");
   m.lastMarchDispersed=true; m.begin(EggStage::Brief);
-  require(m.optionCount()==3 && has(m.text(beats,opts,log),"orders three (no reward)") && has(m.text(beats,opts,log),"lost heart"),"after a march went home, the fallback appears");
+  require(m.optionCount()==3 && has(m.text(beats,opts,log),"orders three (no reward)") && has(m.text(beats,opts,log),"lose heart again"),"after a march went home, the fallback appears and the final march is stated");
   m.step(idle(),1,20,log); m.step(stick(1.f),1,20,log); m.step(idle(),1,20,log); r=m.step(confirmOn(),1,20,log);
   require(r==EggOutcome::Resolved && m.option==2,"the fallback resolves option 2");
   // Nav and Confirm on one tick only moves.

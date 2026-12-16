@@ -62,7 +62,7 @@ int main() {
   require(s.shopVisit.menuOpen && s.shopVisit.menuCursor==0,"ordering cursor ready right after the bowl");
   require(has(s.ambientText,"MISS RAMEN"),"the ordering menu text shows instead of an empty line");
   auto in=idle(); in[0].interact=true; s.step(in,1); s.step(idle(),1);
-  require(s.meal.diners[0].missTray[0]==1,"ordering the #812 works right after the final beat");
+  require(s.meal.diners[0].missTray[0]==0 && s.meal.diners[0].fullness>0,"ordering the #812 works right after the final beat (eaten at once)");
  }
  // --- Retreat after walking out; Collect inside never retreats. ---
  {

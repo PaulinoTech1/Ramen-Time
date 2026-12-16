@@ -78,14 +78,15 @@ int main() {
  }
  // Eat label actuals: too full stated, capped gain stated.
  {
-  Diner d; d.fullness = 95; d.tray[2] = 1;
+  // Miss eat labels read missTray (46c833ce: Kuru orders eat at once). Blue Pillar gives 25.
+  Diner d; d.fullness = 95; d.missTray[2] = 1;
   require(contains(actionLabel(d, kFoodCount + 2), "too full"),
           "eat label too full");
   d.fullness = 85;
   require(contains(actionLabel(d, kFoodCount + 2), "+15 fullness"),
           "eat label capped gain");
   d.fullness = 40;
-  require(contains(actionLabel(d, kFoodCount + 2), "+40 fullness"),
+  require(contains(actionLabel(d, kFoodCount + 2), "+25 fullness"),
           "eat label full gain");
   require(actionLabel(d, -1) == "No action", "label negative guard");
   require(actionLabel(d, kCounterActions + 1) == "No action", // kCounterActions is the Kaedama order since #96

@@ -4123,7 +4123,7 @@ struct Session {
   progress.changed();
   shopVisit.note="JUNE (the cook): \"That is the #812. You cooked it, so now you know it.\"\nErrand complete: you cooked the Miss Ramen house bowl. +"+std::to_string(effectiveXpGrant(kMissRamenErrandXp,false))+" XP each.";
  }
- int missVisitMenuCount() const { return (missInterior.sequenceComplete?0:1)+2*kMissMenuCount+2; } // + leave + look around
+ int missVisitMenuCount() const { return (missInterior.sequenceComplete?0:1)+kMissMenuCount+2; } // tour item + orders + leave + look around (46c833ce removed the eat block)
  std::string missVisitMenuLabel(int cursor,unsigned presence) const {
   const int tourItems=missInterior.sequenceComplete?0:1;
   if(tourItems && cursor==0) {

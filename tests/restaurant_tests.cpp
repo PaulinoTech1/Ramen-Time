@@ -59,37 +59,31 @@ int main() {
   require(ramen::cookGreeting(r,1,true).find("quiet minute after that chicken")!=std::string::npos,"the victory all-full line replaces the stale instruction");
   require(ramen::cookGreeting(r,1,true).find("go settle things")==std::string::npos,"the victory all-full line never sends the party back to a beaten fight");
  }
- { // Inventory: ordering deducts tickets and adds to the tray; failures change nothing.
+ { // 46c833ce: ordering spends tickets and eats the bowl at once; nothing reaches a tray; failures change nothing.
   ramen::Diner d; require(d.tickets==ramen::kStartTickets && d.fullness==ramen::kStartFullness && d.trayCount()==0,"fresh diner");
-  require(ramen::order(d,1)==MealResult::Ordered && d.tickets==4 && d.tray[1]==1,"order shoyu");
-  require(ramen::order(d,2)==MealResult::Ordered && d.tickets==0 && d.tray[2]==1,"order miso");
-  auto before=d; require(ramen::order(d,0)==MealResult::NoTickets && d.tickets==before.tickets && d.tray==before.tray,"not enough tickets: unchanged");
-  require(ramen::order(d,-1)==MealResult::BadItem && ramen::order(d,ramen::kFoodCount)==MealResult::BadItem && d.tray==before.tray,"bad item rejected");
-  ramen::Diner rich; rich.tickets=ramen::kMaxTickets;
-  for(int i=0;i<ramen::kTrayCapacity;i++) require(ramen::order(rich,0)==MealResult::Ordered,"fill tray");
-  const int tickets=rich.tickets; require(ramen::order(rich,4)==MealResult::TrayFull && rich.tickets==tickets && rich.trayCount()==ramen::kTrayCapacity,"tray capacity enforced, no charge");
+  require(ramen::order(d,1)==MealResult::Ate && d.tickets==4 && d.fullness==75 && d.trayCount()==0,"order shoyu: eaten at once, +35 fullness");
+  const int f1=d.fullness;
+  require(ramen::order(d,2)==MealResult::Ate && d.tickets==0 && d.fullness>f1 && d.trayCount()==0,"order miso: eaten at once");
+  ramen::Diner broke; broke.tickets=0; const auto before=broke;
+  require(ramen::order(broke,0)==MealResult::NoTickets && broke.tickets==before.tickets && broke.fullness==before.fullness,"not enough tickets: unchanged");
+  require(ramen::order(d,-1)==MealResult::BadItem && ramen::order(d,ramen::kFoodCount)==MealResult::BadItem,"bad item rejected");
+  ramen::Diner full; full.tickets=ramen::kMaxTickets; full.fullness=ramen::kTooFullToEat;
+  require(ramen::order(full,0)==MealResult::TooFull && full.tickets==ramen::kMaxTickets && full.trayCount()==0,"too full to order: no charge");
  }
- { // Combined tray cap (6 bowls total) is enforced across BOTH restaurants.
+ { // 46c833ce: there is no shared tray any more, so neither counter refuses on capacity.
   ramen::Diner d; d.tickets=ramen::kMaxTickets;
-  // Fill with Miss Ramen bowls, then the Kuru Kuru must refuse.
-  for(int i=0;i<ramen::kTrayCapacity;i++) require(ramen::orderMiss(d,0)==MealResult::Ordered,"fill tray with Miss Ramen bowls");
-  require(d.trayCount()+d.missTrayCount()==ramen::kTrayCapacity,"combined tray is full");
-  const int tickets=d.tickets; require(ramen::order(d,0)==MealResult::TrayFull && d.tickets==tickets && d.trayCount()+d.missTrayCount()==ramen::kTrayCapacity,"Kuru Kuru refuses when the Miss Ramen tray is full");
-  // Reverse: fill with Kuru Kuru bowls, then Miss Ramen must refuse.
-  ramen::Diner e; e.tickets=ramen::kMaxTickets;
-  for(int i=0;i<ramen::kTrayCapacity;i++) require(ramen::order(e,0)==MealResult::Ordered,"fill tray with Kuru Kuru bowls");
-  require(e.trayCount()+e.missTrayCount()==ramen::kTrayCapacity,"combined tray is full");
-  const int tickets2=e.tickets; require(ramen::orderMiss(e,0)==MealResult::TrayFull && e.tickets==tickets2 && e.trayCount()+e.missTrayCount()==ramen::kTrayCapacity,"Miss Ramen refuses when the Kuru Kuru tray is full");
+  require(ramen::orderMiss(d,0)==MealResult::Ate && d.trayCount()+d.missTrayCount()==0,"Miss Ramen bowl is eaten at once, nothing on a tray");
+  require(ramen::order(d,0)==MealResult::Ate && d.trayCount()+d.missTrayCount()==0,"Kuru Kuru bowl is eaten at once, nothing on a tray");
  }
- { // Eating: consumes one item, raises fullness, capped; refused when full (item kept) or nothing held.
+ { // 46c833ce: eating happens with the order, so there is nothing held to eat later.
   ramen::Diner d; d.tickets=ramen::kMaxTickets;
   require(ramen::eat(d,1)==MealResult::NothingToEat && d.fullness==ramen::kStartFullness,"cannot eat what you do not hold");
-  ramen::order(d,1); ramen::order(d,2); ramen::order(d,0); d.decayTicks=300;
-  require(ramen::eat(d,1)==MealResult::Ate && d.fullness==75 && d.tray[1]==0 && d.decayTicks==0,"eat shoyu: +35, decay timer resets");
+  d.decayTicks=300; require(ramen::order(d,1)==MealResult::Ate && d.fullness==75 && d.decayTicks==0,"ordering +35 fullness and resets the decay timer");
   require(ramen::tierOf(d.fullness)==HungerTier::Satisfied,"satisfied tier");
-  require(ramen::eat(d,2)==MealResult::Ate && d.fullness==ramen::kMaxFullness && d.tray[2]==0,"fullness capped at 100");
-  require(ramen::eat(d,0)==MealResult::TooFull && d.tray[0]==1 && d.fullness==100,"too full: ajitama stays on tray");
-  ramen::Diner edge; edge.fullness=ramen::kTooFullToEat-1; edge.tray[4]=1; require(ramen::eat(edge,4)==MealResult::Ate && edge.fullness==92,"may eat just below Full");
+  ramen::Diner c; c.tickets=ramen::kMaxTickets; c.fullness=ramen::kTooFullToEat-1;
+  require(ramen::order(c,2)==MealResult::Ate && c.fullness==ramen::kMaxFullness,"fullness capped at 100");
+  ramen::Diner edge; edge.tickets=ramen::kMaxTickets; edge.fullness=ramen::kTooFullToEat-1;
+  require(ramen::order(edge,4)==MealResult::Ate && edge.fullness>=ramen::kTooFullToEat,"may order just below Full");
   require(ramen::eat(edge,-3)==MealResult::BadItem,"bad eat item");
  }
  { // Hunger tiers and their (gentle) fight effects.
@@ -147,11 +141,11 @@ int main() {
   const int fullness=s.meal.diners[0].fullness; for(int t=0;t<5000;t++) tick(s,idle()); require(s.meal.diners[0].fullness==fullness,"no hunger decay after the fight");
   { ramen::Session held=s; acknowledgeGeno(held); auto h=idle(); h[0].interact=true; h[0].collect=true; tick(held,h); h[0].collect=false; for(int t=0;t<200;t++) tick(held,h); require(held.meal.counterOpen && held.meal.diners[0].trayCount()==0 && held.meal.diners[0].tickets==14,"held Cross across opening the counter does nothing"); }
   openCounter(s); require(s.meal.counterOpen && s.counterAllowed(),"Square opens the counter after the win");
-  const auto text=ramen::restaurantText(s.meal,15); require(text.find("P4")!=std::string::npos && text.find("Order Ajitama")!=std::string::npos,"counter HUD per player");
-  require(text.find("\n  ")==std::string::npos && text.find("| > Order Ajitama")!=std::string::npos,"each player status, tray, cursor, and result rides one line (A26)");
-  press(s,0); require(s.meal.diners[0].tray[0]==1 && s.meal.diners[0].tickets==13 && s.meal.diners[0].last==MealResult::Ordered,"P1 orders ajitama via Cross");
-  moveCursor(s,1,1); auto fire=idle(); fire[1].fire=true; tick(s,fire); tick(s,idle()); require(s.meal.diners[1].tray[1]==1 && s.meal.diners[1].tickets==10,"P2 orders shoyu via R1");
-  moveCursor(s,1,ramen::kFoodCount+1); press(s,1); require(s.meal.diners[1].fullness==75 && s.meal.diners[1].tray[1]==0,"P2 eats shoyu");
+  const auto text=ramen::restaurantText(s.meal,15); require(text.find("P4")!=std::string::npos && text.find("Order & Eat Ajitama")!=std::string::npos,"counter HUD per player");
+  require(text.find("\n  ")==std::string::npos && text.find("| > Order & Eat Ajitama")!=std::string::npos,"each player status, cursor, and result rides one line (A26)");
+  press(s,0); require(s.meal.diners[0].trayCount()==0 && s.meal.diners[0].tickets==13 && s.meal.diners[0].last==MealResult::Ate,"P1 orders and eats ajitama via Cross");
+  moveCursor(s,1,1); auto fire=idle(); fire[1].fire=true; tick(s,fire); tick(s,idle()); require(s.meal.diners[1].trayCount()==0 && s.meal.diners[1].tickets==10,"P2 orders and eats shoyu via R1");
+  require(s.meal.diners[1].fullness==75,"P2's shoyu was eaten with the order (no separate eat step)");
   nav(s,2,-1.f); require(s.meal.diners[2].cursor==ramen::kActionRest,"cursor wraps upward to Rest (the last counter action)");
   nav(s,2,-1.f); require(s.meal.diners[2].cursor==ramen::kActionAntidote,"one more upward nav reaches Antidote");
   // Absent, disconnected and cancelling players cannot act.
@@ -159,7 +153,10 @@ int main() {
     require(s.meal.counterOpen && s.meal.diners[3].trayCount()==0,"absent/disconnected/cancel inputs ignored"); }
   moveCursor(s,0,ramen::kActionFightAgain); press(s,0);
   require(!s.meal.counterOpen && !ramen::fightOver(s.arena) && s.arena.boss.phase==1 && s.arena.targetHealth==s.arena.phaseMaxHealth && !s.meal.fightRewarded,"Fight again starts a fresh three-phase fight");
-  require(s.arena.players[1].inventory==14 && s.arena.players[0].inventory==12 && s.arena.players[0].health==100,"hunger buff applied to the new fight");
+  // 46c833ce: fullness now comes from eating with the order, so the expected fight start follows each diner's tier.
+  { const auto p0=ramen::fightStartFor(ramen::tierOf(s.meal.diners[0].fullness)); const auto p1=ramen::fightStartFor(ramen::tierOf(s.meal.diners[1].fullness));
+    // P1 ordered the Kuru Kuru item, so the non-stackable +10% max HP buff applies to the next boss (46c833ce).
+    require(s.arena.players[0].inventory==p0.eggs && s.arena.players[0].health==p0.health*110/100 && s.arena.players[1].inventory==p1.eggs,"hunger tier and the Kuru Kuru +10% HP buff applied to the new fight"); }
   require(!s.openCounter(),"counter closed again while fighting");
   // Leave returns to the finished fight; Square reopens.
   winFight(s); require(s.meal.diners[0].tickets==19,"second win rewards again"); openCounter(s); moveCursor(s,3,ramen::kActionLeave); press(s,3);
@@ -185,7 +182,7 @@ int main() {
  }
  { // RTMEAL 4 save: roundtrip, transactional rejection, bounds, v1/v2 migration.
   ramen::Restaurant r; r.diners[0].tray={2,1,0,0,0}; r.diners[0].missTray={1,0,2}; r.diners[1].tickets=99; r.diners[2].fullness=0; r.diners[3].decayTicks=599; r.fightRewarded=true; r.open();
-  const auto text=ramen::saveMealState(r); require(text.rfind("RTMEAL 4 ",0)==0,"versioned header");
+  const auto text=ramen::saveMealState(r); require(text.rfind("RTMEAL 5 ",0)==0,"versioned header (RTMEAL 5, 46c833ce: adds the Kuru health-buff flag)");
   ramen::Restaurant copy; require(ramen::loadMealState(text,copy) && ramen::saveMealState(copy)==text && copy.counterOpen && copy.fightRewarded,"roundtrip");
   require(copy.diners[0].missTrayCount()==3 && copy.diners[0].missTray[0]==1 && copy.diners[0].missTray[2]==2,"roundtrip preserves the Miss Ramen tray");
   auto in=idle(); in[0].interact=true; for(int t=0;t<100;t++) copy.step(in,15); require(copy.counterOpen && copy.diners[0].trayCount()==3,"held button across restore does not act");
@@ -202,7 +199,7 @@ int main() {
   require(!ramen::loadMealState(forged("2 0 40 8 0 0 0 0 0 0"+base),untouched),"bad flag rejected");
   require(!ramen::loadMealState(forged("0 0 40 2147483648 0 0 0 0 0 0"+base),untouched),"int overflow rejected");
   require(!ramen::loadMealState(forged("0 0 40 8 0 0 0 0 0 0"+base+" 7"),untouched),"trailing data rejected");
-  require(!ramen::loadMealState("RTMEAL 2 0\n0",untouched) && !ramen::loadMealState("RTMEAL 4 0\n0",untouched) && !ramen::loadMealState(std::string(5000,'x'),untouched),"version and size bounds");
+  require(!ramen::loadMealState("RTMEAL 2 0\n0",untouched) && !ramen::loadMealState("RTMEAL 5 0\n0",untouched) && !ramen::loadMealState(std::string(5000,'x'),untouched),"version and size bounds");
   // v2 migration: a v2 record (antidotes, no Miss Ramen tray) loads with an empty missTray.
   auto forged2=[](const std::string& payload) { return "RTMEAL 2 "+std::to_string(ramen::mealHash(payload))+"\n"+payload; };
   ramen::Restaurant migrated;
@@ -230,12 +227,13 @@ int main() {
    acknowledgeGeno(s); Inputs in{}; auto fill=[&](int k) { auto& i=in[static_cast<std::size_t>(k)]; const auto r=next(); i.connected=(r&1)!=0; i.interact=(r&6)==6; i.fire=(r&24)==24; i.cancel=(r&224)==224; i.collect=(r&768)==768; i.dodge=(r&114688)==114688; i.z=static_cast<float>(static_cast<int>(r>>10)%3-1); i.x=static_cast<float>(static_cast<int>(r>>12)%3-1); };
    for(int k=0;k<4;k++) fill(k); // slots 0-3 draw first: the fuzz keeps its original 4-player random stream (presence is the 5th draw, as before the expansion)
    const auto presence=next()&15u;
-   for(int k=4;k<12;k++) fill(k); /* slots 4-11 draw from the tail; presence-gated, so they cannot affect this 1-4 fuzz */ const bool wasOpen=s.meal.counterOpen; int trays=0; for(const auto& d:s.meal.diners) trays+=d.trayCount();
+   for(int k=4;k<12;k++) fill(k); /* slots 4-11 draw from the tail; presence-gated, so they cannot affect this 1-4 fuzz */ const bool wasOpen=s.meal.counterOpen; int ticketSum=0, fullSum=0; for(const auto& d:s.meal.diners) { ticketSum+=d.tickets; fullSum+=d.fullness; }
    if(t%3000==0 && !s.meal.counterOpen) { s.arena.targetHealth=0; s.arena.poltriumphDefeated=true; s.arena.boss.defeat(); }
    tick(s,in,presence);
    if(!wasOpen && s.meal.counterOpen) opens++;
    if(wasOpen && !s.meal.counterOpen && !ramen::fightOver(s.arena)) fights++;
-   int after=0; for(const auto& d:s.meal.diners) after+=d.trayCount(); if(after>trays) orders++; if(after<trays) eats++;
+   // 46c833ce: orders are eaten at once, so trays never grow. An order shows as tickets spent; an eat as fullness gained.
+   int ticketAfter=0, fullAfter=0; for(const auto& d:s.meal.diners) { ticketAfter+=d.tickets; fullAfter+=d.fullness; } if(ticketAfter<ticketSum) orders++; if(fullAfter>fullSum) eats++;
    for(const auto& d:s.meal.diners) require(ramen::validDiner(d),"fuzzed diner valid");
    if(!wasOpen && s.meal.counterOpen) require(s.counterAllowed(),"counter only opens after a fight");
    require(s.opening.fightReady() && s.opening.ajitama==4,"opening stays complete");

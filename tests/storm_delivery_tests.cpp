@@ -303,7 +303,7 @@ int main() {
   require(has(s.ambientText,"went cold"),"cold: the banner says so");
   require(s.openCounter(),"cold: back to the counter");
   s.story.visits=clock+1; dismissCounterExtras(s); press(s,idle());
-  require(s.storyQuests.storm.stage==StormStage::Brief && has(storyModalText(s.quests,s.story.visits,StoryTrigger::Counter,nullptr,nullptr,nullptr,nullptr,480,0,&s.storyQuests.storm),"Last time every bowl went cold"),"cold: the brief comes back and remembers");
+  require(s.storyQuests.storm.stage==StormStage::Brief && has(storyModalText(s.quests,s.story.visits,StoryTrigger::Counter,nullptr,nullptr,nullptr,nullptr,480,0,&s.storyQuests.storm),"Final chance"),"cold: the brief comes back and remembers the cold run (cf2b1ae3)");
  }
  {
   auto sp=ready(); Session& s=*sp;

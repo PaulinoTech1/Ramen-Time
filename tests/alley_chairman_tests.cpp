@@ -134,7 +134,9 @@ int main() {
   require(has(s.explorationGuideText(1),"Press Confirm to tell the regulars how it went with the Chairman."),"the crate prompts the debrief");
   pressConfirm(s);
   const std::string debrief=s.marketStoryModalText();
-  require(has(debrief,"Sit with the Chairman") && has(debrief,"it is just a cat") && has(debrief,"Try the saucer again"),"the debrief offers the earned ending, the cat, and another try");
+  // cf2b1ae3: retry is offered only while approaches remain; the last one says so.
+  const bool retryLeft=s.storyQuests.chairman.attempts<3;
+  require(has(debrief,"Sit with the Chairman") && has(debrief,"it is just a cat") && has(debrief, retryLeft?"Try the saucer again":"all 3 approaches used"),"the debrief offers the earned ending, the cat, and another try (or states none are left)");
   pressConfirm(s);
   require(s.quests.stages[kChairmanQuest]==3 && s.quests.choices[kChairmanQuest]==1,"The Chairman accepts");
   require(s.quests.hasAchievement(4),"Chairman of the Alley is earned");

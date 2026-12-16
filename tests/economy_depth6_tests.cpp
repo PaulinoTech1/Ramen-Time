@@ -46,13 +46,14 @@ int main() {
  {
   Diner d; d.tickets = 99; d.tray[0] = INT_MAX; d.tray[1] = INT_MAX;
   require(d.trayCount() >= kTrayCapacity, "tray count saturates");
-  require(order(d, 2) == MealResult::TrayFull, "corrupt tray orders nothing");
-  require(d.tickets == 99, "corrupt tray spends nothing");
+  // 46c833ce: orders are eaten at once, so no tray cap refuses them.
+  require(order(d, 2) == MealResult::Ate, "a corrupt tray does not block an order (eaten at once)");
+  require(d.tickets == 95, "that order spends its 4 tickets");
   Diner d2; d2.tickets = 99; d2.tray[0] = -5; d2.missTray[0] = -5;
   require(d2.trayCount() == 0 && d2.missTrayCount() == 0,
           "negative tray counts read empty");
-  require(order(d2, 1) == MealResult::Ordered, "order after negative tray");
-  require(d2.trayCount() == 1, "ordered bowl counted once");
+  require(order(d2, 1) == MealResult::Ate, "order after negative tray");
+  require(d2.trayCount() == 0, "the eaten bowl leaves nothing on the tray");
  }
  // Antidote stock repairs; label states a valid count.
  {

@@ -71,10 +71,11 @@ int main() {
   Restaurant r; MissRamenInterior m;
   require(m.beginOrder(0),"miss order menu opens");
   r.diners[0].missTray[0]=2; r.diners[1].missTray[0]=0;
-  m.orderCursor=MissRamenInterior::missLeaveAction()-kMissMenuCount; // eat item 0
+  // 46c833ce: the Miss menu has no eat rows; orders eat at once, so the
+  // menu names no tray count for anyone.
   const std::string text=m.orderText(r,3);
-  require(!has(text,"(have 2)"),"eat label does not claim the ordering player's tray count");
-  require(has(text,"your tray"),"eat label says the confirming player's tray");
+  require(!has(text,"(have 2)"),"the menu does not claim the ordering player's tray count");
+  require(!has(text,"your tray"),"the menu names no tray (orders eat at once)");
  }
  // 5. Kuru counter states its controls like the Miss menu does:
  //    stick chooses, Confirm acts, Dodge leaves.
