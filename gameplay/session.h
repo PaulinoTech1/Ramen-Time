@@ -3422,7 +3422,11 @@ struct Session {
     const auto dot=goal.find(". ",at);
     if(dot==std::string::npos) { head.append(goal,at,std::string::npos); break; }
     head.append(goal,at,dot-at+1);
-    head+='\n';
+    // Phone layout (D7 compact HUD, <= 9 lines): a gate direction keeps
+    // its arrival warning on its own line ("Take the east gate. A boss
+    // waits just inside... Press Square to return..."), one instruction.
+    const bool gateClause=completeGameMode && (goal.compare(dot+2,24,"A boss waits just inside")==0 || goal.compare(dot+2,36,"Press Square to return to the Market")==0);
+    head+=gateClause?' ':'\n';
     at=dot+2;
    }
   }
