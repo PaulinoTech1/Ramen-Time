@@ -33,7 +33,10 @@ struct Holder { Counted model; };
 
 const Counted *drawnAt = nullptr;
 int destroyedBeforeDraw = -1;
-void drawCounted(const Counted &m) { drawnAt = &m; destroyedBeforeDraw = destroyed; }
+// Recorded at draw time: drawBuilt's local is gone once drawBuilt returns,
+// so reading drawnAt after the call would dereference a dead object.
+size_t drawnParts = 0;
+void drawCounted(const Counted &m) { drawnAt = &m; destroyedBeforeDraw = destroyed; drawnParts = m.parts.size(); }
 
 // The same binding as native.cpp's drawBuilt.
 template<class Builder> void drawBuilt(Builder make) {
@@ -47,7 +50,7 @@ Counted build() { return Counted{}; }
 const Counted &cachedStatic() { static Counted c; return c; }
 Holder makeHolder() { return Holder{}; }
 
-void reset() { copies = moves = 0; destroyed = 0; drawnAt = nullptr; destroyedBeforeDraw = -1; }
+void reset() { copies = moves = 0; destroyed = 0; drawnAt = nullptr; destroyedBeforeDraw = -1; drawnParts = 0; }
 
 std::string repoRoot() {
   std::string f = __FILE__;
@@ -111,7 +114,7 @@ int main() {
   require(copies == 0, "a member of a temporary is not copied");
   require(moves == 1, "a member of a temporary is moved into a value");
   require(destroyedBeforeDraw >= 1, "the temporary holder was gone before the draw, so a reference would have dangled");
-  require(drawnAt != nullptr && drawnAt->parts.size() == 3u, "the moved-out Model is intact when drawn");
+  require(drawnAt != nullptr && drawnParts == 3u, "the moved-out Model is intact when drawn");
 
   // --- The old macro, for contrast: it copied the named Model every time ---
   reset();
