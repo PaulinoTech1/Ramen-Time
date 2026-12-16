@@ -9,6 +9,7 @@
 // roster overlap lens, and companion exclusion.
 #include <array>
 #include <cmath>
+#include <bit>
 #include <cstdlib>
 #include <iostream>
 #include <memory>
@@ -238,7 +239,7 @@ int main() {
  {
   HEAP_SESSION(s); s.setSoloOptions(true,false); exploreMarket(s);
   require(s.companions.mask!=0u,"crew active");
-  const unsigned comp=static_cast<unsigned>(__builtin_ctz(s.companions.mask));
+  const unsigned comp=static_cast<unsigned>(std::countr_zero(s.companions.mask));
   const auto& debate=kStoryNpcBodies[1];
   s.world.walkers[0].x=0.f; s.world.walkers[0].z=6.f;
   s.world.walkers[comp].x=debate.x; s.world.walkers[comp].z=debate.z;
