@@ -941,16 +941,17 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    if(discovery!=0) { action.setTag(discovery); action.setVisibility(View.GONE); }
    action.setAllCaps(false); action.setTextSize(12); action.setMinHeight(Math.round(48*getResources().getDisplayMetrics().density)); action.setMinWidth(Math.round(48*getResources().getDisplayMetrics().density));
    action.setText(HudText.title(action.getText().toString())); action.setTextColor(GlassTextStylePolicy.CREAM_ARGB);
-   action.setBackgroundTintList(android.content.res.ColorStateList.valueOf(GlassTextStylePolicy.BUTTON_ARGB)); action.setElevation(Math.round(GlassTextStylePolicy.BUTTON_ELEVATION_DP*getResources().getDisplayMetrics().density));
+   action.setBackground(ramenPlaque(GlassTextStylePolicy.BUTTON_ARGB)); action.setElevation(Math.round(GlassTextStylePolicy.BUTTON_ELEVATION_DP*getResources().getDisplayMetrics().density));
+   { float d=getResources().getDisplayMetrics().density; int padH=Math.round(12*d); action.setPadding(padH,Math.round(6*d),padH,Math.round(6*d)); LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-2,-2); lp.setMargins(Math.round(3*d),Math.round(4*d),Math.round(3*d),Math.round(6*d)); action.setLayoutParams(lp); }
   }
   FrameLayout.LayoutParams actionLayout=new FrameLayout.LayoutParams(-2,-2,Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL); actionScroll=new HorizontalScrollView(this); actionScroll.addView(actions); layout.addView(actionScroll,actionLayout);
   FrameLayout.LayoutParams skipPosition=new FrameLayout.LayoutParams(-2,-2,Gravity.BOTTOM|Gravity.END);
   skipPosition.setMargins(0,0,Math.round(12*getResources().getDisplayMetrics().density),Math.round(56*getResources().getDisplayMetrics().density));
   layout.addView(practiceSkip,skipPosition);
-  worldPause=new Button(this);worldPause.setText("Pause");worldPause.setTextSize(12);worldPause.setFocusable(false);worldPause.setTextColor(GlassTextStylePolicy.CREAM_ARGB);worldPause.setBackgroundTintList(android.content.res.ColorStateList.valueOf(GlassTextStylePolicy.BUTTON_ARGB));worldPause.setElevation(Math.round(GlassTextStylePolicy.BUTTON_ELEVATION_DP*getResources().getDisplayMetrics().density));worldPause.setOnClickListener(v->togglePause());
+  worldPause=new Button(this);worldPause.setText("Pause");worldPause.setAllCaps(false);worldPause.setTextSize(12);worldPause.setFocusable(false);worldPause.setTextColor(GlassTextStylePolicy.CREAM_ARGB);worldPause.setBackground(ramenPlaque(GlassTextStylePolicy.BUTTON_ARGB));worldPause.setElevation(Math.round(GlassTextStylePolicy.BUTTON_ELEVATION_DP*getResources().getDisplayMetrics().density));worldPause.setOnClickListener(v->togglePause());
   FrameLayout.LayoutParams pausePlace=new FrameLayout.LayoutParams(Math.round(80*getResources().getDisplayMetrics().density),Math.round(48*getResources().getDisplayMetrics().density),Gravity.TOP|Gravity.RIGHT);layout.addView(worldPause,pausePlace);
   // TextHidePolicy (Boss device finding 2026-11-16): a touch toggle beside Pause; controller players use Create.
-  textToggle=new Button(this);textToggle.setAllCaps(false);textToggle.setTextSize(12);textToggle.setText(TextHidePolicy.toggleLabel(false));textToggle.setFocusable(false);textToggle.setTextColor(GlassTextStylePolicy.CREAM_ARGB);textToggle.setBackgroundTintList(android.content.res.ColorStateList.valueOf(GlassTextStylePolicy.BUTTON_ARGB));textToggle.setElevation(Math.round(GlassTextStylePolicy.BUTTON_ELEVATION_DP*getResources().getDisplayMetrics().density));textToggle.setOnClickListener(v->toggleTextHidden());
+  textToggle=new Button(this);textToggle.setAllCaps(false);textToggle.setTextSize(12);textToggle.setText(TextHidePolicy.toggleLabel(false));textToggle.setFocusable(false);textToggle.setTextColor(GlassTextStylePolicy.CREAM_ARGB);textToggle.setBackground(ramenPlaque(GlassTextStylePolicy.BUTTON_ARGB));textToggle.setElevation(Math.round(GlassTextStylePolicy.BUTTON_ELEVATION_DP*getResources().getDisplayMetrics().density));textToggle.setOnClickListener(v->toggleTextHidden());
   FrameLayout.LayoutParams togglePlace=new FrameLayout.LayoutParams(Math.round(104*getResources().getDisplayMetrics().density),Math.round(48*getResources().getDisplayMetrics().density),Gravity.TOP|Gravity.RIGHT);togglePlace.rightMargin=Math.round(84*getResources().getDisplayMetrics().density);layout.addView(textToggle,togglePlace);
   touchWorldBar=new LinearLayout(this);
   touchWorldMap=touchControlButton("World Map");
@@ -1080,7 +1081,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   if(!textToggleOffered) textToggleFocused=false;
   textToggle.setVisibility(textToggleOffered && MenuControls.touchChromeShown(touchSlotAvailable(),textToggleFocused)?View.VISIBLE:View.GONE); // controller play: shown only while D-pad focus sits on it
   textToggle.setText(TextHidePolicy.focusLabel(textHidden,textToggleFocused));
-  textToggle.setBackgroundTintList(android.content.res.ColorStateList.valueOf(textToggleFocused?GlassTextStylePolicy.buttonFocusArgb(highContrastUi):GlassTextStylePolicy.buttonArgb(highContrastUi)));
+  textToggle.setBackground(ramenPlaque(textToggleFocused?GlassTextStylePolicy.buttonFocusArgb(highContrastUi):GlassTextStylePolicy.buttonArgb(highContrastUi)));
  }
  private boolean createBoundToAction(int deviceId) {
   for(String action:MappingProfile.ACTIONS) if(controllers.keyCodeFor(deviceId,action)==KeyEvent.KEYCODE_BUTTON_SELECT) return true;
@@ -1166,16 +1167,30 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   }
   touchCuePressed=false;
  }
+ private android.graphics.drawable.GradientDrawable ramenPlaque(int fillArgb) {
+  float d=getResources().getDisplayMetrics().density;
+  android.graphics.drawable.GradientDrawable bg=new android.graphics.drawable.GradientDrawable();
+  bg.setColor(fillArgb);
+  bg.setCornerRadius(10*d);
+  bg.setStroke(Math.max(1,Math.round(d)),0x88E8C882);
+  return bg;
+ }
  private Button touchControlButton(String label) {
+  float d=getResources().getDisplayMetrics().density;
   Button button=new Button(this);
   button.setText(label);
   button.setAllCaps(false);
   button.setTextSize(12);
-  button.setMinHeight(Math.round(48*getResources().getDisplayMetrics().density));
-  button.setMinWidth(Math.round(48*getResources().getDisplayMetrics().density));
+  button.setMinHeight(Math.round(48*d));
+  button.setMinWidth(Math.round(48*d));
+  button.setPadding(Math.round(10*d),Math.round(6*d),Math.round(10*d),Math.round(6*d));
   button.setFocusable(false);
   button.setTextColor(GlassTextStylePolicy.CREAM_ARGB);
-  button.setBackgroundTintList(android.content.res.ColorStateList.valueOf(GlassTextStylePolicy.BUTTON_ARGB));
+  button.setBackground(ramenPlaque(GlassTextStylePolicy.BUTTON_ARGB));
+  button.setElevation(Math.round(GlassTextStylePolicy.BUTTON_ELEVATION_DP*d));
+  LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-2,-2);
+  lp.setMargins(Math.round(3*d),Math.round(2*d),Math.round(3*d),Math.round(2*d));
+  button.setLayoutParams(lp);
   return button;
  }
  private boolean touchCombatInputAllowed() {
@@ -1447,8 +1462,9 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    height=FightHudPolicy.clampHeight(hud.getMeasuredHeight(),maxUnpaused);
   }
   FrameLayout.LayoutParams params=(FrameLayout.LayoutParams)hudScroll.getLayoutParams();
-  if(params.height!=height || params.width!=width || params.gravity!=gravity) {
-   params.width=width; params.height=height; params.gravity=gravity; params.setMargins(margin,margin,margin,margin); hudScroll.setLayoutParams(params);
+  int bottomReserve=(!paused && !assigned)?Math.max(margin,Math.round(60*density)):margin;
+  if(params.height!=height || params.width!=width || params.gravity!=gravity || params.bottomMargin!=bottomReserve) {
+   params.width=width; params.height=height; params.gravity=gravity; params.setMargins(margin,margin,margin,bottomReserve); hudScroll.setLayoutParams(params);
   }
   if(gateBanner!=null) {
    boolean showGate=GateLockBanner.shown(gateReasons,inWorld,paused,mapIsOpen,hudHidden);
@@ -1489,7 +1505,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
      String label=((Button)action).getText().toString();
      action.setEnabled((!genoSceneShown || label.toLowerCase(java.util.Locale.ROOT).contains("pause") || label.equalsIgnoreCase("Interact")) && !lockedButton);
      ((Button)action).setTextColor(lockedButton?GlassTextStylePolicy.LOCKED_TEXT_ARGB:GlassTextStylePolicy.CREAM_ARGB);
-     ((Button)action).setBackgroundTintList(android.content.res.ColorStateList.valueOf(lockedButton?GlassTextStylePolicy.buttonLockedArgb(highContrastUi):GlassTextStylePolicy.buttonArgb(highContrastUi)));
+     ((Button)action).setBackground(ramenPlaque(lockedButton?GlassTextStylePolicy.buttonLockedArgb(highContrastUi):GlassTextStylePolicy.buttonArgb(highContrastUi)));
     }
     if(action instanceof Button && ((Button)action).getText().toString().equalsIgnoreCase("restart fight") && !restartable()) action.setVisibility(View.GONE);
     if(inWorld && action instanceof Button) {String t=((Button)action).getText().toString().toLowerCase(java.util.Locale.ROOT);if(t.equals("pick up eggs")||t.equals("return to market")){((Button)action).setText(retreatNow?"RETURN TO MARKET":"PICK UP EGGS");t=((Button)action).getText().toString().toLowerCase(java.util.Locale.ROOT);}boolean navigation=t.equals("left")||t.equals("right")||t.equals("up")||t.equals("down")||t.equals("interact")||t.equals("npc chat")||t.equals("ramen counter")||t.equals("pick up eggs")||t.equals("return to market")||t.equals("dodge / back")||(paused&&t.startsWith("menu:"));action.setVisibility(navigation?View.VISIBLE:View.GONE);}
@@ -1796,7 +1812,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   try { telemetryStore.append(TelemetryRecords.timingWindow(++telemetryTimingSeq,600,frameTiming.intervalPercentile(.5),frameTiming.intervalPercentile(.95),frameTiming.intervalPercentile(.99),frameTiming.intervalPercentile(1),frameTiming.submissionPercentile(.5),frameTiming.submissionPercentile(.95),frameTiming.submissionPercentile(.99),bossState,players,System.currentTimeMillis())+"\n"); } catch(RuntimeException ignored) {}
  }
  private float uiScaleTextSize() { return uiScale==0?14f:uiScale==2?20f:16f; }
- private void applyUiScale() { runOnUiThread(()->{ if(hud!=null) { hud.setTextSize(uiScaleTextSize()); hud.setHighContrast(highContrastUi); } if(pauseFooter!=null) pauseFooter.setTextSize(14f*uiScaleTextSize()/16f); if(pauseFooterPanel!=null) pauseFooterPanel.setColor(GlassTextStylePolicy.panelArgb(highContrastUi)); float touchSize=12f*PromptLabels.uiScaleFactor(uiScale); if(textToggle!=null) textToggle.setTextSize(touchSize); if(worldPause!=null) { worldPause.setTextSize(touchSize); worldPause.setBackgroundTintList(android.content.res.ColorStateList.valueOf(GlassTextStylePolicy.buttonArgb(highContrastUi))); } if(qtePrompt!=null) { qtePrompt.setBackgroundTintList(android.content.res.ColorStateList.valueOf(GlassTextStylePolicy.qteArgb(highContrastUi))); qtePrompt.setTextSize(PromptLabels.cueTextSizeSp(lastCueStatus,uiScale)); if(qtePrompt.getLayoutParams() instanceof FrameLayout.LayoutParams) { FrameLayout.LayoutParams promptLayout=(FrameLayout.LayoutParams)qtePrompt.getLayoutParams(); float density=getResources().getDisplayMetrics().density; float cueScale=PromptLabels.uiScaleFactor(uiScale); promptLayout.width=Math.round(350*density*cueScale); promptLayout.height=Math.round(180*density*cueScale); qtePrompt.setLayoutParams(promptLayout); } setQteGlyph(lastQteGlyph); } scaleTouchBar(actionScroll!=null&&actionScroll.getChildCount()>0?(android.view.ViewGroup)actionScroll.getChildAt(0):null,touchSize); scaleTouchBar(touchWorldBar,touchSize); scaleTouchBar(touchCombatBar,touchSize); refreshTextToggle(); }); } // accessibility depth 4: every GameActivity touch surface follows UI Scale and high contrast, not only the HUD card
+ private void applyUiScale() { runOnUiThread(()->{ if(hud!=null) { hud.setTextSize(uiScaleTextSize()); hud.setHighContrast(highContrastUi); } if(pauseFooter!=null) pauseFooter.setTextSize(14f*uiScaleTextSize()/16f); if(pauseFooterPanel!=null) pauseFooterPanel.setColor(GlassTextStylePolicy.panelArgb(highContrastUi)); float touchSize=12f*PromptLabels.uiScaleFactor(uiScale); if(textToggle!=null) textToggle.setTextSize(touchSize); if(worldPause!=null) { worldPause.setTextSize(touchSize); worldPause.setBackground(ramenPlaque(GlassTextStylePolicy.buttonArgb(highContrastUi))); } if(qtePrompt!=null) { qtePrompt.setBackgroundTintList(android.content.res.ColorStateList.valueOf(GlassTextStylePolicy.qteArgb(highContrastUi))); qtePrompt.setTextSize(PromptLabels.cueTextSizeSp(lastCueStatus,uiScale)); if(qtePrompt.getLayoutParams() instanceof FrameLayout.LayoutParams) { FrameLayout.LayoutParams promptLayout=(FrameLayout.LayoutParams)qtePrompt.getLayoutParams(); float density=getResources().getDisplayMetrics().density; float cueScale=PromptLabels.uiScaleFactor(uiScale); promptLayout.width=Math.round(350*density*cueScale); promptLayout.height=Math.round(180*density*cueScale); qtePrompt.setLayoutParams(promptLayout); } setQteGlyph(lastQteGlyph); } scaleTouchBar(actionScroll!=null&&actionScroll.getChildCount()>0?(android.view.ViewGroup)actionScroll.getChildAt(0):null,touchSize); scaleTouchBar(touchWorldBar,touchSize); scaleTouchBar(touchCombatBar,touchSize); refreshTextToggle(); }); } // accessibility depth 4: every GameActivity touch surface follows UI Scale and high contrast, not only the HUD card
  // One derivation for touch-bar buttons: text size from UI Scale, fill
  // from high contrast. Locked action buttons keep their locked fill
  // (and locked text) so scaling never un-greys a locked button; the
@@ -1809,7 +1825,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
     Button button=(Button)child;
     boolean locked=button.getTag() instanceof Integer && (lastActionBarKnown&(Integer)button.getTag())==0;
     button.setTextSize(touchSize);
-    button.setBackgroundTintList(android.content.res.ColorStateList.valueOf(locked?GlassTextStylePolicy.buttonLockedArgb(highContrastUi):GlassTextStylePolicy.buttonArgb(highContrastUi)));
+    button.setBackground(ramenPlaque(locked?GlassTextStylePolicy.buttonLockedArgb(highContrastUi):GlassTextStylePolicy.buttonArgb(highContrastUi)));
    }
   }
  }

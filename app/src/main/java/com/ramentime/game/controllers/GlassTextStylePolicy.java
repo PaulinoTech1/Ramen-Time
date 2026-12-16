@@ -13,24 +13,24 @@ package com.ramentime.game.controllers;
  * values here, the Android views apply them.</p> */
 final class GlassTextStylePolicy {
  private GlassTextStylePolicy() {}
- /** Main HUD panel and pause footer fill: 78% smoky dark. */
- static final int PANEL_ARGB=0xC7191B22;
- /** Panel edge stroke: 55% warm light, the glass rim. */
- static final int PANEL_STROKE_ARGB=0x8CD8D0C0;
- /** Party row fill inside the panel: 70% slate. */
- static final int ROW_ARGB=0xB32C303A;
- /** Menu selection fill inside the panel: 80% blue slate. */
- static final int SELECTION_ARGB=0xCC33485F;
- /** Touch button fill: 78% slate. */
- static final int BUTTON_ARGB=0xC730343E;
- /** Focused touch button fill (hide-text focus): 90% amber brown. */
- static final int BUTTON_FOCUS_ARGB=0xE66B5A1E;
- /** Locked touch button fill: 78% darker slate. */
- static final int BUTTON_LOCKED_ARGB=0xC723262E;
+ /** Main HUD panel and pause footer fill: 78% charred cedar lacquer. */
+ static final int PANEL_ARGB=0xC71D140E;
+ /** Panel edge stroke: 60% toasted sesame gold, the lacquer rim. */
+ static final int PANEL_STROKE_ARGB=0x99E8C882;
+ /** Party row fill inside the panel: 70% dark roasted wood. */
+ static final int ROW_ARGB=0xB32E2017;
+ /** Menu selection fill inside the panel: 80% rich shoyu amber. */
+ static final int SELECTION_ARGB=0xCC6B341C;
+ /** Touch button fill: 78% warm lacquer wood. */
+ static final int BUTTON_ARGB=0xC7332319;
+ /** Focused touch button fill (hide-text focus): 90% broth gold-amber. */
+ static final int BUTTON_FOCUS_ARGB=0xE6785216;
+ /** Locked touch button fill: 78% darker charred wood. */
+ static final int BUTTON_LOCKED_ARGB=0xC7241B15;
  /** QTE cue fill: 90% amber, still translucent, still an attention cue. */
  static final int QTE_ARGB=0xE6FFD25F;
- /** Boss bar track: 70% plum slate; the progress fill itself stays solid. */
- static final int BAR_TRACK_ARGB=0xB347404A;
+ /** Boss bar track: 70% dark red-bean lacquer; the progress fill itself stays solid. */
+ static final int BAR_TRACK_ARGB=0xB34A2D24;
  static final int CREAM_ARGB=0xFFFFF5DF;
  static final int GOLD_ARGB=0xFFFFD27D;
  static final int MUTED_ARGB=0xFFD8D0C0;

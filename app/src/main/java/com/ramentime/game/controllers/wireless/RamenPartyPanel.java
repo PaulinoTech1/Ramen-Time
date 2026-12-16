@@ -59,7 +59,7 @@ public final class RamenPartyPanel {
   LinearLayout content = new LinearLayout(activity);
   content.setOrientation(LinearLayout.VERTICAL);
   content.setPadding(20, 20, 20, 20);
-  content.setBackgroundColor(0xff191b22);
+  content.setBackgroundColor(0xff1b130e);
   statusView = text(content, "");
   qrView = new ImageView(activity);
   qrView.setVisibility(View.GONE);

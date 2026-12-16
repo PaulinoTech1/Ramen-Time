@@ -83,8 +83,8 @@ public final class ControllerActivity extends Activity {
    ArrayList<String> ambiguous=state.getStringArrayList("ambiguous");
    if(ambiguous!=null) controllers.ambiguous.addAll(ambiguous);
   }
-  ScrollView scroll=new ScrollView(this); scroll.setFillViewport(true); scroll.setBackgroundColor(0xff141720);
-  getWindow().getDecorView().setBackgroundColor(0xff141720);
+  ScrollView scroll=new ScrollView(this); scroll.setFillViewport(true); scroll.setBackgroundColor(0xff160f0b);
+  getWindow().getDecorView().setBackgroundColor(0xff160f0b);
   immersiveLobby();
   root=new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL); root.setPadding(20,20,20,20); scroll.addView(root); setContentView(scroll);
   // Lobby safe area (device finding 2026-11-24): the lobby drew under the
@@ -102,12 +102,37 @@ public final class ControllerActivity extends Activity {
    } else { int[] pad=legacyLobbyPadding(insets); root.setPadding(pad[0],pad[1],pad[2],pad[3]); }
    return insets;
   });
-  root.setBackgroundColor(0xff141720);
-  TextView gameTitle=text("Ramen Time"); gameTitle.setTextSize(lobbySp(34)); gameTitle.setTextColor(0xffffd27d); gameTitle.setTypeface(android.graphics.Typeface.create("sans-serif-medium",android.graphics.Typeface.BOLD)); gameTitle.setPadding(0,4,0,2);
-  TextView subTitle=text("A Worcester, MA Culinary Co-op Adventure  ·  1–12 Players"); subTitle.setTextSize(lobbySp(14)); subTitle.setTextColor(0xffc9bfa8); subTitle.setPadding(0,0,0,8);
-  saveBanner=text(""); saveBanner.setTextSize(lobbySp(15)); saveBanner.setTextColor(0xffeaa04c); saveBanner.setPadding(12,8,12,8);
+  root.setBackgroundColor(0xff160f0b);
+  float uiDensity=getResources().getDisplayMetrics().density;
+  LinearLayout headerCard=new LinearLayout(this); headerCard.setOrientation(LinearLayout.VERTICAL);
+  headerCard.setPadding(Math.round(18*uiDensity),Math.round(14*uiDensity),Math.round(18*uiDensity),Math.round(14*uiDensity));
+  android.graphics.drawable.GradientDrawable headerBg=new android.graphics.drawable.GradientDrawable();
+  headerBg.setColor(lobbyHighContrast?GlassTextStylePolicy.PANEL_HIGH_CONTRAST_ARGB:0xff241710);
+  headerBg.setCornerRadius(16*uiDensity);
+  headerBg.setStroke(Math.max(2,Math.round(1.5f*uiDensity)),0xCCE8C882);
+  headerCard.setBackground(headerBg);
+  LinearLayout.LayoutParams headerLp=new LinearLayout.LayoutParams(-1,-2); headerLp.bottomMargin=Math.round(10*uiDensity);
+  root.addView(headerCard,headerLp);
+  TextView norenBadge=new TextView(this);
+  norenBadge.setText("WORCESTER, MA  ·  NOODLE & BROTH CO-OP  ·  1–12 PLAYERS");
+  norenBadge.setTextSize(lobbySp(11)); norenBadge.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+  norenBadge.setTextColor(0xfffff5df);
+  norenBadge.setPadding(Math.round(10*uiDensity),Math.round(4*uiDensity),Math.round(10*uiDensity),Math.round(4*uiDensity));
+  android.graphics.drawable.GradientDrawable badgeBg=new android.graphics.drawable.GradientDrawable();
+  badgeBg.setColor(0xff9c3121); badgeBg.setCornerRadius(8*uiDensity);
+  norenBadge.setBackground(badgeBg);
+  LinearLayout.LayoutParams badgeLp=new LinearLayout.LayoutParams(-2,-2); badgeLp.bottomMargin=Math.round(6*uiDensity);
+  headerCard.addView(norenBadge,badgeLp);
+  TextView gameTitle=new TextView(this); gameTitle.setText("RAMEN TIME");
+  gameTitle.setTextSize(lobbySp(34)); gameTitle.setTextColor(0xffffd27d);
+  gameTitle.setTypeface(android.graphics.Typeface.create("serif",android.graphics.Typeface.BOLD));
+  gameTitle.setPadding(0,2,0,2); headerCard.addView(gameTitle);
+  TextView subTitle=new TextView(this); subTitle.setText("Worcester Public Market  ·  Fresh Broth, Eggs & Co-op Boss Fights");
+  subTitle.setTextSize(lobbySp(14)); subTitle.setTextColor(0xffe8d7bc); subTitle.setPadding(0,2,0,0);
+  headerCard.addView(subTitle);
+  saveBanner=text(""); saveBanner.setTextSize(lobbySp(15)); saveBanner.setTextColor(0xffeaa04c); saveBanner.setPadding(Math.round(14*uiDensity),Math.round(10*uiDensity),Math.round(14*uiDensity),Math.round(10*uiDensity));
   android.graphics.drawable.GradientDrawable bannerBg=new android.graphics.drawable.GradientDrawable();
-  bannerBg.setColor(lobbyHighContrast?GlassTextStylePolicy.PANEL_HIGH_CONTRAST_ARGB:0xff1f2533); bannerBg.setCornerRadius(14*getResources().getDisplayMetrics().density); bannerBg.setStroke(Math.max(1,Math.round(getResources().getDisplayMetrics().density)),0x66e8dfc8);
+  bannerBg.setColor(lobbyHighContrast?GlassTextStylePolicy.PANEL_HIGH_CONTRAST_ARGB:0xff281b12); bannerBg.setCornerRadius(14*uiDensity); bannerBg.setStroke(Math.max(1,Math.round(uiDensity)),0x88e8c882);
   saveBanner.setBackground(bannerBg);
   heading=text("Ready to play solo"); heading.setTextSize(lobbySp(15)); heading.setPadding(0,8,0,8);
   continueButton=button("Continue game",()->showSlotDialog(false));
@@ -339,7 +364,15 @@ public final class ControllerActivity extends Activity {
  // twice to activate (first tap focuses); controller navigation is
  // the supported path (touch-only play is not supported), so the
  // controller menu working on device outranks the extra tap.
- private Button button(String value,Runnable action) { Button b=new Button(this); b.setText(value); b.setAllCaps(false); b.setTextSize(lobbySp(20)); b.setTypeface(android.graphics.Typeface.DEFAULT_BOLD); b.setTextColor(0xfffff5df); b.setTag(GlassTextStylePolicy.lobbyButtonArgb(lobbyHighContrast,value.equals("Continue game"))); b.setBackgroundTintList(android.content.res.ColorStateList.valueOf((Integer)b.getTag())); b.setMinimumHeight(Math.round(56*getResources().getDisplayMetrics().density)); b.setFocusable(true); b.setFocusableInTouchMode(true); b.setOnFocusChangeListener((v,has)->{ int base=(v.getTag() instanceof Integer)?(Integer)v.getTag():0xff33485f; v.setBackgroundTintList(android.content.res.ColorStateList.valueOf(has?GlassTextStylePolicy.lobbyFocusArgb(lobbyHighContrast):base)); b.setText(MenuControls.focusedLabel(b.getText().toString(),has)); }); /* Focus reads by marker text as well as background color. */ b.setOnClickListener(v->action.run()); root.addView(b); return b; }
+ private android.graphics.drawable.GradientDrawable lobbyPlaque(int fillArgb,boolean focused) {
+  float d=getResources().getDisplayMetrics().density;
+  android.graphics.drawable.GradientDrawable bg=new android.graphics.drawable.GradientDrawable();
+  bg.setColor(fillArgb);
+  bg.setCornerRadius(12*d);
+  bg.setStroke(Math.max(1,Math.round((focused?2f:1.25f)*d)),focused?0xFFFFD27D:0x88E8C882);
+  return bg;
+ }
+ private Button button(String value,Runnable action) { Button b=new Button(this); b.setText(value); b.setAllCaps(false); b.setTextSize(lobbySp(20)); b.setTypeface(android.graphics.Typeface.DEFAULT_BOLD); b.setTextColor(0xfffff5df); int base=GlassTextStylePolicy.lobbyButtonArgb(lobbyHighContrast,value.equals("Continue game")); b.setTag(base); b.setBackground(lobbyPlaque(base,false)); float d=getResources().getDisplayMetrics().density; b.setPadding(Math.round(16*d),Math.round(10*d),Math.round(16*d),Math.round(10*d)); b.setMinimumHeight(Math.round(56*d)); b.setFocusable(true); b.setFocusableInTouchMode(true); b.setOnFocusChangeListener((v,has)->{ int tag=(v.getTag() instanceof Integer)?(Integer)v.getTag():0xff33485f; v.setBackground(lobbyPlaque(has?GlassTextStylePolicy.lobbyFocusArgb(lobbyHighContrast):tag,has)); b.setText(MenuControls.focusedLabel(b.getText().toString(),has)); }); /* Focus reads by marker text as well as background color. */ b.setOnClickListener(v->action.run()); LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2); lp.topMargin=Math.round(5*d); lp.bottomMargin=Math.round(5*d); root.addView(b,lp); return b; }
  private void buttonIn(LinearLayout parent,String value,Runnable action) { LinearLayout prev=root; root=parent; button(value,action); root=prev; }
  // Lobby checkboxes (menus depth 4): crew/second-wind/rumble rows
  // were focusable with no focus marker, so focus read by the
@@ -386,7 +419,7 @@ public final class ControllerActivity extends Activity {
    newGameButton.setText(MenuControls.focusedLabel(hasSave?"New game":"Start new game",newGameButton.hasFocus())); // menus depth 3: a label rewrite must not strip the focus marker while focused
    int base=hasSave?0xff33485f:0xff2e6b50;
    newGameButton.setTag(base);
-   newGameButton.setBackgroundTintList(android.content.res.ColorStateList.valueOf(newGameButton.hasFocus()?0xffb5892e:base));
+   newGameButton.setBackground(lobbyPlaque(newGameButton.hasFocus()?GlassTextStylePolicy.lobbyFocusArgb(lobbyHighContrast):base,newGameButton.hasFocus()));
    if(!hasSave && (getCurrentFocus()==null || getCurrentFocus()==continueButton)) newGameButton.requestFocus();
   }
   if(saveBanner!=null) saveBanner.setText(buildSaveSummary());
