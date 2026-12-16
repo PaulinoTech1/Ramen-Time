@@ -56,18 +56,18 @@ int main() {
   require(s.meal.diners[0].cursor==0,"one downward nav from the last action wraps to the first");
   const int tickets0=s.meal.diners[0].tickets;
   confirm(s);
-  require(s.meal.diners[0].tray[0]==1 && s.meal.diners[0].tickets==tickets0-1,"ordering still works after a rest");
+  require(s.meal.diners[0].tray[0]==0 && s.meal.diners[0].tickets==tickets0-1,"ordering still works after a rest (eaten at once)");
  }
  // --- Existing action indices are unchanged by the append. ---
  {
-  require(kActionEatMissBase==2*kFoodCount && kActionFightAgain==kActionEatMissBase+kMissMenuCount && kActionLeave==kActionFightAgain+1,"Eat-Miss actions sit after the Kuru Eat actions (F1); Fight Again and Leave follow");
+  require(kActionEatMissBase==kFoodCount && kActionFightAgain==kActionEatMissBase+kMissMenuCount && kActionLeave==kActionFightAgain+1,"Miss actions sit after the Kuru orders (46c833ce removed the separate Eat block); Fight Again and Leave follow");
   require(kActionAntidote==kActionFightAgain+5,"Antidote follows Talk and Festival");
   Restaurant r;
   for(int a=0;a<kCounterActions;a++) require(!actionLabel(r.diners[0],a).empty(),"every counter action has a label");
  }
  // --- The Rest action by symbol: index, label, hint, and Domain charge. ---
  {
-  require(kActionRest==kActionFightAgain+6 && kCounterActions==2*kFoodCount+kMissMenuCount+7 && kActionRest==kCounterActions-1,"Rest is the last action after Antidote");
+  require(kActionRest==kActionFightAgain+6 && kCounterActions==kFoodCount+kMissMenuCount+7 && kActionRest==kCounterActions-1,"Rest is the last action after Antidote");
   Restaurant r;
   require(actionLabel(r.diners[0],kActionRest).find("Rest until morning")!=std::string::npos,"the Rest label names the action");
   CounterAction out=CounterAction::None;

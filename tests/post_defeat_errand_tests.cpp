@@ -177,7 +177,8 @@ int main() {
   // The retrieved bowls persist on the tray (RTMEAL), and eating them
   // does not regress the errand: completion keys on the tour, not the tray.
   auto& diner=s.meal.diners[0];
-  require(orderMiss(diner,0)==MealResult::Ordered && diner.missTray[0]==1,"ordering the #812 puts it on the tray");
+  require(orderMiss(diner,0)==MealResult::Ate && diner.missTray[0]==0,"ordering the #812 eats it at once (46c833ce)");
+  diner.missTray[0]=1; // a bowl on the tray, as a save would carry it (46c833ce: orders no longer leave one there)
   Restaurant restoredMeal;
   require(loadMealState(saveMealState(s.meal),restoredMeal),"the meal record round-trips");
   require(restoredMeal.diners[0].missTray[0]==1,"the retrieved bowl survives a save and restore");
