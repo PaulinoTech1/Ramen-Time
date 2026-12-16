@@ -6283,9 +6283,13 @@ struct Session {
   auto& diner=meal.diners[player];
   if(shortcut==4) diner.cursor=kActionFightAgain;
   else if(shortcut==3) {
-   int food=-1; for(int i=0;i<kFoodCount;i++) if(diner.tray[static_cast<std::size_t>(i)]>0) { food=i; break; }
-   if(food>=0) diner.cursor=kFoodCount+food;
-   else { int miss=-1; for(int i=0;i<kMissMenuCount;i++) if(diner.missTray[static_cast<std::size_t>(i)]>0) { miss=i; break; } if(miss<0) return false; diner.cursor=kActionEatMissBase+miss; }
+   // 46c833ce removed the Kuru eat block: Kuru orders are eaten at once,
+   // and kFoodCount is now the Miss eat base, so a Kuru tray item has no
+   // eat action. Only a carried Miss bowl can be focused (kFoodCount+3
+   // would otherwise land on Fight Again).
+   int miss=-1; for(int i=0;i<kMissMenuCount;i++) if(diner.missTray[static_cast<std::size_t>(i)]>0) { miss=i; break; }
+   if(miss<0) return false;
+   diner.cursor=kActionEatMissBase+miss;
   } else return false;
   meal.confirmHeld[player]=true; meal.navHeld[player]=true; return true;
  }
@@ -6296,9 +6300,6 @@ struct Session {
   if(diner.cursor<kFoodCount) {
    const auto& item=kMenu[static_cast<std::size_t>(diner.cursor)];
    selected+="Order "+std::string(item.name)+" ("+std::to_string(item.cost)+" ticket"+(item.cost==1?"":"s")+")";
-  } else if(diner.cursor<2*kFoodCount) {
-   const int food=diner.cursor-kFoodCount;
-   selected+="Eat "+std::string(kMenu[static_cast<std::size_t>(food)].name)+" ("+std::to_string(diner.tray[static_cast<std::size_t>(food)])+" in tray)";
   } else if(diner.cursor>=kActionEatMissBase && diner.cursor<kActionEatMissBase+kMissMenuCount) {
    const int food=diner.cursor-kActionEatMissBase;
    selected+="Eat "+std::string(kMissMenu[static_cast<std::size_t>(food)].name)+" ("+std::to_string(diner.missTray[static_cast<std::size_t>(food)])+" in tray)";
@@ -6315,7 +6316,7 @@ struct Session {
   if(diner.fullness>=kTooFullToEat) return selected+"You're full. Fight option selects the chicken challenge.";
   if(diner.trayCount()+diner.missTrayCount()>=kTrayCapacity) return selected+"Your tray is full (6/6). Eat to free a slot.";
   if(diner.trayCount()+diner.missTrayCount()>0) return selected+"Food is on your tray. Choose food picks it to eat right away.";
-  return selected+"Order food to fill your tray. Fight option selects the chicken challenge.";
+  return selected+"Order food to eat it right away. Fight option selects the chicken challenge.";
  }
  // Discovery follows existing durable campaign facts, never app-global UI
  // preferences. New campaigns start hidden; restored counter visits stay known.
