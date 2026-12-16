@@ -19,6 +19,9 @@ static void dodge(Session& s,int p,unsigned presence=15) { auto in=idle(); in[st
 static void navZ(Session& s,int p,float z,unsigned presence=15) { auto in=idle(); in[static_cast<std::size_t>(p)].z=z; tick(s,in,presence); tick(s,idle(),presence); }
 static bool ownsBowl(const Session& s,int p,const char* id) { const int i=bowlIndex(id); return i>=0 && (s.loadouts[static_cast<std::size_t>(p)].ownedBowls&(1u<<static_cast<unsigned>(i)))!=0; }
 static bool ownsTechnique(const Session& s,int p,const char* id) { const int i=techniqueIndex(id); return i>=0 && (s.loadouts[static_cast<std::size_t>(p)].ownedTechniques&(1u<<static_cast<unsigned>(i)))!=0; }
+// The cooker starts off-spec on a fresh attempt (cf2b1ae3). Checks of the
+// modal mechanics and the reward gate pin the optimal values explicitly.
+static void setOptimal(PressureChallenge& c) { c.pressure=kPressureOptimal; c.duration=kDurationOptimal; c.power=kPowerOptimal; c.volume=kVolumeOptimal; }
 // Drive the q7 choice through the Session (the story_tests pattern):
 // four counter visits, then confirm the pending branch.
 static Session choosePerfectPressure() {
@@ -40,6 +43,7 @@ int main() {
  // --- Quality model: optimal is 100, each penalty is exact ---
  {
   PressureChallenge c;
+  setOptimal(c);
   require(c.quality()==100 && c.success(),"optimal parameters score 100 and succeed");
   c.pressure=1; require(c.quality()==85,"pressure 1 costs 15");
   c.pressure=2; c.duration=20; require(c.quality()==68 && !c.success(),"duration 20 costs 32 and fails");
@@ -60,7 +64,8 @@ int main() {
  // --- Modal interaction: cursor, adjust clamps, confirm, held confirm, dodge ---
  {
   PressureChallenge c; c.openChallenge();
-  require(c.open && c.pressure==2 && c.duration==12 && c.power==3 && c.volume==4 && c.cursor==0 && c.notice==0 && c.lastQuality==-1,"openChallenge resets to optimal parameters");
+  require(c.open && c.pressure==3 && c.duration==16 && c.power==4 && c.volume==2 && c.attempts==0 && !c.failed && c.cursor==0 && c.notice==0 && c.lastQuality==-1,"openChallenge resets to the off-spec starting parameters");
+  setOptimal(c);
   // The first confirm is swallowed by requireRelease (anti-mash: the
   // story-choice press must not run the simulation).
   auto in=idle(); in[0].interact=true;
@@ -84,7 +89,7 @@ int main() {
   in=idle(); in[0].interact=true;
   require(c.step(in,15) && !c.open && c.notice==1 && c.lastQuality==84,"confirm at volume 6 scores 84 and succeeds (threshold is 70)");
   // A failing run keeps the modal open: duration 20 scores 68.
-  PressureChallenge f; f.openChallenge(); f.duration=20;
+  PressureChallenge f; f.openChallenge(); setOptimal(f); f.duration=20;
   in=idle(); require(!f.step(in,15),"release after opening (anti-mash)");
   in=idle(); in[0].interact=true;
   require(!f.step(in,15) && f.open && f.notice==2 && f.lastQuality==68,"confirm at duration 20 scores 68 and fails (notice 2)");
@@ -103,7 +108,7 @@ int main() {
   // Text: shows the parameters, the controls, and the optimal hint.
   PressureChallenge t; t.openChallenge();
   const std::string text=pressureChallengeText(t);
-  require(has(text,"PRESSURE CHALLENGE") && has(text,"Pressure (atm): 2") && has(text,"Optimal is near"),"challenge text shows parameters and the optimal hint");
+  require(has(text,"[The Perfect Pressure] Batch 1 of 3") && has(text,"Pressure (atm): 3") && has(text,"Optimal is near"),"challenge text shows the batch, parameters and the optimal hint");
   PressureChallenge closed; require(pressureChallengeText(closed).empty(),"closed challenge has no text");
  }
  // --- Session integration: the choice opens the challenge, rewards wait ---
@@ -118,6 +123,7 @@ int main() {
   tick(s,idle(),15);
   require(s.challenge.open && s.meal.counterOpen,"challenge stays open and the counter is untouched while it runs");
   // Confirm at the optimal parameters: success grants both rewards to all 4 players.
+  setOptimal(s.challenge);
   press(s,0,15);
   require(!s.challenge.open && !s.pressureChallengePending,"challenge closes and the pending flag clears on success");
   for(int p=0;p<4;p++) {
@@ -150,6 +156,7 @@ int main() {
   // Modal navigation flows through the Session: move the cursor first.
   navZ(s,0,1.f,15);
   require(s.challenge.cursor==1,"Session routes nav input to the challenge (cursor 1)");
+  setOptimal(s.challenge);
   s.challenge.duration=20;
   press(s,0,15);
   require(s.challenge.open && s.challenge.notice==2 && s.challenge.lastQuality==68,"failed run keeps the modal open with notice 2");
@@ -194,7 +201,7 @@ int main() {
   // Challenge success grants it to every player; the choice and a dodge do not.
   Session s=choosePerfectPressure();
   for(int i=0;i<4;i++) require((s.loadouts[static_cast<std::size_t>(i)].ownedIngredients&(1u<<27))==0,"the dialogue choice does not grant the pressure broth");
-  tick(s,idle(),15); press(s,0,15);
+  tick(s,idle(),15); setOptimal(s.challenge); press(s,0,15);
   require(!s.challenge.open && !s.pressureChallengePending,"challenge succeeds at optimal parameters");
   for(int i=0;i<4;i++) require((s.loadouts[static_cast<std::size_t>(i)].ownedIngredients&(1u<<27))!=0,"challenge success grants the pressure broth to every player");
   Session dodged=choosePerfectPressure();
