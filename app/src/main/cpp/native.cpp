@@ -2379,6 +2379,82 @@ void drawDistrict(unsigned presence) {
         }
       }
     }
+    // The Medicinal Bowl (medicinal_trial.h): once the researcher's
+    // brief is taken, the Market's south-east corner gets her trestle
+    // table, its covered bowls, a mat in front of each and a chalk X to
+    // start on. While the trial runs, the tare's lid lifts, the bowls
+    // swing past each other on their arcs, her colleague points at a
+    // bowl when the swapping stops, the mat you stand on lights as the
+    // call locks, and the table's front edge keeps the score. Flat
+    // paint, a table and figures off the walk lines: nothing here
+    // blocks the walk.
+    if (world.area == ramen::AreaId::Market && (session.medicinalTrial.active || (ramen::trialQuestLive(session.quests) && ramen::trialRunning(session.quests)))) {
+      const auto& run = session.medicinalTrial;
+      const float pulse = 0.80f + 0.20f * std::sin(static_cast<float>(npcTicks) * 0.25f);
+      const int n = run.active ? run.bowls() : 3;
+      const float tx = ramen::kTrialTableX, tz = ramen::kTrialTableZ;
+      if (ramen::npcVisible(tx, tz, 1.2f, currentCameraFrame, aspect, marketProjection)) {
+        contactShadow(tx, tz, 2.30f, 0.50f);
+        box(tx, 0.70f, tz, 2.25f, 0.03f, 0.42f, 0.70f, 0.62f, 0.50f);                         // the trestle top
+        box(tx - 1.95f, 0.35f, tz, 0.05f, 0.35f, 0.36f, 0.46f, 0.38f, 0.30f);                // trestles
+        box(tx + 1.95f, 0.35f, tz, 0.05f, 0.35f, 0.36f, 0.46f, 0.38f, 0.30f);
+        for (int k = 0; k < ramen::kTrialRounds; ++k) {                                       // the log, round by round, on the front edge
+          const int r = run.active ? run.results[static_cast<std::size_t>(k)] : 0;
+          box(tx - 1.25f + 0.50f * static_cast<float>(k), 0.70f, tz - 0.44f, 0.12f, 0.035f, 0.012f,
+              r > 0 ? 0.36f : r < 0 ? 0.70f : 0.42f, r > 0 ? 0.82f : r < 0 ? 0.26f : 0.42f, r > 0 ? 0.40f : r < 0 ? 0.22f : 0.44f);
+        }
+        for (int id = 0; id < n; ++id) {
+          float bx = 0.f, bz = 0.f;
+          if (run.active) run.bowlPosition(id, bx, bz);
+          else { bx = ramen::trialSlotX(id, n); bz = tz; }
+          const bool open = run.active && run.lidUp(id);
+          box(bx, 0.80f, bz, 0.17f, 0.07f, 0.17f, 0.90f, 0.88f, 0.84f);                      // the bowl
+          if (open) {
+            const bool tare = id == 0;
+            box(bx, 0.875f, bz, 0.14f, 0.006f, 0.14f, tare ? 0.92f * pulse : 0.82f, tare ? 0.62f * pulse : 0.74f, tare ? 0.18f * pulse : 0.56f); // what is inside
+            box(bx, 1.12f, bz, 0.18f, 0.02f, 0.18f, 0.66f, 0.68f, 0.70f);                    // the lid, lifted
+          } else {
+            box(bx, 0.90f, bz, 0.18f, 0.03f, 0.18f, 0.66f, 0.68f, 0.70f);                    // the lid
+            box(bx, 0.95f, bz, 0.03f, 0.02f, 0.03f, 0.50f, 0.52f, 0.54f);                    // its knob
+          }
+        }
+      }
+      for (int m = 0; m < n; ++m) {                                                           // the mats
+        const float mx = ramen::trialSlotX(m, n), r = ramen::kTrialMatRadius * 0.85f;
+        const bool locking = run.active && run.phase == ramen::TrialPhase::Call && run.lockSlot == m;
+        const float lock = locking ? 0.55f + 0.45f * static_cast<float>(run.lockTicks) / static_cast<float>(ramen::kTrialLockTicks) : 0.f;
+        box(mx, 0.006f, ramen::kTrialMatZ, r, 0.004f, r * 0.7f,
+            locking ? 0.96f * lock : 0.46f, locking ? 0.84f * lock : 0.42f, locking ? 0.40f * lock : 0.36f);
+      }
+      if (!run.active) {                                                                      // the chalk X, pulsing while it waits for you
+        for (int d = -2; d <= 2; ++d) {
+          const float o = 0.13f * static_cast<float>(d);
+          box(ramen::kTrialStartX + o, 0.007f, ramen::kTrialStartZ + o, 0.05f, 0.004f, 0.05f, 0.92f * pulse, 0.92f * pulse, 0.88f * pulse);
+          box(ramen::kTrialStartX + o, 0.007f, ramen::kTrialStartZ - o, 0.05f, 0.004f, 0.05f, 0.92f * pulse, 0.92f * pulse, 0.88f * pulse);
+        }
+      }
+      {
+        const float rx = ramen::kTrialResearcherX, rz = ramen::kTrialResearcherZ;             // the researcher, behind the table
+        if (ramen::npcVisible(rx, rz, 1.4f, currentCameraFrame, aspect, marketProjection)) {
+          box(rx, 0.55f, rz, 0.16f, 0.55f, 0.12f, 0.92f, 0.92f, 0.94f);                      // lab coat
+          box(rx, 1.24f, rz, 0.11f, 0.12f, 0.11f, 0.62f, 0.46f, 0.36f);                      // head
+          box(rx + 0.20f, 0.88f, rz - 0.12f, 0.12f, 0.02f, 0.09f, 0.94f, 0.92f, 0.80f);      // her log
+        }
+        const float cx = ramen::kTrialColleagueX, cz = ramen::kTrialColleagueZ;               // her colleague, at the east end
+        if (ramen::npcVisible(cx, cz, 1.4f, currentCameraFrame, aspect, marketProjection)) {
+          box(cx, 0.55f, cz, 0.16f, 0.55f, 0.12f, 0.36f, 0.30f, 0.52f);
+          box(cx, 1.24f, cz, 0.11f, 0.12f, 0.11f, 0.86f, 0.70f, 0.58f);
+          const bool pointing = run.active && run.phase == ramen::TrialPhase::Call && run.claim >= 0;
+          if (pointing) box(cx - 0.30f, 1.02f, cz, 0.24f, 0.04f, 0.04f, 0.36f, 0.30f, 0.52f);  // arm out, at the table
+          else box(cx - 0.18f, 0.80f, cz, 0.04f, 0.22f, 0.04f, 0.36f, 0.30f, 0.52f);
+        }
+        if (run.active && run.phase == ramen::TrialPhase::Call && run.claim >= 0) {           // the bowl he claims
+          const float px = ramen::trialSlotX(run.claim, n);
+          box(px, 1.42f + 0.05f * pulse, tz, 0.05f, 0.12f, 0.05f, 0.86f, 0.24f, 0.22f);
+          box(px, 1.26f + 0.05f * pulse, tz, 0.10f, 0.03f, 0.10f, 0.86f, 0.24f, 0.22f);
+        }
+      }
+    }
     // Teddy's Pickup (pickup_court.h): the Canal court is always
     // painted (baseline, five rings) with a hoop past the north edge and
     // a ball rack at the edge of the court; Teddy stands at the top of
@@ -4533,7 +4609,7 @@ extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameAct
    // customer/festival panels the counter menu opens). A panel or modal
    // that owns input owns the display alone; only the default view
    // carries the hospital line and the quest text.
-   const std::string modal=ramen::storyModalText(session.quests,session.story.visits,ramen::StoryTrigger::Counter,&session.storyQuests.debate,&session.storyQuests.restaurant,&session.storyQuests.competition,&session.storyQuests.lateNight,session.clock.minuteOfDay,session.storyQuests.selection,&session.storyQuests.storm,&session.storyQuests.broth,&session.storyQuests.egg,&session.storyQuests.recipe,&session.storyQuests.brothCase,&session.storyQuests.bowl,&session.storyQuests.noodle,&session.storyQuests.rain);
+   const std::string modal=ramen::storyModalText(session.quests,session.story.visits,ramen::StoryTrigger::Counter,&session.storyQuests.debate,&session.storyQuests.restaurant,&session.storyQuests.competition,&session.storyQuests.lateNight,session.clock.minuteOfDay,session.storyQuests.selection,&session.storyQuests.storm,&session.storyQuests.broth,&session.storyQuests.egg,&session.storyQuests.recipe,&session.storyQuests.brothCase,&session.storyQuests.bowl,&session.storyQuests.noodle,&session.storyQuests.rain,&session.storyQuests.medicinal);
    if(session.cat.menuOpen) text=ramen::catText(session.cat,session.story,masked,session.catWeather());
    else if(session.story.active) text=ramen::narrativeText(session.story);
    else if(session.hospital.watching) text=ramen::hospitalSceneText(session.hospital);
@@ -4557,7 +4633,7 @@ extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameAct
     }
     text+="\n"+ramen::narrativeText(session.story)+"\n"+ramen::catText(session.cat,session.story,masked,session.catWeather());
     text+="\n"+ramen::hospitalText(session.hospital);
-    text+=ramen::storyText(session.quests,session.story.visits,ramen::StoryTrigger::Counter,session.weather.raining(),session.storyQuests.selection,&session.storyQuests.debate,&session.storyQuests.restaurant,&session.storyQuests.competition,&session.storyQuests.lateNight,session.clock.minuteOfDay,&session.storyQuests.storm,&session.storyQuests.broth,&session.storyQuests.egg,&session.storyQuests.recipe,&session.storyQuests.brothCase,&session.storyQuests.bowl,&session.storyQuests.noodle,&session.storyQuests.rain);
+    text+=ramen::storyText(session.quests,session.story.visits,ramen::StoryTrigger::Counter,session.weather.raining(),session.storyQuests.selection,&session.storyQuests.debate,&session.storyQuests.restaurant,&session.storyQuests.competition,&session.storyQuests.lateNight,session.clock.minuteOfDay,&session.storyQuests.storm,&session.storyQuests.broth,&session.storyQuests.egg,&session.storyQuests.recipe,&session.storyQuests.brothCase,&session.storyQuests.bowl,&session.storyQuests.noodle,&session.storyQuests.rain,&session.storyQuests.medicinal);
     // Batch E (R3): the arc-quest next-step lines ride the default
     // view only, after the quest text, derived in
     // Session::counterQuestHandoffText. Panels and modals above own
