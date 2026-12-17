@@ -46,6 +46,7 @@
 #include "hospital.h"
 #include "narrative.h"
 #include "quest_records.h"
+#include "story_event_step.h"
 #include "story_quests.h"
 #include "winter_romance.h"
 #include "world.h"
@@ -101,6 +102,9 @@ struct QuestStageView {
  const QuestStageDef* stage;
  bool branchPending;
  bool resultAvailable;
+ // The branch is taken as an event that still waits in the world
+ // (story_event_step.h). Only ever true with branchPending.
+ bool eventUnderway{false};
 };
 inline int questClockForRecord(const QuestRecord& rec,const QuestDerivationInputs& in) {
  switch(rec.clockKind) {
@@ -206,7 +210,7 @@ inline QuestStageView questStageView(int quest,const QuestDerivationInputs& in) 
  const QuestRecord* rec=questRecord(quest);
  if(rec==nullptr) return {quest,-1,-1,nullptr,nullptr,false,false};
  const FineStageResult derived=deriveFineStage(quest,in);
- return {quest,static_cast<int>(in.log.stages[static_cast<std::size_t>(quest)]),derived.fine,rec,derived.def,derived.branchPending,derived.resultAvailable};
+ return {quest,static_cast<int>(in.log.stages[static_cast<std::size_t>(quest)]),derived.fine,rec,derived.def,derived.branchPending,derived.resultAvailable,derived.branchPending && storyEventUnderway(quest,in.log)};
 }
 // The target a view points at: the current stage's target when the
 // stage overrides one, else the record default target. Single home
