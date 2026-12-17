@@ -302,22 +302,32 @@ public final class Controllers implements InputManager.InputDeviceListener {
   if(p>=0) latest[p]=KeyEvent.keyCodeToString(e.getKeyCode())+" scan="+e.getScanCode()+" "+(e.getAction()==KeyEvent.ACTION_DOWN?"DOWN":"UP");
   changed.run(); return true;
  }
+ private InputDevice motionDevice; private String motionIdentity; // D9: the device whose ranges and identity motionRanges/motionIdentity hold
+ private final Map<Integer,Float> motionRaw=new TreeMap<>(); private final Map<Integer,ControllerMapper.AxisRange> motionRanges=new HashMap<>();
  public boolean motion(MotionEvent e) {
   if(!e.isFromSource(InputDevice.SOURCE_JOYSTICK)) return false;
-  InputDevice d=InputDevice.getDevice(e.getDeviceId()); if(!gamepad(d)) return false;
+  InputDevice d=InputDevice.getDevice(e.getDeviceId()); if(d==null || (d!=motionDevice && !gamepad(d))) return false; // D9: motionDevice already passed gamepad() as this same snapshot, so its per-event key query (a Binder call plus two arrays) is skipped
   // Stage C normalization: raw values + range descriptors go to the
   // Android-free mapper; the stored map carries the logical axes with
   // fallback aliases (Z/RZ/LTRIGGER/RTRIGGER canonical keys), so
   // publish() and triggerValue() read unchanged.
-  Map<Integer,Float> raw=new TreeMap<>();
-  Map<Integer,ControllerMapper.AxisRange> ranges=new HashMap<>();
+  // D9 (fight allocations): an InputDevice is an immutable snapshot, so its axis set, ranges and
+  // identity are built once per device object; each event only overwrites the raw values (same
+  // keys, same iteration order, so the maps hold exactly what fresh maps would).
+  Map<Integer,Float> raw=motionRaw;
+  Map<Integer,ControllerMapper.AxisRange> ranges=motionRanges;
+  if(d!=motionDevice) {
+   motionDevice=null; raw.clear(); ranges.clear(); // a throw below leaves no device cached, so the next event rebuilds
+   motionIdentity=identity(d);
+   for(InputDevice.MotionRange range:d.getMotionRanges()) if((range.getSource() & InputDevice.SOURCE_CLASS_JOYSTICK)!=0) ranges.put(range.getAxis(),new ControllerMapper.AxisRange(range.getMin(),range.getMax(),range.getFlat()));
+   motionDevice=d; // set last: only a complete rebuild is cached
+  }
   for(InputDevice.MotionRange range:d.getMotionRanges()) if((range.getSource() & InputDevice.SOURCE_CLASS_JOYSTICK)!=0) {
    float value=e.getAxisValue(range.getAxis());
    if(!Float.isFinite(value)) value=0;
    raw.put(range.getAxis(),value);
-   ranges.put(range.getAxis(),new ControllerMapper.AxisRange(range.getMin(),range.getMax(),range.getFlat()));
   }
-  if(connected.containsKey(d.getId()) || assignments.slot(d.getId())>=0) axes.put(d.getId(),ControllerMapper.map(raw,ranges,profiles.resolve(identity(d)),deadZone).toAxisMap());
+  if(connected.containsKey(d.getId()) || assignments.slot(d.getId())>=0) axes.put(d.getId(),ControllerMapper.map(raw,ranges,profiles.resolve(motionIdentity),deadZone).toAxisMap());
   registry.noteInput(d.getId(),System.currentTimeMillis());
   int p=assignments.slot(d.getId()); if(p>=0) latest[p]="Motion event received; normalized axes below";
   changed.run(); return true;
