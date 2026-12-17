@@ -18,12 +18,23 @@ for n in re.findall(r'<node [^>]*>',sys.stdin.read()):
 ")
  [ -n "$xy" ] || return 1; "$ADB" shell input tap $xy
 }
+tap_prefix() { # taps the first node whose text starts with $1 (the Continue save-slot dialog row, e.g. "Slot 1 - Seals 3/14 - Day 2")
+ "$ADB" shell uiautomator dump /sdcard/rt-ui.xml >/dev/null 2>&1
+ xy=$("$ADB" exec-out cat /sdcard/rt-ui.xml | python -c "
+import sys,re
+for n in re.findall(r'<node [^>]*>',sys.stdin.read()):
+    m=re.search(r'text=\"([^\"]*)\"',n)
+    if m and m[1].startswith('$1'):
+        a=list(map(int,re.findall(r'\d+',re.search(r'bounds=\"([^\"]*)\"',n)[1]))); print((a[0]+a[2])//2,(a[1]+a[3])//2); break
+")
+ [ -n "$xy" ] || return 1; "$ADB" shell input tap $xy
+}
 in_game() { "$ADB" shell dumpsys activity activities | grep -m1 topResumedActivity | grep -q GameActivity; }
 "$ADB" shell am force-stop "$P"
 if [ "$KIND" = probe ]; then "$ADB" shell am start -W -n "$A" --ez gfxProbe true --ei gfxProbeScene "$SCENE" --ei gfxMode 2 --ei gfxUpscale 0 >/dev/null
 else "$ADB" shell am start -W -n "$A" --ez perfProfile true >/dev/null; fi
 sleep 2
-for try in 1 2 3; do in_game && break; "$ADB" shell input swipe 1200 900 1200 200 300; sleep 1; tap_text "Continue game"; sleep 3; done
+for try in 1 2 3; do in_game && break; "$ADB" shell input swipe 1200 900 1200 200 300; sleep 1; { tap_text "Continue game" || tap_text "&gt; Continue game"; }; sleep 2; tap_prefix "Slot 1 - Seals"; sleep 3; done
 in_game || { echo "could not enter the game"; exit 1; }
 THERMAL_START=$("$ADB" shell dumpsys thermalservice | grep -m1 'Thermal Status' | grep -o '[0-9]*')
 sleep 5
