@@ -31,6 +31,8 @@ void exploreIn(Session& s,AreaId area,unsigned presence=15) {
 }
 void talkTo(Session& s,float x,float z) {
  s.world.walkers[0].x=x; s.world.walkers[0].z=z;
+ // D18: Confirm on a paged line turns the page; these talks test the next line, so the last one has run out.
+ if(s.ambientPaging()) { s.ambientText.clear(); s.ambientTextTicks=0; }
  auto talk=idle(); talk[0].interact=true; s.step(talk,15);
  for(int i=0;i<5;i++) s.step(idle(),15); // release the button, clear the hold
 }
