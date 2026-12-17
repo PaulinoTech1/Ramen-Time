@@ -67,6 +67,7 @@
 #include "visionary_monologue.h"
 #include "four_chickens_monologue.h"
 #include "four_lives_monologue.h"
+#include "ajitama_or_death_monologue.h"
 #include "story_npc_bodies.h"
 #include "npc_separation.h"
 #include "npc_selection.h"
@@ -2982,6 +2983,25 @@ struct Session {
   }
   return out;
  }
+ // Ajitama or death prompt (Boss 2026-12-17): Marisol Vega only
+ // stands on Portland Street after the player has defeated at
+ // least four chickens, counted by sealCount (defeated regional
+ // chickens, one seal each, gameplay/boss_progress.h); before
+ // that there is no revolution for her to declare.
+ bool ajitamaOrDeathPresent() const { return sealCount(bossProgress)>=4; }
+ std::string ajitamaOrDeathPromptLines(unsigned presence) const {
+  std::string out;
+  if(!ajitamaOrDeathPresent()) return out;
+  for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0 && !world.nearGate(i) &&
+      nearAjitamaOrDeath(world.area,world.walkers[i].x,world.walkers[i].z)) {
+   if(!out.empty()) out+='\n';
+   appendPlayerLabel(out,i);
+   out+=ajitamaOrDeath.active() && ajitamaOrDeath.owner==static_cast<int>(i)
+     ?": Press Confirm for the next page of Marisol Vega's declaration, or Dodge to walk away."
+     :": Press Confirm to talk to Marisol Vega. The famine of ajitama is over.";
+  }
+  return out;
+ }
  // Story-quest NPC body prompt: one line per present player at a
  // body's Market table whose Confirm press would talk to that
  // body. Mirrors the routing precedence above the body branch
@@ -3040,7 +3060,7 @@ struct Session {
   };
   const auto b=talkPromptBlocks(presence);
   add(b.selection); add(b.chat); add(b.npc); add(b.walkup); add(b.crazy);
-  add(b.preacher); add(b.falseFlag); add(b.visionary); add(b.fourChickens); add(b.fourLives); add(b.storyBody);
+  add(b.preacher); add(b.falseFlag); add(b.visionary); add(b.fourChickens); add(b.fourLives); add(b.ajitamaOrDeath); add(b.storyBody);
   return out;
  }
  // The nine talk-prompt blocks, derived once. The exploration guide
@@ -3048,9 +3068,9 @@ struct Session {
  // talk leads), so it derives them once and hands them to both: each
  // block is several string builds, and building them twice was a
  // third of the guide's heap allocations every frame.
- struct TalkPromptBlocks { std::string selection,chat,npc,walkup,crazy,preacher,falseFlag,visionary,fourChickens,fourLives,storyBody; };
+ struct TalkPromptBlocks { std::string selection,chat,npc,walkup,crazy,preacher,falseFlag,visionary,fourChickens,fourLives,ajitamaOrDeath,storyBody; };
  TalkPromptBlocks talkPromptBlocks(unsigned presence) const {
-  return {selectionPromptLines(presence),chatPromptLines(presence),npcPromptLines(presence),walkupPromptLines(presence),crazyNpcPromptLines(presence),eggPreacherPromptLines(presence),falseFlagPromptLines(presence),visionaryPromptLines(presence),fourChickensPromptLines(presence),fourLivesPromptLines(presence),storyNpcBodyPromptLines(presence)};
+  return {selectionPromptLines(presence),chatPromptLines(presence),npcPromptLines(presence),walkupPromptLines(presence),crazyNpcPromptLines(presence),eggPreacherPromptLines(presence),falseFlagPromptLines(presence),visionaryPromptLines(presence),fourChickensPromptLines(presence),fourLivesPromptLines(presence),ajitamaOrDeathPromptLines(presence),storyNpcBodyPromptLines(presence)};
  }
  static std::string nearbyTalkPromptFrom(const TalkPromptBlocks& b) {
   std::string out;
@@ -3060,7 +3080,7 @@ struct Session {
    out+=block;
   };
   add(b.selection); add(b.chat); add(b.npc); add(b.walkup); add(b.crazy);
-  add(b.preacher); add(b.falseFlag); add(b.visionary); add(b.fourChickens); add(b.fourLives); add(b.storyBody);
+  add(b.preacher); add(b.falseFlag); add(b.visionary); add(b.fourChickens); add(b.fourLives); add(b.ajitamaOrDeath); add(b.storyBody);
   return out;
  }
  // Batch F (R5): the signal vocabulary, defined once here and reused
@@ -3897,6 +3917,8 @@ struct Session {
   if(!fourChickensPrompt.empty()) { if(!head.empty()) head+="\n"; head+=fourChickensPrompt; }
   const auto& fourLivesPrompt=talkBlocks.fourLives;
   if(!fourLivesPrompt.empty()) { if(!head.empty()) head+="\n"; head+=fourLivesPrompt; }
+  const auto& ajitamaOrDeathPrompt=talkBlocks.ajitamaOrDeath;
+  if(!ajitamaOrDeathPrompt.empty()) { if(!head.empty()) head+="\n"; head+=ajitamaOrDeathPrompt; }
   const auto& storyBodyPrompt=talkBlocks.storyBody;
   if(!storyBodyPrompt.empty()) { if(!head.empty()) head+="\n"; head+=storyBodyPrompt; }
   }
@@ -5533,6 +5555,10 @@ struct Session {
  // tally state. Transient, never saved; see
  // gameplay/four_lives_monologue.h.
  FourLivesMonologue fourLives{};
+ // Ajitama or death monologue (Boss 2026-12-17): Marisol Vega's
+ // paged declaration state. Transient, never saved; see
+ // gameplay/ajitama_or_death_monologue.h.
+ AjitamaOrDeathMonologue ajitamaOrDeath{};
  // Called by interaction handlers after they publish a character's line.
  void markNpcDialogue(std::string line) {
   npcDialogueBanner=ambientText;
@@ -8746,7 +8772,8 @@ struct Session {
        || (visionaryPresent() && nearVisionary(world.area,world.walkers[i].x,world.walkers[i].z))
        || (fourChickensPresent() && nearFourChickens(world.area,world.walkers[i].x,world.walkers[i].z))
        || (fourLivesPresent() && nearFourLives(world.area,world.walkers[i].x,world.walkers[i].z))
-       || nearStoryNpcBody(world.area,world.walkers[i].x,world.walkers[i].z)) continue; // Anselm, Amos, Silas, Vera, Marty, Odell, and the story bodies answer themselves
+       || (ajitamaOrDeathPresent() && nearAjitamaOrDeath(world.area,world.walkers[i].x,world.walkers[i].z))
+       || nearStoryNpcBody(world.area,world.walkers[i].x,world.walkers[i].z)) continue; // Anselm, Amos, Silas, Vera, Marty, Odell, Marisol, and the story bodies answer themselves
     // E3: a Convergence seat press (or secret-gate choice) wins over a page turn.
     if(world.area==AreaId::WorcesterCommon && world.nearConvergenceCircle(i)
        && (convergence.nearNextSeat(world.walkers,i) || susanoGateOpen(bossProgress,domain))) continue;
@@ -9267,6 +9294,22 @@ struct Session {
     if(!ownerHere || dodgeEdge) {
      fourLives.dismiss(); fourLives.dodgeHeld=false;
      if(ambientText.rfind("[!] ODELL FENN",0)==0) { ambientText.clear(); ambientTextTicks=0; }
+     voice.stop();
+    }
+   }
+   // Ajitama or death upkeep: Dodge, walking away, leaving the
+   // area, or a disconnect ends the declaration cleanly and stops
+   // its speech.
+   if(ajitamaOrDeath.active()) {
+    const int owner=ajitamaOrDeath.owner;
+    const bool ownerHere=owner>=0 && owner<12 && (presence&(1u<<static_cast<unsigned>(owner)))!=0
+      && in[static_cast<unsigned>(owner)].connected
+      && nearAjitamaOrDeath(world.area,world.walkers[static_cast<unsigned>(owner)].x,world.walkers[static_cast<unsigned>(owner)].z);
+    const bool dodgeEdge=ownerHere && in[static_cast<unsigned>(owner)].dodge && !ajitamaOrDeath.dodgeHeld;
+    if(ownerHere) ajitamaOrDeath.dodgeHeld=in[static_cast<unsigned>(owner)].dodge;
+    if(!ownerHere || dodgeEdge) {
+     ajitamaOrDeath.dismiss(); ajitamaOrDeath.dodgeHeld=false;
+     if(ambientText.rfind("[!] MARISOL VEGA",0)==0) { ambientText.clear(); ambientTextTicks=0; }
      voice.stop();
     }
    }
@@ -10017,6 +10060,25 @@ struct Session {
       ambientText=fourLives.bannerText();
       markNpcDialogue(fourLives.speechText());
       ambientTextTicks=ajitamaLoreDwellTicks(fourLives.pageText(),longerPrompts);
+     }
+     world.requireRelease(); return;
+    }
+    // Ajitama or death monologue (Boss 2026-12-17): Confirm at
+    // Marisol Vega's Portland Street spot starts her verbatim
+    // declaration, page by page; each further Confirm advances,
+    // the press past the last page ends it, and talking again
+    // restarts it. She is only present after at least four
+    // chickens are defeated (sealCount>=4). Player-initiated and
+    // repeatable, never forced, no save state. Routes after
+    // roster talk, Crowe, Amos, Silas, Vera, Marty, and Odell,
+    // before walk-ups.
+    if(ajitamaOrDeathPresent() && !world.nearGate(i) && nearAjitamaOrDeath(world.area,world.walkers[i].x,world.walkers[i].z)) {
+     if(ajitamaOrDeath.advance(static_cast<int>(i))<0) {
+      ambientText.clear(); ambientTextTicks=0; voice.stop();
+     } else {
+      ambientText=ajitamaOrDeath.bannerText();
+      markNpcDialogue(ajitamaOrDeath.speechText());
+      ambientTextTicks=ajitamaLoreDwellTicks(ajitamaOrDeath.pageText(),longerPrompts);
      }
      world.requireRelease(); return;
     }

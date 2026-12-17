@@ -138,6 +138,9 @@ final class VoicePolicy {
   // Tallying voice (Boss 2026-12-17): Odell Fenn counts dry and
   // certain, scoped to this one speaker only.
   if(lower.equals("odell fenn")) return 0.98f;
+  // Revolutionary voice (Boss 2026-12-17): Marisol Vega declares
+  // bright and carrying, scoped to this one speaker only.
+  if(lower.equals("marisol vega")) return 1.08f;
   // Deeper, resonant timbre for heavy bosses and titans.
   if(lower.contains("titan") || lower.contains("emperor") || lower.contains("warden")
      || lower.contains("rooster") || lower.contains("susano") || lower.contains("conductor")) return 0.90f;
@@ -167,6 +170,9 @@ final class VoicePolicy {
   if(speaker.equalsIgnoreCase("marty vale")) return 1.13f;
   // Tallying cadence: Fenn counts steady (see characterPitch).
   if(speaker.equalsIgnoreCase("odell fenn")) return 1.04f;
+  // Revolutionary cadence: Vega builds to the demand, she does
+  // not rush it (see characterPitch).
+  if(speaker.equalsIgnoreCase("marisol vega")) return 1.10f;
   int h=characterVoiceSlot(speaker,4);
   float[] offsets={0.96f,0.99f,1.02f,1.05f};
   return offsets[h];

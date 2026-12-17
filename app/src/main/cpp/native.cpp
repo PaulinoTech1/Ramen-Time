@@ -1629,6 +1629,16 @@ void drawDistrict(unsigned presence) {
       if (ramen::npcVisible(ramen::kFourLivesX, ramen::kFourLivesZ, fenn.height, currentCameraFrame, aspect, marketProjection))
         drawNpc(ramen::kFourLivesX, ramen::kFourLivesZ, fenn, npcTicks);
     }
+    // Ajitama or death (Boss 2026-12-17): Marisol Vega stands on
+    // Portland Street after at least four chickens are defeated,
+    // headband and ladle of the abundance demand, visibly a person
+    // to talk to before she is a declaration to hear.
+    if (world.area == ramen::kAjitamaOrDeathArea && session.ajitamaOrDeathPresent()) {
+      const ramen::NpcLook vega{0.66f,0.14f,0.18f, 0.95f,0.78f,0.30f, 0.16f,0.10f,0.08f, 1.01f,0.f,
+        ramen::NpcHeadwear::Headband,ramen::NpcFront::Apron,ramen::NpcBack::Ladle};
+      if (ramen::npcVisible(ramen::kAjitamaOrDeathX, ramen::kAjitamaOrDeathZ, vega.height, currentCameraFrame, aspect, marketProjection))
+        drawNpc(ramen::kAjitamaOrDeathX, ramen::kAjitamaOrDeathZ, vega, npcTicks);
+    }
     // Story-quest NPC bodies (Boss 2026-12-15, mandatory-spine
     // subset): the engineers, debate teams, mathematician, and
     // student stand at counter-adjacent Market tables, always
