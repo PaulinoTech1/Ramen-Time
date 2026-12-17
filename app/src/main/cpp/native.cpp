@@ -2455,6 +2455,81 @@ void drawDistrict(unsigned presence) {
         }
       }
     }
+    // The Listening Bowl (listening_bowl.h): once the practitioner's
+    // brief is taken, the Market's north-west corner gets the bench with
+    // her and the regular on it, an empty stool beside it and a ring of
+    // chalk dots for earshot. While he talks, a warm light over his head
+    // means he is talking, the loud things walk in from the corners with
+    // a pulsing marker over them, and the bench's front edge keeps the
+    // ten parts of his week. Flat paint, a bench and figures off the
+    // walk lines: nothing here blocks the walk.
+    if (world.area == ramen::AreaId::Market && (session.listening.active || (ramen::listenQuestLive(session.quests) && ramen::listenSitting(session.quests)))) {
+      const auto& run = session.listening;
+      const float pulse = 0.80f + 0.20f * std::sin(static_cast<float>(npcTicks) * 0.25f);
+      const float bx = ramen::kListenBenchX, bz = ramen::kListenBenchZ;
+      if (ramen::npcVisible(bx, bz, 1.6f, currentCameraFrame, aspect, marketProjection)) {
+        contactShadow(bx, bz, 0.95f, 0.32f);
+        box(bx, 0.42f, bz, 0.90f, 0.04f, 0.26f, 0.52f, 0.38f, 0.24f);                         // the bench seat
+        box(bx, 0.72f, bz - 0.24f, 0.90f, 0.20f, 0.03f, 0.48f, 0.35f, 0.22f);                 // its back
+        box(bx - 0.80f, 0.20f, bz, 0.05f, 0.20f, 0.22f, 0.30f, 0.30f, 0.32f);                 // legs
+        box(bx + 0.80f, 0.20f, bz, 0.05f, 0.20f, 0.22f, 0.30f, 0.30f, 0.32f);
+        for (int k = 0; k < ramen::kListenParts; ++k) {                                       // his week, part by part, on the seat's front edge
+          const int r = run.active ? run.results[static_cast<std::size_t>(k)] : 0;
+          box(bx - 0.72f + 0.16f * static_cast<float>(k), 0.42f, bz + 0.27f, 0.05f, 0.03f, 0.01f,
+              r > 0 ? 0.98f : r < 0 ? 0.34f : 0.46f, r > 0 ? 0.80f : r < 0 ? 0.32f : 0.44f, r > 0 ? 0.36f : r < 0 ? 0.34f : 0.42f);
+        }
+        const float rx = ramen::kListenRegularX, px = ramen::kListenPractitionerX;
+        box(rx, 0.70f, bz, 0.16f, 0.26f, 0.12f, 0.36f, 0.42f, 0.30f);                         // the regular, sitting
+        box(rx, 1.08f, bz, 0.11f, 0.12f, 0.11f, 0.78f, 0.62f, 0.50f);
+        box(rx + 0.16f, 0.66f, bz + 0.10f, 0.04f, 0.05f, 0.04f, 0.92f, 0.90f, 0.86f);         // his tea
+        box(px, 0.70f, bz, 0.16f, 0.26f, 0.12f, 0.70f, 0.46f, 0.52f);                         // the practitioner, sitting
+        box(px, 1.08f, bz, 0.11f, 0.12f, 0.11f, 0.56f, 0.40f, 0.30f);
+        const int part = run.active ? run.part() : -1;
+        if (part >= 0 && run.drowned[static_cast<std::size_t>(part)] == 0)                    // he is talking
+          box(rx, 1.38f + 0.04f * pulse, bz, 0.06f * pulse, 0.03f, 0.06f * pulse, 0.98f, 0.86f, 0.52f);
+      }
+      {
+        const float sx = ramen::kListenStoolX, sz = ramen::kListenStoolZ;                      // the empty stool, glowing while it waits for you
+        const float lit = run.active ? 0.70f : pulse;
+        box(sx, 0.30f, sz, 0.18f, 0.03f, 0.18f, 0.66f * lit, 0.50f * lit, 0.30f * lit);
+        box(sx, 0.14f, sz, 0.03f, 0.14f, 0.03f, 0.36f, 0.34f, 0.32f);
+      }
+      for (int d = 0; d < 20; ++d) {                                                          // earshot, in chalk dots
+        const float a = 6.2831853f * static_cast<float>(d) / 20.f;
+        const float ex = bx + ramen::kListenEarshot * std::cos(a), ez = bz + ramen::kListenEarshot * std::sin(a);
+        const float c = run.active && run.inEarshot ? 0.92f : 0.70f;
+        box(ex, 0.006f, ez, 0.04f, 0.004f, 0.04f, c, c, c * 0.94f);
+      }
+      if (run.active) {
+        for (const auto& z : run.noises) {
+          if (!z.live || !ramen::npcVisible(z.x, z.z, 1.4f, currentCameraFrame, aspect, marketProjection)) continue;
+          float cr = 0.62f, cg = 0.30f, cb = 0.26f;                                            // vendor apron
+          switch (z.kind) {
+            case ramen::ListenNoiseKind::Speakerphone: cr = 0.26f; cg = 0.30f; cb = 0.40f; break;
+            case ramen::ListenNoiseKind::Kid: cr = 0.92f; cg = 0.74f; cb = 0.20f; break;
+            case ramen::ListenNoiseKind::Cart: cr = 0.40f; cg = 0.44f; cb = 0.46f; break;
+            case ramen::ListenNoiseKind::Skeptic: cr = 0.50f; cg = 0.50f; cb = 0.52f; break;
+            default: break;
+          }
+          const bool kid = z.kind == ramen::ListenNoiseKind::Kid, cart = z.kind == ramen::ListenNoiseKind::Cart;
+          const float h = kid ? 0.70f : 1.f;
+          contactShadow(z.x, z.z, 0.22f, 0.16f);
+          if (cart) {
+            box(z.x, 0.50f, z.z, 0.30f, 0.18f, 0.20f, cr, cg, cb);                             // the cart
+            box(z.x - 0.22f, 0.10f, z.z + 0.16f, 0.08f, 0.08f, 0.03f, 0.16f, 0.16f, 0.18f);    // its loud wheel
+          } else {
+            box(z.x, 0.55f * h, z.z, 0.16f, 0.55f * h, 0.12f, cr, cg, cb);
+            box(z.x, 1.24f * h, z.z, 0.11f, 0.12f, 0.11f, 0.84f, 0.68f, 0.56f);
+          }
+          if (!z.leaving) {                                                                    // the noise, pulsing over its head
+            const float top = cart ? 1.05f : 1.50f * h;
+            box(z.x, top + 0.06f * pulse, z.z, 0.04f, 0.10f * pulse, 0.04f, 0.96f, 0.36f, 0.24f);
+            box(z.x - 0.12f, top + 0.04f * pulse, z.z, 0.03f, 0.06f * pulse, 0.03f, 0.96f, 0.36f, 0.24f);
+            box(z.x + 0.12f, top + 0.04f * pulse, z.z, 0.03f, 0.06f * pulse, 0.03f, 0.96f, 0.36f, 0.24f);
+          }
+        }
+      }
+    }
     // Teddy's Pickup (pickup_court.h): the Canal court is always
     // painted (baseline, five rings) with a hoop past the north edge and
     // a ball rack at the edge of the court; Teddy stands at the top of
@@ -4609,7 +4684,7 @@ extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameAct
    // customer/festival panels the counter menu opens). A panel or modal
    // that owns input owns the display alone; only the default view
    // carries the hospital line and the quest text.
-   const std::string modal=ramen::storyModalText(session.quests,session.story.visits,ramen::StoryTrigger::Counter,&session.storyQuests.debate,&session.storyQuests.restaurant,&session.storyQuests.competition,&session.storyQuests.lateNight,session.clock.minuteOfDay,session.storyQuests.selection,&session.storyQuests.storm,&session.storyQuests.broth,&session.storyQuests.egg,&session.storyQuests.recipe,&session.storyQuests.brothCase,&session.storyQuests.bowl,&session.storyQuests.noodle,&session.storyQuests.rain,&session.storyQuests.medicinal);
+   const std::string modal=ramen::storyModalText(session.quests,session.story.visits,ramen::StoryTrigger::Counter,&session.storyQuests.debate,&session.storyQuests.restaurant,&session.storyQuests.competition,&session.storyQuests.lateNight,session.clock.minuteOfDay,session.storyQuests.selection,&session.storyQuests.storm,&session.storyQuests.broth,&session.storyQuests.egg,&session.storyQuests.recipe,&session.storyQuests.brothCase,&session.storyQuests.bowl,&session.storyQuests.noodle,&session.storyQuests.rain,&session.storyQuests.medicinal,&session.storyQuests.listening);
    if(session.cat.menuOpen) text=ramen::catText(session.cat,session.story,masked,session.catWeather());
    else if(session.story.active) text=ramen::narrativeText(session.story);
    else if(session.hospital.watching) text=ramen::hospitalSceneText(session.hospital);
@@ -4633,7 +4708,7 @@ extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameAct
     }
     text+="\n"+ramen::narrativeText(session.story)+"\n"+ramen::catText(session.cat,session.story,masked,session.catWeather());
     text+="\n"+ramen::hospitalText(session.hospital);
-    text+=ramen::storyText(session.quests,session.story.visits,ramen::StoryTrigger::Counter,session.weather.raining(),session.storyQuests.selection,&session.storyQuests.debate,&session.storyQuests.restaurant,&session.storyQuests.competition,&session.storyQuests.lateNight,session.clock.minuteOfDay,&session.storyQuests.storm,&session.storyQuests.broth,&session.storyQuests.egg,&session.storyQuests.recipe,&session.storyQuests.brothCase,&session.storyQuests.bowl,&session.storyQuests.noodle,&session.storyQuests.rain,&session.storyQuests.medicinal);
+    text+=ramen::storyText(session.quests,session.story.visits,ramen::StoryTrigger::Counter,session.weather.raining(),session.storyQuests.selection,&session.storyQuests.debate,&session.storyQuests.restaurant,&session.storyQuests.competition,&session.storyQuests.lateNight,session.clock.minuteOfDay,&session.storyQuests.storm,&session.storyQuests.broth,&session.storyQuests.egg,&session.storyQuests.recipe,&session.storyQuests.brothCase,&session.storyQuests.bowl,&session.storyQuests.noodle,&session.storyQuests.rain,&session.storyQuests.medicinal,&session.storyQuests.listening);
     // Batch E (R3): the arc-quest next-step lines ride the default
     // view only, after the quest text, derived in
     // Session::counterQuestHandoffText. Panels and modals above own
