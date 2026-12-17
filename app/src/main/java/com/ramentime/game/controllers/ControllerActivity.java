@@ -268,6 +268,18 @@ public final class ControllerActivity extends Activity {
    .setNegativeButton("Cancel",null).create();
   dialog.show();
   padDialog(dialog);
+  // D17: open on a visible row so the first pad Confirm acts (see
+  // LobbyRows.slotDialogDefaultRow). Touch mode shows no highlight, so
+  // a touch-opened dialog keeps the select-first rule in activateFocused.
+  boolean[] occupied=new boolean[SAVE_SLOTS];
+  for(int slot=0;slot<SAVE_SLOTS;slot++) occupied[slot]=slotOccupied(slot);
+  final int defaultRow=LobbyRows.slotDialogDefaultRow(newGame,occupied);
+  final android.widget.ListView list=dialog.getListView();
+  if(defaultRow>=0 && list!=null) list.post(()->{
+   if(!dialog.isShowing() || list.isInTouchMode() || defaultRow>=list.getCount()) return;
+   list.requestFocus();
+   list.setSelection(defaultRow);
+  });
  }
  private void startArena() { showSlotDialog(!hasSavedCampaign()); }
  private static final int PARTY_PERMISSION_REQUEST=702;
