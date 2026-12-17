@@ -438,6 +438,8 @@ struct Session {
  RainSurveyRun rainSurvey{}; // The Topology of Rain: the gutter survey in the Market rain (transient; the log lands in quest 4's marks)
  DebateFloorRun debateFloor{}; // The Great Ramen Debate: holding the floor in the courtyard (transient; the win records quest 6's choice)
  int debateFloorAttempts{}; int debateFloorDwell{}; bool debateFloorNeedsStepOff{};
+ MedicinalTrialRun medicinalTrial{}; // The Medicinal Bowl: the blind trial at the Market's trestle table (transient; the log lands in quest 9's marks)
+ int medicinalTrialDwell{}; bool medicinalTrialNeedsStepOff{};
  ChairmanRun chairman{}; // The Alleyway Chairman: the approach with the saucer (transient; the result lands in quest 12's marks)
  std::array<bool,12> chairmanConfirmHeld{};
  std::array<int,kDistrictShopCount> shopCooldownTicks{};
@@ -1471,6 +1473,8 @@ struct Session {
   // The Topology of Rain: the drops own the guide while he calls.
   if(rainSurvey.active) return rainSurveyGoalText(rainSurvey);
   if(debateFloor.active) return debateFloorGoalText(debateFloor);
+  // The Medicinal Bowl: the bowls own the guide while the trial runs.
+  if(medicinalTrial.active) return trialGoalText(medicinalTrial);
   const auto o=objectiveState();
   // Batch C (R2): the picked quest replaces the campaign line until
   // cleared, except in Recovery, where the errand line wins and the
@@ -3054,7 +3058,7 @@ struct Session {
  // The gutter survey waits for rain: quest 4 is live with the bowl
  // handed over, the party is in the Market, and no other event runs.
  bool rainSurveyWaiting() const {
-  return world.exploring && world.area==AreaId::Market && !rainSurvey.active && !chairman.active && !sitIn.active && !stormRun.active && !eggMarch.active
+  return world.exploring && world.area==AreaId::Market && !rainSurvey.active && !medicinalTrial.active && !chairman.active && !sitIn.active && !stormRun.active && !eggMarch.active
    && rainQuestLive(quests) && rainSurveying(quests) && !regional.has_value();
  }
  std::string rainSurveyWaitingLine() const {
@@ -3064,8 +3068,14 @@ struct Session {
  // The floor waits for the speaker: quest 6's argument is made, the
  // party is in the Market, and no other event runs.
  bool debateFloorWaiting() const {
-  return world.exploring && world.area==AreaId::Market && !debateFloor.active && !rainSurvey.active && !chairman.active && !sitIn.active && !stormRun.active && !eggMarch.active
+  return world.exploring && world.area==AreaId::Market && !debateFloor.active && !rainSurvey.active && !medicinalTrial.active && !chairman.active && !sitIn.active && !stormRun.active && !eggMarch.active
    && debateOnFloor(quests) && !regional.has_value();
+ }
+ // The blind trial waits at the trestle table: quest 9's brief is
+ // taken, the party is in the Market, and no other event runs.
+ bool medicinalTrialWaiting() const {
+  return world.exploring && world.area==AreaId::Market && !medicinalTrial.active && !debateFloor.active && !rainSurvey.active && !chairman.active && !sitIn.active && !stormRun.active && !eggMarch.active
+   && trialQuestLive(quests) && trialRunning(quests) && !regional.has_value();
  }
  bool chairmanCrateWaiting() const {
   return world.exploring && world.area==AreaId::Market && !chairman.active && !sitIn.active && !storyQuests.chairman.open() && storyPendingQuest(quests,world.visits[0],StoryTrigger::Market)==kChairmanQuest;
@@ -3541,6 +3551,7 @@ struct Session {
   // the next rain comes and where to stand for it.
   if(!suite.active && rainSurveyWaiting()) { if(!head.empty()) head+="\n"; head+=rainSurveyWaitingLine(); }
   if(!suite.active && debateFloorWaiting()) { if(!head.empty()) head+="\n"; head+=debateFloorWaitingLine(); }
+  if(!suite.active && medicinalTrialWaiting()) { if(!head.empty()) head+="\n"; head+=trialWaitingLine(); }
   // Batch E (R3): the victory handoff rides after the story line, so
   // the story line's "directly after the campaign objective" placement
   // holds whenever the handoff is absent, and the handoff never pushes
@@ -6477,6 +6488,7 @@ struct Session {
   if(quest==kBowlQuest && !storyQuests.bowl.open() && storyQuests.bowl.deferredAt==story.visits) return false;
   if(quest==kNoodleQuest && !storyQuests.noodle.open() && storyQuests.noodle.deferredAt==story.visits) return false;
   if(quest==kRainQuest && !storyQuests.rain.open() && storyQuests.rain.deferredAt==story.visits) return false;
+  if(quest==kMedicinalQuest && !storyQuests.medicinal.open() && storyQuests.medicinal.deferredAt==story.visits) return false;
   return true;
  }
  std::string exploreRefusalReason() const {
@@ -6635,6 +6647,7 @@ struct Session {
  }
  bool openCounter(const std::array<Input,12>* in=nullptr,unsigned presence=0) { if(progress.shopOpen || builder.open || fortuneBlocking() || chats.active() || !counterAllowed() || (world.exploring && world.area!=AreaId::Market)) return false; progress.retryArmed=false; clearRegionalWipeRetry(); // A28/A8: leaving the post-fight screen disarms the retry; opening the counter ends the wipe return
   if(debateFloor.active) leaveDebateFloor(); // the debate floor never runs on under the counter (every way in, the menu button too)
+  if(medicinalTrial.active) leaveMedicinalTrial(); // nor does the blind trial
   if(world.exploring) world.returnMarket(); if(!meal.counterOpen) { marketFront.counterEnteredFromFront=false; meal.open(); { const std::string crew=crewMomentText(CrewMoment::Counter,companions.mask,story.visits); if(!crew.empty()) { ambientText=crew; ambientTextTicks=240; } } story.emit(StoryEvent::CounterVisit); if(in!=nullptr) story.seedTalkRelease(*in,presence); hospital.seedTalk(in,presence); derivePressureChallengePending(); // H4: a restored q7 choice re-arms the challenge for this visit
   deriveStoryLoadoutRewards(); // D9-6: a torn q8/q9/q11/q15/q17/q23 completion re-derives its loadout grants for this visit
   // Tasting: each counter visit, every player tastes one new ingredient
@@ -6899,6 +6912,45 @@ struct Session {
    }
    progress.changed();
    ambientTextTicks=bannerDwellTicks(ambientText,360,longerPrompts);
+  }
+ }
+ // The Medicinal Bowl (medicinal_trial.h): the blind trial's start,
+ // tick and end. Only the log reaches the save, through quest 9's marks.
+ void leaveMedicinalTrial() {
+  if(!medicinalTrial.active) return;
+  medicinalTrial.abandon(); medicinalTrialDwell=0; medicinalTrialNeedsStepOff=true;
+  ambientText=kTrialLeftText;
+  ambientTextTicks=bannerDwellTicks(ambientText,240,longerPrompts);
+ }
+ void stepMedicinalTrial(unsigned presence) {
+  const unsigned humans=presence&~companions.mask&4095u;
+  if(!medicinalTrial.active) {
+   if(!medicinalTrialWaiting()) { medicinalTrialDwell=0; return; }
+   bool onStart=false;
+   for(unsigned i=0;i<12;i++) if((humans&(1u<<i))!=0 && trialOnStart(world.area,world.walkers[i].x,world.walkers[i].z)) onStart=true;
+   // After a trial ends, the X waits for the party to step off, so a
+   // finished trial never restarts under a player who stands still.
+   if(!onStart) { medicinalTrialDwell=0; medicinalTrialNeedsStepOff=false; return; }
+   if(medicinalTrialNeedsStepOff) return;
+   if(++medicinalTrialDwell<kTrialStartDwell) return;
+   medicinalTrialDwell=0;
+   medicinalTrial.start(storyQuests.medicinal.attempts);
+   if(storyQuests.medicinal.attempts<100000) ++storyQuests.medicinal.attempts;
+   ambientText="The researcher lifts one lid: the Vinegar Tare. Follow that bowl through her colleague's swaps, then stand on the mat in front of it.";
+   ambientTextTicks=bannerDwellTicks(ambientText,150,longerPrompts);
+   return;
+  }
+  if(!world.exploring || world.area!=AreaId::Market || regional.has_value() || !trialQuestLive(quests) || !trialRunning(quests)) { leaveMedicinalTrial(); return; }
+  const auto ev=medicinalTrial.step(world.walkers,humans);
+  if(ev==TrialEvent::RoundStart && medicinalTrial.round>0) { ambientText="Trial "+std::to_string(medicinalTrial.round+1)+": she lifts the lid on the tare again."; ambientTextTicks=60; }
+  else if(ev==TrialEvent::Claim) { ambientText=trialClaimText(medicinalTrial); ambientTextTicks=90; }
+  else if(ev==TrialEvent::Right || ev==TrialEvent::Wrong) { ambientText=trialRevealText(medicinalTrial); ambientTextTicks=90; }
+  else if(ev==TrialEvent::Finished) {
+   trialRecord(quests,medicinalTrial.correct,medicinalTrial.contradictions);
+   progress.changed();
+   ambientText=trialFinishedText(medicinalTrial);
+   ambientTextTicks=bannerDwellTicks(ambientText,300,longerPrompts);
+   medicinalTrialNeedsStepOff=true;
   }
  }
  // The Alleyway Chairman (alley_chairman.h): the approach's start, tick
@@ -10001,7 +10053,7 @@ struct Session {
    // counter; their press counts after a release.
    for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0 && in[i].connected && !in[i].cancel && in[i].collect && !collectJoinHeld[i]) { if(world.area==AreaId::Market) counter=true; else retreat=true; }
    bool consumed=false;
-   if(counter && !retreatNeedsCollectRelease) { if(stormRun.active) endStormRun(); if(eggMarch.active) finishEggMarch(-1); if(sitIn.active) leaveSitIn(); if(chairman.active) leaveChairman(); if(rainSurvey.active) leaveRainSurvey(); if(debateFloor.active) leaveDebateFloor(); openCounter(&in,presence); consumed=true; }
+   if(counter && !retreatNeedsCollectRelease) { if(stormRun.active) endStormRun(); if(eggMarch.active) finishEggMarch(-1); if(sitIn.active) leaveSitIn(); if(chairman.active) leaveChairman(); if(rainSurvey.active) leaveRainSurvey(); if(debateFloor.active) leaveDebateFloor(); if(medicinalTrial.active) leaveMedicinalTrial(); openCounter(&in,presence); consumed=true; }
    else if(retreat) consumed=retreatToMarket(presence);
    if(!consumed) {
     // Day 3 G5: street-gate travel is the only area change world.step()
@@ -10166,6 +10218,7 @@ struct Session {
    stepChairman(in,presence);
    stepRainSurvey(presence);
    stepDebateFloor(presence);
+   stepMedicinalTrial(presence);
    if(world.exploring && world.area==AreaId::Canal) { winter.arrive(world.visits[1]); syncHandBuiltQuestMirrors(); } return;
   }
   // The counter anti-mash clock measures frames spent at the counter, not meal.step calls:
