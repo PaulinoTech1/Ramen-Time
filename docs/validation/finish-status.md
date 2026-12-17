@@ -1,8 +1,8 @@
 # Finish status (plan: docs/superpowers/plans/2026-12-16-finished-product.md)
 
 Last updated: 2026-12-16 23:59 by Claude (Opus 5.5) on PS5KILLER
-Next task: 3.1 HW-0 smoke (Thu Dec 17), needs the owner's "go" that day (DEC-5)
-Blocked on: owner review of PRs #352-#360; owner decisions on balance (35ca6b2f), goldens and checksum
+Next task: 3.2 HW-1 perf, thermal, lifecycle and offline (Fri Dec 18), needs the owner's "go" that day (DEC-5)
+Blocked on: owner review of PRs #352-#361; owner decisions on balance (35ca6b2f), goldens and checksum
 
 | Task | State | Branch / PR | Evidence | Date |
 |---|---|---|---|---|
@@ -17,7 +17,7 @@ Blocked on: owner review of PRs #352-#360; owner decisions on balance (35ca6b2f)
 | 1.4 | DONE | finish/0.1-status-decisions | docs/release/1.0.0-known-issues.md | 2026-12-16 |
 | 2.1 | DONE | finish/0.1-status-decisions | see "Optional entry points" below | 2026-12-16 |
 | 2.2 | DONE (device load in HW-1) | finish/2.2-checkpoint-package #358 | checkpoints from 5288ad52, SHA-256s below | 2026-12-16 |
-| 3.1 | TODO | (HW-0, Thu Dec 17) | - | - |
+| 3.1 | DONE | finish/3.1-hw0-report #361 | PIXEL-HANDHELD, VIRTUAL-PAD, hwtest 0.1.122-prs352-360: S1-S8 PASS (S7 by the shop-checkpoint design) | 2026-12-17 |
 | 3.2 | TODO | (HW-1, Fri Dec 18) | - | - |
 | 3.3 | TODO | (HW-2, Tue Dec 22) | - | - |
 | 3.4 | TODO | (HW-3, Sat Dec 26) | - | - |
@@ -53,6 +53,7 @@ Still the owner's (not covered by the defaults; carried from the 1.4 handoff):
 4. Wording: "(Collect)" dropped from the Market line (35ca6b2f); the 283-char Recovery line.
 5. Fight-tick allocations 80 -> 81 per 600 ticks, unexplained.
 6. Signing, decided 2026-12-16 (owner: "accept both keys, there are 2 working PCs"): hwtest builds may be signed 8f69835b (owner's PC) or 6c323ad9 (PS5KILLER); com.ramentime.game only 8f69835b (PR #354 and plan section 1). hwtest 0.1.121 on the Pixel is 6c323ad9; an hwtest from the owner's PC needs `adb uninstall com.ramentime.hwtest` first.
+8. HW-0 (#361): S7 pass rule vs the 2026-12-09 shop-checkpoint design; and RT_2 is installed only in the Private space (user 10) with no campaign, so Task 6.3 needs a target profile.
 7. Java gate lint: 7 errors in BtTriggerRelay.java (BLUETOOTH_CONNECT not declared, blocked private API at target 37, API-31 calls with minSdk 29). Fixing needs a permission or reworking optional content.
 
 ## Checkpoints (Task 2.2)
@@ -86,16 +87,18 @@ Certification defects D1–D11 come from `docs/validation/hardware-certification
 |---|---|---|---|---|---|
 | D1 | P3 | Cert 58eddb6: drawer close loses focus | FIXED-UNPINNED (6bf03796) | - | NOT_RUN(HW-0) |
 | D2 | P2 | Cert: title not full-screen on 1080p | NEEDS-DEVICE | - | NOT_RUN(needs HDMI, HW-2) |
-| D3 | P2 | Cert: misleading New game warning | FIXED-HOST (6bf03796; LobbyRows policy + MenusDepth4Checks) | #360 | NOT_RUN(HW-0 S3/S7) |
+| D3 | P2 | Cert: misleading New game warning | FIXED-HOST (6bf03796; LobbyRows policy + MenusDepth4Checks) | #360 | DONE (HW-0 2026-12-17) |
 | D4 | P2 | Cert: target-hit callout never shown | FIXED-HOST (tutorial_refinement) | - | NOT_RUN(HW-0/OP-1) |
 | D5 | P3 | Cert: rim accent tint overwritten | KNOWN-ISSUE (NEEDS-DEVICE) | - | NOT_RUN |
-| D6 | P3 | Cert: combat card rim grey | KNOWN-ISSUE (NEEDS-DEVICE) | - | NOT_RUN(HW-0 S8) |
-| D7 | P1 | Cert: boss-fight HUD takes over screen (fixed e256d95) | FIXED-HOST (FightHudPolicyChecks) | - | NOT_RUN(HW-0 S8) |
+| D6 | P3 | Cert: combat card rim grey | Looks fixed on device (bronze rim, HW-0 S8) | - | PARTIAL (not colour-measured) |
+| D7 | P1 | Cert: boss-fight HUD takes over screen (fixed e256d95) | DONE | - | DONE (HW-0 S8, Kettle Warden) |
 | D8 | P2 | Cert: D-pad does not switch counter tabs | FIXED-HOST (6bf03796; MenuControlsChecks, complete_game_cohesion) | - | NOT_RUN(HW-0) |
 | D9 | P2 | Cert: GC during play (DEC-6 bar) | NEEDS-DEVICE | - | NOT_RUN(HW-1, HW-2) |
 | D10 | P3 | Cert: ghost HUD backdrop | KNOWN-ISSUE (NEEDS-DEVICE) | - | NOT_RUN(HW-2) |
 | D11 | P3 | Cert: double focus marker in Settings | FIXED-HOST (HudTextChecks) | - | NOT_RUN |
 | D12 | P2 | Boss Suite touch bar covers Start fight (Dec 15 perf) | FIXED-HOST | #357 | NOT_RUN(HW-1) |
 | D13 | P2 | run-virtual-gamepad.cmd compile failure (Dec 15) | FIXED-HOST | #353 | n/a (host) |
-| D14 | P3 | Old install map showed Main Street (Dec 15) | NEEDS-DEVICE | - | NOT_RUN(HW-0 S5) |
-| D15 | P1 | South walk from Market does not reach Lake (Dec 15) | NEEDS-DEVICE (host suites pass) | - | NOT_RUN(HW-0 S6) |
+| D14 | P3 | Old install map showed Main Street (Dec 15) | No Main Street on the map; Common row not visited yet | - | PARTIAL (HW-0 S5) |
+| D15 | P1 | South walk from Market does not reach Lake (Dec 15) | DONE | - | DONE (HW-0 S6) |
+| D16 | P3 | HW-0: GATE LOCKED banner stays up inside the boss shop | KNOWN-ISSUE | - | seen HW-0 S8 |
+| D17 | P3 | HW-0: New game slot dialog needed a D-pad press before Confirm (seen once) | NEEDS-REPRO | - | seen HW-0 S3 |
