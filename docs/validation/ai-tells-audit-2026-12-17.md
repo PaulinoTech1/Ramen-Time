@@ -139,3 +139,26 @@ and boasted-about-his-eggs lines reference the ramen era and
 eggs generally, not four. Text only, no save-format change,
 canon and Crowe untouched, Shell Shock distribution
 unchanged.
+
+## Follow-up: hybrid boss dialogue, 2026-12-17
+
+Owner chose the hybrid approach: boss intro and outro break
+free per boss, wipe, rematch, and chef slots stay the
+predictable template. All 19 solo and party intros and
+outros rewritten with distinct length, rhythm, and temper:
+terse one-liners (Kettle Warden, Blizzard Broody,
+Bellringer), verbose bureaucratic, archival, imperial, and
+refined voices (Census Hen, Archivist Chick, Chashu
+Emperor, Truffle Tyrant), loud only where the boss is loud
+(Broth Broker, Tonkotsu Titan). Inference rule applied:
+lines state half, the player infers half. Four-ajitama
+canon held: the protagonist is first, no line implies a
+prior four-egg history.
+
+Word-count spread, intro: solo 8-19 words (sd 2.91) to
+6-32 (sd 8.57); party 16-27 (sd 2.29) to 8-34 (sd 7.0).
+Outro: solo 7-21 (sd 3.26) to 6-21 (sd 3.87); party
+15-22 (sd 1.96) to 7-19 (sd 3.31). Exclamations across
+intro and outro, solo plus party: 69 to 8. Text only, no
+save-format change, checksum 3062 unmoved, canon and
+Crowe untouched.
