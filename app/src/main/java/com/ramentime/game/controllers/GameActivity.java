@@ -527,7 +527,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private native String cinematicText();
  private native String tutorialCue();
  private android.widget.LinearLayout tutorialButtons;
- private String lastTutorialCue="";
+ private String lastTutorialCue; private int lastTutorialPad,lastTutorialUiScale; private boolean lastTutorialHighContrast; // D9: the last tutorial-button inputs, compared field by field instead of a per-frame key string
  private native String placeText();
  private native boolean useAntidote(int player);
  private Button qtePrompt,worldPause,textToggle;
@@ -1255,6 +1255,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   touchCombatGuard=touchCombatCharge=touchCombatAim=false; touchGuardPointers=touchChargePointers=0; touchAimPointer=-1;
   touchAimX=touchAimZ=0;
  }
+ private final java.util.function.Function<String,String> glyphLabels=this::glyphName; // D9: one label function for the HUD card, not a new method reference per HUD refresh
  private void showHud(CharSequence text) {
   // XP pop-up: lift the native marker block out of the passive panel
   // into its own card. Text-hide hides it too; pause hides it; the
@@ -1435,7 +1436,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   hud.setAccessibilityHidden(hudHidden);
   textToggleOffered=hudHidden || TextHidePolicy.offered(textHidden,paused,mapIsOpen,textMenuOpen,text.toString());
   refreshTextToggle();
-  hud.controlLabels(this::glyphName);
+  hud.controlLabels(glyphLabels);
   if(!hudHidden && touchCombat && liveFight) text=text+"\nTouch: tap the right side to throw. Drag Aim to face your target.";
   if(!hudHidden && HudFocus.touchHintsAllowed(paused,liveFight,touchMode,inWorld,mapIsOpen,text.toString())) { text=text+"\nTouch: tap the right side to throw eggs."; if(lockedSummary!=null) text=text+"\n"+lockedSummary; }
   hud.bossMaximum(fightMaxHealth()); boolean hudChanged=!hud.getText().toString().contentEquals(hudHidden?"":text); if(hudChanged) { hud.setText(hudHidden?"":text); if(liveFight) hudScroll.scrollTo(0,0); }
@@ -1547,6 +1548,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   hud.menuControls(touchMode&&!paused&&menuActive(),counterPanel>=2&&counterPanel<=4,"Touch: P"+(touchActor+1)+" "+playerName(touchActor));
   hud.counterControls(touchMode&&!paused&&inCounter&&!inCooking&&!inChallenge&&counterPanel==1,!paused&&inCounter&&!inCooking&&!inChallenge?counterMenuHint(touchActor):"");
  }
+ private static final Float NO_AXIS=0f; // D9: getOrDefault(axis,0f) boxed a new Float per call (about 100 per stick event: publish runs twice per event over 12 slots); one shared zero reads the same
  private void publish() {
   if(controllers==null) return;
   synchronized(inputLock) {
@@ -1555,9 +1557,9 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
     if(controllers.assignments.identities[p]!=null) presence|=1<<p;
     int id=controllers.assignments.devices[p]; Map<Integer,Float> axes=controllers.axes.getOrDefault(id,Collections.emptyMap());
     boolean inMenuAxis=menuActive() || choiceModalCached || (bossSuite && !fightActiveCached);
-    pending[p*STRIDE]=inMenuAxis?MenuControls.horizontal(axes.getOrDefault(MotionEvent.AXIS_X,0f),axes.getOrDefault(MotionEvent.AXIS_HAT_X,0f),menuLeftHeld[p],menuRightHeld[p]):axes.getOrDefault(MotionEvent.AXIS_X,0f);
-    pending[p*STRIDE+1]=inMenuAxis?MenuControls.vertical(axes.getOrDefault(MotionEvent.AXIS_Y,0f),axes.getOrDefault(MotionEvent.AXIS_HAT_Y,0f),menuUpHeld[p],menuDownHeld[p]):axes.getOrDefault(MotionEvent.AXIS_Y,0f);
-    pending[p*STRIDE+2]=axes.getOrDefault(MotionEvent.AXIS_Z,0f); pending[p*STRIDE+3]=axes.getOrDefault(MotionEvent.AXIS_RZ,0f);
+    pending[p*STRIDE]=inMenuAxis?MenuControls.horizontal(axes.getOrDefault(MotionEvent.AXIS_X,NO_AXIS),axes.getOrDefault(MotionEvent.AXIS_HAT_X,NO_AXIS),menuLeftHeld[p],menuRightHeld[p]):axes.getOrDefault(MotionEvent.AXIS_X,NO_AXIS);
+    pending[p*STRIDE+1]=inMenuAxis?MenuControls.vertical(axes.getOrDefault(MotionEvent.AXIS_Y,NO_AXIS),axes.getOrDefault(MotionEvent.AXIS_HAT_Y,NO_AXIS),menuUpHeld[p],menuDownHeld[p]):axes.getOrDefault(MotionEvent.AXIS_Y,NO_AXIS);
+    pending[p*STRIDE+2]=axes.getOrDefault(MotionEvent.AXIS_Z,NO_AXIS); pending[p*STRIDE+3]=axes.getOrDefault(MotionEvent.AXIS_RZ,NO_AXIS);
     pending[p*STRIDE+5]=id>=0?1:0;
     pending[p*STRIDE+9]=(interacting[p]||interactLatched[p])?1:0;
     pending[p*STRIDE+7]=chargeHeld[p] && triggerArmed[p]?1:0;
@@ -1579,7 +1581,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   if(exploreKeyHeld[p]) return true;
   int id=controllers.assignments.devices[p]; if(id<0) return false;
   Map<Integer,Float> a=controllers.axes.getOrDefault(id,Collections.emptyMap());
-  return a.getOrDefault(MotionEvent.AXIS_LTRIGGER,0f)>=.5f || a.getOrDefault(MotionEvent.AXIS_BRAKE,0f)>=.5f;
+  return a.getOrDefault(MotionEvent.AXIS_LTRIGGER,NO_AXIS)>=.5f || a.getOrDefault(MotionEvent.AXIS_BRAKE,NO_AXIS)>=.5f;
  }
  // A live boss fight (opening Golden Chicken, rematch, or regional): L2 aims here instead of exploring.
  // Uses the GL thread's cached Session::bossFightActive (a live opening/rematch fight or any regional
@@ -1591,8 +1593,8 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   float digital=chargeButton[p]?1f:0f;
   if(controllers.keyCodeFor(id,"Charge")!=KeyEvent.KEYCODE_BUTTON_R2) return digital;
   Map<Integer,Float> a=controllers.axes.getOrDefault(id,Collections.emptyMap());
-  if(d.getMotionRange(MotionEvent.AXIS_RTRIGGER,InputDevice.SOURCE_JOYSTICK)!=null) return Math.max(digital,a.getOrDefault(MotionEvent.AXIS_RTRIGGER,0f));
-  if(d.getMotionRange(MotionEvent.AXIS_GAS,InputDevice.SOURCE_JOYSTICK)!=null) return Math.max(digital,a.getOrDefault(MotionEvent.AXIS_GAS,0f));
+  if(d.getMotionRange(MotionEvent.AXIS_RTRIGGER,InputDevice.SOURCE_JOYSTICK)!=null) return Math.max(digital,a.getOrDefault(MotionEvent.AXIS_RTRIGGER,NO_AXIS));
+  if(d.getMotionRange(MotionEvent.AXIS_GAS,InputDevice.SOURCE_JOYSTICK)!=null) return Math.max(digital,a.getOrDefault(MotionEvent.AXIS_GAS,NO_AXIS));
   return digital;
  }
  private void cancelControls() {
@@ -2088,7 +2090,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private void exploreAxis(int p) {
   if(!focused || mapOpen()) { exploreAxisHeld[p]=false; return; }
   Map<Integer,Float> a=controllers.axes.getOrDefault(controllers.assignments.devices[p],Collections.emptyMap());
-  boolean pressed=a.getOrDefault(MotionEvent.AXIS_LTRIGGER,0f)>=.5f;
+  boolean pressed=a.getOrDefault(MotionEvent.AXIS_LTRIGGER,NO_AXIS)>=.5f;
   if(pressed && !exploreAxisHeld[p] && !inFight()) { exploreRequested=true; hudDirty=true; } // in a fight L2 is aim-hold (publish packs it), never Explore
   exploreAxisHeld[p]=pressed;
  }
@@ -2099,7 +2101,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   int player=controllers.assignments.slot(deviceId);
   if(player!=mapOwner()) return;
   Map<Integer,Float> a=controllers.axes.getOrDefault(deviceId,Collections.emptyMap());
-  float hat=a.getOrDefault(MotionEvent.AXIS_HAT_X,0f);
+  float hat=a.getOrDefault(MotionEvent.AXIS_HAT_X,NO_AXIS);
   int dir=hat>.5f?1:hat<-.5f?-1:0;
   if(dir!=0 && dir!=mapHatDir && mapCycle(player,dir)) hudDirty=true;
   mapHatDir=dir;
@@ -2747,6 +2749,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  }
  // Live-gameplay measurement: Java time before/after the native frame call, and runtime allocation and collection totals per timing window.
  private long lastJavaPost,windowAllocBytes=-1,windowGcCount=-1;
+ private final StringBuilder fightPrompts=new StringBuilder(256),fightParty=new StringBuilder(256),fightTransient=new StringBuilder(256); private final String[] fightTokens=new String[12]; // D9: fight HUD scratch, render thread only
  private static long runtimeStat(String name) { try { return Long.parseLong(android.os.Debug.getRuntimeStat(name)); } catch(RuntimeException unavailable) { return -1; } }
  private String runtimeDelta() {
   final long bytes=runtimeStat("art.gc.bytes-allocated"),collections=runtimeStat("art.gc.gc-count");
@@ -2762,9 +2765,8 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   // concatenating a "paused:" key every frame.
   String practiceCue=paused?"":tutorialCue();
   int tutorialPad=controllers.assignments.devices[0];
-  String tutorialCueKey=practiceCue+"|"+tutorialPad+"|"+uiScale+"|"+highContrastUi;
-  if(!tutorialCueKey.equals(lastTutorialCue)) {
-   lastTutorialCue=tutorialCueKey;
+  if(!practiceCue.equals(lastTutorialCue) || tutorialPad!=lastTutorialPad || uiScale!=lastTutorialUiScale || highContrastUi!=lastTutorialHighContrast) {
+   lastTutorialCue=practiceCue; lastTutorialPad=tutorialPad; lastTutorialUiScale=uiScale; lastTutorialHighContrast=highContrastUi;
    runOnUiThread(()->updateTutorialButtons(practiceCue,tutorialPad));
   }
   String qte=cinematicText();
@@ -3072,7 +3074,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    if(snapshot[125]!=1 && snapshot[125]!=2) { String phase=FightHudPolicy.phaseLine(regional,bossName,(int)snapshot[124]); if(!phase.isEmpty()) boss.append(phase).append('\n'); }
 
    String cine=cinematicText();
-   StringBuilder prompts=new StringBuilder();
+   StringBuilder prompts=fightPrompts; prompts.setLength(0); // D9: the fight HUD builders and token array are reused across rebuilds (render thread only)
    // One persistent skip line during the transition beats, naming
    // the player's own Explore binding (FightHudPolicy rule 8). The
    // beats title rides the transient section below; the token never
@@ -3095,9 +3097,9 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    // cap. Result screens keep the full rows. The predicate mirrors
    // showHud's liveFight exactly; paused text is discarded there.
    boolean liveFightText=FightHudPolicy.liveFightText(paused,fightActiveCached,(int)snapshot[125]);
-   StringBuilder party=new StringBuilder();
+   StringBuilder party=fightParty; party.setLength(0);
    if(liveFightText) {
-    String[] tokens=new String[12]; int tokenCount=0;
+    String[] tokens=fightTokens; int tokenCount=0;
     int cap=eggCap();
     for(int p=0;p<12;p++) if((displayMask&(1<<p))!=0) {
      boolean isComp=(crewMask&(1<<p))!=0;
@@ -3118,7 +3120,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
      party.append('\n');
     }
    }
-   StringBuilder transientText=new StringBuilder();
+   StringBuilder transientText=fightTransient; transientText.setLength(0);
    if(!cine.isEmpty() && !(fightActiveCached && FightHudPolicy.isLiveQtePrompt(cine))) transientText.append(cineHud(cine)).append("\n"); // phase cinematics (M15/M16) and regional intros (M17) show their prompt here, except a live QTE prompt during a live fight: the central cue carries it, so the HUD body does not duplicate it (fight-text fix). The opening branch has its own copy
    if(exploreRefused) { String reason=exploreRefusalText(); if(!reason.isEmpty()) transientText.append(reason).append("\n"); }
    if(counterRefused) { String reason=counterRefusalText(); if(!reason.isEmpty()) transientText.append(reason).append("\n"); counterRefused=false; }
