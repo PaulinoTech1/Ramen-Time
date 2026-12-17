@@ -47,6 +47,13 @@ final class LobbyRows {
   * empty slots whose tap closed the dialog with no feedback.
   * The label states there is nothing to continue; new-game and
   * occupied labels read plainly. */
+ /** D3 (cert 58eddb6): the lobby's save-aware choices, from whether any campaign save exists.
+  * A fresh lobby hides Continue, labels the button "Start new game" and focuses it; only
+  * New game into an occupied slot warns that a saved campaign will be erased. */
+ static boolean continueShown(boolean hasSave) { return hasSave; }
+ static String newGameLabel(boolean hasSave) { return hasSave?"New game":"Start new game"; }
+ static boolean continueFocusedFirst(boolean hasSave) { return hasSave; }
+ static boolean overwriteWarning(boolean newGame,boolean slotOccupied) { return newGame && slotOccupied; }
  static String slotChoiceLabel(String summary,boolean occupied,boolean newGame) {
   return !occupied && !newGame?summary+" (nothing to continue)":summary;
  }
