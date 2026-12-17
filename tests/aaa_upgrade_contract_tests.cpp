@@ -161,7 +161,10 @@ static void testAutoCrossOpenStreetsAndLowHpWayfinding() {
  std::array<Input, 12> in{};
  in[0].connected = true;
  in[0].x = 1.0f; // push east without pressing Confirm
- s.step(in, 1u);
+ // Gate-less Tier A (821f4d47): the crossing happens at the seam (the
+ // walk bound), not in the arch mouth, so hold east from the mouth the
+ // way a player walks through. One metre at walk speed is ~17 ticks.
+ for (int t = 0; t < 60 && s.world.area == AreaId::Market; ++t) s.step(in, 1u);
  assert(s.world.area == AreaId::Canal);
 
  // Low-HP wayfinding steers to open district ramen shop when HP < 50

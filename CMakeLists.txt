@@ -34,6 +34,15 @@ else()
  if(MSVC)
   add_compile_options(/utf-8)
  endif()
+ # Ten host suites check with assert(). The host gate configures Release,
+ # whose default flags define NDEBUG and so compiled those checks out
+ # without a word (aaa_upgrade_contract read as passing while its gate
+ # crossing assert failed). Keep assert live in every host config. The
+ # Android branch above is untouched.
+ foreach(cfg RELEASE RELWITHDEBINFO MINSIZEREL)
+  string(REPLACE "/DNDEBUG" "" CMAKE_CXX_FLAGS_${cfg} "${CMAKE_CXX_FLAGS_${cfg}}")
+  string(REPLACE "-DNDEBUG" "" CMAKE_CXX_FLAGS_${cfg} "${CMAKE_CXX_FLAGS_${cfg}}")
+ endforeach()
  add_executable(chicken_pressure_tests tests/chicken_pressure_tests.cpp)
  target_include_directories(chicken_pressure_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
  add_test(NAME chicken_pressure COMMAND chicken_pressure_tests)
