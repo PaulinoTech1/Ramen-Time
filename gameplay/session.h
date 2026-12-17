@@ -64,6 +64,7 @@
 #include "crazy_npc_monologue.h"
 #include "egg_preacher_monologue.h"
 #include "false_flag_monologue.h"
+#include "visionary_monologue.h"
 #include "story_npc_bodies.h"
 #include "npc_separation.h"
 #include "npc_selection.h"
@@ -2894,6 +2895,25 @@ struct Session {
   }
   return out;
  }
+ // Visionary prompt (Boss 2026-12-17): Vera Lumen only stands on
+ // Worcester Common after the opening four-egg order has resolved
+ // (opening victory or a defeat); before that, there is no
+ // visionary act for her to worship and she is not there to prompt
+ // for.
+ bool visionaryPresent() const { return progress.openingVictory || progress.defeats>0; }
+ std::string visionaryPromptLines(unsigned presence) const {
+  std::string out;
+  if(!visionaryPresent()) return out;
+  for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0 && !world.nearGate(i) &&
+      nearVisionary(world.area,world.walkers[i].x,world.walkers[i].z)) {
+   if(!out.empty()) out+='\n';
+   appendPlayerLabel(out,i);
+   out+=visionary.active() && visionary.owner==static_cast<int>(i)
+     ?": Press Confirm for the next page of Vera Lumen's praise, or Dodge to walk away."
+     :": Press Confirm to talk to Vera Lumen. She saw history get slurped into existence.";
+  }
+  return out;
+ }
  // Story-quest NPC body prompt: one line per present player at a
  // body's Market table whose Confirm press would talk to that
  // body. Mirrors the routing precedence above the body branch
@@ -2956,6 +2976,8 @@ struct Session {
   add(walkupPromptLines(presence));
   add(crazyNpcPromptLines(presence));
   add(eggPreacherPromptLines(presence));
+  add(falseFlagPromptLines(presence));
+  add(visionaryPromptLines(presence));
   add(storyNpcBodyPromptLines(presence));
   return out;
  }
@@ -3737,6 +3759,8 @@ struct Session {
   if(!preacherPrompt.empty()) { if(!head.empty()) head+="\n"; head+=preacherPrompt; }
   const auto falseFlagPrompt=falseFlagPromptLines(presence);
   if(!falseFlagPrompt.empty()) { if(!head.empty()) head+="\n"; head+=falseFlagPrompt; }
+  const auto visionaryPrompt=visionaryPromptLines(presence);
+  if(!visionaryPrompt.empty()) { if(!head.empty()) head+="\n"; head+=visionaryPrompt; }
   const auto storyBodyPrompt=storyNpcBodyPromptLines(presence);
   if(!storyBodyPrompt.empty()) { if(!head.empty()) head+="\n"; head+=storyBodyPrompt; }
   }
@@ -5361,6 +5385,10 @@ struct Session {
  // accusation state. Transient, never saved; see
  // gameplay/false_flag_monologue.h.
  FalseFlagMonologue falseFlag{};
+ // Visionary monologue (Boss 2026-12-17): Vera Lumen's paged
+ // praise state. Transient, never saved; see
+ // gameplay/visionary_monologue.h.
+ VisionaryMonologue visionary{};
  // Called by interaction handlers after they publish a character's line.
  void markNpcDialogue(std::string line) {
   npcDialogueBanner=ambientText;
@@ -8255,7 +8283,8 @@ struct Session {
        || nearCrazyNpc(world.area,world.walkers[i].x,world.walkers[i].z)
        || (eggPreacherPresent() && nearEggPreacher(world.area,world.walkers[i].x,world.walkers[i].z))
        || (falseFlagPresent() && nearFalseFlag(world.area,world.walkers[i].x,world.walkers[i].z))
-       || nearStoryNpcBody(world.area,world.walkers[i].x,world.walkers[i].z)) continue; // Anselm, Amos, Silas, and the story bodies answer themselves
+       || (visionaryPresent() && nearVisionary(world.area,world.walkers[i].x,world.walkers[i].z))
+       || nearStoryNpcBody(world.area,world.walkers[i].x,world.walkers[i].z)) continue; // Anselm, Amos, Silas, Vera, and the story bodies answer themselves
     // E3: a Convergence seat press (or secret-gate choice) wins over a page turn.
     if(world.area==AreaId::WorcesterCommon && world.nearConvergenceCircle(i)
        && (convergence.nearNextSeat(world.walkers,i) || susanoGateOpen(bossProgress,domain))) continue;
@@ -8731,6 +8760,21 @@ struct Session {
     if(!ownerHere || dodgeEdge) {
      falseFlag.dismiss(); falseFlag.dodgeHeld=false;
      if(ambientText.rfind("[!] SILAS VANE",0)==0) { ambientText.clear(); ambientTextTicks=0; }
+     voice.stop();
+    }
+   }
+   // Visionary upkeep: Dodge, walking away, leaving the area, or
+   // a disconnect ends the praise cleanly and stops its speech.
+   if(visionary.active()) {
+    const int owner=visionary.owner;
+    const bool ownerHere=owner>=0 && owner<12 && (presence&(1u<<static_cast<unsigned>(owner)))!=0
+      && in[static_cast<unsigned>(owner)].connected
+      && nearVisionary(world.area,world.walkers[static_cast<unsigned>(owner)].x,world.walkers[static_cast<unsigned>(owner)].z);
+    const bool dodgeEdge=ownerHere && in[static_cast<unsigned>(owner)].dodge && !visionary.dodgeHeld;
+    if(ownerHere) visionary.dodgeHeld=in[static_cast<unsigned>(owner)].dodge;
+    if(!ownerHere || dodgeEdge) {
+     visionary.dismiss(); visionary.dodgeHeld=false;
+     if(ambientText.rfind("[!] VERA LUMEN",0)==0) { ambientText.clear(); ambientTextTicks=0; }
      voice.stop();
     }
    }
@@ -9427,6 +9471,24 @@ struct Session {
       ambientText=falseFlag.bannerText();
       markNpcDialogue(falseFlag.speechText());
       ambientTextTicks=ajitamaLoreDwellTicks(falseFlag.pageText(),longerPrompts);
+     }
+     world.requireRelease(); return;
+    }
+    // Visionary monologue (Boss 2026-12-17): Confirm at Vera
+    // Lumen's Worcester Common spot starts her verbatim praise,
+    // page by page; each further Confirm advances, the press past
+    // the last page ends it, and talking again restarts it. She is
+    // only present after the opening four-egg order has resolved.
+    // Player-initiated and repeatable, never forced, no save state.
+    // Routes after roster talk, Crowe, Amos, and Silas, before
+    // walk-ups.
+    if(visionaryPresent() && !world.nearGate(i) && nearVisionary(world.area,world.walkers[i].x,world.walkers[i].z)) {
+     if(visionary.advance(static_cast<int>(i))<0) {
+      ambientText.clear(); ambientTextTicks=0; voice.stop();
+     } else {
+      ambientText=visionary.bannerText();
+      markNpcDialogue(visionary.speechText());
+      ambientTextTicks=ajitamaLoreDwellTicks(visionary.pageText(),longerPrompts);
      }
      world.requireRelease(); return;
     }

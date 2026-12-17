@@ -129,6 +129,9 @@ final class VoicePolicy {
   // Conspiracy voice (Boss 2026-12-17): Silas Vane accuses low and
   // certain, scoped to this one speaker only.
   if(lower.equals("silas vane")) return 0.92f;
+  // Awestruck voice (Boss 2026-12-17): Vera Lumen praises bright
+  // and breathless, scoped to this one speaker only.
+  if(lower.equals("vera lumen")) return 1.07f;
   // Deeper, resonant timbre for heavy bosses and titans.
   if(lower.contains("titan") || lower.contains("emperor") || lower.contains("warden")
      || lower.contains("rooster") || lower.contains("susano") || lower.contains("conductor")) return 0.90f;
@@ -151,6 +154,8 @@ final class VoicePolicy {
   // Conspiracy cadence: Vane presses his case faster than Tally
   // preaches, slower than Crowe rants (see characterPitch).
   if(speaker.equalsIgnoreCase("silas vane")) return 1.11f;
+  // Awestruck cadence: Lumen rushes her wonder (see characterPitch).
+  if(speaker.equalsIgnoreCase("vera lumen")) return 1.12f;
   int h=characterVoiceSlot(speaker,4);
   float[] offsets={0.96f,0.99f,1.02f,1.05f};
   return offsets[h];
