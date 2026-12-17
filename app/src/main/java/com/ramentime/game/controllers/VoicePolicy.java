@@ -123,6 +123,9 @@ final class VoicePolicy {
   // drops pitch hard, scoped to this one speaker only; the global
   // voice and every other character are untouched.
   if(lower.equals("anselm crowe")) return 0.89f;
+  // Preacher voice (Boss 2026-12-17): Brother Amos Tally sermons
+  // low and carrying, scoped to this one speaker only.
+  if(lower.equals("amos tally")) return 0.94f;
   // Deeper, resonant timbre for heavy bosses and titans.
   if(lower.contains("titan") || lower.contains("emperor") || lower.contains("warden")
      || lower.contains("rooster") || lower.contains("susano") || lower.contains("conductor")) return 0.90f;
@@ -140,6 +143,8 @@ final class VoicePolicy {
   if(speaker==null || speaker.isEmpty()) return 1.0f;
   // Angry voice: Crowe rants fast as well as low (see characterPitch).
   if(speaker.equalsIgnoreCase("anselm crowe")) return 1.14f;
+  // Preacher cadence: Tally builds, he does not rant (see characterPitch).
+  if(speaker.equalsIgnoreCase("amos tally")) return 1.08f;
   int h=characterVoiceSlot(speaker,4);
   float[] offsets={0.96f,0.99f,1.02f,1.05f};
   return offsets[h];
