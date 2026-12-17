@@ -359,11 +359,16 @@ public final class ControllerActivity extends Activity {
  // leave touch mode), so the motion path can never establish focus
  // without this flag. Set here, in the one button factory, so the
  // whole D-pad chain (main buttons, settings, character select,
- // diagnostics) stays reachable in both modes. Tradeoff, stated: a
- // tap on a lobby button now takes focus first, so a touch user taps
- // twice to activate (first tap focuses); controller navigation is
- // the supported path (touch-only play is not supported), so the
- // controller menu working on device outranks the extra tap.
+ // diagnostics) stays reachable in both modes. The flag alone made
+ // the framework spend a touch player's first tap on focus (D20, two
+ // taps per button); oneTap() takes focus as the finger lifts, so the
+ // same tap clicks (TouchTapPolicy).
+ private static void oneTap(View view) {
+  view.setOnTouchListener((v,e)->{
+   if(TouchTapPolicy.focusBeforeClick(e.getActionMasked()==MotionEvent.ACTION_UP,v.isEnabled(),v.isFocused(),v.isFocusableInTouchMode(),TouchTapPolicy.inside(e.getX(),e.getY(),v.getWidth(),v.getHeight()))) v.requestFocus();
+   return false; // the framework still presses, releases and clicks
+  });
+ }
  private android.graphics.drawable.GradientDrawable lobbyPlaque(int fillArgb,boolean focused) {
   float d=getResources().getDisplayMetrics().density;
   android.graphics.drawable.GradientDrawable bg=new android.graphics.drawable.GradientDrawable();
@@ -372,13 +377,13 @@ public final class ControllerActivity extends Activity {
   bg.setStroke(Math.max(1,Math.round((focused?2f:1.25f)*d)),focused?0xFFFFD27D:0x88E8C882);
   return bg;
  }
- private Button button(String value,Runnable action) { Button b=new Button(this); b.setText(value); b.setAllCaps(false); b.setTextSize(lobbySp(20)); b.setTypeface(android.graphics.Typeface.DEFAULT_BOLD); b.setTextColor(0xfffff5df); int base=GlassTextStylePolicy.lobbyButtonArgb(lobbyHighContrast,value.equals("Continue game")); b.setTag(base); b.setBackground(lobbyPlaque(base,false)); float d=getResources().getDisplayMetrics().density; b.setPadding(Math.round(16*d),Math.round(10*d),Math.round(16*d),Math.round(10*d)); b.setMinimumHeight(Math.round(56*d)); b.setFocusable(true); b.setFocusableInTouchMode(true); b.setOnFocusChangeListener((v,has)->{ int tag=(v.getTag() instanceof Integer)?(Integer)v.getTag():0xff33485f; v.setBackground(lobbyPlaque(has?GlassTextStylePolicy.lobbyFocusArgb(lobbyHighContrast):tag,has)); b.setText(MenuControls.focusedLabel(b.getText().toString(),has)); }); /* Focus reads by marker text as well as background color. */ b.setOnClickListener(v->action.run()); LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2); lp.topMargin=Math.round(5*d); lp.bottomMargin=Math.round(5*d); root.addView(b,lp); return b; }
+ private Button button(String value,Runnable action) { Button b=new Button(this); b.setText(value); b.setAllCaps(false); b.setTextSize(lobbySp(20)); b.setTypeface(android.graphics.Typeface.DEFAULT_BOLD); b.setTextColor(0xfffff5df); int base=GlassTextStylePolicy.lobbyButtonArgb(lobbyHighContrast,value.equals("Continue game")); b.setTag(base); b.setBackground(lobbyPlaque(base,false)); float d=getResources().getDisplayMetrics().density; b.setPadding(Math.round(16*d),Math.round(10*d),Math.round(16*d),Math.round(10*d)); b.setMinimumHeight(Math.round(56*d)); b.setFocusable(true); b.setFocusableInTouchMode(true); oneTap(b); b.setOnFocusChangeListener((v,has)->{ int tag=(v.getTag() instanceof Integer)?(Integer)v.getTag():0xff33485f; v.setBackground(lobbyPlaque(has?GlassTextStylePolicy.lobbyFocusArgb(lobbyHighContrast):tag,has)); b.setText(MenuControls.focusedLabel(b.getText().toString(),has)); }); /* Focus reads by marker text as well as background color. */ b.setOnClickListener(v->action.run()); LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2); lp.topMargin=Math.round(5*d); lp.bottomMargin=Math.round(5*d); root.addView(b,lp); return b; }
  private void buttonIn(LinearLayout parent,String value,Runnable action) { LinearLayout prev=root; root=parent; button(value,action); root=prev; }
  // Lobby checkboxes (menus depth 4): crew/second-wind/rumble rows
  // were focusable with no focus marker, so focus read by the
  // framework highlight alone while buttons carry the > marker.
  // One helper gives every checkbox the same text marker.
- private CheckBox checkBox(String value,boolean checked) { CheckBox b=new CheckBox(this); b.setText(value); b.setTextColor(0xfffff5df); b.setTextSize(lobbySp(16)); b.setChecked(checked); b.setFocusable(true); b.setFocusableInTouchMode(true); b.setOnFocusChangeListener((v,has)->b.setText(MenuControls.focusedLabel(b.getText().toString(),has))); root.addView(b); return b; }
+ private CheckBox checkBox(String value,boolean checked) { CheckBox b=new CheckBox(this); b.setText(value); b.setTextColor(0xfffff5df); b.setTextSize(lobbySp(16)); b.setChecked(checked); b.setFocusable(true); b.setFocusableInTouchMode(true); oneTap(b); b.setOnFocusChangeListener((v,has)->b.setText(MenuControls.focusedLabel(b.getText().toString(),has))); root.addView(b); return b; }
  private void slider(int initial,java.util.function.IntConsumer change) { SeekBar s=new SeekBar(this); s.setMax(100); s.setProgress(initial); root.addView(s); s.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() { public void onProgressChanged(SeekBar b,int n,boolean user){ if(user) change.accept(n); } public void onStartTrackingTouch(SeekBar b){} public void onStopTrackingTouch(SeekBar b){} }); }
  private String buildSaveSummary() {
   if(!hasSavedCampaign()) {
