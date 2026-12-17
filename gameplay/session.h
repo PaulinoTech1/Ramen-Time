@@ -2978,15 +2978,29 @@ struct Session {
    if(!out.empty()) out.push_back('\n');
    out+=block;
   };
-  add(selectionPromptLines(presence));
-  add(chatPromptLines(presence));
-  add(npcPromptLines(presence));
-  add(walkupPromptLines(presence));
-  add(crazyNpcPromptLines(presence));
-  add(eggPreacherPromptLines(presence));
-  add(falseFlagPromptLines(presence));
-  add(visionaryPromptLines(presence));
-  add(storyNpcBodyPromptLines(presence));
+  const auto b=talkPromptBlocks(presence);
+  add(b.selection); add(b.chat); add(b.npc); add(b.walkup); add(b.crazy);
+  add(b.preacher); add(b.falseFlag); add(b.visionary); add(b.storyBody);
+  return out;
+ }
+ // The nine talk-prompt blocks, derived once. The exploration guide
+ // reads them twice (the talk lead above, then the prompt list when no
+ // talk leads), so it derives them once and hands them to both: each
+ // block is several string builds, and building them twice was a
+ // third of the guide's heap allocations every frame.
+ struct TalkPromptBlocks { std::string selection,chat,npc,walkup,crazy,preacher,falseFlag,visionary,storyBody; };
+ TalkPromptBlocks talkPromptBlocks(unsigned presence) const {
+  return {selectionPromptLines(presence),chatPromptLines(presence),npcPromptLines(presence),walkupPromptLines(presence),crazyNpcPromptLines(presence),eggPreacherPromptLines(presence),falseFlagPromptLines(presence),visionaryPromptLines(presence),storyNpcBodyPromptLines(presence)};
+ }
+ static std::string nearbyTalkPromptFrom(const TalkPromptBlocks& b) {
+  std::string out;
+  auto add=[&](const std::string& block) {
+   if(block.find("to talk")==std::string::npos && block.find("to chat")==std::string::npos) return;
+   if(!out.empty()) out.push_back('\n');
+   out+=block;
+  };
+  add(b.selection); add(b.chat); add(b.npc); add(b.walkup); add(b.crazy);
+  add(b.preacher); add(b.falseFlag); add(b.visionary); add(b.storyBody);
   return out;
  }
  // Batch F (R5): the signal vocabulary, defined once here and reused
@@ -3478,7 +3492,8 @@ struct Session {
   // A person the press would talk to leads the quest. The objective
   // stays under them as encouragement, so it does not hide the talk.
   // The wipe offer, when live, stays above both.
-  const std::string people=nearbyTalkPrompt(presence);
+  const auto talkBlocks=talkPromptBlocks(presence);
+  const std::string people=nearbyTalkPromptFrom(talkBlocks);
   const bool talkLed=!people.empty();
   if(talkLed) { if(!head.empty()) head+='\n'; head+=people; }
   const auto goal=explorationGoal();
@@ -3762,28 +3777,28 @@ struct Session {
   // When a person is already leading the guide, these blocks are
   // that lead; adding them again would repeat the invitation.
   if(!talkLed) {
-  const auto selection=selectionPromptLines(presence);
+  const auto& selection=talkBlocks.selection;
   if(!selection.empty()) { if(!head.empty()) head+="\n"; head+=selection; }
   // Feel Alive A14: NPC talk prompts sit with the boss prompts (both
   // are Confirm actions; bosses route first, so bosses read first).
-  const auto talk=npcPromptLines(presence);
+  const auto& talk=talkBlocks.npc;
   if(!talk.empty()) { if(!head.empty()) head+="\n"; head+=talk; }
-  const auto chatsPrompt=chatPromptLines(presence);
+  const auto& chatsPrompt=talkBlocks.chat;
   if(!chatsPrompt.empty()) { if(!head.empty()) head+="\n"; head+=chatsPrompt; }
   // Feel Alive A11: walk-up talk prompts ride with the chat prompts
   // (both are Confirm actions; walk-ups route after roster talk, so
   // they read after the NPC and chat lines).
-  const auto walkupsPrompt=walkupPromptLines(presence);
+  const auto& walkupsPrompt=talkBlocks.walkup;
   if(!walkupsPrompt.empty()) { if(!head.empty()) head+="\n"; head+=walkupsPrompt; }
-  const auto crazyPrompt=crazyNpcPromptLines(presence);
+  const auto& crazyPrompt=talkBlocks.crazy;
   if(!crazyPrompt.empty()) { if(!head.empty()) head+="\n"; head+=crazyPrompt; }
-  const auto preacherPrompt=eggPreacherPromptLines(presence);
+  const auto& preacherPrompt=talkBlocks.preacher;
   if(!preacherPrompt.empty()) { if(!head.empty()) head+="\n"; head+=preacherPrompt; }
-  const auto falseFlagPrompt=falseFlagPromptLines(presence);
+  const auto& falseFlagPrompt=talkBlocks.falseFlag;
   if(!falseFlagPrompt.empty()) { if(!head.empty()) head+="\n"; head+=falseFlagPrompt; }
-  const auto visionaryPrompt=visionaryPromptLines(presence);
+  const auto& visionaryPrompt=talkBlocks.visionary;
   if(!visionaryPrompt.empty()) { if(!head.empty()) head+="\n"; head+=visionaryPrompt; }
-  const auto storyBodyPrompt=storyNpcBodyPromptLines(presence);
+  const auto& storyBodyPrompt=talkBlocks.storyBody;
   if(!storyBodyPrompt.empty()) { if(!head.empty()) head+="\n"; head+=storyBodyPrompt; }
   }
   // Feel Alive A10: chat discovery rides with the talk prompts. The
