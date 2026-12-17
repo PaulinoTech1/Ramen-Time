@@ -40,6 +40,15 @@ public final class AutosaveRetryChecks {
   check(!AutosaveRetryPolicy.countsAsFailure(AutosaveRetryPolicy.REFUSED),"refused is not a failure");
   check(!AutosaveRetryPolicy.countsAsFailure(AutosaveRetryPolicy.SAVED),"saved is not a failure");
   check(AutosaveRetryPolicy.due(8,7,1000L,0L),"refused revision stays due for the post-fight retry");
+  // D19: a clean Continue keeps the restored watermark, so the
+  // placement bump makes the first frame save; a rejected record
+  // follows the live revision, so defaults never overwrite the slot
+  // before the next real change.
+  check(AutosaveRetryPolicy.watermarkAfterRestore(4,5,false)==4,"clean Continue keeps the restored watermark");
+  check(AutosaveRetryPolicy.due(5,AutosaveRetryPolicy.watermarkAfterRestore(4,5,false),0L,0L),"clean Continue saves on the first frame");
+  check(AutosaveRetryPolicy.watermarkAfterRestore(4,5,true)==5,"rejected record follows the live revision");
+  check(!AutosaveRetryPolicy.due(5,AutosaveRetryPolicy.watermarkAfterRestore(4,5,true),0L,0L),"rejected record: no first-frame save");
+  check(AutosaveRetryPolicy.due(6,AutosaveRetryPolicy.watermarkAfterRestore(4,5,true),0L,0L),"rejected record: the next real change still saves");
   System.out.println("AutosaveRetryChecks: "+checks+" checks passed");
  }
 }

@@ -2613,6 +2613,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    beginFortuneRestore(); // ALWAYS arm the main-story gate, including missing/corrupt/older records.
    if(restoredFortune!=null && !restoreFortune(restoredFortune)) noteRejected("Fortune record rejected; mandatory reading remains pending");
    restoredFortune=null;
+   lastProgressRevision=AutosaveRetryPolicy.watermarkAfterRestore(lastProgressRevision,progressStatus()/8,restoreNotices!=null); // D19: the Continue placement is an autosave trigger, except after a rejected record: then the slot keeps its original bytes until the next real change or onPause
    if(restoreHadRecords) clearActiveQuest(); // Batch C (R2): Continue clears the player-picked active quest (the Session is not reconstructed on restore, so the transient pick would otherwise survive into the loaded campaign). Fresh campaigns and boss-suite entry reconstruct via newCampaign and present no records, so the gate keeps this clear restore-only.
    restoredFight=null; restoredOpening=null; restoredMeal=null; restoredStory=null; restoredCat=null; restoredWeather=null; restoredCooking=null; restoredCustomer=null; restoredWorld=null; restoredWinter=null; resetRequested=false;
   }

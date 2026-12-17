@@ -62,4 +62,13 @@ public final class AutosaveRetryPolicy {
   long delay=Math.min(MAX_RETRY_MS,FIRST_RETRY_MS<<doublings);
   return nowMs+delay;
  }
+
+ /** The saved-revision watermark at the end of a restore (D19). The
+  * Continue placement moves the revision, so the first frame after
+  * Continue writes the restored state to the slot. When the restore
+  * rejected a record (restoreNotices is set), the live session holds
+  * defaults for it: the watermark then follows the live revision, so
+  * the slot keeps the original record until the next real change or
+  * onPause, as before D19. */
+ public static int watermarkAfterRestore(int restoredWatermark,int liveRevision,boolean recordRejected) { return recordRejected?liveRevision:restoredWatermark; }
 }
