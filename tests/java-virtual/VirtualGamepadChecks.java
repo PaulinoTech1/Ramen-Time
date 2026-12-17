@@ -256,7 +256,12 @@ public final class VirtualGamepadChecks {
   VirtualGamepad occupied = VirtualGamepad.dualSense(10, "descA");
   occupied.attach(c);
   occupied.confirm(c);
-  check(c.notice.contains("Reclaim rejected"), "occupied slot rejects the reclaim");
+  // 67bbc573 (Controller depth 4): refresh() drops an arm whose slot is already occupied
+  // ("stale arm never fires on a later pad"), so the pad joins a free slot instead.
+  check(c.reclaim < 0, "occupied slot drops the stale reclaim arm");
+  check(c.assignments.devices[0] == 9 && c.assignments.slot(10) == 1, "occupied slot keeps its pad; the newcomer joins the next slot");
+  occupied.detach(c);
+  c.assignments.release(1);
   c.assignments.release(0);
   check(c.assignments.identities[0] == null, "release clears the identity");
   VirtualGamepad newcomer = VirtualGamepad.dualSense(11, "descC");
@@ -319,7 +324,7 @@ public final class VirtualGamepadChecks {
     check(InputDevice.getDevice(c.registry.recordAt(i).deviceId) != null, "churn round " + round + ": registered device is live");
    }
    check(select.validate(), "churn round " + round + ": select invariant");
-   String expected = c.assignments.identities[0] == null ? "Player 1: Press X to join"
+   String expected = c.assignments.identities[0] == null ? "Player 1: Press Confirm (X) to join" /* 40df3984 Confirm (X) default, pinned in LobbyRowsChecks */
      : c.assignments.devices[0] < 0 ? "Player 1: Reconnect your controller" : "Player 1: Ready";
    check(LobbyRows.slotLine(0, c.assignments.identities[0], c.assignments.devices[0]).equals(expected), "churn round " + round + ": lobby line matches state");
   }
@@ -463,17 +468,21 @@ public final class VirtualGamepadChecks {
   VirtualGamepad pad = VirtualGamepad.dualSense(1, "bind1");
   pad.attach(c);
   pad.confirm(c);
+  // 67bbc573 (fail-closed bindings): the D-pad is a menu button and cannot be bound;
+  // the capture stays armed. The scenario binds BUTTON_2 / BUTTON_3 instead.
   c.binding = "Dodge";
   pad.press(c, KeyEvent.KEYCODE_DPAD_UP);
-  check(c.notice.startsWith("Bound Dodge to KEYCODE_DPAD_UP"), "bind notice");
-  check(c.profiles.resolve(pad.identity()).binding("Dodge") == 19, "pressing device profile bound");
+  check(c.notice.contains("cannot be bound") && "Dodge".equals(c.binding), "D-pad bind refused, capture stays armed");
+  pad.press(c, 189 /* BUTTON_2 */);
+  check(c.notice.equals("Bound Dodge to Button 2 on this controller"), "bind notice");
+  check(c.profiles.resolve(pad.identity()).binding("Dodge") == 189 /* BUTTON_2 */, "pressing device profile bound");
   check(c.binding == null, "binding clears after the press");
   Map<String, ?> prefs = ctx.prefs().getAll();
   check(prefs.size() == 1, "exactly one pref key written");
   String key = "v2.profile." + pad.identity();
   check(prefs.containsKey(key), "single v2 key written");
   MappingProfile stored = MappingProfile.parse((String) prefs.get(key), Controllers.DEFAULT_KEYS);
-  check(stored != null && stored.binding("Dodge") == 19, "stored profile carries the binding");
+  check(stored != null && stored.binding("Dodge") == 189 /* BUTTON_2 */, "stored profile carries the binding");
   for (String k : prefs.keySet()) {
    for (String action : MappingProfile.ACTIONS) check(!k.equals(action), "no legacy unversioned key written");
   }
@@ -490,9 +499,9 @@ public final class VirtualGamepadChecks {
 
   // Per-device isolation.
   c.binding = "Dodge";
-  pad2.press(c, KeyEvent.KEYCODE_DPAD_DOWN);
-  check(c.profiles.resolve(pad.identity()).binding("Dodge") == 19, "pad 1 binding untouched");
-  check(c.profiles.resolve(pad2.identity()).binding("Dodge") == 20, "pad 2 binding independent");
+  pad2.press(c, 190 /* BUTTON_3 */);
+  check(c.profiles.resolve(pad.identity()).binding("Dodge") == 189 /* BUTTON_2 */, "pad 1 binding untouched");
+  check(c.profiles.resolve(pad2.identity()).binding("Dodge") == 190 /* BUTTON_3 */, "pad 2 binding independent");
   check(ctx.prefs().getAll().size() == 2, "one v2 key per device");
 
   // Load: legacy ints seed + repair the global profile; a malformed
@@ -553,7 +562,10 @@ public final class VirtualGamepadChecks {
   check(wizard.feedKey(97), "Dodge keeps its key");
   check(wizard.skipButton(), "Collect skipped, keeps its binding");
   check(wizard.currentButtonAction().equals("Soy sauce"), "skip advances");
-  int[] rest = {200, 201, 202, 203, 204, 205, 206, 207}; // 207: the R3 lock-on button (d1bdb73)
+  // 67bbc573 (fail-closed bindings): only gamepad buttons bind (96-109 minus C/Z, BUTTON_1..16 = 188-203);
+  // 204-207 are non-gamepad keys and are refused. These eight are bindable and not defaults.
+  check(!wizard.feedKey(204), "non-gamepad key 204 refused");
+  int[] rest = {200, 201, 202, 203, 192, 193, 194, 195};
   for (int code : rest) check(wizard.feedKey(code), "button bound to " + code);
   check(wizard.step() == CalibrationWizard.Step.DPAD, "buttons complete to DPAD");
   check(wizard.feedAxes(VirtualGamepad.axisOf(MotionEvent.AXIS_HAT_X, 1.0f)), "D-pad sample");
@@ -569,7 +581,9 @@ public final class VirtualGamepadChecks {
   approx(calibrated.neutral[1], 0f, "left neutral Y from samples");
   approx(calibrated.neutral[2], 0.2f, "right neutral X from RX samples");
   approx(calibrated.neutral[3], -0.2f, "right neutral Y from RY samples");
-  approx(calibrated.deadZone, 0.2f, "dead zone keeps the 0.2 floor");
+  // 7d66c621 (dead-zone slider reach): the profile default is 0 (defer to the global slider), so
+  // still samples calibrate to the wizard's own 0.05 minimum instead of the old 0.2 floor.
+  approx(calibrated.deadZone, 0.05f, "still sticks calibrate to the 0.05 minimum");
   approx(calibrated.triggerDeadZone, 0.2f, "trigger floor: max sample + 0.05");
   check(calibrated.binding("Collect") == 99, "skipped action keeps its binding");
   check(calibrated.binding("Soy sauce") == 200, "bound action keeps its new key");
@@ -799,7 +813,7 @@ public final class VirtualGamepadChecks {
   b.detach(c);
   check(LobbyRows.slotLine(0, c.assignments.identities[0], c.assignments.devices[0]).equals("Player 1: Ready"), "joined slot line");
   check(LobbyRows.slotLine(1, c.assignments.identities[1], c.assignments.devices[1]).equals("Player 2: Reconnect your controller"), "reserved slot line");
-  check(LobbyRows.slotLine(2, c.assignments.identities[2], c.assignments.devices[2]).equals("Player 3: Press X to join"), "never-joined slot line");
+  check(LobbyRows.slotLine(2, c.assignments.identities[2], c.assignments.devices[2]).equals("Player 3: Press Confirm (X) to join"), "never-joined slot line" /* 40df3984 */);
   check(LobbyRows.inventoryHeader(13, 12, 12, 12).equals("Detected gamepads: 13 (registered: 12/12, maximum assigned: 12)"), "inventory header");
   DeviceRecord thirteenth;
   for (int i = 3; i <= 14; i++) VirtualGamepad.dualSense(i, "lobby" + i).attach(c);

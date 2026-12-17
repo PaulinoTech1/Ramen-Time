@@ -4,7 +4,7 @@ public final class MenuControlsChecks {
   java.nio.file.Path dir=java.nio.file.Paths.get(System.getProperty("user.dir")).toAbsolutePath();
   while(dir!=null && !java.nio.file.Files.exists(dir.resolve(relative))) dir=dir.getParent();
   if(dir==null) throw new AssertionError("repo root not found for "+relative);
-  return new String(java.nio.file.Files.readAllBytes(dir.resolve(relative)),java.nio.charset.StandardCharsets.UTF_8);
+  return new String(java.nio.file.Files.readAllBytes(dir.resolve(relative)),java.nio.charset.StandardCharsets.UTF_8).replace("\r\n","\n"); // a Windows autocrlf checkout must match the same "\n" anchors
  }
  public static void main(String[] args) throws Exception {
   int checks=0;

@@ -107,11 +107,12 @@ public final class VirtualHapticsChecks {
   check(h.feedback().result[0].equals("UNVERIFIED: request accepted; confirm physical output"), "success result string");
 
   // No amplitude control: amplitudes become DEFAULT_AMPLITUDE and
-  // timings scale (zero-amplitude entries are skipped entirely).
+  // every timing scales, pauses included (8a75d116, haptics depth 4:
+  // scaling only the pulses turned low intensity into mostly silence).
   h.playAt(1, Feedback.Event.Dodge, 6000);
   checkWave(h.vibrator(1).testRecorded().get(0), new long[]{6}, new int[]{-1}, "Dodge no-amplitude pad: timing round(25*0.25)=6");
   h.playAt(1, Feedback.Event.GroundSlam, 7000);
-  checkWave(h.vibrator(1).testRecorded().get(1), new long[]{19, 35, 38}, new int[]{-1, 0, -1}, "GroundSlam no-amplitude pad: silent entry untouched");
+  checkWave(h.vibrator(1).testRecorded().get(1), new long[]{19, 9, 38}, new int[]{-1, 0, -1}, "GroundSlam no-amplitude pad: the pause scales too, round(35*0.25)=9, and stays silent");
 
   // Reduced motion applies the .4f factor: scale 0.5*0.5*0.4 = 0.1.
   h.feedback().reduced = true;
