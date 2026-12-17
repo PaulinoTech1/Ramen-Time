@@ -1,0 +1,17 @@
+{
+  "permissions": {
+    "allow": [
+      "PowerShell(Select-Object *)",
+      "PowerShell(Select-String *)",
+      "PowerShell(Get-Content *)",
+      "PowerShell(Get-ChildItem *)",
+      "PowerShell(Sort-Object *)",
+      "PowerShell(Format-Table *)",
+      "PowerShell(Get-CimInstance *)",
+      "PowerShell(Get-Date)",
+      "Bash(adb devices)",
+      "Bash(adb.exe devices)",
+      "Bash(tasklist *)"
+    ]
+  }
+}
