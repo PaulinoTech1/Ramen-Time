@@ -1608,7 +1608,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   if(!paused && controllers!=null) controllers.reclaim=-1; // D7: an armed pause-menu reclaim never survives unpausing: a stale arm would suppress join-on-any-button for every unassigned controller until answered.
   if(surface==null && vulkanSurface==null) return; // Vulkan wiring Batch A fix: the pump must start on the Vulkan path too (surface stays null there); queueRenderEvent/requestFrame already route by backend
   boolean running=focused&&!paused; hudDirty=true; if(music!=null) music.active(running);
-  if(running) queueRenderEvent(()->{ last=0; accumulator=0; });
+  if(PerfCapturePolicy.logWindows(focused,paused,graphicsProbe)) queueRenderEvent(()->{ last=0; accumulator=0; }); // same as running outside the probe; a refocused probe must not time its unfocused gap (T2)
   framePump=focused && (!paused || graphicsProbe);
   Choreographer.getInstance().removeFrameCallback(renderTick); renderBudget.resetClock();
   if(framePump) Choreographer.getInstance().postFrameCallback(renderTick);
@@ -2905,9 +2905,9 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    recordProfileFrame(interval,memory);
    if(profileCallbacks==0) android.util.Log.i("RamenProfile",profileJson());
   }
-  if(!focused || paused) { frameTiming.reset(); windowAllocBytes=-1; }
+  if(!PerfCapturePolicy.logWindows(focused,paused,graphicsProbe)) { frameTiming.reset(); windowAllocBytes=-1; } // T2: the probe runs paused but keeps drawing, so capture.sh probe now logs RamenPerf windows
   else if(interval>0) { frameTiming.recordJava(submissionStart-drawStart,lastJavaPost); // post is the previous frame's: this frame's is not over yet
-   if(frameTiming.record(interval,submission)) { android.util.Log.i("RamenPerf",frameTiming.summary()+runtimeDelta()+" bossState="+(int)snapshot[122]+" players="+Integer.bitCount(mask)); telemetryWindow((int)snapshot[122],Integer.bitCount(mask)); frameTiming.reset(); } }
+   if(frameTiming.record(interval,submission)) { android.util.Log.i("RamenPerf",frameTiming.summary()+runtimeDelta()+" bossState="+(int)snapshot[122]+" players="+Integer.bitCount(mask)); if(PerfCapturePolicy.storeTelemetry(graphicsProbe)) telemetryWindow((int)snapshot[122],Integer.bitCount(mask)); frameTiming.reset(); } }
   try {
   // Haptic event loop (controller Stage F): all 12 players; HapticRouter owns the cluck mask + priority chain.
   for(int p=0;p<Assignments.LIMIT;p++) { final int player=p; final Feedback.Event event=HapticRouter.resolve((int)snapshot[p*10+4]); if(event!=null) runOnUiThread(()->{ if(!focused || paused) return; controllers.feedback.play(player,event); }); if(HapticRouter.maskedImpact((int)snapshot[p*10+4])) mainHandler.postDelayed(()->{ if(focused&&!paused) controllers.feedback.play(player,Feedback.Event.EggImpact); },HapticRouter.maskedImpactDelayMs((int)snapshot[p*10+4])); }
