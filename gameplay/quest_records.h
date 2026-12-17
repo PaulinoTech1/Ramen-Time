@@ -246,7 +246,7 @@ inline constexpr std::array<QuestStageDef,kQuestStageCount> kQuestStages{{
 {"Beat 1", "Four friends have been meeting at the counter for years. Today there are three. The fourth chair is empty.", "", kNoTarget, "", StageAdvance::Visit, 23, 0, 0},
 {"Beat 2", "They do not talk about it. They order four bowls anyway. The fourth bowl sits on the table, steaming, untouched.", "", kNoTarget, "", StageAdvance::Visit, 24, 0, 0},
 {"Beat 3", "One of them says, 'She would have liked this one.' Another says, 'She did. She told me.' They eat in silence for a while, and then they laugh about something she said.", "", kNoTarget, "", StageAdvance::Visit, 25, 0, 0},
-{"The branch", "", "", kNoTarget, "", StageAdvance::Choice, 0, 47, 4},
+{"The branch", "", "", kNoTarget, "", StageAdvance::Choice, 3, 47, 4},
 {"Result", "", "", kNoTarget, "", StageAdvance::Choice, 0, 47, 4},
 // Quest 20 The Recipe of Someone Who Is Gone: stages 96..99, options 51..53
 {"Beat 1", "A chef has lost a recipe. Not misplaced it: lost it. The notebook is gone, and the dish exists only in her memory, which is good but not perfect.", "", kNoTarget, "", StageAdvance::Visit, 27, 0, 0},
@@ -496,7 +496,7 @@ inline bool validQuestRecords() {
     // (the sit-in, chicken_sitin.h) carry the
     // step mask 3 on their branch and the earned-option mask 12 on
     // their result.
-    const bool chainBranch=(i==4 || i==5 || i==6 || i==8 || i==9 || i==10 || i==11 || i==12 || i==13 || i==14 || i==15 || i==16 || i==17 || i==20 || i==21 || i==22 || i==23) && s==hooks.branchStage;
+    const bool chainBranch=(i==4 || i==5 || i==6 || i==8 || i==9 || i==10 || i==11 || i==12 || i==13 || i==14 || i==15 || i==16 || i==19 || i==17 || i==20 || i==21 || i==22 || i==23) && s==hooks.branchStage;
     const bool chainResult=(i==15 || i==23) && s==hooks.resultStage;
     const bool earnedResult=(i==11 || i==12 || i==17 || i==21) && s==hooks.resultStage;
     if(chainBranch) { if(stage.advanceParam!=3) return false; }
