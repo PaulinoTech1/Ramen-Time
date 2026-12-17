@@ -1587,6 +1587,17 @@ void drawDistrict(unsigned presence) {
       if (ramen::npcVisible(ramen::kEggPreacherX, ramen::kEggPreacherZ, tally.height, currentCameraFrame, aspect, marketProjection))
         drawNpc(ramen::kEggPreacherX, ramen::kEggPreacherZ, tally, npcTicks);
     }
+    // False flag (Boss 2026-12-17): Silas Vane stands on the Elm
+    // Park east edge after the opening four-egg order has resolved,
+    // wide brim and satchel of clippings, watching the skies over
+    // the ponds, visibly a person to talk to before he is an
+    // accusation to hear.
+    if (world.area == ramen::kFalseFlagArea && session.falseFlagPresent()) {
+      const ramen::NpcLook vane{0.22f,0.26f,0.34f, 0.62f,0.18f,0.16f, 0.30f,0.24f,0.18f, 1.01f,0.f,
+        ramen::NpcHeadwear::WideBrim,ramen::NpcFront::Scarf,ramen::NpcBack::Satchel};
+      if (ramen::npcVisible(ramen::kFalseFlagX, ramen::kFalseFlagZ, vane.height, currentCameraFrame, aspect, marketProjection))
+        drawNpc(ramen::kFalseFlagX, ramen::kFalseFlagZ, vane, npcTicks);
+    }
     // Story-quest NPC bodies (Boss 2026-12-15, mandatory-spine
     // subset): the engineers, debate teams, mathematician, and
     // student stand at counter-adjacent Market tables, always
