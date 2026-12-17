@@ -2,7 +2,7 @@
 
 Last updated: 2026-12-17 15:05 by Claude (Opus 5.5) on PS5KILLER
 Next task: 4.1 OP-1 device prep (Sat Dec 19 evening: install the latest hwtest, fill the build line in OP-1-script.md); then OP-1 (Sun Dec 20, owner) and 3.3 HW-2 (Tue Dec 22, owner + monitor)
-Blocked on: owner review of PRs #375-#380 (batch 2026-12-17); the HW-1b device pass did not run (Pixel unreachable on wireless adb from 11:50), so its rows move to HW-2; owner decisions on balance (35ca6b2f), goldens and checksum
+Blocked on: owner review of PRs #375-#380 (batch 2026-12-17); the HW-1b device pass did not run here (the Pixel is not at PS5KILLER); its rows are handed off for offsite testing on branch `hwval-0.1.123-batch` (exact APK, checkpoints, pads, README row sheet), else HW-2; owner decisions on balance (35ca6b2f), goldens and checksum
 
 | Task | State | Branch / PR | Evidence | Date |
 |---|---|---|---|---|
