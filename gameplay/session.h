@@ -2164,6 +2164,7 @@ struct Session {
  }
  std::string gatePromptLines(unsigned presence) const {
   if(!world.areaValid()) return ""; // guidance depth 5: corrupt area, no gate prompt
+  if(shopVisit.active) return ""; // D16 (HW-0 2026-12-17): inside a shop the street gate is out of view; the walkers wait by it, so no [LOCKED GATE] banner over the shop text
   std::string out;
   const auto stay=stayInAreaReason();
   // Approach legibility (Boss playtest 2026-12-08: "I can't get
