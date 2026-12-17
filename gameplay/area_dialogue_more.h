@@ -53,7 +53,7 @@ inline constexpr std::array<AreaSpeakerMore,17> kAreaSpeakersMore{{
   {
    "Mature trees at the edge do the real work, I trim what wind leaves.",
    "City Hall stone goes pale in morning, gray by noon.",
-   "The oval path drains after rain, lawn does not, hence the boots."},3},
+   "The heaviest branch bows. The empty one points at the sky and makes noise."},3},
  {AreaId::WorcesterCommon,"Owen","Walks the oval twice before work.",
   {
    "The oval twice before work, fountain is the turnaround.",
@@ -88,12 +88,12 @@ inline constexpr std::array<AreaSpeakerMore,17> kAreaSpeakersMore{{
  // rooflines, the shore shelf, the 2,000-meter buoy lane, Regatta Point.
  {AreaId::QuinsigamondLake,"Willa","Kayaker on the north basin.",
   {
-   "North basin at dawn, far shore just a dark green line.",
+   "Grandmother said the fullest bowl is carried with two hands and no speeches.",
    "The buoy lane is two thousand meters, never paddled it straight.",
    "The winter here teaches the soup things."},3},
  {AreaId::QuinsigamondLake,"Ezra","Birdwatcher on the western shore.",
   {
-   "Reeds hide more birds than the trees do.",
+   "He boasted about his eggs one winter. The hens have long memories.",
    "Herons fish both sides, Shrewsbury or here, they do not care.",
    "Shell Shock, my grandfather called it something else. He took the name with him."},3},
  // Technocopia lobby (44 Portland Street): narrow industrial entry, dark
@@ -102,12 +102,12 @@ inline constexpr std::array<AreaSpeakerMore,17> kAreaSpeakersMore{{
   {
    "Sign in, elevator on the right, hundredth time and I still check.",
    "Rubber mat eats mud, boots grateful and toolbox less so.",
-   "Six floors is a long walk with a spool of wire."},3},
+   "Bow low, cook quiet, and the yard stays peaceful. That was the whole religion."},3},
  {AreaId::TechnocopiaLobby,"Victor","Elevator technician for the building.",
   {
    "Elevator is louder and slower than it looks. It works.",
    "The shaft well is the loudest part of the lobby, you talk over it.",
-   "Cement shows every scuff. Mat forgives, floor does not."},3},
+   "We learned humility from the trees. The chickens enforced it."},3},
  // Technocopia floor 6 (research): bright workfloor, square columns, high
  // glazing, workbench modules, overhead cable tray, bounded task zones, the
  // ramen lab bench, pegboard, offcuts.
@@ -127,7 +127,7 @@ inline constexpr std::array<AreaSpeakerMore,17> kAreaSpeakersMore{{
  // home is 185 Salisbury Street, named in the line, not relocated).
  {AreaId::NorwichStreet,"Clara","Keeps the narrow bookshop with tall glazing.",
   {
-   "Narrow shop, tall glazing, light lands on the books in slices.",
+   "The richest boughs hang lowest. The proud ones get pruned, ask the coop.",
    "Richness has a limit. We keep mailing it letters.",
    "Marker says 185 Salisbury Street, customers ask me where the building is."},3},
  {AreaId::NorwichStreet,"Hugo","Mason repairing the street masonry.",

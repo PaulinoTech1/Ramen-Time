@@ -39,11 +39,11 @@ inline constexpr std::array<AreaSpeaker,21> kAreaSpeakers{{
  {AreaId::WorcesterCommon,"Ruth","Sketches the fountain on her lunch break.",
   {
    "Eleven drawings of the boy on the turtle and the turtle wins every one.",
-   "Pink granite basin, and everybody walks past it to photograph the tower.",
+   "A rival is a mirror that charges rent.",
    "My stool. Forty years. Ask anyone."},3},
  {AreaId::WorcesterCommon,"Marcus","Groundskeeper for the Common.",
   {
-   "Mowed the oval this morning, fountain still needs scrubbing.",
+   "The richest boughs hang lowest. Remember that before you brag about your broth.",
    "1850 convention plaque, right there, and most folks read it twice.",
    "The bowl empties. The man who emptied it does not."},3},
  {AreaId::WorcesterCommon,"Fern","Office worker eating lunch on the green.",
@@ -58,16 +58,16 @@ inline constexpr std::array<AreaSpeaker,21> kAreaSpeakers{{
   {
    "Seven floors, same window rhythm all the way up, I count on breaks.",
    "Ask the cook about the flood year. Then sit down, it takes a while.",
-   "Loading bay is recessed in the brick, built for hand trucks."},3},
+   "They were humble, those old cooks. Humble, and the chickens never came for them."},3},
  {AreaId::PortlandStreet,"Denise","Commuter on the station approach.",
   {
    "Twin towers, pale stone, first thing I look for.",
    "Train is never early, whatever the platform signs claim.",
-   "Portland Street is the shortcut nobody admits to taking."},3},
+   "Ask him about the contest. Watch which year he starts with."},3},
  {AreaId::PortlandStreet,"Walt","Sweeps the rail platform edge.",
   {
    "Platform edge gets swept every morning, rest is weather.",
-   "Station looks close from here. It is not, every single time.",
+   "Two kitchens, one street, forty years. Nobody has blinked.",
    "Before the eggs, this street was quiet. Nobody misses quiet."},3},
  // Southbridge Street: the tall neon tower (described, never quoted), the
  // Miss Ramen diner (cream siding, blue awning), Betty's, the mural wall.
@@ -91,7 +91,7 @@ inline constexpr std::array<AreaSpeaker,21> kAreaSpeakers{{
  {AreaId::QuinsigamondLake,"Tom","Rower on the buoy lane.",
   {
    "Two thousand meters of buoys and the lake hates a crooked stroke.",
-   "Regatta Point at dawn, just water and oars.",
+   "I lost to that shop once. The bowl remembers, even if I pretend not to.",
    "Old men here still count bowls the old way. One, two, three. Then they stop talking."},3},
  {AreaId::QuinsigamondLake,"Grace","Angler on the western shore.",
   {
@@ -119,7 +119,7 @@ inline constexpr std::array<AreaSpeaker,21> kAreaSpeakers{{
   {
    "First time here, lobby smaller than expected and the elevator louder.",
    "Floor six has five stations, somebody said. Still counting doors.",
-   "Reception table is the only new-looking thing in the room."},3},
+   "His sign is bigger. Mine is older. The street decides."},3},
  // Technocopia floor 6 (research): bright workfloor, square columns, high
  // glazing, workbench modules, overhead cable tray, bounded task zones, the
  // ramen lab bench, pegboard, offcuts.
@@ -145,12 +145,12 @@ inline constexpr std::array<AreaSpeaker,21> kAreaSpeakers{{
  {AreaId::NorwichStreet,"Ada","Archivist who minds the Society marker.",
   {
    "Antiquarian Society marker, 185 Salisbury Street. Building stays there, story travels.",
-   "Founded 1812, says the marker. Stone band above the door says older.",
+   "We send each other customers on slow days. Then we deny it.",
    "The bowl holds the broth, the broth holds the stories."},3},
  {AreaId::NorwichStreet,"Frank","Washes the tall storefront glazing.",
   {
    "Tall glazing below, converted windows above, I wash all of it.",
-   "Canyon light comes in slices, morning side is the good side.",
+   "He copied my broth in the spring. By winter I was copying his.",
    "These blocks remember. Careful what you teach them."},3},
  {AreaId::NorwichStreet,"Molly","Cuts through Norwich to Main Street daily.",
   {
