@@ -20,7 +20,7 @@ Plan: `docs/superpowers/plans/2026-12-16-finished-product.md`, Task 3.1. The own
 | S4 | PASS | Holding L1+L2 for 3.2 s returns to the Market arrival with the practice offer gone. `S4-after-skip.png` |
 | S5 | PASS | Pause → World Map opens (`S5-world-map.png`). "Main Street" appears nowhere on the map. D14: the Common row was still "???" (unvisited) at this checkpoint, so that row was not read. |
 | S6 | PASS | Stick south 5 s from the Market: "Now entering Quinsigamond Lake", no Confirm needed (gate-less Tier A, #336). D15 does not reproduce. `S6-south-1.png` |
-| S7 | PASS (see note) | Pause → Return to Main Menu, force-stop, cold relaunch (313 ms), Continue → Slot 1. Campaign state kept: Day 1, Seals 0/14, same quest, P1 24 HP and unspent point, map "Explored 2/12" with the Lake listed (`S7-map-after-continue.png`). The party resumes at the Market, not the Lake. That is by design: Continue places the party at the furthest ramen-shop checkpoint (save slots + shop checkpoints, 2026-12-09, `Session::applyCheckpointPlacement`). The plan's "same area" wording predates that design. |
+| S7 | PASS | Pause → Return to Main Menu, force-stop, cold relaunch (313 ms), Continue → Slot 1. Campaign state kept: Day 1, Seals 0/14, same quest, P1 24 HP and unspent point, map "Explored 2/12" with the Lake listed (`S7-map-after-continue.png`). The party resumes at the Market, not the Lake. That is by design: Continue places the party at the furthest ramen-shop checkpoint (save slots + shop checkpoints, 2026-12-09, `Session::applyCheckpointPlacement`). The plan's S7 rule now says this (owner, 2026-12-17). |
 | S8 | PASS | Canal District → pressure house → Kettle Warden shop → order → fight. The HUD is a compact top strip: boss name, HP bar 268/400, one party line (`S8-fight-hud.png`). D7 is fixed on device, in the same fight the certification reported. |
 
 Setup note: S5–S8 ran from the act checkpoint `01-after-opening`, exported from main 5288ad52 and loaded with `tools/load-m3-checkpoint.py --package com.ramentime.hwtest --checkpoints .tools/checkpoints-5288ad52` (PR #358) after `pm clear`. That is the first device use of the new loader options; the load verified and the lobby showed "Saved Campaign · Act I · Day 1 · Bosses Defeated: 1".
@@ -50,5 +50,5 @@ NOT_RUN. HW-0 has no perf rows. Soaks are HW-1.
 - The pad was unregistered, the daemon stopped, and the phone left on its home screen.
 
 ## Open questions for the owner
-1. S7: should the plan's S7 pass rule be "campaign state kept, party at its shop checkpoint", matching the 2026-12-09 design?
+1. Resolved 2026-12-17: the owner set the S7 rule to the shop-checkpoint design (plan S7 and L6 updated in this PR).
 2. Task 6.3: RT_2 has no campaign on this phone. Install 1.0.0 into the Private space (user 10), into the main profile, or both?

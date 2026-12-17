@@ -419,7 +419,7 @@ Every session follows Appendix B. Use a fresh `hwtest` build of current `origin/
 | S4 | Skip the warm-up (hold L1+L2, or touch Skip Warm-up for 2.4 s) | Returns to the Market arrival |
 | S5 | Pause, World Map | The map opens. The Common row does not mention Main Street (D14). |
 | S6 | Walk south from the Market toward Shrewsbury Street and the Lake (D15) | The area changes to the Lake, or the HUD clearly explains why not |
-| S7 | Back out to the lobby, force-stop, relaunch, Continue | The same area and state as before the exit |
+| S7 | Back out to the lobby, force-stop, relaunch, Continue | The campaign state is kept (day, seals, quest, party HP and points, visited areas on the map), and the party resumes at its furthest ramen-shop checkpoint, the Market before the first seal (shop-checkpoint design 2026-12-09, `Session::applyCheckpointPlacement`; owner rule 2026-12-17) |
 | S8 | Start any regional boss fight that can be reached; screenshot the HUD (D7) | A compact top combat strip, not the full-height card |
 
 - [ ] **Step 4:** Write the report (B.5). Every FAIL becomes a ledger row with a severity, then goes to Appendix A.
@@ -448,7 +448,7 @@ Every session follows Appendix B. Use a fresh `hwtest` build of current `origin/
 | L3 | Mid cooking (heat held) | Cooking is closed or resumed. Heat is not stuck held. |
 | L4 | Mid boss fight | The fight restarts cleanly or the player is back in exploration. The checkpoint is not corrupted. |
 | L5 | Right after a seal is awarded | The seal count is kept |
-| L6 | Force-stop instead of Home (`adb shell am force-stop`) during exploration | Continue works and the area is kept |
+| L6 | Force-stop instead of Home (`adb shell am force-stop`) during exploration | Continue works, the campaign state is kept, and the party resumes at its furthest ramen-shop checkpoint (same rule as S7) |
 | L7 | Airplane mode on (`adb shell cmd connectivity airplane-mode enable`); cold launch, Continue, walk, open the map, enter a counter, start and leave a fight. Then run `adb shell cmd connectivity airplane-mode disable`. Note: this drops Wi-Fi adb. Ask the owner to switch airplane mode off by hand if adb does not come back within 2 minutes, then reconnect with `adb connect`. | Everything works offline. Optional network features show a clear message and do not crash. |
 
   > Warning for L7: airplane mode breaks the wireless adb link. Arrange it with the owner before you run the row (ask in chat). Otherwise mark it `NOT_RUN(needs owner)` and move it to HW-3.
