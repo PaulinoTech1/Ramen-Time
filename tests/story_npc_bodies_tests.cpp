@@ -137,7 +137,7 @@ int main() {
   require(!has(text,firstBeatText),"active beat does not replace them with the journal recap");
   // Branch pending: their own line, then the counter, no menu.
   text=storyNpcBodyTalkText(i,log,branchClock);
-  require(has(text,body.ambient) && has(text,"When you want to choose") && has(text,"at the counter"),"branch encourages the counter after their own line");
+  require(has(text,body.ambient) && has(text,"When you want to choose, the counter is ready."),"branch encourages the counter after their own line (0d0fda56 wording)");
   require(!has(text,"Left stick"),"branch shows no choice menu at the body");
   // Complete: closing line; result pointer only on the result visit.
   log.choices[static_cast<std::size_t>(body.quest)]=1;
@@ -209,7 +209,15 @@ int main() {
    const auto& body=kStoryNpcBodies[static_cast<std::size_t>(i)];
    s.world.walkers[0].x=body.x; s.world.walkers[0].z=body.z;
    s.step(idle(),1);
-   require(s.storyNpcBodyBranchIndex(0)==i,"branch index at own table");
+   // e7dff245 (prompt/press agreement): a pantry cart inside the body's
+   // disc claims the press (Auntie Lan's cart stands 0.5 from the debate
+   // teams' table), so the body neither offers nor takes it there.
+   if(nearestPantryVendor(AreaId::Market,body.x,body.z)>=0) {
+    require(s.storyNpcBodyBranchIndex(0)==-1,"a pantry cart at the table claims the press");
+    require(!has(s.storyNpcBodyPromptLines(1),body.displayName),"the body prompt does not promise a press the pantry claims");
+    continue;
+   }
+   require(s.storyNpcBodyBranchIndex(0)==i,(std::string("branch index at own table (body ")+std::to_string(i)+" got "+std::to_string(s.storyNpcBodyBranchIndex(0))+")").c_str());
    require(has(s.storyNpcBodyPromptLines(1),body.displayName),"prompt at own table");
    const LogSnapshot before=snap(s);
    pressInteract(s);
@@ -242,13 +250,16 @@ int main() {
   const unsigned comp=static_cast<unsigned>(std::countr_zero(s.companions.mask));
   const auto& debate=kStoryNpcBodies[1];
   s.world.walkers[0].x=0.f; s.world.walkers[0].z=6.f;
-  s.world.walkers[comp].x=debate.x; s.world.walkers[comp].z=debate.z;
+  // e7dff245: Auntie Lan's cart (4.5,-6, radius 1.5) claims the press at the
+  // table itself; (6.2,-7) is inside the debate disc (2) and clear of the cart.
+  const float debateX=6.2f, debateZ=-7.0f; (void)debate;
+  s.world.walkers[comp].x=debateX; s.world.walkers[comp].z=debateZ;
   s.ambientText.clear(); s.ambientTextTicks=0;
   const LogSnapshot before=snap(s);
   pressInteract(s,comp,1);
   require(!has(s.ambientText,"rehearsing an argument"),"companion Confirm never talks to body");
   require(snap(s)==before,"companion press mutates nothing");
-  s.world.walkers[0].x=debate.x; s.world.walkers[0].z=debate.z;
+  s.world.walkers[0].x=debateX; s.world.walkers[0].z=debateZ;
   pressInteract(s,0,1);
   require(has(s.ambientText,"rehearsing an argument"),"human talks to debate teams");
  }

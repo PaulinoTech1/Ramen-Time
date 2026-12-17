@@ -145,10 +145,22 @@ int main() {
   require(linesOf(t).size()==2,"defeat progress text is two lines with the shop closed");
   require(linesOf(t.substr(t.find('\n')+1)).size()==1,"the defeat append is one line");
   s.progress.shopOpen=true;
-  for(unsigned i=0;i<12;++i) { s.progress.notice[i]=1+(int)(i%3); s.progress.cursor[i]=(int)(i%18); }
+  // Reachable notices only: a press on a quest-only sauce leaves notice 3,
+  // and moving the cursor clears a notice, so another item never carries it.
+  for(unsigned i=0;i<12;++i) {
+   s.progress.cursor[i]=(int)(i%18);
+   s.progress.notice[i]=kSoy[static_cast<std::size_t>(i%18)].quest[0]!=0?3:1+(int)(i%3);
+  }
   t=progressText(s.progress,s.meal,4095);
   require(linesOf(t).size()==13,"the open shop lists a header plus twelve players");
   for(const auto& l:linesOf(t)) require(l.size()<=200,"no shop line exceeds 200 chars");
+  // A quest-only sauce names its quest once, not twice.
+  for(const auto& l:linesOf(t)) { std::size_t n=0; for(auto p=l.find("Earned by completing"); p!=std::string::npos; p=l.find("Earned by completing",p+1)) ++n; require(n<=1,"a quest-only sauce names its quest once"); }
+  // Moving the cursor clears the last press's notice.
+  { std::array<Input,12> nav{}; nav[0].connected=true; nav[0].z=1.f;
+    s.progress.notice[0]=1; s.progress.navHeld[0]=false;
+    s.progress.stepShop(nav,1u,s.meal);
+    require(s.progress.notice[0]==0,"moving the shop cursor clears the last notice"); }
  }
  // --- Map text: a monster dump, and it never rides a live fight ---
  {

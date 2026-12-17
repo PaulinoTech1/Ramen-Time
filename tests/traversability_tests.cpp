@@ -212,10 +212,10 @@ int main() {
   s.missInterior.sequenceComplete=true;
   s.refreshGateGuards();
   require(!s.wayfindingWaypoint(wx,wz),"return arrow does not point north from Southbridge while guidance names Collect");
-  require(has(s.explorationGoal(),"Collect"),"Southbridge return guidance names Collect");
+  require(has(s.explorationGoal(),"Square returns you to the Market"),"Southbridge return guidance names the Collect button (35ca6b2f wording)");
   s.world.area=AreaId::PortlandStreet; s.refreshGateGuards();
   require(!s.wayfindingWaypoint(wx,wz),"return arrow does not route into the Rail-guarded gate");
-  require(has(s.explorationGoal(),"Collect"),"return guidance names Collect");
+  require(has(s.explorationGoal(),"Square returns you to the Market"),"return guidance names the Collect button (35ca6b2f wording)");
  }
  std::cout<<"traversability checks "<<checks<<"\n";
  return 0;

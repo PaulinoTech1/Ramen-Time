@@ -6,7 +6,8 @@
 #include <string>
 using namespace ramen;
 static int checks;
-static void check(bool ok) { ++checks; if(!ok) { std::fprintf(stderr,"counter-input check %d failed\n",checks); std::exit(1); } }
+static void checkAt(bool ok,int line) { ++checks; if(!ok) { std::fprintf(stderr,"counter-input check %d failed (line %d)\n",checks,line); std::exit(1); } }
+#define check(ok) checkAt((ok),__LINE__)
 // G2 (2026-11-11): drive a session into exploration, mirroring the boss
 // tests' exploreIn pattern.
 static void exploreIn(Session& s,AreaId area,unsigned presence=1) {
@@ -28,13 +29,14 @@ int main() {
  std::array<Input,12> topIn{}; topIn[0].connected=true;
  for(int t=0;t<25;t++) top.step(topIn,1);
  topIn[0].fire=true; top.step(topIn,1);
- check(top.meal.diners[0].tray[0]==1 && top.meal.diners[0].tickets==tickets-1);
+ // 46c833ce: orders are eaten at once, so the tray stays empty.
+ check(top.meal.diners[0].tray[0]==0 && top.meal.diners[0].tickets==tickets-1);
  for(int t=0;t<10;t++) top.step(topIn,1);
- check(top.meal.diners[0].tray[0]==1); // held confirm never repeats a purchase
+ check(top.meal.diners[0].tickets==tickets-1); // held confirm never repeats a purchase
  topIn[0].fire=false; top.step(topIn,1); topIn[0].z=1; top.step(topIn,1); topIn[0].z=0; top.step(topIn,1);
  check(top.meal.diners[0].cursor==1);
  topIn[0].interact=true; top.step(topIn,1); topIn[0].interact=false; top.step(topIn,1);
- check(top.meal.diners[0].tray[1]==1 && top.meal.diners[0].tickets==tickets-5);
+ check(top.meal.diners[0].tray[1]==0 && top.meal.diners[0].tickets==tickets-5);
  // Select the existing rematch action, preserving the recorded four-egg opening.
  for(int n=1;n<kActionFightAgain;n++) { topIn[0].z=1; top.step(topIn,1); topIn[0].z=0; top.step(topIn,1); }
  check(top.meal.diners[0].cursor==kActionFightAgain);
@@ -51,10 +53,19 @@ int main() {
  full.progress.result=RunResult::Victory; full.arena.targetHealth=0; full.meal.open();
  auto& diner=full.meal.diners[0]; diner.fullness=0; diner.tickets=9; diner.tray[0]=5; diner.tray[1]=1;
  check(full.counterMenuHint(0).find("tray is full")!=std::string::npos);
- check(full.focusCounterAction(0,3) && diner.cursor==kFoodCount && diner.trayCount()==6 && diner.tickets==9);
+ // Kuru tray items (from an older save) have no eat action since 46c833ce,
+ // so the eat shortcut does not focus them.
+ check(!full.focusCounterAction(0,3) && diner.trayCount()==6 && diner.tickets==9);
+ // Regression: a Kuru item in slot 3 used to send the cursor to
+ // kFoodCount+3, which is Fight Again.
+ diner.tray={0,0,0,1,0}; diner.cursor=0;
+ check(!full.focusCounterAction(0,3) && diner.cursor==0);
+ // A carried Miss bowl is the eat shortcut's target.
+ diner.tray={0,0,0,0,0}; diner.missTray={1,0,0};
+ check(full.focusCounterAction(0,3) && diner.cursor==kActionEatMissBase);
  topIn={}; topIn[0].connected=true; for(int t=0;t<25;t++) full.step(topIn,1);
  topIn[0].fire=true; full.step(topIn,1); topIn[0].fire=false; full.step(topIn,1);
- check(diner.fullness==8 && diner.trayCount()==5 && diner.tickets==9);
+ check(diner.fullness==35 && diner.missTrayCount()==0 && diner.tickets==9);
  check(full.focusCounterAction(0,4) && full.meal.counterOpen && diner.cursor==kActionFightAgain);
  check(!full.focusCounterAction(12,3) && !full.focusCounterAction(0,99));
  full.cat.menuOpen=true;
@@ -268,17 +279,17 @@ int main() {
   check(p.openCat() && p.cat.menuOpen); // no modal open: the cat menu still opens
  }
  // T6 (A9): an RTMEAL v2 record with the counter open loads (missTray
- // empty, antidotes kept), Miss Ramen refuses a full combined tray, and
- // the record re-saves as v4 and round-trips.
+ // empty, antidotes kept), a Miss order is eaten at once (46c833ce), and
+ // the record re-saves as v5 and round-trips.
  {
   const std::string payload="1 1 40 8 0 6 0 0 0 0 40 8 0 0 0 0 0 0 40 8 0 0 0 0 0 0 40 8 0 0 0 0 0 0 2 0 0 0";
   const std::string v2="RTMEAL 2 "+std::to_string(mealHash(payload))+"\n"+payload;
   Session s; s.fortune.page=3; s.opening=MarketOpening::afterOrder(); s.progress.result=RunResult::Victory; s.arena.targetHealth=0;
   const bool loaded=loadMealState(v2,s.meal);
-  const bool missFull=orderMiss(s.meal.diners[0],0)==MealResult::TrayFull;
+  const bool missEats=orderMiss(s.meal.diners[0],0)==MealResult::Ate; // 46c833ce: eaten at once, no tray cap
   Restaurant again; const std::string v3=saveMealState(s.meal); const bool re=loadMealState(v3,again) && saveMealState(again)==v3;
   std::array<Input,12> in{}; in[0].connected=true; for(int t=0;t<5;t++) s.step(in,1);
-  check(loaded && s.meal.counterOpen && s.meal.diners[0].tray[0]==6 && s.meal.diners[0].missTrayCount()==0 && s.meal.diners[0].antidotes==2 && missFull && v3.rfind("RTMEAL 4 ",0)==0 && re);
+  check(loaded && s.meal.counterOpen && s.meal.diners[0].tray[0]==6 && s.meal.diners[0].missTrayCount()==0 && s.meal.diners[0].antidotes==2 && missEats && v3.rfind("RTMEAL 5 ",0)==0 && re);
  }
  // F1/F2 (hardware session 2026-11-26): a Miss Ramen bowl carried back
  // can be eaten at the Kuru counter, and the Selected line names every
@@ -294,6 +305,10 @@ int main() {
   in[0].fire=true; s.step(in,1); in[0].fire=false; s.step(in,1);
   check(d.missTray[0]==1 && d.fullness==74 && tierOf(d.fullness)==HungerTier::Satisfied && d.tickets==0);
   check(resultText(d).find("Ate #812")!=std::string::npos);
+  // Regression (46c833ce layout): Fight Again and Leave sit at kFoodCount+3/+4
+  // and used to read as "Eat <Kuru dish>".
+  d.cursor=kActionFightAgain; check(s.counterMenuHint(0).find("Selected: Challenge the Golden Chicken")!=std::string::npos);
+  d.cursor=kActionLeave; check(s.counterMenuHint(0).find("Selected: Leave counter")!=std::string::npos);
   d.cursor=kActionAntidote; check(s.counterMenuHint(0).find("Selected: Buy Antidote")!=std::string::npos);
   d.cursor=kActionFestival; check(s.counterMenuHint(0).find("Selected: Super Bowl Ramen Festival")!=std::string::npos);
   d.cursor=kActionTalk; check(s.counterMenuHint(0).find("Selected: Talk to Mabel")!=std::string::npos);

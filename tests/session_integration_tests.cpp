@@ -1295,7 +1295,9 @@ int main() {
    const auto guide=s.explorationGuideText(3);
    const auto gatePos=guide.find("AT GATE - ");
    const auto talkPos=guide.find("Confirm to talk");
-   require(gatePos!=std::string::npos && talkPos!=std::string::npos && gatePos<talkPos,"the guarded gate line precedes NPC talk lines in the guide head");
+   // 0d0fda56 puts talk prompts first in the head; the gate feedback must
+   // still not be buried: it sits within the first four lines.
+   require(gatePos!=std::string::npos && talkPos!=std::string::npos && std::count(guide.begin(),guide.begin()+static_cast<std::ptrdiff_t>(gatePos),'\n')<=3,"the guarded gate line stays in the first four lines of the guide head");
    auto go=idle(); go[0].interact=true; s.step(go,3);
    require(s.world.area==AreaId::Canal,"the guarded crossing remains blocked while the guard lives");
   }

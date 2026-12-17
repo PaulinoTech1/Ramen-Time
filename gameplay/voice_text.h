@@ -304,7 +304,9 @@ inline std::string voiceShapeModalText(const std::string& display,bool dropSafet
    continue;
   }
   std::string kept=line;
-  if((kept.rfind("STAGE ",0)==0 || kept.rfind("PRESSURE CHALLENGE",0)==0)) {
+  // cf2b1ae3 retitled the challenge heading "[The Perfect Pressure] Batch N
+  // of 3 ..."; its control hints are stripped the same way.
+  if((kept.rfind("STAGE ",0)==0 || kept.rfind("PRESSURE CHALLENGE",0)==0 || kept.rfind("[The Perfect Pressure]",0)==0)) {
    const auto bar=kept.find(" | ");
    if(bar!=std::string::npos) kept=kept.substr(0,bar);
   }

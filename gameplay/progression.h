@@ -50,7 +50,10 @@ struct CampaignProgress {
    bool down=active&&(in[i].interact||in[i].fire),edge=down&&!confirmHeld[i]; confirmHeld[i]=down;
    float z=active?Arena::safe(in[i].z):0; int direction=z<-.5f?-1:z>.5f?1:0;
    cursor[i]=((cursor[i]%18)+18)%18; // corrupt cursor normalizes, never stays negative
-   if(direction && !navHeld[i]) cursor[i]=(cursor[i]+direction+18)%18;
+   // A notice describes the last press on the item it was pressed on;
+   // moving to another sauce clears it, so "Not enough tickets" or
+   // "Equipped" never sits beside a different item.
+   if(direction && !navHeld[i]) { cursor[i]=(cursor[i]+direction+18)%18; notice[i]=0; }
    navHeld[i]=std::abs(z)>.3f;
    if(edge) select(i,cursor[i],meal);
   }
@@ -91,7 +94,7 @@ inline std::string progressText(const CampaignProgress& p,const Restaurant& meal
   else if(item.quest[0]!=0) text+=std::string(" | Earned by completing ")+item.quest;
   else { text+=" | Cost "+std::to_string(item.price); if(meal.diners[i].tickets<item.price) text+=" (need "+std::to_string(item.price-meal.diners[i].tickets)+" more)"; }
   text+=" | Equipped: "+std::string(kSoy[static_cast<std::size_t>(equipped)].name);
-  if(p.notice[i]==1) text+=" | Not enough tickets"; if(p.notice[i]==2) text+=" | Equipped"; if(p.notice[i]==3) text+=" | Earned by completing a quest, not bought"; if(p.notice[i]==4) text+=" | Bought for "+std::to_string(p.lastPaid[i])+" tickets ("+std::to_string(meal.diners[i].tickets)+" left), equipped"; text+='\n';
+  if(p.notice[i]==1) text+=" | Not enough tickets"; if(p.notice[i]==2) text+=" | Equipped"; if(p.notice[i]==3 && item.quest[0]==0) text+=" | Earned by completing a quest, not bought"; /* a quest item already names its quest above */ if(p.notice[i]==4) text+=" | Bought for "+std::to_string(p.lastPaid[i])+" tickets ("+std::to_string(meal.diners[i].tickets)+" left), equipped"; text+='\n';
  }
  if(!p.shopOpen) {
   if(p.result==RunResult::Victory) text+=p.openingVictory&&p.kind==RunKind::Opening?"SECRET OPENING VICTORY | You won. Your victory is saved.\n":"VICTORY RECORDED | The chicken leaves.\n";

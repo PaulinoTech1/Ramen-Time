@@ -88,7 +88,8 @@ int main() {
   HEAP_SESSION(s); exploreIn(s,AreaId::Market);
   s.progress.defeats=1; s.missInterior.sequenceComplete=true;
   require(s.questGuidance().size()<=260,"reader: current step short");
-  require(s.explorationGoal().find("6)")!=std::string::npos,"reader: full steps in journal derivation");
+  // 35ca6b2f: the goal names one scene, not the old six-step list.
+  require(s.explorationGoal().find("The errand is done.")!=std::string::npos && s.explorationGoal().find("6)")==std::string::npos,"reader: one scene, not a six-step list (35ca6b2f)");
  }
  // Shopper shape: shop visit text names counter and exit, no fight.
  {

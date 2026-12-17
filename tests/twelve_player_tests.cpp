@@ -192,9 +192,9 @@ int main() {
   Restaurant r;
   r.diners[11].fullness=9; r.diners[11].tickets=7; r.diners[11].antidotes=2;
   const auto text=saveMealState(r);
-  require(text.rfind("RTMEAL 4 ",0)==0,"meal saves at version 4");
+  require(text.rfind("RTMEAL 5 ",0)==0,"meal saves at version 5 (RTMEAL 5 adds the Kuru health-buff flag)");
   Restaurant back;
-  require(loadMealState(text,back),"meal v4 loads");
+  require(loadMealState(text,back),"meal v5 loads");
   require(back.diners[11].fullness==9 && back.diners[11].tickets==7 && back.diners[11].antidotes==2,"slot 11 diner survives");
  }
  {
@@ -286,7 +286,7 @@ int main() {
    std::istringstream in(current.substr(current.find('\n')+1));
    std::vector<std::string> tok; std::string t;
    while(in>>t) tok.push_back(t);
-   require(tok.size()==146,"v4 meal payload has 146 tokens");
+   require(tok.size()==158,"v5 meal payload has 158 tokens (146 + 12 Kuru buff flags)");
    std::string payload;
    for(int i=0;i<34;i++) payload+=tok[static_cast<std::size_t>(i)]+' ';
    for(int i=98;i<102;i++) payload+=tok[static_cast<std::size_t>(i)]+' ';
