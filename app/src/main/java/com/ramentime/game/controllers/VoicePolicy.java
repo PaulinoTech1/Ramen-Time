@@ -132,6 +132,9 @@ final class VoicePolicy {
   // Awestruck voice (Boss 2026-12-17): Vera Lumen praises bright
   // and breathless, scoped to this one speaker only.
   if(lower.equals("vera lumen")) return 1.07f;
+  // Cheering voice (Boss 2026-12-17): Marty Vale celebrates loud
+  // and bright, scoped to this one speaker only.
+  if(lower.equals("marty vale")) return 1.06f;
   // Deeper, resonant timbre for heavy bosses and titans.
   if(lower.contains("titan") || lower.contains("emperor") || lower.contains("warden")
      || lower.contains("rooster") || lower.contains("susano") || lower.contains("conductor")) return 0.90f;
@@ -156,6 +159,9 @@ final class VoicePolicy {
   if(speaker.equalsIgnoreCase("silas vane")) return 1.11f;
   // Awestruck cadence: Lumen rushes her wonder (see characterPitch).
   if(speaker.equalsIgnoreCase("vera lumen")) return 1.12f;
+  // Cheering cadence: Vale talks fast, word on the street
+  // (see characterPitch).
+  if(speaker.equalsIgnoreCase("marty vale")) return 1.13f;
   int h=characterVoiceSlot(speaker,4);
   float[] offsets={0.96f,0.99f,1.02f,1.05f};
   return offsets[h];

@@ -65,6 +65,7 @@
 #include "egg_preacher_monologue.h"
 #include "false_flag_monologue.h"
 #include "visionary_monologue.h"
+#include "four_chickens_monologue.h"
 #include "story_npc_bodies.h"
 #include "npc_separation.h"
 #include "npc_selection.h"
@@ -2942,6 +2943,25 @@ struct Session {
   }
   return out;
  }
+ // Four chickens prompt (Boss 2026-12-17): Marty Vale only stands
+ // on Norwich Street after the player has defeated at least four
+ // chickens, counted by sealCount (defeated regional chickens, one
+ // seal each, gameplay/boss_progress.h); before that there are not
+ // four birds down for him to celebrate.
+ bool fourChickensPresent() const { return sealCount(bossProgress)>=4; }
+ std::string fourChickensPromptLines(unsigned presence) const {
+  std::string out;
+  if(!fourChickensPresent()) return out;
+  for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0 && !world.nearGate(i) &&
+      nearFourChickens(world.area,world.walkers[i].x,world.walkers[i].z)) {
+   if(!out.empty()) out+='\n';
+   appendPlayerLabel(out,i);
+   out+=fourChickens.active() && fourChickens.owner==static_cast<int>(i)
+     ?": Press Confirm for the next page of Marty Vale's celebration, or Dodge to walk away."
+     :": Press Confirm to talk to Marty Vale. Four birds down, and he is counting.";
+  }
+  return out;
+ }
  // Story-quest NPC body prompt: one line per present player at a
  // body's Market table whose Confirm press would talk to that
  // body. Mirrors the routing precedence above the body branch
@@ -3000,7 +3020,7 @@ struct Session {
   };
   const auto b=talkPromptBlocks(presence);
   add(b.selection); add(b.chat); add(b.npc); add(b.walkup); add(b.crazy);
-  add(b.preacher); add(b.falseFlag); add(b.visionary); add(b.storyBody);
+  add(b.preacher); add(b.falseFlag); add(b.visionary); add(b.fourChickens); add(b.storyBody);
   return out;
  }
  // The nine talk-prompt blocks, derived once. The exploration guide
@@ -3008,9 +3028,9 @@ struct Session {
  // talk leads), so it derives them once and hands them to both: each
  // block is several string builds, and building them twice was a
  // third of the guide's heap allocations every frame.
- struct TalkPromptBlocks { std::string selection,chat,npc,walkup,crazy,preacher,falseFlag,visionary,storyBody; };
+ struct TalkPromptBlocks { std::string selection,chat,npc,walkup,crazy,preacher,falseFlag,visionary,fourChickens,storyBody; };
  TalkPromptBlocks talkPromptBlocks(unsigned presence) const {
-  return {selectionPromptLines(presence),chatPromptLines(presence),npcPromptLines(presence),walkupPromptLines(presence),crazyNpcPromptLines(presence),eggPreacherPromptLines(presence),falseFlagPromptLines(presence),visionaryPromptLines(presence),storyNpcBodyPromptLines(presence)};
+  return {selectionPromptLines(presence),chatPromptLines(presence),npcPromptLines(presence),walkupPromptLines(presence),crazyNpcPromptLines(presence),eggPreacherPromptLines(presence),falseFlagPromptLines(presence),visionaryPromptLines(presence),fourChickensPromptLines(presence),storyNpcBodyPromptLines(presence)};
  }
  static std::string nearbyTalkPromptFrom(const TalkPromptBlocks& b) {
   std::string out;
@@ -3020,7 +3040,7 @@ struct Session {
    out+=block;
   };
   add(b.selection); add(b.chat); add(b.npc); add(b.walkup); add(b.crazy);
-  add(b.preacher); add(b.falseFlag); add(b.visionary); add(b.storyBody);
+  add(b.preacher); add(b.falseFlag); add(b.visionary); add(b.fourChickens); add(b.storyBody);
   return out;
  }
  // Batch F (R5): the signal vocabulary, defined once here and reused
@@ -3853,6 +3873,8 @@ struct Session {
   if(!falseFlagPrompt.empty()) { if(!head.empty()) head+="\n"; head+=falseFlagPrompt; }
   const auto& visionaryPrompt=talkBlocks.visionary;
   if(!visionaryPrompt.empty()) { if(!head.empty()) head+="\n"; head+=visionaryPrompt; }
+  const auto& fourChickensPrompt=talkBlocks.fourChickens;
+  if(!fourChickensPrompt.empty()) { if(!head.empty()) head+="\n"; head+=fourChickensPrompt; }
   const auto& storyBodyPrompt=talkBlocks.storyBody;
   if(!storyBodyPrompt.empty()) { if(!head.empty()) head+="\n"; head+=storyBodyPrompt; }
   }
@@ -5481,6 +5503,10 @@ struct Session {
  // praise state. Transient, never saved; see
  // gameplay/visionary_monologue.h.
  VisionaryMonologue visionary{};
+ // Four chickens monologue (Boss 2026-12-17): Marty Vale's paged
+ // celebration state. Transient, never saved; see
+ // gameplay/four_chickens_monologue.h.
+ FourChickensMonologue fourChickens{};
  // Called by interaction handlers after they publish a character's line.
  void markNpcDialogue(std::string line) {
   npcDialogueBanner=ambientText;
@@ -8692,7 +8718,8 @@ struct Session {
        || (eggPreacherPresent() && nearEggPreacher(world.area,world.walkers[i].x,world.walkers[i].z))
        || (falseFlagPresent() && nearFalseFlag(world.area,world.walkers[i].x,world.walkers[i].z))
        || (visionaryPresent() && nearVisionary(world.area,world.walkers[i].x,world.walkers[i].z))
-       || nearStoryNpcBody(world.area,world.walkers[i].x,world.walkers[i].z)) continue; // Anselm, Amos, Silas, Vera, and the story bodies answer themselves
+       || (fourChickensPresent() && nearFourChickens(world.area,world.walkers[i].x,world.walkers[i].z))
+       || nearStoryNpcBody(world.area,world.walkers[i].x,world.walkers[i].z)) continue; // Anselm, Amos, Silas, Vera, Marty, and the story bodies answer themselves
     // E3: a Convergence seat press (or secret-gate choice) wins over a page turn.
     if(world.area==AreaId::WorcesterCommon && world.nearConvergenceCircle(i)
        && (convergence.nearNextSeat(world.walkers,i) || susanoGateOpen(bossProgress,domain))) continue;
@@ -9183,6 +9210,21 @@ struct Session {
     if(!ownerHere || dodgeEdge) {
      visionary.dismiss(); visionary.dodgeHeld=false;
      if(ambientText.rfind("[!] VERA LUMEN",0)==0) { ambientText.clear(); ambientTextTicks=0; }
+     voice.stop();
+    }
+   }
+   // Four chickens upkeep: Dodge, walking away, leaving the area,
+   // or a disconnect ends the celebration cleanly and stops speech.
+   if(fourChickens.active()) {
+    const int owner=fourChickens.owner;
+    const bool ownerHere=owner>=0 && owner<12 && (presence&(1u<<static_cast<unsigned>(owner)))!=0
+      && in[static_cast<unsigned>(owner)].connected
+      && nearFourChickens(world.area,world.walkers[static_cast<unsigned>(owner)].x,world.walkers[static_cast<unsigned>(owner)].z);
+    const bool dodgeEdge=ownerHere && in[static_cast<unsigned>(owner)].dodge && !fourChickens.dodgeHeld;
+    if(ownerHere) fourChickens.dodgeHeld=in[static_cast<unsigned>(owner)].dodge;
+    if(!ownerHere || dodgeEdge) {
+     fourChickens.dismiss(); fourChickens.dodgeHeld=false;
+     if(ambientText.rfind("[!] MARTY VALE",0)==0) { ambientText.clear(); ambientTextTicks=0; }
      voice.stop();
     }
    }
@@ -9897,6 +9939,24 @@ struct Session {
       ambientText=visionary.bannerText();
       markNpcDialogue(visionary.speechText());
       ambientTextTicks=ajitamaLoreDwellTicks(visionary.pageText(),longerPrompts);
+     }
+     world.requireRelease(); return;
+    }
+    // Four chickens monologue (Boss 2026-12-17): Confirm at Marty
+    // Vale's Norwich Street spot starts his verbatim celebration,
+    // page by page; each further Confirm advances, the press past
+    // the last page ends it, and talking again restarts it. He is
+    // only present after at least four chickens are defeated
+    // (sealCount>=4). Player-initiated and repeatable, never
+    // forced, no save state. Routes after roster talk, Crowe,
+    // Amos, Silas, and Vera, before walk-ups.
+    if(fourChickensPresent() && !world.nearGate(i) && nearFourChickens(world.area,world.walkers[i].x,world.walkers[i].z)) {
+     if(fourChickens.advance(static_cast<int>(i))<0) {
+      ambientText.clear(); ambientTextTicks=0; voice.stop();
+     } else {
+      ambientText=fourChickens.bannerText();
+      markNpcDialogue(fourChickens.speechText());
+      ambientTextTicks=ajitamaLoreDwellTicks(fourChickens.pageText(),longerPrompts);
      }
      world.requireRelease(); return;
     }
