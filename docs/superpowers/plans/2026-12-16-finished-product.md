@@ -474,6 +474,7 @@ Needs the owner with two DualSense controllers.
 | M4 | DualSense over Bluetooth | Join, move, and fight work. Rumble works. Adaptive triggers are optional (DEC-8): record what you feel. |
 | M5 | Pull one USB pad mid-fight, wait 5 s, plug it back in | Nothing stays held, the player can rejoin or the slot resumes, and there is no crash |
 | M6 | Turn off a Bluetooth pad while a menu is open | The menu can still be closed. Nothing is stuck. |
+| M7 | Lifecycle L7 from HW-1, moved here by the owner 2026-12-17 (needs the owner at the phone): airplane mode on (`adb shell cmd connectivity airplane-mode enable`); cold launch, Continue, walk, open the map, enter a counter, start and leave a fight; then airplane mode off (by hand if adb does not come back within 2 minutes) and `adb connect` | Everything works offline. Optional network features show a clear message and do not crash. |
 
 - [ ] **Step 1:** Preflight, backups, and install the latest `hwtest`.
 - [ ] **Step 2:** Run M1–M6 and write the report. Add every FAIL to the ledger.
