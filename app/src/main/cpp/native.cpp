@@ -1619,6 +1619,16 @@ void drawDistrict(unsigned presence) {
       if (ramen::npcVisible(ramen::kFourChickensX, ramen::kFourChickensZ, vale.height, currentCameraFrame, aspect, marketProjection))
         drawNpc(ramen::kFourChickensX, ramen::kFourChickensZ, vale, npcTicks);
     }
+    // Four lives (Boss 2026-12-17): Odell Fenn stands on
+    // Shrewsbury Street after at least four chickens are defeated,
+    // flat cap and notebook of tallies, visibly a person to talk
+    // to before he is arithmetic to hear.
+    if (world.area == ramen::kFourLivesArea && session.fourLivesPresent()) {
+      const ramen::NpcLook fenn{0.30f,0.36f,0.30f, 0.78f,0.72f,0.62f, 0.24f,0.20f,0.16f, 0.99f,0.f,
+        ramen::NpcHeadwear::FlatCap,ramen::NpcFront::Tie,ramen::NpcBack::Notebook};
+      if (ramen::npcVisible(ramen::kFourLivesX, ramen::kFourLivesZ, fenn.height, currentCameraFrame, aspect, marketProjection))
+        drawNpc(ramen::kFourLivesX, ramen::kFourLivesZ, fenn, npcTicks);
+    }
     // Story-quest NPC bodies (Boss 2026-12-15, mandatory-spine
     // subset): the engineers, debate teams, mathematician, and
     // student stand at counter-adjacent Market tables, always
