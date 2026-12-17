@@ -1609,6 +1609,16 @@ void drawDistrict(unsigned presence) {
       if (ramen::npcVisible(ramen::kVisionaryX, ramen::kVisionaryZ, lumen.height, currentCameraFrame, aspect, marketProjection))
         drawNpc(ramen::kVisionaryX, ramen::kVisionaryZ, lumen, npcTicks);
     }
+    // Four chickens (Boss 2026-12-17): Marty Vale stands on
+    // Norwich Street after at least four chickens are defeated,
+    // cap and satchel of street word, visibly a person to talk to
+    // before he is a celebration to hear.
+    if (world.area == ramen::kFourChickensArea && session.fourChickensPresent()) {
+      const ramen::NpcLook vale{0.18f,0.48f,0.30f, 0.92f,0.72f,0.20f, 0.62f,0.44f,0.32f, 1.02f,0.f,
+        ramen::NpcHeadwear::Cap,ramen::NpcFront::None,ramen::NpcBack::Satchel};
+      if (ramen::npcVisible(ramen::kFourChickensX, ramen::kFourChickensZ, vale.height, currentCameraFrame, aspect, marketProjection))
+        drawNpc(ramen::kFourChickensX, ramen::kFourChickensZ, vale, npcTicks);
+    }
     // Story-quest NPC bodies (Boss 2026-12-15, mandatory-spine
     // subset): the engineers, debate teams, mathematician, and
     // student stand at counter-adjacent Market tables, always
