@@ -6240,6 +6240,12 @@ struct Session {
    ++placed;
   }
   if(placed==0) { world.walkers[0].x=place.x; world.walkers[0].z=place.z; }
+  // D19: the placement moved the party, so it is an autosave trigger
+  // like every other district change (no new save record). Android
+  // reads the watermark before placing, so the next frame writes the
+  // restored state to the slot; a Bundle restore after a background
+  // kill (L4: a meeting mid fight) then survives a later force-stop.
+  progress.changed();
  }
  // Credit-log save/restore (expansion Phase H): the RTAPPLIED 1
  // record under the "creditApplied" key. Transactional restore: a
