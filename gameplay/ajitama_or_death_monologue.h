@@ -15,7 +15,11 @@ namespace ramen {
 // player has defeated at least four chickens, counted by
 // sealCount (gameplay/boss_progress.h: defeated regional
 // chickens, one seal each); before that there is no revolution
-// for her to declare and she is not there to prompt for.
+// for her to declare and she is not there to prompt for. At
+// eight defeated chickens she disappears (Boss continuity
+// 2026-12-17): the Golden Chicken ripped her apart with a black
+// hole, as Walter Pruitt recounts in the eight chickens
+// monologue, so she stands only from four to seven seals.
 // The monologue text below ships VERBATIM as Boss wrote it (441
 // bytes, 82 words, 3 paragraphs), em dashes included as a Boss
 // verbatim exception; do not edit, shorten, or paraphrase it.
