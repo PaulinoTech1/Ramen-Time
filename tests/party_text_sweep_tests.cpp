@@ -98,6 +98,8 @@ bool isKnownThirdPersonLore(const std::string& surface, const std::string& text)
  if (text.find("holds it all together") != std::string::npos) return true;
  if (text.find("Hold {Guard} and {Confirm} together") != std::string::npos) return true;
  if (surface == "npc_tpu_brain_vocab[34]") return true;
+ if (text.find("They were humble, those old cooks.") != std::string::npos) return true;
+ if (text.find("A man who cooks for himself and others") != std::string::npos) return true;
  if (text.find("June cooks at Miss Ramen") != std::string::npos &&
      text.find("whole party") == std::string::npos) return true;
  return false;

@@ -103,3 +103,16 @@ before-times lines sit in area dialogue, outside the
 counted 24-speaker ajitama lore distribution, so the
 Shell Shock plurality (10/24) is unchanged. Text only,
 no save-format change, canon and Crowe untouched.
+
+## Follow-up: rivalry, humility, and chicken lore, 2026-12-17
+
+Owner-approved rivalry and pride lines plus humility lore
+placed in area dialogue. In-world proverb: the richest
+boughs hang lowest. Humble cooks never brought on the
+wrath of the chickens, and no line states what the
+chickens did; the player infers it. Eighteen lines total
+in the set, ten rivalry and eight humility, three already
+placed by the theme pass (Marco, Ray, Hugo) and fifteen
+new, one per speaker at most for this set. Text only, no
+save-format change, canon and Crowe untouched, Shell
+Shock distribution unchanged.
