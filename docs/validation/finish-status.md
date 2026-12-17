@@ -1,14 +1,14 @@
 # Finish status (plan: docs/superpowers/plans/2026-12-16-finished-product.md)
 
 Last updated: 2026-12-16 23:59 by Claude (Opus 5.5) on PS5KILLER
-Next task: 3.1 HW-0 smoke (Thu Dec 17), needs the owner's "go" that day (DEC-5) and an hwtest build signed with the owner's key
-Blocked on: owner review of PRs #352-#359; owner decisions on balance (35ca6b2f), goldens and checksum; signing key (this PC's debug key is 6c323ad9, not 8f69835b)
+Next task: 3.1 HW-0 smoke (Thu Dec 17), needs the owner's "go" that day (DEC-5)
+Blocked on: owner review of PRs #352-#359; owner decisions on balance (35ca6b2f), goldens and checksum
 
 | Task | State | Branch / PR | Evidence | Date |
 |---|---|---|---|---|
 | 0.1 | DONE | #345 merged; decisions in finish/0.1-status-decisions | owner said "use the defaults" in chat 2026-12-16 | 2026-12-16 |
 | 0.2 | DONE | #346 merged | HOST full gate on main 5288ad52: 545/553, the 8 owner suites fail, checksum 3062, NDK PASS | 2026-12-16 |
-| 0.3 | DONE | finish/0.3-build-rc #354 | HOST: negative exit 1; positive refuses this PC's 6c323ad9 key; passes with -ExpectedCertPrefix 6c323ad9 | 2026-12-16 |
+| 0.3 | DONE | finish/0.3-build-rc #354 | HOST: negative exit 1; hwtest passes with either PC's key; com.ramentime.game refused unless 8f69835b | 2026-12-16 |
 | 0.4 | DONE | finish/0.4-doc-gate-numbers #355 | docs only | 2026-12-16 |
 | 0.5 | DONE (java-gate still red: lint in BtTriggerRelay, Shizuku jar) | finish/0.5-virtual-gamepad #353 | HOST: virtual gamepad 3140, chaos 658, haptics 132, run-java-checks PASS | 2026-12-16 |
 | 1.1 | DONE | finish/1.1-defect-audit #356 | docs/validation/defect-audit-2026-12-17.md | 2026-12-16 |
@@ -52,7 +52,7 @@ Still the owner's (not covered by the defaults; carried from the 1.4 handoff):
 3. Guide order: talk prompts before the gate line (0d0fda56).
 4. Wording: "(Collect)" dropped from the Market line (35ca6b2f); the 283-char Recovery line.
 5. Fight-tick allocations 80 -> 81 per 600 ticks, unexplained.
-6. Signing: plan section 1 requires the 8f69835b key; PS5KILLER's debug.keystore is 6c323ad9. Hardware-session builds must come from the owner's PC (or the owner's key on this PC). hwtest 0.1.121 (PR #352, 6c323ad9) is installed on the Pixel at the owner's request; a later 8f69835b hwtest needs an uninstall of hwtest first (test package, no campaign).
+6. Signing, decided 2026-12-16 (owner: "accept both keys, there are 2 working PCs"): hwtest builds may be signed 8f69835b (owner's PC) or 6c323ad9 (PS5KILLER); com.ramentime.game only 8f69835b (PR #354 and plan section 1). hwtest 0.1.121 on the Pixel is 6c323ad9; an hwtest from the owner's PC needs `adb uninstall com.ramentime.hwtest` first.
 7. Java gate lint: 7 errors in BtTriggerRelay.java (BLUETOOTH_CONNECT not declared, blocked private API at target 37, API-31 calls with minSdk 29). Fixing needs a permission or reworking optional content.
 
 ## Checkpoints (Task 2.2)
