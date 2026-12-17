@@ -126,6 +126,9 @@ final class VoicePolicy {
   // Preacher voice (Boss 2026-12-17): Brother Amos Tally sermons
   // low and carrying, scoped to this one speaker only.
   if(lower.equals("amos tally")) return 0.94f;
+  // Conspiracy voice (Boss 2026-12-17): Silas Vane accuses low and
+  // certain, scoped to this one speaker only.
+  if(lower.equals("silas vane")) return 0.92f;
   // Deeper, resonant timbre for heavy bosses and titans.
   if(lower.contains("titan") || lower.contains("emperor") || lower.contains("warden")
      || lower.contains("rooster") || lower.contains("susano") || lower.contains("conductor")) return 0.90f;
@@ -145,6 +148,9 @@ final class VoicePolicy {
   if(speaker.equalsIgnoreCase("anselm crowe")) return 1.14f;
   // Preacher cadence: Tally builds, he does not rant (see characterPitch).
   if(speaker.equalsIgnoreCase("amos tally")) return 1.08f;
+  // Conspiracy cadence: Vane presses his case faster than Tally
+  // preaches, slower than Crowe rants (see characterPitch).
+  if(speaker.equalsIgnoreCase("silas vane")) return 1.11f;
   int h=characterVoiceSlot(speaker,4);
   float[] offsets={0.96f,0.99f,1.02f,1.05f};
   return offsets[h];

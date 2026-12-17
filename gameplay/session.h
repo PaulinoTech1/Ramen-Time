@@ -63,6 +63,7 @@
 #include "ajitama_lore.h"
 #include "crazy_npc_monologue.h"
 #include "egg_preacher_monologue.h"
+#include "false_flag_monologue.h"
 #include "story_npc_bodies.h"
 #include "npc_separation.h"
 #include "npc_selection.h"
@@ -2875,6 +2876,24 @@ struct Session {
   }
   return out;
  }
+ // False flag prompt (Boss 2026-12-17): Silas Vane only stands in
+ // Elm Park after the opening four-egg order has resolved (opening
+ // victory or a defeat); before that, there is no incident for him
+ // to call staged and he is not there to prompt for.
+ bool falseFlagPresent() const { return progress.openingVictory || progress.defeats>0; }
+ std::string falseFlagPromptLines(unsigned presence) const {
+  std::string out;
+  if(!falseFlagPresent()) return out;
+  for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0 && !world.nearGate(i) &&
+      nearFalseFlag(world.area,world.walkers[i].x,world.walkers[i].z)) {
+   if(!out.empty()) out+='\n';
+   appendPlayerLabel(out,i);
+   out+=falseFlag.active() && falseFlag.owner==static_cast<int>(i)
+     ?": Press Confirm for the next page of Silas Vane's accusation, or Dodge to walk away."
+     :": Press Confirm to talk to Silas Vane. He does not believe it was an accident.";
+  }
+  return out;
+ }
  // Story-quest NPC body prompt: one line per present player at a
  // body's Market table whose Confirm press would talk to that
  // body. Mirrors the routing precedence above the body branch
@@ -3716,6 +3735,8 @@ struct Session {
   if(!crazyPrompt.empty()) { if(!head.empty()) head+="\n"; head+=crazyPrompt; }
   const auto preacherPrompt=eggPreacherPromptLines(presence);
   if(!preacherPrompt.empty()) { if(!head.empty()) head+="\n"; head+=preacherPrompt; }
+  const auto falseFlagPrompt=falseFlagPromptLines(presence);
+  if(!falseFlagPrompt.empty()) { if(!head.empty()) head+="\n"; head+=falseFlagPrompt; }
   const auto storyBodyPrompt=storyNpcBodyPromptLines(presence);
   if(!storyBodyPrompt.empty()) { if(!head.empty()) head+="\n"; head+=storyBodyPrompt; }
   }
@@ -5336,6 +5357,10 @@ struct Session {
  // paged sermon state. Transient, never saved; see
  // gameplay/egg_preacher_monologue.h.
  EggPreacherMonologue eggPreacher{};
+ // False flag monologue (Boss 2026-12-17): Silas Vane's paged
+ // accusation state. Transient, never saved; see
+ // gameplay/false_flag_monologue.h.
+ FalseFlagMonologue falseFlag{};
  // Called by interaction handlers after they publish a character's line.
  void markNpcDialogue(std::string line) {
   npcDialogueBanner=ambientText;
@@ -8229,7 +8254,8 @@ struct Session {
        || (chairmanCrateWaiting() && chairmanNearCrate(world.area,world.walkers[i].x,world.walkers[i].z))
        || nearCrazyNpc(world.area,world.walkers[i].x,world.walkers[i].z)
        || (eggPreacherPresent() && nearEggPreacher(world.area,world.walkers[i].x,world.walkers[i].z))
-       || nearStoryNpcBody(world.area,world.walkers[i].x,world.walkers[i].z)) continue; // Anselm, Amos, and the story bodies answer themselves
+       || (falseFlagPresent() && nearFalseFlag(world.area,world.walkers[i].x,world.walkers[i].z))
+       || nearStoryNpcBody(world.area,world.walkers[i].x,world.walkers[i].z)) continue; // Anselm, Amos, Silas, and the story bodies answer themselves
     // E3: a Convergence seat press (or secret-gate choice) wins over a page turn.
     if(world.area==AreaId::WorcesterCommon && world.nearConvergenceCircle(i)
        && (convergence.nearNextSeat(world.walkers,i) || susanoGateOpen(bossProgress,domain))) continue;
@@ -8690,6 +8716,21 @@ struct Session {
     if(!ownerHere || dodgeEdge) {
      eggPreacher.dismiss(); eggPreacher.dodgeHeld=false;
      if(ambientText.rfind("[!] AMOS TALLY",0)==0) { ambientText.clear(); ambientTextTicks=0; }
+     voice.stop();
+    }
+   }
+   // False flag upkeep: Dodge, walking away, leaving the area, or
+   // a disconnect ends the accusation cleanly and stops its speech.
+   if(falseFlag.active()) {
+    const int owner=falseFlag.owner;
+    const bool ownerHere=owner>=0 && owner<12 && (presence&(1u<<static_cast<unsigned>(owner)))!=0
+      && in[static_cast<unsigned>(owner)].connected
+      && nearFalseFlag(world.area,world.walkers[static_cast<unsigned>(owner)].x,world.walkers[static_cast<unsigned>(owner)].z);
+    const bool dodgeEdge=ownerHere && in[static_cast<unsigned>(owner)].dodge && !falseFlag.dodgeHeld;
+    if(ownerHere) falseFlag.dodgeHeld=in[static_cast<unsigned>(owner)].dodge;
+    if(!ownerHere || dodgeEdge) {
+     falseFlag.dismiss(); falseFlag.dodgeHeld=false;
+     if(ambientText.rfind("[!] SILAS VANE",0)==0) { ambientText.clear(); ambientTextTicks=0; }
      voice.stop();
     }
    }
@@ -9369,6 +9410,23 @@ struct Session {
       ambientText=eggPreacher.bannerText();
       markNpcDialogue(eggPreacher.speechText());
       ambientTextTicks=ajitamaLoreDwellTicks(eggPreacher.pageText(),longerPrompts);
+     }
+     world.requireRelease(); return;
+    }
+    // False flag monologue (Boss 2026-12-17): Confirm at Silas
+    // Vane's Elm Park spot starts his verbatim accusation, page by
+    // page; each further Confirm advances, the press past the last
+    // page ends it, and talking again restarts it. He is only
+    // present after the opening four-egg order has resolved.
+    // Player-initiated and repeatable, never forced, no save state.
+    // Routes after roster talk, Crowe, and Amos, before walk-ups.
+    if(falseFlagPresent() && !world.nearGate(i) && nearFalseFlag(world.area,world.walkers[i].x,world.walkers[i].z)) {
+     if(falseFlag.advance(static_cast<int>(i))<0) {
+      ambientText.clear(); ambientTextTicks=0; voice.stop();
+     } else {
+      ambientText=falseFlag.bannerText();
+      markNpcDialogue(falseFlag.speechText());
+      ambientTextTicks=ajitamaLoreDwellTicks(falseFlag.pageText(),longerPrompts);
      }
      world.requireRelease(); return;
     }
