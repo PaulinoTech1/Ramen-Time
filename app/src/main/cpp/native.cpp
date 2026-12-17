@@ -1639,6 +1639,16 @@ void drawDistrict(unsigned presence) {
       if (ramen::npcVisible(ramen::kAjitamaOrDeathX, ramen::kAjitamaOrDeathZ, vega.height, currentCameraFrame, aspect, marketProjection))
         drawNpc(ramen::kAjitamaOrDeathX, ramen::kAjitamaOrDeathZ, vega, npcTicks);
     }
+    // Eight chickens (Boss 2026-12-17): Walter Pruitt stands in
+    // the Canal District after at least eight chickens are
+    // defeated, flat cap and notebook of tallies, visibly a
+    // person to talk to before he is a reckoning to hear.
+    if (world.area == ramen::kEightChickensArea && session.eightChickensPresent()) {
+      const ramen::NpcLook pruitt{0.30f,0.32f,0.36f, 0.78f,0.76f,0.70f, 0.40f,0.30f,0.24f, 0.99f,0.f,
+        ramen::NpcHeadwear::FlatCap,ramen::NpcFront::None,ramen::NpcBack::Notebook};
+      if (ramen::npcVisible(ramen::kEightChickensX, ramen::kEightChickensZ, pruitt.height, currentCameraFrame, aspect, marketProjection))
+        drawNpc(ramen::kEightChickensX, ramen::kEightChickensZ, pruitt, npcTicks);
+    }
     // Story-quest NPC bodies (Boss 2026-12-15, mandatory-spine
     // subset): the engineers, debate teams, mathematician, and
     // student stand at counter-adjacent Market tables, always

@@ -127,6 +127,17 @@ int main() {
  require(sealCount(before.bossProgress)==4,"counter reads four defeated chickens");
  require(before.ajitamaOrDeathPresent(),"present at four defeated chickens");
  require(has(before.ajitamaOrDeathPromptLines(1),"Marisol Vega"),"prompt names her at four");
+ // Disappearance (Boss continuity 2026-12-17): at eight defeated
+ // chickens the Golden Chicken's black hole has taken her, so
+ // she is absent, no prompt, Confirm does not start her sermon.
+ markSeals(before,7);
+ require(before.ajitamaOrDeathPresent(),"present at seven defeated chickens");
+ markSeals(before,8);
+ require(sealCount(before.bossProgress)==8,"counter reads eight defeated chickens");
+ require(!before.ajitamaOrDeathPresent(),"absent at eight, taken by the black hole");
+ require(before.ajitamaOrDeathPromptLines(1).empty(),"no prompt at eight");
+ pressInteract(before);
+ require(!before.ajitamaOrDeath.active(),"no sermon at eight");
 
  // Session routing: talk at her spot pages the banner and speech.
  HEAP_SESSION(s);

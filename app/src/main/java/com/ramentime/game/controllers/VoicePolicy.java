@@ -135,6 +135,9 @@ final class VoicePolicy {
   // Cheering voice (Boss 2026-12-17): Marty Vale celebrates loud
   // and bright, scoped to this one speaker only.
   if(lower.equals("marty vale")) return 1.06f;
+  // Reckoning voice (Boss 2026-12-17): Walter Pruitt counts the
+  // cost low and dry, scoped to this one speaker only.
+  if(lower.equals("walter pruitt")) return 0.95f;
   // Tallying voice (Boss 2026-12-17): Odell Fenn counts dry and
   // certain, scoped to this one speaker only.
   if(lower.equals("odell fenn")) return 0.98f;
@@ -168,6 +171,9 @@ final class VoicePolicy {
   // Cheering cadence: Vale talks fast, word on the street
   // (see characterPitch).
   if(speaker.equalsIgnoreCase("marty vale")) return 1.13f;
+  // Reckoning cadence: Pruitt measures his words (see
+  // characterPitch).
+  if(speaker.equalsIgnoreCase("walter pruitt")) return 1.04f;
   // Tallying cadence: Fenn counts steady (see characterPitch).
   if(speaker.equalsIgnoreCase("odell fenn")) return 1.04f;
   // Revolutionary cadence: Vega builds to the demand, she does
