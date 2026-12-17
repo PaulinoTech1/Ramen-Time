@@ -232,9 +232,11 @@ final class GameHudView extends LinearLayout {
  }
  void setText(CharSequence value) {
   source=value==null?"":value; String raw=source.toString();
-  title.setText(HudText.title(raw));
-  pauseControl.setText(raw.startsWith("Paused")?"Resume":"Pause");
-  Matcher health=BOSS_HEALTH.matcher(raw.split("\n",2)[0]);
+  // D9 (fight allocations): a TextView rebuilds its layout on every setText, even for equal text;
+  // the fight HUD changes a few lines several times a second, so unchanged views keep their text.
+  String titleText=HudText.title(raw); if(!TextUtils.equals(title.getText(),titleText)) title.setText(titleText);
+  String pauseText=raw.startsWith("Paused")?"Resume":"Pause"; if(!TextUtils.equals(pauseControl.getText(),pauseText)) pauseControl.setText(pauseText);
+  Matcher health=BOSS_HEALTH.matcher(HudText.firstLine(raw));
   boolean combat=health.find(); bossBar.setVisibility(combat?VISIBLE:GONE); bossStatus.setVisibility(combat?VISIBLE:GONE);
   title.setTextSize(HudText.scaledSp(combat?14f:18f,textScale)); body.setTextSize(HudText.scaledSp(combat?13f:14f,textScale)); bossStatus.setTextSize(HudText.scaledSp(combat?10f:11f,textScale));
   setPadding(dp(combat?10:14),dp(combat?5:10),dp(combat?10:14),dp(combat?6:12));
@@ -246,7 +248,7 @@ final class GameHudView extends LinearLayout {
   pauseControl.setMinHeight(0); pauseControl.setMinimumHeight(0); pauseControl.setPadding(dp(4),0,dp(4),0);
   LinearLayout.LayoutParams barSize=(LinearLayout.LayoutParams)bossBar.getLayoutParams();
   barSize.height=dp(combat?4:7); barSize.topMargin=dp(combat?2:5); barSize.bottomMargin=dp(combat?4:9); bossBar.setLayoutParams(barSize);
-  if(combat) { int hp=Integer.parseInt(health.group(2)); bossStatus.setText(FightHudPolicy.bossStatusText(health.group(1),hp,maximum)); bossBar.setMax(maximum); bossBar.setProgress(hp); }
+  if(combat) { int hp=Integer.parseInt(health.group(2)); String status=FightHudPolicy.bossStatusText(health.group(1),hp,maximum); if(!TextUtils.equals(bossStatus.getText(),status)) bossStatus.setText(status); bossBar.setMax(maximum); bossBar.setProgress(hp); }
   updateQuestGraphic(raw,combat);
   StringBuilder content=new StringBuilder();
   String[] lines=raw.split("\n");
@@ -300,7 +302,8 @@ final class GameHudView extends LinearLayout {
   selectionStart=-1; selectionEnd=-1;
   // Button symbols (2026-12-14): marked button labels become drawn caps;
   // every offset below is on the plain text, labels included.
-  SpannableStringBuilder styled=ButtonGlyphSpan.apply(content.toString().trim());
+  String bodySource=content.toString().trim();
+  SpannableStringBuilder styled=ButtonGlyphSpan.apply(bodySource);
   int[] cursorSpan=HudText.changedSelectionSpan(prevStyled,styled.toString());
   if(cursorSpan!=null) { selectionStart=cursorSpan[0]; selectionEnd=cursorSpan[1]; }
   prevStyled=styled.toString();
@@ -338,8 +341,16 @@ final class GameHudView extends LinearLayout {
    styled.setSpan(new RelativeSizeSpan(1.35f),prompt.start(),prompt.end(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
    styled.setSpan(new StyleSpan(Typeface.BOLD),prompt.start(),prompt.end(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
   }
-  body.setText(styled); body.setVisibility(styled.length()==0?GONE:VISIBLE); party.setVisibility(partyCount==0?GONE:VISIBLE);
+  // D9: every span above is a pure function of the body source, the selection offsets and the
+  // contrast mode, so an equal key means the body already shows exactly this text. Only
+  // selection-free bodies (fight and dialogue text) skip: a menu body always re-sets, so the
+  // pause reveal still waits on the layout pass that follows a body setText.
+  boolean bodySame=selectionStart<0 && bodySourceShown!=null && bodySourceShown.equals(bodySource) && bodyHighContrastShown==highContrast;
+  if(!bodySame) { body.setText(styled); bodySourceShown=selectionStart<0?bodySource:null; bodyHighContrastShown=highContrast; }
+  body.setVisibility(styled.length()==0?GONE:VISIBLE); party.setVisibility(partyCount==0?GONE:VISIBLE);
  }
+ private String bodySourceShown; // D9: the body source last set while no selection was styled; null after a selection body
+ private boolean bodyHighContrastShown;
  private static String pips(int remaining,int total) {
   StringBuilder sb=new StringBuilder();
   for(int i=0;i<total;i++) { if(i>0) sb.append(' '); sb.append(i<remaining?'\u25cf':'\u25cb'); }

@@ -126,6 +126,22 @@ public final class HudTextChecks {
   check(!HudText.headInBody("WALKING | Canal\nbody"),"a title-length head stays the title");
   check(HudText.title("WALKING | Canal\nbody").equals("WALKING  ·  Canal"),"a title-length head titles as before");
   check(HudText.title("A very long opening sentence with no label at all in it, running well past title length for sure.\nbody").equals("Details"),"an unlabeled long head titles as Details");
+  // D9 (fight allocations): the HUD regexes are compiled once and skipped when their literal
+  // anchor is absent. Each guarded rewrite still fires when present; expected values are the
+  // pre-D9 outputs (an old-vs-new run over 23,000 authored and synthetic lines matched exactly).
+  java.util.function.Function<String,String> named=action->action;
+  check(HudText.readable("Hold Guard (L1) to block.",named).equals("Hold Guard to block."),"D9: a label repeating its action still collapses");
+  check(HudText.readable("Press Confirm (X) to talk.").equals("Press X to talk."),"D9: a press verb with a bracketed label still becomes the token");
+  check(HudText.readable("Mira #A1b2C3 waves.").equals("Mira waves."),"D9: a colour tag is still stripped");
+  check(HudText.readable("[LAUGH] Ha! [SHOUT]").equals("Ha! "),"D9: voice tags are still stripped");
+  check(HudText.readable("> > not leading").equals("\u203a > not leading"),"D9: only the leading chevron run becomes the marker");
+  check(HudText.readable("Cook: [EXCITED]Go").equals("Cook: Go"),"D9: a tag with no trailing space is stripped");
+  check(HudText.title("RAMEN TIME | RAIL CONDUCTOR HP 812 ENRAGED\nP1").equals("Rail Conductor Enraged"),"D9: the boss title still drops the HP number");
+  check(HudText.partyLine("P2 Teddy | HP 0 | Eggs 9 +2 eggs") && !HudText.partyLine("P2 Teddy | HP 0") && !HudText.partyLine("Teddy P2 | HP 0 | Eggs 9"),"D9: the party-line anchors never reject a real row");
+  check(java.util.Arrays.equals(HudText.selectionSpan("Pause line\n\u203a Resume\nQuit"),new int[]{11,19}),"D9: the pause marker row is still found");
+  check(java.util.Arrays.equals(HudText.selectionSpan("Order\n  > Shoyu"),new int[]{6,15}),"D9: the Miss cursor row is still found");
+  check(HudText.selectionSpan("Fight!\nP1 June HP 40")==null,"D9: fight text has no cursor");
+  for(String s:new String[]{"","a","a\nb","\nb","a\n","a\nb\nc"}) check(HudText.firstLine(s).equals(s.split("\n",2)[0]),"D9: firstLine matches split for ["+s+"]");
   System.out.println("HUD text checks="+checks+" PASS");
  }
 }

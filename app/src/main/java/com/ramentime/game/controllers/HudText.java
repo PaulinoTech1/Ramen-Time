@@ -15,10 +15,17 @@ final class HudText {
  // with a short label as the title. Nothing is truncated: the
  // full head line renders in the body.
  static boolean headInBody(String text) {
-  return text.split("\n",2)[0].length()>72;
+  return firstLine(text).length()>72;
  }
+ // D9 (fight allocations): the HUD re-renders every changed line several times a second in a
+ // fight, so the regexes below are compiled once and run only when their literal anchor is in
+ // the text (a regex that cannot match returns its input unchanged; output is identical).
+ /** text.split("\n",2)[0] without the split's list and array. */
+ static String firstLine(String text) { int nl=text.indexOf('\n'); return nl<0?text:text.substring(0,nl); }
+ private static String replaceAllIf(String text,String anchor,java.util.regex.Pattern pattern,String replacement) { return text.contains(anchor)?pattern.matcher(text).replaceAll(replacement):text; }
+ private static final java.util.regex.Pattern TITLE_HP=java.util.regex.Pattern.compile(" HP \\d+"),TITLE_PHASE=java.util.regex.Pattern.compile(" - PHASE I{1,3}");
  static String title(String text) {
-  String first=text.split("\n",2)[0].replace("RAMEN TIME | ","").replaceAll(" HP \\d+","").replaceAll(" - PHASE I{1,3}","");
+  String first=replaceAllIf(replaceAllIf(firstLine(text).replace("RAMEN TIME | ",""),"HP ",TITLE_HP,""),"PHASE I",TITLE_PHASE,"");
   if(headInBody(text)) {
    int colon=first.indexOf(':');
    if(colon>0 && colon<=24) return first.substring(0,colon);
@@ -36,7 +43,7 @@ final class HudText {
   return first.replace(" - Phase ","  ·  Phase ").replace(" | ","  ·  ");
  }
  private static final java.util.regex.Pattern PARTY_LINE=java.util.regex.Pattern.compile("P(1[0-2]|[1-9]) .*\\| HP .*\\| Eggs .*");
- static boolean partyLine(String line) { return PARTY_LINE.matcher(line).matches(); }
+ static boolean partyLine(String line) { return line.startsWith("P") && line.contains("| Eggs ") && PARTY_LINE.matcher(line).matches(); } // D9: the anchors are necessary for a match, so most lines skip the matcher
  // Cursor span for scroll reveal (hardware finding F3, 2026-11-26): the
  // pause menus mark the selected row with a leading marker line; the
  // Miss Ramen order menu ends with a two-space cursor line; the Kuru
@@ -47,11 +54,12 @@ final class HudText {
  // then the Miss cursor line, then the first counter cursor segment
  // (the pinned Selected hint names the acting player's action; the
  // reveal keeps the first cursor segment on glass).
+ private static final java.util.regex.Pattern PAUSE_ROW=java.util.regex.Pattern.compile("(?m)^› .+$"),MISS_ROW=java.util.regex.Pattern.compile("(?m)^  > .+$");
  static int[] selectionSpan(String text) {
-  java.util.regex.Matcher pause=java.util.regex.Pattern.compile("(?m)^› .+$").matcher(text);
-  if(pause.find()) return new int[]{pause.start(),pause.end()};
-  java.util.regex.Matcher miss=java.util.regex.Pattern.compile("(?m)^  > .+$").matcher(text);
-  if(miss.find()) return new int[]{miss.start(),miss.end()};
+  java.util.regex.Matcher pause=text.contains("› ")?PAUSE_ROW.matcher(text):null;
+  if(pause!=null && pause.find()) return new int[]{pause.start(),pause.end()};
+  java.util.regex.Matcher miss=text.contains("  > ")?MISS_ROW.matcher(text):null;
+  if(miss!=null && miss.find()) return new int[]{miss.start(),miss.end()};
   int seg=text.indexOf("| > ");
   if(seg>=0) { int end=text.indexOf('\n',seg); return new int[]{seg+2,end<0?text.length():end}; }
   int rendered=text.indexOf("·  > ");
@@ -175,10 +183,10 @@ final class HudText {
   for(String[] rule:BUTTON_PHRASES) if(out.contains(rule[0])) out=out.replace(rule[0],rule[1]);
   // After the table, so its longer phrases (the Market retreat, the
   // Guard + Confirm combos) win.
-  java.util.regex.Matcher verb=VERB_LABEL.matcher(out);
-  if(verb.find()) { StringBuffer b=new StringBuffer(); do verb.appendReplacement(b,verb.group(1)+" {"+(verb.group(2)!=null?verb.group(2):verb.group(3))+"}"); while(verb.find()); verb.appendTail(b); out=b.toString(); }
-  out=TOKEN_LABEL.matcher(out).replaceAll("$1");
-  return CONFIRM_HINT.matcher(out).replaceAll("$1{Confirm}:");
+  java.util.regex.Matcher verb=out.contains(" (")?VERB_LABEL.matcher(out):null;
+  if(verb!=null && verb.find()) { StringBuffer b=new StringBuffer(); do verb.appendReplacement(b,verb.group(1)+" {"+(verb.group(2)!=null?verb.group(2):verb.group(3))+"}"); while(verb.find()); verb.appendTail(b); out=b.toString(); }
+  out=replaceAllIf(out,"} (",TOKEN_LABEL,"$1");
+  return replaceAllIf(out,"Confirm:",CONFIRM_HINT,"$1{Confirm}:");
  }
  // One left-to-right pass: a resolved label is never scanned again, so a
  // label that happens to spell another token's text stays as it is.
@@ -214,7 +222,7 @@ final class HudText {
   if(line.startsWith("MENU: ")) {
    StringBuilder menu=new StringBuilder("Menu\n");
    for(String item:line.substring(6).split("\\|")) {
-    java.util.regex.Matcher food=java.util.regex.Pattern.compile("(.+?) (\\d+)t \\+(\\d+)").matcher(item.trim());
+    java.util.regex.Matcher food=MENU_FOOD.matcher(item.trim());
     if(food.matches()) menu.append(food.group(1)).append(": ").append(food.group(2)).append(food.group(2).equals("1")?" ticket":" tickets").append(", +").append(food.group(3)).append(" fullness\n");
     else if(!item.trim().isEmpty()) menu.append(item.trim()).append('\n');
    }
@@ -239,11 +247,11 @@ final class HudText {
   // with "(Collect)" names the Retreat button (touch: Return to Market),
   // and a label that repeats its action ("Guard (Guard)") collapses.
   String tokens=buttonPhrases(line).replace("Cross/R1","Press {Confirm} / {Throw}").replace("Cross to","Press {Confirm} to").replace("Cross:","Press {Confirm}:").replace("Cross or","Press {Confirm} or").replace("Circle:","{Dodge}:").replace("Square picks","{Collect} picks").replace("Square or CANAL MOMENT","{Collect} or CANAL MOMENT").replace("Square (or RAMEN COUNTER again):","{Collect} (or RAMEN COUNTER again):").replace("Square / RAMEN COUNTER:","{Collect} / RAMEN COUNTER:").replace("Square still observes","{Collect} still observes").replace("Square: ramen counter","{Collect}: ramen counter").replace("Press Square (Collect) to return to the Market","Press {Retreat} to return to the Market").replace("Press Square to return to the Market","Press {Retreat} to return to the Market").replace("Press X to","Press {Confirm} to").replace("Triangle (Soy sauce binding)","{Soy sauce} (Soy sauce binding)").replace("L2: explore","{Explore}: explore")
-   .replace("Confirm (X)","Confirm ({Confirm})").replace("Square (Collect)","{Collect} (Collect)").replace("Collect (Square)","Collect ({Collect})").replace("Dodge (Circle)","Dodge ({Dodge})").replace("Guard (L1)","Guard ({Guard})").replace("Aim (L2)","Aim ({Explore})").replace("Throw (R1)","Throw ({Throw})").replace("Charge (R2)","Charge ({Charge})")
-   .replaceAll(" #[0-9A-Fa-f]{6}","");
-  return resolveTokens(tokens,labels)
-   .replaceAll("\\b(Confirm|Dodge|Collect|Guard|Throw|Charge) \\(\\1\\)","$1")
-   .replaceAll("\\[(SHOUT|EXCITED|WHISPER|LAUGH|THOUGHTFUL|NEUTRAL)\\] ?","")
-   .replace(" | ","  ·  ").replaceAll("^>+ ?","› ");
+   .replace("Confirm (X)","Confirm ({Confirm})").replace("Square (Collect)","{Collect} (Collect)").replace("Collect (Square)","Collect ({Collect})").replace("Dodge (Circle)","Dodge ({Dodge})").replace("Guard (L1)","Guard ({Guard})").replace("Aim (L2)","Aim ({Explore})").replace("Throw (R1)","Throw ({Throw})").replace("Charge (R2)","Charge ({Charge})");
+  tokens=replaceAllIf(tokens," #",HEX_TAG,"");
+  String out=replaceAllIf(replaceAllIf(resolveTokens(tokens,labels)," (",REPEATED_LABEL,"$1"),"[",VOICE_TAG,"")
+   .replace(" | ","  ·  ");
+  return out.startsWith(">")?LEAD_CHEVRONS.matcher(out).replaceAll("› "):out;
  }
+ private static final java.util.regex.Pattern MENU_FOOD=java.util.regex.Pattern.compile("(.+?) (\\d+)t \\+(\\d+)"),HEX_TAG=java.util.regex.Pattern.compile(" #[0-9A-Fa-f]{6}"),REPEATED_LABEL=java.util.regex.Pattern.compile("\\b(Confirm|Dodge|Collect|Guard|Throw|Charge) \\(\\1\\)"),VOICE_TAG=java.util.regex.Pattern.compile("\\[(SHOUT|EXCITED|WHISPER|LAUGH|THOUGHTFUL|NEUTRAL)\\] ?"),LEAD_CHEVRONS=java.util.regex.Pattern.compile("^>+ ?");
 }
