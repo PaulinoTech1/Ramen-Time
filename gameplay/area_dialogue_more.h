@@ -78,12 +78,12 @@ inline constexpr std::array<AreaSpeakerMore,17> kAreaSpeakersMore{{
   {
    "Regulars, mostly, I know orders before the door stops swinging.",
    "The difference between marinating and rotting is intention and time.",
-   "Blue and white awning sheds rain straight onto my shoes."},3},
+   "People often order a burden they cannot shoulder. Heavy is the weight of the fourth ajitama."},3},
  {AreaId::SouthbridgeStreet,"Cole","Maintains the neon tower lights.",
   {
    "Tower flame goes out first and complains loudest.",
    "Patience is just hunger that learned manners.",
-   "Brightest thing on the street after dark, and I climb into it."},3},
+   "The same flame that heats a home burns it. Ambition is much the same."},3},
  // Quinsigamond Lake: the open water plane, the far shore of trees and
  // rooflines, the shore shelf, the 2,000-meter buoy lane, Regatta Point.
  {AreaId::QuinsigamondLake,"Willa","Kayaker on the north basin.",
@@ -128,7 +128,7 @@ inline constexpr std::array<AreaSpeakerMore,17> kAreaSpeakersMore{{
  {AreaId::NorwichStreet,"Clara","Keeps the narrow bookshop with tall glazing.",
   {
    "The richest boughs hang lowest. The proud ones get pruned, ask the coop.",
-   "Richness has a limit. We keep mailing it letters.",
+   "Enough is a flavor. Most people never taste it.",
    "Marker says 185 Salisbury Street, customers ask me where the building is."},3},
  {AreaId::NorwichStreet,"Hugo","Mason repairing the street masonry.",
   {

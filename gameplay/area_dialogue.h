@@ -85,7 +85,7 @@ inline constexpr std::array<AreaSpeaker,21> kAreaSpeakers{{
   {
    "Tower buzzes warming up, and I miss it when it stops.",
    "Life is like a bowl of noodles. You can never really predict how they will fold.",
-   "Night crew owns Southbridge when the tower is brightest."},3},
+   "Greed and generosity use the same ladle. The hand decides."},3},
  // Quinsigamond Lake: the open water plane, the far shore of trees and
  // rooflines, the shore shelf, the 2,000-meter buoy lane, Regatta Point.
  {AreaId::QuinsigamondLake,"Tom","Rower on the buoy lane.",
@@ -102,7 +102,7 @@ inline constexpr std::array<AreaSpeaker,21> kAreaSpeakers{{
   {
    "Buoy lane is my mile marker, every morning.",
    "Time is the only ingredient you cannot buy more of at the market.",
-   "Loose dock plank again. I step over it, everybody does."},3},
+   "She fed the whole street during the hard winter. One egg each. That is the story, that is all of it."},3},
  // Technocopia lobby (44 Portland Street): narrow industrial entry, dark
  // stair-core door, reception table, elevator shaft, cement floor, rubber mat.
  {AreaId::TechnocopiaLobby,"Sam","Front-desk volunteer in the lobby.",
@@ -118,7 +118,7 @@ inline constexpr std::array<AreaSpeaker,21> kAreaSpeakers{{
  {AreaId::TechnocopiaLobby,"Leo","First-time visitor to Technocopia.",
   {
    "First time here, lobby smaller than expected and the elevator louder.",
-   "Floor six has five stations, somebody said. Still counting doors.",
+   "Three eggs is a feast. Nobody talks about four. There is nothing to talk about.",
    "His sign is bigger. Mine is older. The street decides."},3},
  // Technocopia floor 6 (research): bright workfloor, square columns, high
  // glazing, workbench modules, overhead cable tray, bounded task zones, the
@@ -137,7 +137,7 @@ inline constexpr std::array<AreaSpeaker,21> kAreaSpeakers{{
   {
    "Every batch gets logged, notebook outlasts the broth.",
    "A broth is not made in a day. Neither is the cook, he just pretends otherwise.",
-   "Floor six smells like sawdust and stock, nobody finds that strange."},3},
+   "The bowl can hold four. Whether the man can is another question."},3},
  // Norwich Street: short older downtown side street, brick and stone
  // facades, tall ground-floor glazing, masonry lintels, narrow sidewalk
  // canyon, the Main Street vista, the Antiquarian Society marker (its true
@@ -155,7 +155,7 @@ inline constexpr std::array<AreaSpeaker,21> kAreaSpeakers{{
  {AreaId::NorwichStreet,"Molly","Cuts through Norwich to Main Street daily.",
   {
    "Norwich to Main, fastest way downtown, vista at the end.",
-   "One egg is breakfast. Four is a statement nobody asked for.",
+   "One egg starts the day, but four ends life.",
    "Sidewalk narrow, daylight narrower, single file and like it."},3},
 }};
 inline constexpr int kAreaSpeakerCount=21;

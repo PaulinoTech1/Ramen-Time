@@ -116,3 +116,26 @@ placed by the theme pass (Marco, Ray, Hugo) and fifteen
 new, one per speaker at most for this set. Text only, no
 save-format change, canon and Crowe untouched, Shell
 Shock distribution unchanged.
+
+## Follow-up: eggs and excess lines, 2026-12-17
+
+Owner canon rule: four ajitama is a world-altering event and
+the protagonist is first. Nobody ordered four before, it was
+never on a menu, never conceived. Eight approved excess
+lines placed in area dialogue, three owner verbatim, one per
+speaker (Molly, Cole, Nina, Selma, Clara, Henry, Kit, Leo),
+replacing the two earlier excess lines and plain filler.
+Rejected lines verified absent: richness has a limit, he
+orders four every Friday, old menu line through the fourth
+egg, excess had a name. The new lines are dread and
+hypothetical only; none implies a prior four-egg order.
+Prior-four audit of the theme, place, and rivalry sets: the
+two before-times dread lines (four in a bowl thrown out or
+crowned; old men counting one, two, three, then stopping)
+are owner-kept as taboo. One borderline line flagged for
+the owner, not changed: Ezra's grandfather having another
+name for Shell Shock implies prior naming. Before-the-eggs
+and boasted-about-his-eggs lines reference the ramen era and
+eggs generally, not four. Text only, no save-format change,
+canon and Crowe untouched, Shell Shock distribution
+unchanged.
