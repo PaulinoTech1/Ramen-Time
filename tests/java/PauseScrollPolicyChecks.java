@@ -77,6 +77,14 @@ public final class PauseScrollPolicyChecks {
   check(PauseScrollPolicy.menuWidthPx(1080,2.4375f,29)==1022,"portrait menu width binds on the screen");
   check(PauseScrollPolicy.menuWidthPx(2404,2.4375f,29,1.3f)==2028,"fontScale 1.3 scales the menu width cap");
   check(PauseScrollPolicy.menuWidthPx(2404,2.4375f,29,0.85f)==1560,"fontScale below 1 never narrows the menu card");
+  // D12 (Pixel perf report 2026-12-15): on the Boss Suite select and loadout screens the HUD is a wrap-content card (no live fight, not in the world),
+  // and its old 60dp bottom margin let the touch action bar cover "Start fight" and the hint line. Unpaused touch play reserves the same 88dp as the paused panel.
+  check(PauseScrollPolicy.hudBottomMarginPx(false,true,2.4375f,29)==186,"touch play, unpaused: the bottom margin clears the 88dp action bar (Pixel: 215-29)");
+  check(29+PauseScrollPolicy.hudBottomMarginPx(false,true,2.4375f,29)==Math.round(PauseScrollPolicy.ACTION_BAR_RESERVE_DP*2.4375f),"top margin plus bottom margin equals the paused 88dp reserve");
+  check(PauseScrollPolicy.hudBottomMarginPx(false,true,2.4375f,29)>Math.round(60*2.4375f),"more room than the old 60dp margin that let the bar cover the bottom lines");
+  check(PauseScrollPolicy.hudBottomMarginPx(false,false,2.4375f,29)==29,"controller play (no action bar) keeps the plain margin");
+  check(PauseScrollPolicy.hudBottomMarginPx(true,true,2.4375f,29)==29,"paused keeps the plain margin: pausedHeightPx already reserves the bar");
+  check(PauseScrollPolicy.hudBottomMarginPx(false,true,1f,60)==60,"never less than the side margin");
   System.out.println("PauseScrollPolicyChecks: "+checks+" checks passed");
  }
 }

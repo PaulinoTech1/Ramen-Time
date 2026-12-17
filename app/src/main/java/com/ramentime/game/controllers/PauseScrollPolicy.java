@@ -21,6 +21,13 @@ final class PauseScrollPolicy {
  /** Minimum HUD height, in dp (the pre-existing showHud floor). */
  static final int MIN_HEIGHT_DP=100;
  /** Paused HUD height in pixels for a window of the given height: the full height minus the side margins when the action bar is hidden, the old 88dp reserve when it is visible. Never below the 100dp floor. */
+ /** Bottom margin of the HUD card. Unpaused touch play (action bar visible) reserves the same 88dp as the paused panel, top margin included:
+  * the wrap-content cards (Boss Suite select and loadout, fight results) used a 60dp margin, and the bar covered their bottom lines (D12).
+  * Paused and controller play keep the plain margin; pausedHeightPx already reserves the bar when paused. */
+ static int hudBottomMarginPx(boolean paused,boolean actionBarVisible,float density,int marginPx) {
+  if(paused || !actionBarVisible) return marginPx;
+  return Math.max(marginPx,Math.round(ACTION_BAR_RESERVE_DP*density)-marginPx);
+ }
  static int pausedHeightPx(int screenHeightPx,float density,int marginPx,boolean actionBarVisible) {
   int reserve=actionBarVisible?Math.round(ACTION_BAR_RESERVE_DP*density):marginPx*2;
   return Math.max(Math.round(MIN_HEIGHT_DP*density),screenHeightPx-reserve);
