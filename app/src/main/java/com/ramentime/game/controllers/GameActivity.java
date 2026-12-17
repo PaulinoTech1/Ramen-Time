@@ -1475,7 +1475,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    height=FightHudPolicy.clampHeight(hud.getMeasuredHeight(),maxUnpaused);
   }
   FrameLayout.LayoutParams params=(FrameLayout.LayoutParams)hudScroll.getLayoutParams();
-  int bottomReserve=(!paused && !assigned)?Math.max(margin,Math.round(60*density)):margin;
+  int bottomReserve=PauseScrollPolicy.hudBottomMarginPx(paused,!assigned,density,margin); // D12: the touch bar no longer covers the Boss Suite loadout's Start fight line
   if(params.height!=height || params.width!=width || params.gravity!=gravity || params.bottomMargin!=bottomReserve) {
    params.width=width; params.height=height; params.gravity=gravity; params.setMargins(margin,margin,margin,bottomReserve); hudScroll.setLayoutParams(params);
   }
