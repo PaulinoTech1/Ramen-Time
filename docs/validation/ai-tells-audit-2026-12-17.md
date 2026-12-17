@@ -73,3 +73,18 @@ no save-format change, bench digests unchanged
 - conversations.h emoji and color-code table.
 - Guidance and banner text over-explaining mechanics in
   complete polite sentences.
+
+## Follow-up: theme lines in area dialogue, 2026-12-17
+
+Owner-approved craft and mastery aphorisms placed in area
+dialogue, replacing the detail-plus-wisdom pairing. Theme-true,
+continuity-free: no plot facts, names, or quest state in the
+new lines. Four lines are the owner's verbatim. Placed by
+category: craft 14, care 3, place 2, rivalry 3, excess 2,
+one per speaker at most, cooks, servers, and regulars first.
+Remaining area lines rewritten as plain observation, fragments,
+and single sentences. Measured on area_dialogue.h plus
+area_dialogue_more.h, 114 lines: two-plus-sentence lines
+105 to 24, and 11 of the 24 are the intentional theme
+aphorisms. Canon preserved, Crowe untouched, no haikus,
+text only, no save-format change.

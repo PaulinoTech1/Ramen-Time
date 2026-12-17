@@ -37,105 +37,126 @@ inline constexpr std::array<AreaSpeaker,21> kAreaSpeakers{{
  // basin), the civic lawn and oval, City Hall stone and clock tower west,
  // Soldiers Memorial, the 1850 convention marker.
  {AreaId::WorcesterCommon,"Ruth","Sketches the fountain on her lunch break.",
-  {"The boy on the turtle. I have drawn him eleven times and the turtle still wins.",
-   "Pink granite. Everybody photographs the tower and walks right past the basin.",
-   "Best seat on the Common is this bench. The oval keeps the wind off your paper."},3},
+  {
+   "Eleven drawings of the boy on the turtle and the turtle wins every one.",
+   "Pink granite basin, and everybody walks past it to photograph the tower.",
+   "This bench, because the oval keeps the wind off my paper."},3},
  {AreaId::WorcesterCommon,"Marcus","Groundskeeper for the Common.",
-  {"Mowed the oval this morning. The lawn forgives a lot, the fountain forgives nothing.",
-   "That plaque is the 1850 convention. Folks read it, then look at the fountain again.",
-   "City Hall clock runs five minutes fast. I stopped correcting people years ago."},3},
+  {
+   "Mowed the oval this morning, fountain still needs scrubbing.",
+   "1850 convention plaque, right there, and most folks read it twice.",
+   "The bowl empties. The man who emptied it does not."},3},
  {AreaId::WorcesterCommon,"Fern","Office worker eating lunch on the green.",
-  {"Twenty minutes, a sandwich, and the fountain. That is my whole lunch plan.",
-   "The Soldiers Memorial is quieter than the rest of the green. I eat over here on purpose.",
-   "You can hear the clock tower from my desk. Out here it sounds like a different city."},3},
+  {
+   "Feeding people is the oldest argument against despair.",
+   "Soldiers Memorial side is quieter, so I eat over there.",
+   "Clock tower sounds different out here than from my desk."},3},
  // Portland Street: the Printers Building (seven-story red-brown brick,
  // repeating tall dark windows), the pale Union Station twin towers seen at
  // a distance, the rail platform strip.
  {AreaId::PortlandStreet,"Sal","Press operator in the Printers Building.",
-  {"Seven floors of windows and every one of them the same rhythm. I count them on my break.",
-   "The old presses shook the whole block. You could feel it in your shoes.",
-   "Loading bay is still there, recessed in the brick. They built things to last on this street."},3},
+  {
+   "Seven floors, same window rhythm all the way up, I count on breaks.",
+   "Old presses shook the block. Felt it in your shoes.",
+   "Loading bay is recessed in the brick, built for hand trucks."},3},
  {AreaId::PortlandStreet,"Denise","Commuter on the station approach.",
-  {"The station towers are the first thing I look for. Pale stone, two of them, you cannot miss them.",
-   "My train is never early. The platform signs say otherwise, but they lie politely.",
-   "Portland Street is the shortcut everyone takes and nobody admits to taking."},3},
+  {
+   "Twin towers, pale stone, first thing I look for.",
+   "Train is never early, whatever the platform signs claim.",
+   "Portland Street is the shortcut nobody admits to taking."},3},
  {AreaId::PortlandStreet,"Walt","Sweeps the rail platform edge.",
-  {"I sweep the platform edge every morning. The metal strip stays clean, the rest is weather.",
-   "The station looks close from here. It is a longer walk than it looks, every time.",
-   "Red brick on this side, pale stone over there. The street cannot decide what it wants to be."},3},
+  {
+   "Platform edge gets swept every morning, rest is weather.",
+   "Station looks close from here. It is not, every single time.",
+   "Red brick here, pale stone there. Street never picked."},3},
  // Southbridge Street: the tall neon tower (described, never quoted), the
  // Miss Ramen diner (cream siding, blue awning), Betty's, the mural wall.
  {AreaId::SouthbridgeStreet,"Carla","Cook in the diner.",
-  {"Cream siding, blue awning, strip windows. This diner has not changed and neither have I.",
-   "Steps are flush with the door. You step in, you sit down, the coffee finds you.",
-   "Betty's is two doors down and the tower lights the whole street after dark."},3},
+  {
+   "Cream siding, blue awning, diner has not changed and neither have I.",
+   "They say a man has never enjoyed the same bowl of ramen twice, because every bowl changes the man.",
+   "Steps flush with the door, sit down and coffee finds you."},3},
  {AreaId::SouthbridgeStreet,"Marco","Paints the mural wall beside the tower.",
-  {"That wall was blank for a year. Now it has a face, and the face has opinions.",
-   "I paint what the street gives me. Brick, neon, and people in a hurry.",
-   "The tower is the brightest thing on Southbridge after dark. I paint in its light sometimes."},3},
+  {
+   "That wall was blank a year. Now it has a face with opinions.",
+   "Second-best bowl on the street is still a reason to wake up angry.",
+   "Tower lights the whole street after dark, I paint in it sometimes."},3},
  {AreaId::SouthbridgeStreet,"Selma","Night-shift regular on Southbridge.",
-  {"The tower buzzes when it warms up. You get used to it, then you miss it when it stops.",
-   "Best bowl on this street is the one you eat standing up, watching the neon.",
-   "I finish my shift when the tower is brightest. Southbridge belongs to the night crew then."},3},
+  {
+   "Tower buzzes warming up, and I miss it when it stops.",
+   "Life is like a bowl of noodles. You can never really predict how they will fold.",
+   "Night crew owns Southbridge when the tower is brightest."},3},
  // Quinsigamond Lake: the open water plane, the far shore of trees and
  // rooflines, the shore shelf, the 2,000-meter buoy lane, Regatta Point.
  {AreaId::QuinsigamondLake,"Tom","Rower on the buoy lane.",
-  {"Two thousand meters of buoys, straight as a ruler. The lake does not forgive a crooked stroke.",
-   "Regatta Point at dawn is the quietest place in Worcester. Just water and oars.",
-   "The far shore is Shrewsbury. We wave. They pretend not to see us."},3},
+  {
+   "Two thousand meters of buoys and the lake hates a crooked stroke.",
+   "Regatta Point at dawn, just water and oars.",
+   "Far shore is Shrewsbury, we wave and they pretend not to see."},3},
  {AreaId::QuinsigamondLake,"Grace","Angler on the western shore.",
-  {"The shelf drops off right past the stones. That is where the fish wait.",
-   "Reeds on this bank, gravel underfoot, and the water the color of weak tea.",
-   "Lake Park side is better in the evening. The wind drops and the water goes flat."},3},
+  {
+   "Shelf drops off past the stones, that is where the fish wait.",
+   "Broth forgives almost everything except being ignored.",
+   "Evening is better on the Lake Park side, wind drops flat."},3},
  {AreaId::QuinsigamondLake,"Henry","Walks the shore every morning.",
-  {"I walk the shore every morning. The buoy lane is my mile marker.",
-   "The far shore is just trees and rooflines. It looks closer than it is.",
-   "Somebody left a dock plank loose again. I step over it. Everybody steps over it."},3},
+  {
+   "Buoy lane is my mile marker, every morning.",
+   "Time is the only ingredient you cannot buy more of at the market.",
+   "Loose dock plank again. I step over it, everybody does."},3},
  // Technocopia lobby (44 Portland Street): narrow industrial entry, dark
  // stair-core door, reception table, elevator shaft, cement floor, rubber mat.
  {AreaId::TechnocopiaLobby,"Sam","Front-desk volunteer in the lobby.",
-  {"Sign in at the table, elevator is on the right, exit is on the left. Same as yesterday.",
-   "The mat by the door has seen more boots than the sidewalk outside.",
-   "Stair-core door stays shut. The elevator does the climbing around here."},3},
+  {
+   "Sign in at the table, elevator right, exit left, same as yesterday.",
+   "A bowl is a small room where nobody is alone.",
+   "Stair-core door stays shut, elevator does the climbing."},3},
  {AreaId::TechnocopiaLobby,"Nadia","Member hauling a crate of parts upstairs.",
-  {"This crate is all aluminum extrusion and good intentions. Floor six, if the elevator agrees.",
-   "I have carried heavier. I have also dropped heavier, and we do not talk about that.",
-   "The cement floor forgives a dropped wrench. My toes do not."},3},
+  {
+   "Crate of aluminum extrusion, floor six, if the elevator agrees.",
+   "Dropped heavier than this once. We do not talk about that.",
+   "Cement forgives a dropped wrench, toes do not."},3},
  {AreaId::TechnocopiaLobby,"Leo","First-time visitor to Technocopia.",
-  {"First time here. The lobby is smaller than I expected and the elevator is louder.",
-   "Somebody said floor six has five stations. I am still counting the doors down here.",
-   "The reception table is the only thing in the room that looks brand new."},3},
+  {
+   "First time here, lobby smaller than expected and the elevator louder.",
+   "Floor six has five stations, somebody said. Still counting doors.",
+   "Reception table is the only new-looking thing in the room."},3},
  // Technocopia floor 6 (research): bright workfloor, square columns, high
  // glazing, workbench modules, overhead cable tray, bounded task zones, the
  // ramen lab bench, pegboard, offcuts.
  {AreaId::TechnocopiaResearch,"Farah","Electronics bench tinkerer on floor 6.",
-  {"This bench is electronics. The cable tray above us carries everything and hides nothing.",
-   "High windows, square columns, and a soldering iron that has outlived three projects.",
-   "The ramen lab bench is down the row. Their broth timer beeps more than my multimeter."},3},
+  {
+   "Electronics bench, cable tray overhead carrying everything.",
+   "Soldering iron has outlived three projects.",
+   "Broth timer down the row beeps more than my multimeter."},3},
  {AreaId::TechnocopiaResearch,"Gus","Fabrication member on floor 6.",
-  {"Pegboard, offcuts, and a lamp that only points where I need it. That is the whole station.",
-   "The aisles are wide on purpose. You learn why the first time you carry a sheet of plywood.",
-   "Fabrication, cooling, broth, notebook. Five stations, one floor, no cleanroom nonsense."},3},
+  {
+   "Pegboard, offcuts, lamp that points where I need it.",
+   "A dull knife cuts the cook. A sharp one cuts only what it is told.",
+   "Aisles are wide on purpose, try carrying plywood through a narrow one."},3},
  {AreaId::TechnocopiaResearch,"Kit","Broth-lab note-taker on floor 6.",
-  {"I log every batch on the broth bench. The notebook outlasts the broth, which is the point.",
-   "The mats under the benches are the anti-static kind. The broth does not care, but the circuits do.",
-   "Floor six smells like sawdust and stock. Nobody here thinks that is strange."},3},
+  {
+   "Every batch gets logged, notebook outlasts the broth.",
+   "A broth is not made in a day. Neither is the cook, he just pretends otherwise.",
+   "Floor six smells like sawdust and stock, nobody finds that strange."},3},
  // Norwich Street: short older downtown side street, brick and stone
  // facades, tall ground-floor glazing, masonry lintels, narrow sidewalk
  // canyon, the Main Street vista, the Antiquarian Society marker (its true
  // home is 185 Salisbury Street, named in the line, not relocated).
  {AreaId::NorwichStreet,"Ada","Archivist who minds the Society marker.",
-  {"The marker is for the Antiquarian Society, 185 Salisbury Street. The building stays there; the story travels.",
-   "Founded 1812. The marker says so, the stone band above the door says older.",
-   "This street is a shortcut with good bones. Brick, stone, and lintels that outlived their builders."},3},
+  {
+   "Antiquarian Society marker, 185 Salisbury Street. Building stays there, story travels.",
+   "Founded 1812, says the marker. Stone band above the door says older.",
+   "Shortcut with good bones, this street."},3},
  {AreaId::NorwichStreet,"Frank","Washes the tall storefront glazing.",
-  {"Tall glazing on the ground floor, converted windows above. I wash them all, and the street watches.",
-   "The canyon light comes down in slices. Morning is the good side, afternoon is the other.",
-   "Basement wells, service doors, notice slots. Every door on Norwich has a job."},3},
+  {
+   "Tall glazing below, converted windows above, I wash all of it.",
+   "Canyon light comes in slices, morning side is the good side.",
+   "Basement wells, service doors, notice slots. Every door has a job."},3},
  {AreaId::NorwichStreet,"Molly","Cuts through Norwich to Main Street daily.",
-  {"Norwich to Main is the fastest way downtown. The vista at the end is the reward.",
-   "The sidewalk is narrow and the daylight is narrower. You walk single file and like it.",
-   "I cut through here every day. The street never changes, which is why I trust it."},3},
+  {
+   "Norwich to Main, fastest way downtown, vista at the end.",
+   "One egg is breakfast. Four is a statement nobody asked for.",
+   "Sidewalk narrow, daylight narrower, single file and like it."},3},
 }};
 inline constexpr int kAreaSpeakerCount=21;
 // Speakers for one area, in authored order. No allocation; the caller walks
