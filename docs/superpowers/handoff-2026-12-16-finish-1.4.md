@@ -63,9 +63,9 @@ The main `9473086c` gate had 27 failing suites. Each was then run on its own on 
 4. Commit (end the message with the owner's attribution line), push the branch, update the PR #351 body, and ledger rulings.
 5. Report to the owner. Don't merge.
 
-Helper scripts, local and git-ignored, in `.superpowers/sdd/2026-12-16-finished-product/`:
-- `run-one.ps1 <target>` builds and runs one suite.
-- `run-batch.ps1 -targets a,b -jobs N` builds several suites in parallel and runs each.
+Helper scripts in `tools/` need an existing `host-build` (run the gate once):
+- `powershell -File tools\run-suite.ps1 <target> [-jobs 4]` builds and runs one suite.
+- `powershell -File tools\run-suites.ps1 -targets a,b [-jobs 4]` builds several suites in one parallel call and runs each. It prints `name | exit=N | first failure` and exits with the number of failing suites.
 
 ## Open owner decisions (carry into any report)
 
