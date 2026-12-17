@@ -1598,6 +1598,17 @@ void drawDistrict(unsigned presence) {
       if (ramen::npcVisible(ramen::kFalseFlagX, ramen::kFalseFlagZ, vane.height, currentCameraFrame, aspect, marketProjection))
         drawNpc(ramen::kFalseFlagX, ramen::kFalseFlagZ, vane, npcTicks);
     }
+    // Visionary (Boss 2026-12-17): Vera Lumen stands on the
+    // Worcester Common south lawn after the opening four-egg order
+    // has resolved, headband and satchel of clippings about great
+    // minds, visibly a person to talk to before she is praise to
+    // hear.
+    if (world.area == ramen::kVisionaryArea && session.visionaryPresent()) {
+      const ramen::NpcLook lumen{0.72f,0.55f,0.16f, 0.88f,0.84f,0.78f, 0.45f,0.30f,0.20f, 1.00f,0.f,
+        ramen::NpcHeadwear::Headband,ramen::NpcFront::Scarf,ramen::NpcBack::Satchel};
+      if (ramen::npcVisible(ramen::kVisionaryX, ramen::kVisionaryZ, lumen.height, currentCameraFrame, aspect, marketProjection))
+        drawNpc(ramen::kVisionaryX, ramen::kVisionaryZ, lumen, npcTicks);
+    }
     // Story-quest NPC bodies (Boss 2026-12-15, mandatory-spine
     // subset): the engineers, debate teams, mathematician, and
     // student stand at counter-adjacent Market tables, always
