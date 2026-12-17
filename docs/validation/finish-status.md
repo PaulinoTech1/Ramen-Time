@@ -53,8 +53,8 @@ Still the owner's (not covered by the defaults; carried from the 1.4 handoff):
 4. Wording: "(Collect)" dropped from the Market line (35ca6b2f); the 283-char Recovery line.
 5. Fight-tick allocations 80 -> 81 per 600 ticks, unexplained.
 6. Signing, decided 2026-12-16 (owner: "accept both keys, there are 2 working PCs"): hwtest builds may be signed 8f69835b (owner's PC) or 6c323ad9 (PS5KILLER); com.ramentime.game only 8f69835b (PR #354 and plan section 1). hwtest 0.1.121 on the Pixel is 6c323ad9; an hwtest from the owner's PC needs `adb uninstall com.ramentime.hwtest` first.
-8. HW-0 (#361): S7 pass rule vs the 2026-12-09 shop-checkpoint design; and RT_2 is installed only in the Private space (user 10) with no campaign, so Task 6.3 needs a target profile.
 7. Java gate lint: 7 errors in BtTriggerRelay.java (BLUETOOTH_CONNECT not declared, blocked private API at target 37, API-31 calls with minSdk 29). Fixing needs a permission or reworking optional content.
+8. HW-0 (#361): S7 pass rule vs the 2026-12-09 shop-checkpoint design; and RT_2 is installed only in the Private space (user 10) with no campaign, so Task 6.3 needs a target profile.
 
 ## Checkpoints (Task 2.2)
 
