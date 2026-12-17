@@ -57,7 +57,7 @@ inline constexpr std::array<AreaSpeakerMore,17> kAreaSpeakersMore{{
  {AreaId::WorcesterCommon,"Owen","Walks the oval twice before work.",
   {
    "The oval twice before work, fountain is the turnaround.",
-   "Home is wherever the steam finds your face first.",
+   "Some streets you walk. This one walks with you.",
    "Boy on the turtle never moves, I check anyway."},3},
  // Portland Street: the Printers Building (seven-story red-brown brick,
  // repeating tall dark windows), the pale Union Station twin towers seen at
@@ -65,7 +65,7 @@ inline constexpr std::array<AreaSpeakerMore,17> kAreaSpeakersMore{{
  {AreaId::PortlandStreet,"Bea","Ticket clerk on the station approach.",
   {
    "The twin towers mean nearly home, even in fog.",
-   "We did not choose this city. The broth chose, we just stayed warm.",
+   "He moved away in spring. His order is still on the board.",
    "Printers Building windows, stopped counting at forty."},3},
  {AreaId::PortlandStreet,"Ray","Mason repointing brick on Portland Street.",
   {
@@ -90,12 +90,12 @@ inline constexpr std::array<AreaSpeakerMore,17> kAreaSpeakersMore{{
   {
    "North basin at dawn, far shore just a dark green line.",
    "The buoy lane is two thousand meters, never paddled it straight.",
-   "Rowers get right of way at Regatta Point. They pretend not to notice."},3},
+   "The winter here teaches the soup things."},3},
  {AreaId::QuinsigamondLake,"Ezra","Birdwatcher on the western shore.",
   {
    "Reeds hide more birds than the trees do.",
    "Herons fish both sides, Shrewsbury or here, they do not care.",
-   "Shelf drops past the stones, I stay on the gravel."},3},
+   "Shell Shock, my grandfather called it something else. He took the name with him."},3},
  // Technocopia lobby (44 Portland Street): narrow industrial entry, dark
  // stair-core door, reception table, elevator shaft, cement floor, rubber mat.
  {AreaId::TechnocopiaLobby,"Hana","Member hauling a toolbox upstairs.",
