@@ -114,6 +114,9 @@ inline std::string storyNpcBodyTalkText(int bodyIndex,const QuestLog& log,int cl
   // with his bowl handed over, he points at the awning, not the counter.
   if(body.quest==kRainQuest && rainSurveying(log)) { out+="\n["+title+"] \"Wait for rain. Stand at the awning edge. I will call the spouts.\""; return out; }
   if(body.quest==kRainQuest && rainLogged(log)) { out+="\n["+title+"] \"You have a log? Bring it to the counter. I have a pen ready.\""; return out; }
+  // The Great Ramen Debate's floor (debate_floor.h): the argument is
+  // made, so the teams point at the courtyard, not the counter.
+  if(body.quest==kDebateQuest && debateOnFloor(log)) { out+="\n["+title+"] \"The moderator has your name on the board. Take the podium in the courtyard. We have paper.\""; return out; }
   out+="\n["+title+"] When you want to choose, the counter is ready.";
   return out;
  }

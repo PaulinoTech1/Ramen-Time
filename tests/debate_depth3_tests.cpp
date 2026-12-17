@@ -71,8 +71,12 @@ int main() {
    require(storyStep(runtime,inputWith(false,0.f,false,7),presence,log,progress,7,StoryTrigger::Counter,false),"slot 7 nav release");
   }
   require(storyStep(runtime,inputWith(true,0.f,false,7),presence,log,progress,7,StoryTrigger::Counter,false),"slot 7 presents the harm evidence");
-  require(log.stages[6]==3,"ungoverned debate resolves");
-  require(runtime.lastChoiceQuest==6 && runtime.lastChoiceOption==0 && runtime.lastChoicePlayer==7,"ungoverned resolve attributes the presenting slot");
+  // A sound argument earns the floor (debate_floor.h): the presenting
+  // slot is attributed when it takes the floor; the ending waits for
+  // the floor to be held, so no completion is queued yet.
+  require(debateOnFloor(log) && log.stages[6]==2 && debateFloorPosition(log)==0,"ungoverned debate earns the floor");
+  require(runtime.lastChoiceQuest==-1 && runtime.lastChoicePlayer==7,"ungoverned floor attributes the presenting slot and queues no completion");
+  require(storyDebateFloorWon(log,progress,7,false) && log.stages[6]==3,"holding the floor resolves the ungoverned debate");
  }
  // Corrupt cursor wraps into range instead of arguing a position
  // that does not exist; the menu always shows a cursor.

@@ -122,7 +122,7 @@ int main() {
   const std::string t=storyText(log,7,StoryTrigger::Counter,false,0,&d);
   require(has(t,"Clear Table Shoyu"),"reward named before arguing");
   require(has(t,"already on the table"),"reward condition stated honestly");
-  require(has(t,"settles the debate."),"finality stated before arguing (35ca6b2f dropped 'for good')");
+  require(has(t,"hold it in the courtyard to settle the debate."),"finality stated before arguing: holding the floor settles it (35ca6b2f dropped 'for good')");
   require(!has(t,"Only a sound argument earns the reward."),"no false sound-argument reward claim");
  }
  std::cout<<"debate_depth2 checks="<<checks<<" PASS\n"; return 0;

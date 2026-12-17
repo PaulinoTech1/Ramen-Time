@@ -25,6 +25,7 @@
 #include "competition.h"
 #include "broth_orchestra.h"
 #include "debate.h"
+#include "debate_floor.h"
 #include "late_night.h"
 #include "progression.h"
 #include "quest_records.h"
@@ -171,6 +172,13 @@ inline bool storyChoose(QuestLog& log,CampaignProgress& progress,int quest,int o
  else if(opt->reward.achievement!=-1) log.unlockAchievement(opt->reward.achievement);
  return true;
 }
+// The Great Ramen Debate: holding the floor in the courtyard settles
+// quest 6 with the position argued at the counter (debate_floor.h).
+// Only a floor that is live and waiting can be carried.
+inline bool storyDebateFloorWon(QuestLog& log,CampaignProgress& progress,int clock,bool canLiberate) {
+ if(!debateOnFloor(log)) return false;
+ return storyChoose(log,progress,kDebateQuest,debateFloorPosition(log),clock,canLiberate);
+}
 // The one place the dialogue renderer reads quest state: lifecycle,
 // choice, choice time, the marks scratch byte, branch state, and
 // result timing, read once here. The renderer reads only this view
@@ -267,15 +275,23 @@ inline bool storyModalBranchText(const QuestLog& log,int quest,int clock,const D
  const std::string title=rec->title!=nullptr?rec->title:"";
  if(quest==6 && debate!=nullptr) {
   if(branchDef->optionCount<3) return false;
+  // A sound argument earned the floor (debate_floor.h): the counter
+  // only points at the chalk square until the room has heard it.
+  if(debateOnFloor(log) && !debate->open()) {
+   if(openOnly) return false;
+   out="\n["+title+"] Your argument holds. The moderator is holding the floor for you: step onto the podium at the front of the chalk square in the courtyard, stay in the lamp's light and dodge the objections.";
+   return true;
+  }
   if(openOnly) { if(!debate->open()) return false; }
   else if(!debate->open() && debate->closedAt==clock) { out="\n["+title+"] The debate continues. Come back on another visit."; return true; }
   const std::array<const char*,3> positions{{kQuestOptions[static_cast<std::size_t>(branchDef->optionsOffset)].text,kQuestOptions[static_cast<std::size_t>(branchDef->optionsOffset+1)].text,kQuestOptions[static_cast<std::size_t>(branchDef->optionsOffset+2)].text}};
   out=(openOnly?"":std::string("\n"))+debate->text(positions);
-  // A sound argument settles the debate for good, but only the best
+  // A sound argument earns the floor, and holding it settles the debate
+  // for good, but only the best
   // reasoning (one of the three positions) grants Clear Table Shoyu; a
   // collapse earns nothing and retries next visit. Both stated
   // before arguing, without naming which position is best.
-  if(debate->stage!=DebateStage::Collapsed) storyInsertConsequenceNote(out,"A sound argument settles the debate. You take the Clear Table Shoyu that was already on the table.");
+  if(debate->stage!=DebateStage::Collapsed) storyInsertConsequenceNote(out,"A sound argument earns you the floor; hold it in the courtyard to settle the debate. You take the Clear Table Shoyu that was already on the table.");
   return true;
  }
  if(quest==15 && restaurant!=nullptr) {
@@ -847,16 +863,30 @@ inline bool bowlStep(StoryQuestRuntime& runtime,const std::array<Input,12>& in,u
  return true;
 }
 // Quest 6's branch is the debate modal: position, then the evidence that
-// supports it. Only a sound argument reaches storyChoose (which still
-// guards the reward against a second grant). A collapsed argument leaves
-// the branch open and is not re-offered until the next visit.
+// supports it. A sound argument earns the floor (debate_floor.h); the
+// choice is recorded when the floor is held (Session::stepDebateFloor),
+// and storyChoose still guards the reward against a second grant. A
+// collapsed argument leaves the branch open and is not re-offered until
+// the next visit; two collapses lose the debate here, without a floor.
 inline bool debateStep(StoryQuestRuntime& runtime,const std::array<Input,12>& in,unsigned presence,QuestLog& log,CampaignProgress& progress,int quest,int clock,bool canLiberate,int hostSlot=-1) {
  auto& debate=runtime.debate;
  // A dismissed collapse is not re-offered until the next visit. While the
  // modal is open (including the collapse notice) the step still runs.
  if(!debate.open() && debate.closedAt==clock) return false;
+ // The argument is made; the floor waits in the courtyard.
+ if(!debate.open() && debateOnFloor(log)) { runtime.lastPending=-1; return false; }
  if(!debate.open()) debate.begin();
  const auto outcome=debate.step(in,presence,clock,hostSlot);
+ if(outcome==DebateOutcome::Resolved && !debate.failedOut) {
+  // A sound argument earns the floor instead of settling the debate:
+  // the choice is recorded when the room has heard it.
+  if(debate.position>=0 && debate.position<3 && storyAtBranch(quest,clock,log) && debateFloorLive(log)) {
+   debateTakeFloor(log,debate.position);
+   runtime.lastChoicePlayer=hostSlot>=0?hostSlot:debate.confirmSlot;
+   debate.close(); runtime.lastPending=-1; return true;
+  }
+  return true;
+ }
  if(outcome==DebateOutcome::Resolved) {
   if(storyChoose(log,progress,quest,debate.position,clock,canLiberate)) {
    // Governed: the host presented it. Ungoverned: attribute the slot
