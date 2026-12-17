@@ -160,6 +160,7 @@ int main() {
   leaveCounter(s); require(s.openCounter() && s.story.visits==3,"S: visit 3");
   leaveCounter(s); require(s.openCounter() && s.story.visits==4,"S: visit 4");
   require(storyPendingQuest(s.quests,4,StoryTrigger::Counter)==7,"S: visit 4: Perfect Pressure pending");
+  panelRecord(s.quests,0); // the tasting panel batch is played in pressure_panel_tests; here the party comes back with it run
   s.step(inputWith(false),15); s.step(inputWith(true),15);
   require(s.quests.stages[7]==3,"S: Perfect Pressure resolved in the Session");
   leaveCounter(s); require(s.openCounter() && s.story.visits==5,"S: visit 5");

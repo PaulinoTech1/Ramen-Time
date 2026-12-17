@@ -118,6 +118,7 @@ int main() {
   leave(); require(s.openCounter(),"third opening");
   leave(); require(s.openCounter(),"fourth opening");
   require(storyPendingQuest(s.quests,4,StoryTrigger::Counter)!=-1,"visit 4: a Counter branch is pending");
+  panelRecord(s.quests,0); // the tasting panel batch is played in pressure_panel_tests; the party comes back with it run
   Inputs off{}; off[0].connected=true; s.step(off,15);
   Inputs on{}; on[0].connected=true; on[0].interact=true; s.step(on,15);
   require(s.quests.stages[7]==3,"the Counter branch still resolves at the counter");

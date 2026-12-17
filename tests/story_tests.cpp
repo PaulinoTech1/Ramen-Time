@@ -47,6 +47,7 @@ int main() {
  require(has(branch,"Choose") && has(branch,"Add tasting data") && has(branch,"Ask a chef"),"visit 4: Perfect Pressure branch shows all options");
  require(storyPendingQuest(log,4,StoryTrigger::Counter)==7,"visit 4: Perfect Pressure is pending");
  // --- Choice + reward (Boiler Tare) ---
+ panelRecord(log,0); // the tasting panel batch (pressure_panel_tests) is run; the counter press tells the cook
  StoryQuestRuntime runtime;
  require(storyStep(runtime,inputWith(false),1,log,progress,4,StoryTrigger::Counter,false),"story modal consumes the frame while a choice is pending");
  require(storyStep(runtime,inputWith(true),1,log,progress,4,StoryTrigger::Counter,false),"confirming the choice succeeds");
@@ -138,6 +139,7 @@ int main() {
  leaveCounter(s); require(s.openCounter() && s.story.visits==3,"third opening");
  leaveCounter(s); require(s.openCounter() && s.story.visits==4,"fourth opening");
  require(storyPendingQuest(s.quests,4,StoryTrigger::Counter)!=-1,"visit 4: the branch is pending in the Session");
+ panelRecord(s.quests,0); // the tasting panel batch (pressure_panel_tests) is run; the counter press tells the cook
  s.step(inputWith(false),15);
  s.step(inputWith(true),15);
  require(s.quests.stages[7]==3 && (s.progress.owned[0]&(1u<<static_cast<unsigned>(Soy::Convection)))!=0,"Session step chooses the branch and grants Convection");
