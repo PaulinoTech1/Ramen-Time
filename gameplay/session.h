@@ -66,6 +66,7 @@
 #include "false_flag_monologue.h"
 #include "visionary_monologue.h"
 #include "four_chickens_monologue.h"
+#include "four_lives_monologue.h"
 #include "story_npc_bodies.h"
 #include "npc_separation.h"
 #include "npc_selection.h"
@@ -2962,6 +2963,25 @@ struct Session {
   }
   return out;
  }
+ // Four lives prompt (Boss 2026-12-17): Odell Fenn only stands
+ // on Shrewsbury Street after at least four chickens are defeated
+ // (sealCount>=4, defeated regional chickens); before that, there
+ // is no tally of fours for him to count and he is not there to
+ // prompt for.
+ bool fourLivesPresent() const { return sealCount(bossProgress)>=4; }
+ std::string fourLivesPromptLines(unsigned presence) const {
+  std::string out;
+  if(!fourLivesPresent()) return out;
+  for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0 && !world.nearGate(i) &&
+      nearFourLives(world.area,world.walkers[i].x,world.walkers[i].z)) {
+   if(!out.empty()) out+='\n';
+   appendPlayerLabel(out,i);
+   out+=fourLives.active() && fourLives.owner==static_cast<int>(i)
+     ?": Press Confirm for the next page of Odell Fenn's tally, or Dodge to walk away."
+     :": Press Confirm to talk to Odell Fenn. He is counting the fours.";
+  }
+  return out;
+ }
  // Story-quest NPC body prompt: one line per present player at a
  // body's Market table whose Confirm press would talk to that
  // body. Mirrors the routing precedence above the body branch
@@ -3020,7 +3040,7 @@ struct Session {
   };
   const auto b=talkPromptBlocks(presence);
   add(b.selection); add(b.chat); add(b.npc); add(b.walkup); add(b.crazy);
-  add(b.preacher); add(b.falseFlag); add(b.visionary); add(b.fourChickens); add(b.storyBody);
+  add(b.preacher); add(b.falseFlag); add(b.visionary); add(b.fourChickens); add(b.fourLives); add(b.storyBody);
   return out;
  }
  // The nine talk-prompt blocks, derived once. The exploration guide
@@ -3028,9 +3048,9 @@ struct Session {
  // talk leads), so it derives them once and hands them to both: each
  // block is several string builds, and building them twice was a
  // third of the guide's heap allocations every frame.
- struct TalkPromptBlocks { std::string selection,chat,npc,walkup,crazy,preacher,falseFlag,visionary,fourChickens,storyBody; };
+ struct TalkPromptBlocks { std::string selection,chat,npc,walkup,crazy,preacher,falseFlag,visionary,fourChickens,fourLives,storyBody; };
  TalkPromptBlocks talkPromptBlocks(unsigned presence) const {
-  return {selectionPromptLines(presence),chatPromptLines(presence),npcPromptLines(presence),walkupPromptLines(presence),crazyNpcPromptLines(presence),eggPreacherPromptLines(presence),falseFlagPromptLines(presence),visionaryPromptLines(presence),fourChickensPromptLines(presence),storyNpcBodyPromptLines(presence)};
+  return {selectionPromptLines(presence),chatPromptLines(presence),npcPromptLines(presence),walkupPromptLines(presence),crazyNpcPromptLines(presence),eggPreacherPromptLines(presence),falseFlagPromptLines(presence),visionaryPromptLines(presence),fourChickensPromptLines(presence),fourLivesPromptLines(presence),storyNpcBodyPromptLines(presence)};
  }
  static std::string nearbyTalkPromptFrom(const TalkPromptBlocks& b) {
   std::string out;
@@ -3040,7 +3060,7 @@ struct Session {
    out+=block;
   };
   add(b.selection); add(b.chat); add(b.npc); add(b.walkup); add(b.crazy);
-  add(b.preacher); add(b.falseFlag); add(b.visionary); add(b.fourChickens); add(b.storyBody);
+  add(b.preacher); add(b.falseFlag); add(b.visionary); add(b.fourChickens); add(b.fourLives); add(b.storyBody);
   return out;
  }
  // Batch F (R5): the signal vocabulary, defined once here and reused
@@ -3875,6 +3895,8 @@ struct Session {
   if(!visionaryPrompt.empty()) { if(!head.empty()) head+="\n"; head+=visionaryPrompt; }
   const auto& fourChickensPrompt=talkBlocks.fourChickens;
   if(!fourChickensPrompt.empty()) { if(!head.empty()) head+="\n"; head+=fourChickensPrompt; }
+  const auto& fourLivesPrompt=talkBlocks.fourLives;
+  if(!fourLivesPrompt.empty()) { if(!head.empty()) head+="\n"; head+=fourLivesPrompt; }
   const auto& storyBodyPrompt=talkBlocks.storyBody;
   if(!storyBodyPrompt.empty()) { if(!head.empty()) head+="\n"; head+=storyBodyPrompt; }
   }
@@ -5507,6 +5529,10 @@ struct Session {
  // celebration state. Transient, never saved; see
  // gameplay/four_chickens_monologue.h.
  FourChickensMonologue fourChickens{};
+ // Four lives monologue (Boss 2026-12-17): Odell Fenn's paged
+ // tally state. Transient, never saved; see
+ // gameplay/four_lives_monologue.h.
+ FourLivesMonologue fourLives{};
  // Called by interaction handlers after they publish a character's line.
  void markNpcDialogue(std::string line) {
   npcDialogueBanner=ambientText;
@@ -8719,7 +8745,8 @@ struct Session {
        || (falseFlagPresent() && nearFalseFlag(world.area,world.walkers[i].x,world.walkers[i].z))
        || (visionaryPresent() && nearVisionary(world.area,world.walkers[i].x,world.walkers[i].z))
        || (fourChickensPresent() && nearFourChickens(world.area,world.walkers[i].x,world.walkers[i].z))
-       || nearStoryNpcBody(world.area,world.walkers[i].x,world.walkers[i].z)) continue; // Anselm, Amos, Silas, Vera, Marty, and the story bodies answer themselves
+       || (fourLivesPresent() && nearFourLives(world.area,world.walkers[i].x,world.walkers[i].z))
+       || nearStoryNpcBody(world.area,world.walkers[i].x,world.walkers[i].z)) continue; // Anselm, Amos, Silas, Vera, Marty, Odell, and the story bodies answer themselves
     // E3: a Convergence seat press (or secret-gate choice) wins over a page turn.
     if(world.area==AreaId::WorcesterCommon && world.nearConvergenceCircle(i)
        && (convergence.nearNextSeat(world.walkers,i) || susanoGateOpen(bossProgress,domain))) continue;
@@ -9225,6 +9252,21 @@ struct Session {
     if(!ownerHere || dodgeEdge) {
      fourChickens.dismiss(); fourChickens.dodgeHeld=false;
      if(ambientText.rfind("[!] MARTY VALE",0)==0) { ambientText.clear(); ambientTextTicks=0; }
+     voice.stop();
+    }
+   }
+   // Four lives upkeep: Dodge, walking away, leaving the area, or
+   // a disconnect ends the tally cleanly and stops its speech.
+   if(fourLives.active()) {
+    const int owner=fourLives.owner;
+    const bool ownerHere=owner>=0 && owner<12 && (presence&(1u<<static_cast<unsigned>(owner)))!=0
+      && in[static_cast<unsigned>(owner)].connected
+      && nearFourLives(world.area,world.walkers[static_cast<unsigned>(owner)].x,world.walkers[static_cast<unsigned>(owner)].z);
+    const bool dodgeEdge=ownerHere && in[static_cast<unsigned>(owner)].dodge && !fourLives.dodgeHeld;
+    if(ownerHere) fourLives.dodgeHeld=in[static_cast<unsigned>(owner)].dodge;
+    if(!ownerHere || dodgeEdge) {
+     fourLives.dismiss(); fourLives.dodgeHeld=false;
+     if(ambientText.rfind("[!] ODELL FENN",0)==0) { ambientText.clear(); ambientTextTicks=0; }
      voice.stop();
     }
    }
@@ -9957,6 +9999,24 @@ struct Session {
       ambientText=fourChickens.bannerText();
       markNpcDialogue(fourChickens.speechText());
       ambientTextTicks=ajitamaLoreDwellTicks(fourChickens.pageText(),longerPrompts);
+     }
+     world.requireRelease(); return;
+    }
+    // Four lives monologue (Boss 2026-12-17): Confirm at Odell
+    // Fenn's Shrewsbury Street spot starts his verbatim tally,
+    // page by page; each further Confirm advances, the press past
+    // the last page ends it, and talking again restarts it. He is
+    // only present after at least four chickens are defeated
+    // (sealCount>=4). Player-initiated and repeatable, never
+    // forced, no save state. Routes after roster talk, Crowe,
+    // Amos, Silas, Vera, and Marty, before walk-ups.
+    if(fourLivesPresent() && !world.nearGate(i) && nearFourLives(world.area,world.walkers[i].x,world.walkers[i].z)) {
+     if(fourLives.advance(static_cast<int>(i))<0) {
+      ambientText.clear(); ambientTextTicks=0; voice.stop();
+     } else {
+      ambientText=fourLives.bannerText();
+      markNpcDialogue(fourLives.speechText());
+      ambientTextTicks=ajitamaLoreDwellTicks(fourLives.pageText(),longerPrompts);
      }
      world.requireRelease(); return;
     }
