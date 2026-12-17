@@ -113,7 +113,7 @@ inline constexpr std::array<AreaSpeaker,21> kAreaSpeakers{{
  {AreaId::TechnocopiaLobby,"Nadia","Member hauling a crate of parts upstairs.",
   {
    "Crate of aluminum extrusion, floor six, if the elevator agrees.",
-   "Four in a bowl. In the before times that got you thrown out, or crowned. Depended on the street.",
+   "Four in a bowl. Say it quieter.",
    "Cement forgives a dropped wrench, toes do not."},3},
  {AreaId::TechnocopiaLobby,"Leo","First-time visitor to Technocopia.",
   {

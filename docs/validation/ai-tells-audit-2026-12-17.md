@@ -162,3 +162,16 @@ Outro: solo 7-21 (sd 3.26) to 6-21 (sd 3.87); party
 intro and outro, solo plus party: 69 to 8. Text only, no
 save-format change, checksum 3062 unmoved, canon and
 Crowe untouched.
+
+## Follow-up: four-egg canon cut, 2026-12-17
+
+Owner confirmed cut of the two lines breaking the
+protagonist-first rule: Nadia's before-times thrown-out-or-
+crowned line (implied prior four-egg orderers) and Ezra's
+grandfather naming line (implied prior naming). Replaced
+with taboo dread only: Nadia, "Four in a bowl. Say it
+quieter."; Ezra, "Shell Shock. New word. Old fear." Tom's
+counting line kept as taboo, no prior order stated.
+Rejected lines verified absent from gameplay text. Text
+only, no save-format change, Shell Shock distribution
+unchanged.

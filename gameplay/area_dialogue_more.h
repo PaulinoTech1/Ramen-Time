@@ -95,7 +95,7 @@ inline constexpr std::array<AreaSpeakerMore,17> kAreaSpeakersMore{{
   {
    "He boasted about his eggs one winter. The hens have long memories.",
    "Herons fish both sides, Shrewsbury or here, they do not care.",
-   "Shell Shock, my grandfather called it something else. He took the name with him."},3},
+   "Shell Shock. New word. Old fear."},3},
  // Technocopia lobby (44 Portland Street): narrow industrial entry, dark
  // stair-core door, reception table, elevator shaft, cement floor, rubber mat.
  {AreaId::TechnocopiaLobby,"Hana","Member hauling a toolbox upstairs.",
