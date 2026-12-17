@@ -2530,6 +2530,86 @@ void drawDistrict(unsigned presence) {
         }
       }
     }
+    // The Unfinished Table (unfinished_table.h): once the cook's brief is
+    // taken, the small table by the Market's front door gets him, the
+    // two bowls and her empty chair, a stool at the end that glows while
+    // it waits for you, and a spare chair for Dolores. While he sits, her
+    // things glint where people kept them around the hall, the one you
+    // carry rides over your head, each one he takes is set at her place,
+    // and Dolores walks the south-east side until someone goes and gets
+    // her. A table and figures off the walk lines: nothing here blocks
+    // the walk.
+    if (world.area == ramen::AreaId::Market && (session.unfinishedTable.active || (ramen::tableQuestLive(session.quests) && ramen::tableSitting(session.quests)))) {
+      const auto& run = session.unfinishedTable;
+      const float pulse = 0.80f + 0.20f * std::sin(static_cast<float>(npcTicks) * 0.12f);
+      const float tx = ramen::kTableX, tz = ramen::kTableZ;
+      const std::array<std::array<float, 3>, ramen::kTableThings> tint{{
+        {{0.80f, 0.24f, 0.14f}},   // chili oil
+        {{0.94f, 0.70f, 0.78f}},   // paper flower
+        {{0.80f, 0.80f, 0.84f}},   // teaspoon
+        {{0.90f, 0.88f, 0.80f}},   // crossword
+        {{0.26f, 0.56f, 0.32f}},   // green umbrella
+        {{0.96f, 0.96f, 0.92f}},   // napkin crane
+      }};
+      if (ramen::npcVisible(tx, tz, 1.8f, currentCameraFrame, aspect, marketProjection)) {
+        contactShadow(tx, tz, 0.70f, 0.30f);
+        box(tx, 0.72f, tz, 0.62f, 0.03f, 0.42f, 0.50f, 0.36f, 0.24f);                          // the table top
+        box(tx, 0.36f, tz, 0.05f, 0.36f, 0.05f, 0.30f, 0.28f, 0.28f);                          // its post
+        const float mx = ramen::kTableManX, hx = ramen::kTableHerX;
+        box(mx, 0.66f, tz, 0.16f, 0.26f, 0.12f, 0.34f, 0.32f, 0.40f);                          // him, sitting
+        box(mx, 1.04f, tz, 0.11f, 0.12f, 0.11f, 0.80f, 0.66f, 0.56f);
+        box(mx, 1.16f, tz, 0.11f, 0.02f, 0.11f, 0.86f, 0.86f, 0.86f);                          // grey hair
+        box(tx - 0.30f, 0.79f, tz, 0.09f, 0.04f, 0.09f, 0.92f, 0.90f, 0.86f);                  // his bowl
+        box(tx + 0.30f, 0.79f, tz, 0.09f, 0.04f, 0.09f, 0.92f, 0.90f, 0.86f);                  // hers, untouched
+        box(tx + 0.30f, 0.83f, tz, 0.07f, 0.01f, 0.07f, 0.80f, 0.58f, 0.30f);
+        box(hx + 0.10f, 0.44f, tz, 0.16f, 0.03f, 0.16f, 0.46f, 0.34f, 0.22f);                  // her chair, empty
+        box(hx + 0.24f, 0.74f, tz, 0.03f, 0.30f, 0.16f, 0.44f, 0.32f, 0.20f);
+        int shown = 0;
+        for (int k = 0; k < ramen::kTableThings; ++k) {                                       // her things, at her place
+          if (!run.active || run.things[static_cast<std::size_t>(k)] != ramen::TableThingState::Placed) continue;
+          const auto& c = tint[static_cast<std::size_t>(k)];
+          const float ox = tx + 0.12f + 0.09f * static_cast<float>(shown % 3), oz = tz - 0.26f + 0.52f * static_cast<float>(shown / 3);
+          box(ox, 0.79f, oz, 0.04f, 0.04f, 0.04f, c[0], c[1], c[2]);
+          ++shown;
+        }
+        box(ramen::kTableFriendChairX, 0.44f, ramen::kTableFriendChairZ, 0.16f, 0.03f, 0.16f, 0.46f, 0.34f, 0.22f); // the spare chair
+        box(ramen::kTableFriendChairX, 0.74f, ramen::kTableFriendChairZ + 0.14f, 0.16f, 0.30f, 0.03f, 0.44f, 0.32f, 0.20f);
+      }
+      {
+        const float sx = ramen::kTableStoolX, sz = ramen::kTableStoolZ;                        // the stool, glowing while it waits for you
+        const float lit = run.active ? 0.70f : pulse;
+        box(sx, 0.30f, sz, 0.18f, 0.03f, 0.18f, 0.66f * lit, 0.50f * lit, 0.30f * lit);
+        box(sx, 0.14f, sz, 0.03f, 0.14f, 0.03f, 0.36f, 0.34f, 0.32f);
+      }
+      if (run.active) {
+        const int open = run.openThing();
+        for (int k = 0; k < ramen::kTableThings; ++k) {                                       // her things, where people kept them
+          if (!run.onSpot(k)) continue;
+          const auto& d = ramen::kTableThingDefs[static_cast<std::size_t>(k)];
+          if (!ramen::npcVisible(d.x, d.z, 0.8f, currentCameraFrame, aspect, marketProjection)) continue;
+          const auto& c = tint[static_cast<std::size_t>(k)];
+          box(d.x, 0.10f, d.z, 0.07f, 0.07f, 0.07f, c[0], c[1], c[2]);
+          const float g = k == open ? pulse : 0.55f;                                           // a glint; brighter for the one he is remembering
+          box(d.x, 0.32f + 0.05f * pulse, d.z, 0.025f, 0.025f * g, 0.025f, 0.98f * g, 0.90f * g, 0.62f * g);
+        }
+        for (unsigned i = 0; i < 12; ++i) {                                                    // the thing each player carries, over their head
+          const int t = run.carrying[i];
+          if ((presence & (1u << i)) == 0 || t < 0) continue;
+          const auto& c = tint[static_cast<std::size_t>(t)];
+          box(world.walkers[i].x, 2.05f, world.walkers[i].z, 0.07f, 0.07f, 0.07f, c[0], c[1], c[2]);
+        }
+        const float fx = run.friendX, fz = run.friendZ;                                        // Dolores
+        if (ramen::npcVisible(fx, fz, 1.2f, currentCameraFrame, aspect, marketProjection)) {
+          const bool seated = run.friendSeated();
+          contactShadow(fx, fz, 0.22f, 0.16f);
+          box(fx, seated ? 0.66f : 0.55f, fz, 0.16f, seated ? 0.26f : 0.55f, 0.12f, 0.46f, 0.30f, 0.44f);
+          box(fx, seated ? 1.04f : 1.24f, fz, 0.11f, 0.12f, 0.11f, 0.74f, 0.58f, 0.46f);
+          box(fx, seated ? 1.16f : 1.36f, fz, 0.11f, 0.02f, 0.11f, 0.90f, 0.90f, 0.92f);
+          if (run.friendState == ramen::TableFriendState::Wandering)                           // a small lamp over her head until someone goes to her
+            box(fx, 1.62f + 0.04f * pulse, fz, 0.03f, 0.03f, 0.03f, 0.80f * pulse, 0.70f * pulse, 0.92f * pulse);
+        }
+      }
+    }
     // Teddy's Pickup (pickup_court.h): the Canal court is always
     // painted (baseline, five rings) with a hoop past the north edge and
     // a ball rack at the edge of the court; Teddy stands at the top of
@@ -4684,7 +4764,7 @@ extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameAct
    // customer/festival panels the counter menu opens). A panel or modal
    // that owns input owns the display alone; only the default view
    // carries the hospital line and the quest text.
-   const std::string modal=ramen::storyModalText(session.quests,session.story.visits,ramen::StoryTrigger::Counter,&session.storyQuests.debate,&session.storyQuests.restaurant,&session.storyQuests.competition,&session.storyQuests.lateNight,session.clock.minuteOfDay,session.storyQuests.selection,&session.storyQuests.storm,&session.storyQuests.broth,&session.storyQuests.egg,&session.storyQuests.recipe,&session.storyQuests.brothCase,&session.storyQuests.bowl,&session.storyQuests.noodle,&session.storyQuests.rain,&session.storyQuests.medicinal,&session.storyQuests.listening);
+   const std::string modal=ramen::storyModalText(session.quests,session.story.visits,ramen::StoryTrigger::Counter,&session.storyQuests.debate,&session.storyQuests.restaurant,&session.storyQuests.competition,&session.storyQuests.lateNight,session.clock.minuteOfDay,session.storyQuests.selection,&session.storyQuests.storm,&session.storyQuests.broth,&session.storyQuests.egg,&session.storyQuests.recipe,&session.storyQuests.brothCase,&session.storyQuests.bowl,&session.storyQuests.noodle,&session.storyQuests.rain,&session.storyQuests.medicinal,&session.storyQuests.listening,&session.storyQuests.table);
    if(session.cat.menuOpen) text=ramen::catText(session.cat,session.story,masked,session.catWeather());
    else if(session.story.active) text=ramen::narrativeText(session.story);
    else if(session.hospital.watching) text=ramen::hospitalSceneText(session.hospital);
@@ -4708,7 +4788,7 @@ extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameAct
     }
     text+="\n"+ramen::narrativeText(session.story)+"\n"+ramen::catText(session.cat,session.story,masked,session.catWeather());
     text+="\n"+ramen::hospitalText(session.hospital);
-    text+=ramen::storyText(session.quests,session.story.visits,ramen::StoryTrigger::Counter,session.weather.raining(),session.storyQuests.selection,&session.storyQuests.debate,&session.storyQuests.restaurant,&session.storyQuests.competition,&session.storyQuests.lateNight,session.clock.minuteOfDay,&session.storyQuests.storm,&session.storyQuests.broth,&session.storyQuests.egg,&session.storyQuests.recipe,&session.storyQuests.brothCase,&session.storyQuests.bowl,&session.storyQuests.noodle,&session.storyQuests.rain,&session.storyQuests.medicinal,&session.storyQuests.listening);
+    text+=ramen::storyText(session.quests,session.story.visits,ramen::StoryTrigger::Counter,session.weather.raining(),session.storyQuests.selection,&session.storyQuests.debate,&session.storyQuests.restaurant,&session.storyQuests.competition,&session.storyQuests.lateNight,session.clock.minuteOfDay,&session.storyQuests.storm,&session.storyQuests.broth,&session.storyQuests.egg,&session.storyQuests.recipe,&session.storyQuests.brothCase,&session.storyQuests.bowl,&session.storyQuests.noodle,&session.storyQuests.rain,&session.storyQuests.medicinal,&session.storyQuests.listening,&session.storyQuests.table);
     // Batch E (R3): the arc-quest next-step lines ride the default
     // view only, after the quest text, derived in
     // Session::counterQuestHandoffText. Panels and modals above own

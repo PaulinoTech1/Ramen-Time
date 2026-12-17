@@ -219,7 +219,7 @@ inline constexpr std::array<QuestStageDef,kQuestStageCount> kQuestStages{{
 {"Beat 1", "An older customer comes to the counter every week and orders the same bowl. Today he orders it and does not eat it. He leaves it on the table.", "", kNoTarget, "", StageAdvance::Visit, 16, 0, 0},
 {"Beat 2", "The bowl is for someone who is not coming. He does not say who. He sits with it for an hour, then leaves.", "", kNoTarget, "", StageAdvance::Visit, 17, 0, 0},
 {"Beat 3", "He comes back. The bowl is the same. He eats half of it this time, slowly, and says, 'It was her favorite. It still is.'", "", kNoTarget, "", StageAdvance::Visit, 18, 0, 0},
-{"The branch", "", "", kNoTarget, "", StageAdvance::Choice, 0, 31, 3},
+{"The branch", "", "", kNoTarget, "", StageAdvance::Choice, 3, 31, 3},
 {"Result", "", "", kNoTarget, "", StageAdvance::Choice, 0, 31, 3},
 // Quest 15 The Ramen That Saved the Restaurant: stages 74..78, options 34..37; branch advanceParam 3 is the chain step mask, result advanceParam 4 is the solid flag bit
 {"Beat 1", "A restaurant across town is struggling. The owner is at the counter, doing the math on a napkin. The math is not kind.", "", kNoTarget, "", StageAdvance::Visit, 16, 0, 0},
@@ -496,7 +496,7 @@ inline bool validQuestRecords() {
     // (the sit-in, chicken_sitin.h) carry the
     // step mask 3 on their branch and the earned-option mask 12 on
     // their result.
-    const bool chainBranch=(i==4 || i==5 || i==6 || i==8 || i==9 || i==10 || i==11 || i==12 || i==13 || i==15 || i==17 || i==20 || i==21 || i==22 || i==23) && s==hooks.branchStage;
+    const bool chainBranch=(i==4 || i==5 || i==6 || i==8 || i==9 || i==10 || i==11 || i==12 || i==13 || i==14 || i==15 || i==17 || i==20 || i==21 || i==22 || i==23) && s==hooks.branchStage;
     const bool chainResult=(i==15 || i==23) && s==hooks.resultStage;
     const bool earnedResult=(i==11 || i==12 || i==17 || i==21) && s==hooks.resultStage;
     if(chainBranch) { if(stage.advanceParam!=3) return false; }

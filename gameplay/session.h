@@ -442,6 +442,8 @@ struct Session {
  int medicinalTrialDwell{}; bool medicinalTrialNeedsStepOff{};
  ListeningRun listening{}; // The Listening Bowl: holding the room while the regular tells his week (transient; the log lands in quest 10's marks)
  int listeningDwell{}; bool listeningNeedsStepOff{};
+ TableRun unfinishedTable{}; // The Unfinished Table: setting her place at the small table by the front door (transient; the log lands in quest 14's marks)
+ int unfinishedTableDwell{}; bool unfinishedTableNeedsStepOff{};
  ChairmanRun chairman{}; // The Alleyway Chairman: the approach with the saucer (transient; the result lands in quest 12's marks)
  std::array<bool,12> chairmanConfirmHeld{};
  std::array<int,kDistrictShopCount> shopCooldownTicks{};
@@ -1479,6 +1481,8 @@ struct Session {
   if(medicinalTrial.active) return trialGoalText(medicinalTrial);
   // The Listening Bowl: his week owns the guide while he tells it.
   if(listening.active) return listenGoalText(listening);
+  // The Unfinished Table: his memories own the guide while he sits.
+  if(unfinishedTable.active) return tableGoalText(unfinishedTable);
   const auto o=objectiveState();
   // Batch C (R2): the picked quest replaces the campaign line until
   // cleared, except in Recovery, where the errand line wins and the
@@ -3062,7 +3066,7 @@ struct Session {
  // The gutter survey waits for rain: quest 4 is live with the bowl
  // handed over, the party is in the Market, and no other event runs.
  bool rainSurveyWaiting() const {
-  return world.exploring && world.area==AreaId::Market && !rainSurvey.active && !medicinalTrial.active && !listening.active && !chairman.active && !sitIn.active && !stormRun.active && !eggMarch.active
+  return world.exploring && world.area==AreaId::Market && !rainSurvey.active && !medicinalTrial.active && !listening.active && !unfinishedTable.active && !chairman.active && !sitIn.active && !stormRun.active && !eggMarch.active
    && rainQuestLive(quests) && rainSurveying(quests) && !regional.has_value();
  }
  std::string rainSurveyWaitingLine() const {
@@ -3072,20 +3076,26 @@ struct Session {
  // The floor waits for the speaker: quest 6's argument is made, the
  // party is in the Market, and no other event runs.
  bool debateFloorWaiting() const {
-  return world.exploring && world.area==AreaId::Market && !debateFloor.active && !rainSurvey.active && !medicinalTrial.active && !listening.active && !chairman.active && !sitIn.active && !stormRun.active && !eggMarch.active
+  return world.exploring && world.area==AreaId::Market && !debateFloor.active && !rainSurvey.active && !medicinalTrial.active && !listening.active && !unfinishedTable.active && !chairman.active && !sitIn.active && !stormRun.active && !eggMarch.active
    && debateOnFloor(quests) && !regional.has_value();
  }
  // The blind trial waits at the trestle table: quest 9's brief is
  // taken, the party is in the Market, and no other event runs.
  bool medicinalTrialWaiting() const {
-  return world.exploring && world.area==AreaId::Market && !medicinalTrial.active && !listening.active && !debateFloor.active && !rainSurvey.active && !chairman.active && !sitIn.active && !stormRun.active && !eggMarch.active
+  return world.exploring && world.area==AreaId::Market && !medicinalTrial.active && !listening.active && !unfinishedTable.active && !debateFloor.active && !rainSurvey.active && !chairman.active && !sitIn.active && !stormRun.active && !eggMarch.active
    && trialQuestLive(quests) && trialRunning(quests) && !regional.has_value();
  }
  // The bench waits for the party: quest 10's brief is taken, the party
  // is in the Market, and no other event runs.
  bool listeningWaiting() const {
-  return world.exploring && world.area==AreaId::Market && !listening.active && !medicinalTrial.active && !debateFloor.active && !rainSurvey.active && !chairman.active && !sitIn.active && !stormRun.active && !eggMarch.active
+  return world.exploring && world.area==AreaId::Market && !listening.active && !unfinishedTable.active && !medicinalTrial.active && !debateFloor.active && !rainSurvey.active && !chairman.active && !sitIn.active && !stormRun.active && !eggMarch.active
    && listenQuestLive(quests) && listenSitting(quests) && !regional.has_value();
+ }
+ // The table waits for the party: quest 14's brief is taken, the party
+ // is in the Market, and no other event runs.
+ bool unfinishedTableWaiting() const {
+  return world.exploring && world.area==AreaId::Market && !unfinishedTable.active && !listening.active && !medicinalTrial.active && !debateFloor.active && !rainSurvey.active && !chairman.active && !sitIn.active && !stormRun.active && !eggMarch.active
+   && tableQuestLive(quests) && tableSitting(quests) && !regional.has_value();
  }
  bool chairmanCrateWaiting() const {
   return world.exploring && world.area==AreaId::Market && !chairman.active && !sitIn.active && !storyQuests.chairman.open() && storyPendingQuest(quests,world.visits[0],StoryTrigger::Market)==kChairmanQuest;
@@ -3563,6 +3573,7 @@ struct Session {
   if(!suite.active && debateFloorWaiting()) { if(!head.empty()) head+="\n"; head+=debateFloorWaitingLine(); }
   if(!suite.active && medicinalTrialWaiting()) { if(!head.empty()) head+="\n"; head+=trialWaitingLine(); }
   if(!suite.active && listeningWaiting()) { if(!head.empty()) head+="\n"; head+=listenWaitingLine(); }
+  if(!suite.active && unfinishedTableWaiting()) { if(!head.empty()) head+="\n"; head+=tableWaitingLine(); }
   // Batch E (R3): the victory handoff rides after the story line, so
   // the story line's "directly after the campaign objective" placement
   // holds whenever the handoff is absent, and the handoff never pushes
@@ -6501,6 +6512,7 @@ struct Session {
   if(quest==kRainQuest && !storyQuests.rain.open() && storyQuests.rain.deferredAt==story.visits) return false;
   if(quest==kMedicinalQuest && !storyQuests.medicinal.open() && storyQuests.medicinal.deferredAt==story.visits) return false;
   if(quest==kListeningQuest && !storyQuests.listening.open() && storyQuests.listening.deferredAt==story.visits) return false;
+  if(quest==kTableQuest && !storyQuests.table.open() && storyQuests.table.deferredAt==story.visits) return false;
   return true;
  }
  std::string exploreRefusalReason() const {
@@ -6661,6 +6673,7 @@ struct Session {
   if(debateFloor.active) leaveDebateFloor(); // the debate floor never runs on under the counter (every way in, the menu button too)
   if(medicinalTrial.active) leaveMedicinalTrial(); // nor does the blind trial
   if(listening.active) leaveListening(); // nor does the sitting
+  if(unfinishedTable.active) leaveUnfinishedTable(); // nor does his table
   if(world.exploring) world.returnMarket(); if(!meal.counterOpen) { marketFront.counterEnteredFromFront=false; meal.open(); { const std::string crew=crewMomentText(CrewMoment::Counter,companions.mask,story.visits); if(!crew.empty()) { ambientText=crew; ambientTextTicks=240; } } story.emit(StoryEvent::CounterVisit); if(in!=nullptr) story.seedTalkRelease(*in,presence); hospital.seedTalk(in,presence); derivePressureChallengePending(); // H4: a restored q7 choice re-arms the challenge for this visit
   deriveStoryLoadoutRewards(); // D9-6: a torn q8/q9/q11/q15/q17/q23 completion re-derives its loadout grants for this visit
   // Tasting: each counter visit, every player tastes one new ingredient
@@ -7003,6 +7016,44 @@ struct Session {
    ambientText=listenFinishedText(listening);
    ambientTextTicks=bannerDwellTicks(ambientText,300,longerPrompts);
    listeningNeedsStepOff=true;
+  }
+ }
+ // The Unfinished Table (unfinished_table.h): the sitting's start, tick
+ // and end. Only the log reaches the save, through quest 14's marks.
+ void leaveUnfinishedTable() {
+  if(!unfinishedTable.active) return;
+  unfinishedTable.abandon(); unfinishedTableDwell=0; unfinishedTableNeedsStepOff=true;
+  ambientText=kTableLeftText;
+  ambientTextTicks=bannerDwellTicks(ambientText,240,longerPrompts);
+ }
+ void stepUnfinishedTable(unsigned presence) {
+  const unsigned humans=presence&~companions.mask&4095u;
+  if(!unfinishedTable.active) {
+   if(!unfinishedTableWaiting()) { unfinishedTableDwell=0; return; }
+   bool onStool=false;
+   for(unsigned i=0;i<12;i++) if((humans&(1u<<i))!=0 && tableOnStool(world.area,world.walkers[i].x,world.walkers[i].z)) onStool=true;
+   // After a sitting ends, the stool waits for the party to stand up,
+   // so a finished sitting never restarts under a player who stays put.
+   if(!onStool) { unfinishedTableDwell=0; unfinishedTableNeedsStepOff=false; return; }
+   if(unfinishedTableNeedsStepOff) return;
+   if(++unfinishedTableDwell<kTableStoolDwell) return;
+   unfinishedTableDwell=0;
+   unfinishedTable.start(storyQuests.table.attempts);
+   if(storyQuests.table.attempts<100000) ++storyQuests.table.attempts;
+   return;
+  }
+  if(!world.exploring || world.area!=AreaId::Market || regional.has_value() || !tableQuestLive(quests) || !tableSitting(quests)) { leaveUnfinishedTable(); return; }
+  const auto ev=unfinishedTable.step(world.walkers,humans);
+  if(ev==TableEvent::Finished) {
+   tableRecord(quests,unfinishedTable.placed,unfinishedTable.friendSeated());
+   progress.changed();
+   ambientText=tableFinishedText(unfinishedTable);
+   ambientTextTicks=bannerDwellTicks(ambientText,300,longerPrompts);
+   unfinishedTableNeedsStepOff=true;
+  } else if(ev!=TableEvent::None) {
+   ambientText=tableEventText(unfinishedTable,ev);
+   const bool long_=ev==TableEvent::Remember || ev==TableEvent::Placed || ev==TableEvent::FriendSits || ev==TableEvent::Begin;
+   ambientTextTicks=bannerDwellTicks(ambientText,long_?240:120,longerPrompts);
   }
  }
  // The Alleyway Chairman (alley_chairman.h): the approach's start, tick
@@ -10105,7 +10156,7 @@ struct Session {
    // counter; their press counts after a release.
    for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0 && in[i].connected && !in[i].cancel && in[i].collect && !collectJoinHeld[i]) { if(world.area==AreaId::Market) counter=true; else retreat=true; }
    bool consumed=false;
-   if(counter && !retreatNeedsCollectRelease) { if(stormRun.active) endStormRun(); if(eggMarch.active) finishEggMarch(-1); if(sitIn.active) leaveSitIn(); if(chairman.active) leaveChairman(); if(rainSurvey.active) leaveRainSurvey(); if(debateFloor.active) leaveDebateFloor(); if(medicinalTrial.active) leaveMedicinalTrial(); if(listening.active) leaveListening(); openCounter(&in,presence); consumed=true; }
+   if(counter && !retreatNeedsCollectRelease) { if(stormRun.active) endStormRun(); if(eggMarch.active) finishEggMarch(-1); if(sitIn.active) leaveSitIn(); if(chairman.active) leaveChairman(); if(rainSurvey.active) leaveRainSurvey(); if(debateFloor.active) leaveDebateFloor(); if(medicinalTrial.active) leaveMedicinalTrial(); if(listening.active) leaveListening(); if(unfinishedTable.active) leaveUnfinishedTable(); openCounter(&in,presence); consumed=true; }
    else if(retreat) consumed=retreatToMarket(presence);
    if(!consumed) {
     // Day 3 G5: street-gate travel is the only area change world.step()
@@ -10272,6 +10323,7 @@ struct Session {
    stepDebateFloor(presence);
    stepMedicinalTrial(presence);
    stepListening(presence);
+   stepUnfinishedTable(presence);
    if(world.exploring && world.area==AreaId::Canal) { winter.arrive(world.visits[1]); syncHandBuiltQuestMirrors(); } return;
   }
   // The counter anti-mash clock measures frames spent at the counter, not meal.step calls:
