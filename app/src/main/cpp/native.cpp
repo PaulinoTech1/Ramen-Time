@@ -1577,6 +1577,16 @@ void drawDistrict(unsigned presence) {
       if (ramen::npcVisible(ramen::kCrazyNpcX, ramen::kCrazyNpcZ, crowe.height, currentCameraFrame, aspect, marketProjection))
         drawNpc(ramen::kCrazyNpcX, ramen::kCrazyNpcZ, crowe, npcTicks);
     }
+    // Egg preacher (Boss 2026-12-17): Brother Amos Tally stands on
+    // the Kelley Square peanut islands after the opening four-egg
+    // order has resolved, flat cap and notebook of napkin proofs,
+    // visibly a person to talk to before he is a sermon to hear.
+    if (world.area == ramen::kEggPreacherArea && session.eggPreacherPresent()) {
+      const ramen::NpcLook tally{0.55f,0.42f,0.20f, 0.30f,0.28f,0.30f, 0.75f,0.62f,0.50f, 1.03f,0.f,
+        ramen::NpcHeadwear::FlatCap,ramen::NpcFront::Tie,ramen::NpcBack::Notebook};
+      if (ramen::npcVisible(ramen::kEggPreacherX, ramen::kEggPreacherZ, tally.height, currentCameraFrame, aspect, marketProjection))
+        drawNpc(ramen::kEggPreacherX, ramen::kEggPreacherZ, tally, npcTicks);
+    }
     // Story-quest NPC bodies (Boss 2026-12-15, mandatory-spine
     // subset): the engineers, debate teams, mathematician, and
     // student stand at counter-adjacent Market tables, always
