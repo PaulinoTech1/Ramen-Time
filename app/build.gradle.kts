@@ -24,8 +24,7 @@ android {
  signingConfigs {
   getByName("debug") {
    val keyPath = providers.gradleProperty("ramenDebugKeystore").orNull
-    ?: providers.environmentVariable("RAMEN_DEBUG_KEYSTORE").orNull
-    ?: error("Supply ramenDebugKeystore or RAMEN_DEBUG_KEYSTORE pointing to the existing Pixel signing key. No key is generated.")
+    ?: providers.environmentVariable("RAMEN_DEBUG_KEYSTORE").orNull ?: error("Supply ramenDebugKeystore or RAMEN_DEBUG_KEYSTORE pointing to the existing Pixel signing key. No key is generated.")
    storeFile = file(keyPath)
    require(storeFile!!.isFile) { "Existing Pixel signing key is missing: $keyPath" }
    storePassword = "android"

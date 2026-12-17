@@ -427,6 +427,9 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  // except videoPlayingId, which onResume reads to restart after
  // backgrounding.
  private android.view.TextureView videoView;
+ private View videoBackdrop; // black plate behind the video, full window; a seam shows black instead of the fight
+ private int videoFrameWidth=1280,videoFrameHeight=720; // both shipped cutscenes; the player overwrites this when it reports a size
+ private int videoLayoutRetries;
  private android.media.MediaPlayer videoPlayer;
  private android.view.Surface videoSurface;
  private volatile boolean videoActive;
@@ -883,6 +886,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
      bar.setPadding(SafeAreaPolicy.cornerInset(bl==null?0:bl.getRadius(),pad[0]),bar.getPaddingTop(),SafeAreaPolicy.cornerInset(br==null?0:br.getRadius(),pad[2]),bar.getPaddingBottom());
     }
    } else v.setPadding(insets.getSystemWindowInsetLeft(),insets.getSystemWindowInsetTop(),insets.getSystemWindowInsetRight(),insets.getSystemWindowInsetBottom());
+   applyVideoFrame();
    return insets;
   });
   LinearLayout actions=new LinearLayout(this);
@@ -1032,19 +1036,27 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    return true;
   });
   Button antidote=new Button(this);antidoteButton=antidote;antidote.setText("Use Antidote");antidote.setFocusable(false);antidote.setAllCaps(false);antidote.setTextSize(12);antidote.setMinHeight(Math.round(48*getResources().getDisplayMetrics().density));antidote.setMinWidth(Math.round(48*getResources().getDisplayMetrics().density));antidote.setText(HudText.title("Use Antidote"));antidote.setTextColor(GlassTextStylePolicy.CREAM_ARGB);antidote.setBackgroundTintList(android.content.res.ColorStateList.valueOf(GlassTextStylePolicy.BUTTON_ARGB));antidote.setElevation(Math.round(GlassTextStylePolicy.BUTTON_ELEVATION_DP*getResources().getDisplayMetrics().density));antidote.setOnClickListener(v->{if(paused || !focused || !touchSlotAvailable())return;long now=android.os.SystemClock.uptimeMillis();if(MenuControls.antidoteTapArms(antidoteArmedAtMs,now)){antidoteArmedAtMs=now;antidote.setText("Tap again: Use Antidote");return;}antidoteArmedAtMs=0;antidote.setText("Use Antidote");queueRenderEvent(()->{useAntidote(MenuControls.actor(controllers.assignments.devices));hudDirty=true;});});actions.addView(antidote);
-  // Video cutscene view: added LAST so it sits above the HUD, the
-  // action bar, and the QTE cue; MATCH_PARENT, GONE when idle. Touches
-  // are consumed silently (no tap-to-skip: skip is a fresh L2 edge only,
-  // through the single native scan path; action buttons never skip).
+  // Video cutscene: added LAST so it sits above the HUD, the action
+  // bar, and the QTE cue. GONE when idle. The plate is black and
+  // full-bleed (it cancels the camera-cutout padding); the TextureView
+  // is the video's aspect, sized to cover the window, so 16:9 on this
+  // phone crops top and bottom instead of leaving the fight visible
+  // in the side gaps (VideoFramePolicy). Touches are consumed silently
+  // (no tap-to-skip: skip is a fresh L2 edge only, through the single
+  // native scan path; action buttons never skip).
+  videoBackdrop=new View(this); videoBackdrop.setBackgroundColor(0xFF000000); videoBackdrop.setVisibility(View.GONE); videoBackdrop.setFocusable(false); videoBackdrop.setElevation(1);
+  videoBackdrop.setOnTouchListener((v,e)->true);
+  layout.addView(videoBackdrop,new FrameLayout.LayoutParams(-1,-1,Gravity.TOP|Gravity.LEFT));
   videoView=new android.view.TextureView(this); videoView.setVisibility(View.GONE); videoView.setFocusable(false);
   videoView.setOnTouchListener((v,e)->true);
   videoView.setSurfaceTextureListener(new android.view.TextureView.SurfaceTextureListener() {
    public void onSurfaceTextureAvailable(android.graphics.SurfaceTexture texture,int width,int height) { if(videoStartedId!=0 && videoPlayer==null && videoStartPending) videoStartPlayer(videoStartedId); }
-   public void onSurfaceTextureSizeChanged(android.graphics.SurfaceTexture texture,int width,int height) {}
+   public void onSurfaceTextureSizeChanged(android.graphics.SurfaceTexture texture,int width,int height) { if(width>0 && height>0) texture.setDefaultBufferSize(width,height); applyVideoMatrix(); }
    public boolean onSurfaceTextureDestroyed(android.graphics.SurfaceTexture texture) { android.view.Surface doomed=videoSurface; videoSurface=null; if(doomed!=null) { try { doomed.release(); } catch(RuntimeException ignored) {} } return true; }
    public void onSurfaceTextureUpdated(android.graphics.SurfaceTexture texture) {}
   });
-  layout.addView(videoView,new FrameLayout.LayoutParams(-1,-1));
+  layout.addView(videoView,new FrameLayout.LayoutParams(-1,-1,Gravity.TOP|Gravity.LEFT));
+  layout.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{ if(l!=ol || t!=ot || r!=or || b!=ob) applyVideoFrame(); });
   setContentView(layout);
   installSurfaceTouchListener(surface!=null?surface:vulkanSurface);
   publish();
@@ -2253,13 +2265,20 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   if(wanted==0) { videoStopSilent(); return; } // native skip, handoff, or reset: stop, hide, release, send NOTHING
   videoStopSilent(); // a previous player is stale; native already moved on, so no report
   videoStartedId=wanted; videoReported=false; videoPrepared=false; videoPausedForMenu=false; videoStartPending=true;
-  videoView.setVisibility(View.VISIBLE);
+  videoSetVisible(View.VISIBLE);
   if(videoView.isAvailable()) videoStartPlayer(wanted); // otherwise onSurfaceTextureAvailable starts it
  }
  private void videoStartPlayer(int id) {
-  videoStartPending=false;
-  android.graphics.SurfaceTexture texture=videoView==null?null:videoView.getSurfaceTexture();
-  if(texture==null) { videoFinish(id,1); return; }
+  if(videoView==null || id!=videoStartedId || videoPlayer!=null) return;
+  applyVideoFrame(); // both cutscenes: the second start must not keep a surface sized for the padded box
+  if(!videoFrameLaidOut()) {
+   if(videoLayoutRetries<8) { videoLayoutRetries++; videoStartPending=true; videoView.post(()->{ if(videoStartedId==id) videoStartPlayer(id); }); return; }
+  }
+  videoLayoutRetries=0; videoStartPending=false;
+  android.graphics.SurfaceTexture texture=videoView.getSurfaceTexture();
+  if(texture==null) { videoStartPending=true; return; } // onSurfaceTextureAvailable starts it once the surface exists
+  texture.setDefaultBufferSize(videoView.getWidth(),videoView.getHeight());
+  applyVideoMatrix();
   final int resourceId=com.ramentime.game.CutsceneVideos.resourceId(id);
   if(resourceId==0) { videoFinish(id,1); return; } // no such video in this build: beats play instead
   try {
@@ -2274,6 +2293,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    player.setOnPreparedListener(p->{ if(videoPlayer==p) { videoPrepared=true; if(!videoPausedForMenu) { try { p.start(); } catch(RuntimeException error) { videoFinish(id,1); } } } });
    player.setOnCompletionListener(p->{ if(videoPlayer==p) videoFinish(id,0); });
    player.setOnErrorListener((p,what,extra)->{ if(videoPlayer==p) videoFinish(id,1); return true; });
+   player.setOnVideoSizeChangedListener((p,w,h)->{ if(p!=videoPlayer || w<=0 || h<=0) return; videoFrameWidth=w; videoFrameHeight=h; applyVideoMatrix(); });
    videoPlayer=player;
    player.prepareAsync();
   } catch(Exception error) { android.util.Log.w("RamenVideo","Video "+id+" could not start; falling back to beats: "+error); videoFinish(id,1); }
@@ -2290,8 +2310,8 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   videoReleasePlayer();
  }
  private void videoReleasePlayer() {
-  videoStartPending=false; videoPausedForMenu=false; videoPrepared=false;
-  if(videoView!=null) videoView.setVisibility(View.GONE);
+  videoStartPending=false; videoLayoutRetries=0; videoPausedForMenu=false; videoPrepared=false;
+  videoSetVisible(View.GONE);
   android.media.MediaPlayer player=videoPlayer; videoPlayer=null;
   if(player!=null) { try { player.release(); } catch(RuntimeException ignored) {} }
   android.view.Surface doomed=videoSurface; videoSurface=null;
@@ -2309,15 +2329,53 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   // INVISIBLE, not GONE: the SurfaceTexture (and the retained player
   // position) must survive the pause; the pause menu draws below and
   // shows through. Stopped/idle uses GONE (videoReleasePlayer).
-  if(videoView!=null) videoView.setVisibility(View.INVISIBLE);
+  videoSetVisible(View.INVISIBLE);
  }
  private void videoResumeFromMenu() {
   if(!videoPausedForMenu || videoStartedId==0) return;
   videoPausedForMenu=false;
-  if(videoView!=null) videoView.setVisibility(View.VISIBLE);
+  videoSetVisible(View.VISIBLE);
   if(videoPlayer==null) return; // not created yet (C2): onPrepared starts it now that the pause lifted
   if(!videoPrepared) return; // still preparing: onPrepared starts it now that the pause lifted
   try { videoPlayer.start(); } catch(RuntimeException error) { videoFinish(videoStartedId,1); }
+ }
+ private void videoSetVisible(int visibility) { // plate and video move together; INVISIBLE keeps the SurfaceTexture, GONE releases it
+  if(videoBackdrop!=null) videoBackdrop.setVisibility(visibility);
+  if(videoView!=null) videoView.setVisibility(visibility);
+  if(visibility==View.VISIBLE) applyVideoFrame();
+ }
+ private boolean videoFrameLaidOut() { // the TextureView's measured size is the full window, not the padded box and not the previous video's rect
+  if(videoView==null || rootLayout==null) return false;
+  int[] plate=VideoFramePolicy.platePlacement(rootLayout.getWidth(),rootLayout.getHeight(),rootLayout.getPaddingLeft(),rootLayout.getPaddingTop());
+  return plate[0]>0 && videoView.getWidth()==plate[0] && videoView.getHeight()==plate[1];
+ }
+ private void applyVideoMatrix() { // zoom the letterboxed frame until it covers this view; both cutscenes, including when the reported size did not change
+  if(videoView==null) return;
+  int w=videoView.getWidth(),h=videoView.getHeight();
+  if(w<=0 || h<=0) return;
+  float scale=VideoFramePolicy.coverScale(w,h,videoFrameWidth,videoFrameHeight);
+  android.graphics.Matrix matrix=new android.graphics.Matrix();
+  matrix.setScale(scale,scale,w/2f,h/2f);
+  videoView.setTransform(matrix);
+ }
+ private void placeVideoChild(View child,int[] place) { // exact window size, zero margins, translation cancels the safe-area padding
+  if(!(child.getLayoutParams() instanceof FrameLayout.LayoutParams)) return;
+  FrameLayout.LayoutParams params=(FrameLayout.LayoutParams)child.getLayoutParams();
+  if(params.width!=place[0] || params.height!=place[1] || params.gravity!=(Gravity.TOP|Gravity.LEFT) || params.leftMargin!=0 || params.topMargin!=0 || params.rightMargin!=0 || params.bottomMargin!=0) {
+   params.width=place[0]; params.height=place[1]; params.gravity=Gravity.TOP|Gravity.LEFT;
+   params.leftMargin=params.topMargin=params.rightMargin=params.bottomMargin=0;
+   child.setLayoutParams(params);
+  }
+  if(Math.round(child.getTranslationX())!=place[2]) child.setTranslationX(place[2]);
+  if(Math.round(child.getTranslationY())!=place[3]) child.setTranslationY(place[3]);
+ }
+ private void applyVideoFrame() { // plate and video both fill the window; the matrix crops the 16:9 frame. Runs again for the second cutscene.
+  if(videoBackdrop==null || videoView==null || rootLayout==null) return;
+  int[] place=VideoFramePolicy.platePlacement(rootLayout.getWidth(),rootLayout.getHeight(),rootLayout.getPaddingLeft(),rootLayout.getPaddingTop());
+  if(place[0]==0 || place[1]==0) return;
+  placeVideoChild(videoBackdrop,place);
+  placeVideoChild(videoView,place);
+  applyVideoMatrix();
  }
  private void videoRestartAfterBackground() { // Activity resume: restart from 0 if native still waits; no position is kept
   if(videoPlayingId!=0 && videoStartedId==0) videoApplyRequest(videoPlayingId);
