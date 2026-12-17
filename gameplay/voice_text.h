@@ -167,6 +167,8 @@ inline std::string voiceGuideText(const Session& s,unsigned presence) {
  // suffix carries the counter signal only, so without this line the
  // Market signal would be silent in voice output.
  if(s.world.area==AreaId::Market) add(s.marketSignalLine());
+ // Errand notes speak too, so voice and the guide head agree.
+ if(!s.regional.has_value()) add(storyErrandLines(s.quests));
  add(s.bossPromptLines(presence));
  add(s.selectionPromptLines(presence));
  add(s.npcPromptLines(presence));
