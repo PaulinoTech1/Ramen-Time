@@ -419,7 +419,7 @@ Every session follows Appendix B. Use a fresh `hwtest` build of current `origin/
 | S4 | Skip the warm-up (hold L1+L2, or touch Skip Warm-up for 2.4 s) | Returns to the Market arrival |
 | S5 | Pause, World Map | The map opens. The Common row does not mention Main Street (D14). |
 | S6 | Walk south from the Market toward Shrewsbury Street and the Lake (D15) | The area changes to the Lake, or the HUD clearly explains why not |
-| S7 | Back out to the lobby, force-stop, relaunch, Continue | The same area and state as before the exit |
+| S7 | Back out to the lobby, force-stop, relaunch, Continue | The campaign state is kept (day, seals, quest, party HP and points, visited areas on the map), and the party resumes at its furthest ramen-shop checkpoint, the Market before the first seal (shop-checkpoint design 2026-12-09, `Session::applyCheckpointPlacement`; owner rule 2026-12-17) |
 | S8 | Start any regional boss fight that can be reached; screenshot the HUD (D7) | A compact top combat strip, not the full-height card |
 
 - [ ] **Step 4:** Write the report (B.5). Every FAIL becomes a ledger row with a severity, then goes to Appendix A.
@@ -448,7 +448,7 @@ Every session follows Appendix B. Use a fresh `hwtest` build of current `origin/
 | L3 | Mid cooking (heat held) | Cooking is closed or resumed. Heat is not stuck held. |
 | L4 | Mid boss fight | The fight restarts cleanly or the player is back in exploration. The checkpoint is not corrupted. |
 | L5 | Right after a seal is awarded | The seal count is kept |
-| L6 | Force-stop instead of Home (`adb shell am force-stop`) during exploration | Continue works and the area is kept |
+| L6 | Force-stop instead of Home (`adb shell am force-stop`) during exploration | Continue works, the campaign state is kept, and the party resumes at its furthest ramen-shop checkpoint (same rule as S7) |
 | L7 | Airplane mode on (`adb shell cmd connectivity airplane-mode enable`); cold launch, Continue, walk, open the map, enter a counter, start and leave a fight. Then run `adb shell cmd connectivity airplane-mode disable`. Note: this drops Wi-Fi adb. Ask the owner to switch airplane mode off by hand if adb does not come back within 2 minutes, then reconnect with `adb connect`. | Everything works offline. Optional network features show a clear message and do not crash. |
 
   > Warning for L7: airplane mode breaks the wireless adb link. Arrange it with the owner before you run the row (ask in chat). Otherwise mark it `NOT_RUN(needs owner)` and move it to HW-3.
@@ -549,13 +549,15 @@ Needs the owner with two DualSense controllers.
 
 - [ ] **Step 1:** Add a dated line to the coordinator annotation at the top of `docs/ship-path.md`: "1.0 decision (owner, <date>): shipped code is canon for 1.0; Domain Expansion gates at Convergence; routing is west." Use the owner's actual answer to DEC-7. Change no code. Include this in the 6.1 PR.
 
-### Task 6.3: Build, tag and install 1.0.0 over the owner's game
+### Task 6.3: Build, tag and install 1.0.0 into the main profile
+
+Target (owner decision 2026-12-17): the Pixel's **main profile, user 0**. At HW-0 (2026-12-17) `com.ramentime.game` 0.1.119 was installed only in the Private space (user 10), never launched, with no campaign anywhere; user 0 had no install.
 
 - [ ] **Step 1:** After the 6.1 PR merges, run `git fetch origin`. The host and Java gates must PASS on the merge commit.
-- [ ] **Step 2:** Build with `tools\build-rc.ps1 -VersionCode 210 -VersionName 1.0.0 -ApplicationId com.ramentime.game -Label "Ramen Time"`. Use the label decided in DEC-3.
-- [ ] **Step 3:** Ask the owner in chat: "Install Ramen Time 1.0.0 over your current game (com.ramentime.game) on the Pixel? Your save is backed up first." Wait for "yes".
-- [ ] **Step 4:** Back up `com.ramentime.game` (B.2) and check that the backup tar is non-empty. Then run `adb -s <serial> install -r <RC_APK>`. **Never** `uninstall`, and never use `-d`. If the install fails with `INSTALL_FAILED_UPDATE_INCOMPATIBLE`, stop and ask. Do not uninstall.
-- [ ] **Step 5:** Run `adb shell dumpsys package com.ramentime.game | findstr version`. Expected: `versionCode=210` and `versionName=1.0.0`. Launch, then press Continue. Pass when the owner's existing campaign loads with the same day and seal count as before the install.
+- [ ] **Step 2:** On the owner's PC (key `8f69835b`; `build-rc.ps1` refuses any other key for this package), build with `tools\build-rc.ps1 -VersionCode 210 -VersionName 1.0.0 -ApplicationId com.ramentime.game -Label "Ramen Time"`. Use the label decided in DEC-3.
+- [ ] **Step 3:** Ask the owner in chat: "Install Ramen Time 1.0.0 (com.ramentime.game) into the Pixel's main profile? Any save there is backed up first." Wait for "yes".
+- [ ] **Step 4:** Check where the game is: `adb shell pm list packages --user 0 com.ramentime.game` and `--user 10`. If user 0 already has it with data, back it up (B.2) and check the tar is non-empty; if user 0 has no install or no data, record that instead. Then run `adb -s <serial> install -r --user 0 <RC_APK>`. The Private-space copy (user 10) shares the package, so it moves to 1.0.0 too; its data is untouched. **Never** `uninstall`, and never use `-d`. If the install fails with `INSTALL_FAILED_UPDATE_INCOMPATIBLE`, stop and ask. Do not uninstall.
+- [ ] **Step 5:** Run `adb shell dumpsys package com.ramentime.game`. Expected: `versionCode=210`, `versionName=1.0.0`, and `User 0: ... installed=true`. Launch it in the main profile (`adb shell am start --user 0 -n com.ramentime.game/com.ramentime.game.controllers.ControllerActivity`). Pass when the lobby opens with no crash. With no earlier campaign in user 0 it shows "Fresh Campaign"; if user 0 had a campaign before the install, Continue must load it with the same day and seal count.
 - [ ] **Step 6:** Push the tag. Run `git tag -a v1.0.0 <merge-commit> -m "Ramen Time 1.0.0"`, then `git push origin v1.0.0`, only after the owner's "yes" to tagging.
 
 ### Task 6.4: Release bar sign-off
