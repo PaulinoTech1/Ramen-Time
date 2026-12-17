@@ -2,7 +2,13 @@ package com.ramentime.game.controllers;
 public final class MenusDepth4Checks {
  private static int checks;
  private static void check(boolean ok,String why) { ++checks; if(!ok) throw new AssertionError(why); }
- public static void main(String[] args) {
+ private static String readSource(String relative) throws Exception {
+  java.nio.file.Path dir=java.nio.file.Paths.get(System.getProperty("user.dir")).toAbsolutePath();
+  while(dir!=null && !java.nio.file.Files.exists(dir.resolve(relative))) dir=dir.getParent();
+  if(dir==null) throw new AssertionError("repo root not found for "+relative);
+  return new String(java.nio.file.Files.readAllBytes(dir.resolve(relative)),java.nio.charset.StandardCharsets.UTF_8).replace("\r\n","\n");
+ }
+ public static void main(String[] args) throws Exception {
   // Rapid nav+confirm: a Confirm landing inside the nav throttle
   // window after a selection move must not activate the newly
   // shown row unread (another player's stick can scroll under a
@@ -39,6 +45,21 @@ public final class MenusDepth4Checks {
   check(LobbyRows.slotChoiceLabel("Slot 2 - Empty",false,true).equals("Slot 2 - Empty"),"empty new-game slot reads plainly");
   check(LobbyRows.slotChoiceLabel("Slot 1 - Seals 3/14 - Day 2",true,false).equals("Slot 1 - Seals 3/14 - Day 2"),"occupied continue slot reads plainly");
   check(LobbyRows.slotChoiceLabel("Slot 1 - Seals 3/14 - Day 2",true,true).equals("Slot 1 - Seals 3/14 - Day 2"),"occupied new-game slot reads plainly");
+  // D3 (cert 58eddb6): on a fresh campaign "New game" warned "Your saved campaign will be erased" and Continue
+  // was offered with no save. The lobby asks LobbyRows, given whether any campaign save exists.
+  check(!LobbyRows.continueShown(false),"D3: no save, no Continue button");
+  check(LobbyRows.continueShown(true),"D3: a saved campaign shows Continue");
+  check(LobbyRows.newGameLabel(false).equals("Start new game"),"D3: a fresh lobby offers to start, not replace");
+  check(LobbyRows.newGameLabel(true).equals("New game"),"D3: with a save, New game sits beside Continue");
+  check(!LobbyRows.continueFocusedFirst(false) && LobbyRows.continueFocusedFirst(true),"D3: default focus is Continue only when there is something to continue");
+  check(!LobbyRows.overwriteWarning(true,false),"D3: New game into an empty slot never warns about erasing");
+  check(LobbyRows.overwriteWarning(true,true),"D3: New game into an occupied slot asks before erasing it");
+  check(!LobbyRows.overwriteWarning(false,true) && !LobbyRows.overwriteWarning(false,false),"D3: Continue never shows the erase warning");
+  String lobby=readSource("app/src/main/java/com/ramentime/game/controllers/ControllerActivity.java");
+  check(lobby.contains("continueButton.setVisibility(LobbyRows.continueShown(hasSave)?View.VISIBLE:View.GONE)"),"D3: the lobby hides Continue through the policy");
+  check(lobby.contains("MenuControls.focusedLabel(LobbyRows.newGameLabel(hasSave),"),"D3: the lobby labels New game through the policy");
+  check(lobby.contains("Button primary=LobbyRows.continueFocusedFirst(hasSavedCampaign())?continueButton:newGameButton;"),"D3: the lobby picks the default focus through the policy");
+  check(lobby.split("will be erased",-1).length==2 && lobby.contains("if(LobbyRows.overwriteWarning(true,slotOccupied(which))) {"),"D3: the only erase warning sits behind the occupied-slot policy");
   // Focus marker idempotence under label rewrites (checkbox rows
   // share the button derivation).
   check(MenuControls.focusedLabel("Crew companions",true).equals("> Crew companions"),"focused checkbox gains the marker");

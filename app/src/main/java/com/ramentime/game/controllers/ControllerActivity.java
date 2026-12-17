@@ -137,7 +137,7 @@ public final class ControllerActivity extends Activity {
   heading=text("Ready to play solo"); heading.setTextSize(lobbySp(15)); heading.setPadding(0,8,0,8);
   continueButton=button("Continue game",()->showSlotDialog(false));
   newGameButton=button("New game",this::onNewGamePressed);
-  root.post(()->{ Button primary=hasSavedCampaign()?continueButton:newGameButton; if(primary!=null) primary.requestFocus(); });
+  root.post(()->{ Button primary=LobbyRows.continueFocusedFirst(hasSavedCampaign())?continueButton:newGameButton; if(primary!=null) primary.requestFocus(); });
   CheckBox crewToggle=checkBox("Crew companions (Theo & Wren fill the party to 3)",crewEnabled);
   crewToggle.setOnCheckedChangeListener((b,on)->{ crewEnabled=on; refresh(); });
   CheckBox swToggle=checkBox("Second wind (solo self-revive once per fight; needs crew off)",secondWindEnabled);
@@ -253,7 +253,7 @@ public final class ControllerActivity extends Activity {
    .setTitle(newGame?"New game: choose a save slot":"Continue: choose a save slot")
    .setItems(labels,(d,which)->{
     if(newGame) {
-     if(slotOccupied(which)) {
+     if(LobbyRows.overwriteWarning(true,slotOccupied(which))) {
       AlertDialog confirm=new AlertDialog.Builder(this)
        .setMessage("Overwrite "+labels[which]+"? That saved campaign will be erased. This cannot be undone.")
        .setPositiveButton("Overwrite slot",(dd,w)->startArena(true,which))
@@ -414,9 +414,9 @@ public final class ControllerActivity extends Activity {
  private void refresh() {
   if(controllers==null || heading==null) return;
   boolean hasSave=hasSavedCampaign();
-  if(continueButton!=null) continueButton.setVisibility(hasSave?View.VISIBLE:View.GONE);
+  if(continueButton!=null) continueButton.setVisibility(LobbyRows.continueShown(hasSave)?View.VISIBLE:View.GONE);
   if(newGameButton!=null) {
-   newGameButton.setText(MenuControls.focusedLabel(hasSave?"New game":"Start new game",newGameButton.hasFocus())); // menus depth 3: a label rewrite must not strip the focus marker while focused
+   newGameButton.setText(MenuControls.focusedLabel(LobbyRows.newGameLabel(hasSave),newGameButton.hasFocus())); // menus depth 3: a label rewrite must not strip the focus marker while focused
    int base=hasSave?0xff33485f:0xff2e6b50;
    newGameButton.setTag(base);
    newGameButton.setBackground(lobbyPlaque(newGameButton.hasFocus()?GlassTextStylePolicy.lobbyFocusArgb(lobbyHighContrast):base,newGameButton.hasFocus()));
