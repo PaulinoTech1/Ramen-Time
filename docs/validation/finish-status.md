@@ -17,7 +17,7 @@ Blocked on: owner review of PRs #352-#361; owner decisions on balance (35ca6b2f)
 | 1.4 | DONE | finish/0.1-status-decisions | docs/release/1.0.0-known-issues.md | 2026-12-16 |
 | 2.1 | DONE | finish/0.1-status-decisions | see "Optional entry points" below | 2026-12-16 |
 | 2.2 | DONE (device load in HW-1) | finish/2.2-checkpoint-package #358 | checkpoints from 5288ad52, SHA-256s below | 2026-12-16 |
-| 3.1 | DONE | finish/3.1-hw0-report #361 | PIXEL-HANDHELD, VIRTUAL-PAD, hwtest 0.1.122-prs352-360: S1-S8 PASS (S7 by the shop-checkpoint design) | 2026-12-17 |
+| 3.1 | DONE | finish/3.1-hw0-report #361 | PIXEL-HANDHELD, VIRTUAL-PAD, hwtest 0.1.122-prs352-360: S1-S8 PASS (S7 rule set to the shop-checkpoint design by the owner 2026-12-17; plan S7 and L6 updated in #361) | 2026-12-17 |
 | 3.2 | TODO | (HW-1, Fri Dec 18) | - | - |
 | 3.3 | TODO | (HW-2, Tue Dec 22) | - | - |
 | 3.4 | TODO | (HW-3, Sat Dec 26) | - | - |
@@ -54,7 +54,7 @@ Still the owner's (not covered by the defaults; carried from the 1.4 handoff):
 5. Fight-tick allocations 80 -> 81 per 600 ticks, unexplained.
 6. Signing, decided 2026-12-16 (owner: "accept both keys, there are 2 working PCs"): hwtest builds may be signed 8f69835b (owner's PC) or 6c323ad9 (PS5KILLER); com.ramentime.game only 8f69835b (PR #354 and plan section 1). hwtest 0.1.121 on the Pixel is 6c323ad9; an hwtest from the owner's PC needs `adb uninstall com.ramentime.hwtest` first.
 7. Java gate lint: 7 errors in BtTriggerRelay.java (BLUETOOTH_CONNECT not declared, blocked private API at target 37, API-31 calls with minSdk 29). Fixing needs a permission or reworking optional content.
-8. HW-0 (#361): S7 pass rule vs the 2026-12-09 shop-checkpoint design; and RT_2 is installed only in the Private space (user 10) with no campaign, so Task 6.3 needs a target profile.
+8. HW-0 (#361): RT_2 is installed only in the Private space (user 10) with no campaign, so Task 6.3 needs a target profile.
 
 ## Checkpoints (Task 2.2)
 
