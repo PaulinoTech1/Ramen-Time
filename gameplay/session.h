@@ -2752,6 +2752,9 @@ struct Session {
   for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) {
    if(talkPromptSuppressedBySelection(i)) continue;
    if(chatWinsForPlayer(i)) continue;
+   // A door, landmark or egg routed above the chats takes the press
+   // (June the cook stands at Miss Ramen's door): no talk prompt then.
+   if(interactClaimedAboveChats(i)) continue;
    const char* name=nullptr;
    const char* title=nullptr;
    if(world.area==AreaId::SouthbridgeStreet) {
@@ -2869,7 +2872,11 @@ struct Session {
  // will lie about the press. Roster talk routes before walk-ups, so
  // a roster prompt and a walk-up prompt can never both show for one
  // player: npcPromptLines needs no walk-up suppression.
- bool interactClaimedAboveWalkups(unsigned i) const {
+ // interactClaimedAboveMonologues: the branches above the monologue
+ // speakers (everything above the chats, the chat, the Southbridge
+ // locals, the Broth Walkers, roster talk). A monologue prompt shows
+ // only where none of these takes the press.
+ bool interactClaimedAboveMonologues(unsigned i) const {
   if(i>=12) return true;
   if(interactClaimedAboveChats(i)) return true;
   if(chatBranchId(i)>=0) return true;
@@ -2879,6 +2886,14 @@ struct Session {
   }
   if(brothWalkers.nearWalker(world.walkers,i)) return true;
   if(npcs.nearestNpc(world.walkers[i].x,world.walkers[i].z)!=NpcId::Count && !world.nearGate(i)) return true;
+  return false;
+ }
+ // interactClaimedAboveWalkups: interactClaimedAboveMonologues, then
+ // the monologue speakers and the story bodies, which route between
+ // roster talk and the walk-ups.
+ bool interactClaimedAboveWalkups(unsigned i) const {
+  if(i>=12) return true;
+  if(interactClaimedAboveMonologues(i)) return true;
   // The monologue speakers route after roster talk and before walk-ups:
   // Irene stands 3 from Anselm Crowe in the Canal and Otis 3 from
   // Brother Amos in Kelley Square, and between them the walk-up prompt
@@ -2922,6 +2937,22 @@ struct Session {
  // venue's door overlaps a landmark (The Gilded Ladle and Bancroft
  // Tower) or a monologue speaker (Marty Vale at the Dead City stand),
  // and there the press reads the landmark or the speaker instead.
+ // stuggleClaimsPress: the Stuggle Brother answers the player
+ // standing beside him (within 2), after walk-up talk and before the
+ // shop door and every quest object, plaque, WooBox and pet. He used
+ // to answer any player's press whenever anyone stood beside him.
+ bool stuggleClaimsPress(unsigned i) const {
+  if(i>=12 || world.area!=AreaId::KelleySquare || !stuggle.present || atOpenShopDoor(i)) return false;
+  return stuggle.nearestPlayerDistance(world.walkers,1u<<i)<=2.f;
+ }
+ // talkLevelClaimsPress: a branch at or above the talk branches, or
+ // the Stuggle Brother, takes this player's press, so none of the
+ // prompts for the branches routed after them (the shop door, the
+ // rematch, residents, quest objects, the pantry, plaques, WooBoxes,
+ // markers, the booth, the mat, pets) may show for this player.
+ bool talkLevelClaimsPress(unsigned i) const {
+  return interactClaimedAboveWalkups(i) || !talkCandidates(i).empty() || stuggleClaimsPress(i);
+ }
  bool shopOrderWinsForPlayer(unsigned i) const {
   if(!atOpenShopDoor(i) || bossChallengeAt(i)!=BossId::Count) return false;
   return !interactClaimedAboveWalkups(i) && talkCandidates(i).empty();
@@ -2933,7 +2964,7 @@ struct Session {
  // spot whose Confirm press would start/advance the rant.
  std::string crazyNpcPromptLines(unsigned presence) const {
   std::string out;
-  for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0 && !world.nearGate(i) &&
+  for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0 && !world.nearGate(i) && !interactClaimedAboveMonologues(i) &&
       nearCrazyNpc(world.area,world.walkers[i].x,world.walkers[i].z)) {
    if(!out.empty()) out+='\n';
    appendPlayerLabel(out,i);
@@ -2951,7 +2982,7 @@ struct Session {
  std::string eggPreacherPromptLines(unsigned presence) const {
   std::string out;
   if(!eggPreacherPresent()) return out;
-  for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0 && !world.nearGate(i) &&
+  for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0 && !world.nearGate(i) && !interactClaimedAboveMonologues(i) &&
       nearEggPreacher(world.area,world.walkers[i].x,world.walkers[i].z)) {
    if(!out.empty()) out+='\n';
    appendPlayerLabel(out,i);
@@ -2969,7 +3000,7 @@ struct Session {
  std::string falseFlagPromptLines(unsigned presence) const {
   std::string out;
   if(!falseFlagPresent()) return out;
-  for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0 && !world.nearGate(i) &&
+  for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0 && !world.nearGate(i) && !interactClaimedAboveMonologues(i) &&
       nearFalseFlag(world.area,world.walkers[i].x,world.walkers[i].z)) {
    if(!out.empty()) out+='\n';
    appendPlayerLabel(out,i);
@@ -2988,7 +3019,7 @@ struct Session {
  std::string visionaryPromptLines(unsigned presence) const {
   std::string out;
   if(!visionaryPresent()) return out;
-  for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0 && !world.nearGate(i) &&
+  for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0 && !world.nearGate(i) && !interactClaimedAboveMonologues(i) &&
       nearVisionary(world.area,world.walkers[i].x,world.walkers[i].z)) {
    if(!out.empty()) out+='\n';
    appendPlayerLabel(out,i);
@@ -3007,7 +3038,7 @@ struct Session {
  std::string fourChickensPromptLines(unsigned presence) const {
   std::string out;
   if(!fourChickensPresent()) return out;
-  for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0 && !world.nearGate(i) &&
+  for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0 && !world.nearGate(i) && !interactClaimedAboveMonologues(i) &&
       nearFourChickens(world.area,world.walkers[i].x,world.walkers[i].z)) {
    if(!out.empty()) out+='\n';
    appendPlayerLabel(out,i);
@@ -3026,7 +3057,7 @@ struct Session {
  std::string fourLivesPromptLines(unsigned presence) const {
   std::string out;
   if(!fourLivesPresent()) return out;
-  for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0 && !world.nearGate(i) &&
+  for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0 && !world.nearGate(i) && !interactClaimedAboveMonologues(i) &&
       nearFourLives(world.area,world.walkers[i].x,world.walkers[i].z)) {
    if(!out.empty()) out+='\n';
    appendPlayerLabel(out,i);
@@ -3049,7 +3080,7 @@ struct Session {
  std::string ajitamaOrDeathPromptLines(unsigned presence) const {
   std::string out;
   if(!ajitamaOrDeathPresent()) return out;
-  for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0 && !world.nearGate(i) &&
+  for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0 && !world.nearGate(i) && !interactClaimedAboveMonologues(i) &&
       nearAjitamaOrDeath(world.area,world.walkers[i].x,world.walkers[i].z)) {
    if(!out.empty()) out+='\n';
    appendPlayerLabel(out,i);
@@ -3068,7 +3099,7 @@ struct Session {
  std::string eightChickensPromptLines(unsigned presence) const {
   std::string out;
   if(!eightChickensPresent()) return out;
-  for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0 && !world.nearGate(i) &&
+  for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0 && !world.nearGate(i) && !interactClaimedAboveMonologues(i) &&
       nearEightChickens(world.area,world.walkers[i].x,world.walkers[i].z)) {
    if(!out.empty()) out+='\n';
    appendPlayerLabel(out,i);
@@ -3826,9 +3857,17 @@ struct Session {
   // liberated boss venues display their cozy neighborhood ramen shop prompt!
   for(unsigned i=0;i<12;i++) {
    if((presence&(1u<<i))==0 || world.nearGate(i) || bossChallengeAt(i)!=BossId::Count) continue;
-   // At an open door the bowl and the rematch are offered only where
-   // the press reaches them (shopOrderWinsForPlayer).
-   if(atOpenShopDoor(i) && !shopOrderWinsForPlayer(i)) continue;
+   // One press, one prompt: everything in this chain routes after the
+   // talk branches, so where talk (or a landmark, door or egg above it)
+   // takes the press, none of these prompts may show; the talk prompt
+   // already names what the press does. The Stuggle Brother routes
+   // right after walk-up talk and names himself here.
+   if(stuggleClaimsPress(i) && !interactClaimedAboveWalkups(i) && talkCandidates(i).empty()) {
+    if(!head.empty()) head+="\n";
+    appendPlayerLabel(head,i); head+=": Press Confirm to talk to the Stuggle Brother.";
+    continue;
+   }
+   if(talkLevelClaimsPress(i)) continue;
    const BossId rematchId=rematchableBossAt(i);
    const auto rematchSuffix=[&](BossId id) -> std::string {
     if(id==BossId::Count) return "";
@@ -8860,7 +8899,8 @@ struct Session {
        || (eightChickensPresent() && nearEightChickens(world.area,world.walkers[i].x,world.walkers[i].z))
        || (fourLivesPresent() && nearFourLives(world.area,world.walkers[i].x,world.walkers[i].z))
        || (ajitamaOrDeathPresent() && nearAjitamaOrDeath(world.area,world.walkers[i].x,world.walkers[i].z))
-       || nearStoryNpcBody(world.area,world.walkers[i].x,world.walkers[i].z)) continue; // Anselm, Amos, Silas, Vera, Marty, Odell, Marisol, and the story bodies answer themselves
+       || nearStoryNpcBody(world.area,world.walkers[i].x,world.walkers[i].z)
+       || stuggleClaimsPress(i)) continue; // Anselm, Amos, Silas, Vera, Marty, Odell, Marisol, the story bodies and the Stuggle Brother answer themselves
     // E3: a Convergence seat press (or secret-gate choice) wins over a page turn.
     if(world.area==AreaId::WorcesterCommon && world.nearConvergenceCircle(i)
        && (convergence.nearNextSeat(world.walkers,i) || susanoGateOpen(bossProgress,domain))) continue;
@@ -10258,8 +10298,8 @@ struct Session {
      world.requireRelease(); return;
     }
     // The Stuggle Brother starts his walk on The Peanut's door, so he
-    // yields an open shop door to the order too (atOpenShopDoor).
-    if(world.area==AreaId::KelleySquare && stuggle.present && !atOpenShopDoor(i) && stuggle.nearestPlayerDistance(world.walkers,presence)<=2.f) {
+    // yields an open shop door to the order too (stuggleClaimsPress).
+    if(stuggleClaimsPress(i)) {
      StuggleContext sctx; sctx.raining=weather.rainFelt(); sctx.liberatedRestaurants=sealCount(bossProgress); sctx.maxPlayerLevel=maxPlayerLevel(); sctx.susanoDefeated=bossProgress.susanoDefeated; sctx.chickenNearby=false; sctx.kelleyVisits=world.visits[2];
      stuggle.interact(sctx);
      syncStuggleMemory();
