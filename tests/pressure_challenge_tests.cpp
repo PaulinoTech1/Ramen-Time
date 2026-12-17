@@ -33,6 +33,7 @@ static Session choosePerfectPressure() {
  s.meal.counterOpen=false; require(s.openCounter(),"counter opens (visit 3)");
  s.meal.counterOpen=false; require(s.openCounter(),"counter opens (visit 4)");
  require(storyPendingQuest(s.quests,4,StoryTrigger::Counter)==7,"visit 4: Perfect Pressure branch pending");
+ panelRecord(s.quests,0); // the tasting panel batch (pressure_panel_tests) is already run, so the counter press tells the cook
  auto in=idle(); in[0].interact=false; tick(s,in,15);
  in=idle(); in[0].interact=true; tick(s,in,15); tick(s,idle(),15);
  require(s.quests.stages[7]==3,"q7 completes on the choice");

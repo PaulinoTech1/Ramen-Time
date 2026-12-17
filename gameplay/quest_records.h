@@ -182,7 +182,7 @@ inline constexpr std::array<QuestStageDef,kQuestStageCount> kQuestStages{{
 {"Beat 1", "Two engineers from the university are at the counter with a pressure cooker and a clipboard. They have a spreadsheet titled OPTIMAL RAMEN. The ramen in front of them has never been tasted.", "", kNoTarget, "", StageAdvance::Visit, 1, 0, 0},
 {"Beat 2", "They explain the model: energy, time, cost, all minimized. The bowl is the output. One of them says, 'Taste is a variable we have not yet parameterized.'", "", kNoTarget, "", StageAdvance::Visit, 2, 0, 0},
 {"Beat 3", "You taste it. It is hot, it is technically ramen, and it tastes like a spreadsheet. The engineers watch you eat and take notes on your face.", "", kNoTarget, "", StageAdvance::Visit, 3, 0, 0},
-{"The branch", "", "", kNoTarget, "", StageAdvance::Choice, 0, 9, 3},
+{"The branch", "", "", kNoTarget, "", StageAdvance::Choice, 3, 9, 3},
 {"Result", "", "", kNoTarget, "", StageAdvance::Choice, 0, 9, 3},
 // Quest 8 The Stolen Broth: stages 44..48, options 12..15
 {"Beat 1", "A restaurant owner is at the counter, not eating. Someone leaked his broth recipe. A rival is selling it.", "", kNoTarget, "", StageAdvance::Visit, 10, 0, 0},
@@ -496,7 +496,7 @@ inline bool validQuestRecords() {
     // (the sit-in, chicken_sitin.h) carry the
     // step mask 3 on their branch and the earned-option mask 12 on
     // their result.
-    const bool chainBranch=(i==4 || i==5 || i==6 || i==8 || i==9 || i==10 || i==11 || i==12 || i==13 || i==14 || i==15 || i==16 || i==19 || i==17 || i==20 || i==21 || i==22 || i==23) && s==hooks.branchStage;
+    const bool chainBranch=(i==4 || i==5 || i==6 || i==8 || i==9 || i==10 || i==11 || i==12 || i==13 || i==14 || i==15 || i==16 || i==19 || i==7 || i==17 || i==20 || i==21 || i==22 || i==23) && s==hooks.branchStage;
     const bool chainResult=(i==15 || i==23) && s==hooks.resultStage;
     const bool earnedResult=(i==11 || i==12 || i==17 || i==21) && s==hooks.resultStage;
     if(chainBranch) { if(stage.advanceParam!=3) return false; }

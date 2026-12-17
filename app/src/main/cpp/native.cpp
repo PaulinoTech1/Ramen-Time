@@ -2610,6 +2610,68 @@ void drawDistrict(unsigned presence) {
         }
       }
     }
+    // The Perfect Pressure (pressure_panel.h): once the cook's brief is
+    // taken, the engineers' table stands in the middle of the hall with
+    // the pressure cooker, the two engineers and the valve plate, which
+    // glows while the table waits for you. During a batch the gauge over
+    // the cooker fills from green through amber to red, the lid rattles
+    // past 90, the valve plate lights while someone vents, steam rises,
+    // and each player holding a tasting spoon shows it over their head.
+    // The five panel stools around the hall glow until their sitter has
+    // tasted. Nothing here blocks the walk.
+    if (world.area == ramen::AreaId::Market && (session.pressurePanel.active || (ramen::panelQuestLive(session.quests) && ramen::panelRunning(session.quests)))) {
+      const auto& run = session.pressurePanel;
+      const float pulse = 0.80f + 0.20f * std::sin(static_cast<float>(npcTicks) * 0.12f);
+      const float tx = ramen::kPanelTableX, tz = ramen::kPanelTableZ;
+      if (ramen::npcVisible(tx, tz, 1.8f, currentCameraFrame, aspect, marketProjection)) {
+        contactShadow(tx, tz, 0.60f, 0.40f);
+        box(tx, 0.72f, tz, 0.55f, 0.03f, 0.35f, 0.70f, 0.72f, 0.74f);                          // a folding lab table
+        box(tx, 0.36f, tz, 0.05f, 0.36f, 0.05f, 0.34f, 0.34f, 0.36f);
+        const bool rattle = run.active && run.pressure >= ramen::kPanelWarn;
+        const float shake = rattle ? 0.02f * std::sin(static_cast<float>(npcTicks) * 1.7f) : 0.0f;
+        box(tx, 0.95f, tz, 0.16f, 0.20f, 0.16f, 0.62f, 0.64f, 0.66f);                          // the pressure cooker
+        box(tx + shake, 1.18f, tz, 0.17f, 0.03f, 0.17f, 0.36f, 0.36f, 0.38f);                  // its lid
+        box(tx + 0.35f, 0.80f, tz - 0.10f, 0.14f, 0.02f, 0.10f, 0.92f, 0.92f, 0.88f);          // the spreadsheet
+        for (int e = 0; e < 2; ++e) {                                                          // the engineers, in lab coats
+          const float ex = tx + (e == 0 ? -0.75f : 0.75f), ez = tz - 0.35f;
+          contactShadow(ex, ez, 0.22f, 0.16f);
+          box(ex, 0.55f, ez, 0.15f, 0.55f, 0.12f, 0.88f, 0.88f, 0.90f);
+          box(ex, 1.24f, ez, 0.11f, 0.12f, 0.11f, e == 0 ? 0.48f : 0.76f, e == 0 ? 0.34f : 0.60f, e == 0 ? 0.24f : 0.48f);
+        }
+        if (run.active) {                                                                      // the gauge: a bar over the cooker
+          const float p = std::clamp(run.pressure / ramen::kPanelBurst, 0.0f, 1.0f);
+          const bool band = run.pressure >= ramen::kPanelBandLo && run.pressure <= ramen::kPanelBandHi;
+          const float r = band ? 0.30f : run.pressure > ramen::kPanelBandHi ? 0.95f : 0.80f;
+          const float g = band ? 0.85f : run.pressure > ramen::kPanelBandHi ? (rattle ? 0.20f : 0.60f) : 0.80f;
+          box(tx, 1.62f, tz, 0.30f, 0.05f, 0.03f, 0.16f, 0.16f, 0.18f);
+          box(tx - 0.30f + 0.30f * p, 1.62f, tz - 0.01f, 0.30f * p, 0.04f, 0.03f, r, g, 0.25f);
+          if (!run.cooked) box(tx, 1.36f + 0.06f * pulse, tz, 0.03f, 0.08f, 0.03f, 0.90f * pulse, 0.90f * pulse, 0.90f * pulse); // steam
+        }
+      }
+      {
+        const bool venting = run.active && run.ventOpen;                                       // the valve plate
+        const float lit = venting ? 1.0f : run.active ? 0.55f : pulse;
+        box(ramen::kPanelValveX, 0.02f, ramen::kPanelValveZ, ramen::kPanelValveRadius * 0.8f, 0.02f, ramen::kPanelValveRadius * 0.8f, 0.42f * lit, 0.70f * lit, 0.86f * lit);
+        if (venting) box(ramen::kPanelValveX, 1.40f + 0.10f * pulse, ramen::kPanelValveZ - 0.4f, 0.06f, 0.12f, 0.06f, 0.95f, 0.95f, 0.95f);
+      }
+      if (run.active) {
+        for (std::size_t k = 0; k < ramen::kPanelSeats.size(); ++k) {                          // the panel, on their stools
+          const auto& s = ramen::kPanelSeats[k];
+          if (!ramen::npcVisible(s.x, s.z, 1.0f, currentCameraFrame, aspect, marketProjection)) continue;
+          contactShadow(s.x, s.z, 0.22f, 0.16f);
+          box(s.x, 0.30f, s.z, 0.14f, 0.30f, 0.14f, 0.40f, 0.30f, 0.22f);                      // a stool
+          const float hue = 0.30f + 0.12f * static_cast<float>(k);
+          box(s.x, 0.82f, s.z, 0.15f, 0.26f, 0.12f, hue, 0.46f, 0.70f - 0.08f * static_cast<float>(k));
+          box(s.x, 1.20f, s.z, 0.11f, 0.12f, 0.11f, 0.74f, 0.58f, 0.46f);
+          if (!run.tasted[k]) box(s.x, 1.58f + 0.04f * pulse, s.z, 0.03f, 0.03f, 0.03f, 0.40f * pulse, 0.80f * pulse, 0.90f * pulse); // waiting to taste
+        }
+        for (unsigned i = 0; i < 12; ++i) {                                                    // a tasting spoon over whoever holds one
+          if ((presence & (1u << i)) == 0 || !run.spoon[i]) continue;
+          const auto& w = world.walkers[i];
+          box(w.x, 2.05f, w.z, 0.03f, 0.02f, 0.10f, 0.86f, 0.86f, 0.90f);
+        }
+      }
+    }
     // The Fourth Chair (fourth_chair.h): once the cook's brief is taken,
     // the four-top by the counter's west end gets Ines, Bo and Pell, four
     // bowls (one steaming in front of the empty chair) and the teapot.
@@ -4885,7 +4947,7 @@ extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameAct
    // customer/festival panels the counter menu opens). A panel or modal
    // that owns input owns the display alone; only the default view
    // carries the hospital line and the quest text.
-   const std::string modal=ramen::storyModalText(session.quests,session.story.visits,ramen::StoryTrigger::Counter,&session.storyQuests.debate,&session.storyQuests.restaurant,&session.storyQuests.competition,&session.storyQuests.lateNight,session.clock.minuteOfDay,session.storyQuests.selection,&session.storyQuests.storm,&session.storyQuests.broth,&session.storyQuests.egg,&session.storyQuests.recipe,&session.storyQuests.brothCase,&session.storyQuests.bowl,&session.storyQuests.noodle,&session.storyQuests.rain,&session.storyQuests.medicinal,&session.storyQuests.listening,&session.storyQuests.table,&session.storyQuests.order,&session.storyQuests.chair);
+   const std::string modal=ramen::storyModalText(session.quests,session.story.visits,ramen::StoryTrigger::Counter,&session.storyQuests.debate,&session.storyQuests.restaurant,&session.storyQuests.competition,&session.storyQuests.lateNight,session.clock.minuteOfDay,session.storyQuests.selection,&session.storyQuests.storm,&session.storyQuests.broth,&session.storyQuests.egg,&session.storyQuests.recipe,&session.storyQuests.brothCase,&session.storyQuests.bowl,&session.storyQuests.noodle,&session.storyQuests.rain,&session.storyQuests.medicinal,&session.storyQuests.listening,&session.storyQuests.table,&session.storyQuests.order,&session.storyQuests.chair,&session.storyQuests.panel);
    if(session.cat.menuOpen) text=ramen::catText(session.cat,session.story,masked,session.catWeather());
    else if(session.story.active) text=ramen::narrativeText(session.story);
    else if(session.hospital.watching) text=ramen::hospitalSceneText(session.hospital);
@@ -4909,7 +4971,7 @@ extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameAct
     }
     text+="\n"+ramen::narrativeText(session.story)+"\n"+ramen::catText(session.cat,session.story,masked,session.catWeather());
     text+="\n"+ramen::hospitalText(session.hospital);
-    text+=ramen::storyText(session.quests,session.story.visits,ramen::StoryTrigger::Counter,session.weather.raining(),session.storyQuests.selection,&session.storyQuests.debate,&session.storyQuests.restaurant,&session.storyQuests.competition,&session.storyQuests.lateNight,session.clock.minuteOfDay,&session.storyQuests.storm,&session.storyQuests.broth,&session.storyQuests.egg,&session.storyQuests.recipe,&session.storyQuests.brothCase,&session.storyQuests.bowl,&session.storyQuests.noodle,&session.storyQuests.rain,&session.storyQuests.medicinal,&session.storyQuests.listening,&session.storyQuests.table,&session.storyQuests.order,&session.storyQuests.chair);
+    text+=ramen::storyText(session.quests,session.story.visits,ramen::StoryTrigger::Counter,session.weather.raining(),session.storyQuests.selection,&session.storyQuests.debate,&session.storyQuests.restaurant,&session.storyQuests.competition,&session.storyQuests.lateNight,session.clock.minuteOfDay,&session.storyQuests.storm,&session.storyQuests.broth,&session.storyQuests.egg,&session.storyQuests.recipe,&session.storyQuests.brothCase,&session.storyQuests.bowl,&session.storyQuests.noodle,&session.storyQuests.rain,&session.storyQuests.medicinal,&session.storyQuests.listening,&session.storyQuests.table,&session.storyQuests.order,&session.storyQuests.chair,&session.storyQuests.panel);
     // Batch E (R3): the arc-quest next-step lines ride the default
     // view only, after the quest text, derived in
     // Session::counterQuestHandoffText. Panels and modals above own

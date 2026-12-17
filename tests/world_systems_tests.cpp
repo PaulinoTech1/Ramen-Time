@@ -89,6 +89,7 @@ int main() {
   QuestLog log; CampaignProgress progress;
   storySync(log,1,StoryTrigger::Counter);
   require(storyPendingQuest(log,4,StoryTrigger::Counter)==7,"visit 4: Perfect Pressure is pending");
+  panelRecord(log,0); // quest 7 is the tasting panel now: the batch is run, so the counter opens its debrief (Tell the cook / Run another batch)
   StoryQuestRuntime runtime;
   require(storyStep(runtime,idle(),4095,log,progress,4,StoryTrigger::Counter,false,480,0),"the story modal consumes the frame");
   require(log.stages[7]==2,"the choice is unresolved before any confirm");
@@ -96,10 +97,10 @@ int main() {
   require(log.stages[7]==2 && runtime.lastChoicePlayer==-1,"a non-host confirm is ignored and records no attribution");
   storyStep(runtime,idle(),4095,log,progress,4,StoryTrigger::Counter,false,480,0);
   storyStep(runtime,nav(5,1.f),4095,log,progress,4,StoryTrigger::Counter,false,480,0);
-  require(runtime.selection==1,"non-host navigation still deliberates");
+  require(runtime.panel.selection==1,"non-host navigation still deliberates");
   storyStep(runtime,idle(),4095,log,progress,4,StoryTrigger::Counter,false,480,0);
   storyStep(runtime,nav(5,-1.f),4095,log,progress,4,StoryTrigger::Counter,false,480,0);
-  require(runtime.selection==0,"navigation returns to the first option");
+  require(runtime.panel.selection==0,"navigation returns to the first option");
   storyStep(runtime,idle(),4095,log,progress,4,StoryTrigger::Counter,false,480,0);
   require(storyStep(runtime,press(0),4095,log,progress,4,StoryTrigger::Counter,false,480,0),"the host confirm resolves");
   require(log.stages[7]==3 && runtime.lastChoiceQuest==7 && runtime.lastChoiceOption==0 && runtime.lastChoicePlayer==0,"the host resolve records quest, option, and slot attribution");
@@ -110,10 +111,14 @@ int main() {
  {
   QuestLog log; CampaignProgress progress;
   storySync(log,1,StoryTrigger::Counter);
+  panelRecord(log,0);
   StoryQuestRuntime runtime;
   storyStep(runtime,idle(),4095,log,progress,4,StoryTrigger::Counter,false);
   storyStep(runtime,press(7),4095,log,progress,4,StoryTrigger::Counter,false);
-  require(log.stages[7]==3 && runtime.lastChoicePlayer==7,"ungoverned: any present player may resolve, with attribution");
+  // Quest 7 is a modal branch now (the tasting panel debrief); like the
+  // debate and the other modal branches it attributes to the host slot,
+  // which is unknown (-1) when ungoverned.
+  require(log.stages[7]==3 && runtime.lastChoicePlayer==-1,"ungoverned: any present player may resolve");
  }
  // --- Debate modal: host-only confirm at both stages ---
  {

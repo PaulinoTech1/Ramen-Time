@@ -44,6 +44,7 @@
 #include "unfinished_table.h"
 #include "impossible_order.h"
 #include "fourth_chair.h"
+#include "pressure_panel.h"
 #include "chicken_sitin.h"
 #include "alley_chairman.h"
 namespace ramen {
@@ -266,7 +267,7 @@ inline void storyBranchBlockText(const QuestLog& /*log*/,int quest,int /*clock*/
  out+="\n"+storyBranchConsequenceNote(quest);
  out+="\nLeft stick up/down: choose | Cross/R1: decide.";
 }
-inline bool storyModalBranchText(const QuestLog& log,int quest,int clock,const Debate* debate,const RestaurantModal* restaurant,const CompetitionModal* competition,const LateNightModal* lateNight,int minuteOfDay,bool openOnly,int selection,std::string& out,const StormModal* storm=nullptr,const BrothModal* broth=nullptr,const EggModal* egg=nullptr,const RecipeModal* recipe=nullptr,const BrothCaseModal* brothCase=nullptr,const BowlModal* bowl=nullptr,const NoodleModal* noodle=nullptr,const RainModal* rain=nullptr,const MedicinalModal* medicinal=nullptr,const ListeningModal* listening=nullptr,const TableModal* table=nullptr,const OrderModal* order=nullptr,const ChairModal* chair=nullptr) {
+inline bool storyModalBranchText(const QuestLog& log,int quest,int clock,const Debate* debate,const RestaurantModal* restaurant,const CompetitionModal* competition,const LateNightModal* lateNight,int minuteOfDay,bool openOnly,int selection,std::string& out,const StormModal* storm=nullptr,const BrothModal* broth=nullptr,const EggModal* egg=nullptr,const RecipeModal* recipe=nullptr,const BrothCaseModal* brothCase=nullptr,const BowlModal* bowl=nullptr,const NoodleModal* noodle=nullptr,const RainModal* rain=nullptr,const MedicinalModal* medicinal=nullptr,const ListeningModal* listening=nullptr,const TableModal* table=nullptr,const OrderModal* order=nullptr,const ChairModal* chair=nullptr,const PanelModal* panel=nullptr) {
  const QuestRecord* rec=questRecord(quest);
  if(rec==nullptr || rec->kind!=QuestKind::Story) return false;
  const int branch=rec->dialogueHooks.branchStage;
@@ -419,6 +420,14 @@ inline bool storyModalBranchText(const QuestLog& log,int quest,int clock,const D
   out=(openOnly?"":std::string("\n"))+table->text(b,log);
   return true;
  }
+ if(quest==kPanelQuest && panel!=nullptr) {
+  if(beatCount<3 || branchDef->optionCount<3) return false;
+  if(openOnly) { if(!panel->open()) return false; }
+  else if(!panel->open() && panel->deferredAt==clock) { out="\n["+title+"] "+(panelRunning(log)?std::string("The engineers' cooker is on a table in the middle of the Market. Run a batch, and come back to the counter after."):std::string("The engineers are recalibrating. Come back on another visit.")); return true; }
+  const std::array<const char*,3> b{{beats[0],beats[1],beats[2]}};
+  out=(openOnly?"":std::string("\n"))+panel->text(b,log);
+  return true;
+ }
  if(quest==kChairQuest && chair!=nullptr) {
   if(beatCount<3 || branchDef->optionCount<4) return false;
   if(openOnly) { if(!chair->open()) return false; }
@@ -479,7 +488,7 @@ inline bool storyModalBranchText(const QuestLog& log,int quest,int clock,const D
 // options with the selection marker and the victory suffix, and the
 // four modal branches render through the shared renderer above.
 // storyText below delegates here, keeping its signature and output.
-inline std::string storyTextFromStages(const QuestLog& log,int clock,StoryTrigger trigger,bool /*raining*/,int selection,const Debate* debate=nullptr,const RestaurantModal* restaurant=nullptr,const CompetitionModal* competition=nullptr,const LateNightModal* lateNight=nullptr,int minuteOfDay=480,const StormModal* storm=nullptr,const BrothModal* broth=nullptr,const EggModal* egg=nullptr,const RecipeModal* recipe=nullptr,const BrothCaseModal* brothCase=nullptr,const BowlModal* bowl=nullptr,const NoodleModal* noodle=nullptr,const RainModal* rain=nullptr,const MedicinalModal* medicinal=nullptr,const ListeningModal* listening=nullptr,const TableModal* table=nullptr,const OrderModal* order=nullptr,const ChairModal* chair=nullptr) {
+inline std::string storyTextFromStages(const QuestLog& log,int clock,StoryTrigger trigger,bool /*raining*/,int selection,const Debate* debate=nullptr,const RestaurantModal* restaurant=nullptr,const CompetitionModal* competition=nullptr,const LateNightModal* lateNight=nullptr,int minuteOfDay=480,const StormModal* storm=nullptr,const BrothModal* broth=nullptr,const EggModal* egg=nullptr,const RecipeModal* recipe=nullptr,const BrothCaseModal* brothCase=nullptr,const BowlModal* bowl=nullptr,const NoodleModal* noodle=nullptr,const RainModal* rain=nullptr,const MedicinalModal* medicinal=nullptr,const ListeningModal* listening=nullptr,const TableModal* table=nullptr,const OrderModal* order=nullptr,const ChairModal* chair=nullptr,const PanelModal* panel=nullptr) {
  std::string text;
  for(int quest:kStoryQuestOrder) {
   const QuestRecord* rec=questRecord(quest);
@@ -497,7 +506,7 @@ inline std::string storyTextFromStages(const QuestLog& log,int clock,StoryTrigge
   if(st.lifecycle!=2) continue;
   if(st.atBranch) {
    std::string modal;
-   if(storyModalBranchText(log,quest,clock,debate,restaurant,competition,lateNight,minuteOfDay,false,selection,modal,storm,broth,egg,recipe,brothCase,bowl,noodle,rain,medicinal,listening,table,order,chair)) { text+=modal; continue; }
+   if(storyModalBranchText(log,quest,clock,debate,restaurant,competition,lateNight,minuteOfDay,false,selection,modal,storm,broth,egg,recipe,brothCase,bowl,noodle,rain,medicinal,listening,table,order,chair,panel)) { text+=modal; continue; }
    std::string block; storyBranchBlockText(log,quest,clock,selection,block); text+=block;
    continue;
   }
@@ -511,8 +520,8 @@ inline std::string storyTextFromStages(const QuestLog& log,int clock,StoryTrigge
  }
  return text;
 }
-inline std::string storyText(const QuestLog& log,int clock,StoryTrigger trigger,bool /*raining*/,int selection,const Debate* debate=nullptr,const RestaurantModal* restaurant=nullptr,const CompetitionModal* competition=nullptr,const LateNightModal* lateNight=nullptr,int minuteOfDay=480,const StormModal* storm=nullptr,const BrothModal* broth=nullptr,const EggModal* egg=nullptr,const RecipeModal* recipe=nullptr,const BrothCaseModal* brothCase=nullptr,const BowlModal* bowl=nullptr,const NoodleModal* noodle=nullptr,const RainModal* rain=nullptr,const MedicinalModal* medicinal=nullptr,const ListeningModal* listening=nullptr,const TableModal* table=nullptr,const OrderModal* order=nullptr,const ChairModal* chair=nullptr) {
- return storyTextFromStages(log,clock,trigger,false,selection,debate,restaurant,competition,lateNight,minuteOfDay,storm,broth,egg,recipe,brothCase,bowl,noodle,rain,medicinal,listening,table,order,chair);
+inline std::string storyText(const QuestLog& log,int clock,StoryTrigger trigger,bool /*raining*/,int selection,const Debate* debate=nullptr,const RestaurantModal* restaurant=nullptr,const CompetitionModal* competition=nullptr,const LateNightModal* lateNight=nullptr,int minuteOfDay=480,const StormModal* storm=nullptr,const BrothModal* broth=nullptr,const EggModal* egg=nullptr,const RecipeModal* recipe=nullptr,const BrothCaseModal* brothCase=nullptr,const BowlModal* bowl=nullptr,const NoodleModal* noodle=nullptr,const RainModal* rain=nullptr,const MedicinalModal* medicinal=nullptr,const ListeningModal* listening=nullptr,const TableModal* table=nullptr,const OrderModal* order=nullptr,const ChairModal* chair=nullptr,const PanelModal* panel=nullptr) {
+ return storyTextFromStages(log,clock,trigger,false,selection,debate,restaurant,competition,lateNight,minuteOfDay,storm,broth,egg,recipe,brothCase,bowl,noodle,rain,medicinal,listening,table,order,chair,panel);
 }
 // The open-modal-only entry: the first pending quest's modal text
 // alone, through the single renderer. Empty unless the first pending
@@ -522,11 +531,11 @@ inline std::string storyText(const QuestLog& log,int clock,StoryTrigger trigger,
 // the deleted mirror renderer. Callers that know the branch cursor pass
 // it as selection; the default 0 keeps the older modal-only callers
 // (whose modals carry their own selection) unchanged.
-inline std::string storyModalText(const QuestLog& log,int clock,StoryTrigger trigger,const Debate* debate=nullptr,const RestaurantModal* restaurant=nullptr,const CompetitionModal* competition=nullptr,const LateNightModal* lateNight=nullptr,int minuteOfDay=480,int selection=0,const StormModal* storm=nullptr,const BrothModal* broth=nullptr,const EggModal* egg=nullptr,const RecipeModal* recipe=nullptr,const BrothCaseModal* brothCase=nullptr,const BowlModal* bowl=nullptr,const NoodleModal* noodle=nullptr,const RainModal* rain=nullptr,const MedicinalModal* medicinal=nullptr,const ListeningModal* listening=nullptr,const TableModal* table=nullptr,const OrderModal* order=nullptr,const ChairModal* chair=nullptr) {
+inline std::string storyModalText(const QuestLog& log,int clock,StoryTrigger trigger,const Debate* debate=nullptr,const RestaurantModal* restaurant=nullptr,const CompetitionModal* competition=nullptr,const LateNightModal* lateNight=nullptr,int minuteOfDay=480,int selection=0,const StormModal* storm=nullptr,const BrothModal* broth=nullptr,const EggModal* egg=nullptr,const RecipeModal* recipe=nullptr,const BrothCaseModal* brothCase=nullptr,const BowlModal* bowl=nullptr,const NoodleModal* noodle=nullptr,const RainModal* rain=nullptr,const MedicinalModal* medicinal=nullptr,const ListeningModal* listening=nullptr,const TableModal* table=nullptr,const OrderModal* order=nullptr,const ChairModal* chair=nullptr,const PanelModal* panel=nullptr) {
  const int quest=storyPendingQuest(log,clock,trigger);
  if(quest<0) return "";
  std::string out;
- if(!storyModalBranchText(log,quest,clock,debate,restaurant,competition,lateNight,minuteOfDay,true,selection,out,storm,broth,egg,recipe,brothCase,bowl,noodle,rain,medicinal,listening,table,order,chair)) return "";
+ if(!storyModalBranchText(log,quest,clock,debate,restaurant,competition,lateNight,minuteOfDay,true,selection,out,storm,broth,egg,recipe,brothCase,bowl,noodle,rain,medicinal,listening,table,order,chair,panel)) return "";
  return out;
 }
 struct StoryQuestRuntime {
@@ -559,6 +568,7 @@ struct StoryQuestRuntime {
  StormModal storm; // quest 17 (the storm ride) runs its own brief and debrief
  EggModal egg; // quest 11 (the march) runs its own brief and debrief
  RecipeModal recipe; // quest 20 (the recipe) runs its own brief and debrief; the search is in the world
+ PanelModal panel; // quest 7 (the perfect pressure) runs its own brief and debrief; the batch runs at the engineers' table in the middle of the Market
  ChairModal chair; // quest 19 (the fourth chair) runs its own brief and debrief; the meal runs at the four-top by the counter's west end
  OrderModal order; // quest 16 (the impossible order) runs its own brief and debrief; the tasting run starts at his two-top in the Market's north half
  TableModal table; // quest 14 (the unfinished table) runs its own brief and debrief; the sitting runs at the small table by the Market's front door
@@ -931,6 +941,28 @@ inline bool listeningStep(StoryQuestRuntime& runtime,const std::array<Input,12>&
  if(outcome==ListenOutcome::Closed) { runtime.lastPending=-1; return false; }
  return true;
 }
+// Quest 7's branch is the batch: the brief starts it, the party works
+// the cooker's valve and may take spoons to the engineers' panel or to
+// Chef Geno, and the debrief resolves the option the batch earned. Only
+// the debrief reaches storyChoose. Once chosen, marks[7] goes back to
+// zero: after the choice it means "the cooker challenge was scrapped".
+inline bool panelStep(StoryQuestRuntime& runtime,const std::array<Input,12>& in,unsigned presence,QuestLog& log,CampaignProgress& progress,int quest,int clock,bool canLiberate,int hostSlot=-1) {
+ auto& modal=runtime.panel;
+ if(!modal.open() && modal.deferredAt==clock) return false;
+ if(!modal.open()) modal.begin(panelChainStep(log)==0?PanelStage::Brief:PanelStage::Debrief);
+ const auto outcome=modal.step(in,presence,clock,log,hostSlot);
+ if(outcome==PanelOutcome::Started) { runtime.lastPending=-1; return true; }
+ if(outcome==PanelOutcome::Resolved) {
+  if(storyChoose(log,progress,quest,modal.option,clock,canLiberate)) {
+   log.marks[static_cast<std::size_t>(kPanelQuest)]=0;
+   runtime.lastChoiceQuest=quest; runtime.lastChoiceOption=modal.option; runtime.lastChoicePlayer=hostSlot;
+   modal.close(); runtime.lastPending=-1; return true;
+  }
+  return true;
+ }
+ if(outcome==PanelOutcome::Closed) { runtime.lastPending=-1; return false; }
+ return true;
+}
 // Quest 19's branch is the meal: the brief starts it, the party keeps
 // the friends' tea going and may bring June to the fourth chair, and the
 // debrief resolves the option the meal earned. Only the debrief reaches
@@ -1083,6 +1115,7 @@ inline bool storyStep(StoryQuestRuntime& runtime,const std::array<Input,12>& in,
  if(quest==kEggQuest) return eggStep(runtime,in,presence,log,progress,quest,clock,canLiberate,hostSlot);
  if(quest==kRecipeQuest) return recipeStep(runtime,in,presence,log,progress,quest,clock,canLiberate,hostSlot);
  if(quest==kRainQuest) return rainStep(runtime,in,presence,log,progress,quest,clock,canLiberate,hostSlot);
+ if(quest==kPanelQuest) return panelStep(runtime,in,presence,log,progress,quest,clock,canLiberate,hostSlot);
  if(quest==kChairQuest) return chairStep(runtime,in,presence,log,progress,quest,clock,canLiberate,hostSlot);
  if(quest==kOrderQuest) return orderStep(runtime,in,presence,log,progress,quest,clock,canLiberate,hostSlot);
  if(quest==kTableQuest) return tableStep(runtime,in,presence,log,progress,quest,clock,canLiberate,hostSlot);
