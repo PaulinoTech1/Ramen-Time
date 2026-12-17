@@ -2,7 +2,7 @@
 
 Last updated: 2026-12-16 23:59 by Claude (Opus 5.5) on PS5KILLER
 Next task: 3.1 HW-0 smoke (Thu Dec 17), needs the owner's "go" that day (DEC-5)
-Blocked on: owner review of PRs #352-#359; owner decisions on balance (35ca6b2f), goldens and checksum
+Blocked on: owner review of PRs #352-#360; owner decisions on balance (35ca6b2f), goldens and checksum
 
 | Task | State | Branch / PR | Evidence | Date |
 |---|---|---|---|---|
@@ -13,7 +13,7 @@ Blocked on: owner review of PRs #352-#359; owner decisions on balance (35ca6b2f)
 | 0.5 | DONE (java-gate still red: lint in BtTriggerRelay, Shizuku jar) | finish/0.5-virtual-gamepad #353 | HOST: virtual gamepad 3140, chaos 658, haptics 132, run-java-checks PASS | 2026-12-16 |
 | 1.1 | DONE | finish/1.1-defect-audit #356 | docs/validation/defect-audit-2026-12-17.md | 2026-12-16 |
 | 1.2 | DONE (nothing to do on host) | - | no OPEN P1 reproduces on the host; D7, D15 wait for HW-0 | 2026-12-16 |
-| 1.3 | IN_PROGRESS | finish/1.3-d12-suite-touch-bar #357 | D12 fixed (HOST); D3 pure-policy pin still to do | 2026-12-16 |
+| 1.3 | DONE | #357 (D12), #360 (D3 pin) | HOST: PauseScrollPolicyChecks 65, MenusDepth4Checks 50; device checks in HW-0/HW-1 | 2026-12-16 |
 | 1.4 | DONE | finish/0.1-status-decisions | docs/release/1.0.0-known-issues.md | 2026-12-16 |
 | 2.1 | DONE | finish/0.1-status-decisions | see "Optional entry points" below | 2026-12-16 |
 | 2.2 | DONE (device load in HW-1) | finish/2.2-checkpoint-package #358 | checkpoints from 5288ad52, SHA-256s below | 2026-12-16 |
@@ -86,7 +86,7 @@ Certification defects D1–D11 come from `docs/validation/hardware-certification
 |---|---|---|---|---|---|
 | D1 | P3 | Cert 58eddb6: drawer close loses focus | FIXED-UNPINNED (6bf03796) | - | NOT_RUN(HW-0) |
 | D2 | P2 | Cert: title not full-screen on 1080p | NEEDS-DEVICE | - | NOT_RUN(needs HDMI, HW-2) |
-| D3 | P2 | Cert: misleading New game warning | FIXED-UNPINNED (6bf03796); policy pin TODO | - | NOT_RUN(HW-0) |
+| D3 | P2 | Cert: misleading New game warning | FIXED-HOST (6bf03796; LobbyRows policy + MenusDepth4Checks) | #360 | NOT_RUN(HW-0 S3/S7) |
 | D4 | P2 | Cert: target-hit callout never shown | FIXED-HOST (tutorial_refinement) | - | NOT_RUN(HW-0/OP-1) |
 | D5 | P3 | Cert: rim accent tint overwritten | KNOWN-ISSUE (NEEDS-DEVICE) | - | NOT_RUN |
 | D6 | P3 | Cert: combat card rim grey | KNOWN-ISSUE (NEEDS-DEVICE) | - | NOT_RUN(HW-0 S8) |
