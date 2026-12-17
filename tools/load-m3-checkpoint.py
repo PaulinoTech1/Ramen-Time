@@ -17,6 +17,13 @@ DEFAULT_PACKAGE = "com.ramentime.m3audit"
 PROTECTED_PACKAGES = ("com.ramentime.game",)  # the owner's campaign (finished-product plan 0.1)
 PREFS = "shared_prefs/market-campaign.xml"
 LOCK = "shared_prefs/m3-checkpoint-loader.lock"
+# Least-privilege modes matching what Android itself gives an app's preferences:
+# shared_prefs/ is drwxrwx--x (771) and its XML files are rw-rw---- (660).
+# adb shell (and so run-as started from it) runs with umask 000, so after pm clear
+# a plain mkdir/redirection left shared_prefs/ at 777 and the loaded save at 666.
+PREFS_DIR_MODE = "771"
+PREFS_FILE_MODE = "660"
+LOCK_DIR_MODE = "700"
 STAGED = f"{LOCK}/market-campaign.xml"
 ACTS = ("01-after-opening", "02-seal-03", "03-seal-07", "04-seal-14", "05-before-susano")
 ARCHIVE = Path(__file__).resolve().parents[1] / "reports/m2-playtest-checkpoints.zip"
@@ -49,7 +56,14 @@ def replace_checkpoint(adb, payload, backup_dir, package):
     # Ask run-as to prove this is an installed debuggable audit package before stopping it.
     adb("shell", "run-as", package, "id")
     adb("shell", "run-as", package, "mkdir", "-p", "shared_prefs")
+    # Also repairs a shared_prefs/ left at 777 by an earlier load.
+    adb("shell", "run-as", package, "chmod", PREFS_DIR_MODE, "shared_prefs")
     adb("shell", "run-as", package, "mkdir", LOCK)
+    try:
+        adb("shell", "run-as", package, "chmod", LOCK_DIR_MODE, LOCK)
+    except OSError:
+        adb("shell", "run-as", package, "rmdir", LOCK)
+        raise
     try:
         adb("shell", "am", "force-stop", package)
         state = adb("shell", "-T", f"run-as {package} sh -c 'if [ -e {PREFS}.bak ] || [ -e {PREFS}.new ]; then echo pending; "
@@ -70,6 +84,9 @@ def replace_checkpoint(adb, payload, backup_dir, package):
         adb("shell", "-T", f"run-as {package} sh -c 'cat > {STAGED}'", data=payload)
         if adb("exec-out", "run-as", package, "cat", STAGED) != payload:
             raise OSError("Staged checkpoint differs from its input")
+        # Set the mode before the rename, so the save is never visible at 666.
+        # run-as owns the file, so it may chmod it; mv keeps the mode.
+        adb("shell", "run-as", package, "chmod", PREFS_FILE_MODE, STAGED)
         adb("shell", "run-as", package, "mv", "-f", STAGED, PREFS)
         if adb("exec-out", "run-as", package, "cat", PREFS) != payload:
             raise OSError("Saved checkpoint readback differs from its input")
