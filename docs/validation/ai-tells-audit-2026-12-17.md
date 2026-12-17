@@ -88,3 +88,18 @@ area_dialogue_more.h, 114 lines: two-plus-sentence lines
 105 to 24, and 11 of the 24 are the intentional theme
 aphorisms. Canon preserved, Crowe untouched, no haikus,
 text only, no save-format change.
+
+## Follow-up: place and belonging lines, 2026-12-17
+
+Owner rule: a line states half, the player infers half.
+Explicit self-explaining lines are the tell. Twelve approved
+place and belonging lines swapped into area dialogue, two
+owner verbatim, replacing the weaker explicit place lines
+from the theme pass (steam, broth-chose) and plain filler.
+Rejected lines verified absent: steam finds your face,
+regulars before the sign, nobody paints the wall,
+temperature counter line. The two Shell Shock and
+before-times lines sit in area dialogue, outside the
+counted 24-speaker ajitama lore distribution, so the
+Shell Shock plurality (10/24) is unchanged. Text only,
+no save-format change, canon and Crowe untouched.
