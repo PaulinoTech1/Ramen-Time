@@ -102,7 +102,7 @@ The State column takes one of `TODO`, `IN_PROGRESS`, `DONE`, `BLOCKED(<reason>)`
 - Toolchain pins: NDK `29.0.14206865`, `compileSdk`/`targetSdk` 37, `minSdk` 29, build-tools `36.0.0`, JBR at `C:\Program Files\Android\Android Studio\jbr`, C++20.
 - Host gate: `tools\run-host-gate.cmd` must end with `[gate] RESULT: PASS`, `0 tests failed`, `HOST_BENCH_CHECKSUM=2796`, and NDK leg `NDK_LEG_RESULT=PASS`.
 - Java gate: `powershell -ExecutionPolicy Bypass -File tools\java-gate.ps1 -Keystore $env:USERPROFILE\.android\debug.keystore` exits 0.
-- Signing: every APK is signed with `%USERPROFILE%\.android\debug.keystore`. Its certificate SHA-256 starts `8f69835b`, and it is the key of the installed `com.ramentime.game`. An APK with any other certificate is rejected and never installed.
+- Signing (owner decision 2026-12-16: two working PCs): every APK is signed with the building PC's `%USERPROFILE%\.android\debug.keystore`. The owner's PC signs `8f69835b`, the key of the installed `com.ramentime.game`; PS5KILLER signs `6c323ad9`. `com.ramentime.hwtest` builds may use either key. A build of `com.ramentime.game` must be `8f69835b` (Task 6.3). An APK with any other certificate is rejected and never installed. The two keys cannot update each other's install: switching the PC that builds `hwtest` means `adb uninstall com.ramentime.hwtest` first (a test package, so allowed) and loses its test data.
 - Package names:
   - `com.ramentime.game` is the owner's install. Only Task 6.3 touches it.
   - `com.ramentime.hwtest`, label `Ramen Time HWTest`, is every test build.
@@ -140,7 +140,7 @@ Each decision has a recommended default. If the owner says "use the defaults", r
 | C1 | The Dec 8 plan declared a feature freeze, but about 40 feature PRs (Living Worcester, Topology of Rain, gear, Sit-In, and others) merged after it. Every one adds untested device surface. | Decision DEC-4 re-imposes the freeze. HW-0 re-smokes current `main` on the device. The act checkpoints are regenerated (Task 2.2). |
 | C2 | The README says "offline, VIBRATE only". The manifest has 7 permissions and 3 network or IPC dependencies. | Decision DEC-1. Offline test in HW-1 (row L7). README fix in Task 6.1. |
 | C3 | Frame target: 30 fps in `docs/agents/PROJECT_STATE.md`, 60 fps in `docs/plans/playable-by-dec30.md`. | Decision DEC-2. One number in section 1. |
-| C4 | Signing. Old builds were signed `6c323ad9` or `baea7edf`. The installed game and this PC's key are `8f69835b`. A key mismatch forced an uninstall on Dec 15 (`INSTALL_FAILED_UPDATE_INCOMPATIBLE`). | `tools/build-rc.ps1` (Task 0.3) refuses any APK whose certificate does not start `8f69835b`. |
+| C4 | Signing. Old builds were signed `6c323ad9` or `baea7edf`. The installed game and this PC's key are `8f69835b`. A key mismatch forced an uninstall on Dec 15 (`INSTALL_FAILED_UPDATE_INCOMPATIBLE`). | `tools/build-rc.ps1` (Task 0.3) accepts `8f69835b` or `6c323ad9` for test packages (two PCs, owner decision 2026-12-16) and only `8f69835b` for `com.ramentime.game`. |
 | C5 | Gradle defaults are `applicationId com.ramentime.controllers` and `versionCode 20`. The device has `com.ramentime.game` at code 119. | Defaults stay unchanged (Nov 17 decision). Every build goes through `tools/build-rc.ps1` with explicit package and version. Version numbering is in section 1. |
 | C6 | `docs/testing-on-another-pc.md` says checksum 3521 and 512 suites. The gate expects 2796. | Fixed in Task 0.4. |
 | C7 | The Java gate is red: `tests/run-virtual-gamepad.cmd` fails to compile. Its javac list is missing `PadLabels.java` and `HapticPatterns.java`. | Fixed in Task 0.5. |
@@ -262,7 +262,7 @@ These failure modes follow from the spec ("quit and resume at any point", "never
   - `ApplicationId='com.ramentime.hwtest'`
   - `Label='Ramen Time HWTest'`
   - `Keystore="$env:USERPROFILE\.android\debug.keystore"`
-  - `$ExpectedCertPrefix='8f69835b'`
+  - `$ExpectedCertPrefix=@('8f69835b','6c323ad9')` (either PC); `com.ramentime.game` accepts only `8f69835b`
 
   Behavior, in order:
   1. If `JAVA_HOME` is unset, set it to `C:\Program Files\Android\Android Studio\jbr`.

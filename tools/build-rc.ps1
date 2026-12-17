@@ -2,13 +2,17 @@
 #
 #   powershell -ExecutionPolicy Bypass -File tools\build-rc.ps1 -VersionCode 120 -VersionName 0.1.120-hw0
 #     [-ApplicationId com.ramentime.hwtest] [-Label "Ramen Time HWTest"]
-#     [-Keystore %USERPROFILE%\.android\debug.keystore] [-ExpectedCertPrefix 8f69835b]
+#     [-Keystore %USERPROFILE%\.android\debug.keystore] [-ExpectedCertPrefix 8f69835b,6c323ad9]
 #
 # Finished-product plan, Task 0.3. Builds :app:assembleDebug with explicit
 # package, label and version, then checks with aapt2 and apksigner that the
 # APK carries exactly those values, the ControllerActivity launcher, and a
-# signer whose certificate SHA-256 starts with ExpectedCertPrefix (the key
-# of the owner's installed com.ramentime.game). On success it copies the APK
+# signer whose certificate SHA-256 starts with one of ExpectedCertPrefix.
+# Two PCs build (owner decision 2026-12-16), each with its own debug key:
+# 8f69835b (the owner's PC, the key of the installed com.ramentime.game) and
+# 6c323ad9 (PS5KILLER). Test packages accept either. A com.ramentime.game
+# build accepts only 8f69835b, the one key that can install over the owner's
+# campaign without an uninstall. On success it copies the APK
 # to .tools\apk\<ApplicationId>-<VersionName>.apk and prints RC_APK= and
 # RC_SHA256=. Any mismatch prints "build-rc: <what> expected <x> got <y>"
 # and exits 1. It never installs anything and never reads key material: the
@@ -19,8 +23,9 @@ param(
   [string]$ApplicationId = 'com.ramentime.hwtest',
   [string]$Label = 'Ramen Time HWTest',
   [string]$Keystore = "$env:USERPROFILE\.android\debug.keystore",
-  [string]$ExpectedCertPrefix = '8f69835b'
+  [string[]]$ExpectedCertPrefix = @('8f69835b','6c323ad9')
 )
+$OwnerGameKey = '8f69835b' # signs the installed com.ramentime.game
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path "$PSScriptRoot/..").Path
 Set-Location $root
@@ -73,7 +78,9 @@ if ($LASTEXITCODE -ne 0) { Fail 'apksigner verify exit code' '0' "$LASTEXITCODE"
 $digest = [regex]::Match($certs, 'Signer #1 certificate SHA-256 digest: ([0-9a-fA-F]+)')
 if (-not $digest.Success) { Fail 'signer certificate' 'present' 'missing' }
 $got = $digest.Groups[1].Value.ToLowerInvariant()
-if (-not $got.StartsWith($ExpectedCertPrefix.ToLowerInvariant())) { Fail 'signer SHA-256 prefix' $ExpectedCertPrefix $got }
+$allowed = @($ExpectedCertPrefix | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim().ToLowerInvariant() } | Where-Object { $_ }) # -File passes 'a,b' as one string
+if ($ApplicationId -eq 'com.ramentime.game') { $allowed = @($OwnerGameKey) } # only the owner's key updates the owner's game in place
+if (-not ($allowed | Where-Object { $got.StartsWith($_) })) { Fail 'signer SHA-256 prefix' ($allowed -join ' or ') $got }
 
 # 5. Archive and report.
 $outDir = Join-Path $root '.tools\apk'
