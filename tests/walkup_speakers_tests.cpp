@@ -37,6 +37,8 @@ static void exploreIn(Session& s,AreaId area,unsigned presence=15) {
  s.world.area=area;
 }
 static void press(Session& s,unsigned player,unsigned presence) {
+ // D18: Confirm on a paged line turns the page; these talks test the next line, so the last one has run out.
+ if(s.ambientPaging()) { s.ambientText.clear(); s.ambientTextTicks=0; }
  auto go=idle(); go[player].interact=true; s.step(go,presence);
 }
 static void releaseTick(Session& s,unsigned presence) { s.step(idle(),presence); }

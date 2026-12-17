@@ -99,6 +99,7 @@ int main() {
   // and the banner must say so instead of repeating the first claim.
   s.arena.players[0].health=50;
   auto release=idle(); s.step(release,1);
+  s.ambientText.clear(); s.ambientTextTicks=0; // D18: Confirm on a paged line turns the page; this press tests the next bowl
   s.step(press,1);
   require(contains(s.ambientText,"cooldown") || contains(s.ambientText,"again in"),"repeat press inside cooldown says the XP treat is cooling down");
  }
