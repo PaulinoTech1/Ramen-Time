@@ -12,7 +12,7 @@ Host gate on the same commit (HOST, full run): 545/553 suites pass. The 8 failur
 |---|---|---|---|
 | D1 | P3 | FIXED-UNPINNED | `ControllerActivity.java:759-760` |
 | D2 | P2 | NEEDS-DEVICE | HW-2 (HDMI) |
-| D3 | P2 | FIXED-UNPINNED | `ControllerActivity.java:256-258, 417`; labels pinned in `MenusDepth4Checks` |
+| D3 | P2 | FIXED-HOST (PR #360) | `LobbyRows` save-aware policy, `MenusDepth4Checks` |
 | D4 | P2 | FIXED-HOST | `session.h:558`, `tutorial_refinement` line 240 |
 | D5 | P3 | NEEDS-DEVICE | accent code no longer in Java |
 | D6 | P3 | NEEDS-DEVICE | `GameActivity.java:1365` sets the bronze/gold stroke |
@@ -32,8 +32,8 @@ Back on an open Party or Extras drawer now hides it and requests focus on the bu
 ## D2 (P2): title not a full-screen card on 1080p HDMI — NEEDS-DEVICE
 Only visible on the external monitor. Retest in HW-2.
 
-## D3 (P2): misleading "New game" warning; Continue with no save — FIXED-UNPINNED
-`refresh()` hides Continue when `hasSavedCampaign()` is false and relabels New game "Start new game" (`ControllerActivity.java:417-419`). The erase warning appears only when the chosen slot is occupied (`showSlotDialog`, `:256-258`). Fixed in `6bf03796`. The slot labels are pinned (`MenusDepth4Checks` lines 38-41); the Continue visibility and the occupied-only warning live in the Activity and no check covers them. Proposed: Task 1.3 moves the two decisions into a pure policy and adds a Java check (plan's D3 guidance).
+## D3 (P2): misleading "New game" warning; Continue with no save — FIXED-HOST (PR #360)
+`refresh()` hides Continue when `hasSavedCampaign()` is false and relabels New game "Start new game" (`ControllerActivity.java:417-419`). The erase warning appears only when the chosen slot is occupied (`showSlotDialog`, `:256-258`). Fixed in `6bf03796`. The slot labels are pinned (`MenusDepth4Checks` lines 38-41); the Continue visibility and the occupied-only warning live in the Activity and no check covers them. Pinned in PR #360: the decisions moved into `LobbyRows` (`continueShown`, `newGameLabel`, `continueFocusedFirst`, `overwriteWarning`), with 12 `MenusDepth4Checks`, including source checks that `ControllerActivity` uses them.
 
 ## D4 (P2): target-hit callout never shown — FIXED-HOST
 `fieldManualHudText()` now appends `tutorialTargetHitBanner()` (`session.h:558`), so the Moves-Practice HUD shows it. Fixed in `6bf03796`. Pinned by `tutorial_refinement` (`tests/tutorial_refinement_tests.cpp:240`, "D4 fix: HUD shows attributed target-hit banner"). Device confirmation: HW-0 or OP-1.
@@ -75,4 +75,4 @@ Every world, street-connectivity and traversal suite passes in the full host gat
 None on the host: D7 is FIXED-HOST and D15 does not reproduce on the host. Both wait for HW-0.
 
 ## OPEN P2s for Task 1.3
-None left open on the host. D12 is fixed on its branch. D3 is fixed but unpinned; a pure-policy Java check for it (plan guidance) is still to do.
+None left open on the host. D12 (#357) and the D3 pin (#360) are on their own PRs.
