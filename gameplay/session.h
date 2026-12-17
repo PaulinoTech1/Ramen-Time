@@ -436,6 +436,8 @@ struct Session {
  int gearLine{0};
  SitIn sitIn{}; // The Great Chicken Sit-In: the eggs rolling in the Market (transient; the result lands in quest 21's marks)
  RainSurveyRun rainSurvey{}; // The Topology of Rain: the gutter survey in the Market rain (transient; the log lands in quest 4's marks)
+ DebateFloorRun debateFloor{}; // The Great Ramen Debate: holding the floor in the courtyard (transient; the win records quest 6's choice)
+ int debateFloorAttempts{}; int debateFloorDwell{}; bool debateFloorNeedsStepOff{};
  ChairmanRun chairman{}; // The Alleyway Chairman: the approach with the saucer (transient; the result lands in quest 12's marks)
  std::array<bool,12> chairmanConfirmHeld{};
  std::array<int,kDistrictShopCount> shopCooldownTicks{};
@@ -1468,6 +1470,7 @@ struct Session {
   if(chairman.active) return chairmanGoalText(chairman);
   // The Topology of Rain: the drops own the guide while he calls.
   if(rainSurvey.active) return rainSurveyGoalText(rainSurvey);
+  if(debateFloor.active) return debateFloorGoalText(debateFloor);
   const auto o=objectiveState();
   // Batch C (R2): the picked quest replaces the campaign line until
   // cleared, except in Recovery, where the errand line wins and the
@@ -3057,6 +3060,12 @@ struct Session {
   if(weather.rainFelt()) return "The Topology of Rain: it is raining. Step out to the awning edge with his bowl; he starts calling.";
   return "The Topology of Rain: the gutters are dry. "+weatherForecastText(weather)+". Then stand at the awning edge with his bowl.";
  }
+ // The floor waits for the speaker: quest 6's argument is made, the
+ // party is in the Market, and no other event runs.
+ bool debateFloorWaiting() const {
+  return world.exploring && world.area==AreaId::Market && !debateFloor.active && !rainSurvey.active && !chairman.active && !sitIn.active && !stormRun.active && !eggMarch.active
+   && debateOnFloor(quests) && !regional.has_value();
+ }
  bool chairmanCrateWaiting() const {
   return world.exploring && world.area==AreaId::Market && !chairman.active && !sitIn.active && !storyQuests.chairman.open() && storyPendingQuest(quests,world.visits[0],StoryTrigger::Market)==kChairmanQuest;
  }
@@ -3530,6 +3539,7 @@ struct Session {
   // The Topology of Rain: with his bowl in hand, the guide says when
   // the next rain comes and where to stand for it.
   if(!suite.active && rainSurveyWaiting()) { if(!head.empty()) head+="\n"; head+=rainSurveyWaitingLine(); }
+  if(!suite.active && debateFloorWaiting()) { if(!head.empty()) head+="\n"; head+=debateFloorWaitingLine(); }
   // Batch E (R3): the victory handoff rides after the story line, so
   // the story line's "directly after the campaign objective" placement
   // holds whenever the handoff is absent, and the handoff never pushes
@@ -6448,6 +6458,7 @@ struct Session {
   const int quest=storyPendingQuest(quests,story.visits,StoryTrigger::Counter);
   if(quest<0) return false;
   if(quest==6 && !storyQuests.debate.open() && storyQuests.debate.closedAt==story.visits) return false;
+  if(quest==6 && !storyQuests.debate.open() && debateOnFloor(quests)) return false;
   if(quest==15 && !storyQuests.restaurant.open() && storyQuests.restaurant.deferredAt==story.visits) return false;
   if(quest==23 && !storyQuests.competition.open() && storyQuests.competition.deferredAt==story.visits) return false;
   if(quest==13 && !storyQuests.lateNight.open() && storyQuests.lateNight.deferredAt==story.visits) return false;
@@ -6616,6 +6627,7 @@ struct Session {
   return changed;
  }
  bool openCounter(const std::array<Input,12>* in=nullptr,unsigned presence=0) { if(progress.shopOpen || builder.open || fortuneBlocking() || chats.active() || !counterAllowed() || (world.exploring && world.area!=AreaId::Market)) return false; progress.retryArmed=false; clearRegionalWipeRetry(); // A28/A8: leaving the post-fight screen disarms the retry; opening the counter ends the wipe return
+  if(debateFloor.active) leaveDebateFloor(); // the debate floor never runs on under the counter (every way in, the menu button too)
   if(world.exploring) world.returnMarket(); if(!meal.counterOpen) { marketFront.counterEnteredFromFront=false; meal.open(); { const std::string crew=crewMomentText(CrewMoment::Counter,companions.mask,story.visits); if(!crew.empty()) { ambientText=crew; ambientTextTicks=240; } } story.emit(StoryEvent::CounterVisit); if(in!=nullptr) story.seedTalkRelease(*in,presence); hospital.seedTalk(in,presence); derivePressureChallengePending(); // H4: a restored q7 choice re-arms the challenge for this visit
   deriveStoryLoadoutRewards(); // D9-6: a torn q8/q9/q11/q15/q17/q23 completion re-derives its loadout grants for this visit
   // Tasting: each counter visit, every player tastes one new ingredient
@@ -6825,6 +6837,61 @@ struct Session {
    progress.changed();
    ambientText=rainFinishedText(rainSurvey);
    ambientTextTicks=bannerDwellTicks(ambientText,300,longerPrompts);
+  }
+ }
+ // The Great Ramen Debate's floor (debate_floor.h): the podium starts
+ // it, the lamp and the objections run it, and holding it records the
+ // argued position as quest 6's choice. A lost floor only ends the run.
+ void leaveDebateFloor() {
+  if(!debateFloor.active) return;
+  debateFloor.abandon(); debateFloorDwell=0; debateFloorNeedsStepOff=true;
+  ambientText="The moderator lowers the lamp; the room will wait. Step back onto the podium in the courtyard to take the floor again.";
+  ambientTextTicks=bannerDwellTicks(ambientText,240,longerPrompts);
+ }
+ void endDebateFloor(const char* text) {
+  debateFloor.abandon(); debateFloorDwell=0; debateFloorNeedsStepOff=true;
+  ambientText=text; ambientTextTicks=bannerDwellTicks(ambientText,300,longerPrompts);
+ }
+ void stepDebateFloor(unsigned presence) {
+  const unsigned humans=presence&~companions.mask&4095u;
+  if(!debateFloor.active) {
+   if(!debateFloorWaiting()) { debateFloorDwell=0; return; }
+   bool onPodium=false;
+   for(unsigned i=0;i<12;i++) if((humans&(1u<<i))!=0 && debateOnPodium(world.area,world.walkers[i].x,world.walkers[i].z)) onPodium=true;
+   // After a run ends, the podium waits for the speaker to step off,
+   // so a lost floor never restarts under a player who stands still.
+   if(!onPodium) { debateFloorDwell=0; debateFloorNeedsStepOff=false; return; }
+   if(debateFloorNeedsStepOff) return;
+   if(++debateFloorDwell<kPodiumDwellTicks) return;
+   debateFloorDwell=0;
+   debateFloor.start(debateFloorAttempts,debateFloorPosition(quests));
+   if(debateFloorAttempts<100000) ++debateFloorAttempts;
+   ambientText="The moderator swings the lamp over the chalk square. Stand in the light to speak; the other teams will throw objections at whoever holds it.";
+   ambientTextTicks=bannerDwellTicks(ambientText,150,longerPrompts);
+   return;
+  }
+  if(!world.exploring || world.area!=AreaId::Market || regional.has_value() || !debateOnFloor(quests)) { leaveDebateFloor(); return; }
+  const auto ev=debateFloor.step(world.walkers,humans);
+  if(ev==FloorEvent::Objection) { ambientText=debateFloorObjectionText(debateFloor); ambientTextTicks=50; }
+  else if(ev==FloorEvent::Hit) { ambientText=kDebateFloorHitText; ambientTextTicks=45; }
+  else if(ev==FloorEvent::Point) { ambientText=debateFloorPointText(debateFloor); ambientTextTicks=60; }
+  else if(ev==FloorEvent::Lost) endDebateFloor(kDebateFloorLostText);
+  else if(ev==FloorEvent::TimedOut) endDebateFloor(kDebateFloorTimeText);
+  else if(ev==FloorEvent::Won) {
+   const int position=debateFloorPosition(quests);
+   debateFloor.abandon(); debateFloorDwell=0; debateFloorNeedsStepOff=true;
+   if(storyDebateFloorWon(quests,progress,story.visits,progress.openingVictory)) {
+    // The completion banner, rewards and XP, as when a counter branch
+    // resolves; the banner keeps its "Quest complete: " lead, then
+    // the room's applause.
+    storyQuests.lastChoiceQuest=kDebateQuest; storyQuests.lastChoiceOption=position;
+    storyChoiceFight(presence);
+    ambientText+=ambientText.empty()?"The room applauds: motion carried.":" The room applauds: motion carried.";
+   } else {
+    ambientText="The room applauds, but the moderator has already closed the book on this debate.";
+   }
+   progress.changed();
+   ambientTextTicks=bannerDwellTicks(ambientText,360,longerPrompts);
   }
  }
  // The Alleyway Chairman (alley_chairman.h): the approach's start, tick
@@ -9917,7 +9984,7 @@ struct Session {
    // counter; their press counts after a release.
    for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0 && in[i].connected && !in[i].cancel && in[i].collect && !collectJoinHeld[i]) { if(world.area==AreaId::Market) counter=true; else retreat=true; }
    bool consumed=false;
-   if(counter && !retreatNeedsCollectRelease) { if(stormRun.active) endStormRun(); if(eggMarch.active) finishEggMarch(-1); if(sitIn.active) leaveSitIn(); if(chairman.active) leaveChairman(); if(rainSurvey.active) leaveRainSurvey(); openCounter(&in,presence); consumed=true; }
+   if(counter && !retreatNeedsCollectRelease) { if(stormRun.active) endStormRun(); if(eggMarch.active) finishEggMarch(-1); if(sitIn.active) leaveSitIn(); if(chairman.active) leaveChairman(); if(rainSurvey.active) leaveRainSurvey(); if(debateFloor.active) leaveDebateFloor(); openCounter(&in,presence); consumed=true; }
    else if(retreat) consumed=retreatToMarket(presence);
    if(!consumed) {
     // Day 3 G5: street-gate travel is the only area change world.step()
@@ -10081,6 +10148,7 @@ struct Session {
    stepSitIn(presence);
    stepChairman(in,presence);
    stepRainSurvey(presence);
+   stepDebateFloor(presence);
    if(world.exploring && world.area==AreaId::Canal) { winter.arrive(world.visits[1]); syncHandBuiltQuestMirrors(); } return;
   }
   // The counter anti-mash clock measures frames spent at the counter, not meal.step calls:

@@ -64,6 +64,8 @@ int main() {
   require(storyStep(runtime,inputWith(false),1,log,progress,7,StoryTrigger::Counter,false),"A: support release");
   for(int i=0;i<2;i++) { auto nav=inputWith(false,1.f); require(storyStep(runtime,nav,1,log,progress,7,StoryTrigger::Counter,false),"A: support moves to the harm question"); require(storyStep(runtime,inputWith(false),1,log,progress,7,StoryTrigger::Counter,false),"A: support nav release"); }
   require(storyStep(runtime,inputWith(true),1,log,progress,7,StoryTrigger::Counter,false),"A: harm evidence presented");
+  require(debateOnFloor(log) && log.stages[6]==2 && log.choices[6]==0 && debateFloorPosition(log)==0,"A: the sound argument earns the floor, not the ending");
+  require(storyDebateFloorWon(log,progress,7,false),"A: holding the floor in the courtyard settles it");
   require(log.stages[6]==3 && log.endings[6]==1,"A: reasoned victory completes Happy");
   require((progress.owned[0]&(1u<<static_cast<unsigned>(Soy::Dialectic)))!=0,"A: Clear Table Shoyu granted");
   require(has(storyText(log,8,StoryTrigger::Counter,false,0,&runtime.debate),"already on the table"),"A: the result shows on the next visit");
@@ -80,6 +82,8 @@ int main() {
   require(storyStep(runtime,inputWith(true),1,log,progress,7,StoryTrigger::Counter,false),"B: position 1 argued");
   require(storyStep(runtime,inputWith(false),1,log,progress,7,StoryTrigger::Counter,false),"B: support release");
   require(storyStep(runtime,inputWith(true),1,log,progress,7,StoryTrigger::Counter,false),"B: need count presented");
+  require(debateOnFloor(log) && log.stages[6]==2 && log.choices[6]==0 && debateFloorPosition(log)==1,"B: the sound argument earns the floor, not the ending");
+  require(storyDebateFloorWon(log,progress,7,false),"B: holding the floor in the courtyard settles it");
   require(log.stages[6]==3 && log.endings[6]==3,"B: stalemate completes Ambiguous");
   require((progress.owned[0]&(1u<<static_cast<unsigned>(Soy::Dialectic)))==0,"B: stalemate grants no Clear Table Shoyu");
  }
@@ -95,6 +99,8 @@ int main() {
   require(storyStep(runtime,inputWith(false),1,log,progress,7,StoryTrigger::Counter,false),"C: support release");
   { auto nav=inputWith(false,1.f); require(storyStep(runtime,nav,1,log,progress,7,StoryTrigger::Counter,false),"C: support moves to the exhibit"); }
   require(storyStep(runtime,inputWith(true),1,log,progress,7,StoryTrigger::Counter,false),"C: exhibit presented");
+  require(debateOnFloor(log) && log.stages[6]==2 && log.choices[6]==0 && debateFloorPosition(log)==2,"C: the sound argument earns the floor, not the ending");
+  require(storyDebateFloorWon(log,progress,7,false),"C: holding the floor in the courtyard settles it");
   require(log.stages[6]==3 && log.endings[6]==4,"C: chickens completes Crazy");
   require((progress.owned[0]&(1u<<static_cast<unsigned>(Soy::Dialectic)))==0,"C: chickens grants no Clear Table Shoyu");
  }
@@ -120,6 +126,8 @@ int main() {
   require(storyStep(runtime,inputWith(false),1,log,progress,8,StoryTrigger::Counter,false),"D: retry support release");
   for(int i=0;i<2;i++) { auto nav=inputWith(false,1.f); require(storyStep(runtime,nav,1,log,progress,8,StoryTrigger::Counter,false),"D: retry support moves to the harm question"); require(storyStep(runtime,inputWith(false),1,log,progress,8,StoryTrigger::Counter,false),"D: retry support nav release"); }
   require(storyStep(runtime,inputWith(true),1,log,progress,8,StoryTrigger::Counter,false),"D: retry harm evidence presented");
+  require(debateOnFloor(log) && log.stages[6]==2 && log.choices[6]==0 && debateFloorPosition(log)==0,"D: the sound argument earns the floor, not the ending");
+  require(storyDebateFloorWon(log,progress,8,false),"D: holding the floor in the courtyard settles it");
   require(log.stages[6]==3 && log.endings[6]==1 && (progress.owned[0]&(1u<<static_cast<unsigned>(Soy::Dialectic)))!=0,"D: the retry resolves and grants Dialectic once");
  }
  // --- Integration (Phase 10): Not now defers cleanly, no collapse, reopens next visit ---
@@ -139,9 +147,11 @@ int main() {
   require(storyStep(runtime,inputWith(false),1,log,progress,8,StoryTrigger::Counter,false),"E: retry support release");
   for(int i=0;i<2;i++) { auto nav=inputWith(false,1.f); require(storyStep(runtime,nav,1,log,progress,8,StoryTrigger::Counter,false),"E: retry support moves to the harm question"); require(storyStep(runtime,inputWith(false),1,log,progress,8,StoryTrigger::Counter,false),"E: retry support nav release"); }
   require(storyStep(runtime,inputWith(true),1,log,progress,8,StoryTrigger::Counter,false),"E: retry harm evidence presented");
+  require(debateOnFloor(log) && log.stages[6]==2 && log.choices[6]==0 && debateFloorPosition(log)==0,"E: the sound argument earns the floor, not the ending");
+  require(storyDebateFloorWon(log,progress,8,false),"E: holding the floor in the courtyard settles it");
   require(log.stages[6]==3 && log.endings[6]==1 && (progress.owned[0]&(1u<<static_cast<unsigned>(Soy::Dialectic)))!=0,"E: the retry resolves and grants Dialectic once");
  }
- // --- Session integration: seven counter visits reach the debate; the modal resolves it ---
+ // --- Session integration: seven counter visits reach the debate; the modal earns the floor (debate_floor_tests plays it) ---
  {
   Session s=ready();
   require(s.openCounter(),"S: first counter opening");
@@ -168,6 +178,8 @@ int main() {
   { auto nav=inputWith(false,1.f); s.step(nav,15); }
   s.step(inputWith(false),15);
   s.step(inputWith(true),15);
+  require(debateOnFloor(s.quests) && s.quests.stages[6]==2 && s.quests.choices[6]==0 && debateFloorPosition(s.quests)==0,"S: the sound argument earns the floor, not the ending");
+  require(storyDebateFloorWon(s.quests,s.progress,s.story.visits,false),"S: holding the floor in the courtyard settles it");
   require(s.quests.stages[6]==3 && s.quests.endings[6]==1 && (s.progress.owned[0]&(1u<<static_cast<unsigned>(Soy::Dialectic)))!=0,"S: the Session debate resolves and grants Dialectic");
  }
  std::cout<<"debate checks="<<checks<<" PASS\n"; return 0;

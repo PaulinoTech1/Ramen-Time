@@ -191,7 +191,10 @@ int main() {
   storyStep(runtime,idle(),4095,log,progress,7,StoryTrigger::Counter,false,480,0);
   // Need count (correct support for position 1) is evidence index 0.
   storyStep(runtime,press(0),4095,log,progress,7,StoryTrigger::Counter,false,480,0);
-  require(log.stages[6]==3 && runtime.lastChoiceQuest==6 && runtime.lastChoicePlayer==0,"the wrapper records the host slot on resolve");
+  // A sound argument earns the floor (debate_floor.h); the host slot is
+  // attributed when it takes the floor, and holding the floor resolves it.
+  require(debateOnFloor(log) && log.stages[6]==2 && runtime.lastChoicePlayer==0,"the wrapper records the host slot when the floor is taken");
+  require(storyDebateFloorWon(log,progress,7,false) && log.stages[6]==3,"holding the floor resolves the debate");
   require(!storyChoose(log,progress,6,0,7,false),"the resolved debate cannot be chosen again");
  }
  // --- Susano choice: confirm records who accepted ---

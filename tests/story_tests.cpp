@@ -70,6 +70,8 @@ int main() {
  require(storyStep(debateRuntime,inputWith(true),1,debate,debateProgress,7,StoryTrigger::Counter,false),"debate position argued");
  require(storyStep(debateRuntime,inputWith(false),1,debate,debateProgress,7,StoryTrigger::Counter,false),"debate support release");
  require(storyStep(debateRuntime,inputWith(true),1,debate,debateProgress,7,StoryTrigger::Counter,false),"stalemate chosen with the need count");
+ require(debateOnFloor(debate) && debate.stages[6]==2 && debateFloorPosition(debate)==1,"the need count earns the floor for the reasonable case");
+ require(storyDebateFloorWon(debate,debateProgress,7,false),"holding the floor settles the stalemate");
  require(debate.stages[6]==3 && debate.endings[6]==3,"stalemate completes Ambiguous");
  require((debateProgress.owned[0]&(1u<<static_cast<unsigned>(Soy::Dialectic)))==0,"stalemate grants no Clear Table Shoyu");
  QuestLog debateWin; CampaignProgress debateWinProgress; StoryQuestRuntime debateWinRuntime;
@@ -80,6 +82,7 @@ int main() {
  require(storyStep(debateWinRuntime,inputWith(false),1,debateWin,debateWinProgress,7,StoryTrigger::Counter,false),"reasoned victory support release");
  for(int i=0;i<2;i++) { auto nav=inputWith(false); nav[0].z=1.f; require(storyStep(debateWinRuntime,nav,1,debateWin,debateWinProgress,7,StoryTrigger::Counter,false),"reasoned victory support moves to the harm question"); require(storyStep(debateWinRuntime,inputWith(false),1,debateWin,debateWinProgress,7,StoryTrigger::Counter,false),"reasoned victory support nav release"); }
  require(storyStep(debateWinRuntime,inputWith(true),1,debateWin,debateWinProgress,7,StoryTrigger::Counter,false),"reasoned victory chosen");
+ require(debateOnFloor(debateWin) && storyDebateFloorWon(debateWin,debateWinProgress,7,false),"the reasoned victory earns the floor, and holding it settles the debate");
  require(debateWin.endings[6]==1 && (debateWinProgress.owned[0]&(1u<<static_cast<unsigned>(Soy::Dialectic)))!=0,"reasoned victory grants Clear Table Shoyu");
  // --- Fourth Egg: liberation needs a victory over the Golden Chicken ---
  QuestLog egg; CampaignProgress eggProgress;

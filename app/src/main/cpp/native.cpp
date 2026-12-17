@@ -2331,6 +2331,54 @@ void drawDistrict(unsigned presence) {
         }
       }
     }
+    // The Great Ramen Debate (debate_floor.h): once a sound argument
+    // earns the floor, the courtyard gets a chalk square, a podium mark
+    // at its front, and the moderator's lamp. While the floor is held,
+    // the lamp's pool glides across the square, the two opposing teams
+    // stand at its sides (a raised arm is an objection winding up), and
+    // their paper balls fly low across it. Flat paint and figures off
+    // the walk lines: nothing here blocks the walk.
+    if (world.area == ramen::AreaId::Market && (session.debateFloor.active || ramen::debateOnFloor(session.quests))) {
+      const auto& run = session.debateFloor;
+      const float pulse = 0.80f + 0.20f * std::sin(static_cast<float>(npcTicks) * 0.25f);
+      const float cx = ramen::kFloorCx, cz = ramen::kFloorCz, hx = ramen::kFloorHx, hz = ramen::kFloorHz, l = 0.03f;
+      box(cx, 0.005f, cz - hz, hx, 0.004f, l, 0.90f, 0.90f, 0.86f);                       // the chalk square
+      box(cx, 0.005f, cz + hz, hx, 0.004f, l, 0.90f, 0.90f, 0.86f);
+      box(cx - hx, 0.005f, cz, l, 0.004f, hz, 0.90f, 0.90f, 0.86f);
+      box(cx + hx, 0.005f, cz, l, 0.004f, hz, 0.90f, 0.90f, 0.86f);
+      {
+        const float px = ramen::kPodiumX, pz = ramen::kPodiumZ, pr = ramen::kPodiumRadius * 0.8f;
+        const float lit = run.active ? 0.70f : pulse;                                          // pulses while it waits for you
+        box(px, 0.007f, pz, pr, 0.004f, pr * 0.6f, 0.62f * lit, 0.20f * lit, 0.16f * lit);     // the podium mark
+        box(px, 0.45f, pz - 0.30f, 0.22f, 0.45f, 0.08f, 0.42f, 0.28f, 0.18f);                 // the lectern
+        box(px, 0.92f, pz - 0.26f, 0.24f, 0.02f, 0.12f, 0.50f, 0.34f, 0.22f);                 // its slanted top
+      }
+      if (run.active) {
+        const float r = ramen::kLightRadius;
+        box(run.lightX, 0.009f, run.lightZ, r, 0.004f, r, 0.98f * pulse, 0.88f * pulse, 0.52f * pulse); // the lamp's pool
+        box(run.lightX, 2.70f, run.lightZ, 0.10f, 0.06f, 0.10f, 0.98f, 0.90f, 0.60f);                   // the lamp itself
+        for (int side = 0; side < 2; ++side) {
+          const float tx = run.throwerX(side), tz = ramen::kThrowerZ;
+          if (!ramen::npcVisible(tx, tz, 1.4f, currentCameraFrame, aspect, marketProjection)) continue;
+          const bool winding = run.winding() && run.windupThrower == side;
+          const float tr = side == 0 ? 0.30f : 0.62f, tg = side == 0 ? 0.42f : 0.30f, tb = side == 0 ? 0.70f : 0.28f;
+          box(tx, 0.55f, tz, 0.16f, 0.55f, 0.12f, tr, tg, tb);                                 // team member
+          box(tx, 1.24f, tz, 0.11f, 0.12f, 0.11f, 0.86f, 0.72f, 0.60f);                        // head
+          const float inward = side == 0 ? 1.f : -1.f;
+          if (winding) box(tx - 0.10f * inward, 1.45f, tz, 0.04f, 0.30f, 0.04f, tr, tg, tb);     // arm raised: an objection coming
+          else box(tx + 0.20f * inward, 0.80f, tz, 0.04f, 0.22f, 0.04f, tr, tg, tb);
+        }
+        for (const auto& b : run.balls) {
+          if (!b.live) continue;
+          box(b.x, 0.85f, b.z, 0.09f, 0.09f, 0.09f, 0.96f, 0.96f, 0.92f);                      // a crumpled objection
+        }
+        for (int k = 0; k < ramen::kFloorPoints; ++k) {                                         // the speech, point by point, on the square's back edge
+          const bool made = k < run.points;
+          box(cx - hx + 0.30f + 0.47f * static_cast<float>(k), 0.008f, cz + hz + 0.18f, 0.14f, 0.004f, 0.06f,
+              made ? 0.98f : 0.40f, made ? 0.80f : 0.40f, made ? 0.30f : 0.42f);
+        }
+      }
+    }
     // Teddy's Pickup (pickup_court.h): the Canal court is always
     // painted (baseline, five rings) with a hoop past the north edge and
     // a ball rack at the edge of the court; Teddy stands at the top of
