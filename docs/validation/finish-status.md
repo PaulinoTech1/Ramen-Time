@@ -1,7 +1,7 @@
 # Finish status (plan: docs/superpowers/plans/2026-12-16-finished-product.md)
 
 Last updated: 2026-12-16 23:59 by Claude (Opus 5.5) on PS5KILLER
-Next task: 3.2 HW-1 perf, thermal, lifecycle and offline (Fri Dec 18), needs the owner's "go" that day (DEC-5)
+Next task: 3.3 HW-2 regression and HDMI (Tue Dec 22), needs the owner and the monitor
 Blocked on: owner review of PRs #352-#361; owner decisions on balance (35ca6b2f), goldens and checksum
 
 | Task | State | Branch / PR | Evidence | Date |
@@ -18,7 +18,7 @@ Blocked on: owner review of PRs #352-#361; owner decisions on balance (35ca6b2f)
 | 2.1 | DONE | finish/0.1-status-decisions | see "Optional entry points" below | 2026-12-16 |
 | 2.2 | DONE (device load in HW-1) | finish/2.2-checkpoint-package #358 | checkpoints from 5288ad52, SHA-256s below | 2026-12-16 |
 | 3.1 | DONE | finish/3.1-hw0-report #361 | PIXEL-HANDHELD, VIRTUAL-PAD, hwtest 0.1.122-prs352-360: S1-S8 PASS (S7 rule set to the shop-checkpoint design by the owner 2026-12-17; plan S7 and L6 updated in #361) | 2026-12-17 |
-| 3.2 | TODO | (HW-1, Fri Dec 18) | - | - |
+| 3.2 | DONE (with FAILs) | finish/3.2-hw1-report #363 | explore soak FAIL strict (2/90 windows <59.5); D9 FAIL (GC 16/20 fight windows); L1/L4/L6 PASS, L2/L3/L5 NOT_RUN, L7 moved to HW-3; checkpoint loads 5/5 PASS | 2026-12-17 |
 | 3.3 | TODO | (HW-2, Tue Dec 22) | - | - |
 | 3.4 | TODO | (HW-3, Sat Dec 26) | - | - |
 | 4.1 | TODO | finish/4.1-<OP-id>-notes | - | - |
@@ -93,12 +93,15 @@ Certification defects D1–D11 come from `docs/validation/hardware-certification
 | D6 | P3 | Cert: combat card rim grey | Looks fixed on device (bronze rim, HW-0 S8) | - | PARTIAL (not colour-measured) |
 | D7 | P1 | Cert: boss-fight HUD takes over screen (fixed e256d95) | DONE | - | DONE (HW-0 S8, Kettle Warden) |
 | D8 | P2 | Cert: D-pad does not switch counter tabs | FIXED-HOST (6bf03796; MenuControlsChecks, complete_game_cohesion) | - | NOT_RUN(HW-0) |
-| D9 | P2 | Cert: GC during play (DEC-6 bar) | NEEDS-DEVICE | - | NOT_RUN(HW-1, HW-2) |
+| D9 | P2 | Cert: GC during play (DEC-6 bar) | OPEN (fails DEC-6 on device: GC in 16/20 fight windows) | - | FAIL (HW-1) |
 | D10 | P3 | Cert: ghost HUD backdrop | KNOWN-ISSUE (NEEDS-DEVICE) | - | NOT_RUN(HW-2) |
 | D11 | P3 | Cert: double focus marker in Settings | FIXED-HOST (HudTextChecks) | - | NOT_RUN |
-| D12 | P2 | Boss Suite touch bar covers Start fight (Dec 15 perf) | FIXED-HOST | #357 | NOT_RUN(HW-1) |
+| D12 | P2 | Boss Suite touch bar covers Start fight (Dec 15 perf) | DONE | #357 | DONE (HW-1, touch) |
 | D13 | P2 | run-virtual-gamepad.cmd compile failure (Dec 15) | FIXED-HOST | #353 | n/a (host) |
-| D14 | P3 | Old install map showed Main Street (Dec 15) | No Main Street on the map; Common row not visited yet | - | PARTIAL (HW-0 S5) |
+| D14 | P3 | Old install map showed Main Street (Dec 15) | DONE | - | DONE (HW-1, Common row) |
 | D15 | P1 | South walk from Market does not reach Lake (Dec 15) | DONE | - | DONE (HW-0 S6) |
 | D16 | P3 | HW-0: GATE LOCKED banner stays up inside the boss shop | KNOWN-ISSUE | - | seen HW-0 S8 |
+| D18 | P2 | HW-1: "A: more (n/m)" on NPC chats and shop doors does not page | NEEDS-REPRO | - | seen HW-1 |
+| D19 | P3 | HW-1: boss-met quest line lost on a second restore | NEEDS-INVESTIGATION | - | seen HW-1 |
+| D20 | P3 | HW-1: lobby buttons need two taps in touch play | KNOWN-ISSUE | - | seen HW-1 |
 | D17 | P3 | HW-0: New game slot dialog needed a D-pad press before Confirm (seen once) | NEEDS-REPRO | - | seen HW-0 S3 |
