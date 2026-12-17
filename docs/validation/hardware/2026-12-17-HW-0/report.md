@@ -51,4 +51,4 @@ NOT_RUN. HW-0 has no perf rows. Soaks are HW-1.
 
 ## Open questions for the owner
 1. Resolved 2026-12-17: the owner set the S7 rule to the shop-checkpoint design (plan S7 and L6 updated in this PR).
-2. Task 6.3: RT_2 has no campaign on this phone. Install 1.0.0 into the Private space (user 10), into the main profile, or both?
+2. Resolved 2026-12-17: Task 6.3 installs 1.0.0 into the main profile (user 0); the plan's Task 6.3 is updated in this PR.
