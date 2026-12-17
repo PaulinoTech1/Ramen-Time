@@ -8344,8 +8344,18 @@ struct Session {
     // any talk candidate, and the spot interactions (Sunday Hall,
     // recipe trace, pantry vendor, pickup court). Paging is for a
     // press that would otherwise do nothing.
+    // D18: beside the speaker of a paged NPC line, or at the shop door
+    // whose chef's line is paged, Confirm turns the page; the talk or
+    // order acts on the last page (it used to re-post page 1).
+    const auto cands=talkCandidates(i);
+    const DistrictRamenShop* door=openShopAt(world.area,world.walkers[i].x,world.walkers[i].z,bossProgress);
+    bool ownLine=false;
+    if(!shopVisit.active && !npcDialogueBanner.empty() && ambientText==npcDialogueBanner) {
+     for(std::size_t c=0;c<cands.size() && !ownLine;c++) { const std::string name=talkCandidateName(cands[c]); ownLine=!name.empty() && ambientText.rfind(name+": ",0)==0; }
+     if(door!=nullptr && ambientText.rfind(std::string(door->chefName)+": ",0)==0) ownLine=true;
+    }
     if(world.nearGate(i) || bossChallengeAt(i)!=BossId::Count || interactClaimedAboveChats(i)
-       || !talkCandidates(i).empty()
+       || (!cands.empty() && !ownLine)
        || nearestSundayHallSpot(world.area,world.walkers[i].x,world.walkers[i].z,sundayHallOpenNow())>=0
        || nearestRecipeTrace(quests,world.area,world.walkers[i].x,world.walkers[i].z)>=0
        || nearestPantryVendor(world.area,world.walkers[i].x,world.walkers[i].z)>=0
@@ -8362,7 +8372,7 @@ struct Session {
     // E3: a Convergence seat press (or secret-gate choice) wins over a page turn.
     if(world.area==AreaId::WorcesterCommon && world.nearConvergenceCircle(i)
        && (convergence.nearNextSeat(world.walkers,i) || susanoGateOpen(bossProgress,domain))) continue;
-    if(openShopAt(world.area,world.walkers[i].x,world.walkers[i].z,bossProgress)!=nullptr) continue;
+    if(door!=nullptr && !ownLine) continue;
     ++ambientPage;
     ambientTextTicks=std::max(ambientTextTicks,bannerDwellTicks(ambientText,240,longerPrompts));
     world.requireRelease();
