@@ -230,7 +230,7 @@ inline constexpr std::array<QuestStageDef,kQuestStageCount> kQuestStages{{
 // Quest 16 The Impossible Ramen Order: stages 79..82, options 38..40
 {"Beat 1", "A customer has been trying to order the perfect bowl for two hours. The perfect bowl, he explains, does not exist yet, but it could.", "", kNoTarget, "", StageAdvance::Visit, 20, 0, 0},
 {"Beat 2", "He has a list of requirements. The list contradicts itself in three places. He is aware of this. 'That is the point,' he says.", "", kNoTarget, "", StageAdvance::Visit, 21, 0, 0},
-{"The branch", "", "", kNoTarget, "", StageAdvance::Choice, 0, 38, 3},
+{"The branch", "", "", kNoTarget, "", StageAdvance::Choice, 3, 38, 3},
 {"Result", "", "", kNoTarget, "", StageAdvance::Choice, 0, 38, 3},
 // Quest 17 Noodles in the Storm: stages 83..86, options 41..43
 {"Beat 1", "A storm has flooded the streets. The delivery riders are still out. One of them is at the counter, soaked, eating with both hands.", "", kNoTarget, "", StageAdvance::Visit, 20, 0, 0},
@@ -496,7 +496,7 @@ inline bool validQuestRecords() {
     // (the sit-in, chicken_sitin.h) carry the
     // step mask 3 on their branch and the earned-option mask 12 on
     // their result.
-    const bool chainBranch=(i==4 || i==5 || i==6 || i==8 || i==9 || i==10 || i==11 || i==12 || i==13 || i==14 || i==15 || i==17 || i==20 || i==21 || i==22 || i==23) && s==hooks.branchStage;
+    const bool chainBranch=(i==4 || i==5 || i==6 || i==8 || i==9 || i==10 || i==11 || i==12 || i==13 || i==14 || i==15 || i==16 || i==17 || i==20 || i==21 || i==22 || i==23) && s==hooks.branchStage;
     const bool chainResult=(i==15 || i==23) && s==hooks.resultStage;
     const bool earnedResult=(i==11 || i==12 || i==17 || i==21) && s==hooks.resultStage;
     if(chainBranch) { if(stage.advanceParam!=3) return false; }

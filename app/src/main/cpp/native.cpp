@@ -2610,6 +2610,62 @@ void drawDistrict(unsigned presence) {
         }
       }
     }
+    // The Impossible Order (impossible_order.h): once the cook's brief is
+    // taken, his two-top in the Market's north half gets him, his folded
+    // list and a stool across from him that glows while it waits for
+    // you. While he reads, the heat lamp over the counter's pass and the
+    // ice chest in the south-east corner light up, and his bowl rides
+    // over the head of whoever carries it (or sits on his table), tinted
+    // from ice blue to lamp red by how hot it is, steaming when hot and
+    // frosted when frozen. Furniture off the walk lines: nothing here
+    // blocks the walk.
+    if (world.area == ramen::AreaId::Market && (session.tastingRun.active || (ramen::orderQuestLive(session.quests) && ramen::orderSitting(session.quests)))) {
+      const auto& run = session.tastingRun;
+      const float pulse = 0.80f + 0.20f * std::sin(static_cast<float>(npcTicks) * 0.12f);
+      const float tx = ramen::kOrderTableX, tz = ramen::kOrderTableZ;
+      const float heat = std::clamp(run.temp / 100.f, 0.f, 1.f);
+      const float br = 0.30f + 0.66f * heat, bg = 0.46f + 0.30f * (1.f - std::abs(heat - 0.5f) * 2.f), bb = 0.96f - 0.70f * heat; // the bowl's tint
+      if (ramen::npcVisible(tx, tz, 1.6f, currentCameraFrame, aspect, marketProjection)) {
+        contactShadow(tx, tz, 0.50f, 0.40f);
+        box(tx, 0.72f, tz, 0.42f, 0.03f, 0.42f, 0.40f, 0.30f, 0.22f);                          // the two-top
+        box(tx, 0.36f, tz, 0.05f, 0.36f, 0.05f, 0.28f, 0.26f, 0.26f);
+        const float mx = ramen::kOrderManX;
+        box(mx, 0.66f, tz, 0.16f, 0.26f, 0.12f, 0.24f, 0.26f, 0.34f);                          // him, sitting, in a cardigan
+        box(mx, 1.04f, tz, 0.11f, 0.12f, 0.11f, 0.78f, 0.62f, 0.50f);
+        box(mx - 0.11f, 1.06f, tz, 0.01f, 0.03f, 0.09f, 0.20f, 0.20f, 0.22f);                  // his glasses
+        box(tx + 0.18f, 0.76f, tz + 0.10f, 0.10f, 0.005f, 0.14f, 0.94f, 0.92f, 0.86f);          // the list, folded many times
+        if (!run.active || run.carrier < 0) {                                                  // his bowl, on the table
+          box(tx - 0.08f, 0.79f, tz, 0.09f, 0.04f, 0.09f, br, bg, bb);
+        }
+      }
+      {
+        const float sx = ramen::kOrderStoolX, sz = ramen::kOrderStoolZ;                        // the stool, glowing while it waits for you
+        const float lit = run.active ? 0.70f : pulse;
+        box(sx, 0.30f, sz, 0.18f, 0.03f, 0.18f, 0.66f * lit, 0.50f * lit, 0.30f * lit);
+        box(sx, 0.14f, sz, 0.03f, 0.14f, 0.03f, 0.36f, 0.34f, 0.32f);
+      }
+      if (run.active) {
+        const float lx = ramen::kOrderLampX, lz = ramen::kOrderLampZ;                          // the heat lamp over the pass
+        if (ramen::npcVisible(lx, lz, 1.4f, currentCameraFrame, aspect, marketProjection)) {
+          box(lx, 2.30f, lz, 0.30f, 0.06f, 0.20f, 0.30f, 0.28f, 0.26f);
+          box(lx, 2.22f, lz, 0.24f, 0.02f, 0.14f, 0.98f * pulse, 0.46f * pulse, 0.16f * pulse);
+          box(lx, 0.02f, lz, ramen::kOrderLampRadius * 0.7f, 0.005f, ramen::kOrderLampRadius * 0.7f, 0.50f * pulse, 0.22f * pulse, 0.08f * pulse); // its warm pool on the floor
+        }
+        const float ix = ramen::kOrderIceX, iz = ramen::kOrderIceZ;                            // the ice chest in the corner
+        if (ramen::npcVisible(ix, iz, 1.4f, currentCameraFrame, aspect, marketProjection)) {
+          contactShadow(ix, iz, 0.50f, 0.34f);
+          box(ix, 0.30f, iz, 0.44f, 0.30f, 0.30f, 0.62f, 0.78f, 0.88f);
+          box(ix, 0.62f, iz, 0.44f, 0.02f, 0.30f, 0.86f * pulse, 0.94f * pulse, 0.98f * pulse);
+          box(ix, 0.02f, iz, ramen::kOrderIceRadius * 0.7f, 0.005f, ramen::kOrderIceRadius * 0.7f, 0.20f * pulse, 0.34f * pulse, 0.46f * pulse); // its cold pool on the floor
+        }
+        if (run.carrier >= 0 && (presence & (1u << static_cast<unsigned>(run.carrier))) != 0) { // his bowl, over its carrier's head
+          const auto& w = world.walkers[static_cast<std::size_t>(run.carrier)];
+          box(w.x, 2.05f, w.z, 0.10f, 0.05f, 0.10f, br, bg, bb);
+          if (run.temp >= 78.f) box(w.x, 2.24f + 0.05f * pulse, w.z, 0.03f, 0.06f, 0.03f, 0.92f * pulse, 0.92f * pulse, 0.92f * pulse); // steam
+          if (run.temp <= 12.f) box(w.x, 2.12f, w.z, 0.11f, 0.01f, 0.11f, 0.92f, 0.96f, 1.00f);  // frost
+        }
+      }
+    }
     // Teddy's Pickup (pickup_court.h): the Canal court is always
     // painted (baseline, five rings) with a hoop past the north edge and
     // a ball rack at the edge of the court; Teddy stands at the top of
@@ -4764,7 +4820,7 @@ extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameAct
    // customer/festival panels the counter menu opens). A panel or modal
    // that owns input owns the display alone; only the default view
    // carries the hospital line and the quest text.
-   const std::string modal=ramen::storyModalText(session.quests,session.story.visits,ramen::StoryTrigger::Counter,&session.storyQuests.debate,&session.storyQuests.restaurant,&session.storyQuests.competition,&session.storyQuests.lateNight,session.clock.minuteOfDay,session.storyQuests.selection,&session.storyQuests.storm,&session.storyQuests.broth,&session.storyQuests.egg,&session.storyQuests.recipe,&session.storyQuests.brothCase,&session.storyQuests.bowl,&session.storyQuests.noodle,&session.storyQuests.rain,&session.storyQuests.medicinal,&session.storyQuests.listening,&session.storyQuests.table);
+   const std::string modal=ramen::storyModalText(session.quests,session.story.visits,ramen::StoryTrigger::Counter,&session.storyQuests.debate,&session.storyQuests.restaurant,&session.storyQuests.competition,&session.storyQuests.lateNight,session.clock.minuteOfDay,session.storyQuests.selection,&session.storyQuests.storm,&session.storyQuests.broth,&session.storyQuests.egg,&session.storyQuests.recipe,&session.storyQuests.brothCase,&session.storyQuests.bowl,&session.storyQuests.noodle,&session.storyQuests.rain,&session.storyQuests.medicinal,&session.storyQuests.listening,&session.storyQuests.table,&session.storyQuests.order);
    if(session.cat.menuOpen) text=ramen::catText(session.cat,session.story,masked,session.catWeather());
    else if(session.story.active) text=ramen::narrativeText(session.story);
    else if(session.hospital.watching) text=ramen::hospitalSceneText(session.hospital);
@@ -4788,7 +4844,7 @@ extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameAct
     }
     text+="\n"+ramen::narrativeText(session.story)+"\n"+ramen::catText(session.cat,session.story,masked,session.catWeather());
     text+="\n"+ramen::hospitalText(session.hospital);
-    text+=ramen::storyText(session.quests,session.story.visits,ramen::StoryTrigger::Counter,session.weather.raining(),session.storyQuests.selection,&session.storyQuests.debate,&session.storyQuests.restaurant,&session.storyQuests.competition,&session.storyQuests.lateNight,session.clock.minuteOfDay,&session.storyQuests.storm,&session.storyQuests.broth,&session.storyQuests.egg,&session.storyQuests.recipe,&session.storyQuests.brothCase,&session.storyQuests.bowl,&session.storyQuests.noodle,&session.storyQuests.rain,&session.storyQuests.medicinal,&session.storyQuests.listening,&session.storyQuests.table);
+    text+=ramen::storyText(session.quests,session.story.visits,ramen::StoryTrigger::Counter,session.weather.raining(),session.storyQuests.selection,&session.storyQuests.debate,&session.storyQuests.restaurant,&session.storyQuests.competition,&session.storyQuests.lateNight,session.clock.minuteOfDay,&session.storyQuests.storm,&session.storyQuests.broth,&session.storyQuests.egg,&session.storyQuests.recipe,&session.storyQuests.brothCase,&session.storyQuests.bowl,&session.storyQuests.noodle,&session.storyQuests.rain,&session.storyQuests.medicinal,&session.storyQuests.listening,&session.storyQuests.table,&session.storyQuests.order);
     // Batch E (R3): the arc-quest next-step lines ride the default
     // view only, after the quest text, derived in
     // Session::counterQuestHandoffText. Panels and modals above own
