@@ -3035,10 +3035,27 @@ struct Session {
  // line. Story quests only (kind Story, in kStoryQuestOrder); the four
  // hand-built quests have no pending-branch derivation and show no
  // signal. Undiscovered quests show nothing (U0).
- enum class StorySignalKind { None, New, Ready, Done };
+ //
+ // Underway (guidance fix, 2026-12-17): a pending branch whose event is
+ // under way (storyEventUnderway: the brief is taken, the player's part
+ // in the world is not done) has no choice to make yet, so it is not
+ // Ready. It signals Underway instead, after New and Done, which are
+ // things the counter has for the player now.
+ enum class StorySignalKind { None, New, Ready, Done, Underway };
  struct StorySignal { StorySignalKind kind; bool fresh; };
+ // The first pending branch at this trigger whose choice can be made
+ // now, or -1. storyPendingQuest still decides which modal opens.
+ int storyChoiceReadyQuest(StoryTrigger trigger,int clock) const {
+  for(const int quest:kStoryQuestOrder) {
+   const QuestRecord* rec=questRecord(quest);
+   if(rec==nullptr || !storyTriggerMatches(*rec,trigger)) continue;
+   if(storyAtBranch(quest,clock,quests) && !storyEventUnderway(quest,quests)) return quest;
+  }
+  return -1;
+ }
  StorySignal storySignalFor(StoryTrigger trigger,int clock) const {
-  if(storyPendingQuest(quests,clock,trigger)>=0) return {StorySignalKind::Ready,false};
+  const bool pending=storyPendingQuest(quests,clock,trigger)>=0;
+  if(pending && storyChoiceReadyQuest(trigger,clock)>=0) return {StorySignalKind::Ready,false};
   // New: a beat lands this visit when the fine stage is a Visit stage
   // whose threshold is this clock. Prefer a first beat over a later
   // beat; ties go to the first quest in kStoryQuestOrder.
@@ -3060,6 +3077,7 @@ struct Session {
    if(rec==nullptr || rec->kind!=QuestKind::Story || !storyTriggerMatches(*rec,trigger)) continue;
    if(storyQuestState(quests,quest,clock).resultDue) return {StorySignalKind::Done,false};
   }
+  if(pending) return {StorySignalKind::Underway,false};
   return {StorySignalKind::None,false};
  }
  std::string storySignalLine(StoryTrigger trigger,int clock) const {
@@ -3069,6 +3087,7 @@ struct Session {
    case StorySignalKind::New: return std::string("[!] New at ")+venue+(sig.fresh?": a new story is waiting.":": a new story beat is waiting.");
    case StorySignalKind::Ready: return std::string("[?] Ready at ")+venue+": a story choice is waiting.";
    case StorySignalKind::Done: return std::string("[x] Done at ")+venue+": a finished story has a result to read.";
+   case StorySignalKind::Underway: return std::string("[>] Under way: a story needs your part first. Its choice waits at ")+venue+" until then.";
    default: return {};
   }
  }
@@ -5870,14 +5889,18 @@ struct Session {
  // no quest is named, no boss/seal/reward is named, and an undiscovered
  // quest can never trigger either (both predicates read discovered and
  // active state only). Memory lines still win; the stage moving on is
- // the discussed mark (no new record).
+ // the discussed mark (no new record). A branch whose event is under
+ // way is Underway, not Ready (guidance fix, 2026-12-17): the cook then
+ // says the player's part comes first, last, like the signal.
  const char* cookQuestStageLine() const {
-  if(storyPendingQuest(quests,story.visits,StoryTrigger::Counter)>=0) return "COOK: A choice is waiting at the counter. Someone left a decision open.";
+  if(storyChoiceReadyQuest(StoryTrigger::Counter,story.visits)>=0) return "COOK: A choice is waiting at the counter. Someone left a decision open.";
   for(const int quest:kStoryQuestOrder) {
    const QuestRecord* rec=questRecord(quest);
    if(rec==nullptr || rec->kind!=QuestKind::Story || !storyTriggerMatches(*rec,StoryTrigger::Counter)) continue;
    if(storyQuestState(quests,quest,story.visits).resultDue) return "COOK: A finished story has a result to read at the counter.";
   }
+  // An event under way: the choice waits on the player's part.
+  if(storyPendingQuest(quests,story.visits,StoryTrigger::Counter)>=0) return "COOK: Someone is counting on you out there. Do your part first; the choice keeps until you are back.";
   return nullptr;
  }
  // Batch G (R8, fork 4): Mira's and Eli's stage-gated line. Quest 3,
