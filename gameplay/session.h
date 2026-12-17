@@ -17,6 +17,7 @@
 #include "quests.h"
 #include "hospital.h"
 #include "story_quests.h"
+#include "errand_notes.h"
 #include "quest_views.h"
 #include "quest_targets.h"
 #include "quest_markers.h"
@@ -3706,6 +3707,9 @@ struct Session {
   if(!suite.active && tastingRunWaiting()) { if(!head.empty()) head+="\n"; head+=orderWaitingLine(); }
   if(!suite.active && fourthChairWaiting()) { if(!head.empty()) head+="\n"; head+=chairWaitingLine(); }
   if(!suite.active && pressurePanelWaiting()) { if(!head.empty()) head+="\n"; head+=panelWaitingLine(); }
+  // Errand notes: the stops a city errand still has open, in the
+  // brief's own words, anywhere in the city (errand_notes.h).
+  if(!suite.active && !regional.has_value()) { const auto errands=storyErrandLines(quests); if(!errands.empty()) { if(!head.empty()) head+="\n"; head+=errands; } }
   // Batch E (R3): the victory handoff rides after the story line, so
   // the story line's "directly after the campaign objective" placement
   // holds whenever the handoff is absent, and the handoff never pushes
