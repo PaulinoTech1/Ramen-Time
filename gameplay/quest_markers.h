@@ -55,9 +55,11 @@ inline std::string questObjectiveText(const QuestRecord& rec,const QuestStageVie
  // beat. The objective names it wherever the objective rides (guide
  // line, map marker, active-quest line), so the player knows a
  // decision, not another visit, is what the quest waits on.
+ // While the branch is an event still waiting in the world, the
+ // counter has nothing new: the player's part comes first.
  if(view.branchPending) {
   if(!out.empty() && out.back()!='.' && out.back()!='!' && out.back()!='?') out+=".";
-  out+=" A choice is waiting.";
+  out+=view.eventUnderway?kStoryEventUnderwayClause:" A choice is waiting.";
  }
  return out;
 }
