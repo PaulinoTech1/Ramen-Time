@@ -48,13 +48,15 @@ runs every ctest suite in parallel, then builds and runs the profile bench.
 A good run ends with:
 
 ```
-100% tests passed, 0 tests failed out of 512
-[gate] HOST_BENCH_CHECKSUM=3521 ok
+100% tests passed, 0 tests failed out of 553
+[gate] HOST_BENCH_CHECKSUM=2796 ok
 [gate] RESULT: PASS
 ```
 
+A good run also prints NDK_LEG_RESULT=PASS in gate-ndk.log.
+
 The exit code is 0 only on PASS. The suite count grows as tests are added;
-what matters is `0 tests failed`. The checksum must stay 3521: a change
+what matters is `0 tests failed`. The checksum must stay 2796 (re-baselined by the owner 2026-12-15, see docs/agents/DECISIONS.md): a change
 there means game behaviour changed.
 
 The first build compiles about 500 test programs and takes several minutes
