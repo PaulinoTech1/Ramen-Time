@@ -1,0 +1,23 @@
+# tools/perf/summarise.py docs/evidence/perf/20261217/hw1b-fight.log
+# label=hw1b-fight kind=probe scene=8 seconds=900 stream_complete=1 thermal_start=0 thermal_end=0 commit=eae86180
+windows=450 frames=54000 players=4 target=2003x900
+sim_ms           mean 0.03 p95 0.10 p99 0.13 max 2.58
+scene_cpu_ms     mean 1.82 p95 5.89 p99 9.28 max 14.97
+present_wait_ms  mean 11.64 p95 17.63 p99 20.90 max 32.77
+build_ms mean 0.723 | pack_ms mean 0.240 | box_ms mean 0.022 | draws 80.4 | uploads 1.0 | upload bytes 212036 | native allocations 0.0
+callback windows=90 | callbackHz min 58.96 | callback_ms worst p50 16.703 p95 20.075 p99 23.475 max 90.797
+java_pre_ms worst p95 0.068 max 4.276 | java_post_ms worst p95 0.582 max 7.498
+alloc_bytes_per_frame mean 5876 | GC sampled windows 89/90 | windows with GC 37 | collections in sampled windows 37
+errors: 0
+
+# tools/perf/summarise.py docs/evidence/perf/20261217/hw1b-explore.log
+# label=hw1b-explore kind=live scene=0 seconds=900 stream_complete=1 thermal_start=0 thermal_end=0 commit=eae86180
+windows=437 frames=52440 players=1 target=1869x900
+sim_ms           mean 0.05 p95 0.20 p99 0.37 max 0.51
+scene_cpu_ms     mean 1.63 p95 6.40 p99 8.99 max 19.34
+present_wait_ms  mean 0.59 p95 2.85 p99 3.02 max 9.60
+build_ms mean 0.011 | pack_ms mean 0.018 | box_ms mean 0.036 | draws 63.4 | uploads 1.0 | upload bytes 32776 | native allocations 0.0
+callback windows=87 | callbackHz min 57.75 | callback_ms worst p50 16.681 p95 17.873 p99 43.995 max 90.659
+java_pre_ms worst p95 0.067 max 0.784 | java_post_ms worst p95 0.533 max 10.293
+alloc_bytes_per_frame mean 7382 | GC sampled windows 85/87 | windows with GC 35 | collections in sampled windows 35
+errors: 0
