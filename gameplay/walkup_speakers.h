@@ -116,44 +116,44 @@ inline constexpr int kWalkupSpeakerCount=38;
 // quest, no reward, and no resolution beyond the district feeling
 // like itself again. Transient like the rotation: never saved.
 inline constexpr std::array<const char*,38> kWalkupLiberatedLines{{
- "The Common feels like itself again. I drew the fountain twice today and the turtle let me finish both.", // Ruth
- "Mowed the oval this morning and nothing argued with me. The lawn forgives a lot, and today it did.", // Marcus
- "Twenty minutes, a sandwich, and the fountain, and nobody hurrying past like something was wrong. That is my whole lunch plan, back to normal.", // Fern
- "Seven floors of windows, same rhythm, and the street sounds like itself again. I counted them twice, just to enjoy it.", // Sal
- "The station towers, the platform signs, and a morning that minds its own business. Portland Street feels like a shortcut again, not a detour.", // Denise
- "Swept the platform edge and the metal strip stayed clean all morning. The street cannot decide what it wants to be, but today it decided calm.", // Walt
- "Cream siding, blue awning, and a street that lets you hear the coffee. This diner has not changed, and Southbridge finally caught up.", // Carla
- "I paint what the street gives me, and today the street gave me quiet. The face on the wall looks pleased with itself.", // Marco
- "The tower buzzes, the neon warms up, and the night crew gets the street to itself again. Southbridge belongs to us after dark, like it should.", // Selma
- "Two thousand meters of buoys and not a ripple out of place. The lake does not forgive a crooked stroke, but today it forgave everything.", // Tom
- "The shelf, the reeds, the water the color of weak tea, and nothing stirring it up. Lake Park side is better in the evening, and today it was better all day.", // Grace
- "I walk the shore every morning. Today the buoy lane was just a mile marker again, and the loose plank was the only thing out of place.", // Henry
- "Sign in at the table, elevator on the right, and the controller on six finally behaving. Same as yesterday, only working.", // Sam
- "This crate is all aluminum extrusion and good intentions, and the elevator agreed the whole way up. Floor six feels fixed.", // Nadia
- "First time here since they fixed the controller, they tell me. The lobby is smaller than I expected and the elevator is louder, and everybody is pleased about it.", // Leo
- "This bench is electronics, and the ramen lab timer finally beeps on schedule. The cable tray carries everything, and today everything works.", // Farah
- "Pegboard, offcuts, and a controller that stopped arguing. Five stations, one floor, and the broth bench smells like broth again.", // Gus
- "I log every batch, and today's batch logged itself clean. The notebook outlasts the broth, and the broth finally behaves.", // Kit
- "The marker is for the Antiquarian Society, and the street is a shortcut with good bones again. Brick, stone, and nothing in a hurry.", // Ada
- "Tall glazing, canyon light in slices, and a street that lets you wash in peace. Morning is the good side, and today both sides were good.", // Frank
- "Norwich to Main is the fastest way downtown, and today it was just a walk. The street never changes, which is why I trust it, and today I trusted it twice.", // Molly
- "The mature trees do the real work, and today the wind left nothing behind to trim. City Hall stone in morning light, pale and warm, like it used to be.", // Iris
- "I walk the oval twice before work. The boy on the turtle never moves, the clock tower tells the time, and today nothing else needed checking.", // Owen
- "The twin towers are how I know I am nearly home, and the platform signs told the truth today. I read the board and did not need to ask.", // Bea
- "I repoint brick on this street. The old mortar crumbles, the new mortar argues, and today the wall just stood there being a wall.", // Ray
+ "Drew the fountain twice. Turtle cooperated, mostly", // Ruth
+ "Mowed the oval. Nobody argued with me about it either", // Marcus
+ "Twenty minutes, sandwich, fountain. That's lunch", // Fern
+ "Counted the windows again. Seven floors, same rhythm. Old habit", // Sal
+ "Portland's a shortcut again. Took it twice this week", // Denise
+ "Platform edge stayed clean all morning. Rare", // Walt
+ "Diner hasn't changed. Street caught up", // Carla
+ "Quiet out here. Face on the wall looks smug about it", // Marco
+ "Night crew's got Southbridge back. Tower's buzzing like usual", // Selma
+ "Buoys straight, water flat. My stroke, less straight", // Tom
+ "Water's the color of weak tea. Fish don't care, I don't either", // Grace
+ "Loose plank's still loose. Everything else behaved", // Henry
+ "Sign in, elevator right. Controller on six behaves now, knock wood", // Sam
+ "Elevator agreed the whole way up. Crate's mostly good intentions", // Nadia
+ "Lobby's small, elevator's loud. People seem pleased anyway", // Leo
+ "Broth timer beeps on schedule now. I checked twice", // Farah
+ "Broth bench smells like broth. Floor six is floor six again", // Gus
+ "Batch logged clean. Notebook gets another boring page, good", // Kit
+ "Brick, stone, nobody hurrying. Shortcut's back", // Ada
+ "Morning side's the good side. Other side wasn't bad either", // Frank
+ "Norwich to Main, fastest way downtown. Street never changes, that's why I trust it", // Molly
+ "Wind left nothing to trim. Trees did the real work, as usual", // Iris
+ "Twice around the oval before work. Turtle hasn't moved. Clock's right", // Owen
+ "Platform signs told the truth. Didn't have to ask anybody", // Bea
+ "Old mortar crumbles, new mortar argues. Wall's just a wall again", // Ray
  "Betty's runs on regulars, and the regulars all came back at once. I knew the orders before the door finished swinging, and the tower hummed along.", // Nina
- "I service the tower lights. The flame at the top stayed lit all night, and the street stayed bright without complaining. Neon is glass and gas and patience, and today it was mostly glass and gas.", // Cole
+ "Flame stayed lit all night. Neon is glass, gas, patience. Mostly patience", // Cole
  "I paddle the north basin at dawn. The water was flat, the far shore was just a dark green line, and I paddled it straight for once.", // Willa
- "The reeds hide more birds than the trees do, and today the herons fished both sides without a care. I counted them and the lake counted me back, and we agreed.", // Ezra
+ "Herons fished both sides. I counted four, lake probably counted me", // Ezra
  "Sign in at the table, elevator on the right, and six floors up the controller hums like it means it. I still check the sign, out of habit.", // Hana
- "I maintain the elevator. It is louder than it should be and slower than it looks, and today it worked, and so did everything on six.", // Victor
+ "Elevator's loud and slow. Works though. Six works too", // Victor
  "Cooling bench is mine. The fans hum, the broth bench steams, and the controller finally stopped making the cable tray buzz. Both jobs matter, and both jobs are done.", // Dana
- "My notebook has five stations in it, and today I wrote 'fixed' next to the controller. The offcuts stack approves. Floor six smells like sawdust and stock, like always.", // Felix
+ "Wrote 'fixed' next to the controller. Sawdust and stock up here, like always", // Felix
  "My shop is the narrow one with the tall glazing. The light came down in slices and landed on the books, and the street outside minded its own business for once.", // Clara
- "I repair masonry on this street. The lintels outlived their builders, the sidewalk stayed narrow, and today the daylight was generous.", // Hugo
+ "Lintels outlived their builders. Sidewalk's still narrow, daylight helps", // Hugo
  "My stall is outside the yellow awning, and the market hall sounds like a market again. The planters do the decorating, the chicken stays beaten, and I do the selling.", // Vera
  "The canal is buried under Harding Street, and the blue stone inlay marks where the water used to run. Today the canyon of brick felt like a street again, not a held breath.", // Irene
- "I tend the grasses on the peanut islands. The granite walls hold the soil, the soil holds the grasses, and today the square held still long enough to enjoy it.", // Otis
+ "Square held still long enough to enjoy it. Grasses needed tending anyway", // Otis
 }};
 // Recognition lines (named NPC depth, 2026-12-09), spot-table order.
 // Walk-up speakers have no familiarity record, so recognition is

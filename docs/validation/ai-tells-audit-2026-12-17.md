@@ -1,0 +1,75 @@
+# AI tells audit, 2026-12-17
+
+Base main 60a91ce7. Sources: Wikipedia WikiProject AI Cleanup,
+"Signs of AI writing"; Juzek and Ward 2025, lexical
+overrepresentation (delve, intricate, underscore); Kobak et al.
+2025, excess vocabulary in PubMed abstracts; game-writing
+coverage of synthetic-feeling dialogue (interchangeable NPC
+voices, polite complete-sentence exposition, hedging, summary
+lines, adjective-heavy risk-free flavor).
+
+## What the scan found
+
+Player-facing strings scanned: 18,884 across 493 files
+(gameplay, app, config; tests and docs excluded).
+
+Clean, no action needed:
+- AI lexicon (delve, tapestry, vibrant, whimsical, testament,
+  pivotal, intricate, meticulous, seamless, robust, realm,
+  nestled, breathtaking, renowned, profound, myriad, holistic):
+  22 hits, all false positives (landscape as screen
+  orientation, romantic as a mural style). Zero real hits.
+- Em dashes in player text: 2, both in a debug/diagnostic
+  screen. Rest are in docs and provenance files.
+- Negative parallelism ("not just X, it's Y"): 2 hits, one in
+  casting help text, one in the Crowe monologue (verbatim,
+  hash-pinned, do not edit).
+- Inflated significance ("stands as", "vital role", "indelible
+  mark"), trailing participle gloss (", highlighting..."),
+  hedging filler: zero or one hit each.
+- Emoji in player text: 6, all in one conversations.h data
+  table with color codes. Flagged for a taste call, not edited.
+
+Real tells, structural:
+- Uniform sentence rhythm. Companion callouts: 51 of 60 lines
+  exactly two sentences, word-count sd 2.1. Walkup speakers:
+  65 of 76 two sentences, 1 one-sentence line. Boss dialogue:
+  214 lines, word-count sd 3.2, no one-sentence lines.
+- Template beats. Every boss intro and outro carried two
+  exclamation marks (134 total in boss_dialogue.h). Every
+  post-victory walkup line used the same "today ... again ...
+  finally" frame (31 lines with "today").
+- Aphorism-per-line NPCs. Area dialogue lines pair a concrete
+  detail with a quotable wisdom sentence, every time. Specific
+  details are good; the metronome is the tell.
+
+## Fixed in this change
+
+- companions.h: all 60 callouts rewritten. Fragments, single
+  sentences, contractions, mundane specifics. Two-sentence
+  lines 51 to 5 (of lines over 25 chars), exclamations 7 to 1.
+- walkup_speakers.h: 31 post-victory lines rewritten, "today"
+  frame removed entirely. Two-sentence lines 65 to 40,
+  one-sentence 1 to 28.
+- boss_dialogue.h: 16 bosses' intro and outro rewritten.
+  Exclamations 134 to 81, one-sentence lines 0 to 23,
+  word-count sd 3.2 to 3.8.
+- Whole-game exclamations in scanned strings: 390 to 331.
+
+Canon preserved: Kuru Kuru first shop number one, Geno title,
+Shell Shock plurality and reaction diversity, Worcester real
+names, Crowe monologue untouched, no haikus added. Text only,
+no save-format change, bench digests unchanged
+(weather 3502, traversal 103271, arena 2393).
+
+## Left for owner taste calls
+
+- Remaining boss template: intro, outro, wipe, rematch,
+  chef reaction in the same five slots for all 19 bosses, and
+  81 exclamations still in the file (party-address variants).
+- District ambient lines: five slots per district (morning,
+  lunch, evening, night, rain), same cadence each.
+- Area dialogue aphorism pairing (82 lines, 54 two-sentence).
+- conversations.h emoji and color-code table.
+- Guidance and banner text over-explaining mechanics in
+  complete polite sentences.
