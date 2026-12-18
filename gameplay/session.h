@@ -9062,6 +9062,14 @@ struct Session {
    // (victory, arrival) expire on their authored schedule, with
    // Confirm paging available inside that window.
    if(bannerPriorityOf(ambientText)==BannerPriority::Talk && ambientTextTicks<60) ambientTextTicks=60;
+   // A long banner you pressed for waits while you stand where you
+   // pressed. The landmark facts, Betty's sign, the Convergence seats and
+   // the secret gate's offer speak as "PLAYER 1:", which the talk hold
+   // above does not count, so a three- or four-page fact vanished after
+   // 6 s on page 1 unless the player kept pressing. Walk away and it
+   // runs out on its own schedule.
+   if(ambientTextTicks<60 && ambientPressBy>=0 && (presence&(1u<<static_cast<unsigned>(ambientPressBy)))!=0
+      && readingOnWherePressed(static_cast<unsigned>(ambientPressBy))) ambientTextTicks=60;
   } else {
    for(unsigned i=0;i<12;i++) ambientConfirmHeld[i]=(presence&(1u<<i))!=0 && in[i].connected && !in[i].cancel && (in[i].interact || in[i].fire);
   }
