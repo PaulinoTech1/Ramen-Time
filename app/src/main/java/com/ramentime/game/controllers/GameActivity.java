@@ -3387,6 +3387,22 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  @Override protected void onPause() { clearVulkanPending(); if(triggers!=null) triggers.stop(); videoStopSilent(); framePump=false; qaLabRunner.cancel(); if(telemetryEnabled) telemetryDrainToStore(); Choreographer.getInstance().removeFrameCallback(renderTick); if(power!=null) power.removeThermalStatusListener(thermalListener); if(music!=null) music.active(false); if(voice!=null) voice.stop(); focused=false; if(controllers!=null) { cancelControls(); controllers.close(); if(surface!=null) surface.onPause(); boolean saved=persistFight(); if(!bossSuite) android.widget.Toast.makeText(this,lastSaveRefusal!=null?lastSaveRefusal:(saved?"Saved. "+checkpointLabel():"Save failed; your progress may be lost."),android.widget.Toast.LENGTH_SHORT).show(); /* Suite mode suppresses the toast: the suite deliberately saves nothing, so "Saved." would be a lie. */ } super.onPause(); }
  @Override public void onWindowFocusChanged(boolean focus) { super.onWindowFocusChanged(focus); focused=focus; if(!focus) xpDismissKeys.clear(); updateTouchpadCapture(); if(focus) immersiveGame(); if(!focus) videoPauseForMenu(); else if(!paused) videoResumeFromMenu(); if(!focus && controllers!=null) cancelControls(); updateRendering(); }
  @Override protected void onDestroy() { if(triggers!=null) { triggers.shutdown(); triggers=null; } videoStopSilent(); if(npcTpuBrain!=null) { npcTpuBrain.close(); npcTpuBrain=null; } if(music!=null) music.close(); if(cues!=null) cues.close(); if(voice!=null) voice.close(); framePacing.detach(); super.onDestroy(); }
+ @Override public void onTrimMemory(int level) {
+  super.onTrimMemory(level);
+  if(level>=android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) {
+   journalTargets=null; journalTargetsLoaded=false;
+   lastWorldPostedLabel=""; lastWorldCueContent=""; lastCounterLabel=""; lastOpeningLabel=""; lastFightLabel="";
+   lastHudSource=""; hudDirty=true;
+   if(!focused && voice!=null) voice.stop();
+  }
+ }
+ @Override public void onLowMemory() {
+  super.onLowMemory();
+  journalTargets=null; journalTargetsLoaded=false;
+  lastWorldPostedLabel=""; lastWorldCueContent=""; lastCounterLabel=""; lastOpeningLabel=""; lastFightLabel="";
+  lastHudSource=""; hudDirty=true;
+  if(!focused && voice!=null) voice.stop();
+ }
  private static byte[] nonEmpty(byte[] record) { return record!=null && record.length>0?record:null; } // Phase H: a suppressed legacy save (empty array) must not reach the Bundle; null falls back to the stored fossil on restore.
  // Boss Suite (Batch S0, B6 Layer 2): in suite mode the record
  // capture is skipped so no suite record enters the Bundle, while
