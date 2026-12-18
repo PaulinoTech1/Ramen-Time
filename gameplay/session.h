@@ -3497,6 +3497,14 @@ struct Session {
   // The Chairman waits by the side door; the regulars' crate starts it.
   if(!chairman.active && storyPendingQuest(quests,world.visits[0],StoryTrigger::Market)==kChairmanQuest && storySignalFor(StoryTrigger::Market,world.visits[0]).kind==StorySignalKind::Ready)
    return chairmanTried(quests)?"[?] Ready at the Market: tell the regulars at their crate by the west wall how it went with the Chairman.":"[?] Ready at the Market: the Chairman, a cat by the side door. Press Confirm at the regulars' crate by the west wall.";
+  // A branch walked away from (or left idle) is set aside until the
+  // next Market visit (marketStoryModalOpen's deferral test). The Ready
+  // line used to stay up after the ambient note faded, so a player
+  // waited in the Market for a choice that could not open this visit.
+  { const int pending=storyPendingQuest(quests,world.visits[0],StoryTrigger::Market);
+    if(pending>=0 && pending!=kSitInQuest && pending!=kChairmanQuest && world.exploring && world.area==AreaId::Market
+       && !marketStoryModalOpen() && storySignalFor(StoryTrigger::Market,world.visits[0]).kind==StorySignalKind::Ready)
+     return "[?] Set aside: the story choice you left reopens on your next Market visit. Leave through any gate and come back."; }
   return storySignalLine(StoryTrigger::Market,world.visits[0]);
  }
  // The sit-in's ring takes Confirm: quest 21 is the pending Market
