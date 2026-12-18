@@ -4264,6 +4264,25 @@ struct Session {
   if(!marketFront.active) showArrivalBanner(presence);
   progress.changed();
  }
+ // Plaques and WooBoxes only announced themselves when a walker stood
+ // within reach, so nothing said a district still held one and the
+ // ledger's "508 Plaques 3/16" gave no clue where to look. The arrival
+ // banner now closes with what is still unfound in this district, by
+ // count only (no positions), and says nothing once it is all found.
+ std::string areaFindsLeftLine(AreaId area) const {
+  if(!progress.openingVictory && progress.defeats<=0) return ""; // the opening keeps its banner clean
+  int plaques=0,boxes=0;
+  for(std::size_t i=0;i<kHistoricalEasterEggs.size();++i) if(kHistoricalEasterEggs[i].area==area && !easterEggs.found[i]) ++plaques;
+  for(const auto& p:kWave3Plaques) if(p.area==area && (wave3Lore.foundMask&(1u<<static_cast<unsigned>(p.index)))==0) ++plaques;
+  for(int i=0;i<kWooBoxCount;++i) if(kWooBoxes[static_cast<std::size_t>(i)].area==area && (wooBoxes.foundMask&(1u<<static_cast<unsigned>(i)))==0) ++boxes;
+  if(plaques==0 && boxes==0) return "";
+  std::string out="Still unfound here: ";
+  if(plaques>0) out+=std::to_string(plaques)+(plaques==1?" plaque":" plaques");
+  if(plaques>0 && boxes>0) out+=" and ";
+  if(boxes>0) out+=std::to_string(boxes)+(boxes==1?" WooBox":" WooBoxes");
+  out+=".";
+  return out;
+ }
  void showArrivalBanner(unsigned presence) {
   if(!world.areaValid()) return; // district depth 5: corrupt area shows no banner
   // Gate audit 2026-12-08: start the camera glide on the crossing
@@ -4295,13 +4314,15 @@ struct Session {
   if(showSign) districtSignShownMask|=areaBit;
   if(showSettled) districtSettledShownMask|=areaBit;
   ambientText=actPrefix+"Now entering "+areaShortName(world.area)+".\n"+line+"\n"+districtAtmosphereNote(world.area,clock.hour(),weather,inInterior())+detail;
+  const std::string finds=areaFindsLeftLine(world.area);
+  if(!finds.empty()) ambientText+="\n"+finds;
   if(world.visits[static_cast<std::size_t>(world.area)]<=1) { const std::string crew=crewMomentText(CrewMoment::Arrival,companions.mask,static_cast<int>(world.area),areaShortName(world.area)); if(!crew.empty()) ambientText+="\n"+crew; }
   // District depth 4: the detail banner carries new information
   // (sign, landmark, routine) at 341-424 chars, which the fixed
   // 420 ticks ran at 49-61 chars/sec. Detail dwell follows the
   // reading budget; the repeat banner keeps its authored 240,
   // extended by the Longer prompts setting.
-  ambientTextTicks=detail.empty()?(longerPrompts?360:240):bannerDwellTicks(ambientText,420,longerPrompts);
+  ambientTextTicks=(detail.empty() && finds.empty())?(longerPrompts?360:240):bannerDwellTicks(ambientText,detail.empty()?240:420,longerPrompts);
   if(world.visits[static_cast<std::size_t>(world.area)]<=1) companions.noteCallout(CompanionState::CrewCallout::NewDistrict); // district depth 5: visits bumped by travel, first arrival reads 1
  }
  bool cinematicActive() const { return (cinematicDef!=nullptr && cinematic.active()) || transitionCutscene.active(); }

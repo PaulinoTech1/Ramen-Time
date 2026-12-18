@@ -117,6 +117,37 @@ int main(){
   s.showArrivalBanner(1u);
   require(s.ambientText.empty(),"corrupt area shows no arrival banner");
  }
+ // Finds left (2026-12-18): the arrival banner closes with what is still
+ // unfound in the district, by count, once the opening is over.
+ {
+  HEAP_SESSION(s); exploreIn(s,AreaId::Canal);
+  require(s.areaFindsLeftLine(AreaId::Canal).empty(),"the opening banner names no finds");
+  s.progress.openingVictory=true;
+  require(s.areaFindsLeftLine(AreaId::Canal)=="Still unfound here: 3 plaques and 1 WooBox.","the Canal counts its three plaques and its WooBox");
+  require(s.areaFindsLeftLine(AreaId::TechnocopiaLobby).empty(),"a district with nothing to find says nothing");
+  int total=0;
+  for(int a=0;a<kWorldAreas;a++) {
+   const auto line=s.areaFindsLeftLine(static_cast<AreaId>(a));
+   if(line.empty()) continue;
+   const auto at=line.find(": ");
+   total+=std::stoi(line.substr(at+2));
+   const auto andAt=line.find(" plaque");
+   if(andAt==std::string::npos) total-=std::stoi(line.substr(at+2));
+  }
+  require(total==kHistoricalEasterEggCount+kWave3LandmarkCount,"per-district plaque counts add up to the ledger's plaque total");
+  s.world.visits[1]=3; s.ambientText.clear(); s.ambientTextTicks=0; s.showArrivalBanner(1u);
+  require(has(s.ambientText,"\nStill unfound here: 3 plaques and 1 WooBox."),"the arrival banner closes with the finds line");
+  require(s.ambientTextTicks>=240,"the banner keeps at least its repeat dwell");
+  // Find the district's eggs, then its wave-3 plaques, then its WooBox.
+  for(std::size_t i=0;i<kHistoricalEasterEggs.size();++i) if(kHistoricalEasterEggs[i].area==AreaId::Canal) s.easterEggs.found[i]=true;
+  require(s.areaFindsLeftLine(AreaId::Canal)=="Still unfound here: 2 plaques and 1 WooBox.","a found egg drops out of the count");
+  for(const auto& p:kWave3Plaques) if(p.area==AreaId::Canal) s.wave3Lore.foundMask|=static_cast<std::uint8_t>(1u<<static_cast<unsigned>(p.index));
+  const auto oneBox=s.areaFindsLeftLine(AreaId::Canal);
+  require(has(oneBox,"WooBox.") && !has(oneBox,"WooBoxes"),"singular WooBox wording");
+  for(int i=0;i<kWooBoxCount;i++) if(kWooBoxes[static_cast<std::size_t>(i)].area==AreaId::Canal) s.wooBoxes.foundMask|=static_cast<std::uint16_t>(1u<<static_cast<unsigned>(i));
+  const auto rest=s.areaFindsLeftLine(AreaId::Canal);
+  require(rest.empty() || (has(rest,"plaque") && !has(rest,"WooBox")),"a found WooBox drops out");
+ }
  std::cout<<"district_depth5 "<<checks<<" checks pass\n";
  return 0;
 }
