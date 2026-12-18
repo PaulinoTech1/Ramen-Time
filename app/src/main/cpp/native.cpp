@@ -6002,7 +6002,7 @@ extern "C" JNIEXPORT jint JNICALL Java_com_ramentime_game_controllers_GameActivi
 extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_domainActive(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); const ramen::Arena& a=session.regionalActive()?session.regional->arena():arena; return a.domainActive; }
 extern "C" JNIEXPORT jint JNICALL Java_com_ramentime_game_controllers_GameActivity_eggCap(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); const ramen::Arena& a=session.regionalActive()?session.regional->arena():arena; return a.combat?24:8; }
 extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_bowlBuilderText(JNIEnv* env,jobject,jint presence) {
- std::lock_guard<std::mutex> lock(arenaMutex); const auto text=session.xpPopupText()+ramen::bowlBuilderText(session.builder,session.levels,session.loadouts,static_cast<unsigned>(presence)&ramen::kPresenceMask,&session.mastery,session.gear.wornMask,session.gear.ownedMask,session.world.visited); return env->NewStringUTF(text.c_str());
+ std::lock_guard<std::mutex> lock(arenaMutex); const auto text=session.xpPopupText()+ramen::bowlBuilderText(session.builder,session.levels,session.loadouts,static_cast<unsigned>(presence)&ramen::kPresenceMask,&session.mastery,session.gear.wornMask,session.gear.ownedMask,session.world.visited,&session.quests); return env->NewStringUTF(text.c_str());
 }
 // Perfect Pressure challenge (UNVERIFIED on device: JNI methods exist, but
 // no Java call site has run on the Pixel yet; the C++ modal is host-verified).
