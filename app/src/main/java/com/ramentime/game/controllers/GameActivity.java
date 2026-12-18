@@ -3391,7 +3391,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  @Override public void onTrimMemory(int level) {
   super.onTrimMemory(level);
   if(level>=android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) {
-   journalTargets=null; journalTargetsLoaded=false;
+   if(!(paused && pausePanel==2)) { journalTargets=null; journalTargetsLoaded=false; }
    lastWorldPostedLabel=""; lastWorldCueContent=""; lastCounterLabel=""; lastOpeningLabel=""; lastFightLabel="";
    lastHudSource=""; hudDirty=true;
    if(!focused && voice!=null) voice.stop();
@@ -3399,7 +3399,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  }
  @Override public void onLowMemory() {
   super.onLowMemory();
-  journalTargets=null; journalTargetsLoaded=false;
+  if(!(paused && pausePanel==2)) { journalTargets=null; journalTargetsLoaded=false; }
   lastWorldPostedLabel=""; lastWorldCueContent=""; lastCounterLabel=""; lastOpeningLabel=""; lastFightLabel="";
   lastHudSource=""; hudDirty=true;
   if(!focused && voice!=null) voice.stop();
