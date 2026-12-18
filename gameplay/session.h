@@ -670,7 +670,16 @@ struct Session {
  // The counter offer derives from campaign state each time it is read:
  // Kaedama appears only once Susano has fallen, so the secret cycle is
  // never named at the counter before the epilogue reveals it.
+ // The counter's Talk row follows Mabel's order: before her bowl it is
+ // her own ask (restaurant.h actionLabel); after it, the row names
+ // today's counter regular and their order, or says they have eaten.
+ void syncCounterTalkLabel() {
+  if(customer.orderState!=3) { meal.talkLabel.clear(); return; }
+  if(dailyRegularWaiting()) meal.talkLabel="Talk to Mabel; today's regular waits: "+counterRegularOrderHint(clock.day)+" (cook it, then serve it from the Done screen)";
+  else meal.talkLabel=std::string("Talk to Mabel (today's regular, ")+dailyCounterRegular(clock.day).name+", has eaten; the next one comes tomorrow)";
+ }
  void syncKaedamaOffer() {
+  syncCounterTalkLabel();
   meal.kaedamaOffered=canStartKaedamaCycle(bossProgress);
   const int next=std::min(kMaxKaedamaTier,kaedama.tier+1);
   meal.kaedamaNextTier=next;

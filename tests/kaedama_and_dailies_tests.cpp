@@ -146,6 +146,35 @@ int main() {
   require(s->regional.has_value() && s->regional->id() == BossId::KettleWarden, "ordering launches open-world sparring rematch");
  }
 
+ // The counter's Talk row follows Mabel's order: her own ask before her
+ // bowl; after it, today's regular and their order; once they have
+ // eaten, that they come back tomorrow. The row used to say "she wants
+ // the old way" for the rest of the game.
+ {
+  auto s = std::make_unique<Session>();
+  s->setProgressionV2(true);
+  s->clock.day = 2; // Louisa: Tonkotsu + Miso, 65+
+  auto& d = s->meal.diners[0];
+  d.cursor = kActionTalk;
+  s->syncKaedamaOffer();
+  require(s->meal.labelFor(d, kActionTalk).find("she wants the old way") != std::string::npos, "before Mabel's bowl the Talk row is her own ask");
+  s->customer.orderState = 3;
+  s->syncKaedamaOffer();
+  const std::string waiting = s->meal.labelFor(d, kActionTalk);
+  require(waiting.find("she wants the old way") == std::string::npos, "after Mabel's bowl the row drops her old ask");
+  require(waiting.find("today's regular waits: Louisa wants Tonkotsu Broth + Miso Tare, 65 overall or better") != std::string::npos, "the row names today's regular and the order");
+  require(waiting.find("serve it from the Done screen") != std::string::npos, "the row says where the bowl is served");
+  require(restaurantText(s->meal, 1u).find("> " + waiting) != std::string::npos, "the counter text shows the row on the cursor");
+  s->serveDailyCounterRegular(1u, ingredientIndex("tonkotsu_broth"), ingredientIndex("miso_tare"), 85);
+  s->syncKaedamaOffer();
+  const std::string eaten = s->meal.labelFor(d, kActionTalk);
+  require(eaten.find("Louisa, has eaten; the next one comes tomorrow") != std::string::npos, "once served, the row says the regular has eaten");
+  s->clock.day = 3;
+  s->syncKaedamaOffer();
+  require(s->meal.labelFor(d, kActionTalk).find("today's regular waits: Conductor Ray") != std::string::npos, "the next day names the next regular");
+  require(actionLabel(d, kActionTalk).find("she wants the old way") != std::string::npos, "the base label is unchanged for a counter with no session label");
+ }
+
  // Session restore path the app uses on restart: begin*Restore resets the
  // record, restore* loads it. Before 2026-12-18 these three records were
  // never written by GameActivity, so NG+ heat, plaques and WooBoxes reset
