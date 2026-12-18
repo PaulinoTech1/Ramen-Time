@@ -2,11 +2,53 @@
 #include "city_pantry.h"
 #include "gear_effect.h"
 #include "loadouts.h"
+#include "quest_records.h"
 #include "players.h"
 #include "synergies.h"
 #include <string>
 #include <vector>
 namespace ramen {
+// Bowl leads (2026-12-18): a bigger bowl is the largest single step in a
+// build (2 ingredient slots grow to 8), but the Bowl section listed
+// only owned bowls, so nothing said that seven exist or where the next
+// one comes from. The section now counts them and names the next bowl
+// with its slots and capacity, and where it comes from. A quest-granted
+// bowl names its quest only once the journal has it (a discovered quest
+// wins over an undiscovered one); an undiscovered quest reads as "a
+// story quest you have not found yet". The Master Chef Bowl is a level
+// grant and never a lead (exploring, not grinding, is the point). The
+// quest that grants a bowl is read from its record, the same reward the
+// journal shows.
+inline int ownedBowlCount(const PlayerLoadout& l) {
+ int n=0;
+ for(std::size_t b=0;b<kBowls.size();b++) if((l.ownedBowls&(1u<<b))!=0) ++n;
+ return n;
+}
+inline int questGrantingBowl(int bowl) {
+ for(int q=0;q<kQuestCount;q++) { const auto* r=questRecord(q); if(r!=nullptr && r->reward.bowl==bowl) return q; }
+ return -1;
+}
+inline std::string bowlLead(const PlayerLoadout& l,const QuestLog* quests) {
+ const auto owns=[&l](std::size_t b){ return (l.ownedBowls&(1u<<b))!=0; };
+ const auto head=[](std::size_t b){ const auto& d=kBowls[b]; return std::string(d.name)+" ("+std::to_string(d.slots)+" slots, capacity "+std::to_string(d.capacity)+")"; };
+ // First pass: a bowl whose quest is already in the journal.
+ if(quests!=nullptr) for(std::size_t b=0;b<kBowls.size();b++) {
+  if(owns(b)) continue;
+  const int q=questGrantingBowl(static_cast<int>(b));
+  if(q<0 || quests->stages[static_cast<std::size_t>(q)]==0) continue;
+  return head(b)+": reward of "+questRecord(q)->title+", in the quest journal";
+ }
+ // Second pass: the next bowl by size, however it comes.
+ for(std::size_t b=0;b<kBowls.size();b++) {
+  if(owns(b)) continue;
+  const std::string id=kBowls[b].id;
+  if(id=="master_chef") continue; // a level grant, never a lead
+  if(id=="reinforced_street") return head(b)+": win a boss fight";
+  if(id=="legendary_worcester") return head(b)+": finish every story quest";
+  if(questGrantingBowl(static_cast<int>(b))>=0) return head(b)+": reward of a story quest you have not found yet";
+ }
+ return "";
+}
 // The Bowl Builder is a per-player modal opened from the ramen counter
 // (like the soy shop). It edits a player's loadout: the bowl, the slotted
 // ingredients, and the slotted techniques, plus unspent level attributes. Only owned items can be equipped,
@@ -236,7 +278,7 @@ inline std::string ingredientLead(const PlayerLoadout& l,unsigned visitedAreas) 
  }
  return "";
 }
-inline std::string bowlBuilderText(const BowlBuilder& b,const std::array<CharacterLevel,12>& levels,const std::array<PlayerLoadout,12>& loadouts,unsigned presence,const std::array<TechniqueMastery,12>* mastery=nullptr,unsigned gearWornMask=0,unsigned gearOwnedMask=0,unsigned visitedAreas=1u) {
+inline std::string bowlBuilderText(const BowlBuilder& b,const std::array<CharacterLevel,12>& levels,const std::array<PlayerLoadout,12>& loadouts,unsigned presence,const std::array<TechniqueMastery,12>* mastery=nullptr,unsigned gearWornMask=0,unsigned gearOwnedMask=0,unsigned visitedAreas=1u,const QuestLog* quests=nullptr) {
  std::string text=b.open?"BOWL BUILDER | Left/Right: section | Up/Down: choose | Confirm: equip/spend point | Circle: close\n":"";
  if(!b.open) return text;
  for(unsigned i=0;i<12;i++) if(presence&(1u<<i)) {
@@ -281,6 +323,11 @@ inline std::string bowlBuilderText(const BowlBuilder& b,const std::array<Charact
    const int found=ownedIngredientCount(l);
    text+=" | "+std::to_string(found)+"/"+std::to_string(kIngredients.size())+" found";
    if(found<static_cast<int>(kIngredients.size())) { const auto lead=ingredientLead(l,visitedAreas); if(!lead.empty()) text+=" | Lead: "+lead; }
+  }
+  if(sec==0) {
+   const int owned=ownedBowlCount(l);
+   text+=" | "+std::to_string(owned)+"/"+std::to_string(kBowls.size())+" bowls";
+   if(owned<static_cast<int>(kBowls.size())) { const auto lead=bowlLead(l,quests); if(!lead.empty()) text+=" | Next bowl: "+lead; }
   }
   text+='\n';
   const int bowl=l.bowl>=0 && l.bowl<static_cast<int>(kBowls.size())?l.bowl:0;
