@@ -85,6 +85,22 @@ int main() {
   ++doors;
  }
  require(doors>=12,"checked the regional doors");
+ // The wipe retry line in the collapsed guide ends at a clause too.
+ {
+  HEAP_SESSION(s); exploreIn(s,AreaId::KelleySquare,1); s.progress.openingVictory=true; grantSeals(s,1); s.world.visited=0xffffu;
+  s.guidanceShowTicksLeft=0; s.guidanceIgnoredTicks=0;
+  s.bossProgress.bosses[static_cast<std::size_t>(BossId::ArchivistChick)].discovered=true;
+  s.bossProgress.bosses[static_cast<std::size_t>(BossId::ArchivistChick)].defeatCount=1;
+  s.regionalWipeRetry=BossId::ArchivistChick; s.regionalWipeRetryArmed=false;
+  s.meal.diners[0].fullness=10; s.meal.diners[0].tickets=20;
+  const auto wipe=s.regionalWipeRetryLine(1);
+  require(wipe.size()>kCurrentStepBudget,"the hungry wipe line runs past the step budget");
+  const auto coll=s.collapsedGuideText(1);
+  const auto head=coll.substr(0,coll.find('\n'));
+  require(has(head,"Press Confirm to retry the fight."),"collapsed wipe line keeps the retry press");
+  require(head.back()=='.' && head.substr(head.size()-3)!="...","collapsed wipe line ends on a full stop");
+  require(head.size()<=kCurrentStepBudget,"collapsed wipe line within the step budget");
+ }
  // The expanded guide still carries the whole prompt.
  { std::unique_ptr<Session> h; Session& s=*atDoor(h,BossId::CensusHen);
    require(has(s.bossPromptLines(1),"walk to the counter, and order the"),"full prompt keeps the order");
