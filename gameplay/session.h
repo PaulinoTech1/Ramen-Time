@@ -526,6 +526,17 @@ struct Session {
   if(activeShopBuff!=ShopBuffKind::None && activeShopBuffTicks>0) { out+=" | Active Buff: "; out+=shopBuffLabel(activeShopBuff); out+=" ("; out+=shopBuffRemainingText(activeShopBuffTicks); out+=")"; }
   return out;
  }
+ // The pause Character sheet's header. The Worcester Field Ledger (plaques,
+ // WooBoxes, district shops, soy sauces, broths) only showed inside the
+ // Campaign Complete summary, so during the run a player had no screen that
+ // said what was still out there to find. Past the opening the sheet now
+ // leads with the ledger; after Susano it is the full summary, as before.
+ std::string characterSheetHeader(unsigned presence) const {
+  auto summary=campaignCompleteSummary(presence);
+  if(!summary.empty()) return summary;
+  if(!progress.openingVictory && progress.defeats<=0) return "";
+  return worcesterLedgerText();
+ }
  // A newly found plaque says where the field guide stands. Both plaque
  // sets (the 8 field-guide eggs and the 8 wave-3 plaques) count as one
  // ledger line, as the Worcester Field Ledger does; WooBoxes already
@@ -1804,15 +1815,49 @@ struct Session {
   // the post-game doors that actually exist: sparring rematches at
   // liberated venues, any optional pigs still standing, and the
   // Kaedama second helping at the Kuru Kuru counter.
-  {
-   int pigs=0;
-   for(const auto id:{BossId::ChashuEmperor,BossId::TonkotsuTitan,BossId::TruffleTyrant})
-    if(bossProgress.bosses[static_cast<std::size_t>(id)].defeated) ++pigs;
-   std::string line="The crownless bowl is claimed. Fourteen seals, every gate open. Worcester is yours. Post-game: hold Guard + Confirm at any liberated venue for a sparring rematch (R3 arms a Chef's Special), rematch the Golden Chicken at the Market counter";
-   if(pigs<3) line+=", challenge the optional pigs";
-   line+=", or order Kaedama at the Kuru Kuru counter for a second helping.";
-   return line;
+  return campaignCompleteLine();
+ }
+ std::string campaignCompleteLine() const {
+  int pigs=0;
+  for(const auto id:{BossId::ChashuEmperor,BossId::TonkotsuTitan,BossId::TruffleTyrant})
+   if(bossProgress.bosses[static_cast<std::size_t>(id)].defeated) ++pigs;
+  std::string line="The crownless bowl is claimed. Fourteen seals, every gate open. Worcester is yours. Post-game: hold Guard + Confirm at any liberated venue for a sparring rematch (R3 arms a Chef's Special), rematch the Golden Chicken at the Market counter";
+  if(pigs<3) line+=", challenge the optional pigs";
+  line+=", or order Kaedama at the Kuru Kuru counter for a second helping.";
+  return line;
+ }
+ // The completion line runs past compactQuestStep's 170-character cut, so
+ // after Susano the HUD Quest line read only "The crownless bowl is claimed.
+ // Fourteen seals, every gate open." and never named a thing to do. The HUD
+ // step now names one post-game door, picked from what is still open: a
+ // waiting counter regular first (a daily event), then the optional pigs,
+ // then the untasted district shops, unfound plaques and WooBoxes (reasons
+ // to walk the city), and Kaedama last. The journal keeps the full line.
+ std::string postGameStepText() const {
+  std::string door;
+  if(dailyRegularWaiting()) door=std::string("Today's counter regular, ")+dailyCounterRegular(clock.day).name+", waits at the Market ramen counter.";
+  else {
+   const auto l=worcesterLedger();
+   const auto left=[](int have,int total) { return std::max(0,total-std::clamp(have,0,std::max(0,total))); };
+   const auto count=[](int n,const char* one,const char* many) { return std::to_string(n)+" "+(n==1?one:many); };
+   struct PigDoor { BossId id; const char* venue; const char* district; };
+   static constexpr PigDoor kPigDoors[3]={{BossId::ChashuEmperor,"pork house","Kelley Square"},{BossId::TonkotsuTitan,"broth lab","the Canal District"},{BossId::TruffleTyrant,"truffle house","Worcester Common"}};
+   const PigDoor* pig=nullptr;
+   for(const auto& d:kPigDoors) if(!bossProgress.bosses[static_cast<std::size_t>(d.id)].defeated) { pig=&d; break; }
+   if(pig) {
+    // C2: an undiscovered pig stays generic.
+    const bool known=bossProgress.bosses[static_cast<std::size_t>(pig->id)].discovered;
+    door=(known?std::string("The ")+bossShortName(pig->id):std::string("An optional pig"))+" still holds the "+pig->venue+" in "+pig->district+".";
+   }
+   else if(const int shops=left(l.shopsTasted,l.shopsTotal); shops>0) door=count(shops,"district ramen shop is","district ramen shops are")+" still untasted. Your Ramen Passport tracks them.";
+   else if(const int plaques=left(l.plaquesFound,l.plaquesTotal); plaques>0) door=count(plaques,"Worcester plaque is","Worcester plaques are")+" still unfound around the city.";
+   else if(const int boxes=left(l.wooBoxesFound,l.wooBoxesTotal); boxes>0) door=count(boxes,"WooBox is","WooBoxes are")+" still hidden around the city.";
+   else door="Order Kaedama at the Kuru Kuru counter for a second helping.";
   }
+  return "Worcester is yours. "+door+" More: Pause > Quest Journal.";
+ }
+ bool showsPostGameStep(const std::string& goal) const {
+  return objectiveState().phase==ObjectivePhase::Complete && goal==campaignCompleteLine();
  }
  // Batch E (R3): the victory handoff, the symmetric counterpart of
  // the defeat lesson. The defeat path ends by naming Miss Ramen and
@@ -3735,14 +3780,18 @@ struct Session {
    if(stage==1 || stage==2) return guidanceAckLine(stage);
    return "";
   }
-  auto goal=compactQuestStep(explorationGoal());
+  const auto raw=explorationGoal();
+  if(showsPostGameStep(raw)) return "Quest: "+postGameStepText();
+  auto goal=compactQuestStep(raw);
   return goal.empty()?std::string{}:"Quest: "+goal;
  }
  // Phase E1 one-home rule: the full objective (the six-step Recovery
  // list) lives in the Quest Journal only. The pause place line and
  // the arrival banner carry the current step, like the Quest line.
  std::string placeObjectiveText() const {
-  const auto goal=compactQuestStep(explorationGoal());
+  const auto raw=explorationGoal();
+  if(showsPostGameStep(raw)) return "Next: "+postGameStepText();
+  const auto goal=compactQuestStep(raw);
   return goal.empty()?std::string{}:"Next: "+goal;
  }
  // Phase E1 collapsed standing guide: current step, nearest prompt,
