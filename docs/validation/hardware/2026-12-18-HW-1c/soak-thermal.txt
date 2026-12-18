@@ -1,0 +1,10 @@
+08:17:15 Thermal Status: 0   level: 57   temperature: 312   Capacity level: 2
+08:18:17 Thermal Status: 0   level: 57   temperature: 314   Capacity level: 2
+08:19:19 Thermal Status: 0   level: 57   temperature: 314   Capacity level: 2
+08:20:22 Thermal Status: 0   level: 57   temperature: 314   Capacity level: 2
+08:21:24 Thermal Status: 0   level: 56   temperature: 316   Capacity level: 2
+08:22:27 Thermal Status: 0   level: 56   temperature: 316   Capacity level: 2
+08:23:29 Thermal Status: 0   level: 56   temperature: 316   Capacity level: 2
+08:24:32 Thermal Status: 0   level: 56   temperature: 318   Capacity level: 2
+08:25:34 Thermal Status: 0   level: 56   temperature: 318   Capacity level: 2
+08:26:37 Thermal Status: 0   level: 56   temperature: 319   Capacity level: 2
