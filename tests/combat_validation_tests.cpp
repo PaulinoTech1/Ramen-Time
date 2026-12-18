@@ -255,12 +255,27 @@ int main() {
   a.step(in);
   require(a.targetHealth==afterHit-1,"a fresh burn's first tick lands at 30 ticks");
  }
+ // --- Smoked Inferno: +1 per burn hit, +2 at the synergy cap (matches its text) ---
+ {
+  Arena a{true}; a.setPresence(1); a.targetHealth=600; a.phaseMaxHealth=600;
+  a.players[0].connected=true; a.players[0].present=true;
+  PlayerLoadout inf=withIngs({"black_garlic_mayu","chili_oil"}); inf.bowl=1; inf.ownedBowls|=2u; // Reinforced Street Bowl: capacity 5 fits both 2-cost oils
+  a.build[0]=computePlayerBuild(lvl,inf); a.build[0].synergyPercent=100;
+  std::array<Input,12> in{}; for(auto& p:in) p.connected=true;
+  a.eggs[0]={a.boss.x,a.boss.z,0.f,0.f,0.f,0,true,10}; a.eggs[0].targetHeight=.65f; a.eggs[0].travelTime=1.f;
+  a.step(in);
+  require(a.build[0].smokedInferno && a.burnDamage==2,"Smoked Inferno burns for 2 at normal synergy strength");
+  a.build[0].synergyPercent=200;
+  a.eggs[0]={a.boss.x,a.boss.z,0.f,0.f,0.f,0,true,10}; a.eggs[0].targetHeight=.65f; a.eggs[0].travelTime=1.f;
+  a.step(in);
+  require(a.burnDamage==3,"Smoked Inferno burns for 3 at the 200% synergy cap");
+ }
  // --- Player-facing text names seconds, not engine ticks ---
  {
   const auto* chili=ingredientById("chili_oil");
   require(chili && std::string(chili->effect).find("tick")==std::string::npos && std::string(chili->effect).find("half second")!=std::string::npos,"Chili Oil's effect reads in seconds");
   const auto* inferno=synergyById("smoked_inferno");
-  require(inferno && std::string(inferno->effect).find("tick")==std::string::npos && std::string(inferno->effect).find("garlic")==std::string::npos,"Smoked Inferno promises only what it does");
+  require(inferno && std::string(inferno->effect).find("tick")==std::string::npos && std::string(inferno->effect).find("garlic")==std::string::npos && std::string(inferno->effect).find("2 at the synergy cap")!=std::string::npos,"Smoked Inferno promises only what it does");
  }
  // --- Synergy combinations: requirements, duplicates, removal, save/restore ---
  {

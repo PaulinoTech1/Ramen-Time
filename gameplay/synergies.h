@@ -24,7 +24,7 @@ namespace ramen {
 struct SynergyDef { const char* id; const char* name; std::array<const char*,4> required; int requiredCount; const char* effect; };
 inline constexpr std::array<SynergyDef,19> kSynergies{{
  {"dark_tare","Dark Tare",{"shoyu_tare","black_garlic_mayu",nullptr,nullptr},2,"+15% charged egg damage"},
- {"smoked_inferno","Smoked Inferno",{"black_garlic_mayu","chili_oil",nullptr,nullptr},2,"Chili burn damage is doubled: 2 every half second for 3s"},
+ {"smoked_inferno","Smoked Inferno",{"black_garlic_mayu","chili_oil",nullptr,nullptr},2,"Chili burn deals 1 extra damage every half second (2 at the synergy cap)"},
  {"braised_fortress","Braised Fortress",{"chashu","menma",nullptr,nullptr},2,"-10% boss damage and -10% stun duration"},
  {"swift_garnish","Swift Garnish",{"nori","scallion_oil",nullptr,nullptr},2,"-10% dodge cooldown and +5% walk speed"},
  {"umami_concentration","Umami Concentration",{"kombu","shoyu_tare",nullptr,nullptr},2,"+15% egg damage"},
