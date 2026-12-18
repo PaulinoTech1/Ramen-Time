@@ -11,6 +11,8 @@ concurrency:
 
 env:
   CMAKE_GENERATOR: Ninja
+  CMAKE_C_COMPILER_LAUNCHER: ccache
+  CMAKE_CXX_COMPILER_LAUNCHER: ccache
 
 jobs:
   host-tests:
@@ -20,11 +22,18 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install CMake and build tools
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends cmake ninja-build g++
+      - name: Install CMake, Ninja, g++, and ccache
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends cmake ninja-build g++ ccache
 
-      - name: Cache CMake build directory
-        uses: actions/cache@v4
+      - name: Setup ccache
+        uses: hendrikmuhs/ccache-action@v1.2
+        with:
+          key: host-ccache-${{ runner.os }}
+          max-size: 1G
+          save: true
+
+      - name: Restore CMake build cache
+        uses: actions/cache/restore@v4
         with:
           path: build
           key: host-build-${{ runner.os }}-ninja-${{ hashFiles('CMakeLists.txt', 'gameplay/**/*.h', 'tests/**/*.cpp') }}
@@ -33,3 +42,10 @@ jobs:
 
       - name: Build and run full host regression
         run: bash tools/build-and-test.sh
+
+      - name: Save CMake build cache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: build
+          key: host-build-${{ runner.os }}-ninja-${{ hashFiles('CMakeLists.txt', 'gameplay/**/*.h', 'tests/**/*.cpp') }}
