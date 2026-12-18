@@ -46,9 +46,10 @@ first. Domain Expansion stays locked; no ordinary leveling grants it.
 ## Effect semantics (one line each)
 
 Ingredients: Shoyu Tare +10% egg damage. Shio Tare +10% egg speed. Miso
-Tare -10% stun duration. Black Garlic Mayu: charged eggs mark the boss; a
-second hit within 3s deals +3. Chili Oil: egg impacts burn 1 damage per 30
-ticks for 3s. Chicken Fat Oil -10% dodge cooldown. Scallion Oil +5% walk
+Tare -10% stun duration. Black Garlic Mayu: fully charged eggs mark the
+boss for 3s; another fully charged hit while marked deals +3. Chili Oil:
+egg hits burn 1 damage every half second for 3s (a re-hit refreshes the
+burn without resetting its rhythm). Chicken Fat Oil -10% dodge cooldown. Scallion Oil +5% walk
 speed. Sesame Oil -10% stun duration. Chashu -10% boss damage. Menma -10%
 stun duration. Nori -10% dodge cooldown. Ajitama +2 HP on every egg pickup.
 Narutomaki +10% egg speed. Wood Ear Mushrooms +5% walk speed. Kombu +25%

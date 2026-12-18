@@ -179,6 +179,8 @@ int main() {
   a.eggs[0]={0.f,-2.f,0.f,0.f,0.f,0,true,10}; a.eggs[0].targetHeight=.65f; a.eggs[0].travelTime=1.f; a.eggs[0].fullCharge=false;
   a.step(in);
   require(a.garlicMarkTicks==markAfterFirst-1,"an uncharged egg does not refresh the mark (it only ticks down)");
+  require(a.targetHealth==580,"an uncharged hit on a marked boss gets no +3 (the text says another fully charged hit)");
+  require(std::string(ingredientById("black_garlic_mayu")->effect).find("another fully charged hit")!=std::string::npos,"Black Garlic Mayu says the follow-up must be fully charged");
   // Second charged hit while marked: 10 + 3 bonus.
   const int before=a.targetHealth;
   a.eggs[0]={0.f,-2.f,0.f,0.f,0.f,0,true,10}; a.eggs[0].targetHeight=.65f; a.eggs[0].travelTime=1.f; a.eggs[0].fullCharge=true;
