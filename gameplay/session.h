@@ -8734,6 +8734,7 @@ struct Session {
    if(completeGameMode) {
     cookMsg=applyCookingBrothMilestone(cooking.firstCookedMask,presence,loadouts,meal,xp);
     applyBuilds();
+    if(const std::string nx=brothNextUnlockLine(presence); !nx.empty()) cookMsg+=" "+nx;
    }
   }
   // Daily Broth Special: cooking today's chalkboard broth pays the
@@ -8752,6 +8753,41 @@ struct Session {
   if(!cookMsg.empty()) { if(!note.empty()) note+=" "; note+=cookMsg; }
   cooking.grantNote=note;
   cooking.completedBroth=-1; cooking.completedTare=-1; cooking.completedWasHouseLesson=false;
+ }
+ // A first bowl with a new broth paid tickets, but nothing said the
+ // 2nd and 4th new broths unlock Paitan and Chicken Broth for the Bowl
+ // Builder, so the kitchen milestones (applyCookingBrothMilestone)
+ // came as a surprise. After a non-milestone first cook this names the
+ // next unlock and, when a present player already owns a broth not yet
+ // cooked, which one to try. "" past the last milestone, at one, or
+ // when every present loadout already owns the reward.
+ std::string brothNextUnlockLine(unsigned presence) const {
+  int count=0;
+  for(int b=0;b<kCookingBrothCount;++b) if((cooking.firstCookedMask&(1<<b))!=0) ++count;
+  if(count!=1 && count!=3) return "";
+  const char* rewardId=count==1?"paitan_broth":"chicken_broth";
+  const int reward=ingredientIndex(rewardId);
+  if(reward<0) return "";
+  auto anyOwns=[&](int idx,bool all) {
+   bool any=false,every=true,seen=false;
+   for(unsigned i=0;i<12;++i) {
+    if((presence&(1u<<i))==0) continue;
+    seen=true;
+    const bool o=(loadouts[i].ownedIngredients&(1u<<static_cast<unsigned>(idx)))!=0;
+    any=any||o; every=every&&o;
+   }
+   return all?(seen&&every):any;
+  };
+  if(anyOwns(reward,true)) return "";
+  std::string out="One more new broth unlocks "+std::string(kIngredients[static_cast<std::size_t>(reward)].name)+" for the Bowl Builder";
+  for(int b=0;b<kCookingBrothCount;++b) {
+   if((cooking.firstCookedMask&(1<<b))!=0) continue;
+   const int idx=ingredientIndex(kCookingBrothIds[static_cast<std::size_t>(b)]);
+   if(idx<0 || idx==reward || !anyOwns(idx,false)) continue;
+   out+=": try "+std::string(kIngredients[static_cast<std::size_t>(idx)].name);
+   break;
+  }
+  return out+".";
  }
  void beginCookingRestore() { cooking=Cooking{}; }
  bool restoreCooking(const std::string& text) { Cooking c; if(!loadCooking(text,c)) return false; cooking=c; return true; }
