@@ -36,6 +36,14 @@ final class MenuControls {
  static boolean antidoteTapArms(long armedAtMs,long nowMs) {
   return armedAtMs<=0 || nowMs-armedAtMs>3000L || nowMs<armedAtMs;
  }
+ // Refusal lines (2026-12-18): a refused RAMEN COUNTER tap names its
+ // reason for this long, on every HUD (walking a district, a fight, the
+ // counter). It was cleared on the next HUD refresh, about a sixth of a
+ // second later, and the walking HUD never showed it at all.
+ static final long REFUSAL_SHOW_MS=4000L;
+ static boolean refusalFresh(long refusedAtMs,long nowMs) {
+  return refusedAtMs>0 && nowMs>=refusedAtMs && nowMs-refusedAtMs<REFUSAL_SHOW_MS;
+ }
  /** Hybrid touch fallback belongs to P1's slot, not to "no pad anywhere"
   * (touch depth pass 2): touch-only parties keep touch, a disconnected
   * reserved P1 beside assigned pads keeps touch, and touch that already

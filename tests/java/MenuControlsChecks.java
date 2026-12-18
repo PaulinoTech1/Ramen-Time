@@ -40,6 +40,15 @@ public final class MenuControlsChecks {
   if(MenuControls.antidoteTapArms(0,1000)!=true) throw new AssertionError("first antidote tap arms"); ++checks;
   if(MenuControls.antidoteTapArms(1000,3999)!=false) throw new AssertionError("second antidote tap inside the window uses"); ++checks;
   if(MenuControls.antidoteTapArms(1000,4001)!=true) throw new AssertionError("stale antidote arm re-arms instead of using"); ++checks;
+  // Refused RAMEN COUNTER tap (2026-12-18): the reason stays up for four
+  // seconds on every HUD, not one refresh, and never before it happened.
+  if(!MenuControls.refusalFresh(1000,1000) || !MenuControls.refusalFresh(1000,4999)) throw new AssertionError("refusal shows for four seconds"); ++checks;
+  if(MenuControls.refusalFresh(1000,5000) || MenuControls.refusalFresh(1000,999) || MenuControls.refusalFresh(0,10)) throw new AssertionError("stale, future or unset refusal hides"); ++checks;
+  {
+   String game=readSource("app/src/main/java/com/ramentime/game/controllers/GameActivity.java");
+   if(game.contains("counterWasRefused") || game.split("counterRefusalLine\\(\\)",-1).length!=5) throw new AssertionError("walking, counter and fight HUDs all read counterRefusalLine()"); ++checks;
+   if(!game.contains("HudFocus.underTitle(HudFocus.withDisconnected(worldContent,")) throw new AssertionError("the walking HUD shows the refusal under its title"); ++checks;
+  }
   // Touch depth pass 2: hybrid fallback is P1's slot, not "no pad anywhere".
   // Touch-only (nobody assigned) keeps touch; a disconnected reserved P1 in a
   // controller party keeps touch; an empty P1 beside assigned pads does not

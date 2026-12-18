@@ -101,8 +101,12 @@ final class HudFocus {
   * pad that dropped while walking showed touch controls and no
   * visible token). With no disconnects the text is unchanged. */
  static String withDisconnected(String text,String[] identities,int[] devices) {
-  String line=disconnectedLine(identities,devices);
-  if(line.isEmpty() || text==null) return text;
+  return underTitle(text,disconnectedLine(identities,devices));
+ }
+ /** Puts one line under the HUD's title line (after an XP pop-up block),
+  *  where it reads first instead of below the fold. Empty line: text unchanged. */
+ static String underTitle(String text,String line) {
+  if(line==null || line.isEmpty() || text==null) return text;
   // XP pop-up marker block stays intact: the disconnected line rides
   // under the guide title after the block, never inside the card.
   int from=0;
