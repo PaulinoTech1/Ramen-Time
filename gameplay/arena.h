@@ -110,7 +110,7 @@ inline void stepChickenPressure(Arena& a); // hardened opening fight (Boss 2026-
 struct Arena {
  std::array<Player,12> players{};
  std::array<Soy,12> soy{};
- std::array<ArenaEgg,64> eggs{};
+ std::array<ArenaEgg,128> eggs{};
  std::array<BuildModifiers,12> build{}; // per-player combat build; Session sets this before a fight (default is the level-1 baseline)
  int garlicMarkTicks{}; // boss garlic-mark countdown (3s = 180 ticks), set by a charged egg from a garlic-mark build
  bool garlicMarkCutsDamage{}; // the mark was set by a Midnight Tonkotsu build: the boss deals less while marked
@@ -571,16 +571,18 @@ struct Arena {
   // A short, bounded sidestep reacts to an approaching projectile. No
   // evasion during telegraphs, execution or recovery: committed attacks
   // and recovery remain reliable punish windows, with unchanged hitboxes.
-  // Round 5: Single stateless scan builds a 64-bit activeEggMask once per tick,
-  // avoiding two full 64-slot scans across sidestep & update loops (bit-identical).
-  std::uint64_t activeEggMask=0ull;
+  // W2-6: 128-slot egg pool tracked with two 64-bit masks so 8-12 player fights
+  // never silently drop throws while preserving O(active) bit-scan iteration.
+  std::array<std::uint64_t,2> activeEggMask{};
   for(std::size_t ei=0;ei<eggs.size();++ei) {
-   if(eggs[ei].active) activeEggMask|=(1ull<<ei);
+   if(eggs[ei].active) activeEggMask[ei>>6]|=(1ull<<(ei&63u));
   }
   const bool mobileWindup=boss.state==BossState::Telegraph && boss.timer>30 && (boss.attack==BossAttack::Fire || boss.attack==BossAttack::Electric || boss.attack==BossAttack::BurntEgg);
-  if(activeEggMask && combat && targetHealth>0 && ticks%72u<24u && (boss.state==BossState::Approach || boss.state==BossState::Flight || mobileWindup)) {
-   for(std::uint64_t em=activeEggMask;em;em&=(em-1ull)) {
-    const auto& e=eggs[static_cast<std::size_t>(std::countr_zero(em))];
+  if((activeEggMask[0]|activeEggMask[1]) && combat && targetHealth>0 && ticks%72u<24u && (boss.state==BossState::Approach || boss.state==BossState::Flight || mobileWindup)) {
+   bool sidestepped=false;
+   for(std::size_t word=0;word<2 && !sidestepped;++word)
+   for(std::uint64_t em=activeEggMask[word];em;em&=(em-1ull)) {
+    const auto& e=eggs[(word<<6)+static_cast<std::size_t>(std::countr_zero(em))];
     const float speed2=e.vx*e.vx+e.vz*e.vz;
     if(speed2<.01f) continue;
     const float t=((boss.x-e.x)*e.vx+(boss.z-e.z)*e.vz)/speed2;
@@ -589,11 +591,12 @@ struct Arena {
     const float side=(boss.x+sx<GoldenChicken::kMinX || boss.x+sx>GoldenChicken::kMaxX || boss.z+sz<GoldenChicken::kMinZ || boss.z+sz>GoldenChicken::kMaxZ)?-1.f:1.f;
     boss.x=std::clamp(boss.x+side*sx,GoldenChicken::kMinX,GoldenChicken::kMaxX);
     boss.z=std::clamp(boss.z+side*sz,GoldenChicken::kMinZ,GoldenChicken::kMaxZ);
-    break; // One movement per simulation tick, independent of egg count.
+    sidestepped=true; break; // One movement per simulation tick, independent of egg count.
    }
   }
-  for(std::uint64_t em=activeEggMask;em;em&=(em-1ull)) {
-   auto& e=eggs[static_cast<std::size_t>(std::countr_zero(em))];
+  for(std::size_t word=0;word<2;++word)
+  for(std::uint64_t em=activeEggMask[word];em;em&=(em-1ull)) {
+   auto& e=eggs[(word<<6)+static_cast<std::size_t>(std::countr_zero(em))];
    // Arena depth 5: a corrupt owner indexed build/soy/players out of
    // bounds on hit and ricochet (UBSan bool load); a non-finite egg
    // never lands. Both fail closed: the egg leaves play, no damage.
@@ -845,7 +848,7 @@ struct Arena {
 // invisible there while the fight scenes drew them; deriving the
 // draw list here keeps the scenes from drifting apart again.
 struct ThrownEggDraw { float x{},y{},z{}; bool fullCharge{}; };
-inline int thrownEggDraws(const Arena& a,std::array<ThrownEggDraw,64>& out) {
+inline int thrownEggDraws(const Arena& a,std::array<ThrownEggDraw,128>& out) {
  int n=0;
  for(const auto& e:a.eggs) if(e.active && std::isfinite(e.x) && std::isfinite(e.z) && std::isfinite(e.age) && std::isfinite(e.targetHeight) && std::isfinite(e.travelTime)) out[static_cast<std::size_t>(n++)]={e.x,e.heightAt(e.age),e.z,e.fullCharge}; // arena depth 5: never draw a non-finite egg
  return n;
