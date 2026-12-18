@@ -96,6 +96,9 @@ struct BowlBuilder {
  // Per-player: section (0 bowl, 1 ingredients, 2 techniques, 3 attributes),
  // cursor within the section's available list, and a one-frame notice code.
  std::array<int,12> section{}, cursor{}, notice{};
+ // The item the last Confirm acted on, so a refusal can name why for
+ // that item even after the cursor moves (technique level notice).
+ std::array<int,12> noticeItem{};
  std::array<bool,12> confirmHeld{}, navHeld{}, xHeld{}, dodgeHeld{}, wasActive{};
  void requireRelease() { confirmHeld.fill(true); navHeld.fill(true); xHeld.fill(true); dodgeHeld.fill(true); }
  void openBuilder() { open=true; requireRelease(); notice.fill(0); section.fill(0); cursor.fill(0); wasActive.fill(true); }
@@ -111,7 +114,7 @@ struct BowlBuilder {
  }
  void select(unsigned player,int item,CharacterLevel& level,PlayerLoadout& l) {
   if(player>=12) return;
-  notice[player]=0;
+  notice[player]=0; noticeItem[player]=item;
   const int sec=builderSection(section[player]);
   if(sec==3) { // Allocate exactly one earned attribute point.
    if(item<0 || item>=kAttributeCount) { notice[player]=2; return; }
@@ -153,6 +156,10 @@ struct BowlBuilder {
   // Technique: confirm toggles equip/unequip.
   if(item<0 || item>=static_cast<int>(kTechniques.size())) { notice[player]=2; return; }
   bool had=false; for(int s=0;s<5;s++) if(l.techniques[static_cast<std::size_t>(s)]==item) { l.techniques[static_cast<std::size_t>(s)]=-1; had=true; } if(had) { notice[player]=3; return; }
+  // Below the technique's level, refuse before the slot check: freeing
+  // a slot would not help, so "No free slot" would send the player the
+  // wrong way (technique level notice, 2026-12-18).
+  if(level.level<kTechniques[static_cast<std::size_t>(item)].minLevel) { notice[player]=2; return; }
   const int slots=techniqueSlotsForLevel(level.level);
   int equipped=0; for(int s=0;s<5;s++) if(l.techniques[static_cast<std::size_t>(s)]>=0) ++equipped;
   if(equipped>=slots) { notice[player]=4; return; }
@@ -278,6 +285,16 @@ inline std::string ingredientLead(const PlayerLoadout& l,unsigned visitedAreas) 
  }
  return "";
 }
+// The Cannot-equip notice, naming the missing level when the refused
+// item was an owned technique the player is still below.
+inline std::string builderRefusalText(const BowlBuilder& b,unsigned i,const CharacterLevel& level,const PlayerLoadout& l) {
+ if(i<12 && builderSection(b.section[i])==2) {
+  const int t=b.noticeItem[i];
+  if(t>=0 && t<static_cast<int>(kTechniques.size()) && (l.ownedTechniques&(1u<<static_cast<unsigned>(t)))!=0 && level.level<kTechniques[static_cast<std::size_t>(t)].minLevel)
+   return " | Cannot equip yet: "+std::string(kTechniques[static_cast<std::size_t>(t)].name)+" needs level "+std::to_string(kTechniques[static_cast<std::size_t>(t)].minLevel)+" (you are level "+std::to_string(level.level)+")";
+ }
+ return " | Cannot equip (not owned or below the level)";
+}
 inline std::string bowlBuilderText(const BowlBuilder& b,const std::array<CharacterLevel,12>& levels,const std::array<PlayerLoadout,12>& loadouts,unsigned presence,const std::array<TechniqueMastery,12>* mastery=nullptr,unsigned gearWornMask=0,unsigned gearOwnedMask=0,unsigned visitedAreas=1u,const QuestLog* quests=nullptr) {
  std::string text=b.open?"BOWL BUILDER | Left/Right: section | Up/Down: choose | Confirm: equip/spend point | Circle: close\n":"";
  if(!b.open) return text;
@@ -364,7 +381,12 @@ inline std::string bowlBuilderText(const BowlBuilder& b,const std::array<Charact
   text+="\n"+playerLabel(i)+" | Attributes: ";
   for(int a=0;a<kAttributeCount;a++) { if(a) text+=", "; text+=std::string(kBuilderAttributeNames[static_cast<std::size_t>(a)])+" "+std::to_string(level.attributes[static_cast<std::size_t>(a)]); }
   if(b.notice[i]==1) text+=" | Equipped";
-  if(b.notice[i]==2) text+=" | Cannot equip (not owned or below the level)";
+  // Technique level notice (2026-12-18): Pressure Extraction (The
+  // Perfect Pressure, min level 5) and Double Soup (all 18 shops, min
+  // level 20) can be owned before their level, and Confirm on one said
+  // only "not owned or below the level". The refusal now names the
+  // level the technique needs and the player's level.
+  if(b.notice[i]==2) text+=builderRefusalText(b,i,level,l);
   if(b.notice[i]==3) text+=" | Unequipped";
   // Notice depth (2026-12-18): a refused equip said only what was
   // wrong. A fresh bowl's two slots are both full, so the first new

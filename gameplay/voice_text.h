@@ -354,7 +354,10 @@ inline std::string voiceBuilderText(const Session& s,unsigned presence) {
  std::string out="BOWL BUILDER";
  for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) {
   const int n=s.builder.notice[i];
-  if(n>=1 && n<=7) out+="\n"+playerLabel(i)+": "+notices[static_cast<std::size_t>(n)];
+  // Notice 2 speaks the same level line the panel shows for an owned
+  // technique the player is still below (builderRefusalText).
+  if(n==2) out+="\n"+playerLabel(i)+": "+builderRefusalText(s.builder,i,s.levels[i],s.loadouts[i]).substr(3);
+  else if(n>=1 && n<=7) out+="\n"+playerLabel(i)+": "+notices[static_cast<std::size_t>(n)];
  }
  return out;
 }
