@@ -5432,6 +5432,18 @@ struct Session {
    // does not re-announce a gate that opened long ago.
    if(guarded && open && bossProgress.bosses[static_cast<std::size_t>(id)].victoryCount<=1) return name+" is beaten. No seal, but the gate it guarded stands open.";
   }
+  // Final-step pointer (playability, 2026-12-18): the final Golden win
+  // without the Domain closes on the boss's and Geno's finale-sounding
+  // lines, so a player read it as the ending. The campaign is not over
+  // until the gate opens, so the banner names the step that remains,
+  // keyed on the post-win objective phase (one derivation with the HUD
+  // Next line). The gate itself stays unnamed here: the gate-opening
+  // banner above owns that moment.
+  if(id==BossId::GoldenChicken && !domainWon) {
+   const auto phase=objectiveState().phase;
+   if(phase==ObjectivePhase::Convergence) return name+" is beaten. The run is not over. Next: begin the Ramen Convergence at Worcester Common to wake the Domain.";
+   if(phase==ObjectivePhase::DomainCharge) return name+" is beaten. The run is not over."+std::string(canUseDomain(domain)?" Next: order The Four-Ajitama Bowl again and press Confirm during the fight to spend the Domain charge.":" Next: rest until morning to restore the Domain charge, then win the rematch with it spent.");
+  }
   return name+" is beaten.";
  }
  // Step an active regional fight. On victory the progress is recorded and
