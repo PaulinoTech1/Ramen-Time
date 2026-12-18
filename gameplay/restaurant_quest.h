@@ -66,6 +66,10 @@ struct RestaurantModal {
  bool open() const { return stage!=RestaurantStage::Closed; }
  void begin(RestaurantStage s) { stage=s; selection=0; option=-1; openCooking=false; requireRelease(); }
  void close() { stage=RestaurantStage::Closed; openCooking=false; requireRelease(); }
+ // The Branch cursor never rests on a Recovery that a weak entry closed
+ // (2026-12-18). It started there, so the first Confirm did nothing and
+ // the menu gave no sign why; a restored Branch (begin) did the same.
+ int effectiveSelection(bool solid) const { return stage==RestaurantStage::Branch && !solid && selection==0?1:selection; }
  // One tick of the modal. Taste advances the chain (marks step 1); Help
  // and Enter request the cooking modal (CookRequested); Enter records the
  // entry (marks step 2 + solid flag); Branch resolves to the chosen
@@ -89,6 +93,7 @@ struct RestaurantModal {
   if(stage==RestaurantStage::Closed) return RestaurantOutcome::Closed;
   const int count=stage==RestaurantStage::Branch?4:2;
   const bool solid=restaurantEntrySolid(log);
+  selection=effectiveSelection(solid);
   if(nav!=0) {
    int next=selection;
    // Move, skipping the Recovery option when it is unavailable (the entry
@@ -107,7 +112,7 @@ struct RestaurantModal {
    close(); deferredAt=clock; return RestaurantOutcome::Closed;
   }
   if(stage==RestaurantStage::Enter) {
-   if(selection==0) { restaurantSetEntered(log,pendingOverall>=kRestaurantMinSolidOverall); pendingOverall=-1; stage=RestaurantStage::Branch; selection=0; requireRelease(); return RestaurantOutcome::Open; }
+   if(selection==0) { const bool solidEntry=pendingOverall>=kRestaurantMinSolidOverall; restaurantSetEntered(log,solidEntry); pendingOverall=-1; stage=RestaurantStage::Branch; selection=solidEntry?0:1; requireRelease(); return RestaurantOutcome::Open; }
    pendingOverall=-1; close(); openCooking=true; return RestaurantOutcome::CookRequested; // set after close(): close() clears it
   }
   // Branch: Recovery (option 0) is unavailable without a solid entry.
@@ -129,7 +134,9 @@ struct RestaurantModal {
   }
   if(stage==RestaurantStage::Enter) {
    out+="Your signature bowl scored "+std::to_string(pendingOverall)+" ("+restaurantGrade(pendingOverall)+"). ";
-   out+=pendingOverall>=kRestaurantMinSolidOverall?"Strong enough to win on the broth alone.\n":"Not strong enough to win on the broth alone; Recovery will be unavailable.\n";
+   // A weak bowl names the target before the player commits: the
+   // Recovery ending needs a Solid bowl, and cooking again is the way.
+   out+=pendingOverall>=kRestaurantMinSolidOverall?"Strong enough to win on the broth alone.\n":"Not strong enough to win on the broth alone. A Solid bowl ("+std::to_string(kRestaurantMinSolidOverall)+" or better) would be; enter this one and the Recovery ending closes.\n";
    out+=std::string(selection==0?"> ":"  ")+"Enter the competition with this bowl\n";
    out+=std::string(selection==1?"> ":"  ")+"Cook another bowl\n";
    out+="Left stick up/down: choose | Cross/R1: decide.";
@@ -137,9 +144,10 @@ struct RestaurantModal {
   }
   if(stage==RestaurantStage::Branch) {
    out+=std::string(beats[2])+"\n";
+   const int shown=effectiveSelection(solid);
    for(int i=0;i<4;i++) {
-    out+=std::string(i==selection?"> ":"  ")+options[static_cast<std::size_t>(i)];
-    if(i==0 && !solid) out+=" (needs a stronger bowl)";
+    out+=std::string(i==shown?"> ":"  ")+options[static_cast<std::size_t>(i)];
+    if(i==0 && !solid) out+=" (closed: the entry bowl was too weak)"; // the entry is final; the old "(needs a stronger bowl)" read as if cooking again could still open it
     out+="\n";
    }
    out+="Left stick up/down: choose | Cross/R1: decide.";
