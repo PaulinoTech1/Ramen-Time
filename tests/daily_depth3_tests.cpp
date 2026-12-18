@@ -152,6 +152,24 @@ int main() {
   require(clock.day == 6 && clock.minuteOfDay == 0, "midnight rollover advances the day");
  }
 
+ // 9. The chalkboard names today's counter regular while one waits
+ //    (Mabel's own order done, nobody satisfied today), so the regular
+ //    is findable without talking to Mabel again; it leaves once served.
+ {
+  auto s = std::make_unique<Session>();
+  s->setCompleteGameMode(true);
+  s->clock.day = 4;
+  require(!has(s->dailyChalkboardText(), "Today's counter regular"), "no regular before Mabel's order is done");
+  s->customer.orderState = 3;
+  const std::string waiting = s->dailyChalkboardText();
+  require(has(waiting, "Today's counter regular: ") && has(waiting, dailyCounterRegular(4).name), "board names today's regular while they wait");
+  require(has(waiting, "508-555-RAMN CHALKBOARD"), "the rest of the board is unchanged");
+  s->customer.lastRegularDay = 4;
+  require(!has(s->dailyChalkboardText(), "Today's counter regular"), "served regular leaves the board for the day");
+  s->clock.day = 5;
+  require(has(s->dailyChalkboardText(), dailyCounterRegular(5).name), "next day's regular appears the next day");
+ }
+
  std::printf("daily_depth3: %d checks PASS\n", gChecks);
  return 0;
 }
