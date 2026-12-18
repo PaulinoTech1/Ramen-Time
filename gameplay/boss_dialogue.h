@@ -330,7 +330,7 @@ inline std::string bossRematchFor(BossId id,const PartyView& view) {
 inline std::string bossPhaseLine(BossId id,int phase) {
  if(id==BossId::GoldenChicken) {
   if(phase==2) return "The Golden Chicken: Phase 2, Phoenix Flower! Scream rings and burnt eggs now. Stay clear of the rings!";
-  if(phase==3) return "The Golden Chicken: Phase 3, Poltriumph! Grabs, ricochets, and poison. Dodge the pull!";
+  if(phase==3) return "The Golden Chicken: Phase 3, Poltriumph! Grabs, ricochets, and poison. Dodge the pull! Dodging won't clear this poison: hold Guard + Confirm to drink an antidote.";
   return "";
  }
  if(id==BossId::SusanoChicken) {
