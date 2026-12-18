@@ -506,6 +506,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private native void beginStoryRestore();
  private native boolean restoreStory(byte[] data);
  private volatile boolean openCounterRequested,counterRefused,inCounter;
+ private volatile long counterRefusedAtMs;
  private volatile boolean restRequested,restRefused;
  private native String restaurantText(int players);
  private native byte[] saveMeal();
@@ -2823,7 +2824,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   if(exploreRequested) { int players; synchronized(inputLock) { players=presence; } exploreRefused=!beginExploration(players); exploreRequested=false; hudDirty=true; }
   if(openSoyRequested) { openSoy(); openSoyRequested=false; hudDirty=true; }
   if(openBowlBuilderRequested) { openBowlBuilder(); openBowlBuilderRequested=false; hudDirty=true; }
-  if(openCounterRequested) { counterRefused=!openCounter(); openCounterRequested=false; hudDirty=true; }
+  if(openCounterRequested) { counterRefused=!openCounter(); if(counterRefused) counterRefusedAtMs=android.os.SystemClock.uptimeMillis(); openCounterRequested=false; hudDirty=true; }
   if(restRequested) { restRefused=!restUntilMorning(); restRequested=false; hudDirty=true; }
   if(npcChatRequested) { int players; synchronized(inputLock) { players=presence; } openNpcChat(players); npcChatRequested=false; hudDirty=true; }
   if(openWinterRequested) { int players; synchronized(inputLock) { players=presence; } openWinter(players); openWinterRequested=false; hudDirty=true; }
@@ -3018,23 +3019,24 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    // assignments. The earlier form appended it after the whole guide,
    // below the fold, and read the frame input flags, which report a
    // touch-driven P1 as connected even after its pad dropped.
-   final String label=HudFocus.withDisconnected(worldContent,controllers.assignments.identities,controllers.assignments.devices);
+   final String label=HudFocus.underTitle(HudFocus.withDisconnected(worldContent,controllers.assignments.identities,controllers.assignments.devices),counterRefusalLine());
    runOnUiThread(()->{ boolean changed=!label.equals(lastWorldContent); showHud(label); String scrollKey=shownMapText!=null?"MAP\n"+shownMapText:label; if(!scrollKey.equals(lastWorldScrollKey)) hudScroll.scrollTo(0,0); lastWorldScrollKey=scrollKey; java.util.EnumSet<CueMixer.Kind> textCues=textCueEdges.updateWorld(worldContent,CueMixer.gameplayCueAudible(focused,paused,videoActive)); if(cues!=null) { if(textCues.contains(CueMixer.Kind.CHAT)) { int cue=chatCue(); if(cue!=0) cues.playChatCue(cue>>>16,cue&0xffff); } if(textCues.contains(CueMixer.Kind.CHEF_CHIME)) cues.playChefChime(); if(textCues.contains(CueMixer.Kind.LEVEL_UP)) cues.playLevelUp(); if(textCues.contains(CueMixer.Kind.QUEST_COMPLETE)) cues.playQuestComplete(); if(textCues.contains(CueMixer.Kind.UNLOCK)) cues.playUnlock(); if(textCues.contains(CueMixer.Kind.GATE)) cues.playGate(); if(textCues.contains(CueMixer.Kind.GATE_LOCKED)) cues.playGateLocked(); if(textCues.contains(CueMixer.Kind.PET_CHIME)) cues.playPetChime(); } lastWorldContent=label; });
   }
   else if(!inFortune && !inWorld && inCounter && (hudDirty || ++frames%10==0)) {
-   hudDirty=false; boolean counterWasRefused=counterRefused; counterRefused=false;
+   hudDirty=false; String counterRefusal=counterRefusalLine();
    final String counterContent=restaurantText(mask);
    StringBuilder text=new StringBuilder("RAMEN TIME | "+MenuControls.counterTitle(counterPanel,paused)+"\n").append(weatherText()).append('\n').append(counterContent);
    String counterFooter=MenuControls.counterFooter(counterPanel,glyphName("Dodge"));
    if(!counterFooter.isEmpty()) text.append('\n').append(counterFooter);
    String exploreReason=exploreRefusalText();
+   if(exploreReason.isEmpty()) exploreRefused=false; // once nothing refuses, a later block (opening the cat menu) never brings the old refusal back unasked
    if(exploreRefused && !exploreReason.isEmpty()) text.append("\n").append(exploreReason);
    else if(exploreReason.isEmpty()) text.append("\nPress "+glyphName("Explore")+" to leave the market.");
    // The cat refusal names the guard that refused, read live, and
    // clears itself once nothing refuses (the stray arrived, the chat
    // closed), instead of one fixed line that stayed until the next tap.
    if(catRefused) { String catReason=catRefusalText(); if(catReason.isEmpty()) catRefused=false; else text.append("\n").append(catReason); }
-   if(counterWasRefused) { String reason=counterRefusalText(); if(!reason.isEmpty()) text.append("\n").append(reason); }
+   if(!counterRefusal.isEmpty()) text.append("\n").append(counterRefusal);
    final String label=profileLabel(HudFocus.withDisconnected(text.toString(),controllers.assignments.identities,controllers.assignments.devices)); runOnUiThread(()->{ boolean changed=!counterContent.equals(lastCounterContent); if(!hud.getText().toString().equals(label)) { showHud(label); if(changed) hudScroll.scrollTo(0,0); } if(textCueEdges.updateCounter(counterContent,CueMixer.gameplayCueAudible(focused,paused,videoActive)) && cues!=null) cues.playSlurp(); lastCounterContent=counterContent; }); // audio-depth-6: slurp edge evaluated every counter frame, so a held inaudible eat cues on return even when the label never changes again
   }
   else if(!inFortune && !inWorld && !inCounter && inOpening && (hudDirty || ++frames%10==0)) {
@@ -3126,12 +3128,21 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    }
    StringBuilder transientText=fightTransient; transientText.setLength(0);
    if(!cine.isEmpty() && !(fightActiveCached && FightHudPolicy.isLiveQtePrompt(cine))) transientText.append(cineHud(cine)).append("\n"); // phase cinematics (M15/M16) and regional intros (M17) show their prompt here, except a live QTE prompt during a live fight: the central cue carries it, so the HUD body does not duplicate it (fight-text fix). The opening branch has its own copy
-   if(exploreRefused) { String reason=exploreRefusalText(); if(!reason.isEmpty()) transientText.append(reason).append("\n"); }
-   if(counterRefused) { String reason=counterRefusalText(); if(!reason.isEmpty()) transientText.append(reason).append("\n"); counterRefused=false; }
+   if(exploreRefused) { String reason=exploreRefusalText(); if(!reason.isEmpty()) transientText.append(reason).append("\n"); else exploreRefused=false; }
+   String counterRefusal=counterRefusalLine(); if(!counterRefusal.isEmpty()) transientText.append(counterRefusal).append("\n");
    if(paused) transientText.append(progressText(mask));
    final String label=profileLabel(FightHudPolicy.composeFightHud(boss.toString(),party.toString(),prompts.toString(),transientText.toString())); runOnUiThread(()->showHud(label));
   }
   } finally { lastJavaPost=System.nanoTime()-afterNative; }
+ }
+ // The refused RAMEN COUNTER tap's reason, read live, while it is fresh
+ // (MenuControls.refusalFresh); afterwards, or once nothing refuses, it
+ // clears and returns "".
+ private String counterRefusalLine() {
+  if(!counterRefused) return "";
+  String reason=MenuControls.refusalFresh(counterRefusedAtMs,android.os.SystemClock.uptimeMillis())?counterRefusalText():"";
+  if(reason.isEmpty()) counterRefused=false;
+  return reason;
  }
  private byte[] captureFight() {
   // Before the first surface, do not overwrite an existing checkpoint with global defaults.

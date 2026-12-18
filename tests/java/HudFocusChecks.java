@@ -100,6 +100,10 @@ public final class HudFocusChecks {
   check(HudFocus.withDisconnected("",solo,devs).equals("\nP1 DISCONNECTED"),"empty text carries the token as its body");
   check(HudFocus.withDisconnected(null,solo,devs)==null,"null text stays null");
   devs[0]=3; check(HudFocus.withDisconnected(guide,solo,devs).equals(guide),"reconnected guide drops the token");
+  // Refused RAMEN COUNTER reason (2026-12-18) rides under the title too.
+  check(HudFocus.underTitle(guide,"Return to the Market first.").equals("Next: take the gate.\nReturn to the Market first.\nWALKING | Worcester Public Market\nLandmarks: Market Square.\nP1 June walking"),"refusal line rides under the title");
+  check(HudFocus.underTitle(guide,"").equals(guide) && HudFocus.underTitle(guide,null).equals(guide),"no refusal leaves the guide unchanged");
+  check(HudFocus.underTitle("[[XP_POPUP]]+25 XP[[/XP_POPUP]]\nNext: go.\nbody","Close the chat first.").equals("[[XP_POPUP]]+25 XP[[/XP_POPUP]]\nNext: go.\nClose the chat first.\nbody"),"refusal line skips the XP pop-up block");
   System.out.println("HudFocusChecks: "+checks+" checks passed");
  }
 }
