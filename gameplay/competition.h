@@ -164,6 +164,10 @@ struct CompetitionModal {
    out+="The chef tastes every bowl. The judges score yours:\n";
    for(int i=0;i<3;i++) out+=std::string(" - ")+kCompetitionJudges[static_cast<std::size_t>(i)].name+": "+std::to_string(pending.scores[static_cast<std::size_t>(i)])+"\n";
    out+="Overall: "+std::to_string(pending.overall)+". The chef's card says '"+std::string(pending.remember?"remember":"close")+"'.\n";
+   // A 'close' card names what a 'remember' card takes and what it
+   // opens, while "Cook another entry" is still on the menu
+   // (2026-12-18). The Branch only marks the lost ending afterwards.
+   if(!pending.remember) out+="A 'remember' card ("+std::to_string(kCompetitionRememberThreshold)+" overall or better) opens one more ending. Cook another entry to try for it.\n";
    out+=std::string(sel==0?"> ":"  ")+"See the results\n";
    out+=std::string(sel==1?"> ":"  ")+"Cook another entry\n";
    out+="Left stick up/down: choose | Cross/R1: decide.";

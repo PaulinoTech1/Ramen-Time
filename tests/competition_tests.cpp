@@ -104,6 +104,7 @@ int main() {
   QuestLog log; CompetitionModal m;
   competitionSetRegistered(log); m.pending=judgeCompetitionBowl(bowl(50,50,50,50,50)); m.hasPending=true; m.begin(CompetitionStage::Judged);
   require(has(m.text(beats23(),options23(),false),"'close'"),"Judged menu shows the 'close' card for a weak entry");
+  require(has(m.text(beats23(),options23(),false),"A 'remember' card (75 overall or better) opens one more ending. Cook another entry to try for it."),"a 'close' card names the score that opens the last ending while re-cooking is still offered");
   auto r=m.step(inputWith(false),1,30,log);
   // Cook another entry instead of seeing the results.
   { auto nav=inputWith(false,1.f); r=m.step(nav,1,30,log); require(m.selection==1,"Judged nav reaches Cook another entry"); }
@@ -112,6 +113,7 @@ int main() {
   // The new bowl is strong; see the results, then the highest praise is
   // available but the other outcomes stay available too.
   m.pending=judgeCompetitionBowl(bowl(80,80,80,80,80)); m.hasPending=true; m.begin(CompetitionStage::Judged);
+  require(!has(m.text(beats23(),options23(),false),"A 'remember' card"),"a 'remember' card needs no hint");
   r=m.step(inputWith(false),1,30,log);
   r=m.step(inputWith(true),1,30,log); require(r==CompetitionOutcome::Open && m.stage==CompetitionStage::Branch && competitionEarnedPraise(log),"the strong re-cook earns the praise flag");
   // Now the weak-entry branch: enter without praise and confirm the gate.
