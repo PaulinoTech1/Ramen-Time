@@ -641,6 +641,9 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private native void vulkanSurfaceDestroyed();
  @Override public void onCreate(Bundle saved) {
   super.onCreate(saved);
+  if(android.os.Build.VERSION.SDK_INT>=33) {
+   getOnBackInvokedDispatcher().registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,this::handleBackPress);
+  }
   try { System.loadLibrary("ramentime"); nativeLoaded=true; }
   catch(UnsatisfiedLinkError e) { TextView error=new TextView(this); error.setText("Native arena library is missing. Build the game APK with -IncludeNative. Diagnostics remain available via Back."); setContentView(error); return; }
   graphicsProbe=getIntent().getBooleanExtra("gfxProbe",false); bossSuite=getIntent().getBooleanExtra("bossSuite",false); power=(android.os.PowerManager)getSystemService(POWER_SERVICE);
@@ -1748,6 +1751,12 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   else if(target==PauseMenu.BACK_RESUME) togglePause();
   else { pausePanel=target; controllers.reclaim=-1; }
  }
+ private void handleBackPress() {
+  if(paused) { if(cues!=null) cues.playMenuCancel(); backPause(); }
+  else togglePause();
+ }
+ @SuppressWarnings("deprecation")
+ @Override public void onBackPressed() { handleBackPress(); }
  private void activatePauseEntry() { // the selected menu entry acts; the World Map entry is omitted until the map exists (M12)
   pauseSelection=PauseMenu.normalize(pauseSelection,visiblePauseFeatures());
   switch(pauseSelection) {
