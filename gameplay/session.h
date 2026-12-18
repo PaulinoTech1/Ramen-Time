@@ -2619,6 +2619,28 @@ struct Session {
  // that). "Press Confirm" renders through GameActivity's binding
  // replace, like every other guide prompt. C2-safe: the wiped
  // boss was just fought, so it is discovered.
+ // Build the player up (2026-12-18): every boss encounter costs 15
+ // fullness, so repeated wipes walk a party into Starving, where fights
+ // start at 90% HP with 9 eggs. Only the Market counter (and Miss
+ // Ramen) refill fullness; district shops heal HP only. The wipe offer
+ // says so right after the retry clause, advice first, so a trimmed
+ // collapsed guide keeps it. Crew slots never eat.
+ std::string wipeHungerClause(unsigned presence) const {
+  int starving=0; int first=-1;
+  for(unsigned i=0;i<12;i++) {
+   if((presence&(1u<<i))==0 || companions.isCompanion(static_cast<int>(i))) continue;
+   if(tierOf(meal.diners[i].fullness)!=HungerTier::Starving) continue;
+   if(first<0) first=static_cast<int>(i);
+   ++starving;
+  }
+  if(starving==0) return "";
+  const auto start=fightStartFor(HungerTier::Starving);
+  std::string who;
+  if(partyView(presence).solo()) who="you are";
+  else if(starving==1) who="P"+std::to_string(first+1)+" is";
+  else who=std::to_string(starving)+" players are";
+  return " Eat at the Market counter first: "+who+" Starving, so fights start at "+std::to_string(start.health)+"% HP with "+std::to_string(start.eggs)+" eggs.";
+ }
  std::string regionalWipeRetryLine(unsigned presence=1u) const {
   if(!regionalWipeRetry.has_value()) return {};
   const auto* def=bossDef(*regionalWipeRetry);
@@ -2640,7 +2662,7 @@ struct Session {
   { const auto& rec=bossProgress.bosses[static_cast<std::size_t>(*regionalWipeRetry)];
     const int humans=std::popcount(presence&~companions.mask&4095u);
     if(!companions.crewEnabled && rec.defeatCount>=2 && humans>0 && humans<kCrewTargetPartySize) crewTip=std::string(" ")+kCrewHelpTip; }
-  return std::string(partyView(presence).solo()?"You fell to ":"The party fell to ")+name+". No progress was lost. Press Confirm to retry the fight."+pigClause+crewTip+" "+bossWipeFor(*regionalWipeRetry,partyView(presence));
+  return std::string(partyView(presence).solo()?"You fell to ":"The party fell to ")+name+". No progress was lost. Press Confirm to retry the fight."+wipeHungerClause(presence)+pigClause+crewTip+" "+bossWipeFor(*regionalWipeRetry,partyView(presence));
  }
  // F16: one prompt line per present player standing at the convergence
  // circle while the ritual or the secret-gate choice is live, mirroring
