@@ -4076,7 +4076,7 @@ struct Session {
   }
   // Feel Alive A25: the retreat is taught only by the Market arrival
   // line, so the guide names it while exploring away from the Market.
-  if(world.area!=AreaId::Market && !world.inTechnocopia()) head+="\nPress Square (Collect) to return to the Market.";
+  if(world.area!=AreaId::Market && !world.inTechnocopia()) head+="\n"+marketRetreatLine();
   // Batch F (R5) coherence fix F1: the prompt blocks above each carry
   // the counter signal line, so with several players at different talk
   // spots the same line repeats; keep the first occurrence only.
@@ -4490,6 +4490,13 @@ struct Session {
   const unsigned count=std::popcount(presence&4095u);
   const std::string party=count>1?std::string(", for the ")+countWord(count)+" of you":"";
   return std::string(spec.chefName)+": \""+spec.chefGreeting+"\" \"One "+spec.signatureBowl+party+"?\"";
+ }
+ // The retreat line on the guide and in voice. Square does nothing inside
+ // a shop (the interior keeps the party until they walk out), so inside
+ // one the line names the door first instead of promising the Market.
+ std::string marketRetreatLine() const {
+  return shopVisit.active?"Walk out the south door, then press Square (Collect) to return to the Market."
+                         :"Press Square (Collect) to return to the Market.";
  }
  std::string shopVisitText(unsigned presence) const {
   if(!shopVisit.active) return "";
