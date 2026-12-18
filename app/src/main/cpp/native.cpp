@@ -1221,7 +1221,7 @@ void drawEggPiles(float fill,int count=ramen::Arena::kSupplyCount) {
 // helper, fed by the shared thrownEggDraws derivation. The tutorial
 // scene once omitted the draw and thrown eggs were invisible there.
 void drawThrownEggs(const ramen::Arena& a) {
- std::array<ramen::ThrownEggDraw,64> draws{};
+ std::array<ramen::ThrownEggDraw,128> draws{};
  const int n=ramen::thrownEggDraws(a,draws);
  for(int i=0;i<n;i++) box(draws[static_cast<std::size_t>(i)].x,draws[static_cast<std::size_t>(i)].y,draws[static_cast<std::size_t>(i)].z,.11f,.15f,.11f,ramen::kEggPickup.r,ramen::kEggPickup.g,ramen::kEggPickup.b);
 }

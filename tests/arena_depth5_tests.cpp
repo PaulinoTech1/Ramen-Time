@@ -141,7 +141,7 @@ int main(){
  {
   Arena a(false); a.setPresence(1);
   a.eggs[0]={kNaN,0,0,-12,0,0,true,10};
-  std::array<ThrownEggDraw,64> draws{};
+  std::array<ThrownEggDraw,128> draws{};
   require(thrownEggDraws(a,draws)==0,"non-finite egg not drawn");
   std::array<Input,12> in{}; in[0].connected=true; a.step(in);
   require(!a.eggs[0].active,"non-finite egg leaves play");

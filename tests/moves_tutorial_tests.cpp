@@ -872,7 +872,7 @@ int main() {
   {
    Arena arena(false); MovesTutorial t; t.begin(1,arena);
    t.lesson=TutorialLesson::Throw; t.enterLesson(arena,1);
-   std::array<ThrownEggDraw,64> draws{};
+   std::array<ThrownEggDraw,128> draws{};
    require(thrownEggDraws(arena,draws)==0,"rework: no eggs in flight before the throw");
    { auto in=idle(); in[0].aimX=0; in[0].aimZ=-1; in[0].fire=true; t.step(in,1,arena); }
    require(t.awaitingConfirm && t.lesson==TutorialLesson::Throw,"rework: the throw waits for acknowledgement");
