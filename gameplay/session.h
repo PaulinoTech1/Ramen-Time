@@ -637,7 +637,12 @@ struct Session {
   if(!cookable && idx>=0) for(const auto& l:loadouts)
    if((l.ownedIngredients&(1u<<static_cast<unsigned>(idx)))!=0) { cookable=true; break; }
   const int bountyXp=spec.bountyBoss==BossId::Count?-1:effectiveXpGrant(bossVictoryXp(spec.bountyBoss,kaedama.tier,false),false);
-  return formatDailyChalkboard(clock.day,bossProgress,kaedama,cookable,effectiveXpGrant(kDailyBrothBonusXp,false),bountyXp);
+  std::string board=formatDailyChalkboard(clock.day,bossProgress,kaedama,cookable,effectiveXpGrant(kDailyBrothBonusXp,false),bountyXp);
+  // The day's counter regular is only named on Talk otherwise, so a
+  // player who never talks again never learns one is waiting. The
+  // chalkboard at the counter lists them while they wait.
+  if(dailyRegularWaiting()) { board+="\n"; board+=dailyRegularWaitingLine(); }
+  return board;
  }
  // The counter offer derives from campaign state each time it is read:
  // Kaedama appears only once Susano has fallen, so the secret cycle is
