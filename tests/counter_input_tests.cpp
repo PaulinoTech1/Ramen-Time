@@ -279,6 +279,33 @@ int main() {
   Session p; rt008Counter(p); p.story.stage=1;
   check(p.openCat() && p.cat.menuOpen); // no modal open: the cat menu still opens
  }
+ // Market cat refusal (2026-12-18): catRefusalReason mirrors openCat's
+ // guards in order and names the one that refused; empty whenever
+ // openCat() opens or closes the menu.
+ {
+  Session n; rt008Counter(n); // the stray has not arrived (story stage 0)
+  check(n.catRefusalReason()=="The market cat has not arrived yet." && !n.openCat());
+  Session s; rt008Counter(s); s.story.stage=1; s.progress.shopOpen=true;
+  check(s.catRefusalReason()=="Close the soy shop first." && !s.openCat());
+  Session cu; rt008Counter(cu); cu.story.stage=1; cu.customer.open=true;
+  check(cu.catRefusalReason()=="Close the customer chat first." && !cu.openCat());
+  Session co; rt008Counter(co); co.story.stage=1; co.cooking.open=true;
+  check(co.catRefusalReason()=="Close the cooking modal first." && !co.openCat());
+  Session ch; rt008Counter(ch); ch.story.stage=1; ch.challenge.open=true;
+  check(ch.catRefusalReason()=="Close the pressure challenge first." && !ch.openCat());
+  Session fe; rt008Counter(fe); fe.story.stage=1; fe.festival.begin(FestivalStage::Hub);
+  check(fe.catRefusalReason()=="Close the festival first." && !fe.openCat());
+  Session cl; rt008Counter(cl); cl.story.stage=1; cl.meal.counterOpen=false;
+  check(cl.catRefusalReason()=="Open the ramen counter first." && !cl.openCat());
+  Session g; // fresh session: the opening fight is not done
+  check(!g.catRefusalReason().empty() && !g.openCat());
+  Session o; rt008Counter(o); o.progress.shopOpen=true; o.customer.open=true; // first guard wins
+  check(o.catRefusalReason()=="Close the soy shop first.");
+  Session p; rt008Counter(p); p.story.stage=1;
+  check(p.catRefusalReason().empty() && p.openCat() && p.cat.menuOpen);
+  check(p.catRefusalReason().empty() && p.openCat() && !p.cat.menuOpen); // a second press closes the menu, not a refusal
+  for(const Session* x:{&n,&s,&cu,&co,&ch,&fe,&cl,&o}) check(x->catRefusalReason().size()<=45); // short enough for one HUD line
+ }
  // T6 (A9): an RTMEAL v2 record with the counter open loads (missTray
  // empty, antidotes kept), a Miss order is eaten at once (46c833ce), and
  // the record re-saves as v5 and round-trips.

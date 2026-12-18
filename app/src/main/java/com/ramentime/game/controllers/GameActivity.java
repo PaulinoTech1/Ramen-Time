@@ -485,6 +485,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private native boolean beginExploration(int players);
  private native String exploreRefusalText();
  private native String counterRefusalText();
+ private native String catRefusalText();
  private native String worldText(int players);
  private native boolean retreatAvailable();
  private native int chatCue();
@@ -3029,7 +3030,10 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    String exploreReason=exploreRefusalText();
    if(exploreRefused && !exploreReason.isEmpty()) text.append("\n").append(exploreReason);
    else if(exploreReason.isEmpty()) text.append("\nPress "+glyphName("Explore")+" to leave the market.");
-   if(catRefused) text.append("\nCat interaction needs an open counter, the stray to have arrived, and customer dialogue closed.");
+   // The cat refusal names the guard that refused, read live, and
+   // clears itself once nothing refuses (the stray arrived, the chat
+   // closed), instead of one fixed line that stayed until the next tap.
+   if(catRefused) { String catReason=catRefusalText(); if(catReason.isEmpty()) catRefused=false; else text.append("\n").append(catReason); }
    if(counterWasRefused) { String reason=counterRefusalText(); if(!reason.isEmpty()) text.append("\n").append(reason); }
    final String label=profileLabel(HudFocus.withDisconnected(text.toString(),controllers.assignments.identities,controllers.assignments.devices)); runOnUiThread(()->{ boolean changed=!counterContent.equals(lastCounterContent); if(!hud.getText().toString().equals(label)) { showHud(label); if(changed) hudScroll.scrollTo(0,0); } if(textCueEdges.updateCounter(counterContent,CueMixer.gameplayCueAudible(focused,paused,videoActive)) && cues!=null) cues.playSlurp(); lastCounterContent=counterContent; }); // audio-depth-6: slurp edge evaluated every counter frame, so a held inaudible eat cues on return even when the label never changes again
   }

@@ -6926,6 +6926,28 @@ struct Session {
   if(world.exploring && world.area!=AreaId::Market) return "Return to the Market first.";
   return "";
  }
+ // Market cat refusal (2026-12-18): why openCat() would refuse, in its
+ // guard order, in the player's words. The HUD used one line for every
+ // case ("Cat interaction needs an open counter, the stray to have
+ // arrived, and customer dialogue closed."), which named conditions the
+ // player could not see and missed most of the real ones. Empty when
+ // openCat() would open or close the menu.
+ std::string catRefusalReason() const {
+  if(progress.shopOpen) return "Close the soy shop first.";
+  if(builder.open) return "Close the Bowl Builder first.";
+  if(fortuneBlocking()) return "Finish the fortune encounter first.";
+  if(chats.active()) return "Close the chat first.";
+  if(customer.open) return "Close the customer chat first.";
+  if(cooking.open) return "Close the cooking modal first.";
+  if(challenge.open) return "Close the pressure challenge first.";
+  if(festival.open()) return "Close the festival first.";
+  if(!meal.counterOpen) return "Open the ramen counter first.";
+  if(!counterAllowed()) return "Finish the fight first.";
+  if(cat.menuOpen) return "";
+  if(story.active) return "Close the story dialogue first.";
+  if(!story.catPresent()) return "The market cat has not arrived yet.";
+  return "";
+ }
  // The defeat handoff is a story event, not a voluntary menu action.
  // It must not be blocked by a queued counter story; that story remains pending.
  void openingDefeatGuidance() {
