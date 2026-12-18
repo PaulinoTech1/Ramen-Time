@@ -36,7 +36,7 @@
 
 ### B. Branch 1 — On Opening Defeat (Expected First-Timer Path, Minutes 3–12)
 8. **Chef Geno's Recovery Lesson:**
-   - Expected screen: `Chef Geno (Tenka Manmen no Hasha · Ajitama Musō no Shinsen): Lesson` / `You're cooked` / `Losing the first Golden Chicken is expected. Level up, then come back. Errand 50 XP, first cook 25, Mabel once 25: 100 XP, Level 2.` / `Take the west gate to Portland Street, then the south gate to Southbridge Street.`
+   - Expected screen: `Chef Geno (Tenka Manmen no Hasha · Ajitama Musō no Shinsen): Lesson` / `You're cooked` / `Losing the first Golden Chicken is expected. Level up, then come back. The errand, your first cook and serving Mabel pay 100 XP, enough for Level 2.` / `Take the west gate to Portland Street, then the south gate to Southbridge Street.`
    - Action: Wait for the lesson beat to arm, release buttons, press **X** to enter Market exploration.
 9. **Unguarded Recovery Route (`Market → Portland Street → Southbridge Street`):**
    - Expected guide head in Market: `Next: The errand: finish the tour at Miss Ramen on Southbridge Street. Take the west gate.`

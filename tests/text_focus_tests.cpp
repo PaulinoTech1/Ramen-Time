@@ -521,7 +521,7 @@ int main() {
    measureBounds(t,ml,mc,mll);
   }
   require(ml<=8,"the Geno lesson stays within 8 lines (measured 8: the errand guidance is two lines)");
-  require(mc<=680,"the Geno lesson stays within 680 chars (measured 661: H-F4 full-title header and paused line, H-L1 errand clause)");
+  require(mc<=680,"the Geno lesson stays within 680 chars (measured 678: H-F4 full-title header and paused line, H-L1 errand clause in whole words)");
   require(mll<=220,"no Geno line exceeds 220 chars (measured 200)");
  }
  {

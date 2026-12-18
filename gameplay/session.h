@@ -6936,8 +6936,8 @@ struct Session {
   // lesson names no route back), the clause is dropped; the shared
   // guidance line fires on both defeats, so the gate is the durable
   // sequenceComplete flag, not the defeat count.
-  if(!missInterior.sequenceComplete) ambientText+=" Errand 50 XP, first cook 25, Mabel once 25: 100 XP, Level 2.";
-  else { bool midPath=false; for(const auto& c:levels) if(c.level<2 && c.xp>0) midPath=true; if(midPath) ambientText+=" Errand paid 50 XP; first cook 25, Mabel once 25: 100 XP, Level 2."; }
+  if(!missInterior.sequenceComplete) ambientText+=" The errand, your first cook and serving Mabel pay 100 XP, enough for Level 2.";
+  else { bool midPath=false; for(const auto& c:levels) if(c.level<2 && c.xp>0) midPath=true; if(midPath) ambientText+=" The errand paid 50 XP. Your first cook and serving Mabel pay the other 50, enough for Level 2."; }
   ambientText+="\n";
   {
    const auto& geno=npcDef(NpcId::Geno);
