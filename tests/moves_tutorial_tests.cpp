@@ -722,6 +722,15 @@ int main() {
    require(fightStartFor(tierOf(40)).health==100 && fightStartFor(tierOf(40)).eggs==12,"teach: the Peckish row matches fightStartFor");
    require(fightStartFor(tierOf(60)).eggs==14 && fightStartFor(tierOf(90)).eggs==16,"teach: the Satisfied and Full rows match fightStartFor");
    require(contains(text,"You start Peckish") && contains(text,"cannot eat once you are Full"),"teach: the hunger card states the Peckish start and the too-full bound");
+   // The card used to say food "slowly drains while you fight"; nothing
+   // ticks fullness down over time. Each boss fight's end (win or wipe,
+   // the opening excluded) takes kHungerPerEncounter, so the card states
+   // that number and what it means from the starting fullness.
+   require(contains(text,("Each boss fight after the opening, won or lost, uses "+std::to_string(kHungerPerEncounter)+" fullness").c_str()),"teach: the hunger card states the per-fight cost");
+   require(contains(text,("from your starting "+std::to_string(kStartFullness)+", two fights leave you Starving").c_str()),"teach: the hunger card states two fights from the start reach Starving");
+   require(tierOf(kStartFullness-kHungerPerEncounter)!=HungerTier::Starving && tierOf(kStartFullness-2*kHungerPerEncounter)==HungerTier::Starving,"teach: two fights from the start is exactly when Starving begins");
+   require(!contains(text,"slowly drains") && !contains(text,"during one"),"teach: the hunger card no longer claims fullness drains during a fight");
+   { Restaurant r; r.diners[0].fullness=kStartFullness; r.encounterEnded(1u); require(r.diners[0].fullness==kStartFullness-kHungerPerEncounter,"teach: one encounter costs kHungerPerEncounter"); }
   }
   // Builder card: the Bowl Builder, four sections, seven attributes.
   {
