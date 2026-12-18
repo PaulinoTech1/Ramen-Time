@@ -5160,7 +5160,9 @@ extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameAct
   // instead of hiding behind the stuck return banner. Empty unless a
   // Market story quest is pending and not deferred this visit.
   const std::string storyModal=session.marketStoryModalText();
-  if(session.domainShowScene.active) {
+  const std::string epilogueHud=session.epilogueHudText(static_cast<unsigned>(presence)&ramen::kPresenceMask);
+  if(!epilogueHud.empty()) text=epilogueHud; // the Fifth Bowl epilogue owns input after the Susano victory, so it owns the display
+  else if(session.domainShowScene.active) {
    text=ramen::genoSceneHeader(true)+"\n"+session.ambientText;
    text+=session.domainShowScene.ticks<ramen::kDomainShowWatchEnd?"\nWatch the vision. Controls are paused.":session.domainShowScene.armed?"\nPress Confirm to see the results.":"\nRelease all controls, then press Confirm to see the results.";
   } else if(session.genoScene.active) {

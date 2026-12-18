@@ -529,6 +529,17 @@ struct Session {
  std::string epilogueText(unsigned presence) const {
   return epilogue.currentText(partyView(presence),worcesterLedger(),kaedama,customer.regularsServed);
  }
+ // What the world HUD shows while the Fifth Bowl epilogue owns input.
+ // The epilogue modal swallowed every press after the Susano victory
+ // but nothing displayed its cards, so the ending read as a frozen
+ // screen once the victory banner faded. The live banner stays on top
+ // while it lasts; the card, with its own controls line, comes last.
+ std::string epilogueHudText(unsigned presence) const {
+  if(!epilogue.active) return "";
+  const std::string card=epilogueText(presence);
+  if(ambientText.empty() || ambientTextTicks<=0) return card;
+  return ambientText+"\n\n"+card;
+ }
  void setSoloOptions(bool crew,bool secondWind) {
   companions.crewEnabled=crew;
   companions.secondWindEnabled=secondWind;

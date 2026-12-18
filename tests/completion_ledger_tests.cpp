@@ -67,14 +67,19 @@ int main() {
  }
  std::array<Input, 12> idle{};
  idle[0].connected = true;
+ s->ambientText.clear(); s->ambientTextTicks = 0;
+ require(s->epilogueHudText(1u) == s->epilogueText(1u) && s->epilogueHudText(1u).find("EPILOGUE (1/4)") != std::string::npos,
+         "the world HUD shows the open epilogue card");
  s->step(idle, 1u); // release confirmHeld
  for (int c = 0; c < 4; ++c) {
+  require(s->epilogueHudText(1u).find("(" + std::to_string(c + 1) + "/4)") != std::string::npos, "the world HUD follows the epilogue to each card");
   std::array<Input, 12> press = idle;
   press[0].interact = true;
   s->step(press, 1u);
   s->step(idle, 1u);
  }
  require(!s->epilogue.active, "4 Confirm presses complete and close the epilogue");
+ require(s->epilogueHudText(1u).empty(), "a closed epilogue leaves the world HUD alone");
 
  s->epilogue.open();
  s->step(idle, 1u);
@@ -85,6 +90,21 @@ int main() {
  }
  require(!s->epilogue.active, "Dodge skips the epilogue cleanly");
 
+ // 4. The Susano victory opens the epilogue with its banner on top and the
+ // card below; once the banner fades the card stands alone.
+ {
+  auto v = std::make_unique<Session>();
+  v->recordSusanoVictory(1u);
+  require(v->epilogue.active, "the first Susano victory opens the epilogue");
+  const std::string hud = v->epilogueHudText(1u);
+  const auto banner = hud.find("THE FIFTH BOWL\nYOU HAVE DEFEATED THE CHICKEN THAT WAS NOT SUPPOSED TO LOSE.");
+  const auto card = hud.find("THE FIFTH BOWL: EPILOGUE (1/4)");
+  require(banner != std::string::npos && card != std::string::npos && banner < card, "the victory banner stays above the first epilogue card");
+  require(hud.size() >= 14 && hud.rfind("Press Confirm: next | Dodge: return to Worcester") + std::string("Press Confirm: next | Dodge: return to Worcester").size() == hud.size(),
+          "the card's controls line is the last line the player reads");
+  v->ambientTextTicks = 0;
+  require(v->epilogueHudText(1u) == v->epilogueText(1u), "once the banner fades the card stands alone");
+ }
  std::cout << "completion_ledger_tests: " << gChecks << " checks PASS\n";
  return 0;
 }
