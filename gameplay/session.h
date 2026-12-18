@@ -4157,6 +4157,7 @@ struct Session {
     // plaques, so the prompt sits at the same place in this chain.
     if(!head.empty()) head+="\n";
     appendPlayerLabel(head,i); head+=": "; appendPantryPrompt(head,pv,pantryOpen(pv));
+    if(pantryOpen(pv) && pantryNeedMask(pv,presence,loadouts)!=0u) appendPantryGiftNote(head,pv);
     if(noodleSampleForVendor(quests,pv)>=0) head+=" The student wants a sample.";
    } else if(const int pk=nearestPickupSpot(world.area,world.walkers[i].x,world.walkers[i].z,pickup.active); pk>=0) {
     // Teddy's Pickup: Teddy, or a painted ring while he calls, routed

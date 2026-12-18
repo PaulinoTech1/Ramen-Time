@@ -122,6 +122,31 @@ int main() {
   require(s.ambientText==kPantryVendors[0].lines[0],"rotation wraps");
   require(s.ambientTextTicks==ajitamaLoreDwellTicks(s.ambientText,s.longerPrompts),"dwell follows the line length");
  }
+ // --- The prompt names the gift before the press, and drops it once
+ // everyone present owns the ingredient. Closed stalls never promise one.
+ {
+  HEAP_SESSION(s);
+  prepare(s,0,false,true,1); // Auntie Lan open, P1 present
+  s.world.walkers[0]={kPantryVendors[0].x,kPantryVendors[0].z};
+  const std::string gift=" Gift here: Thin Alkaline Noodles for the Bowl Builder.";
+  auto guide=s.explorationGuideText(1);
+  require(guide.find(playerLabel(0)+": "+pantryPrompt(0,true)+gift)!=std::string::npos,"an open stall names its gift before the press:\n"+guide);
+  press(s,0,1);
+  require(owns(s.loadouts[0],"thin_alkaline_noodles"),"the press grants the named gift");
+  releaseTick(s,1);
+  guide=s.explorationGuideText(1);
+  require(guide.find(pantryPrompt(0,true))!=std::string::npos && guide.find("Gift here:")==std::string::npos,"once owned, the prompt promises nothing:\n"+guide);
+  // A second present player who lacks it brings the note back.
+  guide=s.explorationGuideText(3);
+  require(guide.find("Gift here: Thin Alkaline Noodles")!=std::string::npos,"a present player who lacks it restores the note:\n"+guide);
+ }
+ {
+  HEAP_SESSION(s);
+  prepare(s,0,false,false,1); // Auntie Lan closed
+  s.world.walkers[0]={kPantryVendors[0].x,kPantryVendors[0].z};
+  const auto guide=s.explorationGuideText(1);
+  require(guide.find(pantryPrompt(0,false))!=std::string::npos && guide.find("Gift here:")==std::string::npos,"a closed stall promises no gift:\n"+guide);
+ }
  // --- The rain vendor: tarped when dry, cooking in the rain. ---
  {
   HEAP_SESSION(s);
