@@ -3836,7 +3836,13 @@ struct Session {
   if(one!=std::string::npos && (one==0 || goal[one-1]==' ')) goal.erase(one,3);
   if(goal.size()>170) {
    std::size_t end=std::string::npos,at=0;
-   for(int sentence=0;sentence<2;sentence++) { const auto dot=goal.find(". ",at); if(dot==std::string::npos) break; end=dot+1; at=dot+2; }
+   int found=0;
+   for(int sentence=0;sentence<2;sentence++) { const auto dot=goal.find(". ",at); if(dot==std::string::npos) break; end=dot+1; at=dot+2; ++found; }
+   // Two sentences are what the cut keeps. A two-sentence goal has
+   // only one ". ", so the loop above stopped after the first and the
+   // cut kept one: in the Common the Convergence line lost "on the east
+   // side ... press Confirm to offer its bowl". Cut only past two.
+   if(found<2) end=std::string::npos;
    if(end!=std::string::npos && end<goal.size()) {
     // The cut kept the place and the seal count but dropped the first
     // gate ("Take the east gate."), the one move a player needs from
