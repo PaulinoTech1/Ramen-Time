@@ -1,5 +1,5 @@
 // Collapsed guide press tests: once the guide collapses, the prompt slot
-// names the street door, Convergence seat or spot Confirm acts on.
+// names the door, seat, landmark, plaque or spot Confirm acts on.
 #include <algorithm>
 #include <iostream>
 #include <memory>
@@ -94,6 +94,20 @@ int main() {
  // Market (3.5,-9): the Poetry Walk marker sits under no gate.
  { HEAP_SESSION(s); const auto p=promptAt(s,AreaId::Market,3.5f,-9.f);
    require(has(p,"Press Confirm to read Poetry Walk"),"a Worcester marker names the press"); }
+ // Landmarks and field-guide plaques: no press at all in the collapsed guide before.
+ { HEAP_SESSION(s); const auto p=promptAt(s,AreaId::Market,0.f,0.f);
+   require(p=="P1 (June): Press Confirm to examine Green Hill Park.","Green Hill Park names the press");
+   pressConfirm(s); require(has(s.ambientText,"largest park"),"Confirm examines the park"); }
+ { HEAP_SESSION(s); const auto p=promptAt(s,AreaId::Market,-1.5f,2.f);
+   require(p=="P1 (June): Press Confirm to read the marker here.","an unread plaque reads as a marker");
+   require(lacks(p,"smiley") && lacks(p,"Smiley"),"the plaque's subject stays hidden until read");
+   pressConfirm(s); require(has(s.ambientText,"A plaque."),"Confirm reads the plaque"); }
+ { HEAP_SESSION(s); const auto p=promptAt(s,AreaId::PortlandStreet,3.f,-2.f);
+   require(has(p,"Press Confirm to examine Union Station."),"Union Station names the press"); }
+ { HEAP_SESSION(s); const auto p=promptAt(s,AreaId::SouthbridgeStreet,-2.f,-2.f);
+   require(has(p,"Press Confirm to examine the Totality wall."),"the Totality wall names the press"); }
+ { HEAP_SESSION(s); const auto p=promptAt(s,AreaId::WorcesterCommon,-2.f,0.f);
+   require(has(p,"Press Confirm to look at the Turtle Boy statue."),"the statue names the press"); }
  // A plain street approach with no door still shows.
  { HEAP_SESSION(s); const auto p=promptAt(s,AreaId::QuinsigamondLake,5.f,-1.f);
    require(has(p,"East street: Shrewsbury Street"),"a gate with nothing else in reach keeps its line"); }

@@ -3889,11 +3889,13 @@ struct Session {
   // seats now come before gates.
   if(prompt.empty()) { const auto doors=doorPromptLines(presence); if(!doors.empty()) prompt=guidanceFirstPromptLine(doors); }
   if(prompt.empty()) { const auto seats=circlePromptLines(presence); if(!seats.empty()) prompt=guidanceFirstPromptLine(seats); }
-  // The spot prompts (plaques, WooBoxes, markers, shops, residents,
+  // Landmarks and field-guide plaques route above the spots, so they
+  // read first. The spot prompts (plaques, WooBoxes, markers, shops, residents,
   // pantry carts, pets...) never reached the collapsed slot, so after
   // the first seal a WooBox or plaque in reach showed no press at all.
   // They read before a street's approach line: there Confirm takes the
   // spot, and the gate's own line still shows inside its disc.
+  if(prompt.empty()) { const auto marks=landmarkPromptLines(presence); if(!marks.empty()) prompt=guidanceFirstPromptLine(marks); }
   if(prompt.empty()) { std::string spots; appendSpotPromptLines(spots,presence); if(!spots.empty()) prompt=guidanceFirstPromptLine(spots); }
   if(prompt.empty()) { const auto gates=gatePromptLines(presence); if(!gates.empty()) prompt=guidanceFirstPromptLine(gates); }
   // Talk is already the lead when someone is in reach. Heal fills
@@ -3913,6 +3915,36 @@ struct Session {
  bool guidanceCollapsed() const {
   return world.exploring && !suite.active && !shopVisit.active
    && !guidanceTeachingPhase(sealCount(bossProgress)) && guidanceShowTicksLeft<=0;
+ }
+ // Landmarks and field-guide plaques, in the order the Confirm press
+ // routes them (interactClaimedAboveChats). The expanded guide names
+ // them in each district's description; the collapsed guide had no
+ // line for them, so a player standing at one saw no press at all.
+ // An unread plaque stays a marker (H-F2: the fact shows on reading).
+ std::string landmarkPromptLines(unsigned presence) const {
+  std::string out;
+  const auto area=world.area;
+  for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) {
+   if(bossSpotClaimsPress(i)) continue;
+   const bool gate=world.nearGate(i);
+   const char* what=nullptr;
+   if(area==AreaId::PortlandStreet && world.nearUnionStation(i) && !gate) what="examine Union Station";
+   else if(area==AreaId::Market && world.nearGreenHillPark(i) && !gate) what="examine Green Hill Park";
+   else if(area==AreaId::WorcesterCommon && turtle.nearStatue(world.walkers,i)) what="look at the Turtle Boy statue";
+   else if(area==AreaId::WorcesterCommon && worcesterCommon.nearCommon(world.walkers,i) && !gate) what="examine the City Hall steps";
+   else if(area==AreaId::WorcesterCommon && world.nearMechanicsHall(i) && !gate) what="examine Mechanics Hall";
+   else if(area==AreaId::WorcesterCommon && world.nearBancroftTower(i) && !gate) what="examine Bancroft Tower";
+   else if(area==AreaId::SouthbridgeStreet && missRamen.nearDiner(world.walkers,i) && (!gate || !stayInAreaReason().empty())) continue; // the door prompt owns it
+   else if(area==AreaId::SouthbridgeStreet && totalityWall.nearWall(world.walkers,i) && !gate) what="examine the Totality wall";
+   else if(area==AreaId::SouthbridgeStreet && bettysExterior.nearBettys(world.walkers,i) && !gate) continue; // the door prompt owns it
+   else if(area==AreaId::Canal && world.nearBlackstoneCanal(i) && !gate) what="examine the Blackstone Canal trace";
+   else if(area==AreaId::NorwichStreet && world.nearAntiquarianSociety(i) && !gate) what="examine the American Antiquarian Society";
+   else if(easterEggs.nearestEgg(world.walkers[i].x,world.walkers[i].z,area)>=0) what="read the marker here";
+   if(what==nullptr) continue;
+   if(!out.empty()) out+='\n';
+   appendPlayerLabel(out,i); out+=": Press Confirm to "; out+=what; out+='.';
+  }
+  return out;
  }
  // The spot prompts (district shops, sparring rematches, residents,
  // quest objects, pantry carts, Teddy's court, gear, plaques,
