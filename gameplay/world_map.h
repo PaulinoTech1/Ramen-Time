@@ -132,6 +132,25 @@ inline std::string_view areaShortNameView(AreaId area) {
 inline std::string areaShortName(AreaId area) {
  return std::string(areaShortNameView(area));
 }
+// The street clause of a north/south gate in a direction line. The
+// Market's south gate runs down Shrewsbury Street to Quinsigamond Lake,
+// but Shrewsbury Street is also a district, east of the lake: "go to
+// Shrewsbury Street. Take the south gate via Shrewsbury Street" sent a
+// player through the Market's south gate expecting that district. When
+// the street shares another district's name, the clause also names
+// where the gate leads ("via Shrewsbury Street to Quinsigamond Lake").
+inline std::string gateStreetClause(const char* street,AreaId next) {
+ if(street==nullptr || street[0]==0) return "";
+ std::string out=" via "; out+=street;
+ for(int a=0;a<static_cast<int>(AreaId::Count);++a) {
+  const auto area=static_cast<AreaId>(a);
+  if(area==next || areaShortNameView(area)!=street) continue;
+  out+=" to ";
+  if(next==AreaId::Market) out+="the Market"; else out+=areaShortNameView(next);
+  break;
+ }
+ return out;
+}
 // Route planning (M14): BFS over the map graph. Walking is 0.04
 // units/tick (2.4/s), a scooter is 0.08 (4.8/s, exactly 2x). The times
 // are the walk the player still has to make; the map never teleports.
@@ -191,8 +210,8 @@ inline std::string firstHopGateText(AreaId from,AreaId target) {
  const auto& def=kAreas[static_cast<std::size_t>(from)];
  if(next==def.east) return "Take the east gate";
  if(next==def.west) return "Take the west gate";
- if(next==def.south) return std::string("Take the south gate via ")+(def.southStreet?def.southStreet:"");
- if(next==def.north) return std::string("Take the north gate via ")+(def.northStreet?def.northStreet:"");
+ if(next==def.south) return "Take the south gate"+gateStreetClause(def.southStreet,next);
+ if(next==def.north) return "Take the north gate"+gateStreetClause(def.northStreet,next);
  return "";
 }
 // Guidance venue labels live in the registry (bossVenue /

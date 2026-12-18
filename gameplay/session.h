@@ -1118,7 +1118,7 @@ struct Session {
   else if(next==def.north) { side=2; via=def.northStreet?def.northStreet:""; }
   else return "";
   const char* sideWord=gateSideWord(side);
-  std::string take="take the "; take+=sideWord; take+=" gate"; if(via[0]!=0) { take+=" via "; take+=via; }
+  std::string take="take the "; take+=sideWord; take+=" gate"; take+=gateStreetClause(via,next);
   // Arrival warning (finishability batch, Boss 2026-12-09): the old
   // pocket warning keyed on an area whose every exit was guarded,
   // which never occurs on the twelve-area map, so it never fired.
@@ -1136,7 +1136,7 @@ struct Session {
   // keeps the goal sentence-per-line count unchanged.
   const std::string arrivalWarn=(withArrivalWarning && route.path.size()==2 && route.firstArrivalGuard!=BossId::Count)?std::string(". A boss waits just inside")+(bossIsOptionalPig(route.firstArrivalGuard)?"; the house challenge is optional, no seal hangs on it":"")+". Press Square to return to the Market if you need to leave":"";
   const auto guard=streetGateGuard(world.area,side);
-  if(guard==BossId::Count) { std::string out="Take the "; out+=sideWord; out+=" gate"; if(via[0]!=0) { out+=" via "; out+=via; } out+=arrivalWarn; return out; }
+  if(guard==BossId::Count) { std::string out="Take the "; out+=sideWord; out+=" gate"; out+=gateStreetClause(via,next); out+=arrivalWarn; return out; }
   std::string line;
   if(bossProgress.bosses[static_cast<std::size_t>(guard)].discovered) {
    line="Defeat the "; line+=bossShortNameView(guard); line+=", guarding the ";
@@ -1303,10 +1303,10 @@ struct Session {
      else if(next==def.north) { side=2; via=def.northStreet?def.northStreet:""; }
      if(side!=0) {
       const char* sideWord=gateSideWord(side);
-      std::string take="take the "; take+=sideWord; take+=" gate"; if(via[0]!=0) { take+=" via "; take+=via; }
+      std::string take="take the "; take+=sideWord; take+=" gate"; take+=gateStreetClause(via,next);
       const std::string arrivalWarn=(route.path.size()==2 && route.firstArrivalGuard!=BossId::Count)?std::string(". A boss waits just inside")+(bossIsOptionalPig(route.firstArrivalGuard)?"; the house challenge is optional, no seal hangs on it":""):std::string();
       const auto guard=livingGateGuard(AreaId::PortlandStreet,side,bossProgress);
-      if(guard==BossId::Count) { dir="Take the "; dir+=sideWord; dir+=" gate"; if(via[0]!=0) { dir+=" via "; dir+=via; } dir+=arrivalWarn; }
+      if(guard==BossId::Count) { dir="Take the "; dir+=sideWord; dir+=" gate"; dir+=gateStreetClause(via,next); dir+=arrivalWarn; }
       else {
        if(bossProgress.bosses[static_cast<std::size_t>(guard)].discovered) { dir="Defeat the "; dir+=bossShortNameView(guard); dir+=", guarding the "; }
        else dir="A boss guards the ";

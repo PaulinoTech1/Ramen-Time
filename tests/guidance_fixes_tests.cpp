@@ -384,7 +384,23 @@ int main() {
   // neighbour, so the south-hop street pin reads from the Market.
   HEAP_SESSION(s); exploreIn(s,AreaId::Market,15);
   s.world.visited=1u<<static_cast<unsigned>(AreaId::Market);
-  require(has(mapText(s.world,s.bossProgress,AreaId::QuinsigamondLake),"From here, take the south gate via Shrewsbury Street."),"south hop names its street");
+  require(has(mapText(s.world,s.bossProgress,AreaId::QuinsigamondLake),"From here, take the south gate via Shrewsbury Street to Quinsigamond Lake."),"south hop names its street and, since the street shares a district's name, where it leads");
+  {
+   // The Market's south gate follows Shrewsbury Street to the lake;
+   // the Shrewsbury Street district is east of the lake. A line bound
+   // for that district names the lake as the gate's end, and the lake's
+   // north gate names the Market, so neither reads as a gate into the
+   // Shrewsbury Street district.
+   HEAP_SESSION(t); exploreIn(t,AreaId::Market,15);
+   t.world.visited=(1u<<static_cast<unsigned>(AreaId::Count))-1u;
+   const std::string toShrewsbury=t.firstGateDirection(AreaId::ShrewsburyStreet);
+   require(toShrewsbury.rfind("Take the south gate via Shrewsbury Street to Quinsigamond Lake",0)==0,"Market to Shrewsbury Street names the lake as the south gate's end");
+   t.world.area=AreaId::QuinsigamondLake;
+   require(t.firstGateDirection(AreaId::Market).rfind("Take the north gate via Shrewsbury Street to the Market",0)==0,"the lake's north gate names the Market");
+   t.world.area=AreaId::KelleySquare;
+   const std::string grafton=t.firstGateDirection(AreaId::ShrewsburyStreet);
+   require(has(grafton,"south gate via Grafton Street") && lacks(grafton,"Grafton Street to "),"a street that names no district keeps the bare via clause");
+  }
   s.world.area=AreaId::PortlandStreet;
   s.world.area=AreaId::TechnocopiaLobby; s.world.visited=1u<<static_cast<unsigned>(AreaId::TechnocopiaLobby);
   require(has(mapText(s.world,s.bossProgress,AreaId::Canal),"From here, exit to Portland Street."),"lobby hop names the exit");
