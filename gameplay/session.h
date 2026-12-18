@@ -4197,7 +4197,7 @@ struct Session {
     appendPlayerLabel(head,i); head+=": "; appendWorcesterMarkerPrompt(head,wm);
    } else if(completeGameMode && nearAjitamaBooth(world.area,world.walkers[i].x,world.walkers[i].z)) {
     if(!head.empty()) head+="\n";
-    appendPlayerLabel(head,i); head+=": Press Confirm for the 30s Ajitama Toss Challenge (earn Noodle Tickets & Golden Crown!).";
+    appendPlayerLabel(head,i); head+=": Press Confirm for the 30s Ajitama Toss Challenge (land one egg: +2 Noodle Tickets each; top scorer wears the Golden Crown).";
    } else if(completeGameMode && nearSparringMat(world.area,world.walkers[i].x,world.walkers[i].z)) {
     if(!head.empty()) head+="\n";
     appendPlayerLabel(head,i); head+=": Press Confirm to spar with the Practice Rooster & test your Bowl Loadout.";
@@ -9495,6 +9495,12 @@ struct Session {
     if(completeGameMode && targetChallengeCrownPlayer>=0) {
      const int tossGranted=awardPartyTickets(meal,presence,2);
      ambientText+=" ("+ticketGrantPhrase(tossGranted)+" & Golden Crown!)";
+     ambientTextTicks=bannerDwellTicks(ambientText,240,longerPrompts);
+    }
+    // A scoreless toss paid nothing and said nothing, so it read as a
+    // missing reward. Say why, and that the booth takes another go.
+    else if(completeGameMode) {
+     ambientText+=" No egg landed, so no tickets this time. The booth is open for another try.";
      ambientTextTicks=bannerDwellTicks(ambientText,240,longerPrompts);
     }
    }

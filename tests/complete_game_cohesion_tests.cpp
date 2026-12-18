@@ -158,6 +158,28 @@ static void testPhase4DiegeticStallsAndBossModifiers() {
  assert(s.targetChallenge.finished);
  assert(s.targetChallengeCrownPlayer == 0);
  assert(s.meal.diners[0].tickets == ticketsBefore + 2);
+ assert(s.ambientText.find("No egg landed") == std::string::npos);
+
+ // A scoreless toss says why it paid nothing, and the booth runs again.
+ {
+  auto sp = std::make_unique<Session>(); Session& z = *sp;
+  z.setCompleteGameMode(true);
+  z.opening.stage = OpeningStage::Fight; z.progress.openingVictory = true; z.progress.result = RunResult::Victory;
+  z.world.enter(1u); z.world.area = AreaId::Market;
+  z.world.walkers[0].x = kAjitamaBoothX; z.world.walkers[0].z = kAjitamaBoothZ;
+  std::array<Input, 12> zi{}; zi[0].connected = true;
+  z.step(zi, 1u); zi[0].interact = true; z.step(zi, 1u);
+  assert(z.targetChallenge.active);
+  const int before = z.meal.diners[0].tickets;
+  z.targetChallenge.scores.fill(0); z.targetChallenge.ticksRemaining = 1;
+  zi[0].interact = false; z.step(zi, 1u);
+  assert(z.targetChallenge.finished && z.targetChallengeCrownPlayer < 0);
+  assert(z.meal.diners[0].tickets == before);
+  assert(z.ambientText.find("No egg landed, so no tickets this time. The booth is open for another try.") != std::string::npos);
+  z.ambientText.clear(); z.ambientTextTicks = 0;
+  z.step(zi, 1u); zi[0].interact = true; z.step(zi, 1u);
+  assert(z.targetChallenge.active);
+ }
 
  // Walk to Sparring Mat and press Confirm -> launches Practice Rooster sparring
  s.world.walkers[0].x = kSparringMatX;
