@@ -183,6 +183,32 @@ int main() {
           "Susano sparring payout is announced");
  }
 
+ // 7. Today's sparring bounty is stated at the bounty boss's rematch spot.
+ {
+  auto s = atKettleVenue();
+  s->clock.day = 4;
+  const auto spec = computeDailySpecial(s->clock.day, s->bossProgress);
+  require(spec.bountyBoss == BossId::KettleWarden, "the only defeated boss is today's bounty");
+  const int xp = s->effectiveXpGrant(bossVictoryXp(BossId::KettleWarden, s->kaedama.tier, false), false);
+  const std::string want = "Today's 508 Sparring Bounty: this win also pays +" + std::to_string(xp) + " XP and up to +3 Noodle Tickets each.";
+  const std::string guide = s->explorationGuideText(1u);
+  require(has(guide, want.c_str()), "the rematch spot states the bounty");
+  require(guide.find("sparring-rematch Kettle Warden") < guide.find(want), "the bounty line follows the rematch prompt");
+  s->kaedama.lastBountyClaimedDay = s->clock.day;
+  require(!has(s->explorationGuideText(1u), "Today's 508 Sparring Bounty"), "a claimed bounty is not offered again today");
+ }
+ {
+  auto s = atKettleVenue();
+  auto& g = s->bossProgress.bosses[static_cast<std::size_t>(BossId::Glassbeak)];
+  g.defeated = true; g.discovered = true; g.victoryCount = 1;
+  int day = 1;
+  while (computeDailySpecial(day, s->bossProgress).bountyBoss != BossId::Glassbeak && day < 400) ++day;
+  require(day < 400, "some day picks the other boss");
+  s->clock.day = day;
+  require(!has(s->explorationGuideText(1u), "Today's 508 Sparring Bounty"), "another boss's bounty is not claimed here");
+  require(s->rematchBountyLine(BossId::Glassbeak).find("Today's 508 Sparring Bounty") == 0, "the helper names that day's boss only");
+ }
+
  std::cout << "endgame_doors_tests: " << gChecks << " checks PASS\n";
  return 0;
 }

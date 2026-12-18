@@ -728,6 +728,15 @@ struct Session {
   }
   return res;
  }
+ // What claimDaily508BountyIfMatched would pay for beating id today,
+ // stated at the rematch spot. "" when id is not today's bounty boss or
+ // the bounty is already claimed today.
+ std::string rematchBountyLine(BossId id) const {
+  const auto spec=computeDailySpecial(clock.day,bossProgress);
+  if(id==BossId::Count || spec.bountyBoss!=id || kaedama.lastBountyClaimedDay==clock.day) return "";
+  const int xp=effectiveXpGrant(bossVictoryXp(id,kaedama.tier,false),false);
+  return "Today's 508 Sparring Bounty: this win also pays +"+std::to_string(xp)+" XP and up to +3 Noodle Tickets each.";
+ }
  bool claimDaily508BountyIfMatched(BossId wonId,unsigned presence) {
   if((presence&4095u)==0u) return false;
   const auto spec=computeDailySpecial(clock.day,bossProgress);
@@ -4105,6 +4114,14 @@ struct Session {
     }
     return s+".";
    };
+   // The day's sparring bounty was only on the counter chalkboard, so
+   // a player at that boss's rematch spot never learned the win pays
+   // extra today. Own line, for the guide line cap.
+   const auto appendBountyLine=[&](BossId id) {
+    const std::string b=rematchBountyLine(id);
+    if(b.empty()) return;
+    head+='\n'; appendPlayerLabel(head,i); head+=": "; head+=b;
+   };
    if(const auto* shop=openShopAt(world.area,world.walkers[i].x,world.walkers[i].z,bossProgress)) {
     if(!head.empty()) head+="\n";
     appendPlayerLabel(head,i); head+=": "; head+=districtShopPrompt(*shop);
@@ -4119,10 +4136,10 @@ struct Session {
       // in completeGameMode.
       if(completeGameMode) { const std::string tasteNote=regionalShopFirstTasteNote(shopIdx,districtShopsTastedMask,presence,loadouts);
         if(!tasteNote.empty()) { head+='\n'; appendPlayerLabel(head,i); head+=": "; head+=tasteNote; } } }
-    if(rematchId!=BossId::Count) { head+='\n'; appendPlayerLabel(head,i); head+=": "; head+=rematchSuffix(rematchId); } // own line: shop prompt plus sparring suffix outgrew the 200-char guide line cap
+    if(rematchId!=BossId::Count) { head+='\n'; appendPlayerLabel(head,i); head+=": "; head+=rematchSuffix(rematchId); appendBountyLine(rematchId); } // own line: shop prompt plus sparring suffix outgrew the 200-char guide line cap
    } else if(rematchId!=BossId::Count) {
     if(!head.empty()) head+="\n";
-    appendPlayerLabel(head,i); head+=": "; head+=rematchSuffix(rematchId);
+    appendPlayerLabel(head,i); head+=": "; head+=rematchSuffix(rematchId); appendBountyLine(rematchId);
    } else if(const int w2=wave2Residents.nearest(world.area,world.walkers[i].x,world.walkers[i].z); w2>=0) {
     // Named NPC depth (2026-12-09): the resident prompt outranks the
     // plaque and WooBox prompts, matching the routing loop, where
