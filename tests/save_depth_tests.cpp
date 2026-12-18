@@ -66,6 +66,7 @@ int main() {
    const BossId id=static_cast<BossId>(i);
    if(id==BossId::SusanoChicken) continue;
    auto s=std::make_unique<Session>();
+   s->opening=MarketOpening::afterOrder(); // a defeated seal means the opening is long done (D21: no placement before it)
    s->bossProgress.bosses[static_cast<std::size_t>(i)].defeated=true;
    s->world.enter(presence);
    s->applyCheckpointPlacement(presence);
