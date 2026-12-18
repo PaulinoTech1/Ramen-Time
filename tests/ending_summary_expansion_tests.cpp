@@ -74,6 +74,20 @@ int main() {
     require(s.objectiveState().phase == Session::ObjectivePhase::None,
             "a fresh session has no objective phase yet");
   }
+  // --- Character sheet header (2026-12-18): the field ledger shows during the run ---
+  {
+    auto s = std::make_unique<Session>();
+    require(s->characterSheetHeader(1u).empty(), "a fresh run's Character sheet has no ledger header yet");
+    s->progress.defeats = 1;
+    const auto lost = s->characterSheetHeader(1u);
+    require(has(lost, "WORCESTER 100% FIELD LEDGER: ") && has(lost, "508 Plaques: 0/") && has(lost, "WooBoxes: 0/"),
+            "after the opening loss the Character sheet leads with the field ledger");
+    require(has(lost, "Worcester Ramen Passport: 0/18 shops sampled"), "the ledger header carries the Ramen Passport");
+    s->wooBoxes.foundMask = 1u;
+    require(has(s->characterSheetHeader(1u), "WooBoxes: 1/"), "the header counts a found WooBox");
+    require(!has(s->characterSheetHeader(1u), "Seals: 14/14"), "no Campaign Complete text mid-run");
+    require(s->campaignCompleteSummary(1u).empty(), "the Campaign Complete summary still waits for Susano");
+  }
   // --- Summary contents, field by field ---
   {
     BossProgress bp;

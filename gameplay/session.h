@@ -526,6 +526,17 @@ struct Session {
   if(activeShopBuff!=ShopBuffKind::None && activeShopBuffTicks>0) { out+=" | Active Buff: "; out+=shopBuffLabel(activeShopBuff); out+=" ("; out+=shopBuffRemainingText(activeShopBuffTicks); out+=")"; }
   return out;
  }
+ // The pause Character sheet's header. The Worcester Field Ledger (plaques,
+ // WooBoxes, district shops, soy sauces, broths) only showed inside the
+ // Campaign Complete summary, so during the run a player had no screen that
+ // said what was still out there to find. Past the opening the sheet now
+ // leads with the ledger; after Susano it is the full summary, as before.
+ std::string characterSheetHeader(unsigned presence) const {
+  auto summary=campaignCompleteSummary(presence);
+  if(!summary.empty()) return summary;
+  if(!progress.openingVictory && progress.defeats<=0) return "";
+  return worcesterLedgerText();
+ }
  FifthBowlEpilogue epilogue{};
  std::string epilogueText(unsigned presence) const {
   return epilogue.currentText(partyView(presence),worcesterLedger(),kaedama,customer.regularsServed);
