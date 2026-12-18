@@ -3802,6 +3802,30 @@ struct Session {
  // half the screen). The HUD quest is now the current step only: the lead sentence plus step 1 of a
  // numbered list, or the first two sentences of a long one. The full objective stays in the pause
  // menu's Quest Journal and on the map.
+ // The first route sentence (the first-gate direction, a guarded-gate
+ // form, or the Technocopia exit) at or after `from`, or "". A guarded
+ // gate the party has not met is two sentences ("A boss guards the east
+ // gate here in ... Defeat it first, then take the east gate."); both
+ // ride, since the first alone names no move.
+ static std::string routeSentenceAfter(const std::string& goal,std::size_t from) {
+  std::size_t at=from;
+  while(at<goal.size() && goal[at]==' ') ++at;
+  while(at<goal.size()) {
+   auto dot=goal.find(". ",at);
+   std::size_t stop=dot==std::string::npos?goal.size():dot+1;
+   const auto starts=[&](const char* p) { return goal.compare(at,std::char_traits<char>::length(p),p)==0; };
+   const bool guarded=starts("A boss guards the ");
+   if(starts("Take the ") || starts("Exit to Portland Street") || (starts("Defeat the ") && goal.find(", guarding the ",at)<stop) || guarded) {
+    if(guarded && dot!=std::string::npos) { const auto next=goal.find(". ",dot+2); stop=next==std::string::npos?goal.size():next+1; }
+    auto out=goal.substr(at,stop-at);
+    while(!out.empty() && out.back()==' ') out.pop_back();
+    return out.size()<=160?out:std::string{};
+   }
+   if(dot==std::string::npos) break;
+   at=dot+2;
+  }
+  return {};
+ }
  static std::string compactQuestStep(std::string goal) {
   if(goal.rfind("Next: ",0)==0) goal.erase(0,6);
   bool cut=false;
@@ -3812,7 +3836,16 @@ struct Session {
   if(goal.size()>170) {
    std::size_t end=std::string::npos,at=0;
    for(int sentence=0;sentence<2;sentence++) { const auto dot=goal.find(". ",at); if(dot==std::string::npos) break; end=dot+1; at=dot+2; }
-   if(end!=std::string::npos && end<goal.size()) { goal.erase(end); cut=true; }
+   if(end!=std::string::npos && end<goal.size()) {
+    // The cut kept the place and the seal count but dropped the first
+    // gate ("Take the east gate."), the one move a player needs from
+    // here, so the HUD Quest line read "A seal holder waits in the
+    // Canal District. Seals 0/14. More steps: ..." with no way out.
+    // The first route sentence of the dropped tail rides along.
+    const std::string kept=routeSentenceAfter(goal,end);
+    goal.erase(end); cut=true;
+    if(!kept.empty()) goal+=" "+kept;
+   }
   }
   while(!goal.empty() && goal.back()==' ') goal.pop_back();
   if(cut) goal+=" More steps: Pause > Quest Journal.";
