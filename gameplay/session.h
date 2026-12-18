@@ -3001,6 +3001,16 @@ struct Session {
  // readingOnWherePressed: player i made the last world press, that press
  // posted the banner on screen, and they still stand where they pressed
  // (inside 0.6). Not inside a shop: the interior has its own presses.
+ // Next fact on the next press: a landmark examine holds for 240 ticks,
+ // and a press inside that window used to do nothing at all. Once the
+ // player who started it has the banner on its last page (and it has
+ // been up half a second, so a double tap can't skip a fact), their next
+ // press ends it and the branch shows the next fact.
+ template<class Examine> void releaseReadExamine(Examine& e,unsigned i) {
+  if(!e.active || e.activePlayer!=static_cast<int>(i) || e.dialogueTicks>210 || ambientPaging()) return;
+  e.active=false; e.activePlayer=-1; e.dialogueTicks=0;
+  if constexpr(requires { e.activeEgg; }) e.activeEgg=-1;
+ }
  bool readingOnWherePressed(unsigned i) const {
   if(i>=12 || shopVisit.active || gearTest.active || static_cast<int>(i)!=ambientPressBy || ambientPressArea!=world.area) return false; // the pressure test's Confirm is a timed press, never a page turn
   if(ambientPressBanner.empty() || ambientText!=ambientPressBanner) return false;
@@ -9894,6 +9904,7 @@ struct Session {
     // the eggs; the east gate (6,0) sits 2.24 away, so the M2 gate rule
     // guards this branch exactly as the Totality wall and the Common do.
     if(world.area==AreaId::PortlandStreet && world.nearUnionStation(i) && !world.nearGate(i)) {
+     releaseReadExamine(unionStation,i);
      unionStation.interact(static_cast<int>(i),world.visits[4],presence);
      ambientText=unionStation.text(presence); ambientTextTicks=bannerDwellTicks(ambientText,240,longerPrompts);
      world.requireRelease(); return;
@@ -9997,11 +10008,13 @@ struct Session {
      world.requireRelease(); return;
     }
     if(world.area==AreaId::Market && world.nearGreenHillPark(i) && !world.nearGate(i)) {
+     releaseReadExamine(greenHillPark,i);
      greenHillPark.interact(static_cast<int>(i),world.visits[0],presence);
      ambientText=greenHillPark.text(presence); ambientTextTicks=bannerDwellTicks(ambientText,240,longerPrompts);
      world.requireRelease(); return;
     }
     if(world.area==AreaId::WorcesterCommon && turtle.nearStatue(world.walkers,i)) {
+     releaseReadExamine(turtle,i);
      turtle.interact(static_cast<int>(i),world.visits[3],presence);
      ambientText=turtle.text(presence); ambientTextTicks=bannerDwellTicks(ambientText,240,longerPrompts);
      world.requireRelease(); return;
@@ -10013,6 +10026,7 @@ struct Session {
     // 2.24 from the steps, so the M2 gate rule guards this branch exactly
     // as the Totality wall does.
     if(world.area==AreaId::WorcesterCommon && worcesterCommon.nearCommon(world.walkers,i) && !world.nearGate(i)) {
+     releaseReadExamine(worcesterCommon,i);
      worcesterCommon.interact(static_cast<int>(i),world.visits[3],presence);
      ambientText=worcesterCommon.text(presence); ambientTextTicks=bannerDwellTicks(ambientText,240,longerPrompts);
      world.requireRelease(); return;
@@ -10028,6 +10042,7 @@ struct Session {
     // gate conflict exists; the M2 gate guard is kept for consistency
     // with the other landmarks.
     if(world.area==AreaId::WorcesterCommon && world.nearMechanicsHall(i) && !world.nearGate(i)) {
+     releaseReadExamine(mechanicsHall,i);
      mechanicsHall.interact(static_cast<int>(i),world.visits[3],presence);
      ambientText=mechanicsHall.text(presence); ambientTextTicks=bannerDwellTicks(ambientText,240,longerPrompts);
      world.requireRelease(); return;
@@ -10044,6 +10059,7 @@ struct Session {
     // overlap, and the M2 gate rule guards this branch exactly as the
     // Common, the station, and the canal do.
     if(world.area==AreaId::WorcesterCommon && world.nearBancroftTower(i) && !world.nearGate(i)) {
+     releaseReadExamine(bancroftTower,i);
      bancroftTower.interact(static_cast<int>(i),world.visits[3],presence);
      ambientText=bancroftTower.text(presence); ambientTextTicks=bannerDwellTicks(ambientText,240,longerPrompts);
      world.requireRelease(); return;
@@ -10077,6 +10093,7 @@ struct Session {
     // at (0,-2), outside its radius-2 trigger, so a north-gate press
     // travels without this guard; the guard stays as belt-and-braces.
     if(world.area==AreaId::SouthbridgeStreet && totalityWall.nearWall(world.walkers,i) && !world.nearGate(i)) {
+     releaseReadExamine(totalityWall,i);
      totalityWall.interact(static_cast<int>(i),world.visits[7],presence);
      ambientText=totalityWall.text(presence); ambientTextTicks=bannerDwellTicks(ambientText,240,longerPrompts);
      world.requireRelease(); return;
@@ -10103,11 +10120,13 @@ struct Session {
       bettysInterior.totalInteractions=std::clamp(bettysInterior.totalInteractions+1,0,100000);
       ambientTextTicks=bannerDwellTicks(ambientText,240,longerPrompts);
      } else if(bettysExterior.sequenceComplete) {
+      releaseReadExamine(bettysInterior,i);
       bettysInterior.interact(static_cast<int>(i),world.visits[7],presence);
       // Tour count parity with Miss Ramen: the beat count and the
       // leaving-restarts rule are stated, not discovered.
       ambientText=bettysInterior.text(presence)+"\nTour beat "+std::to_string(std::clamp(bettysInterior.interactionsThisVisit,0,HurricaneBettysInterior::stepCount()))+" of "+std::to_string(HurricaneBettysInterior::stepCount())+". Stay on Southbridge Street until the #812 is cooked; leaving restarts the count."; ambientTextTicks=bannerDwellTicks(ambientText,240,longerPrompts);
      } else if(bettysExterior.nearNextFeature(world.walkers,i,world.visits[7])) {
+      releaseReadExamine(bettysExterior,i);
       bettysExterior.interact(static_cast<int>(i),world.visits[7],presence);
       ambientText=bettysExterior.text(presence); ambientTextTicks=bannerDwellTicks(ambientText,240,longerPrompts);
      } else {
@@ -10129,6 +10148,7 @@ struct Session {
     // for a player standing at the gate, so the M2 gate rule guards
     // this branch exactly as Union Station does.
     if(world.area==AreaId::Canal && world.nearBlackstoneCanal(i) && !world.nearGate(i)) {
+     releaseReadExamine(blackstoneCanal,i);
      blackstoneCanal.interact(static_cast<int>(i),world.visits[1],presence);
      ambientText=blackstoneCanal.text(presence); ambientTextTicks=bannerDwellTicks(ambientText,240,longerPrompts);
      world.requireRelease(); return;
@@ -10142,6 +10162,7 @@ struct Session {
     // spawn here, but the fixed landmarks route before them. The M2
     // gate guard is kept for consistency with the other landmarks.
     if(world.area==AreaId::NorwichStreet && world.nearAntiquarianSociety(i) && !world.nearGate(i)) {
+     releaseReadExamine(antiquarianSociety,i);
      antiquarianSociety.interact(static_cast<int>(i),world.visits[8],presence);
      ambientText=antiquarianSociety.text(presence); ambientTextTicks=bannerDwellTicks(ambientText,240,longerPrompts);
      world.requireRelease(); return;
@@ -10155,6 +10176,7 @@ struct Session {
     {
      const int egg=easterEggs.nearestEgg(world.walkers[i].x,world.walkers[i].z,world.area);
      if(egg>=0) {
+      releaseReadExamine(easterEggs,i);
       easterEggs.interact(static_cast<int>(i),egg,presence);
       ambientText=easterEggs.text(presence); ambientTextTicks=bannerDwellTicks(ambientText,240,longerPrompts);
       world.requireRelease(); return;
