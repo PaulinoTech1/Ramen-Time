@@ -109,6 +109,12 @@ int main() {
   require(s.objectiveState().phase==Session::ObjectivePhase::Recovery,"lost opening: errand phase");
   require(has(s.questGuidance(),"Southbridge Street. Press Square (Collect) to return to the Market, then take the west gate to Portland Street and the south gate."),"Canal errand line keeps the way home");
  }
+ // A two-sentence goal is not cut to one: the Convergence line in the Common keeps its seats and press.
+ {
+  HEAP_SESSION(s); setup(s,AreaId::WorcesterCommon,14); grantGoldenDefeat(s);
+  require(s.objectiveState().phase==Session::ObjectivePhase::Convergence,"Convergence phase in the Common");
+  require(s.questGuidance()=="Quest: Begin the Ramen Convergence here at Worcester Common to wake the Domain. Seven bowls at the seven seats of the convergence disc on the east side: walk to each seat and press Confirm to offer its bowl.","in-area Convergence Quest line keeps where and how");
+ }
  // No route sentence in the tail: the cut line is unchanged.
  {
   HEAP_SESSION(s); setup(s,AreaId::Market,14);
