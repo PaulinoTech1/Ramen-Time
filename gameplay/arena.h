@@ -638,8 +638,8 @@ struct Arena {
   }
   if(combat) {
    if(targetHealth<=0 && boss.state!=BossState::Transition && boss.state!=BossState::Defeated) {
-    if(boss.phase==1 && finalPhase>=2) { boss.beginTransition(2); clearAllLocks(); targetHealth=phaseMaxHealth; for(auto& e:eggs) e.active=false; for(auto& p:players) if(p.present) p.events|=2048; }
-    else if(boss.phase==2 && finalPhase>=3) { boss.beginTransition(3); clearAllLocks(); targetHealth=phaseMaxHealth; for(auto& e:eggs) e.active=false; for(auto& p:players) if(p.present) p.events|=2048; }
+    if(boss.phase==1 && finalPhase>=2) { boss.beginTransition(2); clearAllLocks(); burnTicks=0; burnTick=0; garlicMarkTicks=0; garlicMarkCutsDamage=false; targetHealth=phaseMaxHealth; for(auto& e:eggs) e.active=false; for(auto& p:players) if(p.present) p.events|=2048; }
+    else if(boss.phase==2 && finalPhase>=3) { boss.beginTransition(3); clearAllLocks(); burnTicks=0; burnTick=0; garlicMarkTicks=0; garlicMarkCutsDamage=false; targetHealth=phaseMaxHealth; for(auto& e:eggs) e.active=false; for(auto& p:players) if(p.present) p.events|=2048; }
     else { if(boss.state!=BossState::Defeated) defeatTick=ticks; if(boss.phase==3) poltriumphDefeated=true; boss.defeat(); for(auto& p:players) { if(boss.phase!=3) { p.poisonDoses=0; p.poisonTicks=0; } } return; }
    }
    boss.enraged=targetHealth<=phaseMaxHealth/4; // final scream / terrible geometry
