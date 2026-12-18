@@ -3,6 +3,7 @@
 #include "gear_effect.h"
 #include "loadouts.h"
 #include "players.h"
+#include "synergies.h"
 #include <string>
 #include <vector>
 namespace ramen {
@@ -190,6 +191,51 @@ inline std::string ingredientLead(const PlayerLoadout& l,unsigned visitedAreas) 
  }
  return "";
 }
+// Ingredient pairings (2026-12-18): synergies are the biggest way an
+// ingredient builds the player up, but no screen said which
+// ingredients combine. The Synergies line lists only live ones, so a
+// player owning Nori and Chicken Fat Oil never learned that equipping
+// both is Featherlight Bowl. The Ingredients row now names, for the
+// selected ingredient, one synergy it belongs to that is not already
+// live, with its effect and partners. One whose partners the player
+// already owns wins (equip and go); otherwise the one with the fewest
+// partners still to find (a reason to go looking). Ingredients are not spoilers (their
+// unlock text already says where each comes from); bosses are never
+// named here.
+inline std::string ingredientPairingText(int item,const PlayerLoadout& l) {
+ if(item<0 || item>=static_cast<int>(kIngredients.size())) return "";
+ const std::string_view self(kIngredients[static_cast<std::size_t>(item)].id);
+ const auto live=activeSynergies(effectiveIngredientIds(l));
+ const auto owns=[&l](int idx){ return idx>=0 && idx<static_cast<int>(kIngredients.size()) && (l.ownedIngredients&(1u<<static_cast<unsigned>(idx)))!=0; };
+ const SynergyDef* best=nullptr; int bestMissing=0;
+ for(const auto& s:kSynergies) {
+  bool member=false;
+  for(int r=0;r<s.requiredCount;r++) if(self==s.required[static_cast<std::size_t>(r)]) member=true;
+  if(!member) continue;
+  bool isLive=false;
+  for(const auto& id:live) if(id==s.id) isLive=true;
+  if(isLive) continue;
+  int missing=0;
+  for(int r=0;r<s.requiredCount;r++) { const char* id=s.required[static_cast<std::size_t>(r)]; if(self!=id && !owns(ingredientIndex(id))) ++missing; }
+  if(best==nullptr || missing<bestMissing) { best=&s; bestMissing=missing; } // catalog order breaks ties
+ }
+ if(best==nullptr) return "";
+ const auto& syn=*best;
+ std::string out="Pairs with ";
+ int listed=0, partnerCount=0;
+ for(int r=0;r<syn.requiredCount;r++) if(self!=syn.required[static_cast<std::size_t>(r)] && ingredientIndex(syn.required[static_cast<std::size_t>(r)])>=0) ++partnerCount;
+ for(int r=0;r<syn.requiredCount;r++) {
+  const char* id=syn.required[static_cast<std::size_t>(r)];
+  const int idx=ingredientIndex(id);
+  if(self==id || idx<0) continue;
+  if(listed>0) out+=listed+1==partnerCount?" and ":", ";
+  out+=kIngredients[static_cast<std::size_t>(idx)].name;
+  if(!owns(idx)) out+=" (not found yet)";
+  ++listed;
+ }
+ out+=std::string(" for ")+syn.name+": "+syn.effect;
+ return out;
+}
 inline std::string bowlBuilderText(const BowlBuilder& b,const std::array<CharacterLevel,12>& levels,const std::array<PlayerLoadout,12>& loadouts,unsigned presence,const std::array<TechniqueMastery,12>* mastery=nullptr,unsigned gearWornMask=0,unsigned gearOwnedMask=0,unsigned visitedAreas=1u) {
  std::string text=b.open?"BOWL BUILDER | Left/Right: section | Up/Down: choose | Confirm: equip/spend point | Circle: close\n":"";
  if(!b.open) return text;
@@ -226,6 +272,12 @@ inline std::string bowlBuilderText(const BowlBuilder& b,const std::array<Charact
    if(equipped) text+=" | Equipped";
   }
   if(sec==1) {
+   if(!list.empty()) {
+    const int listSize=static_cast<int>(list.size());
+    const int item=list[static_cast<std::size_t>(((b.cursor[i]%listSize)+listSize)%listSize)];
+    const auto pairs=ingredientPairingText(item,l);
+    if(!pairs.empty()) text+=" | "+pairs;
+   }
    const int found=ownedIngredientCount(l);
    text+=" | "+std::to_string(found)+"/"+std::to_string(kIngredients.size())+" found";
    if(found<static_cast<int>(kIngredients.size())) { const auto lead=ingredientLead(l,visitedAreas); if(!lead.empty()) text+=" | Lead: "+lead; }
