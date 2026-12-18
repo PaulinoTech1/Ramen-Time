@@ -107,7 +107,12 @@ int main() {
   require(!owns(s.loadouts[3],"thin_alkaline_noodles"),"an absent player receives nothing");
   require(s.ambientText.find("New in the Bowl Builder for "+playerLabel(0)+", "+playerLabel(2)+": Thin Alkaline Noodles")!=std::string::npos,"the banner names exactly who got it:\n"+s.ambientText);
   require(s.ambientText.find(kPantryVendors[0].lines[2])!=std::string::npos,"the gift carries the rumor about the next vendor");
-  releaseTick(s,7); press(s,0,7);
+  // The gift runs past one screen: Confirm at the cart reads it through
+  // (the ingredient note and the rumor) before the next line.
+  { const std::string gift=s.ambientText; int turns=0;
+    for(int k=0;k<8;k++) { releaseTick(s,7); if(!s.ambientPaging()) break; const int page=s.ambientPage; press(s,0,7); require(s.ambientText==gift && s.ambientPage==page+1,"Confirm at the cart shows the rest of the gift"); ++turns; }
+    require(turns>0,"the gift line pages"); }
+  press(s,0,7);
   require(s.ambientText==kPantryVendors[0].lines[0],"once everyone present owns it, the vendor talks: first line");
   releaseTick(s,7); press(s,0,7);
   require(s.ambientText==kPantryVendors[0].lines[1],"second line");

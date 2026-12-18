@@ -64,6 +64,9 @@ int main() {
   for(int t=0;t<400;t++) s.step(in,1); // past the 6 s page dwell
   require(s.ambientTextTicks>0,"player-paced lore holds while pages remain");
   require(s.ambientPage==0,"no auto page turn");
+  // A pet that wandered up beside the player takes the press (Confirm
+  // pets it); keep them across the hall so the press is unclaimed.
+  for(auto& p:s.streetPets.pets) { p.x=-5.f; p.z=-6.f; p.vx=0.f; p.vz=0.f; p.waitTicks=400; }
   in[0].interact=true; s.step(in,1);
   require(s.ambientPage==1,"Confirm advances page");
   in[0].interact=false; s.step(in,1);

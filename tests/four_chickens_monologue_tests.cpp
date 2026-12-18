@@ -38,6 +38,15 @@ static void pressInteract(Session& s,unsigned presence=1) {
  Inputs in=idle(); in[0].interact=true; s.step(in,presence);
  s.step(idle(),presence);
 }
+// A page longer than one screen reads through on Confirm before the
+// next page (the banner shows one screen at a time).
+static void readRest(Session& s) {
+ for(int k=0;k<8 && s.ambientPaging();k++) {
+  const std::string t=s.ambientText; const int page=s.ambientPage;
+  pressInteract(s);
+  require(s.ambientText==t && s.ambientPage==page+1,"Confirm shows the rest of the page first");
+ }
+}
 static void markSeals(Session& s,int n) {
  int done=0;
  for(const auto& def:kBossDefs) {
@@ -139,7 +148,7 @@ int main() {
  require(has(s.ambientText,pages[0].c_str()),"banner carries verbatim page");
  require(s.npcDialogueSpeech==std::string("MARTY VALE: ")+pages[0],"speech is page one, scoped");
  require(has(speakableText(s,1),"MARTY VALE: "),"speakable while showing");
- pressInteract(s);
+ readRest(s); pressInteract(s);
  require(s.fourChickens.page==1,"second Confirm advances");
  require(has(s.ambientText,pages[1].c_str()),"banner page two verbatim");
 
@@ -158,11 +167,12 @@ int main() {
  // Full run through Session: every page, then end, then repeat.
  s.world.walkers[0].x=kFourChickensX; s.world.walkers[0].z=kFourChickensZ;
  for(int i=0;i<m.pageCount();i++) {
+  if(i>0) readRest(s);
   pressInteract(s);
   require(s.fourChickens.page==i,"session page order");
   require(has(s.ambientText,pages[static_cast<std::size_t>(i)].c_str()),"session page verbatim");
  }
- pressInteract(s);
+ readRest(s); pressInteract(s);
  require(!s.fourChickens.active(),"session press past end closes");
  pressInteract(s);
  require(s.fourChickens.active() && s.fourChickens.page==0,"session repeat from page one");
