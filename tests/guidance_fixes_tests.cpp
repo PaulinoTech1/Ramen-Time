@@ -532,7 +532,7 @@ int main() {
   // Economy depth 5: the line also states the shortfall.
   const std::string nt=resultText(d);
   require(nt.rfind("Not enough noodle tickets for "+std::string(kMenu[0].name)+": need ",0)==0,"counter NoTickets states the shortfall");
-  require(nt.find("Earn tickets by cooking (first cook +2), serving Mabel (first service +3), or winning fights.")!=std::string::npos,"counter NoTickets names cooking, Mabel, and fight sources");
+  require(nt.find("Earn tickets by winning fights or serving the day's counter regular (once a day, after Mabel); your first cook (+2) and first Mabel bowl (+3) pay once.")!=std::string::npos,"counter NoTickets leads with the repeatable sources (fights, the daily regular) and marks the one-time ones");
   d.last=MealResult::Ordered;
   require(lacks(resultText(d),"Win fights"),"other results stay unchanged");
   const std::string mt=MissRamenInterior::missResultText(MealResult::NoTickets,0,d);
