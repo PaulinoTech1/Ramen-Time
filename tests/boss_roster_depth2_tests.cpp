@@ -44,6 +44,9 @@ int main() {
  {
   require(has(bossPhaseLine(BossId::GoldenChicken,2),"Phase 2"),"Golden phase 2 announces itself");
   require(has(bossPhaseLine(BossId::GoldenChicken,3),"Phase 3"),"Golden phase 3 announces itself");
+  // Phase 3 poison ignores Blanch and Shock's dodge cure (arena.h skips it
+  // when boss.phase==3), so the announcement names the cure that works.
+  require(has(bossPhaseLine(BossId::GoldenChicken,3),"Dodging won't clear this poison") && has(bossPhaseLine(BossId::GoldenChicken,3),"Guard + Confirm to drink an antidote"),"Golden phase 3 says dodging won't cure its poison and names the antidote");
   require(bossPhaseLine(BossId::GoldenChicken,2)!=bossPhaseLine(BossId::GoldenChicken,3),"Golden phase lines differ");
   for(int stage=2;stage<=5;++stage) {
    const std::string line=bossPhaseLine(BossId::SusanoChicken,stage);
