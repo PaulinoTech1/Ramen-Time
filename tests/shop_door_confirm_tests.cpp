@@ -210,6 +210,7 @@ int main() {
   press(s,presence);
   require((s.loadouts[0].ownedIngredients&(1u<<static_cast<unsigned>(ing)))!=0,std::string(shop.shopName)+": the press grants the named ingredient");
   require(s.meal.diners[0].tickets==std::min(kMaxTickets,ticketsBefore+u.bonusTickets),std::string(shop.shopName)+": the press pays the named tickets");
+  require(s.ambientText.find("\nTaste all 18 district shops for the Master Chef Bowl, Double Soup and +5 Noodle Tickets: 17 shops to go.")!=std::string::npos,std::string(shop.shopName)+": a first taste names the all-shops goal");
   s.ambientText.clear(); s.ambientTextTicks=0;
   s.step(idle(),presence);
   s.world.walkers[0].x=shop.x; s.world.walkers[0].z=shop.z;
@@ -224,6 +225,23 @@ int main() {
   require(regionalShopFirstTasteNote(5,0u,1u,lo)=="First taste here: +2 Noodle Tickets each.","an owned ingredient is not claimed as a new unlock");
   require(regionalShopFirstTasteNote(5,1u<<5,1u,lo).empty(),"a tasted shop has no note");
   require(regionalShopFirstTasteNote(-1,0u,1u,lo).empty() && regionalShopFirstTasteNote(kDistrictShopCount,0u,1u,lo).empty(),"a corrupt shop index has no note");
+ }
+ {
+  // The all-shops goal counts down, and the last stamp shows the reward instead.
+  require(masterTasterGoalLine(0u)=="Taste all 18 district shops for the Master Chef Bowl, Double Soup and +5 Noodle Tickets: 18 shops to go.","the goal names all eighteen");
+  require(masterTasterGoalLine((1u<<kDistrictShopCount)-1u-(1u<<4))=="Taste all 18 district shops for the Master Chef Bowl, Double Soup and +5 Noodle Tickets: 1 shop to go.","one shop left reads singular");
+  require(masterTasterGoalLine((1u<<kDistrictShopCount)-1u).empty(),"no goal once every shop is tasted");
+  const auto& shop=kDistrictRamenShops[1];
+  HEAP_SESSION(s);
+  exploreIn(s,shop.area,presence); defeatAll(s); s.completeGameMode=true;
+  s.stuggle.present=false;
+  s.districtShopsTastedMask=(1u<<kDistrictShopCount)-1u-(1u<<1);
+  s.world.walkers[0].x=shop.x; s.world.walkers[0].z=shop.z;
+  s.step(idle(),presence); s.step(idle(),presence);
+  s.world.walkers[0].x=shop.x; s.world.walkers[0].z=shop.z;
+  press(s,presence);
+  require(s.ambientText.find("MASTER TASTER OF THE 508: Master Chef Bowl")!=std::string::npos,"the eighteenth taste pays the Master Chef Bowl");
+  require(s.ambientText.find("Taste all 18")==std::string::npos,"the eighteenth taste shows no goal line");
  }
  {
   // Outside the campaign the first taste pays nothing extra, so nothing is promised.
