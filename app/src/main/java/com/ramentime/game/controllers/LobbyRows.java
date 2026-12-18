@@ -54,6 +54,17 @@ final class LobbyRows {
  static String newGameLabel(boolean hasSave) { return hasSave?"New game":"Start new game"; }
  static boolean continueFocusedFirst(boolean hasSave) { return hasSave; }
  static boolean overwriteWarning(boolean newGame,boolean slotOccupied) { return newGame && slotOccupied; }
+ /** D17 (HW-0, reproduced 3 of 4 launches in HW-1b): the save-slot dialog sometimes opened with
+  * no focus, so the pad's first Confirm did nothing until a D-pad press. The dialog now opens
+  * with a row focused and highlighted: Continue on the first saved slot, New game on the first
+  * empty slot, so the first Confirm acts on a row the player can see and never erases a save.
+  * New game with every slot full opens with no row picked (-1): the player chooses which save
+  * to overwrite, and the overwrite still asks with Cancel focused. */
+ static int slotDialogDefaultRow(boolean newGame,boolean[] occupied) {
+  if(occupied==null) return -1;
+  for(int slot=0;slot<occupied.length;slot++) if(occupied[slot]!=newGame) return slot;
+  return -1;
+ }
  static String slotChoiceLabel(String summary,boolean occupied,boolean newGame) {
   return !occupied && !newGame?summary+" (nothing to continue)":summary;
  }

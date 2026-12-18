@@ -45,6 +45,20 @@ public final class MenusDepth4Checks {
   check(LobbyRows.slotChoiceLabel("Slot 2 - Empty",false,true).equals("Slot 2 - Empty"),"empty new-game slot reads plainly");
   check(LobbyRows.slotChoiceLabel("Slot 1 - Seals 3/14 - Day 2",true,false).equals("Slot 1 - Seals 3/14 - Day 2"),"occupied continue slot reads plainly");
   check(LobbyRows.slotChoiceLabel("Slot 1 - Seals 3/14 - Day 2",true,true).equals("Slot 1 - Seals 3/14 - Day 2"),"occupied new-game slot reads plainly");
+  // D17: the slot dialog opens on a row the first Confirm can act on.
+  check(LobbyRows.slotDialogDefaultRow(false,new boolean[]{false,true,true,false})==1,"Continue opens on the first saved slot");
+  check(LobbyRows.slotDialogDefaultRow(true,new boolean[]{true,false,false,true})==1,"New game opens on the first empty slot");
+  check(LobbyRows.slotDialogDefaultRow(true,new boolean[]{false,false,false,false})==0,"a fresh New game opens on slot 1");
+  check(LobbyRows.slotDialogDefaultRow(true,new boolean[]{true,true,true,true})==-1,"New game with every slot full picks no save to erase");
+  check(LobbyRows.slotDialogDefaultRow(false,new boolean[]{false,false,false,false})==-1,"Continue with no save picks no row");
+  check(LobbyRows.slotDialogDefaultRow(false,null)==-1 && LobbyRows.slotDialogDefaultRow(true,new boolean[0])==-1,"no slots, no row");
+  for(int mask=0;mask<16;mask++) for(int ng=0;ng<2;ng++) {
+   boolean[] occ=new boolean[4]; for(int k=0;k<4;k++) occ[k]=(mask&(1<<k))!=0;
+   int row=LobbyRows.slotDialogDefaultRow(ng==1,occ);
+   if(ng==1) check(row<0 || !occ[row],"New game never opens on a saved slot");
+   else check(row<0 || occ[row],"Continue never opens on an empty slot");
+   check((row<0)==(ng==1?mask==15:mask==0),"a row is picked whenever one fits");
+  }
   // D3 (cert 58eddb6): on a fresh campaign "New game" warned "Your saved campaign will be erased" and Continue
   // was offered with no save. The lobby asks LobbyRows, given whether any campaign save exists.
   check(!LobbyRows.continueShown(false),"D3: no save, no Continue button");

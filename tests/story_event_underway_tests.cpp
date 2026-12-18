@@ -7,7 +7,10 @@
 //  - the objective (story guide, map marker, journal) says the player's
 //    part comes first while under way, and "A choice is waiting." once
 //    the event is done and the debrief really waits,
+//  - the counter signal and the cook's line say Under way, not Ready,
+//    while the event waits, and a real choice elsewhere still wins,
 //  - the Session's Market guide for The Listening Bowl, end to end.
+#include <algorithm>
 #include <array>
 #include <cstdlib>
 #include <iostream>
@@ -94,6 +97,44 @@ int main() {
   QuestLog log; log.stages[static_cast<std::size_t>(quest)]=2;
   for(int m=0;m<256;m++) { log.marks[static_cast<std::size_t>(quest)]=static_cast<std::uint8_t>(m); require(!storyEventUnderway(quest,log),"quest "+std::to_string(quest)+" is never under way"); }
  }
+ // The counter signal and the cook's line, per event quest.
+ for(const int quest:eventQuests) {
+  const std::string tag="quest "+std::to_string(quest);
+  const int clock=storyBranchClock(quest);
+  Session s; s.story.visits=clock; s.quests.stages[static_cast<std::size_t>(quest)]=2;
+  int seenReady=0,seenUnderway=0;
+  for(int m=0;m<256;m++) {
+   s.quests.marks[static_cast<std::size_t>(quest)]=static_cast<std::uint8_t>(m);
+   const std::string sig=s.counterSignalLine();
+   const char* cook=s.cookQuestStageLine();
+   const std::string cookLine=cook!=nullptr?cook:"";
+   if(storyEventUnderway(quest,s.quests)) {
+    ++seenUnderway;
+    require(sig=="[>] Under way: a story needs your part first. Its choice waits at the counter until then.",tag+" marks "+std::to_string(m)+": under way, the counter signal says so ("+sig+")");
+    require(has(cookLine,"Do your part first") && !has(cookLine,"A choice is waiting"),tag+": under way, the cook says the player's part comes first");
+   } else {
+    ++seenReady;
+    require(sig=="[?] Ready at the counter: a story choice is waiting.",tag+" marks "+std::to_string(m)+": not under way, the counter signal is Ready");
+    require(has(cookLine,"A choice is waiting at the counter"),tag+": not under way, the cook says a choice waits");
+   }
+  }
+  require(seenReady>0 && seenUnderway>0,tag+": both signals are reachable");
+ }
+ // A real choice at the counter still wins over an event under way.
+ {
+  Session s; const int clock=std::max(storyBranchClock(kListeningQuest),storyBranchClock(kTableQuest)); s.story.visits=clock;
+  s.quests.stages[kListeningQuest]=2; s.quests.stages[kTableQuest]=2;
+  for(int m=0;m<256 && !listenSitting(s.quests);m++) s.quests.marks[kListeningQuest]=static_cast<std::uint8_t>(m);
+  require(listenSitting(s.quests) && !tableSitting(s.quests),"one event under way, one choice open");
+  require(storyAtBranch(kListeningQuest,clock,s.quests) && storyAtBranch(kTableQuest,clock,s.quests),"both are at their branch");
+  require(s.counterSignalLine()=="[?] Ready at the counter: a story choice is waiting.","the open choice keeps the counter Ready");
+  require(has(s.cookQuestStageLine(),"A choice is waiting at the counter"),"the cook names the open choice");
+ }
+ // Nothing pending: no Under way signal and no cook line.
+ {
+  Session s; s.story.visits=storyBranchClock(kListeningQuest);
+  require(s.counterSignalLine().empty() && s.cookQuestStageLine()==nullptr,"no quests: no signal, no cook line");
+ }
  // End to end: The Listening Bowl's brief taken, the bench waiting.
  {
   Session s; s.opening=MarketOpening::afterOrder(); s.arena.setPresence(1); for(auto& p:s.arena.players) p.health=0;
@@ -104,6 +145,7 @@ int main() {
   for(int i=0;i<4;i++) { Inputs in{}; in[0].connected=true; s.step(in,1); }
   std::string guide=s.explorationGuideText(1);
   require(has(guide,"Story quest: The Listening Bowl") && has(guide,"A choice is waiting"),"before the brief, the Market guide says a choice waits");
+  require(s.counterSignalLine()=="[?] Ready at the counter: a story choice is waiting.","before the brief, the counter signal is Ready");
   QuestLog& log=s.quests;
   for(int m=0;m<256 && !listenSitting(log);m++) log.marks[kListeningQuest]=static_cast<std::uint8_t>(m);
   require(listenSitting(log),"a sitting state exists");
@@ -111,6 +153,7 @@ int main() {
   require(has(guide,"Story quest: The Listening Bowl") && has(guide,"Your part comes first"),"sitting: the story line says the event comes first");
   require(!has(guide,"The Listening Bowl. The practitioner listens instead of ordering. Sit with the room and see what listening does. A choice is waiting"),"sitting: no stale choice line");
   require(has(guide,"empty stool"),"sitting: the bench line still says where to go");
+  require(has(s.counterSignalLine(),"[>] Under way") && !has(guide,"Ready at the counter"),"sitting: the counter signal says Under way, and nothing says Ready");
   const QuestDerivationInputs in{s.quests,s.story,s.hospital,s.fortune,s.winter,s.world};
   const auto markers=questMapMarkers(in,&s.bossProgress);
   bool marker=false; for(const auto& mk:markers) if(has(mk.line,"The Listening Bowl")) { marker=true; require(has(mk.line,"Your part comes first") && !has(mk.line,"A choice is waiting"),"sitting: the map marker agrees"); }
