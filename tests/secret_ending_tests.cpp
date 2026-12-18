@@ -62,6 +62,8 @@ static void startFight(Session& s) {
  s.step(idle(),15); // clear the post-enter hold
  s.step(press(0),15);
  s.step(idle(),15); // release the press
+ // Confirm on "more" reads the offer through to its accept line.
+ for(int pg=0;pg<8 && s.ambientPaging();pg++) { s.step(press(0),15); s.step(idle(),15); }
  s.step(press(0),15);
  require(s.regional.has_value() && s.regional->id()==BossId::SusanoChicken,"the choice starts the Susano Chicken fight");
 }

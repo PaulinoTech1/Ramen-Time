@@ -170,6 +170,8 @@ int main() {
   s.step(press(0),15);
   require(s.susanoChoice.active,"the first press at the open gate offers the choice");
   s.step(idle(),15); // release the press
+  // Confirm on "more" reads the offer through to its accept line.
+  for(int pg=0;pg<8 && s.ambientPaging();pg++) { s.step(press(0),15); s.step(idle(),15); require(!s.regional.has_value(),"reading the offer starts no fight"); }
   s.step(press(0),15);
   require(s.regional.has_value() && s.regional->id()==BossId::SusanoChicken,"the second press starts the Susano Chicken fight");
   s.step(idle(),15);

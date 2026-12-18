@@ -2135,7 +2135,10 @@ struct Session {
  }
  int ambientPageCount() const { return bannerPageCount(ambientText); }
  bool ambientPaging() const {
-  return ambientTextTicks>0 && ambientPageCount()>1 && ambientPage<ambientPageCount()-1;
+  // A banner posted this tick shows its first page (ambientBannerText
+  // reads the page the same way); the page index resets next tick.
+  const int page=(ambientPageSource==ambientText)?ambientPage:0;
+  return ambientTextTicks>0 && ambientPageCount()>1 && page<ambientPageCount()-1;
  }
  std::string ambientBannerText(unsigned presence) const {
   // Phase E2: display one page (<=170 chars); ambientText stays the
@@ -2994,6 +2997,15 @@ struct Session {
   const int here=nearestPantryVendor(world.area,world.walkers[i].x,world.walkers[i].z);
   if(here<0) return false;
   return ambientPressArea!=world.area || nearestPantryVendor(ambientPressArea,ambientPressX,ambientPressZ)!=here;
+ }
+ // readingOnWherePressed: player i made the last world press, that press
+ // posted the banner on screen, and they still stand where they pressed
+ // (inside 0.6). Not inside a shop: the interior has its own presses.
+ bool readingOnWherePressed(unsigned i) const {
+  if(i>=12 || shopVisit.active || gearTest.active || static_cast<int>(i)!=ambientPressBy || ambientPressArea!=world.area) return false; // the pressure test's Confirm is a timed press, never a page turn
+  if(ambientPressBanner.empty() || ambientText!=ambientPressBanner) return false;
+  const float dx=world.walkers[i].x-ambientPressX,dz=world.walkers[i].z-ambientPressZ;
+  return dx*dx+dz*dz<=0.36f;
  }
  // ownMonologuePagesLeft: player i is listening to a monologue whose
  // current page is the banner and runs past one screen. Confirm shows
@@ -5735,6 +5747,12 @@ struct Session {
  // pages on Confirm at that same thing, and yields to any other.
  AreaId ambientPressArea{AreaId::Count};
  float ambientPressX{},ambientPressZ{};
+ // Read on where you pressed: who made the last world press, the banner
+ // that press posted, and the text before it (captured one step later,
+ // after the press branch ran). Transient, never saved.
+ int ambientPressBy{-1};
+ bool ambientPressCapture{};
+ std::string ambientPressPrior,ambientPressBanner;
  std::array<bool,12> ambientConfirmHeld{};
  std::string pendingBannerText;
  int pendingBannerTicks{};
@@ -8962,6 +8980,7 @@ struct Session {
   // no gate, boss, shop, or chat target for that player), Dodge
   // dismisses it, and the timer holds while pages remain so lore
   // never pins on a 29-44 s dwell nor expires mid-read.
+  if(ambientPressCapture) { ambientPressCapture=false; if(ambientText!=ambientPressPrior) ambientPressBanner=ambientText; }
   if(ambientText!=ambientPageSource) { ambientPageSource=ambientText; ambientPage=0; }
   if(world.exploring && ambientPaging()) {
    for(unsigned i=0;i<12;i++) {
@@ -8984,7 +9003,16 @@ struct Session {
      for(std::size_t c=0;c<cands.size() && !ownLine;c++) { const std::string name=talkCandidateName(cands[c]); ownLine=!name.empty() && ambientText.rfind(name+": ",0)==0; }
      if(door!=nullptr && ambientText.rfind(std::string(door->chefName)+": ",0)==0) ownLine=true;
     }
-    if(world.nearGate(i) || bossChallengeAt(i)!=BossId::Count || interactClaimedAboveChats(i)
+    // Read on where you pressed: the player who posted this banner, still
+    // standing where they pressed, turns its pages before anything at
+    // that spot gets a second press (Betty's sign used to answer with a
+    // "walk to the plaque" hint, a Convergence seat speech with the
+    // talker beside the circle). The press that posted it was not taken
+    // by the gate or a boss door (it would have travelled or stepped
+    // inside), so those wait for the last page too. Guard+Confirm and an
+    // armed boss challenge still win.
+    const bool readOn=readingOnWherePressed(i) && !in[i].guard && pendingBossChallengeBy!=static_cast<int>(i);
+    if(!readOn && (world.nearGate(i) || bossChallengeAt(i)!=BossId::Count || interactClaimedAboveChats(i)
        || (!cands.empty() && !ownLine && !(ownMonologuePagesLeft(i) && !interactClaimedAboveMonologues(i)))
        || nearestSundayHallSpot(world.area,world.walkers[i].x,world.walkers[i].z,sundayHallOpenNow())>=0
        || nearestRecipeTrace(quests,world.area,world.walkers[i].x,world.walkers[i].z)>=0
@@ -9005,12 +9033,17 @@ struct Session {
        || (nearStoryNpcBody(world.area,world.walkers[i].x,world.walkers[i].z) && nearestPantryVendor(world.area,world.walkers[i].x,world.walkers[i].z)<0)
        || stuggleClaimsPress(i)
        || (in[i].guard && rematchableBossAt(i)!=BossId::Count)
-       || laterChainTakesPressFromPage(i)) continue; // Anselm, Amos, Silas, Vera, Marty, Odell, Marisol, the story bodies and the Stuggle Brother answer themselves; a Guard+Confirm rematch, and a resident, sighting, evidence, plaque, WooBox, marker, the booth, the mat or a pet take the press unless the banner came from a press at that same thing
+       || laterChainTakesPressFromPage(i))) continue; // Anselm, Amos, Silas, Vera, Marty, Odell, Marisol, the story bodies and the Stuggle Brother answer themselves; a Guard+Confirm rematch, and a resident, sighting, evidence, plaque, WooBox, marker, the booth, the mat or a pet take the press unless the banner came from a press at that same thing
     // E3: a Convergence seat press (or secret-gate choice) wins over a page turn.
-    if(!ownMonologuePagesLeft(i) && world.area==AreaId::WorcesterCommon && world.nearConvergenceCircle(i)
+    if(!readOn && !ownMonologuePagesLeft(i) && world.area==AreaId::WorcesterCommon && world.nearConvergenceCircle(i)
        && (convergence.nearNextSeat(world.walkers,i) || susanoGateOpen(bossProgress,domain))) continue;
-    if(door!=nullptr && !ownLine && !ownMonologuePagesLeft(i)) continue;
+    if(door!=nullptr && !readOn && !ownLine && !ownMonologuePagesLeft(i)) continue;
     ++ambientPage;
+    // Reading the secret gate's offer keeps it open: its last page says
+    // how to accept, and the accept press comes after it. (A Confirm on
+    // "more" used to accept the offer and start the Susano fight before
+    // the warning about wipes was on screen.)
+    if(readOn && susanoChoice.active && susanoChoice.activePlayer==static_cast<int>(i)) susanoChoice.dialogueTicks=std::max(susanoChoice.dialogueTicks,240);
     ambientTextTicks=std::max(ambientTextTicks,bannerDwellTicks(ambientText,240,longerPrompts));
     world.requireRelease();
     break;
@@ -9350,6 +9383,15 @@ struct Session {
    bettysInterior.stepInteraction();
    convergence.stepInteraction();
    syncHistoricalMap(); // The historical map fills in from completed examines and first reads (M15).
+   // The offer and its banner stay up while the player who drew it is
+   // still at the circle: the choice is a five-stage fight, and four
+   // seconds after the last page was too short to decide. Walking away
+   // lets the banner end and starts the 240-tick window as before.
+   if(susanoChoice.active && susanoChoice.activePlayer>=0 && world.nearConvergenceCircle(static_cast<unsigned>(susanoChoice.activePlayer))
+      && ambientText==susanoChoice.offerText(presence)) {
+    susanoChoice.dialogueTicks=std::max(susanoChoice.dialogueTicks,240);
+    ambientTextTicks=std::max(ambientTextTicks,60); // the offer waits for the answer, like a talk page
+   }
    susanoChoice.stepChoice();
    // Broth Walkers step with exploration. Leaving the event district
    // resolves the encounter offscreen; entering an eligible district
@@ -9570,6 +9612,7 @@ struct Session {
     const bool down=true,edge=down && !world.confirmHeld[i];
     if(!edge) continue;
     ambientPressArea=world.area; ambientPressX=world.walkers[i].x; ambientPressZ=world.walkers[i].z;
+    ambientPressBy=static_cast<int>(i); ambientPressPrior=ambientText; ambientPressCapture=true;
     if(isPortlandMarketReturn(world.area,world.gateSide(i)) && openRecoveryMarketReturn()) continue; // the gate owns this press
     // A8: the regional wipe retry claims the press before every
     // other branch, but only when the press would challenge the

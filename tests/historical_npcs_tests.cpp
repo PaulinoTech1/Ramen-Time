@@ -39,7 +39,11 @@ void talkTo(Session& s,float x,float z) {
 void completeWall(Session& s) {
  s.world.walkers[0].x=0.f; s.world.walkers[0].z=-2.f; // stand at the wall
  for(int e=0;e<5;e++) {
-  if(e>0) for(int i=0;i<250;i++) s.step(idle(),15);
+  if(e>0) {
+   // Confirm where you pressed reads the rest of a wall fact before the next examine.
+   for(int pg=0;pg<8 && s.ambientPaging();pg++) { s.step(idle(),15); auto more=idle(); more[0].interact=true; s.step(more,15); }
+   for(int i=0;i<250;i++) s.step(idle(),15);
+  }
   auto talk=idle(); talk[0].interact=true; s.step(talk,15);
  }
 }

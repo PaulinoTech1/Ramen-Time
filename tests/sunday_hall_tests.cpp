@@ -138,6 +138,8 @@ int main() {
   require(s.loadouts[2].ownedIngredients==0,"an absent player is not paid");
   require(s.arena.build[0].maxHealth>=100,"builds are refreshed after pay");
   const unsigned after=s.loadouts[0].ownedIngredients;
+  // Confirm where you pressed reads the rest of the banner first.
+  for(int pg=0;pg<8 && s.ambientPaging();pg++) tap(s,0,3);
   tap(s,0,3);
   require(s.ambientText.find("Come back next Sunday")!=std::string::npos && s.loadouts[0].ownedIngredients==after,"three finds and the pay are once a Sunday");
   // Nobody lacks anything: the fold chart line.

@@ -209,6 +209,8 @@ int main() {
   require(s.bossProgress.susanoDiscovered,"the offer records the discovery");
   require(!s.regional.has_value(),"the offer alone does not start the fight");
   s.step(idle(),15); // release the press
+  // Confirm on "more" reads the offer through to its accept line.
+  for(int pg=0;pg<8 && s.ambientPaging();pg++) { s.step(press(0),15); s.step(idle(),15); require(s.susanoChoice.active && !s.regional.has_value(),"reading the offer keeps it open and starts no fight"); }
   s.step(press(0),15);
   require(!s.susanoChoice.active,"the second press consumes the offer");
   require(s.bossProgress.susanoChallengeUnlocked,"accepting records the unlock");
@@ -223,8 +225,11 @@ int main() {
   s.step(idle(),15);
   s.step(press(0),15);
   require(s.susanoChoice.active,"the offer opens");
+  for(int t=0;t<600;t++) s.step(idle(),15);
+  require(s.susanoChoice.active,"the offer waits while the party stays at the circle");
+  for(unsigned p=0;p<4;p++) s.world.walkers[p]={-5.f,-2.f}; // walk away from the circle
   for(int t=0;t<240;t++) s.step(idle(),15);
-  require(!s.susanoChoice.active,"the offer lapses after 240 ticks");
+  require(!s.susanoChoice.active,"the offer lapses 240 ticks after the party walks away");
   require(s.bossProgress.susanoDiscovered && !s.bossProgress.susanoChallengeUnlocked && s.bossProgress.susanoAttemptCount==0,"a lapsed offer records only the discovery, no unlock, no attempt");
   require(!s.regional.has_value(),"a lapsed offer starts no fight");
  }
@@ -234,6 +239,7 @@ int main() {
   s.step(idle(),15);
   s.step(press(0),15);
   s.step(idle(),15);
+  for(int pg=0;pg<8 && s.ambientPaging();pg++) { s.step(press(0),15); s.step(idle(),15); } // read the offer through
   s.step(press(0),15);
   require(s.regional.has_value(),"the fight starts");
   const int level0=s.levels[0].level;
@@ -259,6 +265,7 @@ int main() {
   s.step(idle(),15);
   s.step(press(0),15);
   s.step(idle(),15);
+  for(int pg=0;pg<8 && s.ambientPaging();pg++) { s.step(press(0),15); s.step(idle(),15); } // read the offer through
   s.step(press(0),15);
   require(s.regional.has_value(),"the fight starts");
   std::get<SusanoChickenEncounter>(s.regional->enc).boss.stage=3; // the party reached the Examiner
@@ -297,6 +304,7 @@ int main() {
   s.step(press(0),15);
   require(s.susanoChoice.active,"the choice is offered again after leaving the return");
   s.step(idle(),15);
+  for(int pg=0;pg<8 && s.ambientPaging();pg++) { s.step(press(0),15); s.step(idle(),15); } // read the offer through
   s.step(press(0),15);
   require(s.regional.has_value() && s.bossProgress.susanoAttemptCount==2,"a fresh challenge starts and counts a second attempt");
   require(s.regional->susanoStage()==1,"the second attempt restarts at stage 1");
@@ -312,6 +320,7 @@ int main() {
   require(s.domain.domainChargeAvailable,"a new day restores the Domain charge after the gate opened");
   s.step(press(0),15);
   s.step(idle(),15);
+  for(int pg=0;pg<8 && s.ambientPaging();pg++) { s.step(press(0),15); s.step(idle(),15); } // read the offer through
   s.step(press(0),15);
   require(s.regional.has_value(),"the fight starts");
   require(!s.bossProgress.susanoDomainUsedThisAttempt,"the Domain flag starts clear for the attempt");
@@ -347,6 +356,7 @@ int main() {
   s.step(idle(),1);
   s.step(press(0),1);
   s.step(idle(),1);
+  for(int pg=0;pg<8 && s.ambientPaging();pg++) { s.step(press(0),1); s.step(idle(),1); } // read the offer through
   s.step(press(0),1);
   require(s.regional.has_value(),"the solo fight starts");
   s.regional->setBossHealth(0);
