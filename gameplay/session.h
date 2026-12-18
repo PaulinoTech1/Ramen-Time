@@ -2985,6 +2985,27 @@ struct Session {
   if(here<0) return false;
   return ambientPressArea!=world.area || laterChainObjectAt(ambientPressArea,ambientPressX,ambientPressZ)!=here;
  }
+ // pantryTakesPressFromPage: the same rule for a pantry vendor. A
+ // vendor's first line can run long (a new Bowl Builder ingredient is
+ // named under it); Confirm at that vendor reads it through before the
+ // next line, and Confirm at another vendor still reaches them.
+ bool pantryTakesPressFromPage(unsigned i) const {
+  if(i>=12) return false;
+  const int here=nearestPantryVendor(world.area,world.walkers[i].x,world.walkers[i].z);
+  if(here<0) return false;
+  return ambientPressArea!=world.area || nearestPantryVendor(ambientPressArea,ambientPressX,ambientPressZ)!=here;
+ }
+ // ownMonologuePagesLeft: player i is listening to a monologue whose
+ // current page is the banner and runs past one screen. Confirm shows
+ // the rest of that page before the next one ("Confirm: more" used to
+ // skip straight to the next page, so half of each page went unread).
+ bool ownMonologuePagesLeft(unsigned i) const {
+  if(i>=12) return false;
+  const int p=static_cast<int>(i);
+  auto own=[&](const auto& m) { return m.active() && m.owner==p && ambientText==m.bannerText(); };
+  return own(crazyNpc) || own(eggPreacher) || own(falseFlag) || own(visionary)
+   || own(fourChickens) || own(eightChickens) || own(fourLives) || own(ajitamaOrDeath);
+ }
  bool shopOrderWinsForPlayer(unsigned i) const {
   if(!atOpenShopDoor(i) || bossChallengeAt(i)!=BossId::Count) return false;
   return !interactClaimedAboveWalkups(i) && talkCandidates(i).empty();
@@ -8945,31 +8966,31 @@ struct Session {
      if(door!=nullptr && ambientText.rfind(std::string(door->chefName)+": ",0)==0) ownLine=true;
     }
     if(world.nearGate(i) || bossChallengeAt(i)!=BossId::Count || interactClaimedAboveChats(i)
-       || (!cands.empty() && !ownLine)
+       || (!cands.empty() && !ownLine && !(ownMonologuePagesLeft(i) && !interactClaimedAboveMonologues(i)))
        || nearestSundayHallSpot(world.area,world.walkers[i].x,world.walkers[i].z,sundayHallOpenNow())>=0
        || nearestRecipeTrace(quests,world.area,world.walkers[i].x,world.walkers[i].z)>=0
-       || nearestPantryVendor(world.area,world.walkers[i].x,world.walkers[i].z)>=0
+       || pantryTakesPressFromPage(i)
        || nearestPickupSpot(world.area,world.walkers[i].x,world.walkers[i].z,pickup.active)>=0
        || nearMarguerite(world.area,world.walkers[i].x,world.walkers[i].z)
        || (gearScrapAt(world.area,world.walkers[i].x,world.walkers[i].z)>=0 && !gear.scrapFound(gearScrapAt(world.area,world.walkers[i].x,world.walkers[i].z)))
        || (sitInRingWaiting() && sitInNearRing(world.area,world.walkers[i].x,world.walkers[i].z))
        || (chairmanCrateWaiting() && chairmanNearCrate(world.area,world.walkers[i].x,world.walkers[i].z))
-       || nearCrazyNpc(world.area,world.walkers[i].x,world.walkers[i].z)
-       || (eggPreacherPresent() && nearEggPreacher(world.area,world.walkers[i].x,world.walkers[i].z))
-       || (falseFlagPresent() && nearFalseFlag(world.area,world.walkers[i].x,world.walkers[i].z))
-       || (visionaryPresent() && nearVisionary(world.area,world.walkers[i].x,world.walkers[i].z))
-       || (fourChickensPresent() && nearFourChickens(world.area,world.walkers[i].x,world.walkers[i].z))
-       || (eightChickensPresent() && nearEightChickens(world.area,world.walkers[i].x,world.walkers[i].z))
-       || (fourLivesPresent() && nearFourLives(world.area,world.walkers[i].x,world.walkers[i].z))
-       || (ajitamaOrDeathPresent() && nearAjitamaOrDeath(world.area,world.walkers[i].x,world.walkers[i].z))
-       || nearStoryNpcBody(world.area,world.walkers[i].x,world.walkers[i].z)
+       || (!ownMonologuePagesLeft(i) && (nearCrazyNpc(world.area,world.walkers[i].x,world.walkers[i].z)
+          || (eggPreacherPresent() && nearEggPreacher(world.area,world.walkers[i].x,world.walkers[i].z))
+          || (falseFlagPresent() && nearFalseFlag(world.area,world.walkers[i].x,world.walkers[i].z))
+          || (visionaryPresent() && nearVisionary(world.area,world.walkers[i].x,world.walkers[i].z))
+          || (fourChickensPresent() && nearFourChickens(world.area,world.walkers[i].x,world.walkers[i].z))
+          || (eightChickensPresent() && nearEightChickens(world.area,world.walkers[i].x,world.walkers[i].z))
+          || (fourLivesPresent() && nearFourLives(world.area,world.walkers[i].x,world.walkers[i].z))
+          || (ajitamaOrDeathPresent() && nearAjitamaOrDeath(world.area,world.walkers[i].x,world.walkers[i].z))))
+       || (nearStoryNpcBody(world.area,world.walkers[i].x,world.walkers[i].z) && nearestPantryVendor(world.area,world.walkers[i].x,world.walkers[i].z)<0)
        || stuggleClaimsPress(i)
        || (in[i].guard && rematchableBossAt(i)!=BossId::Count)
        || laterChainTakesPressFromPage(i)) continue; // Anselm, Amos, Silas, Vera, Marty, Odell, Marisol, the story bodies and the Stuggle Brother answer themselves; a Guard+Confirm rematch, and a resident, sighting, evidence, plaque, WooBox, marker, the booth, the mat or a pet take the press unless the banner came from a press at that same thing
     // E3: a Convergence seat press (or secret-gate choice) wins over a page turn.
-    if(world.area==AreaId::WorcesterCommon && world.nearConvergenceCircle(i)
+    if(!ownMonologuePagesLeft(i) && world.area==AreaId::WorcesterCommon && world.nearConvergenceCircle(i)
        && (convergence.nearNextSeat(world.walkers,i) || susanoGateOpen(bossProgress,domain))) continue;
-    if(door!=nullptr && !ownLine) continue;
+    if(door!=nullptr && !ownLine && !ownMonologuePagesLeft(i)) continue;
     ++ambientPage;
     ambientTextTicks=std::max(ambientTextTicks,bannerDwellTicks(ambientText,240,longerPrompts));
     world.requireRelease();

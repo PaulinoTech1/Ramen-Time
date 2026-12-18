@@ -13,6 +13,7 @@
 #include <memory>
 #include <string>
 #include "gameplay/session.h"
+#include "gameplay/city_pantry.h"
 using namespace ramen;
 using Inputs = std::array<Input, 12>;
 namespace {
@@ -76,6 +77,8 @@ void pressAt(Session& s, float x, float z, bool guard = false) {
   in[0].guard = guard;
   s.step(in, 1);
 }
+// The page on screen: a new banner shows from its first page.
+int shownPage(const Session& s) { return s.ambientPageSource == s.ambientText ? s.ambientPage : 0; }
 std::string where(int a, float x, float z) {
   return "area " + std::to_string(a) + " (" + std::to_string(x) + "," + std::to_string(z) + ")";
 }
@@ -132,6 +135,49 @@ int main() {
   require(offered > 3000, "the sweep reaches many offers (" + std::to_string(offered) + ")");
   require(ownPaged > 50, "the sweep reaches long lines at their own spot (" + std::to_string(ownPaged) + ")");
   std::cout << "offers kept under a long banner: " << offered << "; own long lines paged: " << ownPaged << "\n";
+
+  // A monologue page or a pantry vendor's first line that runs past one
+  // screen reads through on Confirm before the next page or line.
+  // "Confirm: more" used to skip to the speaker's next page, so half of
+  // Crowe's, Amos's, Silas's and Vera's pages went unread, and a
+  // vendor's new Bowl Builder ingredient note was cut off.
+  {
+    long monologuePages = 0, vendorLines = 0;
+    for (int a = 0; a < kWorldAreas; a++)
+      for (float x = -7.f; x <= 7.f; x += 0.5f)
+        for (float z = -5.f; z <= 9.f; z += 0.5f) {
+          auto s = explore(static_cast<AreaId>(a), true);
+          place(*s, x, z);
+          s->step(idle(), 1);
+          s->step(idle(), 1);
+          place(*s, x, z);
+          if (confirmLine(s->explorationGuideText(1)).empty()) continue;
+          const bool vendor = nearestPantryVendor(s->world.area, x, z) >= 0;
+          pressAt(*s, x, z);
+          const bool monologue = s->ambientText.rfind("[!] ", 0) == 0;
+          if (!monologue && !vendor) continue;
+          if (vendor && !monologue && s->ambientText.find(": ") == std::string::npos) continue;
+          for (int guard = 0; guard < 40 && s->ambientTextTicks > 0; guard++) {
+            const std::string text = s->ambientText;
+            if (text.empty()) break;
+            const int pages = s->ambientPageCount();
+            for (int page = 0; page + 1 < pages; page++) {
+              require(s->ambientText == text && shownPage(*s) == page,
+                      where(a, x, z) + " page " + std::to_string(page + 1) + " of a long line shows");
+              pressAt(*s, x, z);
+              require(s->ambientText == text && shownPage(*s) == page + 1,
+                      where(a, x, z) + " Confirm shows the rest of: " + text.substr(0, 60));
+            }
+            if (pages > 1) (monologue ? monologuePages : vendorLines)++;
+            if (!monologue) break;
+            pressAt(*s, x, z);  // the next monologue page, or the end
+            if (s->ambientText == text) break;
+          }
+        }
+    require(monologuePages > 20, "long monologue pages read through (" + std::to_string(monologuePages) + ")");
+    require(vendorLines > 0, "a long vendor line reads through (" + std::to_string(vendorLines) + ")");
+    std::cout << "long monologue pages read through: " << monologuePages << "; vendor lines: " << vendorLines << "\n";
+  }
 
   // Guard+Confirm at a liberated venue starts the rematch visit even
   // while a long banner is up, at every spot that offers one.
