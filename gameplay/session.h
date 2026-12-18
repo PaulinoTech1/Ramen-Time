@@ -2903,7 +2903,10 @@ struct Session {
   // Story-quest NPC bodies route after roster talk and before
   // walk-ups (like Anselm Crowe in the Canal), so a body in reach
   // claims the press over a walk-up speaker.
-  if(!world.nearGate(i) && nearStoryNpcBody(world.area,world.walkers[i].x,world.walkers[i].z)) return true;
+  // At Auntie Lan's cart the body branch yields to the pantry (the
+  // debate teams' table stands 0.5 away), so the body claims nothing there.
+  if(!world.nearGate(i) && nearestPantryVendor(world.area,world.walkers[i].x,world.walkers[i].z)<0
+     && nearStoryNpcBody(world.area,world.walkers[i].x,world.walkers[i].z)) return true;
   return false;
  }
  // walkupWinsForPlayer: the walk-up branch would win this player's
