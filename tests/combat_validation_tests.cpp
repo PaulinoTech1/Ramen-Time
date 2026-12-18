@@ -217,6 +217,51 @@ int main() {
   for(int t=0;t<60;t++) a.step(in);
   require(a.targetHealth==afterBurn,"no burn damage after expiry");
  }
+ // --- Chili Oil: rapid hits keep the burn ticking (2026-12-18) ---
+ // The throw cooldown is 12 ticks, so a player who keeps landing eggs hits
+ // faster than the 30-tick burn rhythm. A re-hit used to reset burnTick to
+ // 0, which starved the burn: no burn damage at all while hitting. Now a
+ // re-hit refreshes the 3 s duration and keeps the rhythm.
+ {
+  Arena a{true}; a.setPresence(1); a.targetHealth=600; a.phaseMaxHealth=600;
+  a.players[0].connected=true; a.players[0].present=true;
+  a.build[0]=computePlayerBuild(lvl,withIngs({"chili_oil"}));
+  std::array<Input,12> in{}; for(auto& p:in) p.connected=true;
+  int burnHits=0,eggHits=0;
+  for(int t=0;t<120;t++) {
+   if(t%12==0) { a.eggs[0]={a.boss.x,a.boss.z,0.f,0.f,0.f,0,true,10}; a.eggs[0].targetHeight=.65f; a.eggs[0].travelTime=1.f; }
+   const int before=a.targetHealth; const bool hitNow=(t%12==0);
+   a.step(in);
+   if(!hitNow && a.targetHealth==before-1) ++burnHits;
+   if(hitNow && a.targetHealth<=before-10) ++eggHits;
+  }
+  require(a.burnTicks>0,"the burn is still active after two seconds of rapid hits");
+  require(burnHits==4,"rapid hits every 12 ticks still let the burn tick 4 times in 2 s");
+  require(eggHits>=5,"most of the rapid eggs land (the boss moves, so not all ten)");
+  require(a.burnTick>=0 && a.burnTick<30,"burnTick stays in its checkpoint range");
+ }
+ // --- Chili Oil: a hit after the burn has expired starts a fresh rhythm ---
+ {
+  Arena a{true}; a.setPresence(1); a.targetHealth=600; a.phaseMaxHealth=600;
+  a.players[0].connected=true; a.players[0].present=true;
+  a.build[0]=computePlayerBuild(lvl,withIngs({"chili_oil"}));
+  std::array<Input,12> in{}; for(auto& p:in) p.connected=true;
+  a.burnTicks=0; a.burnTick=17; // stale phase left from an earlier burn
+  a.eggs[0]={0.f,-2.f,0.f,0.f,0.f,0,true,10}; a.eggs[0].targetHeight=.65f; a.eggs[0].travelTime=1.f;
+  a.step(in);
+  const int afterHit=a.targetHealth;
+  for(int t=0;t<28;t++) a.step(in);
+  require(a.targetHealth==afterHit,"a fresh burn waits the full half second, not a stale remainder");
+  a.step(in);
+  require(a.targetHealth==afterHit-1,"a fresh burn's first tick lands at 30 ticks");
+ }
+ // --- Player-facing text names seconds, not engine ticks ---
+ {
+  const auto* chili=ingredientById("chili_oil");
+  require(chili && std::string(chili->effect).find("tick")==std::string::npos && std::string(chili->effect).find("half second")!=std::string::npos,"Chili Oil's effect reads in seconds");
+  const auto* inferno=synergyById("smoked_inferno");
+  require(inferno && std::string(inferno->effect).find("tick")==std::string::npos && std::string(inferno->effect).find("garlic")==std::string::npos,"Smoked Inferno promises only what it does");
+ }
  // --- Synergy combinations: requirements, duplicates, removal, save/restore ---
  {
   // Requirements: Dark Tare needs both Shoyu Tare and Black Garlic Mayu.

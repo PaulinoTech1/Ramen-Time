@@ -231,7 +231,7 @@ struct RegionalBossEncounter {
     if(ob.spicyMiso) { const float odx=arena.players[static_cast<std::size_t>(e.owner)].x-boss.x,odz=arena.players[static_cast<std::size_t>(e.owner)].z-boss.z; if(odx*odx+odz*odz<=9.f) hurtBoss(ob.synergyBonus(5)); }
     if(e.fullCharge && ob.thunderingShoyu) hurtBoss(ob.synergyBonus(5));
     if(e.fullCharge && ob.garlicMark) { if(arena.garlicMarkTicks>0) hurtBoss(3); arena.garlicMarkTicks=180; arena.garlicMarkCutsDamage=ob.midnightTonkotsu; arena.garlicMarkCutPercent=ob.synergyBonus(10); }
-    if(ob.chiliBurn) { arena.burnTicks=180; arena.burnTick=0; arena.burnDamage=ob.smokedInferno?1+ob.synergyBonus(1):1; }
+    if(ob.chiliBurn) { if(arena.burnTicks<=0) arena.burnTick=0; arena.burnTicks=180; arena.burnDamage=ob.smokedInferno?1+ob.synergyBonus(1):1; }
     if(e.fullCharge) { arena.grantMastery(e.owner,kTechPressureExtraction); arena.grantMastery(e.owner,kTechTareReduction); }
     arena.grantMastery(e.owner,kTechChintanClarification);
     if(e.bounced) arena.grantMastery(e.owner,kTechNoodleFold);

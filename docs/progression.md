@@ -65,8 +65,9 @@ Shock: dodging while poisoned removes one poison dose. Double Soup
 Noodle Hydration Control -15% dodge cooldown. Ajitama Equilibrium: all
 equipped ingredient effects 25% stronger.
 
-Synergies: Dark Tare +15% charged egg damage. Smoked Inferno: burn damage
-doubled, garlic mark applies on burn ticks. Braised Fortress -10% boss
+Synergies: Dark Tare +15% charged egg damage. Smoked Inferno: chili burn
+damage doubled (the garlic-mark-on-burn clause was never implemented and
+is dropped from the text). Braised Fortress -10% boss
 damage and -10% stun duration. Swift Garnish -10% dodge cooldown and +5%
 walk speed. Umami Concentration +15% egg damage. Spicy Miso Burst +5 damage
 on close-range egg impacts. Featherlight Bowl -15% dodge cooldown. Crystal

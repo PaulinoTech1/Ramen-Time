@@ -55,7 +55,7 @@ struct BuildModifiers {
  // Impact-time synergy flags (the arena reads these at egg impact; the
  // percent/flag effects above are folded into the modifiers directly).
  bool darkTare{false}; // +15% charged egg damage
- bool smokedInferno{false}; // burn damage doubled, garlic mark on burn ticks
+ bool smokedInferno{false}; // burn damage doubled
  bool spicyMiso{false}; // +5 damage on close-range egg impacts
  bool thunderingShoyu{false}; // a fully charged hit deals +5 electric damage
  bool midnightTonkotsu{false}; // the garlic mark also cuts boss damage 10%

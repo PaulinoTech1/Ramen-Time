@@ -155,7 +155,7 @@ template<class A> void propHitBoss(A& a,int player,PropKind kind,float dirX,floa
  switch(kind) {
   case PropKind::Stockpot: props.bossSlowTicks=kStockpotSlowTicks; break;
   case PropKind::Awning: props.bossPinTicks=kAwningPinTicks; break;
-  case PropKind::Lantern: a.burnTicks=kLanternBurnTicks; a.burnTick=0; break;
+  case PropKind::Lantern: if(a.burnTicks<=0) a.burnTick=0; a.burnTicks=std::max(a.burnTicks,kLanternBurnTicks); break;
   case PropKind::SoyBarrel: {
    a.boss.x=std::clamp(a.boss.x+dirX*kBarrelKnockback,decltype(a.boss)::kMinX,decltype(a.boss)::kMaxX);
    a.boss.z=std::clamp(a.boss.z+dirZ*kBarrelKnockback,decltype(a.boss)::kMinZ,decltype(a.boss)::kMaxZ);
