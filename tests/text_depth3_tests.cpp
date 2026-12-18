@@ -67,7 +67,7 @@ int main() {
   s.progress.openingVictory=true; s.progress.defeats=1;
   s.world.enter(1u);
   s.world.area=AreaId::Market;
-  require(s.victoryHandoffText().find("Then go to Canal District.")!=std::string::npos,"handoff text itself keeps the full order for results and voice views");
+  require(s.victoryHandoffText().find("Then go to the Canal District.")!=std::string::npos,"handoff text itself keeps the full order for results and voice views");
   const std::string guide=s.explorationGuideText(1u);
   require(occurrences(guide,"Take the east gate.")==1,"non-complete guide also states the direction once");
  }

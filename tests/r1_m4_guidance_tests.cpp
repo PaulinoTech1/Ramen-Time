@@ -45,16 +45,15 @@ static std::string expectedRemote(const Session& s,BossId seal,bool discovered,i
  const std::string name=discovered&&bdef!=nullptr?bdef->displayName:"A seal holder";
  const bool dedup=district==guidanceAreaName(area);
  std::string line="Next: "+name;
- line+=dedup?(discovered?" holds a seal in ":" waits in "):(discovered?" holds a seal at ":" waits at ");
- line+=district;
- if(!dedup) { line+=", "; line+=areaShortPhrase(area); }
+ if(dedup) { line+=discovered?" holds a seal ":" waits "; line+=areaShortPhrase(area); }
+ else { line+=discovered?" holds a seal at ":" waits at "; line+=district; line+=", "; line+=areaShortPhrase(area); }
  line+=".";
  // Midgame pacing: halfway milestone clause after the count.
  line+=" Seals "+std::to_string(seals)+"/"+std::to_string(kSealCount)+"."+sealMilestoneClause(seals)+" ";
  // Guidance hardening (2026-12-09): directionClause names the
  // Technocopia exit step; Travel remains the routeless fallback.
  const auto dir=s.directionClause(area);
- if(dir.empty()) { line+="Travel to "+district; if(!dedup) { line+=", "; line+=areaShortPhrase(area); } line+="."; }
+ if(dir.empty()) { line+="Travel to "; if(dedup) line+=areaPhraseObject(areaShortPhrase(area)); else { line+=district; line+=", "; line+=areaShortPhrase(area); } line+="."; }
  else line+=dir;
  // Midgame pacing: legs of three or more districts name length, stops, and visited districts.
  line+=longRouteClause(objectiveRoute(s.world.area,area,s.bossProgress).path,s.world.visited);
@@ -116,10 +115,10 @@ int main() {
  { auto h=std::make_unique<Session>(); h->progress.openingVictory=true; h->progress.victories=1; h->world.area=AreaId::TechnocopiaResearch;
    require(h->firstGateDirection(AreaId::Canal).empty(),"m4: no first gate from the research floor");
    require(h->explorationGoal()==expectedRemote(*h,seals[0],false,0),"m4: exit-step line for the first seal from Technocopia");
-   require(h->explorationGoal()=="Next: A seal holder waits in Canal District. Seals 0/14. Take the elevator down to the lobby. Exit to Portland Street, then take the south gate via Green Street and Franklin Street. Four districts away. The Market counter is on the way: rest, eat, and spend tickets there before the next seal.","m4: exit-step literal, dedup district (plus the midgame pacing long-route clause)"); }
+   require(h->explorationGoal()=="Next: A seal holder waits in the Canal District. Seals 0/14. Take the elevator down to the lobby. Exit to Portland Street, then take the south gate via Green Street and Franklin Street. Four districts away. The Market counter is on the way: rest, eat, and spend tickets there before the next seal.","m4: exit-step literal, dedup district (plus the midgame pacing long-route clause)"); }
  { auto h=std::make_unique<Session>(); h->progress.openingVictory=true; h->progress.victories=1; defeatRecord(*h,seals[0]); h->world.area=AreaId::TechnocopiaLobby;
    require(h->explorationGoal()==expectedRemote(*h,seals[1],false,1),"m4: exit-step line for the second seal from the lobby");
-   require(h->explorationGoal()=="Next: A seal holder waits in Portland Street. Seals 1/14. Exit to Portland Street.","m4: exit-step literal, district plus phrase"); }
+   require(h->explorationGoal()=="Next: A seal holder waits on Portland Street. Seals 1/14. Exit to Portland Street.","m4: exit-step literal, district plus phrase"); }
  // Recovery errand variants the M0 matrix does not cover. Literals
  // are the old code's sentences: the resolver composes the same
  // place name ("Miss Ramen on Southbridge Street").
@@ -138,7 +137,7 @@ int main() {
  // Direction pins (the M0 matrix pins all eight; these two anchor
  // the guarded and plain forms beside the re-pointed guidance).
  { auto h=std::make_unique<Session>(); h->world.area=AreaId::Canal;
-   require(h->firstGateDirection(AreaId::KelleySquare)=="A boss guards the east gate here in Canal District. Defeat it first, then take the east gate. A boss waits just inside; the house challenge is optional, no seal hangs on it. Press Square to return to the Market if you need to leave","m4: guarded direction carries the arrival warning"); }
+   require(h->firstGateDirection(AreaId::KelleySquare)=="A boss guards the east gate here in the Canal District. Defeat it first, then take the east gate. A boss waits just inside; the house challenge is optional, no seal hangs on it. Press Square to return to the Market if you need to leave","m4: guarded direction carries the arrival warning"); }
  { auto h=std::make_unique<Session>(); h->world.area=AreaId::Canal; defeatRecord(*h,BossId::KettleWarden);
    require(h->firstGateDirection(AreaId::KelleySquare)=="Take the east gate. A boss waits just inside; the house challenge is optional, no seal hangs on it. Press Square to return to the Market if you need to leave","m4: plain direction carries the arrival warning"); }
  // Map: the M0 literal for a fresh world, unchanged by Change 1.

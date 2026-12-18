@@ -830,7 +830,7 @@ int main() {
    require(v.objectiveArea()==AreaId::Canal && v.mapDestinationEffective()==AreaId::Canal,"the objective area is the Canal and the map plots it by default");
    const auto vguide=v.explorationGuideText(1);
    // Guide head is sentence-per-line: the objective sentences lead.
-   require(vguide.rfind("Next: The Kettle Warden holds a seal in Canal District.\nSeals 0/14.\n",0)==0,"the objective sentences are the first lines of the in-world guide");
+   require(vguide.rfind("Next: The Kettle Warden holds a seal in the Canal District.\nSeals 0/14.\n",0)==0,"the objective sentences are the first lines of the in-world guide");
    require(vguide.find("WALKING | Worcester Public Market")!=std::string::npos,"the guide keeps its area detail below the objective");
    // Standing in the target area names the fight, not a gate.
    v.world.area=AreaId::Canal; v.world.refresh(1);

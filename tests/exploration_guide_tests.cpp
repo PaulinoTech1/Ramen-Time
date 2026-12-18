@@ -153,9 +153,9 @@ int main() {
   discover(s,BossId::KettleWarden);
   require(s.explorationGoal().find("Miss Ramen")!=std::string::npos && s.explorationGoal().find("Kettle Warden")==std::string::npos,"the Recovery objective keeps the errand even once the Warden is discovered");
   HEAP_SESSION(v); exploreIn(v,AreaId::Market,1); v.progress.openingVictory=true;
-  require(v.explorationGoal().find("A seal holder waits in Canal District.")!=std::string::npos && v.explorationGoal().find("Seals 0/14")!=std::string::npos && v.explorationGoal().find("Kettle Warden")==std::string::npos,"the NextSeal objective names the district only until discovery");
+  require(v.explorationGoal().find("A seal holder waits in the Canal District.")!=std::string::npos && v.explorationGoal().find("Seals 0/14")!=std::string::npos && v.explorationGoal().find("Kettle Warden")==std::string::npos,"the NextSeal objective names the district only until discovery");
   discover(v,BossId::KettleWarden);
-  require(v.explorationGoal().find("The Kettle Warden holds a seal in Canal District.")!=std::string::npos,"the NextSeal objective names the seal holder once discovered");
+  require(v.explorationGoal().find("The Kettle Warden holds a seal in the Canal District.")!=std::string::npos,"the NextSeal objective names the seal holder once discovered");
   HEAP_SESSION(r); exploreIn(r,AreaId::WorcesterCommon,1); r.progress.openingVictory=true;
   for(const auto& def:kBossDefs) if(std::string(def.tier)=="regional") defeat(r,def.id);
   { auto& gld=r.bossProgress.bosses[static_cast<std::size_t>(BossId::GoldenChicken)]; gld.defeated=true; gld.encountered=true; gld.bestPhase=3; }

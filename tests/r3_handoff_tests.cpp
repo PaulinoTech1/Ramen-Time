@@ -283,15 +283,15 @@ int main() {
  {
   HEAP_SESSION(s); exploreIn(s,AreaId::Market,1); grantVictory(s);
   require(s.story.visits==0,"victory: the first-try winner has no counter visit yet");
-  require(s.victoryHandoffText()=="First, visit the ramen counter. Then go to Canal District. Take the east gate. A boss waits just inside; the house challenge is optional, no seal hangs on it. Press Square to return to the Market if you need to leave.\nWalk to the pressure house and press Confirm (X) at its ramen shop door to step inside, then walk to the counter and order.","victory: Market line names the counter then the first seal district (wayfinding re-pin: the east hop warns of the pocket)");
-  require(has(s.explorationGoal(),"A seal holder waits in Canal District"),"victory: the objective above names the same district");
+  require(s.victoryHandoffText()=="First, visit the ramen counter. Then go to the Canal District. Take the east gate. A boss waits just inside; the house challenge is optional, no seal hangs on it. Press Square to return to the Market if you need to leave.\nWalk to the pressure house and press Confirm (X) at its ramen shop door to step inside, then walk to the counter and order.","victory: Market line names the counter then the first seal district (wayfinding re-pin: the east hop warns of the pocket)");
+  require(has(s.explorationGoal(),"A seal holder waits in the Canal District"),"victory: the objective above names the same district");
   const auto guideLines=linesOf(s.explorationGuideText(1));
   // Text depth 2 split the goal one sentence per line and text
   // depth 3 drops handoff sentences the goal head already states,
   // so the guide head is the goal sentences, then the kept handoff
   // sentences. victoryHandoffText itself is unchanged above.
-  require(guideLines.size()>=2 && guideLines[0]=="Next: A seal holder waits in Canal District.","victory: the objective head stays the first guide line");
-  require(has(s.explorationGuideText(1),"First, visit the ramen counter.\nThen go to Canal District."),"victory: the kept handoff sentences ride after the objective");
+  require(guideLines.size()>=2 && guideLines[0]=="Next: A seal holder waits in the Canal District.","victory: the objective head stays the first guide line");
+  require(has(s.explorationGuideText(1),"First, visit the ramen counter.\nThen go to the Canal District."),"victory: the kept handoff sentences ride after the objective");
   require(s.explorationGuideText(1).find("Take the east gate.")==s.explorationGuideText(1).rfind("Take the east gate."),"victory: the gate direction is stated once in the guide");
   for(int b=0;b<static_cast<int>(BossId::Count);b++) require(lacks(s.victoryHandoffText(),bossShortName(static_cast<BossId>(b))),"victory: the handoff names no holder");
   require(!hasEmDash(s.victoryHandoffText()),"victory: no em dash in the handoff");
@@ -302,7 +302,7 @@ int main() {
   HEAP_SESSION(s); exploreIn(s,AreaId::Market,1); grantVictory(s);
   s.bossProgress.bosses[static_cast<std::size_t>(BossId::KettleWarden)].discovered=true;
   require(has(s.explorationGoal(),"The Kettle Warden holds a seal"),"victory: the objective names a discovered holder");
-  require(s.victoryHandoffText()=="First, visit the ramen counter. Then go to Canal District. Take the east gate. A boss waits just inside; the house challenge is optional, no seal hangs on it. Press Square to return to the Market if you need to leave.\nWalk to the pressure house and press Confirm (X) at its ramen shop door to step inside, then walk to the counter and order.","victory: the handoff keeps place-only terms when the holder is known (wayfinding re-pin: the east hop warns of the pocket)");
+  require(s.victoryHandoffText()=="First, visit the ramen counter. Then go to the Canal District. Take the east gate. A boss waits just inside; the house challenge is optional, no seal hangs on it. Press Square to return to the Market if you need to leave.\nWalk to the pressure house and press Confirm (X) at its ramen shop door to step inside, then walk to the counter and order.","victory: the handoff keeps place-only terms when the holder is known (wayfinding re-pin: the east hop warns of the pocket)");
  }
  // --- Victory handoff: after the first seal, the next seal's terms. ---
  {
@@ -347,7 +347,7 @@ int main() {
  // --- Victory handoff: away from the Market and the seal area, no direction is invented. ---
  {
   HEAP_SESSION(s); exploreIn(s,AreaId::PortlandStreet,1); grantVictory(s);
-  require(s.victoryHandoffText()=="First, return to the Market and visit the ramen counter. Then go to Canal District.\nWalk to the pressure house and press Confirm (X) at its ramen shop door to step inside, then walk to the counter and order.","victory: remote line names the return and the district, no stale direction");
+  require(s.victoryHandoffText()=="First, return to the Market and visit the ramen counter. Then go to the Canal District.\nWalk to the pressure house and press Confirm (X) at its ramen shop door to step inside, then walk to the counter and order.","victory: remote line names the return and the district, no stale direction");
  }
  // --- Victory handoff: the same resolver terms, checked structurally. ---
  {
@@ -390,7 +390,7 @@ int main() {
   require(loadProgress(progRec,r.progress) && loadNarrative(storyRec,r.story) && loadBossProgress(bossRec,r.bossProgress) && loadWorld(worldRec,r.world),"victory: Continue records restore");
   require(r.victoryHandoffText()==handoff,"victory: Continue restores the identical handoff");
   const auto guide1=s.explorationGuideText(1); const auto guide15=s.explorationGuideText(15);
-  require(has(guide1,"First, visit the ramen counter.\nThen go to Canal District.") && has(guide15,"First, visit the ramen counter.\nThen go to Canal District."),"victory: the kept handoff sentences show at every presence (text depth 3 dedupe)");
+  require(has(guide1,"First, visit the ramen counter.\nThen go to the Canal District.") && has(guide15,"First, visit the ramen counter.\nThen go to the Canal District."),"victory: the kept handoff sentences show at every presence (text depth 3 dedupe)");
   require(lacks(progressText(s.progress,s.meal,1),"First, visit"),"victory: progressText itself carries no handoff (the JNI appends it)");
   // Voice: the victory result speaks the handoff; defeat never does.
   HEAP_SESSION(f); f.opening.stage=OpeningStage::Fight; grantVictory(f); f.progress.result=RunResult::Victory; f.arena.targetHealth=0;
