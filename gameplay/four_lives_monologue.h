@@ -23,12 +23,13 @@ namespace ramen {
 inline constexpr const char* kFourLivesName="Odell Fenn";
 inline constexpr const char* kFourLivesSpeaker="ODELL FENN";
 inline constexpr AreaId kFourLivesArea=AreaId::ShrewsburyStreet;
-inline constexpr float kFourLivesX=0.f,kFourLivesZ=3.5f;
+inline constexpr float kFourLivesX=0.f,kFourLivesZ=2.9f;
 // Placement: Shrewsbury Street south centre, clear of the
 // tasting hall counter (0,-2.5), the patio tables (-3.6,2.6) and
 // (3.6,2.6), the pasta window (-2.5,0), the Broth Broker shop
 // (5,3), the WooBox cabinet (4.2,-4.8), and the heritage plaque
-// post (-4.2,4.2), so a Confirm press at his spot talks to him
+// post (-4.2,4.2), and out of reach of the Unclaimed Bowl's bus
+// shelter (0,6.5), so a Confirm press at his spot talks to him
 // and nothing else claims it first (pinned in the test).
 inline bool nearFourLives(AreaId area,float x,float z) {
  if(area!=kFourLivesArea) return false;
