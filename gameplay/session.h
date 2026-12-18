@@ -3881,6 +3881,14 @@ struct Session {
   std::string prompt;
   const auto bosses=bossPromptLines(presence);
   if(!bosses.empty()) prompt=guidanceFirstPromptLine(bosses);
+  // The collapsed slot skipped the street doors and the Convergence
+  // seats, so a street's approach line ("NEAR STREET - South street:
+  // Quinsigamond Lake ahead.", shown 3.2 units out) stood where Confirm
+  // stepped out the Market front door, entered Miss Ramen or
+  // Technocopia, rode the elevator or read Betty's sign. Doors and
+  // seats now come before gates.
+  if(prompt.empty()) { const auto doors=doorPromptLines(presence); if(!doors.empty()) prompt=guidanceFirstPromptLine(doors); }
+  if(prompt.empty()) { const auto seats=circlePromptLines(presence); if(!seats.empty()) prompt=guidanceFirstPromptLine(seats); }
   if(prompt.empty()) { const auto gates=gatePromptLines(presence); if(!gates.empty()) prompt=guidanceFirstPromptLine(gates); }
   // Talk is already the lead when someone is in reach. Heal fills
   // the prompt slot only when nobody is.
