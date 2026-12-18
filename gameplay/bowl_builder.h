@@ -160,37 +160,6 @@ struct BowlBuilder {
   return changed;
  }
 };
-// Ingredient leads (2026-12-18): the Ingredients section lists only
-// what a player owns, so nothing said that 29 exist or where the rest
-// come from. The section now counts them and names one lead to a
-// place: first an open-air City Pantry stall in a district the party
-// has visited (the map keeps unvisited districts unnamed), else an
-// authored place hint. Level grants are never a lead (exploring, not
-// grinding, is the point), and a boss is never named (C2).
-inline constexpr std::array<const char*,7> kIngredientPlaceLeads{{
- "miso_tare","black_garlic_mayu","chili_oil","chashu","kombu","calibrated_tare","pressure_broth"}};
-inline int ownedIngredientCount(const PlayerLoadout& l) {
- int n=0;
- for(std::size_t g=0;g<kIngredients.size();g++) if((l.ownedIngredients&(1u<<g))!=0) ++n;
- return n;
-}
-inline std::string ingredientLead(const PlayerLoadout& l,unsigned visitedAreas) {
- const auto owns=[&l](int idx){ return idx>=0 && (l.ownedIngredients&(1u<<static_cast<unsigned>(idx)))!=0; };
- for(int v=0;v<kPantryVendorCount;v++) {
-  const auto& d=kPantryVendors[static_cast<std::size_t>(v)];
-  const int idx=pantryIngredientIndex(v);
-  if(idx<0 || owns(idx) || (visitedAreas&(1u<<static_cast<unsigned>(d.area)))==0) continue;
-  std::string area=kAreas[static_cast<std::size_t>(d.area)].name;
-  if(const auto dash=area.find(" - "); dash!=std::string::npos) area.resize(dash);
-  return std::string(kIngredients[static_cast<std::size_t>(idx)].name)+": "+d.trade+", "+area+", "+pantryHoursPhrase(d);
- }
- for(const char* id:kIngredientPlaceLeads) {
-  const int idx=ingredientIndex(id);
-  if(idx<0 || owns(idx)) continue;
-  return kIngredients[static_cast<std::size_t>(idx)].unlock;
- }
- return "";
-}
 // Bowl leads (2026-12-18): a bigger bowl is the largest single step in a
 // build (2 ingredient slots grow to 8), but the Bowl section listed
 // only owned bowls, so nothing said that seven exist or where the next
@@ -232,6 +201,37 @@ inline std::string bowlLead(const PlayerLoadout& l,const QuestLog* quests) {
  }
  return "";
 }
+// Ingredient leads (2026-12-18): the Ingredients section lists only
+// what a player owns, so nothing said that 29 exist or where the rest
+// come from. The section now counts them and names one lead to a
+// place: first an open-air City Pantry stall in a district the party
+// has visited (the map keeps unvisited districts unnamed), else an
+// authored place hint. Level grants are never a lead (exploring, not
+// grinding, is the point), and a boss is never named (C2).
+inline constexpr std::array<const char*,7> kIngredientPlaceLeads{{
+ "miso_tare","black_garlic_mayu","chili_oil","chashu","kombu","calibrated_tare","pressure_broth"}};
+inline int ownedIngredientCount(const PlayerLoadout& l) {
+ int n=0;
+ for(std::size_t g=0;g<kIngredients.size();g++) if((l.ownedIngredients&(1u<<g))!=0) ++n;
+ return n;
+}
+inline std::string ingredientLead(const PlayerLoadout& l,unsigned visitedAreas) {
+ const auto owns=[&l](int idx){ return idx>=0 && (l.ownedIngredients&(1u<<static_cast<unsigned>(idx)))!=0; };
+ for(int v=0;v<kPantryVendorCount;v++) {
+  const auto& d=kPantryVendors[static_cast<std::size_t>(v)];
+  const int idx=pantryIngredientIndex(v);
+  if(idx<0 || owns(idx) || (visitedAreas&(1u<<static_cast<unsigned>(d.area)))==0) continue;
+  std::string area=kAreas[static_cast<std::size_t>(d.area)].name;
+  if(const auto dash=area.find(" - "); dash!=std::string::npos) area.resize(dash);
+  return std::string(kIngredients[static_cast<std::size_t>(idx)].name)+": "+d.trade+", "+area+", "+pantryHoursPhrase(d);
+ }
+ for(const char* id:kIngredientPlaceLeads) {
+  const int idx=ingredientIndex(id);
+  if(idx<0 || owns(idx)) continue;
+  return kIngredients[static_cast<std::size_t>(idx)].unlock;
+ }
+ return "";
+}
 inline std::string bowlBuilderText(const BowlBuilder& b,const std::array<CharacterLevel,12>& levels,const std::array<PlayerLoadout,12>& loadouts,unsigned presence,const std::array<TechniqueMastery,12>* mastery=nullptr,unsigned gearWornMask=0,unsigned gearOwnedMask=0,unsigned visitedAreas=1u,const QuestLog* quests=nullptr) {
  std::string text=b.open?"BOWL BUILDER | Left/Right: section | Up/Down: choose | Confirm: equip/spend point | Circle: close\n":"";
  if(!b.open) return text;
@@ -267,15 +267,15 @@ inline std::string bowlBuilderText(const BowlBuilder& b,const std::array<Charact
    else if(sec==2) for(int s=0;s<5;s++) equipped=equipped||l.techniques[static_cast<std::size_t>(s)]==item;
    if(equipped) text+=" | Equipped";
   }
-  if(sec==0) {
-   const int owned=ownedBowlCount(l);
-   text+=" | "+std::to_string(owned)+"/"+std::to_string(kBowls.size())+" bowls";
-   if(owned<static_cast<int>(kBowls.size())) { const auto lead=bowlLead(l,quests); if(!lead.empty()) text+=" | Next bowl: "+lead; }
-  }
   if(sec==1) {
    const int found=ownedIngredientCount(l);
    text+=" | "+std::to_string(found)+"/"+std::to_string(kIngredients.size())+" found";
    if(found<static_cast<int>(kIngredients.size())) { const auto lead=ingredientLead(l,visitedAreas); if(!lead.empty()) text+=" | Lead: "+lead; }
+  }
+  if(sec==0) {
+   const int owned=ownedBowlCount(l);
+   text+=" | "+std::to_string(owned)+"/"+std::to_string(kBowls.size())+" bowls";
+   if(owned<static_cast<int>(kBowls.size())) { const auto lead=bowlLead(l,quests); if(!lead.empty()) text+=" | Next bowl: "+lead; }
   }
   text+='\n';
   const int bowl=l.bowl>=0 && l.bowl<static_cast<int>(kBowls.size())?l.bowl:0;
