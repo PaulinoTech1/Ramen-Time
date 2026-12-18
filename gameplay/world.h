@@ -1762,13 +1762,18 @@ inline std::string worldText(const DistrictWorld& w,unsigned presence,bool canal
   if(w.area==AreaId::ElmPark) { text+=areaArrivalLine(w.area,missRamenEnterable,bossDiscovered)+"\nThe Footbridge serving counter (east of the kiosk door): open for Yuzu-Shio bowls. Press Confirm to eat.\n"; text+=blizzardLiberated?bossVenueHeading(BossId::BlizzardBroody)+" (north): quiet now. The Blizzard Broody is beaten and this snowfield is liberated.\n":discovered(BossId::BlizzardBroody)?bossVenueHeading(BossId::BlizzardBroody)+" (north): the Blizzard Broody brings the whiteout in the "+std::string(bossVenue(BossId::BlizzardBroody))+" here. Press Confirm at its ramen shop door to step inside, then walk to the counter and order.\n":""; }
  }
  int presentCount=0; for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) ++presentCount;
+ // Playability (2026-12-18): the footer used to end with the streamer's
+ // own note ("Detail: two detail slots follow the two closest chunks;
+ // adjacent areas stay loaded."), engine wording on every walking HUD
+ // that told a player nothing they could act on. The streaming itself is
+ // unchanged (seamless_loading_tests); only the line is gone.
  // Interiors depth 2026-12-09: Technocopia has no street gates and
  // scooters stay outside, so the footer teaches doors and the
  // elevator there instead of gate crossings.
- if(w.inTechnocopia()) text+="Left stick / lower-left touch: walk. Doors and the elevator open with Confirm. Scooters stay outside.\nPress Map to see the world map (no fast travel; walk or scooter).\nDetail: two detail slots follow the two closest chunks; adjacent areas stay loaded.";
+ if(w.inTechnocopia()) text+="Left stick / lower-left touch: walk. Doors and the elevator open with Confirm. Scooters stay outside.\nPress Map to see the world map (no fast travel; walk or scooter).";
  else text+=presentCount<=1
-  ?"Left stick / lower-left touch: walk. Stand at a gate and press Confirm to cross.\nDodge/Circle: mount or dismount your scooter (2x walking speed, outdoors only; no cars in Worcester).\nPress Map to see the world map (no fast travel; walk or scooter).\nDetail: two detail slots follow the two closest chunks; adjacent areas stay loaded."
-  :"Left stick / lower-left touch: walk. Stand at a gate and press Confirm to move the whole party.\nDodge/Circle: mount or dismount your scooter (2x walking speed, outdoors only; no cars in Worcester).\nPress Map to see the world map (no fast travel; walk or scooter).\nDetail: two detail slots follow the two closest chunks; adjacent areas stay loaded.";
+  ?"Left stick / lower-left touch: walk. Stand at a gate and press Confirm to cross.\nDodge/Circle: mount or dismount your scooter (2x walking speed, outdoors only; no cars in Worcester).\nPress Map to see the world map (no fast travel; walk or scooter)."
+  :"Left stick / lower-left touch: walk. Stand at a gate and press Confirm to move the whole party.\nDodge/Circle: mount or dismount your scooter (2x walking speed, outdoors only; no cars in Worcester).\nPress Map to see the world map (no fast travel; walk or scooter).";
  for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) { text+="\n"; w.appendGateLine(text,i); }
  return text;
 }
