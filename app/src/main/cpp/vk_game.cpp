@@ -1,6 +1,7 @@
 #include "vk_game.h"
 #include "gameplay/egg_scatter.h"
 #include "game_spv.h"
+#include "vk_pipeline_cache.h"
 #include <vulkan/vulkan_core.h>
 #include <vulkan/vulkan_android.h>
 #include <android/log.h>
@@ -37,7 +38,8 @@ struct VkGame::Impl {
  static constexpr VkDeviceSize instanceOffset=maxVertices*sizeof(LitVertex);
  static constexpr VkDeviceSize bufferBytes=instanceOffset+(kDecorativeEggs+1)*3*sizeof(float);
  VkImage color{},depth{}; VkDeviceMemory colorMemory{},depthMemory{}; VkImageView colorView{},depthView{};
- VkRenderPass pass{}; VkFramebuffer framebuffer{}; VkPipelineLayout layout{}; VkPipeline pipelines[3]{};
+ VkRenderPass pass{}; VkFramebuffer framebuffer{}; VkPipelineLayout layout{}; VkPipeline pipelines[3]{}; VkPipelineCache pipelineCache{};
+ static constexpr const char* kPipelineCachePath="/data/data/com.ramentime.game/cache/vk_game_pipeline.cache";
  VkFormat depthFormat{}; bool lazyDepth{}; VkFilter filter=VK_FILTER_NEAREST;
  PFN_vkGetPastPresentationTimingGOOGLE past{};
  unsigned frameCount{}; double gpuMs{-1}; uint32_t lastPresentID{}; uint64_t lastPresentNs{};
@@ -69,6 +71,7 @@ struct VkGame::Impl {
    if(acquired) vkDestroySemaphore(device,acquired,nullptr);
    for(auto s:ready) vkDestroySemaphore(device,s,nullptr);
    if(chain) vkDestroySwapchainKHR(device,chain,nullptr);
+   saveAndDestroyPipelineCache(device,pipelineCache,kPipelineCachePath);
    vkDestroyDevice(device,nullptr); device={};
   }
   if(surface) vkDestroySurfaceKHR(instance,surface,nullptr);
@@ -136,10 +139,11 @@ struct VkGame::Impl {
    VkPipelineColorBlendAttachmentState blend{}; blend.colorWriteMask=15; blend.srcColorBlendFactor=VK_BLEND_FACTOR_SRC_ALPHA; blend.dstColorBlendFactor=VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA; blend.colorBlendOp=VK_BLEND_OP_ADD; blend.srcAlphaBlendFactor=VK_BLEND_FACTOR_ONE; blend.dstAlphaBlendFactor=VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA; blend.alphaBlendOp=VK_BLEND_OP_ADD;
    VkPipelineColorBlendStateCreateInfo cb{}; cb.sType=VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO; cb.attachmentCount=1; cb.pAttachments=&blend;
    const VkDynamicState states[]={VK_DYNAMIC_STATE_VIEWPORT,VK_DYNAMIC_STATE_SCISSOR}; VkPipelineDynamicStateCreateInfo dy{}; dy.sType=VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO; dy.dynamicStateCount=2; dy.pDynamicStates=states;
+   if(!pipelineCache) pipelineCache=loadPipelineCache(device,kPipelineCachePath);
    for(int kind=0;kind<3;kind++) {
     ia.topology=kind==2?VK_PRIMITIVE_TOPOLOGY_LINE_LIST:VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST; ds.depthWriteEnable=kind==0; blend.blendEnable=kind==1;
     VkGraphicsPipelineCreateInfo pc{}; pc.sType=VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO; pc.stageCount=2; pc.pStages=stages; pc.pVertexInputState=&vi; pc.pInputAssemblyState=&ia; pc.pViewportState=&vp; pc.pRasterizationState=&rs; pc.pMultisampleState=&ms; pc.pDepthStencilState=&ds; pc.pColorBlendState=&cb; pc.pDynamicState=&dy; pc.layout=layout; pc.renderPass=pass;
-    check(vkCreateGraphicsPipelines(device,VK_NULL_HANDLE,1,&pc,nullptr,&pipelines[kind]),"game pipeline");
+    check(vkCreateGraphicsPipelines(device,pipelineCache,1,&pc,nullptr,&pipelines[kind]),"game pipeline");
    }
    for(auto module:modules) vkDestroyShaderModule(device,module,nullptr);
   } catch(...) { for(auto m:modules) if(m) vkDestroyShaderModule(device,m,nullptr); throw; }

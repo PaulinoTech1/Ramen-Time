@@ -7,6 +7,7 @@
 // ============================================================================
 
 #include "app/src/main/cpp/renderer_v5/vk_renderer_v5.h"
+#include "app/src/main/cpp/vk_pipeline_cache.h"
 #include "v5_spv.h"
 
 #include <android/log.h>
@@ -255,6 +256,8 @@ struct VkRendererV5::Impl {
   VkDescriptorSetLayout litDsl{}, boxDsl{};
   VkDescriptorSet litSet{}, boxSet{};
   VkPipelineLayout litLayout{}, boxLayout{};
+  static constexpr const char* kPipelineCachePath = "/data/data/com.ramentime.game/cache/vk_v5_pipeline.cache";
+  VkPipelineCache pipelineCache{};
   VkPipeline litColorPipe{}, litShadowPipe{}, boxColorPipe{}, boxShadowPipe{};
 
   // Per-frame state
@@ -440,6 +443,7 @@ struct VkRendererV5::Impl {
       if (cmdPool) vkDestroyCommandPool(device, cmdPool, nullptr); cmdPool = {};
       if (imageAvail) vkDestroySemaphore(device, imageAvail, nullptr); imageAvail = {};
       if (inFlight) vkDestroyFence(device, inFlight, nullptr); inFlight = {};
+      ramen::saveAndDestroyPipelineCache(device, pipelineCache, kPipelineCachePath);
       vkDestroyDevice(device, nullptr); device = {};
     }
     if (surface) vkDestroySurfaceKHR(instance, surface, nullptr); surface = {};
@@ -1027,10 +1031,11 @@ struct VkRendererV5::Impl {
       gpci.pRasterizationState = &rs; gpci.pMultisampleState = &ms; gpci.pDepthStencilState = &dss;
       gpci.pColorBlendState = &cb; gpci.pDynamicState = &dsci; gpci.layout = layout; gpci.renderPass = rp;
       VkPipeline outP{};
-      vkCheck(vkCreateGraphicsPipelines(device, VK_NULL_HANDLE, 1, &gpci, nullptr, &outP), "createPipeline");
+      vkCheck(vkCreateGraphicsPipelines(device, pipelineCache, 1, &gpci, nullptr, &outP), "createPipeline");
       return outP;
     };
 
+    if (!pipelineCache) pipelineCache = ramen::loadPipelineCache(device, kPipelineCachePath);
     litColorPipe  = mkPipe(mLitV, mLitF, litLayout, mainPass, true, false, false);
     litShadowPipe = mkPipe(mLitV, mLitF, litLayout, shadowPass, true, true, false);
     boxColorPipe  = mkPipe(mBoxV, mBoxF, boxLayout, mainPass, false, false, true);
@@ -1094,7 +1099,7 @@ struct VkRendererV5::Impl {
       cs.stage = VK_SHADER_STAGE_COMPUTE_BIT; cs.module = cmod; cs.pName = "main";
       VkComputePipelineCreateInfo cpci = vkInit<VkComputePipelineCreateInfo>(VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO);
       cpci.stage = cs; cpci.layout = meshletLayout;
-      const VkResult cpr = vkCreateComputePipelines(device, VK_NULL_HANDLE, 1, &cpci, nullptr, &meshletPipe);
+      const VkResult cpr = vkCreateComputePipelines(device, pipelineCache, 1, &cpci, nullptr, &meshletPipe);
       vkDestroyShaderModule(device, cmod, nullptr);
       meshletReady = cpr == VK_SUCCESS;
     } catch (...) {
@@ -1150,7 +1155,7 @@ struct VkRendererV5::Impl {
         cpci.pInputAssemblyState = &cias; cpci.pViewportState = &cvps; cpci.pRasterizationState = &crs;
         cpci.pMultisampleState = &cms; cpci.pDepthStencilState = &cds; cpci.pColorBlendState = &cbs;
         cpci.pDynamicState = &cdys; cpci.layout = contactLayout; cpci.renderPass = mainPass; cpci.subpass = 0;
-        const VkResult cpr = vkCreateGraphicsPipelines(device, VK_NULL_HANDLE, 1, &cpci, nullptr, &contactPipe);
+        const VkResult cpr = vkCreateGraphicsPipelines(device, pipelineCache, 1, &cpci, nullptr, &contactPipe);
         vkDestroyShaderModule(device, cv, nullptr); vkDestroyShaderModule(device, cf, nullptr);
         if (cpr != VK_SUCCESS) contactPipe = {};
       } catch (...) {
