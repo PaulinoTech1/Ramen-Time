@@ -549,11 +549,15 @@ int main() {
    if (navigateToArea(*s, AreaId::WorcesterCommon, totalTicks, issues)) {
     for (int c = 0; c < 40 && s->world.gateCooldown > 0; ++c) { s->step(makeIdle(1u), 1u); ++totalTicks; }
     walkWorldTo(*s, kConvergenceX, kConvergenceZ, 0.8f, 600, totalTicks);
-    // Two Confirm presses: first offers Susano choice, second enters hidden arena!
+    // The first Confirm offers the Susano choice; Confirm on "more" reads the
+    // offer through to its accept line; the next Confirm enters the hidden arena.
     pressConfirm(*s, totalTicks);
     if (!s->susanoChoice.active) {
      issues.push_back("First Confirm at open Susano gate did not offer SusanoChoice");
     } else {
+     for (int pg = 0; pg < 8 && s->ambientPaging(); ++pg) pressConfirm(*s, totalTicks);
+     if (!s->susanoChoice.active || s->regional.has_value())
+      issues.push_back("Reading the SusanoChoice offer closed it or started a fight");
      pressConfirm(*s, totalTicks);
      if (!s->regional.has_value() || s->regional->id() != BossId::SusanoChicken) {
       issues.push_back("Second Confirm at SusanoChoice did not start SusanoChicken fight");

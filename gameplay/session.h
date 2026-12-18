@@ -2135,7 +2135,10 @@ struct Session {
  }
  int ambientPageCount() const { return bannerPageCount(ambientText); }
  bool ambientPaging() const {
-  return ambientTextTicks>0 && ambientPageCount()>1 && ambientPage<ambientPageCount()-1;
+  // A banner posted this tick shows its first page (ambientBannerText
+  // reads the page the same way); the page index resets next tick.
+  const int page=(ambientPageSource==ambientText)?ambientPage:0;
+  return ambientTextTicks>0 && ambientPageCount()>1 && page<ambientPageCount()-1;
  }
  std::string ambientBannerText(unsigned presence) const {
   // Phase E2: display one page (<=170 chars); ambientText stays the
@@ -9017,6 +9020,11 @@ struct Session {
        && (convergence.nearNextSeat(world.walkers,i) || susanoGateOpen(bossProgress,domain))) continue;
     if(door!=nullptr && !readOn && !ownLine && !ownMonologuePagesLeft(i)) continue;
     ++ambientPage;
+    // Reading the secret gate's offer keeps it open: its last page says
+    // how to accept, and the accept press comes after it. (A Confirm on
+    // "more" used to accept the offer and start the Susano fight before
+    // the warning about wipes was on screen.)
+    if(readOn && susanoChoice.active && susanoChoice.activePlayer==static_cast<int>(i)) susanoChoice.dialogueTicks=std::max(susanoChoice.dialogueTicks,240);
     ambientTextTicks=std::max(ambientTextTicks,bannerDwellTicks(ambientText,240,longerPrompts));
     world.requireRelease();
     break;

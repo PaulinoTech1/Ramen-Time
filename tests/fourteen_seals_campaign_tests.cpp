@@ -191,7 +191,16 @@ int main() {
   require(s.susanoChoice.active,"the first press at the open gate offers the Susano choice");
   require(s.bossProgress.susanoDiscovered,"the offer records the discovery");
   require(!s.regionalActive(),"the offer alone starts no fight");
-  // The second press within 240 ticks accepts it and the Susano Chicken wakes.
+  // Confirm on "more" reads the rest of the offer, the warning and the
+  // accept line, and keeps the offer open; it never starts the fight.
+  int pages=0;
+  while(s.ambientPaging() && pages<8) {
+   for(int t=0;t<200;t++) s.step(idle(),1); // a human reads each page, longer in all than the 240-tick window
+   pressSquareOnce(s,1); ++pages;
+   require(!s.regionalActive() && s.susanoChoice.active,"reading the offer's pages starts no fight and keeps the offer open");
+  }
+  require(pages>=1 && !s.ambientPaging(),"the offer reads through to its last page");
+  // The press after the last page, within 240 ticks, accepts it and the Susano Chicken wakes.
   pressSquareOnce(s,1);
   require(s.regionalActive() && s.regional->id()==BossId::SusanoChicken,"the second press accepts the choice and starts the Susano fight");
   require(s.bossProgress.susanoChallengeUnlocked,"accepting the choice unlocks the challenge");
