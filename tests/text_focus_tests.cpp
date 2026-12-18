@@ -444,8 +444,8 @@ int main() {
    measureBounds(bowlBuilderText(b,levels,loadouts,presence,nullptr),ml,mc,mll);
   }
   require(ml<=65,"the bowl builder stays within 65 lines (measured 62)");
-  require(mc<=8100,"the bowl builder stays within 8100 chars (measured 7687; build depth 2 added charge/stun/synergy percents and floor honesty, mastery bonus text rides the technique line)");
-  require(mll<=190,"no builder line exceeds 190 chars (measured 163)");
+  require(mc<=8600,"the bowl builder stays within 8600 chars (measured 8407 with 12 players on Ingredients; build depth 2 added charge/stun/synergy percents and floor honesty, mastery bonus text rides the technique line, 2026-12-18 the Ingredients row names one pairing per player)");
+  require(mll<=260,"no builder line exceeds 260 chars (measured 244: the Ingredients row names one pairing, 2026-12-18; rows wrap on device and the selected row reveals whole)");
   ml=0; mc=0; mll=0;
   for(int lv:{1,50,99}) for(int known:{0,1}) for(int owned:{0,1}) {
    std::array<CharacterLevel,12> levels{}; std::array<PlayerLoadout,12> loadouts{}; std::array<TechniqueMastery,12> mastery{};
