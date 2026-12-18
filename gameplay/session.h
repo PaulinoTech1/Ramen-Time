@@ -2630,6 +2630,14 @@ struct Session {
   for(unsigned i=0;i<12;i++) {
    if((presence&(1u<<i))==0 || companions.isCompanion(static_cast<int>(i))) continue;
    if(tierOf(meal.diners[i].fullness)!=HungerTier::Starving) continue;
+   // Only advise eating when it can work: the cheapest single counter
+   // item that lifts this player out of Starving must be affordable.
+   // A player short on noodle tickets would order, read "Not enough
+   // noodle tickets", and still start the retry Starving.
+   const int f=std::clamp(meal.diners[i].fullness,0,kMaxFullness);
+   int cheapest=-1;
+   for(const auto& item:kMenu) if(f+item.fullness>=20 && (cheapest<0 || item.cost<cheapest)) cheapest=item.cost;
+   if(cheapest<0 || std::clamp(meal.diners[i].tickets,0,kMaxTickets)<cheapest) return "";
    if(first<0) first=static_cast<int>(i);
    ++starving;
   }

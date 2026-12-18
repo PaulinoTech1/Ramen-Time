@@ -61,6 +61,20 @@ int main() {
   s.regionalWipeRetryArmed=true;
   require(!has(s.regionalWipeRetryLine(1u),"Starving"),"the armed confirm prompt stays short");
   s.meal.diners[0].fullness=40;
+  s.regionalWipeRetryArmed=false;
+  // The advice only shows when eating can lift the player out of
+  // Starving: a player without the tickets would just be refused.
+  s.meal.diners[0].fullness=10; s.meal.diners[0].tickets=1; // Ajitama (+8) is not enough from 10; Shio Cup needs 2
+  require(!has(line(BossId::GoldenChicken,1,true,1u),"Starving"),"a Starving player who cannot afford enough food gets no eat-first advice");
+  s.meal.diners[0].tickets=2;
+  require(has(line(BossId::GoldenChicken,1,true,1u),"Eat at the Market counter first:"),"two tickets buy a Shio Cup (+18): the advice returns");
+  s.meal.diners[0].fullness=0; s.meal.diners[0].tickets=3;
+  require(!has(line(BossId::GoldenChicken,1,true,1u),"Starving"),"from 0 fullness only a 4-ticket bowl lifts the tier, so 3 tickets get no advice");
+  s.meal.diners[0].tickets=4;
+  require(has(line(BossId::GoldenChicken,1,true,1u),"Eat at the Market counter first:"),"4 tickets buy a Shoyu Ramen (+35)");
+  s.meal.diners[0].fullness=10; s.meal.diners[0].tickets=8; s.meal.diners[1].fullness=5; s.meal.diners[1].tickets=0;
+  require(!has(line(BossId::GoldenChicken,1,true,3u),"Starving"),"in a party, one Starving player who cannot pay drops the shared advice");
+  s.meal.diners[0].fullness=40; s.meal.diners[1].fullness=40; s.meal.diners[0].tickets=8; s.meal.diners[1].tickets=8;
  }
  std::cout<<"crew_help_tip: "<<checks<<" checks passed\n";
 }
