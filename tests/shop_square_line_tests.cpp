@@ -1,9 +1,9 @@
 // Square inside a shop (2026-12-18): inside a boss shop or Miss Ramen the
-// guide and voice still said "Press Square (Collect) to return to the
+// touch bar showed RETURN TO MARKET and the guide and voice still said "Press Square (Collect) to return to the
 // Market", but Square does nothing until the party walks out; the shop
 // text itself says to walk out the south door. Inside a shop every guide
-// and voice line that names Square now names the door first, and the
-// retreat works once the party is back on the street.
+// and voice line that names Square now names the door first, the touch
+// bar hides the button, and the retreat works back on the street.
 #include <iostream>
 #include <memory>
 #include <string>
@@ -60,11 +60,13 @@ int main() {
   squareLinesNameTheDoor(s.explorationGuideText(1u),where+" guide");
   squareLinesNameTheDoor(voiceGuideText(s,1u),where+" voice");
   require(s.explorationGuideText(1u).find("Walk out the south door, then press Square (Collect) to return to the Market.")!=std::string::npos,where+": the guide names the door and Square");
+  require(!s.marketRetreatAvailable(),where+": the touch bar shows no RETURN TO MARKET inside the shop");
   pressSquare(s);
   require(s.shopVisit.active && s.world.area==area,where+": Square inside the shop keeps the party inside, as the line says");
   walkOut(s);
   require(!s.shopVisit.active,where+": the south door lets the party out");
   require(s.explorationGuideText(1u).find("\nPress Square (Collect) to return to the Market.")!=std::string::npos,where+": back on the street the plain retreat line returns");
+  require(s.marketRetreatAvailable(),where+": back on the street the touch bar offers RETURN TO MARKET");
   pressSquare(s);
   require(s.world.area==AreaId::Market,where+": back on the street Square returns to the Market");
  }
@@ -77,8 +79,10 @@ int main() {
   const std::string where=std::string("Miss Ramen")+(pass?" (errand done)":"");
   squareLinesNameTheDoor(s.explorationGuideText(1u),where+" guide");
   squareLinesNameTheDoor(voiceGuideText(s,1u),where+" voice");
+  require(!s.marketRetreatAvailable(),where+": no RETURN TO MARKET button inside Miss Ramen");
   walkOut(s);
   require(!s.shopVisit.active,where+": the south door lets the party out");
+  require(s.marketRetreatAvailable(),where+": RETURN TO MARKET is back on Southbridge Street");
  }
  std::cout<<"shop_square_line: "<<shops<<" boss shop visits and Miss Ramen name the door before Square; "<<checks<<" checks pass\n";
  return 0;

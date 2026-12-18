@@ -4494,6 +4494,13 @@ struct Session {
  // The retreat line on the guide and in voice. Square does nothing inside
  // a shop (the interior keeps the party until they walk out), so inside
  // one the line names the door first instead of promising the Market.
+ // The touch bar's RETURN TO MARKET button shows only where Square
+ // would retreat: exploring away from the Market, outside Technocopia,
+ // with no modal up, and not inside a shop (the party walks out first).
+ bool marketRetreatAvailable() const {
+  return world.exploring && world.area!=AreaId::Market && !world.inTechnocopia() && !chats.active()
+   && !winter.modalActive() && !fortuneBlocking() && !story.active && !shopVisit.active;
+ }
  std::string marketRetreatLine() const {
   return shopVisit.active?"Walk out the south door, then press Square (Collect) to return to the Market."
                          :"Press Square (Collect) to return to the Market.";
