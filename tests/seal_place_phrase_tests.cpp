@@ -4,7 +4,7 @@
 // Quinsigamond Lake", never "waits in Portland Street". The victory handoff
 // says "go to the Canal District" the same way. The sweep covers every
 // area, seal counts 0 to 14 and bosses discovered or not, across the
-// goal, the guide and the victory handoff.
+// goal, the guide, the victory handoff and the scooter pointer.
 #include <iostream>
 #include <memory>
 #include <string>
@@ -40,6 +40,9 @@ int main() {
   checkText(s.explorationGoal(),where+" goal");
   checkText(s.explorationGuideText(15),where+" guide");
   checkText(s.victoryHandoffText(),where+" handoff");
+  s.world.scooters[0].riding=true;
+  checkText(s.scooterObjectiveLine(1),where+" scooter");
+  s.world.scooters[0].riding=false;
  }
  require(seen>=100,"the sweep read the place phrase many times ("+std::to_string(seen)+")");
  std::cout<<"seal_place_phrase_tests: "<<checks<<" checks, "<<seen<<" place lines\n";

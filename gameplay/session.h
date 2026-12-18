@@ -1218,10 +1218,10 @@ struct Session {
      const double ang=std::atan2(-static_cast<double>(dz),static_cast<double>(dx));
      int sector=static_cast<int>(std::floor((ang+3.141592653589793/8.0)/(3.141592653589793/4.0)));
      sector=((sector%8)+8)%8;
-     return "Scooter -> objective: "+std::string(kWords[sector])+" "+kArrows[sector]+" in "+std::string(areaShortName(world.area))+".";
+     return "Scooter -> objective: "+std::string(kWords[sector])+" "+kArrows[sector]+" "+std::string(areaShortPhrase(world.area))+".";
     }
    }
-   return "Scooter -> objective is here in "+std::string(areaShortName(world.area))+".";
+   return "Scooter -> objective is here "+std::string(areaShortPhrase(world.area))+".";
   }
   // Guidance depth 3: when the guide routes the party home by
   // Collect retreat (Recovery post-tour anywhere outside the
@@ -1444,8 +1444,8 @@ struct Session {
  std::string eggVenueLine(const EggVenue& v) const {
   if(v.area==AreaId::Count) return "a chicken's restaurant";
   const auto* def=v.chicken!=BossId::Count?bossDef(v.chicken):nullptr;
-  if(def!=nullptr) return std::string(def->displayName)+"'s restaurant in "+areaShortName(v.area);
-  return std::string("the ramen shop in ")+areaShortName(v.area);
+  if(def!=nullptr) return std::string(def->displayName)+"'s restaurant "+areaShortPhrase(v.area);
+  return std::string("the ramen shop ")+areaShortPhrase(v.area);
  }
  std::string eggMarchGoal() const {
   std::string line="Fourth Egg Syndrome: lead the march to "+eggVenueLine(eggMarch.venue)+". Spirit "+std::to_string(eggMarch.spiritPercent())+"%.";
@@ -2115,7 +2115,7 @@ struct Session {
   // abandon the leg. The arrow steers to the same gate.
   int healSide=0;
   if(const auto* shop=adjacentHealShop(healSide))
-   return line+"Eat at "+shop->shopName+" in "+areaShortName(shop->area)+", one gate "+gateSideWord(healSide)+", to recover "+std::to_string(shop->healAmount)+" HP.";
+   return line+"Eat at "+shop->shopName+" "+std::string(areaShortPhrase(shop->area))+", one gate "+gateSideWord(healSide)+", to recover "+std::to_string(shop->healAmount)+" HP.";
   return line+"Press Square (Collect) to return to the Market counter and eat to recover.";
  }
  // Hardware test 2026-12-11 (also seen): an arrival banner (with its
