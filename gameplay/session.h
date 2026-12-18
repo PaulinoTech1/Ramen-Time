@@ -3803,7 +3803,8 @@ struct Session {
  // numbered list, or the first two sentences of a long one. The full objective stays in the pause
  // menu's Quest Journal and on the map.
  // The first route sentence (the first-gate direction, a guarded-gate
- // form, or the Technocopia exit) at or after `from`, or "". A guarded
+ // form, the Technocopia exit, or the Square hop home that leads into
+ // a gate) at or after `from`, or "". A guarded
  // gate the party has not met is two sentences ("A boss guards the east
  // gate here in ... Defeat it first, then take the east gate."); both
  // ride, since the first alone names no move.
@@ -3815,7 +3816,7 @@ struct Session {
    std::size_t stop=dot==std::string::npos?goal.size():dot+1;
    const auto starts=[&](const char* p) { return goal.compare(at,std::char_traits<char>::length(p),p)==0; };
    const bool guarded=starts("A boss guards the ");
-   if(starts("Take the ") || starts("Exit to Portland Street") || (starts("Defeat the ") && goal.find(", guarding the ",at)<stop) || guarded) {
+   if(starts("Take the ") || starts("Exit to Portland Street") || starts("Press Square (Collect) to return to the Market, then ") || (starts("Defeat the ") && goal.find(", guarding the ",at)<stop) || guarded) {
     if(guarded && dot!=std::string::npos) { const auto next=goal.find(". ",dot+2); stop=next==std::string::npos?goal.size():next+1; }
     auto out=goal.substr(at,stop-at);
     while(!out.empty() && out.back()==' ') out.pop_back();

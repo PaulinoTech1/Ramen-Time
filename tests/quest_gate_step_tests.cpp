@@ -103,6 +103,12 @@ int main() {
   require(has(q,"Seals 0/14. Defeat the "),"met guard sentence rides after the seal count");
   require(has(q,", guarding the east gate here on Worcester Common, then take the east gate"),"met guard names the gate");
  }
+ // The opening errand from the Canal District: the Square hop home leads the route.
+ {
+  HEAP_SESSION(s); exploreIn(s,AreaId::Canal,1); s.progress.defeats=1; s.world.visited=0xffffu; s.guidanceShowTicksLeft=600;
+  require(s.objectiveState().phase==Session::ObjectivePhase::Recovery,"lost opening: errand phase");
+  require(has(s.questGuidance(),"Southbridge Street. Press Square (Collect) to return to the Market, then take the west gate to Portland Street and the south gate."),"Canal errand line keeps the way home");
+ }
  // No route sentence in the tail: the cut line is unchanged.
  {
   HEAP_SESSION(s); setup(s,AreaId::Market,14);
