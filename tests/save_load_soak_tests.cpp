@@ -34,7 +34,8 @@ void add(std::vector<Rec>& v,const char* n,const T& src,S save,L load) {
   [scratch,save](){ return save(*scratch); }});
 }
 // Every durable record GameActivity persists: the 43-record qa surface
-// plus technocopia, cooking, customer, and the profile roster.
+// plus technocopia, kaedama, wave3Lore, wooBoxes, ramenPassport, cooking,
+// customer, and the profile roster.
 std::vector<Rec> records(const Session& s) {
  std::vector<Rec> v;
  add(v,"arena",s.arena,saveArenaState,loadArenaState);
@@ -81,6 +82,10 @@ std::vector<Rec> records(const Session& s) {
  add(v,"stuggle",s.stuggle,saveStuggle,loadStuggle);
  add(v,"turtle",s.turtle,saveTurtleBoy,loadTurtleBoy);
  add(v,"technocopia",s.technocopia,saveTechnocopia,loadTechnocopia);
+ add(v,"kaedama",s.kaedama,saveKaedamaState,loadKaedamaState);
+ add(v,"wave3Lore",s.wave3Lore,saveWave3Lore,loadWave3Lore);
+ add(v,"wooBoxes",s.wooBoxes,saveWooBoxes,loadWooBoxes);
+ add(v,"ramenPassport",s.districtShopsTastedMask,saveRamenPassport,loadRamenPassport);
  add(v,"cooking",s.cooking,saveCooking,loadCooking);
  add(v,"customer",s.customer,saveCustomer,loadCustomer);
  add(v,"roster",s.profileStore.roster,saveRoster,loadRoster);

@@ -86,6 +86,7 @@
 #include "daily_special.h"
 #include "boss_dialogue.h"
 #include "ramen_shops.h"
+#include "ramen_passport_save.h"
 #include "street_pets.h"
 #include "wave2_residents.h"
 #include "city_pantry.h"
@@ -6313,6 +6314,16 @@ struct Session {
  }
  void beginTechnocopiaRestore() { technocopia=Technocopia{}; }
  bool restoreTechnocopia(const std::string& text) { Technocopia t; if(!loadTechnocopia(text,t)) return false; technocopia=t; return true; }
+ // NG+ heat tier, Worcester plaques, WooBoxes and the Ramen Passport were tracked in play but
+ // never written to the checkpoint, so an app restart dropped them.
+ void beginKaedamaRestore() { kaedama=KaedamaState{}; }
+ bool restoreKaedama(const std::string& text) { KaedamaState k; if(!loadKaedamaState(text,k)) return false; kaedama=k; return true; }
+ void beginWave3LoreRestore() { wave3Lore=Wave3LoreState{}; }
+ bool restoreWave3Lore(const std::string& text) { Wave3LoreState w; if(!loadWave3Lore(text,w)) return false; wave3Lore=w; return true; }
+ void beginWooBoxesRestore() { wooBoxes=WooBoxState{}; }
+ bool restoreWooBoxes(const std::string& text) { WooBoxState w; if(!loadWooBoxes(text,w)) return false; wooBoxes=w; return true; }
+ void beginRamenPassportRestore() { districtShopsTastedMask=0u; }
+ bool restoreRamenPassport(const std::string& text) { unsigned m{}; if(!loadRamenPassport(text,m)) return false; districtShopsTastedMask=m; return true; }
  void beginBossRestore() { bossProgress=BossProgress{}; }
  bool restoreBossProgress(const std::string& text) { BossProgress p; if(!loadBossProgress(text,p)) return false; bossProgress=p; refreshGateGuards(); return true; }
  void beginDomainRestore() { domain=DomainState{}; }
