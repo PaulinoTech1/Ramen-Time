@@ -537,7 +537,7 @@ int main() {
   require(lacks(resultText(d),"Win fights"),"other results stay unchanged");
   const std::string mt=MissRamenInterior::missResultText(MealResult::NoTickets,0,d);
   require(mt.rfind("Not enough noodle tickets for "+std::string(kMissMenu[0].name)+": need ",0)==0,"Miss Ramen NoTickets states the shortfall");
-  require(mt.find("Win fights to earn tickets.")!=std::string::npos,"Miss Ramen NoTickets names the earning path");
+  require(mt.find("Win fights to earn tickets, or serve the day's regular at the Market counter (once a day, after Mabel).")!=std::string::npos,"Miss Ramen NoTickets names both repeatable earning paths and where the regular is");
  }
  // --- Journal total (F19). ---
  {
