@@ -398,7 +398,7 @@ struct VkRendererV5::Impl {
   }
 
   void release() {
-    if (gpuClockFd >= 0) close(gpuClockFd);
+    if (gpuClockFd >= 0) { close(gpuClockFd); gpuClockFd = -1; }
     if (device) {
       vkDeviceWaitIdle(device);
       releaseSwapchain();
@@ -1196,11 +1196,11 @@ void VkRendererV5::begin(int width, int height, bool profileFrame) {
   vkCheck(waitR, "waitFence");
   p->readProfileFrame();
   if (profileFrame || p->profilingFrame) p->readPresentationTimes();
-  vkCheck(vkResetFences(p->device, 1, &p->inFlight), "resetFence");
   VkResult acq = vkAcquireNextImageKHR(p->device, p->swapchain, UINT64_MAX, p->imageAvail,
                                        VK_NULL_HANDLE, &p->acquiredIndex);
   if (acq == VK_ERROR_OUT_OF_DATE_KHR) {
     p->createSwapchain(w, h);
+    p->lastReqW = w; p->lastReqH = h;
     acq = vkAcquireNextImageKHR(p->device, p->swapchain, UINT64_MAX, p->imageAvail,
                                 VK_NULL_HANDLE, &p->acquiredIndex);
   }
@@ -1212,6 +1212,7 @@ void VkRendererV5::begin(int width, int height, bool profileFrame) {
     if (acq == VK_ERROR_DEVICE_LOST) { p->deviceLost = true; p->st.deviceLost = true; }
     vkCheck(acq, "acquireNextImage");
   }
+  vkCheck(vkResetFences(p->device, 1, &p->inFlight), "resetFence");
   // A pause in profiling must not look like a long interval between consecutive frames.
   if (!profileFrame && p->profilingFrame) ++p->nextProfileFrameId;
   p->profilingFrame = profileFrame;
