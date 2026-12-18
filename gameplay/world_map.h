@@ -139,12 +139,16 @@ inline std::string areaShortName(AreaId area) {
 // player through the Market's south gate expecting that district. When
 // the street shares another district's name, the clause also names
 // where the gate leads ("via Shrewsbury Street to Quinsigamond Lake").
-inline std::string gateStreetClause(const char* street,AreaId next) {
+// The map's first-hop line keeps unvisited areas unnamed (the ??? rule,
+// map_depth5), so it passes nameNext=false and says which one it means
+// instead: "via Shrewsbury Street (the road, not the district)".
+inline std::string gateStreetClause(const char* street,AreaId next,bool nameNext=true) {
  if(street==nullptr || street[0]==0) return "";
  std::string out=" via "; out+=street;
  for(int a=0;a<static_cast<int>(AreaId::Count);++a) {
   const auto area=static_cast<AreaId>(a);
   if(area==next || areaShortNameView(area)!=street) continue;
+  if(!nameNext) { out+=" (the road, not the district)"; break; }
   out+=" to ";
   if(next==AreaId::Market) out+="the Market"; else out+=areaShortNameView(next);
   break;
@@ -210,8 +214,8 @@ inline std::string firstHopGateText(AreaId from,AreaId target) {
  const auto& def=kAreas[static_cast<std::size_t>(from)];
  if(next==def.east) return "Take the east gate";
  if(next==def.west) return "Take the west gate";
- if(next==def.south) return "Take the south gate"+gateStreetClause(def.southStreet,next);
- if(next==def.north) return "Take the north gate"+gateStreetClause(def.northStreet,next);
+ if(next==def.south) return "Take the south gate"+gateStreetClause(def.southStreet,next,false);
+ if(next==def.north) return "Take the north gate"+gateStreetClause(def.northStreet,next,false);
  return "";
 }
 // Guidance venue labels live in the registry (bossVenue /

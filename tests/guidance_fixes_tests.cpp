@@ -384,7 +384,7 @@ int main() {
   // neighbour, so the south-hop street pin reads from the Market.
   HEAP_SESSION(s); exploreIn(s,AreaId::Market,15);
   s.world.visited=1u<<static_cast<unsigned>(AreaId::Market);
-  require(has(mapText(s.world,s.bossProgress,AreaId::QuinsigamondLake),"From here, take the south gate via Shrewsbury Street to Quinsigamond Lake."),"south hop names its street and, since the street shares a district's name, where it leads");
+  require(has(mapText(s.world,s.bossProgress,AreaId::QuinsigamondLake),"From here, take the south gate via Shrewsbury Street (the road, not the district)."),"south hop names its street and, since the street shares a district's name, says it means the road, naming no unvisited area");
   {
    // The Market's south gate follows Shrewsbury Street to the lake;
    // the Shrewsbury Street district is east of the lake. A line bound
