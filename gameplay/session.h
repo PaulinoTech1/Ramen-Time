@@ -2652,7 +2652,10 @@ struct Session {
  // every higher branch has had its chance, so it needs no priority
  // check of its own.
  int chatBranchId(unsigned i) const {
-  if(i>=12 || chats.active() || world.nearGate(i)) return -1;
+  // An open shop door outranks a passing chat walker too (Bram's
+  // porter route crosses the Dead City stand's door): see
+  // atOpenShopDoor.
+  if(i>=12 || chats.active() || world.nearGate(i) || atOpenShopDoor(i)) return -1;
   const int id=chats.nearby(world,i,winter.progress.stage>0);
   if(id<0 || (id==5 && !fortune.complete())) return -1;
   return id;
@@ -2840,8 +2843,19 @@ struct Session {
   if(vendor<0 || vendor>=kPantryVendorCount) return false;
   return pantryVendorOpen(kPantryVendors[static_cast<std::size_t>(vendor)],clock.hour(),localWeather().rainFelt());
  }
+ // An open district shop door the player stands at outranks ambient
+ // walk-up talk, like the Ajitama booth and the sparring mat: eleven
+ // doors had a walk-up speaker within reach (Owen at The Conservatory,
+ // Sal and Ray at Ledger & Ladle, ...), and the speaker's line ate
+ // every order press while the guide promised the bowl (HW-1b). The
+ // speaker stays reachable from their far side, outside the door.
+ // Roster NPCs and the story bodies still win at a door.
+ bool atOpenShopDoor(unsigned i) const {
+  if(i>=12 || world.nearGate(i)) return false;
+  return openShopAt(world.area,world.walkers[i].x,world.walkers[i].z,bossProgress)!=nullptr;
+ }
  int walkupBranchIndex(unsigned i) const {
-  if(i>=12 || chats.active() || world.nearGate(i)) return -1;
+  if(i>=12 || chats.active() || world.nearGate(i) || atOpenShopDoor(i)) return -1;
   return nearestWalkupSpeaker(world.area,world.walkers[i].x,world.walkers[i].z);
  }
  // interactClaimedAboveWalkups: true when an interact branch routed
@@ -2866,6 +2880,11 @@ struct Session {
   }
   if(brothWalkers.nearWalker(world.walkers,i)) return true;
   if(npcs.nearestNpc(world.walkers[i].x,world.walkers[i].z)!=NpcId::Count && !world.nearGate(i)) return true;
+  // The monologue speakers route after roster talk and before walk-ups:
+  // Irene stands 3 from Anselm Crowe in the Canal and Otis 3 from
+  // Brother Amos in Kelley Square, and between them the walk-up prompt
+  // named the speaker while the press started the monologue.
+  if(monologueClaimsPress(i)) return true;
   // Story-quest NPC bodies route after roster talk and before
   // walk-ups (like Anselm Crowe in the Canal), so a body in reach
   // claims the press over a walk-up speaker.
@@ -2875,6 +2894,39 @@ struct Session {
  // walkupWinsForPlayer: the walk-up branch would win this player's
  // Confirm press (a speaker is near and no higher branch claims it).
  bool walkupWinsForPlayer(unsigned i) const { return walkupBranchIndex(i)>=0 && !interactClaimedAboveWalkups(i); }
+ // A monologue speaker in reach claims the press (part of
+ // interactClaimedAboveWalkups): those branches
+ // (Anselm Crowe, Brother Amos Tally, Silas Vane, the visionary, Marty
+ // Vale, Odell Fenn, Marisol Vega, Walter Pruitt) route after roster
+ // talk and before the story bodies, walk-ups and the shop door.
+ bool monologueClaimsPress(unsigned i) const {
+  if(i>=12 || world.nearGate(i)) return false;
+  const AreaId a=world.area; const float x=world.walkers[i].x,z=world.walkers[i].z;
+  return nearCrazyNpc(a,x,z)
+   || (eggPreacherPresent() && nearEggPreacher(a,x,z))
+   || (falseFlagPresent() && nearFalseFlag(a,x,z))
+   || (visionaryPresent() && nearVisionary(a,x,z))
+   || (fourChickensPresent() && nearFourChickens(a,x,z))
+   || (fourLivesPresent() && nearFourLives(a,x,z))
+   || (ajitamaOrDeathPresent() && nearAjitamaOrDeath(a,x,z))
+   || (eightChickensPresent() && nearEightChickens(a,x,z));
+ }
+ // shopOrderWinsForPlayer: a Confirm press here orders at the open
+ // district shop door (or, with Guard held, starts its sparring
+ // rematch). Mirrors the routing loop above the shop branch: the boss
+ // triggers, landmarks and eggs (interactClaimedAboveChats, inside
+ // interactClaimedAboveWalkups), the chat, Southbridge, Broth Walker,
+ // roster, monologue and story-body branches (also in it), and any
+ // talk candidate. Walk-ups, chat walkers and the Stuggle Brother
+ // yield to an open door (atOpenShopDoor), so they never block it.
+ // The guide offers the bowl only where this holds: a liberated
+ // venue's door overlaps a landmark (The Gilded Ladle and Bancroft
+ // Tower) or a monologue speaker (Marty Vale at the Dead City stand),
+ // and there the press reads the landmark or the speaker instead.
+ bool shopOrderWinsForPlayer(unsigned i) const {
+  if(!atOpenShopDoor(i) || bossChallengeAt(i)!=BossId::Count) return false;
+  return !interactClaimedAboveWalkups(i) && talkCandidates(i).empty();
+ }
  // One prompt line per present player whose Confirm press would talk
  // to a walk-up speaker, naming the speaker. Same per-player prefix
  // style as npcPromptLines; the line rotates nothing, the talk does.
@@ -3304,7 +3356,8 @@ struct Session {
  // mirrors its loop guards exactly: chat via chatBranchId (radius,
  // fortune gate, gate guard), Southbridge/roster via presence plus
  // the gate guard, the walker via nearWalker (no gate guard, as in
- // routing), walk-ups via the spot table plus the gate guard and the
+ // routing), walk-ups via the spot table plus the gate guard, the open shop
+ // door guard (atOpenShopDoor) and the
  // active-chat guard from walkupBranchIndex. Pure: the loop, the
  // cycling, and the prompt all derive from this one list.
  TalkCandidateList talkCandidates(unsigned i) const {
@@ -3347,7 +3400,7 @@ struct Session {
    }
    appendNearestFirst(TalkCandidateKind::Roster,found.data(),foundCount);
   }
-  if(!world.nearGate(i) && !chats.active()) {
+  if(!world.nearGate(i) && !chats.active() && !atOpenShopDoor(i)) {
    std::array<std::pair<float,int>,kWalkupSpeakerCount> found{};
    int foundCount=0;
    for(int s=0;s<kWalkupSpeakerCount;s++) {
@@ -3796,6 +3849,9 @@ struct Session {
   // liberated boss venues display their cozy neighborhood ramen shop prompt!
   for(unsigned i=0;i<12;i++) {
    if((presence&(1u<<i))==0 || world.nearGate(i) || bossChallengeAt(i)!=BossId::Count) continue;
+   // At an open door the bowl and the rematch are offered only where
+   // the press reaches them (shopOrderWinsForPlayer).
+   if(atOpenShopDoor(i) && !shopOrderWinsForPlayer(i)) continue;
    const BossId rematchId=rematchableBossAt(i);
    const auto rematchSuffix=[&](BossId id) -> std::string {
     if(id==BossId::Count) return "";
@@ -10228,7 +10284,9 @@ struct Session {
      ambientText=withAjitamaLore(firstLib?std::string(walkupName(speaker))+": "+baseLine:(recognitionTalk?withNpcConditionCoda(std::string(walkupName(speaker))+": "+(tpuLine!=nullptr?std::string(tpuLine):baseLine),NpcCodaKind::Walkup,speaker,npcCondition()):withWorcesterRemark(withNpcConditionCoda(std::string(walkupName(speaker))+": "+(tpuLine!=nullptr?std::string(tpuLine):baseLine),NpcCodaKind::Walkup,speaker,npcCondition()),world.area)),AjitamaSpeakerKind::Walkup,speaker); markNpcDialogue(ambientText); ambientTextTicks=ajitamaLoreDwellTicks(ambientText,longerPrompts);
      world.requireRelease(); return;
     }
-    if(world.area==AreaId::KelleySquare && stuggle.present && stuggle.nearestPlayerDistance(world.walkers,presence)<=2.f) {
+    // The Stuggle Brother starts his walk on The Peanut's door, so he
+    // yields an open shop door to the order too (atOpenShopDoor).
+    if(world.area==AreaId::KelleySquare && stuggle.present && !atOpenShopDoor(i) && stuggle.nearestPlayerDistance(world.walkers,presence)<=2.f) {
      StuggleContext sctx; sctx.raining=weather.rainFelt(); sctx.liberatedRestaurants=sealCount(bossProgress); sctx.maxPlayerLevel=maxPlayerLevel(); sctx.susanoDefeated=bossProgress.susanoDefeated; sctx.chickenNearby=false; sctx.kelleyVisits=world.visits[2];
      stuggle.interact(sctx);
      syncStuggleMemory();

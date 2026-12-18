@@ -658,10 +658,13 @@ int main() {
     for (int t = 0; t < 160; t++) s.step(in, 1);
     require(!s.stuggle.encounterActive, "the VIBE CHECK encounter has ended");
     require(s.stuggle.cooldownTicks > 0, "the encounter cooldown blocks a re-trigger");
-    s.stuggle.x = -5.5f;
-    s.stuggle.z = -2.5f;  // a waypoint, clear of the couple and speakers
-    s.world.walkers[0].x = -5.5f;
+    // A waypoint clear of the couple, the speakers and The Peanut's
+    // door: at an open shop door the press orders the bowl instead.
+    s.stuggle.x = 5.5f;
+    s.stuggle.z = -2.5f;
+    s.world.walkers[0].x = 5.5f;
     s.world.walkers[0].z = -2.5f;
+    require(!s.atOpenShopDoor(0), "the brother's corner is clear of every shop door");
     require(s.talkCandidates(0).empty(), "the brother's corner has no talk candidates");
     require(!s.interactClaimedAboveChats(0), "no higher branch claims the press in the corner");
     press(s, 0, 1);
