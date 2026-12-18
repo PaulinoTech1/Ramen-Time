@@ -25,6 +25,18 @@ public final class MenuControlsChecks {
   for(int panel=0;panel<=5;panel++) {
    if(MenuControls.counterTitle(panel,false).equals(MenuControls.counterTitle(panel,true))) throw new AssertionError("pause refresh must not be suppressed as identical counter text"); ++checks;
   }
+  // Counter footer (2026-12-18): panel 1 already states its controls in
+  // the native text, so no second footer and no stale "fight the chicken".
+  if(!MenuControls.counterFooter(1,"Circle").isEmpty()) throw new AssertionError("panel 1 has no Java footer"); ++checks;
+  for(int panel=0;panel<=5;panel++) if(MenuControls.counterFooter(panel,"Circle").contains("Golden Chicken")) throw new AssertionError("no counter footer tells the party to fight the chicken"); ++checks;
+  for(int panel=2;panel<=4;panel++) if(!MenuControls.counterFooter(panel,"Circle").equals("D-pad / left stick: choose | Confirm: select | Circle or Back to counter: close this panel.")) throw new AssertionError("panels 2-4 keep their close line"); ++checks;
+  if(!MenuControls.counterFooter(5,"Circle").equals("D-pad / left stick: choose | Confirm: continue")) throw new AssertionError("pending story modal keeps Confirm: continue"); ++checks;
+  {
+   String game=readSource("app/src/main/java/com/ramentime/game/controllers/GameActivity.java");
+   if(game.contains("Use Challenge the Golden Chicken again to fight.") || !game.contains("String counterFooter=MenuControls.counterFooter(counterPanel,glyphName(\"Dodge\"));")) throw new AssertionError("the counter HUD takes its footer from counterFooter"); ++checks;
+   String restaurant=readSource("gameplay/restaurant.h");
+   if(!restaurant.contains("Stick up/down: choose. Confirm: act. Dodge: leave the counter.")) throw new AssertionError("the native counter text still states its controls"); ++checks;
+  }
   // Touch pause bar (touch audit 2026-12-09): pause panels other than the
   // journal had no touch Up/Select/Down/Back, so Settings and QA Lab rows
   // were unreachable by touch. The bar shows for a touch slot (including a

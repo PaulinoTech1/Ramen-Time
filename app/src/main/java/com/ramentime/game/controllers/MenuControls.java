@@ -177,4 +177,18 @@ final class MenuControls {
  static String counterTitle(int panel,boolean paused) {
   return (panel==2?"Market cat":panel==3 || panel==4?"Conversation":"Ramen counter")+(paused?" | PAUSED":"");
  }
+ // Counter footer (2026-12-18). The default counter view, the festival
+ // and the hospital scene (all panel 1) print their own control line
+ // natively ("Stick up/down: choose. Confirm: act. Dodge: leave the
+ // counter."), so panel 1 gets no second footer. The old one repeated
+ // the controls in other words and always ended "Use Challenge the
+ // Golden Chicken again to fight.", even after the opening victory,
+ // which the cook's own greeting stopped saying (Feel Alive D3).
+ // Panels 2-4 (cat, story, customer) and the pending story modal keep
+ // theirs. dodge is the Dodge glyph name.
+ static String counterFooter(int panel,String dodge) {
+  if(panel==1) return "";
+  if(panel>=2 && panel<=4) return "D-pad / left stick: choose | Confirm: select | "+dodge+" or Back to counter: close this panel.";
+  return "D-pad / left stick: choose | Confirm: continue";
+ }
 }

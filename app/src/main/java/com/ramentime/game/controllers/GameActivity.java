@@ -3023,10 +3023,9 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   else if(!inFortune && !inWorld && inCounter && (hudDirty || ++frames%10==0)) {
    hudDirty=false; boolean counterWasRefused=counterRefused; counterRefused=false;
    final String counterContent=restaurantText(mask);
-   StringBuilder text=new StringBuilder("RAMEN TIME | "+MenuControls.counterTitle(counterPanel,paused)+"\n").append(weatherText()).append('\n').append(counterContent).append('\n');
-   if(counterPanel==1) text.append("D-pad / left stick: choose | Confirm: select | Use Challenge the Golden Chicken again to fight.");
-   else if(counterPanel>=2 && counterPanel<=4) text.append("D-pad / left stick: choose | Confirm: select | "+glyphName("Dodge")+" or Back to counter: close this panel.");
-   else text.append("D-pad / left stick: choose | Confirm: continue");
+   StringBuilder text=new StringBuilder("RAMEN TIME | "+MenuControls.counterTitle(counterPanel,paused)+"\n").append(weatherText()).append('\n').append(counterContent);
+   String counterFooter=MenuControls.counterFooter(counterPanel,glyphName("Dodge"));
+   if(!counterFooter.isEmpty()) text.append('\n').append(counterFooter);
    String exploreReason=exploreRefusalText();
    if(exploreRefused && !exploreReason.isEmpty()) text.append("\n").append(exploreReason);
    else if(exploreReason.isEmpty()) text.append("\nPress "+glyphName("Explore")+" to leave the market.");
