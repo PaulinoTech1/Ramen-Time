@@ -48,6 +48,7 @@ public final class MenuControlsChecks {
    String game=readSource("app/src/main/java/com/ramentime/game/controllers/GameActivity.java");
    if(game.contains("counterWasRefused") || game.split("counterRefusalLine\\(\\)",-1).length!=5) throw new AssertionError("walking, counter and fight HUDs all read counterRefusalLine()"); ++checks;
    if(!game.contains("HudFocus.underTitle(HudFocus.withDisconnected(worldContent,")) throw new AssertionError("the walking HUD shows the refusal under its title"); ++checks;
+   if(!game.contains("if(exploreReason.isEmpty()) exploreRefused=false;") || !game.contains("transientText.append(reason).append(\"\\n\"); else exploreRefused=false; }")) throw new AssertionError("an explore refusal clears once nothing refuses, so it never returns unasked"); ++checks;
   }
   // Touch depth pass 2: hybrid fallback is P1's slot, not "no pad anywhere".
   // Touch-only (nobody assigned) keeps touch; a disconnected reserved P1 in a

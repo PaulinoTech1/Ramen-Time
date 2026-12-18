@@ -3030,6 +3030,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    else if(counterPanel>=2 && counterPanel<=4) text.append("D-pad / left stick: choose | Confirm: select | "+glyphName("Dodge")+" or Back to counter: close this panel.");
    else text.append("D-pad / left stick: choose | Confirm: continue");
    String exploreReason=exploreRefusalText();
+   if(exploreReason.isEmpty()) exploreRefused=false; // once nothing refuses, a later block (opening the cat menu) never brings the old refusal back unasked
    if(exploreRefused && !exploreReason.isEmpty()) text.append("\n").append(exploreReason);
    else if(exploreReason.isEmpty()) text.append("\nPress "+glyphName("Explore")+" to leave the market.");
    // The cat refusal names the guard that refused, read live, and
@@ -3128,7 +3129,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    }
    StringBuilder transientText=fightTransient; transientText.setLength(0);
    if(!cine.isEmpty() && !(fightActiveCached && FightHudPolicy.isLiveQtePrompt(cine))) transientText.append(cineHud(cine)).append("\n"); // phase cinematics (M15/M16) and regional intros (M17) show their prompt here, except a live QTE prompt during a live fight: the central cue carries it, so the HUD body does not duplicate it (fight-text fix). The opening branch has its own copy
-   if(exploreRefused) { String reason=exploreRefusalText(); if(!reason.isEmpty()) transientText.append(reason).append("\n"); }
+   if(exploreRefused) { String reason=exploreRefusalText(); if(!reason.isEmpty()) transientText.append(reason).append("\n"); else exploreRefused=false; }
    String counterRefusal=counterRefusalLine(); if(!counterRefusal.isEmpty()) transientText.append(counterRefusal).append("\n");
    if(paused) transientText.append(progressText(mask));
    final String label=profileLabel(FightHudPolicy.composeFightHud(boss.toString(),party.toString(),prompts.toString(),transientText.toString())); runOnUiThread(()->showHud(label));
