@@ -551,6 +551,37 @@ int main() {
   auto val=idle(); val[0].interact=true; s.step(val,15);
   require(s.easterEggs.foundCount()==2,"reading the valentine plaque discovers a second plaque");
   require(s.ambientText.find("Esther Howland")!=std::string::npos,"the valentine plaque names Esther Howland");
+  require(s.ambientText.find("Field guide: 2/16 plaques found. 14 plaques are still out there.")!=std::string::npos,"a second new plaque counts the field guide");
+ }
+ // A new plaque says where the field guide stands; a reread does not
+ // (2026-12-18). Both plaque sets count as one line, as the ledger does.
+ {
+  HEAP_SESSION(s); exploreIn(s,AreaId::Market);
+  auto in=idle(); s.step(in,15);
+  s.world.walkers[0].x=0.f; s.world.walkers[0].z=2.f; // the smiley plaque
+  auto talk=idle(); talk[0].interact=true; s.step(talk,15);
+  require(s.ambientText.find("Field guide: 1/16 plaques found. 15 plaques are still out there.")!=std::string::npos,"the first new plaque counts 1 of 16");
+  require(s.ambientText.find("Field guide")>s.ambientText.find("Harvey Ball"),"the count follows the plaque's own text");
+  for(int pg=0;pg<8 && s.ambientPaging();pg++) { s.step(idle(),15); auto more=idle(); more[0].interact=true; s.step(more,15); }
+  for(int i=0;i<250;i++) s.step(idle(),15);
+  auto reread=idle(); reread[0].interact=true; s.step(reread,15);
+  require(s.ambientText.find("Field guide:")==std::string::npos,"a reread adds no count");
+  // A wave-3 plaque counts into the same line.
+  HEAP_SESSION(c); exploreIn(c,AreaId::Canal);
+  auto cin=idle(); c.step(cin,15);
+  c.easterEggs.found[0]=true;
+  c.world.walkers[0].x=kWave3Plaques[5].x; c.world.walkers[0].z=kWave3Plaques[5].z;
+  auto read=idle(); read[0].interact=true; c.step(read,15);
+  require((c.wave3Lore.foundMask&(1u<<5u))!=0,"the Coes plaque is read");
+  require(c.ambientText.find("Field guide: 2/16 plaques found. 14 plaques are still out there.")!=std::string::npos,"a wave-3 plaque counts with the field-guide eggs");
+  // The last plaque says the guide is complete.
+  HEAP_SESSION(f); exploreIn(f,AreaId::Canal);
+  auto fin=idle(); f.step(fin,15);
+  for(auto& e:f.easterEggs.found) e=true;
+  f.wave3Lore.foundMask=static_cast<std::uint8_t>(0xFFu&~(1u<<5u));
+  f.world.walkers[0].x=kWave3Plaques[5].x; f.world.walkers[0].z=kWave3Plaques[5].z;
+  auto last=idle(); last[0].interact=true; f.step(last,15);
+  require(f.ambientText.find("Field guide: 16/16 plaques found. Every plaque in Worcester is in the guide.")!=std::string::npos,"the last plaque closes the guide");
  }
  // The fountain plaque: Turtle Boy routes first at the statue, the plaque
  // reads from its own spot.
