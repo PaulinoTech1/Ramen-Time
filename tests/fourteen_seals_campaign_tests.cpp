@@ -200,6 +200,8 @@ int main() {
    require(!s.regionalActive() && s.susanoChoice.active,"reading the offer's pages starts no fight and keeps the offer open");
   }
   require(pages>=1 && !s.ambientPaging(),"the offer reads through to its last page");
+  for(int t=0;t<600;t++) s.step(idle(),1); // ten seconds deciding at the circle
+  require(s.susanoChoice.active && !s.regionalActive(),"the offer stays open while its banner is up and the player stays at the circle");
   // The press after the last page, within 240 ticks, accepts it and the Susano Chicken wakes.
   pressSquareOnce(s,1);
   require(s.regionalActive() && s.regional->id()==BossId::SusanoChicken,"the second press accepts the choice and starts the Susano fight");

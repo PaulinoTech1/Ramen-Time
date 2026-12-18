@@ -9364,6 +9364,15 @@ struct Session {
    bettysInterior.stepInteraction();
    convergence.stepInteraction();
    syncHistoricalMap(); // The historical map fills in from completed examines and first reads (M15).
+   // The offer and its banner stay up while the player who drew it is
+   // still at the circle: the choice is a five-stage fight, and four
+   // seconds after the last page was too short to decide. Walking away
+   // lets the banner end and starts the 240-tick window as before.
+   if(susanoChoice.active && susanoChoice.activePlayer>=0 && world.nearConvergenceCircle(static_cast<unsigned>(susanoChoice.activePlayer))
+      && ambientText==susanoChoice.offerText(presence)) {
+    susanoChoice.dialogueTicks=std::max(susanoChoice.dialogueTicks,240);
+    ambientTextTicks=std::max(ambientTextTicks,60); // the offer waits for the answer, like a talk page
+   }
    susanoChoice.stepChoice();
    // Broth Walkers step with exploration. Leaving the event district
    // resolves the encounter offscreen; entering an eligible district
