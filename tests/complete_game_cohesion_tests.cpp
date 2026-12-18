@@ -220,12 +220,53 @@ static void testWooBoxFindNamesNextReward() {
  }
 }
 
+// Vera's walk-up spot overlaps the Ajitama Toss Booth. The press at the
+// booth starts the toss, so the guide there names the toss, not Vera;
+// at Vera's own spot, outside the booth, the guide and press both talk.
+static void testBoothPromptMatchesPress() {
+ auto fresh = []() {
+  auto sp = std::make_unique<Session>();
+  sp->setCompleteGameMode(true);
+  sp->opening.stage = OpeningStage::Fight; sp->progress.openingVictory = true; sp->progress.result = RunResult::Victory;
+  sp->world.enter(1u); sp->world.area = AreaId::Market;
+  std::array<Input, 12> in{}; in[0].connected = true;
+  sp->step(in, 1u);
+  sp->ambientText.clear(); sp->ambientTextTicks = 0;
+  return sp;
+ };
+ std::array<Input, 12> idle{}; idle[0].connected = true;
+ auto press = idle; press[0].interact = true;
+ {
+  auto sp = fresh(); Session& s = *sp;
+  s.world.walkers[0] = {kAjitamaBoothX, kAjitamaBoothZ};
+  const std::string guide = s.explorationGuideText(1u);
+  assert(guide.find("Ajitama Toss Challenge") != std::string::npos);
+  assert(guide.find("talk to Vera") == std::string::npos);
+  s.world.confirmHeld.fill(false);
+  s.step(press, 1u);
+  assert(s.targetChallenge.active);
+ }
+ {
+  auto sp = fresh(); Session& s = *sp;
+  s.world.walkers[0] = {6.f, -3.f};
+  assert(!nearAjitamaBooth(AreaId::Market, 6.f, -3.f));
+  const std::string guide = s.explorationGuideText(1u);
+  assert(guide.find("talk to Vera") != std::string::npos);
+  assert(guide.find("Ajitama Toss Challenge") == std::string::npos);
+  s.world.confirmHeld.fill(false);
+  s.step(press, 1u);
+  assert(!s.targetChallenge.active);
+  assert(s.ambientText.find("Vera") != std::string::npos);
+ }
+}
+
 int main() {
  testPhase1SnappyOnboardingAndFieldManual();
  testPhase2UnifiedEconomyAndSaveCompatibility();
  testPhase3TabbedCounterHub();
  testPhase4DiegeticStallsAndBossModifiers();
  testPhase5FourActPacingAndVictorySummaries();
+ testBoothPromptMatchesPress();
  testWooBoxFindNamesNextReward();
  std::printf("complete_game_cohesion_tests: ALL PASSED\n");
  return 0;

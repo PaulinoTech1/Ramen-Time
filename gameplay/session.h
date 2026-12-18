@@ -3344,6 +3344,11 @@ struct Session {
    if(talkPromptSuppressedBySelection(i)) continue;
    const int speaker=walkupBranchIndex(i);
    if(speaker<0 || interactClaimedAboveWalkups(i)) continue;
+   // The press skips walk-up talk at a diegetic stall (Vera's stall
+   // overlaps the Ajitama Toss Booth), so the prompt must too, or it
+   // names Vera while Confirm starts the toss.
+   if(completeGameMode && (nearAjitamaBooth(world.area,world.walkers[i].x,world.walkers[i].z) ||
+                           nearSparringMat(world.area,world.walkers[i].x,world.walkers[i].z))) continue;
    if(out.empty()) out.reserve(80*std::popcount(presence&4095u)); else out+='\n'; // perf depth 4: lazy reserve, empty stays allocation-free
    appendPlayerLabel(out,i); out+=": Press Confirm to talk to "; out+=walkupName(speaker); out+='.';
   }
@@ -3629,7 +3634,11 @@ struct Session {
    }
    appendNearestFirst(TalkCandidateKind::Roster,found.data(),foundCount);
   }
-  if(!world.nearGate(i) && !chats.active() && !atOpenShopDoor(i)) {
+  // A diegetic stall outranks walk-up talk (the press skips the
+  // walk-up there), so a walk-up beside the booth or mat is not a
+  // candidate: otherwise the talk level hid the stall's own prompt.
+  const bool atStall=completeGameMode && (nearAjitamaBooth(world.area,px,pz) || nearSparringMat(world.area,px,pz));
+  if(!world.nearGate(i) && !chats.active() && !atOpenShopDoor(i) && !atStall) {
    std::array<std::pair<float,int>,kWalkupSpeakerCount> found{};
    int foundCount=0;
    for(int s=0;s<kWalkupSpeakerCount;s++) {
