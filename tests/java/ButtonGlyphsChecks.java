@@ -73,6 +73,48 @@ public final class ButtonGlyphsChecks {
   check(HudText.readable("PRESS CONFIRM!",pad).equals("PRESS CONFIRM!"),"the QTE cue word is left to the QTE glyph");
   check(HudText.readable("College of the Holy Cross, Kelley Square",pad).equals("College of the Holy Cross, Kelley Square"),"place names are never rewritten");
 
+  // 2b. Bare action words that name a button (2026-12-18): every one
+  //     draws the pad's button, and words that are not buttons stay.
+  String[][] bare={
+   {"Press Confirm at the counter to read the menu and order. Dodge: leave shop.","Press A at the counter to read the menu and order. B: leave shop."},
+   {"Stick/D-pad up/down: choose. Confirm: order & eat. Dodge: back.","Stick/D-pad up/down: choose. A: order & eat. B: back."},
+   {"Stick up/down: choose. Confirm: order or eat. Dodge: step back outside.","Stick up/down: choose. A: order or eat. B: step back outside."},
+   {"Walk to the counter to order. Walk out the south door or press Dodge to leave.","Walk to the counter to order. Walk out the south door or press B to leave."},
+   {"Odell: Press Confirm for the next page of Odell Fenn's tally, or Dodge to walk away.","Odell: Press A for the next page of Odell Fenn's tally, or B to walk away."},
+   {"Press Confirm: next | Dodge: return to Worcester","Press A: next  \u00b7  B: return to Worcester"},
+   {"Press Confirm or Dodge to step back into Worcester.","Press A or B to step back into Worcester."},
+   {"Press Dodge to return to the start menu.","Press B to return to the start menu."},
+   {"PRACTICE ROOSTER (Step 3/5): Watch the broad wind-up, press Dodge ({Dodge}) while the Rooster rattles!","PRACTICE ROOSTER (Step 3/5): Watch the broad wind-up, press B while the Rooster rattles!"},
+   {"Step outside. Square returns you to the Market. ","Step outside. X returns you to the Market. "},
+   {"Hold Guard + Confirm to sparring-rematch the Kettle Warden","Hold LB + A to sparring-rematch the Kettle Warden"},
+   {"Antidotes: < 2 > of 3 (Guard + Confirm cures poison)","Antidotes: < 2 > of 3 (LB + A cures poison)"},
+   {"+25 XP each and up to 3 Tickets via Guard+Confirm sparring","+25 XP each and up to 3 Tickets via LB + A sparring"},
+   {"The gate is waiting for the players still coming. Hold Guard and Dodge to regroup.","The gate is waiting for the players still coming. Hold LB and B to regroup."},
+   {"Tip: Dodge mounts your scooter (2x walking speed).","Tip: B mounts your scooter (2x walking speed)."},
+   {"Scooters stay outside. Dodge mounts your scooter outdoors only.","Scooters stay outside. B mounts your scooter outdoors only."},
+   {"Mount your scooter (Dodge) outside and ride.","Mount your scooter (B) outside and ride."},
+   {"Every bowl that arrives in time arrives hot. Ride your scooter (Dodge outdoors).","Every bowl that arrives in time arrives hot. Ride your scooter (B outdoors)."},
+   {"Owner D-pad left/right: pick visited destination. Owner Map/Dodge: close.","Owner D-pad left/right: pick visited destination. Owner View / B: close."},
+   {"Doors and the elevator open with Confirm. Scooters stay outside.","Doors and the elevator open with A. Scooters stay outside."},
+   {"Head cook: P1 drives the choices. Everyone present holds Confirm to heat the pot.","Head cook: P1 drives the choices. Everyone present holds A to heat the pot."},
+   {"Hold L2 to aim by hand without breaking the lock.","Hold LT to aim by hand without breaking the lock."},
+   {"first shop in the city; press Collect to open the counter.","first shop in the city; press X to open the counter."},
+   {"[place] Solo Bowl: Kuru Kuru counter is where he orders. Square plays his scene through at the counter.","[place] Solo Bowl: Kuru Kuru counter is where he orders. X plays his scene through at the counter."},
+   {"The rest of the page. Confirm: more (2/3)","The rest of the page. A: more (2/3)"},
+   {"Is that the one? Confirm: more (1/2)","Is that the one? A: more (1/2)"},
+  };
+  for(String[] row:bare) { String got=ButtonGlyphs.plain(HudText.readable(row[0],pad)); check(got.equals(row[1]),"bare button word draws the button: "+got); check(!ButtonGlyphs.marks(HudText.readable(row[0],pad)).isEmpty(),"bare button word draws a symbol: "+row[0]); }
+  String[] keep={
+   "The Golden Chicken: Phase 3, Poltriumph! Grabs, ricochets, and poison. Dodge the pull!",
+   "Practice Rooster: Final spar! Dodge the rattle and land your throws.",
+   "A ring wave expands from the boss. Dodge through it or outrun its edge.",
+   "Square held still long enough to enjoy it. Grasses needed tending anyway",
+   "Coes Square, Worcester, Massachusetts",
+   "Dodge covers 25% more ground",
+   "Dodge: Circle",
+  };
+  for(String k:keep) check(HudText.readable(k,pad).equals(k),"a word that is not a button prompt stays: "+HudText.readable(k,pad));
+
   // 3. Opening footer suppression: when the page already names its
   //    continue press, the generic footer stays off.
   check(HudText.openingNamesContinue("Page 1 of 3. Press Confirm (X) to continue."),"the arrival page names its continue press");

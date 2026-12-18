@@ -166,11 +166,37 @@ final class HudText {
   {"Press R3 to","Press {Lock on} to"},{"R3 arms","{Lock on} arms"},{"[R3: ","[{Lock on}: "},
   {"Press Confirm","Press {Confirm}"},{"press Confirm","press {Confirm}"},{"Hold Confirm","Hold {Confirm}"},
   {"Press Collect","Press {Collect}"},{"Press Map","Press {Map}"},
+  // Bare action words that name a button (playability 2026-12-18): shop
+  // and menu footers, the monologue "or Dodge to walk away", the retreat
+  // and scooter tips, and the Guard + Confirm rematch line printed the
+  // word where every other prompt draws the pad's button.
+  {"Square returns you to the Market","{Retreat} returns you to the Market"},
+  {"press Dodge ({Dodge})","press {Dodge}"},
+  {"Press Dodge","Press {Dodge}"},{"press Dodge","press {Dodge}"},
+  {"or Dodge to ","or {Dodge} to "},
+  {"Hold Guard + Confirm","Hold {Guard} + {Confirm}"},
+  {"(Guard + Confirm cures poison)","({Guard} + {Confirm} cures poison)"},
+  {"via Guard+Confirm sparring","via {Guard} + {Confirm} sparring"},
+  {"Hold Guard and Dodge","Hold {Guard} and {Dodge}"},
+  {"Dodge mounts your scooter","{Dodge} mounts your scooter"},
+  {"Mount your scooter (Dodge)","Mount your scooter ({Dodge})"},
+  {"Ride your scooter (Dodge outdoors)","Ride your scooter ({Dodge} outdoors)"},
+  {"Owner Map/Dodge: close","Owner {Map} / {Dodge}: close"},
+  {"open with Confirm.","open with {Confirm}."},
+  {"Everyone present holds Confirm","Everyone present holds {Confirm}"},
+  {"Hold L2 to aim","Hold {Explore} to aim"},
+  {"press Collect to open the counter","press {Collect} to open the counter"},
+  {". Square plays",". {Collect} plays"},
  };
  // "Confirm:" as a key hint ("Confirm: next | Circle: leave") at the start
  // of a line, after a hint separator, or after a sentence. "PRESS CONFIRM!"
  // (the QTE cue) is uppercase and never matches.
- private static final java.util.regex.Pattern CONFIRM_HINT=java.util.regex.Pattern.compile("(^|\\| |\\n|\\. )Confirm:");
+ private static final java.util.regex.Pattern CONFIRM_HINT=java.util.regex.Pattern.compile("(^|\\| |\\n|[.!?] )Confirm:");
+ // "Dodge:" as a key hint after a sentence or a hint separator ("Confirm:
+ // order. Dodge: leave the counter." / "next | Dodge: return to
+ // Worcester"). Never at a line start: the pause panel lists bindings as
+ // "Dodge: <button>" lines, which must keep the action word.
+ private static final java.util.regex.Pattern DODGE_HINT=java.util.regex.Pattern.compile("(\\| |[.!?] )Dodge:");
  // A token followed by its own PlayStation label in parentheses.
  private static final java.util.regex.Pattern TOKEN_LABEL=java.util.regex.Pattern.compile("(\\{(?:Confirm|Dodge|Collect|Soy sauce|Throw|Guard|Explore|Map|Pause|Charge|Retreat|Lock on)\\}) \\((?:X|Cross|Circle|Square|Triangle|R1|R2|R3|L1|L2|L3|Options)\\)");
  // "Press Confirm (X)" names one button twice once X is a symbol; after a
@@ -186,6 +212,7 @@ final class HudText {
   java.util.regex.Matcher verb=out.contains(" (")?VERB_LABEL.matcher(out):null;
   if(verb!=null && verb.find()) { StringBuffer b=new StringBuffer(); do verb.appendReplacement(b,verb.group(1)+" {"+(verb.group(2)!=null?verb.group(2):verb.group(3))+"}"); while(verb.find()); verb.appendTail(b); out=b.toString(); }
   out=replaceAllIf(out,"} (",TOKEN_LABEL,"$1");
+  out=replaceAllIf(out,"Dodge:",DODGE_HINT,"$1{Dodge}:");
   return replaceAllIf(out,"Confirm:",CONFIRM_HINT,"$1{Confirm}:");
  }
  // One left-to-right pass: a resolved label is never scanned again, so a
