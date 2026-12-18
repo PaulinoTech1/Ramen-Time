@@ -58,6 +58,47 @@ int main() {
   require(!has(s.cooking.grantNote,"+25 XP"),"milestone does not re-claim the nominal 25 XP");
   require(has(s.cooking.grantNote,"Tickets"),"milestone tickets still announced");
  }
+ // A non-milestone first cook names the next kitchen unlock.
+ {
+  auto cook=[](Session& s,const char* id) {
+   s.cooking.open=true; s.cooking.stage=CookingStage::Done;
+   s.cooking.completedBroth=ingredientIndex(id); s.cooking.evaluation.overall=90;
+   s.grantCookingRewards(1);
+  };
+  {
+   Session s; s.completeGameMode=true;
+   cook(s,"chintan_broth");
+   require(has(s.cooking.grantNote,"One more new broth unlocks Paitan Broth for the Bowl Builder."),"first new broth names the Paitan unlock");
+   require(!has(s.cooking.grantNote,": try"),"no broth to suggest when none is owned");
+   require(has(s.ambientText,"One more new broth unlocks Paitan Broth"),"the banner carries it too");
+  }
+  {
+   Session s; s.completeGameMode=true; grantIngredient(s.loadouts[0],"tonkotsu_broth");
+   cook(s,"chintan_broth");
+   require(has(s.cooking.grantNote,"for the Bowl Builder: try Tonkotsu Broth."),"an owned, uncooked broth is suggested");
+   cook(s,"tonkotsu_broth");
+   require(has(s.cooking.grantNote,"KITCHEN MILESTONE: Unlocked Paitan Broth"),"the second new broth is the milestone");
+   require(!has(s.cooking.grantNote,"One more new broth"),"the milestone shows no next-unlock line");
+   grantIngredient(s.loadouts[0],"vegetable_broth");
+   cook(s,"vegetable_broth");
+   require(has(s.cooking.grantNote,"One more new broth unlocks Chicken Broth for the Bowl Builder: try Paitan Broth."),"third new broth names the Chicken unlock and the Paitan just granted");
+   cook(s,"paitan_broth");
+   require(has(s.cooking.grantNote,"KITCHEN MILESTONE: Unlocked Chicken Broth"),"the fourth new broth is the milestone");
+   grantIngredient(s.loadouts[0],"pressure_broth");
+   cook(s,"pressure_broth");
+   require(!has(s.cooking.grantNote,"One more new broth"),"nothing past the last kitchen milestone");
+  }
+  {
+   Session s; s.completeGameMode=true; grantIngredient(s.loadouts[0],"paitan_broth");
+   cook(s,"chintan_broth");
+   require(!has(s.cooking.grantNote,"One more new broth"),"no promise of a broth the party already owns");
+  }
+  {
+   Session s;
+   cook(s,"chintan_broth");
+   require(!has(s.cooking.grantNote,"One more new broth"),"outside the campaign no milestone is promised");
+  }
+ }
  // Corrupt option indices render and finish fail-safe, never out of range.
  {
   Cooking c; c.openCooking(party(),1,0);
