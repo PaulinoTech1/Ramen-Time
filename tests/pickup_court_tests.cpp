@@ -125,6 +125,24 @@ int main() {
   while(s.pickup.active) { const int t=s.pickup.target(); takeAt(s,t,3); }
   require(s.pickup.won() && s.ambientText.find("Chicken Fat Oil")==std::string::npos,"a second win pays nothing new");
  }
+ // --- The drill prompt names the pay while a present player lacks it. ---
+ {
+  HEAP_SESSION(s);
+  exploreIn(s,AreaId::Canal,1);
+  s.clock.minuteOfDay=19*60;
+  for(auto& l:s.loadouts) l.ownedIngredients&=~(1u<<static_cast<unsigned>(chickenFat()));
+  place(s,0,kPickupTeddyX,kPickupTeddyZ); releaseTick(s,1); releaseTick(s,1);
+  const std::string note="Press Confirm to run Teddy's pickup drill. Catch 6 of 8 passes for Chicken Fat Oil (-10% dodge cooldown) in the Bowl Builder.";
+  require(s.explorationGuideText(1).find(note)!=std::string::npos,"the drill prompt names the pay before the press:\n"+s.explorationGuideText(1));
+  grantIngredient(s.loadouts[0],"chicken_fat_oil");
+  auto g=s.explorationGuideText(1);
+  require(g.find("Press Confirm to run Teddy's pickup drill.")!=std::string::npos && g.find("Catch 6 of 8")==std::string::npos,"once owned, the prompt promises nothing:\n"+g);
+  g=s.explorationGuideText(3);
+  require(g.find("Catch 6 of 8 passes for Chicken Fat Oil")!=std::string::npos,"a present player who lacks it restores the note:\n"+g);
+  s.clock.minuteOfDay=10*60; releaseTick(s,1);
+  g=s.explorationGuideText(3);
+  require(g.find("read the card on the ball rack")!=std::string::npos && g.find("Catch 6 of 8")==std::string::npos,"out of hours the card promises nothing:\n"+g);
+ }
  // --- A loss pays nothing. ---
  {
   HEAP_SESSION(s);

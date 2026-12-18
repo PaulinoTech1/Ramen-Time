@@ -45,6 +45,16 @@ inline constexpr std::array<PickupSpot, kPickupSpotCount> kPickupSpots{{
 inline constexpr NpcLook kPickupTeddyLook{0.36f,0.20f,0.46f, 0.92f,0.92f,0.94f, 0.62f,0.60f,0.58f, 1.06f,0.f, NpcHeadwear::Hair,NpcFront::None,NpcBack::None};
 
 inline bool pickupOpen(int hour) { return hour >= kPickupOpenHour && hour < kPickupCloseHour; }
+// The drill prompt names Teddy's pay while someone present can still
+// earn it, so the court reads as a footwork reward and not a chat.
+// Appended in place (the guide's allocation ceiling: no temporaries).
+static_assert(kPickupToWin == 6 && kPickupCalls == 8, "the note below spells the win rule");
+inline void appendPickupRewardNote(std::string& out) {
+ const int idx = ingredientIndex(kPickupRewardIngredient);
+ if (idx < 0) return;
+ const auto& ing = kIngredients[static_cast<std::size_t>(idx)];
+ out += " Catch 6 of 8 passes for "; out += ing.name; out += " ("; out += ing.effect; out += ") in the Bowl Builder.";
+}
 // The window for call c, in ticks: 2.5 seconds down to about 1.6. The
 // farthest pair of rings is about one second of walking apart.
 inline int pickupWindowTicks(int call) { return 150 - 8 * std::clamp(call, 0, kPickupCalls - 1); }

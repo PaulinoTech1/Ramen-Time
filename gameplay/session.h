@@ -4191,7 +4191,14 @@ struct Session {
     if(!head.empty()) head+="\n";
     appendPlayerLabel(head,i); head+=": ";
     if(pk<kPickupSpotCount) { head+="Press Confirm to take the pass at "; head+=kPickupSpots[static_cast<std::size_t>(pk)].name; head+='.'; }
-    else head+=pickupOpen(clock.hour())?"Press Confirm to run Teddy's pickup drill.":"Press Confirm to read the card on the ball rack.";
+    else if(!pickupOpen(clock.hour())) head+="Press Confirm to read the card on the ball rack.";
+    else {
+     head+="Press Confirm to run Teddy's pickup drill.";
+     const int cf=ingredientIndex(kPickupRewardIngredient);
+     bool someoneLacks=false;
+     for(unsigned p=0;p<12;p++) if((presence&(1u<<p))!=0 && cf>=0 && (loadouts[p].ownedIngredients&(1u<<static_cast<unsigned>(cf)))==0) someoneLacks=true;
+     if(someoneLacks) appendPickupRewardNote(head);
+    }
    } else if(nearMarguerite(world.area,world.walkers[i].x,world.walkers[i].z)) {
     // The pressure suit (pressure_suit.h): Marguerite's sewing bench on
     // floor 6, routed right after Teddy's court.
