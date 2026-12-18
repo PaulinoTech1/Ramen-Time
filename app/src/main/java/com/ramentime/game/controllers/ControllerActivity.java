@@ -466,7 +466,8 @@ public final class ControllerActivity extends Activity {
    DeviceRecord record=controllers.registry.findByDeviceId(d.getId());
    list.append(LobbyRows.deviceLine(d.getName(),d.getId(),d.getVendorId(),d.getProductId(),record!=null,record==null?controllers.registry.rejectionReason(d.getId()):null,record!=null && record.ambiguous)).append("\n");
   }
-  list.append("USB device count: ").append(usb.getDeviceList().size()).append("; VID/PID correlation alone does not prove transport.\nMappings (global): ").append(controllers.globalProfile()).append("\nRight stick Z/RZ or RX/RY, triggers LTRIGGER/RTRIGGER or BRAKE/GAS: inspect reported ranges below; defaults UNVERIFIED. D-pad: HAT_X/Y and/or key events.");
+  Map<String,UsbDevice> usbDevices=usb!=null?usb.getDeviceList():Collections.emptyMap();
+  list.append("USB device count: ").append(usbDevices.size()).append("; VID/PID correlation alone does not prove transport.\nMappings (global): ").append(controllers.globalProfile()).append("\nRight stick Z/RZ or RX/RY, triggers LTRIGGER/RTRIGGER or BRAKE/GAS: inspect reported ranges below; defaults UNVERIFIED. D-pad: HAT_X/Y and/or key events.");
   inventory.setText(list);
   for(int p=0;p<Assignments.LIMIT;p++) {
    if(rows[p]==null) continue;
@@ -570,7 +571,7 @@ public final class ControllerActivity extends Activity {
   new AlertDialog.Builder(this).setTitle("Create profile").setView(form)
    .setPositiveButton("Create",(d,w)->{
     String name=nameInput.getText().toString().trim();
-    int templateIndex=templates.get(templateInput.getSelectedItemPosition()).index;
+    int pos=templateInput.getSelectedItemPosition(); if(pos<0 || pos>=templates.size()) { charStatus.setText("Select a character template first."); return; } int templateIndex=templates.get(pos).index;
     long id=profileCreate(templateIndex,name);
     if(id==0) { charStatus.setText("That name was rejected. Names are 1-20 characters."); return; }
     if(saveRoster()) { loadRoster(); refreshCharacterSelect(); charStatus.setText("Created "+name+"."); }
