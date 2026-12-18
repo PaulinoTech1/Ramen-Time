@@ -5146,10 +5146,7 @@ extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameAct
 }
 extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_retreatAvailable(JNIEnv*,jobject) {
  std::lock_guard<std::mutex> lock(arenaMutex);
- return session.world.exploring && session.world.area!=ramen::AreaId::Market
-  && !session.world.inTechnocopia() && !session.chats.active()
-  && !session.winter.modalActive() && !session.fortuneBlocking()
-  && !session.story.active ? JNI_TRUE : JNI_FALSE;
+ return session.marketRetreatAvailable() ? JNI_TRUE : JNI_FALSE;
 }
 extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_worldText(JNIEnv* env,jobject,jint presence) {
  std::string text; { std::lock_guard<std::mutex> lock(arenaMutex);

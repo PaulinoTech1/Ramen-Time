@@ -450,6 +450,75 @@ void pressConfirm(Session& s, int& totalTicks) {
  s.step(idle, 1u); ++totalTicks;
 }
 
+// Boss fights start inside the boss's ramen shop: the first Confirm at
+// the spot steps inside, the party walks to the counter, Confirm opens
+// the menu, and Confirm on its first item (the house bowl) starts the
+// fight. The walk is a grid search over the room's real colliders, the
+// same route boss_shop_visit_tests proves exists. Returns true when the
+// fight started.
+bool orderAtBossCounter(Session& s, int& totalTicks, std::vector<std::string>& notes) {
+ if (!s.shopVisit.isBoss()) return false;
+ const auto cols = s.shopVisit.colliders();
+ constexpr float step = 0.3f;
+ constexpr int nx = 46, nz = 32;
+ auto cellX = [&](int i) { return -6.75f + step * static_cast<float>(i); };
+ auto cellZ = [&](int j) { return -4.05f + step * static_cast<float>(j); };
+ auto blocked = [&](float px, float pz) {
+  for (int c = 0; c < cols.count; c++)
+   if (insideShopProp(cols.props[static_cast<std::size_t>(c)], px, pz, kShopVisitRadius)) return true;
+  return false;
+ };
+ std::vector<int> prev(nx * nz, -2), queue;
+ const int si = std::clamp(static_cast<int>((s.shopVisit.x[0] + 6.75f) / step + 0.5f), 0, nx - 1);
+ const int sj = std::clamp(static_cast<int>((s.shopVisit.z[0] + 4.05f) / step + 0.5f), 0, nz - 1);
+ prev[static_cast<std::size_t>(sj * nx + si)] = -1;
+ queue.push_back(sj * nx + si);
+ int goal = -1;
+ for (std::size_t qh = 0; qh < queue.size() && goal < 0; ++qh) {
+  const int cur = queue[qh], ci = cur % nx, cj = cur / nx;
+  if (std::abs(cellX(ci)) <= kShopVisitCounterHalfX && cellZ(cj) <= kShopVisitCounterZ) { goal = cur; break; }
+  const int di[4] = {1, -1, 0, 0}, dj[4] = {0, 0, 1, -1};
+  for (int d = 0; d < 4; d++) {
+   const int ni = ci + di[d], nj = cj + dj[d];
+   if (ni < 0 || ni >= nx || nj < 0 || nj >= nz) continue;
+   const int n = nj * nx + ni;
+   if (prev[static_cast<std::size_t>(n)] != -2) continue;
+   if (blocked(cellX(ni), cellZ(nj))) { prev[static_cast<std::size_t>(n)] = -3; continue; }
+   prev[static_cast<std::size_t>(n)] = cur;
+   queue.push_back(n);
+  }
+ }
+ if (goal < 0) { notes.push_back("SHOP: no walkable route from the door to the counter"); return false; }
+ std::vector<int> path;
+ for (int cur = goal; cur >= 0; cur = prev[static_cast<std::size_t>(cur)]) path.push_back(cur);
+ for (int pi = static_cast<int>(path.size()) - 1; pi >= 0 && s.shopVisit.active && !s.shopVisit.nearCounter(0); pi--) {
+  const float tx = cellX(path[static_cast<std::size_t>(pi)] % nx), tz = cellZ(path[static_cast<std::size_t>(pi)] / nx);
+  for (int t = 0; t < 60 && s.shopVisit.active && !s.shopVisit.nearCounter(0); t++) {
+   const float dx = tx - s.shopVisit.x[0], dz = tz - s.shopVisit.z[0];
+   if (dx * dx + dz * dz < 0.02f) break;
+   Inputs in = makeIdle(1u);
+   in[0].x = std::clamp(dx * 4.f, -1.f, 1.f);
+   in[0].z = std::clamp(dz * 4.f, -1.f, 1.f);
+   s.step(in, 1u);
+   ++totalTicks;
+  }
+ }
+ if (!s.shopVisit.nearCounter(0)) { notes.push_back("SHOP: the walk did not reach the counter"); return false; }
+ pressConfirm(s, totalTicks);
+ if (!s.shopVisit.menuOpen) { notes.push_back("SHOP: Confirm at the counter did not open the menu"); return false; }
+ for (int t = 0; t < 20 && s.shopVisit.menuOpen && s.shopVisit.menuCursor != 0; t++) {
+  Inputs up = makeIdle(1u);
+  up[0].z = -1.f;
+  s.step(up, 1u);
+  s.step(makeIdle(1u), 1u);
+  totalTicks += 2;
+ }
+ pressConfirm(s, totalTicks);
+ notes.push_back(std::string("SHOP: stepped inside, walked to the counter, ordered the house bowl") +
+                 (s.regional.has_value() ? "; the fight started" : "; no fight"));
+ return s.regional.has_value();
+}
+
 // Gate target coordinates for a side code (-1 west, +1 east, -2 south, +2 north).
 std::pair<float, float> gateCoord(AreaId area, int side) {
  const auto& def = kAreas[static_cast<std::size_t>(area)];
@@ -827,6 +896,11 @@ int main() {
      std::cout << "  At (" << bx << "," << bz << ") bossSpotAt=" << bossShortName(atSpot)
                << " (expected " << bossShortName(obj.seal) << ")\n";
      pressConfirm(*s, totalTicks);
+     if (!s->regional.has_value() && s->shopVisit.isBoss()) {
+      std::vector<std::string> shopNotes;
+      orderAtBossCounter(*s, totalTicks, shopNotes);
+      for (const auto& sn : shopNotes) std::cout << "  " << sn << "\n";
+     }
      if (s->regional.has_value()) {
       std::cout << "  Started fight with: " << bossShortName(s->regional->id())
                 << " (HP=" << s->regional->bossMaxHealth() << ")\n";
