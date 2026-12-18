@@ -138,6 +138,18 @@ inline std::string regionalShopFirstTasteNote(int shopIdx, unsigned tastedMask, 
 
 // Grants a regional ingredient + bonus tickets across all loadouts on first taste;
 // completing all Worcester shops awards Master Chef Bowl + Double Soup!
+// Tasting every district shop pays the Master Chef Bowl, Double Soup
+// and +5 tickets, but nothing said so until the eighteenth stamp. A
+// first taste short of that names the goal and how many shops remain.
+// "" once all are tasted (the MASTER TASTER line speaks then).
+inline std::string masterTasterGoalLine(unsigned tastedMask) {
+ int count = 0;
+ for (int i = 0; i < kDistrictShopCount; ++i) if ((tastedMask & (1u << static_cast<unsigned>(i))) != 0) ++count;
+ if (count >= kDistrictShopCount) return "";
+ const int left = kDistrictShopCount - count;
+ return "Taste all " + std::to_string(kDistrictShopCount) + " district shops for the Master Chef Bowl, Double Soup and +5 Noodle Tickets: " + std::to_string(left) + (left == 1 ? " shop" : " shops") + " to go.";
+}
+
 inline std::string applyRegionalShopFirstTaste(
  int shopIdx,
  unsigned tastedMaskAfter,

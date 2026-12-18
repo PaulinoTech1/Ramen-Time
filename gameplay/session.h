@@ -10727,6 +10727,7 @@ struct Session {
        activeShopBuffTicks=kShopBuffDurationTicks;
        if(firstTaste && completeGameMode) {
         unlockNote=applyRegionalShopFirstTaste(shopIdx,districtShopsTastedMask,presence,loadouts,meal);
+        if(const std::string goal=masterTasterGoalLine(districtShopsTastedMask); !goal.empty()) unlockNote+="\n"+goal;
         applyBuilds();
         progress.changed();
        }
