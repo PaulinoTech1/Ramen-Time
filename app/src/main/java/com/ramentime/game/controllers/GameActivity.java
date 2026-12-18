@@ -2319,7 +2319,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   if(resourceId==0) { videoFinish(id,1); return; } // no such video in this build: beats play instead
   try {
    videoSurface=new android.view.Surface(texture);
-   android.media.MediaPlayer player=new android.media.MediaPlayer();
+   android.media.MediaPlayer player=new android.media.MediaPlayer(); videoPlayer=player;
    player.setAudioAttributes(new android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_GAME).setContentType(android.media.AudioAttributes.CONTENT_TYPE_MOVIE).build());
    player.setSurface(videoSurface);
    try(android.content.res.AssetFileDescriptor fd=getResources().openRawResourceFd(resourceId)) {
@@ -2330,7 +2330,6 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    player.setOnCompletionListener(p->{ if(videoPlayer==p) videoFinish(id,0); });
    player.setOnErrorListener((p,what,extra)->{ if(videoPlayer==p) videoFinish(id,1); return true; });
    player.setOnVideoSizeChangedListener((p,w,h)->{ if(p!=videoPlayer || w<=0 || h<=0) return; videoFrameWidth=w; videoFrameHeight=h; applyVideoMatrix(); });
-   videoPlayer=player;
    player.prepareAsync();
   } catch(Exception error) { android.util.Log.w("RamenVideo","Video "+id+" could not start; falling back to beats: "+error); videoFinish(id,1); }
  }
@@ -2338,7 +2337,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   if(videoReported || id!=videoStartedId) return;
   videoReported=true;
   videoReleasePlayer();
-  if(surface==null) return;
+  if(surface==null && renderHandler==null) return;
   final int reportId=id,reportReason=reason;
   try { queueRenderEvent(()->videoEnded(reportId,reportReason)); } catch(RuntimeException ignored) { android.util.Log.w("RamenVideo","videoEnded could not be queued for video "+reportId); }
  }
