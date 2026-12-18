@@ -272,6 +272,16 @@ int main() {
   a.step(in);
   require(a.burnDamage==3,"Smoked Inferno burns for 3 at the 200% synergy cap");
  }
+ // --- Grand Emulsion: a fully charged egg gets +25%; arena.h applies it on every
+ // charged throw from the build flag, with no one-shot "next egg" state ---
+ {
+  BuildModifiers plain=computePlayerBuild(lvl,startingLoadout());
+  BuildModifiers grand=plain; grand.grandEmulsion=true;
+  const int base=throwChargedEgg(plain), first=throwChargedEgg(grand);
+  require(base>0 && first==base*(100+grand.synergyBonus(25))/100,"Grand Emulsion adds +25% to a fully charged egg");
+  const auto* ge=synergyById("grand_emulsion");
+  require(ge && std::string(ge->effect).find("every fully charged egg")!=std::string::npos && std::string(ge->effect).find("next")==std::string::npos,"Grand Emulsion's text says every fully charged egg");
+ }
  // --- Player-facing text names seconds, not engine ticks ---
  {
   const auto* chili=ingredientById("chili_oil");
