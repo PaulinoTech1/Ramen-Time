@@ -3889,6 +3889,12 @@ struct Session {
   // seats now come before gates.
   if(prompt.empty()) { const auto doors=doorPromptLines(presence); if(!doors.empty()) prompt=guidanceFirstPromptLine(doors); }
   if(prompt.empty()) { const auto seats=circlePromptLines(presence); if(!seats.empty()) prompt=guidanceFirstPromptLine(seats); }
+  // The spot prompts (plaques, WooBoxes, markers, shops, residents,
+  // pantry carts, pets...) never reached the collapsed slot, so after
+  // the first seal a WooBox or plaque in reach showed no press at all.
+  // They read before a street's approach line: there Confirm takes the
+  // spot, and the gate's own line still shows inside its disc.
+  if(prompt.empty()) { std::string spots; appendSpotPromptLines(spots,presence); if(!spots.empty()) prompt=guidanceFirstPromptLine(spots); }
   if(prompt.empty()) { const auto gates=gatePromptLines(presence); if(!gates.empty()) prompt=guidanceFirstPromptLine(gates); }
   // Talk is already the lead when someone is in reach. Heal fills
   // the prompt slot only when nobody is.
@@ -3907,6 +3913,180 @@ struct Session {
  bool guidanceCollapsed() const {
   return world.exploring && !suite.active && !shopVisit.active
    && !guidanceTeachingPhase(sealCount(bossProgress)) && guidanceShowTicksLeft<=0;
+ }
+ // The spot prompts (district shops, sparring rematches, residents,
+ // quest objects, pantry carts, Teddy's court, gear, plaques,
+ // WooBoxes, markers, the toss booth, the mat, street pets), one
+ // line per player in the press-routing order. The expanded guide
+ // lists them all; the collapsed guide takes the first.
+ // Appends into the caller's text, as the loop did inline, so the
+ // expanded guide keeps its allocation count.
+ void appendSpotPromptLines(std::string& head,unsigned presence) const {
+  for(unsigned i=0;i<12;i++) {
+   if((presence&(1u<<i))==0 || world.nearGate(i) || bossChallengeAt(i)!=BossId::Count) continue;
+   // One press, one prompt: everything in this chain routes after the
+   // talk branches, so where talk (or a landmark, door or egg above it)
+   // takes the press, none of these prompts may show; the talk prompt
+   // already names what the press does. The Stuggle Brother routes
+   // right after walk-up talk and names himself here.
+   if(stuggleClaimsPress(i) && !interactClaimedAboveWalkups(i) && talkCandidates(i).empty()) {
+    if(!head.empty()) head+="\n";
+    appendPlayerLabel(head,i); head+=": Press Confirm to talk to the Stuggle Brother.";
+    continue;
+   }
+   if(talkLevelClaimsPress(i)) continue;
+   const BossId rematchId=rematchableBossAt(i);
+   const auto rematchSuffix=[&](BossId id) -> std::string {
+    if(id==BossId::Count) return "";
+    std::string s="Hold Guard + Confirm to sparring-rematch "+bossShortName(id);
+    const std::uint64_t best=openWorldBestTicks[static_cast<std::size_t>(id)];
+    if(best>0) s+=" (Best this session: "+formatSuiteTime(best)+")";
+    if(completeGameMode) {
+     s+=" [R3: "+std::string(bossModifierLabel(bossModifier))+"]";
+     s+=bossModifier!=BossModifier::Standard?" (win: up to +4 tickets and +25% XP each)":" (win: up to +2 tickets each)";
+    }
+    return s+".";
+   };
+   // The day's sparring bounty was only on the counter chalkboard, so
+   // a player at that boss's rematch spot never learned the win pays
+   // extra today. Own line, for the guide line cap.
+   const auto appendBountyLine=[&](BossId id) {
+    const std::string b=rematchBountyLine(id);
+    if(b.empty()) return;
+    head+='\n'; appendPlayerLabel(head,i); head+=": "; head+=b;
+   };
+   if(const auto* shop=openShopAt(world.area,world.walkers[i].x,world.walkers[i].z,bossProgress)) {
+    if(!head.empty()) head+="\n";
+    appendPlayerLabel(head,i); head+=": "; head+=districtShopPrompt(*shop);
+    // Interiors depth 4: a live different buff is replaced by eating
+    // here; state the loss before the press, not after. Own line,
+    // like the sparring suffix, for the guide line cap.
+    { const int shopIdx=static_cast<int>(shop-kDistrictRamenShops.data());
+      const std::string replaceNote=districtShopBuffReplaceNote(activeShopBuff,activeShopBuffTicks,shopBuffFor(shopIdx));
+      if(!replaceNote.empty()) { head+='\n'; appendPlayerLabel(head,i); head+=": "; head+=replaceNote; }
+      // First-taste rewards, stated before the press (own line, like the
+      // buff note). Campaign only: applyRegionalShopFirstTaste runs only
+      // in completeGameMode.
+      if(completeGameMode) { const std::string tasteNote=regionalShopFirstTasteNote(shopIdx,districtShopsTastedMask,presence,loadouts);
+        if(!tasteNote.empty()) { head+='\n'; appendPlayerLabel(head,i); head+=": "; head+=tasteNote; } } }
+    if(rematchId!=BossId::Count) { head+='\n'; appendPlayerLabel(head,i); head+=": "; head+=rematchSuffix(rematchId); appendBountyLine(rematchId); } // own line: shop prompt plus sparring suffix outgrew the 200-char guide line cap
+   } else if(rematchId!=BossId::Count) {
+    if(!head.empty()) head+="\n";
+    appendPlayerLabel(head,i); head+=": "; head+=rematchSuffix(rematchId); appendBountyLine(rematchId);
+   } else if(const int w2=wave2Residents.nearest(world.area,world.walkers[i].x,world.walkers[i].z); w2>=0) {
+    // Named NPC depth (2026-12-09): the resident prompt outranks the
+    // plaque and WooBox prompts, matching the routing loop, where
+    // the Wave 2 resident branch fires before plaques and WooBoxes.
+    // The lenses overlap (Valerie/griffins, Dante/WooBox, Jules/
+    // bridges, Tessa/WooBox), so the old order prompted "read the
+    // plaque" for a press that talked to the resident.
+    if(!head.empty()) head+="\n";
+    appendPlayerLabel(head,i); head+=": Press Confirm to talk to "; head+=kWave2Residents[static_cast<std::size_t>(w2)].name; head+='.';
+   } else if(const int bs=nearestBowlSighting(quests,world.area,world.walkers[i].x,world.walkers[i].z); bs>=0) {
+    // The Ramen That Never Arrived: the next sighting on the courier's
+    // trail, routed with the other quest objects before the pantry.
+    if(!head.empty()) head+="\n";
+    appendPlayerLabel(head,i); head+=": "; head+=bowlSightingPrompt(bs,bowlSightingOpen(kBowlSightings[static_cast<std::size_t>(bs)],clock.hour()));
+   } else if(const int be=nearestBrothEvidence(quests,world.area,world.walkers[i].x,world.walkers[i].z); be>=0) {
+    // The Stolen Broth: a piece of evidence, routed with the recipe
+    // traces, right before the pantry.
+    if(!head.empty()) head+="\n";
+    appendPlayerLabel(head,i); head+=": "; head+=brothEvidencePrompt(be,brothEvidenceOpen(kBrothEvidence[static_cast<std::size_t>(be)],clock.hour()));
+   } else if(const int rt=nearestRecipeTrace(quests,world.area,world.walkers[i].x,world.walkers[i].z); rt>=0) {
+    // The Recipe of Someone Who Is Gone: a trace of the dish, routed
+    // right before the pantry, so the prompt sits at the same place.
+    if(!head.empty()) head+="\n";
+    appendPlayerLabel(head,i); head+=": "; head+=recipeTracePrompt(rt);
+   } else if(const int sh=nearestSundayHallSpot(world.area,world.walkers[i].x,world.walkers[i].z,sundayHallOpenNow()); sh>=0) {
+    // The Sunday Hall: Mo's table and the junk boxes, routed with the
+    // quest objects, right before the pantry.
+    if(!head.empty()) head+="\n";
+    appendPlayerLabel(head,i); head+=": "; appendSundayHallPrompt(head,sh,sundayHallOpenNow());
+   } else if(const int pv=nearestPantryVendor(world.area,world.walkers[i].x,world.walkers[i].z); pv>=0) {
+    // City Pantry: routed right after the residents and before the
+    // plaques, so the prompt sits at the same place in this chain.
+    if(!head.empty()) head+="\n";
+    appendPlayerLabel(head,i); head+=": "; appendPantryPrompt(head,pv,pantryOpen(pv));
+    if(pantryOpen(pv) && pantryNeedMask(pv,presence,loadouts)!=0u) appendPantryGiftNote(head,pv);
+    if(noodleSampleForVendor(quests,pv)>=0) head+=" The student wants a sample.";
+   } else if(const int pk=nearestPickupSpot(world.area,world.walkers[i].x,world.walkers[i].z,pickup.active); pk>=0) {
+    // Teddy's Pickup: Teddy, or a painted ring while he calls, routed
+    // right after the pantry carts.
+    if(!head.empty()) head+="\n";
+    appendPlayerLabel(head,i); head+=": ";
+    if(pk<kPickupSpotCount) { head+="Press Confirm to take the pass at "; head+=kPickupSpots[static_cast<std::size_t>(pk)].name; head+='.'; }
+    else if(!pickupOpen(clock.hour())) head+="Press Confirm to read the card on the ball rack.";
+    else {
+     head+="Press Confirm to run Teddy's pickup drill.";
+     const int cf=ingredientIndex(kPickupRewardIngredient);
+     bool someoneLacks=false;
+     for(unsigned p=0;p<12;p++) if((presence&(1u<<p))!=0 && cf>=0 && (loadouts[p].ownedIngredients&(1u<<static_cast<unsigned>(cf)))==0) someoneLacks=true;
+     if(someoneLacks) appendPickupRewardNote(head);
+    }
+   } else if(nearMarguerite(world.area,world.walkers[i].x,world.walkers[i].z)) {
+    // The pressure suit (pressure_suit.h): Marguerite's sewing bench on
+    // floor 6, routed right after Teddy's court.
+    if(!head.empty()) head+="\n";
+    appendPlayerLabel(head,i); head+=": "; appendGearPrompt(head,gear,gearOpen(clock.hour()),gearTest.active,gear.owns(i),gear.wears(i));
+   } else if(const int gs=gearScrapAt(world.area,world.walkers[i].x,world.walkers[i].z); gs>=0 && !gear.scrapFound(gs)) {
+    if(!head.empty()) head+="\n";
+    appendPlayerLabel(head,i); head+=": Press Confirm to pick up "; head+=kGearScraps[static_cast<std::size_t>(gs)].name; head+='.';
+   } else if(sitInRingWaiting() && sitInNearRing(world.area,world.walkers[i].x,world.walkers[i].z)) {
+    // The Great Chicken Sit-In: the ring opens the brief or the debrief.
+    if(!head.empty()) head+="\n";
+    appendPlayerLabel(head,i); head+=": ";
+    head+=sitInSat(quests)?"Press Confirm to tell the protesters how the sit-in went.":"Press Confirm to sit in with the protesters.";
+   } else if(chairmanCrateWaiting() && chairmanNearCrate(world.area,world.walkers[i].x,world.walkers[i].z)) {
+    // The Alleyway Chairman: the regulars' crate opens the brief or the debrief.
+    if(!head.empty()) head+="\n";
+    appendPlayerLabel(head,i); head+=": ";
+    head+=chairmanTried(quests)?"Press Confirm to tell the regulars how it went with the Chairman.":"Press Confirm to take a saucer of broth from the regulars.";
+   } else if(chairman.active && !chairman.saucerDown) {
+    const float dx=world.walkers[i].x-chairman.x(),dz=world.walkers[i].z-chairman.z();
+    if(dx*dx+dz*dz<=kChairmanSaucerReach2) { if(!head.empty()) head+="\n"; appendPlayerLabel(head,i); head+=": Press Confirm to set the saucer down."; }
+   } else if(const int p3=wave3Lore.nearestPlaque(world.area,world.walkers[i].x,world.walkers[i].z); p3>=0) {
+    if(!head.empty()) head+="\n";
+    appendPlayerLabel(head,i); head+=": Press Confirm to read "; head+=kWave3Plaques[static_cast<std::size_t>(p3)].title; head+='.';
+   } else if(const int wb=wooBoxes.nearestWooBox(world.area,world.walkers[i].x,world.walkers[i].z); wb>=0) {
+    if(!head.empty()) head+="\n";
+    appendPlayerLabel(head,i); head+=": Press Confirm to inspect WooBox \""; head+=kWooBoxes[static_cast<std::size_t>(wb)].title; head+="\" ("; if((wooBoxes.foundMask&(1u<<static_cast<unsigned>(wb)))!=0) head+="already found, "; head+=std::to_string(wooBoxes.foundCount()); head+="/10).";
+   } else if(const int wm=nearestWorcesterMarker(world.area,world.walkers[i].x,world.walkers[i].z); wm>=0) {
+    if(!head.empty()) head+="\n";
+    appendPlayerLabel(head,i); head+=": "; appendWorcesterMarkerPrompt(head,wm);
+   } else if(completeGameMode && nearAjitamaBooth(world.area,world.walkers[i].x,world.walkers[i].z)) {
+    if(!head.empty()) head+="\n";
+    appendPlayerLabel(head,i); head+=": Press Confirm for the 30s Ajitama Toss Challenge (land one egg: +2 Noodle Tickets each; top scorer wears the Golden Crown).";
+   } else if(completeGameMode && nearSparringMat(world.area,world.walkers[i].x,world.walkers[i].z)) {
+    if(!head.empty()) head+="\n";
+    appendPlayerLabel(head,i); head+=": Press Confirm to spar with the Practice Rooster & test your Bowl Loadout.";
+   } else if(talkCandidates(i).empty() && !interactClaimedAboveChats(i) && chatBranchId(i)<0) {
+    // Cats depth 4: talk branches route before pets, so beside a
+    // talk candidate the press talks; prompting a pet press there
+    // promised an action the press would not take. Depth 5: the
+    // landmark/chat branches above pets claim the press the same
+    // way, so the prompt mirrors the full routing order.
+    const int petIdx=streetPets.nearestPet(world.walkers[i].x,world.walkers[i].z);
+    if(petIdx>=0) {
+     const auto& pet=streetPets.pets[static_cast<std::size_t>(petIdx)];
+     if(!head.empty()) head+="\n";
+     // Prompt and press agree: during cooldown a press explains itself,
+     // so the guide names the wait instead of going silent.
+     // Corrupt identity never reaches the guide as a null/empty name
+     // (cats depth 6); the press branch already fell back this way.
+     const char* petName=(pet.name!=nullptr && *pet.name)?pet.name:"your friend";
+     const char* petBreed=(pet.breed!=nullptr && *pet.breed)?pet.breed:"friend";
+     if(pet.petCooldown>0) { appendPlayerLabel(head,i); head+=": Give "; head+=petName; head+=" some space before petting again."; }
+     else {
+      // State the heal the press grants, actuals only: at full HP
+      // there is no gain to claim (cats depth 4).
+      const int heal=std::min(5,std::max(0,arena.build[i].maxHealth-arena.players[i].health));
+      appendPlayerLabel(head,i); head+=": Press Confirm to pet "; head+=petName; head+=" the "; head+=petBreed;
+      if(heal>0) { head+=" (+"; head+=std::to_string(heal); head+=" HP)"; }
+      head+=StreetPets::nightRest(clock.hour())?" (sleeping; pet gently).":".";
+     }
+    }
+   }
+  }
  }
  std::string explorationGuideText(unsigned presence,bool separateQuest=false) const {
   const auto defeated=[this](BossId id) { return bossProgress.bosses[static_cast<std::size_t>(id)].defeated; };
@@ -4124,171 +4304,7 @@ struct Session {
   // District ramen shop & street pet prompts (intuitive hints, low priority)
   // LIVING-WORCESTER-2 Phase 1 fix: check bossChallengeAt (not bossSpotAt) so
   // liberated boss venues display their cozy neighborhood ramen shop prompt!
-  for(unsigned i=0;i<12;i++) {
-   if((presence&(1u<<i))==0 || world.nearGate(i) || bossChallengeAt(i)!=BossId::Count) continue;
-   // One press, one prompt: everything in this chain routes after the
-   // talk branches, so where talk (or a landmark, door or egg above it)
-   // takes the press, none of these prompts may show; the talk prompt
-   // already names what the press does. The Stuggle Brother routes
-   // right after walk-up talk and names himself here.
-   if(stuggleClaimsPress(i) && !interactClaimedAboveWalkups(i) && talkCandidates(i).empty()) {
-    if(!head.empty()) head+="\n";
-    appendPlayerLabel(head,i); head+=": Press Confirm to talk to the Stuggle Brother.";
-    continue;
-   }
-   if(talkLevelClaimsPress(i)) continue;
-   const BossId rematchId=rematchableBossAt(i);
-   const auto rematchSuffix=[&](BossId id) -> std::string {
-    if(id==BossId::Count) return "";
-    std::string s="Hold Guard + Confirm to sparring-rematch "+bossShortName(id);
-    const std::uint64_t best=openWorldBestTicks[static_cast<std::size_t>(id)];
-    if(best>0) s+=" (Best this session: "+formatSuiteTime(best)+")";
-    if(completeGameMode) {
-     s+=" [R3: "+std::string(bossModifierLabel(bossModifier))+"]";
-     s+=bossModifier!=BossModifier::Standard?" (win: up to +4 tickets and +25% XP each)":" (win: up to +2 tickets each)";
-    }
-    return s+".";
-   };
-   // The day's sparring bounty was only on the counter chalkboard, so
-   // a player at that boss's rematch spot never learned the win pays
-   // extra today. Own line, for the guide line cap.
-   const auto appendBountyLine=[&](BossId id) {
-    const std::string b=rematchBountyLine(id);
-    if(b.empty()) return;
-    head+='\n'; appendPlayerLabel(head,i); head+=": "; head+=b;
-   };
-   if(const auto* shop=openShopAt(world.area,world.walkers[i].x,world.walkers[i].z,bossProgress)) {
-    if(!head.empty()) head+="\n";
-    appendPlayerLabel(head,i); head+=": "; head+=districtShopPrompt(*shop);
-    // Interiors depth 4: a live different buff is replaced by eating
-    // here; state the loss before the press, not after. Own line,
-    // like the sparring suffix, for the guide line cap.
-    { const int shopIdx=static_cast<int>(shop-kDistrictRamenShops.data());
-      const std::string replaceNote=districtShopBuffReplaceNote(activeShopBuff,activeShopBuffTicks,shopBuffFor(shopIdx));
-      if(!replaceNote.empty()) { head+='\n'; appendPlayerLabel(head,i); head+=": "; head+=replaceNote; }
-      // First-taste rewards, stated before the press (own line, like the
-      // buff note). Campaign only: applyRegionalShopFirstTaste runs only
-      // in completeGameMode.
-      if(completeGameMode) { const std::string tasteNote=regionalShopFirstTasteNote(shopIdx,districtShopsTastedMask,presence,loadouts);
-        if(!tasteNote.empty()) { head+='\n'; appendPlayerLabel(head,i); head+=": "; head+=tasteNote; } } }
-    if(rematchId!=BossId::Count) { head+='\n'; appendPlayerLabel(head,i); head+=": "; head+=rematchSuffix(rematchId); appendBountyLine(rematchId); } // own line: shop prompt plus sparring suffix outgrew the 200-char guide line cap
-   } else if(rematchId!=BossId::Count) {
-    if(!head.empty()) head+="\n";
-    appendPlayerLabel(head,i); head+=": "; head+=rematchSuffix(rematchId); appendBountyLine(rematchId);
-   } else if(const int w2=wave2Residents.nearest(world.area,world.walkers[i].x,world.walkers[i].z); w2>=0) {
-    // Named NPC depth (2026-12-09): the resident prompt outranks the
-    // plaque and WooBox prompts, matching the routing loop, where
-    // the Wave 2 resident branch fires before plaques and WooBoxes.
-    // The lenses overlap (Valerie/griffins, Dante/WooBox, Jules/
-    // bridges, Tessa/WooBox), so the old order prompted "read the
-    // plaque" for a press that talked to the resident.
-    if(!head.empty()) head+="\n";
-    appendPlayerLabel(head,i); head+=": Press Confirm to talk to "; head+=kWave2Residents[static_cast<std::size_t>(w2)].name; head+='.';
-   } else if(const int bs=nearestBowlSighting(quests,world.area,world.walkers[i].x,world.walkers[i].z); bs>=0) {
-    // The Ramen That Never Arrived: the next sighting on the courier's
-    // trail, routed with the other quest objects before the pantry.
-    if(!head.empty()) head+="\n";
-    appendPlayerLabel(head,i); head+=": "; head+=bowlSightingPrompt(bs,bowlSightingOpen(kBowlSightings[static_cast<std::size_t>(bs)],clock.hour()));
-   } else if(const int be=nearestBrothEvidence(quests,world.area,world.walkers[i].x,world.walkers[i].z); be>=0) {
-    // The Stolen Broth: a piece of evidence, routed with the recipe
-    // traces, right before the pantry.
-    if(!head.empty()) head+="\n";
-    appendPlayerLabel(head,i); head+=": "; head+=brothEvidencePrompt(be,brothEvidenceOpen(kBrothEvidence[static_cast<std::size_t>(be)],clock.hour()));
-   } else if(const int rt=nearestRecipeTrace(quests,world.area,world.walkers[i].x,world.walkers[i].z); rt>=0) {
-    // The Recipe of Someone Who Is Gone: a trace of the dish, routed
-    // right before the pantry, so the prompt sits at the same place.
-    if(!head.empty()) head+="\n";
-    appendPlayerLabel(head,i); head+=": "; head+=recipeTracePrompt(rt);
-   } else if(const int sh=nearestSundayHallSpot(world.area,world.walkers[i].x,world.walkers[i].z,sundayHallOpenNow()); sh>=0) {
-    // The Sunday Hall: Mo's table and the junk boxes, routed with the
-    // quest objects, right before the pantry.
-    if(!head.empty()) head+="\n";
-    appendPlayerLabel(head,i); head+=": "; appendSundayHallPrompt(head,sh,sundayHallOpenNow());
-   } else if(const int pv=nearestPantryVendor(world.area,world.walkers[i].x,world.walkers[i].z); pv>=0) {
-    // City Pantry: routed right after the residents and before the
-    // plaques, so the prompt sits at the same place in this chain.
-    if(!head.empty()) head+="\n";
-    appendPlayerLabel(head,i); head+=": "; appendPantryPrompt(head,pv,pantryOpen(pv));
-    if(pantryOpen(pv) && pantryNeedMask(pv,presence,loadouts)!=0u) appendPantryGiftNote(head,pv);
-    if(noodleSampleForVendor(quests,pv)>=0) head+=" The student wants a sample.";
-   } else if(const int pk=nearestPickupSpot(world.area,world.walkers[i].x,world.walkers[i].z,pickup.active); pk>=0) {
-    // Teddy's Pickup: Teddy, or a painted ring while he calls, routed
-    // right after the pantry carts.
-    if(!head.empty()) head+="\n";
-    appendPlayerLabel(head,i); head+=": ";
-    if(pk<kPickupSpotCount) { head+="Press Confirm to take the pass at "; head+=kPickupSpots[static_cast<std::size_t>(pk)].name; head+='.'; }
-    else if(!pickupOpen(clock.hour())) head+="Press Confirm to read the card on the ball rack.";
-    else {
-     head+="Press Confirm to run Teddy's pickup drill.";
-     const int cf=ingredientIndex(kPickupRewardIngredient);
-     bool someoneLacks=false;
-     for(unsigned p=0;p<12;p++) if((presence&(1u<<p))!=0 && cf>=0 && (loadouts[p].ownedIngredients&(1u<<static_cast<unsigned>(cf)))==0) someoneLacks=true;
-     if(someoneLacks) appendPickupRewardNote(head);
-    }
-   } else if(nearMarguerite(world.area,world.walkers[i].x,world.walkers[i].z)) {
-    // The pressure suit (pressure_suit.h): Marguerite's sewing bench on
-    // floor 6, routed right after Teddy's court.
-    if(!head.empty()) head+="\n";
-    appendPlayerLabel(head,i); head+=": "; appendGearPrompt(head,gear,gearOpen(clock.hour()),gearTest.active,gear.owns(i),gear.wears(i));
-   } else if(const int gs=gearScrapAt(world.area,world.walkers[i].x,world.walkers[i].z); gs>=0 && !gear.scrapFound(gs)) {
-    if(!head.empty()) head+="\n";
-    appendPlayerLabel(head,i); head+=": Press Confirm to pick up "; head+=kGearScraps[static_cast<std::size_t>(gs)].name; head+='.';
-   } else if(sitInRingWaiting() && sitInNearRing(world.area,world.walkers[i].x,world.walkers[i].z)) {
-    // The Great Chicken Sit-In: the ring opens the brief or the debrief.
-    if(!head.empty()) head+="\n";
-    appendPlayerLabel(head,i); head+=": ";
-    head+=sitInSat(quests)?"Press Confirm to tell the protesters how the sit-in went.":"Press Confirm to sit in with the protesters.";
-   } else if(chairmanCrateWaiting() && chairmanNearCrate(world.area,world.walkers[i].x,world.walkers[i].z)) {
-    // The Alleyway Chairman: the regulars' crate opens the brief or the debrief.
-    if(!head.empty()) head+="\n";
-    appendPlayerLabel(head,i); head+=": ";
-    head+=chairmanTried(quests)?"Press Confirm to tell the regulars how it went with the Chairman.":"Press Confirm to take a saucer of broth from the regulars.";
-   } else if(chairman.active && !chairman.saucerDown) {
-    const float dx=world.walkers[i].x-chairman.x(),dz=world.walkers[i].z-chairman.z();
-    if(dx*dx+dz*dz<=kChairmanSaucerReach2) { if(!head.empty()) head+="\n"; appendPlayerLabel(head,i); head+=": Press Confirm to set the saucer down."; }
-   } else if(const int p3=wave3Lore.nearestPlaque(world.area,world.walkers[i].x,world.walkers[i].z); p3>=0) {
-    if(!head.empty()) head+="\n";
-    appendPlayerLabel(head,i); head+=": Press Confirm to read "; head+=kWave3Plaques[static_cast<std::size_t>(p3)].title; head+='.';
-   } else if(const int wb=wooBoxes.nearestWooBox(world.area,world.walkers[i].x,world.walkers[i].z); wb>=0) {
-    if(!head.empty()) head+="\n";
-    appendPlayerLabel(head,i); head+=": Press Confirm to inspect WooBox \""; head+=kWooBoxes[static_cast<std::size_t>(wb)].title; head+="\" ("; if((wooBoxes.foundMask&(1u<<static_cast<unsigned>(wb)))!=0) head+="already found, "; head+=std::to_string(wooBoxes.foundCount()); head+="/10).";
-   } else if(const int wm=nearestWorcesterMarker(world.area,world.walkers[i].x,world.walkers[i].z); wm>=0) {
-    if(!head.empty()) head+="\n";
-    appendPlayerLabel(head,i); head+=": "; appendWorcesterMarkerPrompt(head,wm);
-   } else if(completeGameMode && nearAjitamaBooth(world.area,world.walkers[i].x,world.walkers[i].z)) {
-    if(!head.empty()) head+="\n";
-    appendPlayerLabel(head,i); head+=": Press Confirm for the 30s Ajitama Toss Challenge (land one egg: +2 Noodle Tickets each; top scorer wears the Golden Crown).";
-   } else if(completeGameMode && nearSparringMat(world.area,world.walkers[i].x,world.walkers[i].z)) {
-    if(!head.empty()) head+="\n";
-    appendPlayerLabel(head,i); head+=": Press Confirm to spar with the Practice Rooster & test your Bowl Loadout.";
-   } else if(talkCandidates(i).empty() && !interactClaimedAboveChats(i) && chatBranchId(i)<0) {
-    // Cats depth 4: talk branches route before pets, so beside a
-    // talk candidate the press talks; prompting a pet press there
-    // promised an action the press would not take. Depth 5: the
-    // landmark/chat branches above pets claim the press the same
-    // way, so the prompt mirrors the full routing order.
-    const int petIdx=streetPets.nearestPet(world.walkers[i].x,world.walkers[i].z);
-    if(petIdx>=0) {
-     const auto& pet=streetPets.pets[static_cast<std::size_t>(petIdx)];
-     if(!head.empty()) head+="\n";
-     // Prompt and press agree: during cooldown a press explains itself,
-     // so the guide names the wait instead of going silent.
-     // Corrupt identity never reaches the guide as a null/empty name
-     // (cats depth 6); the press branch already fell back this way.
-     const char* petName=(pet.name!=nullptr && *pet.name)?pet.name:"your friend";
-     const char* petBreed=(pet.breed!=nullptr && *pet.breed)?pet.breed:"friend";
-     if(pet.petCooldown>0) { appendPlayerLabel(head,i); head+=": Give "; head+=petName; head+=" some space before petting again."; }
-     else {
-      // State the heal the press grants, actuals only: at full HP
-      // there is no gain to claim (cats depth 4).
-      const int heal=std::min(5,std::max(0,arena.build[i].maxHealth-arena.players[i].health));
-      appendPlayerLabel(head,i); head+=": Press Confirm to pet "; head+=petName; head+=" the "; head+=petBreed;
-      if(heal>0) { head+=" (+"; head+=std::to_string(heal); head+=" HP)"; }
-      head+=StreetPets::nightRest(clock.hour())?" (sleeping; pet gently).":".";
-     }
-    }
-   }
-  }
+  appendSpotPromptLines(head,presence);
   if(world.area==AreaId::PortlandStreet && sealCount(bossProgress)>=2 && (world.visited&(1u<<static_cast<unsigned>(AreaId::TechnocopiaLobby)))==0) {
    if(!head.empty()) head+="\n";
    head+="Tip: 44 Portland Street (Technocopia Broth Lab) is open, step inside and take the elevator to Floor 6.";

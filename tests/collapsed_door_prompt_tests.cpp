@@ -1,5 +1,5 @@
 // Collapsed guide press tests: once the guide collapses, the prompt slot
-// names the street door or Convergence seat Confirm acts on, not a gate.
+// names the street door, Convergence seat or spot Confirm acts on.
 #include <algorithm>
 #include <iostream>
 #include <memory>
@@ -83,6 +83,17 @@ int main() {
  { HEAP_SESSION(s); const auto p=promptAt(s,AreaId::TechnocopiaLobby,3.f,0.f);
    require(has(p,"Press Confirm to ride the elevator to floor 6."),"lobby elevator names the ride");
    pressConfirm(s); require(s.world.area==AreaId::TechnocopiaResearch,"Confirm rides to floor 6"); }
+ // Spot prompts: a WooBox, a street pet and a lore plaque used to show no press at all.
+ { HEAP_SESSION(s); const auto p=promptAt(s,AreaId::Market,4.f,4.5f);
+   require(has(p,"Press Confirm to inspect WooBox"),"a WooBox in reach names the press");
+   const int before=s.wooBoxes.foundCount(); pressConfirm(s); require(s.wooBoxes.foundCount()==before+1,"Confirm finds the WooBox"); }
+ { HEAP_SESSION(s); const auto p=promptAt(s,AreaId::Market,-1.f,3.5f);
+   require(has(p,"Press Confirm to pet"),"a street pet in reach names the press"); }
+ { HEAP_SESSION(s); const auto p=promptAt(s,AreaId::Canal,-5.5f,4.5f);
+   require(has(p,"Press Confirm to read Loring Coes Screw-Wrench"),"a lore plaque in reach names the press"); }
+ // Market (3.5,-9): the Poetry Walk marker sits under no gate.
+ { HEAP_SESSION(s); const auto p=promptAt(s,AreaId::Market,3.5f,-9.f);
+   require(has(p,"Press Confirm to read Poetry Walk"),"a Worcester marker names the press"); }
  // A plain street approach with no door still shows.
  { HEAP_SESSION(s); const auto p=promptAt(s,AreaId::QuinsigamondLake,5.f,-1.f);
    require(has(p,"East street: Shrewsbury Street"),"a gate with nothing else in reach keeps its line"); }
