@@ -136,6 +136,14 @@ struct Restaurant {
  std::string kaedamaNextTitle{"Second Helping"};
  bool kaedamaArmed{false};
  int kaedamaArmedBy{-1};
+ // Talk row label once Mabel's own bowl is served (transient, never
+ // saved): Session names who waits down the counter today, so the row
+ // no longer reads "she wants the old way" after she has had it.
+ std::string talkLabel{};
+ // Fight Again row once the final Golden Chicken rematch is open
+ // (transient): this row is the opening-strength practice fight, and
+ // the final is ordered through the Kuru Kuru Ramen Counter's door.
+ std::string fightAgainLabel{};
  int actionCount() const { return kCounterActions+(kaedamaOffered?1:0); }
  std::string labelFor(const Diner& d,int action) const; // defined after actionLabel below
  void disarmKaedama() { kaedamaArmed=false; kaedamaArmedBy=-1; }
@@ -288,6 +296,8 @@ inline std::string actionLabel(const Diner& d,int action) {
  return label;
 }
 inline std::string Restaurant::labelFor(const Diner& d,int action) const {
+ if(action==kActionTalk && !talkLabel.empty()) return talkLabel;
+ if(action==kActionFightAgain && !fightAgainLabel.empty()) return fightAgainLabel;
  if(action!=kActionKaedama) return actionLabel(d,action);
  // The order states its terms before commitment: what resets, what
  // carries over, and the Heat the next cycle fights at.

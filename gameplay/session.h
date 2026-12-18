@@ -670,7 +670,25 @@ struct Session {
  // The counter offer derives from campaign state each time it is read:
  // Kaedama appears only once Susano has fallen, so the secret cycle is
  // never named at the counter before the epilogue reveals it.
+ // The counter's Talk row follows Mabel's order: before her bowl it is
+ // her own ask (restaurant.h actionLabel); after it, the row names
+ // today's counter regular and their order, or says they have eaten.
+ void syncCounterTalkLabel() {
+  if(customer.orderState!=3) { meal.talkLabel.clear(); return; }
+  if(dailyRegularWaiting()) meal.talkLabel="Talk to Mabel; today's regular waits: "+counterRegularOrderHint(clock.day)+" (cook it, then serve it from the Done screen)";
+  else meal.talkLabel=std::string("Talk to Mabel (today's regular, ")+dailyCounterRegular(clock.day).name+", has eaten; the next one comes tomorrow)";
+ }
+ // Once all fourteen seals are in and the final is not yet won, the
+ // Fight Again row says it is the opening-strength practice, so a party
+ // at the climax does not take it for the final Golden Chicken rematch.
+ bool counterFightIsPractice() const { return goldenRematchAvailable(bossProgress) && !bossProgress.bosses[static_cast<std::size_t>(BossId::GoldenChicken)].defeated; }
+ void syncCounterFightLabel() {
+  if(counterFightIsPractice()) meal.fightAgainLabel="Practice against the opening Golden Chicken (hunger sets your start; for the final rematch, leave and order The Four-Ajitama Bowl again through the Kuru Kuru Ramen Counter's door)";
+  else meal.fightAgainLabel.clear();
+ }
  void syncKaedamaOffer() {
+  syncCounterTalkLabel();
+  syncCounterFightLabel();
   meal.kaedamaOffered=canStartKaedamaCycle(bossProgress);
   const int next=std::min(kMaxKaedamaTier,kaedama.tier+1);
   meal.kaedamaNextTier=next;
@@ -7046,7 +7064,7 @@ struct Session {
   } else if(diner.cursor>=kActionEatMissBase && diner.cursor<kActionEatMissBase+kMissMenuCount) {
    const int food=diner.cursor-kActionEatMissBase;
    selected+="Eat "+std::string(kMissMenu[static_cast<std::size_t>(food)].name)+" ("+std::to_string(diner.missTray[static_cast<std::size_t>(food)])+" in tray)";
-  } else if(diner.cursor==kActionFightAgain) selected+="Challenge the Golden Chicken";
+  } else if(diner.cursor==kActionFightAgain) selected+=counterFightIsPractice()?"Practice against the opening Golden Chicken":"Challenge the Golden Chicken";
   else if(diner.cursor==kActionLeave) selected+="Leave counter";
   else if(diner.cursor==kActionCook) selected+="Cook a bowl";
   else if(diner.cursor==kActionTalk) selected+="Talk to Mabel";
