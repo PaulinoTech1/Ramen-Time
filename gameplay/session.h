@@ -4495,12 +4495,10 @@ struct Session {
  // a shop (the interior keeps the party until they walk out), so inside
  // one the line names the door first instead of promising the Market.
  // The touch bar's RETURN TO MARKET button shows only where Square
- // would retreat: exploring away from the Market, outside Technocopia,
- // with no modal up, and not inside a shop (the party walks out first).
- bool marketRetreatAvailable() const {
-  return world.exploring && world.area!=AreaId::Market && !world.inTechnocopia() && !chats.active()
-   && !winter.modalActive() && !fortuneBlocking() && !story.active && !shopVisit.active;
- }
+ // would retreat (not inside a shop: the party walks out first; not
+ // with a menu or modal up) and, as before, not in Technocopia, whose
+ // guide teaches its doors and elevator instead.
+ bool marketRetreatAvailable() const { return retreatToMarketAllowed() && !world.inTechnocopia(); }
  std::string marketRetreatLine() const {
   return shopVisit.active?"Walk out the south door, then press Square (Collect) to return to the Market."
                          :"Press Square (Collect) to return to the Market.";
@@ -7557,9 +7555,16 @@ struct Session {
   progress.changed();
   ambientTextTicks=bannerDwellTicks(ambientText,300,longerPrompts);
  }
- bool retreatToMarket(unsigned presence) {
+ // Whether Collect (Square) would return the party to the Market right
+ // now. The touch bar's RETURN TO MARKET button reads the same answer,
+ // so it never offers a retreat that Square would refuse.
+ bool retreatToMarketAllowed() const {
   if(!world.exploring || world.area==AreaId::Market || missInterior.ordering || shopVisit.active || bettysInterior.active) return false; // Technocopia interiors included: Collect always recovers (playtest 2026-12-08)
   if(meal.counterOpen || progress.shopOpen || builder.open || fortuneBlocking() || !counterAllowed() || regional.has_value() || story.active || cat.menuOpen || customer.open || cooking.open || challenge.open || festival.open() || winter.modalActive() || chats.active()) return false;
+  return true;
+ }
+ bool retreatToMarket(unsigned presence) {
+  if(!retreatToMarketAllowed()) return false;
   if(!world.retreatToMarket(presence)) return false;
   progress.changed(); // the Android autosave trigger: the party's district changed (no new save record)
   missInterior.endBeat(); // the retreat interrupts the tour beat
