@@ -1137,12 +1137,11 @@ struct Session {
   const std::string arrivalWarn=(withArrivalWarning && route.path.size()==2 && route.firstArrivalGuard!=BossId::Count)?std::string(". A boss waits just inside")+(bossIsOptionalPig(route.firstArrivalGuard)?"; the house challenge is optional, no seal hangs on it":"")+". Press Square to return to the Market if you need to leave":"";
   const auto guard=streetGateGuard(world.area,side);
   if(guard==BossId::Count) { std::string out="Take the "; out+=sideWord; out+=" gate"; if(via[0]!=0) { out+=" via "; out+=via; } out+=arrivalWarn; return out; }
-  const std::string_view here=areaShortNameView(world.area);
   std::string line;
   if(bossProgress.bosses[static_cast<std::size_t>(guard)].discovered) {
    line="Defeat the "; line+=bossShortNameView(guard); line+=", guarding the ";
   } else line="A boss guards the ";
-  line+=sideWord; line+=" gate here in "; line+=here;
+  line+=sideWord; line+=" gate here "; line+=areaShortPhrase(world.area);
   line+=bossProgress.bosses[static_cast<std::size_t>(guard)].discovered?", then ":". Defeat it first, then ";
   line+=take;
   // Pigs depth 2: the pigs guard gates but no seal hangs on them;
@@ -1311,7 +1310,7 @@ struct Session {
       else {
        if(bossProgress.bosses[static_cast<std::size_t>(guard)].discovered) { dir="Defeat the "; dir+=bossShortNameView(guard); dir+=", guarding the "; }
        else dir="A boss guards the ";
-       dir+=sideWord; dir+=" gate here in "; dir+=areaShortNameView(AreaId::PortlandStreet);
+       dir+=sideWord; dir+=" gate here "; dir+=areaShortPhrase(AreaId::PortlandStreet);
        dir+=bossProgress.bosses[static_cast<std::size_t>(guard)].discovered?", then ":". Defeat it first, then ";
        dir+=take;
        if(bossIsOptionalPig(guard)) dir+="; the house challenge is optional, no seal hangs on it";
@@ -1666,10 +1665,12 @@ struct Session {
    std::string line;
    line.reserve(320); // one allocation for the whole remote line (perf_depth2 guide ceiling)
    line="Next: "; line+=name;
-   if(seal.districtIsAreaName) line+=sealKnown?" holds a seal in ":" waits in ";
-   else line+=sealKnown?" holds a seal at ":" waits at ";
-   line+=district;
-   if(!seal.districtIsAreaName) { line+=", "; line+=areaPhrase; }
+   // When the district is the area name, the tabled area phrase carries
+   // the right preposition ("on Portland Street", "in the Canal
+   // District", "at Quinsigamond Lake"); a bare "in" read "waits in
+   // Portland Street".
+   if(seal.districtIsAreaName) { line+=sealKnown?" holds a seal ":" waits "; line+=areaPhrase; }
+   else { line+=sealKnown?" holds a seal at ":" waits at "; line+=district; line+=", "; line+=areaPhrase; }
    line+=". "; line+=sealsText;
    // Guidance hardening (2026-12-09): directionClause, not the bare
    // first gate, so from the Technocopia interiors the line names the
@@ -2102,7 +2103,7 @@ struct Session {
   for(const auto& shop:kDistrictRamenShops) {
    if(shop.area!=world.area) continue;
    if(shop.requiredBoss!=BossId::Count && !bossProgress.bosses[static_cast<std::size_t>(shop.requiredBoss)].defeated) continue;
-   return line+"Eat at "+shop.shopName+" here in "+areaShortName(world.area)+" to recover "+std::to_string(shop.healAmount)+" HP.";
+   return line+"Eat at "+shop.shopName+" here "+std::string(areaShortPhrase(world.area))+" to recover "+std::to_string(shop.healAmount)+" HP.";
   }
   if(world.area==AreaId::Market) return line+"Eat at the ramen counter here in the Market to recover.";
   if(world.inTechnocopia()) return line+"Exit to Portland Street and return to the Market counter to eat and recover.";

@@ -108,7 +108,7 @@ int main() {
    // Guide head is sentence-per-line (text depth 2): the objective
    // sentences lead, in order, then the story line directly after.
    require(lines.size()>=6,"m4 story: guide carries objective sentences plus story line");
-   require(lines[0]=="Next: A seal holder waits in Canal District." && lines[1]=="Seals 0/14." && lines[2]=="Take the east gate." && lines[3]=="A boss waits just inside; the house challenge is optional, no seal hangs on it." && lines[4]=="Press Square to return to the Market if you need to leave.","m4 story: the objective sentences stay first (wayfinding re-pin: the east hop warns of the pocket)");
+   require(lines[0]=="Next: A seal holder waits in the Canal District." && lines[1]=="Seals 0/14." && lines[2]=="Take the east gate." && lines[3]=="A boss waits just inside; the house challenge is optional, no seal hangs on it." && lines[4]=="Press Square to return to the Market if you need to leave.","m4 story: the objective sentences stay first (wayfinding re-pin: the east hop warns of the pocket)");
    require(lines[5]=="Story quest: The Topology of Rain. The mathematician predicts rain. Hear the model, check the log, and decide what to say.","m4 story: the story line rides directly after the objective"); }
  { HEAP_SESSION(s); exploreIn(s,AreaId::Market); setStage(s.quests,4,2); s.story.visits=4;
    const auto lines=linesOf(s.explorationGuideText(15));

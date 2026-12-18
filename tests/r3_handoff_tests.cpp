@@ -284,13 +284,13 @@ int main() {
   HEAP_SESSION(s); exploreIn(s,AreaId::Market,1); grantVictory(s);
   require(s.story.visits==0,"victory: the first-try winner has no counter visit yet");
   require(s.victoryHandoffText()=="First, visit the ramen counter. Then go to Canal District. Take the east gate. A boss waits just inside; the house challenge is optional, no seal hangs on it. Press Square to return to the Market if you need to leave.\nWalk to the pressure house and press Confirm (X) at its ramen shop door to step inside, then walk to the counter and order.","victory: Market line names the counter then the first seal district (wayfinding re-pin: the east hop warns of the pocket)");
-  require(has(s.explorationGoal(),"A seal holder waits in Canal District"),"victory: the objective above names the same district");
+  require(has(s.explorationGoal(),"A seal holder waits in the Canal District"),"victory: the objective above names the same district");
   const auto guideLines=linesOf(s.explorationGuideText(1));
   // Text depth 2 split the goal one sentence per line and text
   // depth 3 drops handoff sentences the goal head already states,
   // so the guide head is the goal sentences, then the kept handoff
   // sentences. victoryHandoffText itself is unchanged above.
-  require(guideLines.size()>=2 && guideLines[0]=="Next: A seal holder waits in Canal District.","victory: the objective head stays the first guide line");
+  require(guideLines.size()>=2 && guideLines[0]=="Next: A seal holder waits in the Canal District.","victory: the objective head stays the first guide line");
   require(has(s.explorationGuideText(1),"First, visit the ramen counter.\nThen go to Canal District."),"victory: the kept handoff sentences ride after the objective");
   require(s.explorationGuideText(1).find("Take the east gate.")==s.explorationGuideText(1).rfind("Take the east gate."),"victory: the gate direction is stated once in the guide");
   for(int b=0;b<static_cast<int>(BossId::Count);b++) require(lacks(s.victoryHandoffText(),bossShortName(static_cast<BossId>(b))),"victory: the handoff names no holder");

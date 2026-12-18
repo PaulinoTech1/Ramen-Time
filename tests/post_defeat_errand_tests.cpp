@@ -291,7 +291,7 @@ int main() {
   HEAP_SESSION(s); exploreIn(s,AreaId::Market,1);
   s.progress.defeats=1; s.progress.openingVictory=true;
   const auto goal=s.explorationGoal();
-  require(has(goal,"A seal holder waits in Canal District.") && has(goal,"Seals 0/14"),"victory advances the objective to the seal campaign");
+  require(has(goal,"A seal holder waits in the Canal District.") && has(goal,"Seals 0/14"),"victory advances the objective to the seal campaign");
   require(lacks(goal,"Geno's errand") && lacks(goal,"Miss Ramen"),"victory retires the errand line");
   require(s.objectiveState().phase==Session::ObjectivePhase::NextSeal,"the objective phase is NextSeal after victory");
   require(s.objectiveArea()==AreaId::Canal,"the seal campaign plots the Canal");

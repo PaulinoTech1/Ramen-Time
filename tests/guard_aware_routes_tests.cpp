@@ -95,8 +95,8 @@ int main() {
    const std::string plain="Take the "+sideWord+" gate"+(via.empty()?"":" via "+via);
    // Pigs depth 2: a pig guard direction carries the optional clause.
    const std::string pigClause=bossIsOptionalPig(g.boss)?"; the house challenge is optional, no seal hangs on it":"";
-   const std::string generic="A boss guards the "+sideWord+" gate here in "+areaShortName(g.area)+". Defeat it first, then "+take+pigClause;
-   const std::string named="Defeat the "+bossShortName(g.boss)+", guarding the "+sideWord+" gate here in "+areaShortName(g.area)+", then "+take+pigClause;
+   const std::string generic="A boss guards the "+sideWord+" gate here "+areaShortPhrase(g.area)+". Defeat it first, then "+take+pigClause;
+   const std::string named="Defeat the "+bossShortName(g.boss)+", guarding the "+sideWord+" gate here "+areaShortPhrase(g.area)+", then "+take+pigClause;
    // Open-world gates (4607abd) gave five guard rows an unguarded
    // detour, and the guard-aware route takes it (wayfinding re-pin):
    // the Portland west rows and the Rail Conductor row take the south
