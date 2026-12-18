@@ -475,7 +475,7 @@ public final class ControllerActivity extends Activity {
    StringBuilder s=new StringBuilder("PLAYER "+(p+1)+"\n");
    if(d==null) s.append(controllers.assignments.identities[p]==null?"Waiting...":"DISCONNECTED, identity reserved; controls disabled");
    else {
-    boolean usbCandidate=false; for(UsbDevice u:usb.getDeviceList().values()) if(u.getVendorId()==d.getVendorId() && u.getProductId()==d.getProductId()) usbCandidate=true;
+    boolean usbCandidate=false; for(UsbDevice u:usbDevices.values()) if(u.getVendorId()==d.getVendorId() && u.getProductId()==d.getProductId()) usbCandidate=true;
     s.append("Controller: ").append(d.getName()).append("\nConnection: ").append(usbCandidate?"USB candidate (VID/PID matched; verify cable)":"UNVERIFIED").append("\nDevice ID: ").append(id).append(" Descriptor: ").append(d.getDescriptor()).append("\nVID/PID: ").append(d.getVendorId()).append("/").append(d.getProductId()).append(" Sources: 0x").append(Integer.toHexString(d.getSources()));
     s.append("\nInput: ").append(controllers.latest[p]).append("\nRumble: ").append(controllers.feedback.supportsRumble(p)?"API CAPABILITY PRESENT; physical output UNVERIFIED":"UNSUPPORTED via standard API").append("\n").append(controllers.feedback.result[p]);
     s.append("\nAxes (normalized): ").append(controllers.axes.getOrDefault(id,Collections.emptyMap()));
