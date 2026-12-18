@@ -4113,7 +4113,12 @@ struct Session {
     // like the sparring suffix, for the guide line cap.
     { const int shopIdx=static_cast<int>(shop-kDistrictRamenShops.data());
       const std::string replaceNote=districtShopBuffReplaceNote(activeShopBuff,activeShopBuffTicks,shopBuffFor(shopIdx));
-      if(!replaceNote.empty()) { head+='\n'; appendPlayerLabel(head,i); head+=": "; head+=replaceNote; } }
+      if(!replaceNote.empty()) { head+='\n'; appendPlayerLabel(head,i); head+=": "; head+=replaceNote; }
+      // First-taste rewards, stated before the press (own line, like the
+      // buff note). Campaign only: applyRegionalShopFirstTaste runs only
+      // in completeGameMode.
+      if(completeGameMode) { const std::string tasteNote=regionalShopFirstTasteNote(shopIdx,districtShopsTastedMask,presence,loadouts);
+        if(!tasteNote.empty()) { head+='\n'; appendPlayerLabel(head,i); head+=": "; head+=tasteNote; } } }
     if(rematchId!=BossId::Count) { head+='\n'; appendPlayerLabel(head,i); head+=": "; head+=rematchSuffix(rematchId); } // own line: shop prompt plus sparring suffix outgrew the 200-char guide line cap
    } else if(rematchId!=BossId::Count) {
     if(!head.empty()) head+="\n";
