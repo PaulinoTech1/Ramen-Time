@@ -179,6 +179,8 @@ int main() {
   a.eggs[0]={0.f,-2.f,0.f,0.f,0.f,0,true,10}; a.eggs[0].targetHeight=.65f; a.eggs[0].travelTime=1.f; a.eggs[0].fullCharge=false;
   a.step(in);
   require(a.garlicMarkTicks==markAfterFirst-1,"an uncharged egg does not refresh the mark (it only ticks down)");
+  require(a.targetHealth==580,"an uncharged hit on a marked boss gets no +3 (the text says another fully charged hit)");
+  require(std::string(ingredientById("black_garlic_mayu")->effect).find("another fully charged hit")!=std::string::npos,"Black Garlic Mayu says the follow-up must be fully charged");
   // Second charged hit while marked: 10 + 3 bonus.
   const int before=a.targetHealth;
   a.eggs[0]={0.f,-2.f,0.f,0.f,0.f,0,true,10}; a.eggs[0].targetHeight=.65f; a.eggs[0].travelTime=1.f; a.eggs[0].fullCharge=true;
@@ -216,6 +218,76 @@ int main() {
   const int afterBurn=a.targetHealth;
   for(int t=0;t<60;t++) a.step(in);
   require(a.targetHealth==afterBurn,"no burn damage after expiry");
+ }
+ // --- Chili Oil: rapid hits keep the burn ticking (2026-12-18) ---
+ // The throw cooldown is 12 ticks, so a player who keeps landing eggs hits
+ // faster than the 30-tick burn rhythm. A re-hit used to reset burnTick to
+ // 0, which starved the burn: no burn damage at all while hitting. Now a
+ // re-hit refreshes the 3 s duration and keeps the rhythm.
+ {
+  Arena a{true}; a.setPresence(1); a.targetHealth=600; a.phaseMaxHealth=600;
+  a.players[0].connected=true; a.players[0].present=true;
+  a.build[0]=computePlayerBuild(lvl,withIngs({"chili_oil"}));
+  std::array<Input,12> in{}; for(auto& p:in) p.connected=true;
+  int burnHits=0,eggHits=0;
+  for(int t=0;t<120;t++) {
+   if(t%12==0) { a.eggs[0]={a.boss.x,a.boss.z,0.f,0.f,0.f,0,true,10}; a.eggs[0].targetHeight=.65f; a.eggs[0].travelTime=1.f; }
+   const int before=a.targetHealth; const bool hitNow=(t%12==0);
+   a.step(in);
+   if(!hitNow && a.targetHealth==before-1) ++burnHits;
+   if(hitNow && a.targetHealth<=before-10) ++eggHits;
+  }
+  require(a.burnTicks>0,"the burn is still active after two seconds of rapid hits");
+  require(burnHits==4,"rapid hits every 12 ticks still let the burn tick 4 times in 2 s");
+  require(eggHits>=5,"most of the rapid eggs land (the boss moves, so not all ten)");
+  require(a.burnTick>=0 && a.burnTick<30,"burnTick stays in its checkpoint range");
+ }
+ // --- Chili Oil: a hit after the burn has expired starts a fresh rhythm ---
+ {
+  Arena a{true}; a.setPresence(1); a.targetHealth=600; a.phaseMaxHealth=600;
+  a.players[0].connected=true; a.players[0].present=true;
+  a.build[0]=computePlayerBuild(lvl,withIngs({"chili_oil"}));
+  std::array<Input,12> in{}; for(auto& p:in) p.connected=true;
+  a.burnTicks=0; a.burnTick=17; // stale phase left from an earlier burn
+  a.eggs[0]={0.f,-2.f,0.f,0.f,0.f,0,true,10}; a.eggs[0].targetHeight=.65f; a.eggs[0].travelTime=1.f;
+  a.step(in);
+  const int afterHit=a.targetHealth;
+  for(int t=0;t<28;t++) a.step(in);
+  require(a.targetHealth==afterHit,"a fresh burn waits the full half second, not a stale remainder");
+  a.step(in);
+  require(a.targetHealth==afterHit-1,"a fresh burn's first tick lands at 30 ticks");
+ }
+ // --- Smoked Inferno: +1 per burn hit, +2 at the synergy cap (matches its text) ---
+ {
+  Arena a{true}; a.setPresence(1); a.targetHealth=600; a.phaseMaxHealth=600;
+  a.players[0].connected=true; a.players[0].present=true;
+  PlayerLoadout inf=withIngs({"black_garlic_mayu","chili_oil"}); inf.bowl=1; inf.ownedBowls|=2u; // Reinforced Street Bowl: capacity 5 fits both 2-cost oils
+  a.build[0]=computePlayerBuild(lvl,inf); a.build[0].synergyPercent=100;
+  std::array<Input,12> in{}; for(auto& p:in) p.connected=true;
+  a.eggs[0]={a.boss.x,a.boss.z,0.f,0.f,0.f,0,true,10}; a.eggs[0].targetHeight=.65f; a.eggs[0].travelTime=1.f;
+  a.step(in);
+  require(a.build[0].smokedInferno && a.burnDamage==2,"Smoked Inferno burns for 2 at normal synergy strength");
+  a.build[0].synergyPercent=200;
+  a.eggs[0]={a.boss.x,a.boss.z,0.f,0.f,0.f,0,true,10}; a.eggs[0].targetHeight=.65f; a.eggs[0].travelTime=1.f;
+  a.step(in);
+  require(a.burnDamage==3,"Smoked Inferno burns for 3 at the 200% synergy cap");
+ }
+ // --- Grand Emulsion: a fully charged egg gets +25%; arena.h applies it on every
+ // charged throw from the build flag, with no one-shot "next egg" state ---
+ {
+  BuildModifiers plain=computePlayerBuild(lvl,startingLoadout());
+  BuildModifiers grand=plain; grand.grandEmulsion=true;
+  const int base=throwChargedEgg(plain), first=throwChargedEgg(grand);
+  require(base>0 && first==base*(100+grand.synergyBonus(25))/100,"Grand Emulsion adds +25% to a fully charged egg");
+  const auto* ge=synergyById("grand_emulsion");
+  require(ge && std::string(ge->effect).find("every fully charged egg")!=std::string::npos && std::string(ge->effect).find("next")==std::string::npos,"Grand Emulsion's text says every fully charged egg");
+ }
+ // --- Player-facing text names seconds, not engine ticks ---
+ {
+  const auto* chili=ingredientById("chili_oil");
+  require(chili && std::string(chili->effect).find("tick")==std::string::npos && std::string(chili->effect).find("half second")!=std::string::npos,"Chili Oil's effect reads in seconds");
+  const auto* inferno=synergyById("smoked_inferno");
+  require(inferno && std::string(inferno->effect).find("tick")==std::string::npos && std::string(inferno->effect).find("garlic")==std::string::npos && std::string(inferno->effect).find("2 at the synergy cap")!=std::string::npos,"Smoked Inferno promises only what it does");
  }
  // --- Synergy combinations: requirements, duplicates, removal, save/restore ---
  {

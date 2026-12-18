@@ -24,7 +24,7 @@ namespace ramen {
 struct SynergyDef { const char* id; const char* name; std::array<const char*,4> required; int requiredCount; const char* effect; };
 inline constexpr std::array<SynergyDef,19> kSynergies{{
  {"dark_tare","Dark Tare",{"shoyu_tare","black_garlic_mayu",nullptr,nullptr},2,"+15% charged egg damage"},
- {"smoked_inferno","Smoked Inferno",{"black_garlic_mayu","chili_oil",nullptr,nullptr},2,"Burn damage is doubled and the garlic mark applies on burn ticks"},
+ {"smoked_inferno","Smoked Inferno",{"black_garlic_mayu","chili_oil",nullptr,nullptr},2,"Chili burn deals 1 extra damage every half second (2 at the synergy cap)"},
  {"braised_fortress","Braised Fortress",{"chashu","menma",nullptr,nullptr},2,"-10% boss damage and -10% stun duration"},
  {"swift_garnish","Swift Garnish",{"nori","scallion_oil",nullptr,nullptr},2,"-10% dodge cooldown and +5% walk speed"},
  {"umami_concentration","Umami Concentration",{"kombu","shoyu_tare",nullptr,nullptr},2,"+15% egg damage"},
@@ -36,7 +36,7 @@ inline constexpr std::array<SynergyDef,19> kSynergies{{
  {"midnight_tonkotsu","Midnight Tonkotsu",{"double_soup","black_garlic_mayu","chashu",nullptr},3,"The garlic mark also reduces boss damage by 10% while marked"},
  {"thundering_shoyu","Thundering Shoyu",{"shoyu_tare","scallion_oil",nullptr,nullptr},2,"A fully charged hit deals +5 electric damage"},
  {"iron_chef","Iron Chef",{"chashu","menma","miso_tare",nullptr},3,"+15 max health and -10% boss damage"},
- {"grand_emulsion","Grand Emulsion",{"double_soup","black_garlic_mayu","chicken_fat_oil","kombu"},4,"Charging damage reduction becomes 40% and the next charged egg deals +25%"},
+ {"grand_emulsion","Grand Emulsion",{"double_soup","black_garlic_mayu","chicken_fat_oil","kombu"},4,"Take 40% less damage while charging, and every fully charged egg deals +25%"},
  {"perfect_bowl","The Perfect Bowl",{"double_soup","shoyu_tare","black_garlic_mayu","chashu"},4,"+2 to all attributes while this loadout is complete"},
  {"precision_broth","Precision Broth",{"thin_alkaline_noodles","shio_tare",nullptr,nullptr},2,"+10% egg speed"},
  {"heavy_miso","Heavy Miso",{"thick_wavy_noodles","miso_tare",nullptr,nullptr},2,"Fully charged eggs deal +15% more damage"},
