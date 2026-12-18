@@ -4290,12 +4290,12 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
  // start when armed, so the captured flag belongs to this frame.
  // Bounded: a pathological driver cannot spin the frame.
  if(qaRenderArmed && !vulkanBackendActive()) { for(int drain=0; drain<16 && glGetError()!=GL_NO_ERROR; ++drain) {} }
- if(!ramen::validFramePacket(env->GetArrayLength(controls),env->GetArrayLength(output))) return;
+ if(!controls || !output) return; if(!ramen::validFramePacket(env->GetArrayLength(controls),env->GetArrayLength(output))) return;
  const auto inputStart=profiler.start();
  // kFrameInputStride (13) floats per player: x,z,aimX,aimZ,fire,connected,dodge,charge,
  // cancel,interact,guard,lockToggle,aimHold; collect rides in collectMask.
  std::array<float,ramen::kFrameInputSize> raw{}; env->GetFloatArrayRegion(controls,0,ramen::kFrameInputSize,raw.data());
- if(env->ExceptionCheck()) return;
+ if(env->ExceptionCheck()) { env->ExceptionClear(); return; }
  std::array<ramen::Input,12> inputs{};
  constexpr int S=ramen::kFrameInputStride;
  for(int i=0;i<12;++i) inputs[i]={raw[i*S],raw[i*S+1],raw[i*S+2],raw[i*S+3],raw[i*S+4]>.5f,raw[i*S+5]>.5f,raw[i*S+6]>.5f,raw[i*S+7]>.5f,raw[i*S+8]>.5f,raw[i*S+9]>.5f,(collectMask&(1<<i))!=0,raw[i*S+10]>.5f,raw[i*S+11]>.5f,raw[i*S+12]>.5f};
@@ -4947,7 +4947,7 @@ extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameAc
  if(len!=static_cast<jsize>(4)*w*h) return false;
  std::vector<unsigned char> bytes(static_cast<std::size_t>(len));
  env->GetByteArrayRegion(rgba,0,len,reinterpret_cast<jbyte*>(bytes.data()));
- if(env->ExceptionCheck()) return false;
+ if(env->ExceptionCheck()) { env->ExceptionClear(); return false; }
 #if defined(RAMEN_BUILD_VULKAN_V5)
  if(vulkanBackendActive()) return vkRenderer->uploadLogo(bytes.data(),w,h);
 #endif
@@ -5402,7 +5402,7 @@ extern "C" JNIEXPORT jbyteArray JNICALL Java_com_ramentime_game_controllers_Game
   if(!data) return std::string{}; const jsize size=env->GetArrayLength(data); if(size<=0 || size>128) return std::string{};
   std::string text(static_cast<std::size_t>(size),'\0'); env->GetByteArrayRegion(data,0,size,reinterpret_cast<jbyte*>(text.data())); return text;
  };
- const auto first=read(a),second=read(b); if(env->ExceptionCheck()) return nullptr;
+ const auto first=read(a); if(env->ExceptionCheck()) { env->ExceptionClear(); return nullptr; } const auto second=read(b); if(env->ExceptionCheck()) { env->ExceptionClear(); return nullptr; }
  ramen::FortuneEncounter merged; if(!ramen::mergeFortune(first,second,merged)) return nullptr;
  const auto text=ramen::saveFortune(merged); auto result=env->NewByteArray(static_cast<jsize>(text.size()));
  if(result) env->SetByteArrayRegion(result,0,static_cast<jsize>(text.size()),reinterpret_cast<const jbyte*>(text.data())); return result;
@@ -5539,7 +5539,7 @@ bool pfJniBytes(JNIEnv* env,jbyteArray data,std::string& out) {
  if(env->GetArrayLength(data)>65536) return false;
  out.assign(static_cast<std::size_t>(env->GetArrayLength(data)),'\0');
  env->GetByteArrayRegion(data,0,static_cast<jsize>(out.size()),reinterpret_cast<jbyte*>(out.data()));
- return !env->ExceptionCheck();
+ if(env->ExceptionCheck()) { env->ExceptionClear(); return false; } return true;
 }
 jstring pfJniNewString(JNIEnv* env,const std::string& text) { return env->NewStringUTF(text.c_str()); }
 jbyteArray pfJniNewBytes(JNIEnv* env,const std::string& text) {
@@ -6105,7 +6105,7 @@ extern "C" JNIEXPORT jint JNICALL Java_com_ramentime_game_controllers_GameActivi
  }
  if(slot>=0) {
   env->SetFloatArrayRegion(inputOut,0,ramen::kNpcBrainInputFloats,encoded.data());
-  if(env->ExceptionCheck()) return -1;
+  if(env->ExceptionCheck()) { env->ExceptionClear(); return -1; }
  }
  return static_cast<jint>(slot);
 }
@@ -6113,7 +6113,7 @@ extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameAc
  if(!logitsIn || env->GetArrayLength(logitsIn)<ramen::kNpcBrainOutputFloats) return JNI_FALSE;
  std::array<float,ramen::kNpcBrainOutputFloats> raw{};
  env->GetFloatArrayRegion(logitsIn,0,ramen::kNpcBrainOutputFloats,raw.data());
- if(env->ExceptionCheck()) return JNI_FALSE;
+ if(env->ExceptionCheck()) { env->ExceptionClear(); return JNI_FALSE; }
  std::lock_guard<std::mutex> lock(arenaMutex);
  return session.submitNpcTpuOutput(static_cast<int>(speakerSlot),static_cast<std::uint64_t>(nowMs<0?0:nowMs),raw,static_cast<float>(latencyMs))?JNI_TRUE:JNI_FALSE;
 }
