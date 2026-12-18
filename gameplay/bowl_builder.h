@@ -267,8 +267,15 @@ inline std::string bowlBuilderText(const BowlBuilder& b,const std::array<Charact
   if(b.notice[i]==1) text+=" | Equipped";
   if(b.notice[i]==2) text+=" | Cannot equip (not owned or below the level)";
   if(b.notice[i]==3) text+=" | Unequipped";
-  if(b.notice[i]==4) text+=" | No free slot";
-  if(b.notice[i]==5) text+=" | Would exceed the bowl's capacity";
+  // Notice depth (2026-12-18): a refused equip said only what was
+  // wrong. A fresh bowl's two slots are both full, so the first new
+  // ingredient always hit "No free slot" with no word that Confirm on
+  // an equipped item takes it off. The refusal now names the way out.
+  // The bigger-bowl clause reads only when the player owns one.
+  bool roomierSlots=false, roomierCapacity=false;
+  for(std::size_t k=0;k<kBowls.size();k++) if((l.ownedBowls&(1u<<k))!=0) { roomierSlots=roomierSlots||kBowls[k].slots>bowlDef.slots; roomierCapacity=roomierCapacity||kBowls[k].capacity>bowlDef.capacity; }
+  if(b.notice[i]==4) text+=sec==2?std::string(" | No free slot: Confirm an equipped technique to take it off"):std::string(" | No free slot: Confirm an equipped ingredient to take it off")+(roomierSlots?", or equip a bigger bowl":"");
+  if(b.notice[i]==5) text+=std::string(" | Would exceed the bowl's capacity: take an ingredient off")+(roomierCapacity?" or equip a bigger bowl":"");
   if(b.notice[i]==6) text+=" | Attribute improved";
   if(b.notice[i]==7) text+=" | No attribute points available";
   if(b.notice[i]==8) text+=" | Attribute at maximum";
