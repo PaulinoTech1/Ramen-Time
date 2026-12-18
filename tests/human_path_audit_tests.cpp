@@ -377,6 +377,9 @@ struct Follower {
   write("npcs", ramen::saveNpcRoster(session.npcs));
   write("npcMemory", ramen::saveNpcMemory(session.npcMemory));
   write("technocopia", ramen::saveTechnocopia(session.technocopia));
+  write("kaedama", ramen::saveKaedamaState(session.kaedama));
+  write("wave3Lore", ramen::saveWave3Lore(session.wave3Lore));
+  write("wooBoxes", ramen::saveWooBoxes(session.wooBoxes));
   write("boss", ramen::saveBossProgress(session.bossProgress));
   write("domain", ramen::saveDomainState(session.domain));
   write("convergence", ramen::saveConvergence(session.convergence));

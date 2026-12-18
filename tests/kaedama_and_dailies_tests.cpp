@@ -146,6 +146,30 @@ int main() {
   require(s->regional.has_value() && s->regional->id() == BossId::KettleWarden, "ordering launches open-world sparring rematch");
  }
 
+ // Session restore path the app uses on restart: begin*Restore resets the
+ // record, restore* loads it. Before 2026-12-18 these three records were
+ // never written by GameActivity, so NG+ heat, plaques and WooBoxes reset
+ // on every app restart.
+ {
+  auto src = std::make_unique<Session>();
+  src->kaedama = KaedamaState{2, 1, 4, 4};
+  src->wave3Lore.foundMask = 5; src->wave3Lore.totalExamined = 3;
+  src->wooBoxes.foundMask = 0x21u;
+  const std::string k = saveKaedamaState(src->kaedama), w = saveWave3Lore(src->wave3Lore), b = saveWooBoxes(src->wooBoxes);
+  auto dst = std::make_unique<Session>();
+  dst->beginKaedamaRestore(); dst->beginWave3LoreRestore(); dst->beginWooBoxesRestore();
+  require(dst->restoreKaedama(k) && dst->kaedama.tier == 2 && dst->kaedama.completedCycles == 1 && dst->kaedama.lastDailyBrothDay == 4, "Session restores Kaedama heat tier");
+  require(dst->restoreWave3Lore(w) && dst->wave3Lore.foundMask == 5 && dst->wave3Lore.totalExamined == 3, "Session restores Worcester plaques found");
+  require(dst->restoreWooBoxes(b) && dst->wooBoxes.foundMask == 0x21u, "Session restores WooBoxes found");
+  require(saveKaedamaState(dst->kaedama) == k && saveWave3Lore(dst->wave3Lore) == w && saveWooBoxes(dst->wooBoxes) == b, "restored records resave byte-identically");
+  auto bad = std::make_unique<Session>();
+  bad->kaedama.tier = 3; bad->wooBoxes.foundMask = 1u; bad->wave3Lore.foundMask = 1;
+  bad->beginKaedamaRestore(); bad->beginWave3LoreRestore(); bad->beginWooBoxesRestore();
+  require(bad->kaedama.tier == 0 && bad->wooBoxes.foundMask == 0u && bad->wave3Lore.foundMask == 0, "begin*Restore resets to defaults first");
+  require(!bad->restoreKaedama(w) && !bad->restoreWave3Lore(b) && !bad->restoreWooBoxes(k), "foreign records are refused");
+  require(bad->kaedama.tier == 0 && bad->wooBoxes.foundMask == 0u && bad->wave3Lore.foundMask == 0, "refused records leave defaults");
+ }
+
  std::cout << "kaedama_and_dailies_tests: " << gChecks << " checks PASS\n";
  return 0;
 }
