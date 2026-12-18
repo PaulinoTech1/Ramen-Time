@@ -165,6 +165,7 @@ CachedJString voiceEventCache;
 CachedJString regionalBossNameCache;
 CachedJString exploreRefusalCache;
 CachedJString counterRefusalCache;
+CachedJString catRefusalCache;
 // Re-arm the FrameStats sink after any frameStats={} reset. Callers
 // hold arenaMutex, except initialize() which runs on the GL thread
 // before any frame. The sink is live only while telemetry is enabled.
@@ -5143,6 +5144,10 @@ extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameAct
 extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_counterRefusalText(JNIEnv* env,jobject) {
  std::string text; { std::lock_guard<std::mutex> lock(arenaMutex); text=session.counterRefusalReason(); }
  return cachedJString(env,counterRefusalCache,text);
+}
+extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_catRefusalText(JNIEnv* env,jobject) {
+ std::string text; { std::lock_guard<std::mutex> lock(arenaMutex); text=session.catRefusalReason(); }
+ return cachedJString(env,catRefusalCache,text);
 }
 extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_retreatAvailable(JNIEnv*,jobject) {
  std::lock_guard<std::mutex> lock(arenaMutex);
