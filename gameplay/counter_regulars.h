@@ -61,6 +61,17 @@ inline const CounterRegularDef& dailyCounterRegular(int worldDay) {
  const int d = worldDay > 0 ? (worldDay - 1) : 0;
  return kCounterRegulars[static_cast<std::size_t>(d % kCounterRegularCount)];
 }
+inline std::string counterRegularIngredientName(const char* id) {
+ for (const auto& ing : kIngredients) if (std::string(ing.id) == id) return ing.name;
+ return id;
+}
+// What today's regular wants, short enough for the cooking modal's ORDER line.
+inline std::string counterRegularOrderHint(int worldDay) {
+ const auto& reg = dailyCounterRegular(worldDay);
+ const std::string what = reg.brothId[0] == '\0' ? std::string("any harmonious broth and tare")
+  : counterRegularIngredientName(reg.brothId) + " + " + counterRegularIngredientName(reg.tareId);
+ return std::string(reg.name) + " wants " + what + ", " + std::to_string(reg.minOverall) + " overall or better";
+}
 
 struct RegularServeResult {
  bool matched{};
@@ -86,6 +97,13 @@ inline RegularServeResult evaluateDailyRegularServe(int worldDay, int brothIdx, 
   res.xpAwarded = reg.xpReward + (exceptional ? 35 : 0);
   res.ticketsAwarded = reg.ticketReward + (exceptional ? 1 : 0);
   res.line = reg.praiseLine;
+ } else if (res.matched) {
+  // The right bowl, cooked short: say so, with the score and the bar,
+  // instead of the miss line that tells the cook they served the wrong thing.
+  const std::string miss = reg.missLine;
+  const std::size_t colon = miss.find(':');
+  const std::string speaker = colon == std::string::npos ? std::string(reg.name) : miss.substr(0, colon);
+  res.line = speaker + ": That's the bowl I asked for, but it needs more work. (This bowl scored " + std::to_string(overall) + " overall; " + reg.name + " needs " + std::to_string(reg.minOverall) + " or better.)";
  } else {
   res.line = reg.missLine;
  }

@@ -124,6 +124,19 @@ int main() {
   s.serveCustomerBowl(1);
   require(s.levels[0].xp==25 && s.customer.served==3,"a repeat satisfied serve pays no second XP");
  }
+ // --- Counter regulars: a right but weak bowl names the score and the bar ---
+ {
+  const auto& reg=dailyCounterRegular(1);
+  const int b=ingredientIndex(reg.brothId), t=ingredientIndex(reg.tareId);
+  const auto weak=evaluateDailyRegularServe(1,b,t,reg.minOverall-5);
+  require(weak.matched && !weak.satisfied,"a right bowl under the bar matches but does not satisfy");
+  require(weak.line.find("That's the bowl I asked for")!=std::string::npos && weak.line.find("scored "+std::to_string(reg.minOverall-5)+" overall; "+reg.name+" needs "+std::to_string(reg.minOverall)+" or better.")!=std::string::npos,"the weak line names the score and the bar");
+  const auto wrong=evaluateDailyRegularServe(1,b,t==0?1:0,95);
+  require(!wrong.matched && wrong.line==reg.missLine,"a wrong bowl keeps the regular's miss line");
+  require(evaluateDailyRegularServe(1,b,t,reg.minOverall).line==reg.praiseLine,"a bowl at the bar earns the praise line");
+  require(counterRegularOrderHint(1)==std::string(reg.name)+" wants Chintan Broth + Shio Tare, 75 overall or better","day 1's order hint names the bowl and the bar");
+  require(counterRegularOrderHint(7).find("any harmonious broth and tare, 80 overall or better")!=std::string::npos,"Prof. Klein's open order reads plainly");
+ }
  // --- Session integration: Talk, clarify, cook the order, serve it ---
  {
   Session s;
@@ -192,6 +205,51 @@ int main() {
   Session s2;
   s2.beginCustomerRestore(); require(s2.restoreCustomer(custText),"RTCUST restores into a fresh session");
   require(s2.customer.orderState==3 && s2.customer.served==1,"the restored order stays satisfied with one serve");
+  // Counter regulars: with Mabel's order done, today's regular waits down
+  // the counter, the Talk modal names them, and Cook serves them.
+  const auto& reg=dailyCounterRegular(s.clock.day);
+  require(s.dailyRegularWaiting(),"today's regular waits once Mabel's order is satisfied");
+  const std::string waitLine=s.dailyRegularWaitingLine();
+  require(waitLine.find(std::string("Today's counter regular: ")+reg.name)!=std::string::npos && waitLine.find(std::to_string(reg.minOverall)+" overall or better")!=std::string::npos,"the Talk line names today's regular and their bar");
+  s.customer.nextRegular=waitLine; s.customer.openTalk();
+  require(customerText(s.customer).find(waitLine)!=std::string::npos,"the satisfied Mabel talk shows who waits down the counter");
+  s.customer.close();
+  require(s.meal.diners[0].cursor==kActionCook,"the cursor is still on Cook");
+  s.step(idle(1),1);
+  auto conf3=idle(1); conf3[0].interact=true; s.step(conf3,1); s.step(idle(1),1);
+  require(s.cooking.open && s.servingRegular,"Cook opens the modal for today's regular");
+  require(s.cooking.serveOffered && s.cooking.serveTo==reg.name,"the Done screen will serve today's regular");
+  require(s.cooking.orderHint==counterRegularOrderHint(s.clock.day),"the ORDER line is the regular's order");
+  require(cookingText(s.cooking,1u).find(std::string("ORDER: ")+reg.name+" wants")!=std::string::npos,"the cooking modal shows the regular's order");
+  pressC(); // broth
+  auto left2=idle(1); left2[0].x=-1.f; s.step(left2,1); s.step(idle(1),1);
+  pressC(); // noodles -> heat
+  guard=0;
+  while(s.cooking.stage==CookingStage::Heat && guard++<2000) {
+   auto h=idle(1); if(s.cooking.temperature<88) h[0].interact=true; s.step(h,1);
+  }
+  auto dn3=idle(1); dn3[0].z=1.f; s.step(dn3,1); s.step(idle(1),1);
+  pressC(); // tare -> assembly
+  auto dn4=idle(1); dn4[0].z=1.f; s.step(dn4,1); s.step(idle(1),1);
+  pressC(); // finish
+  require(s.cooking.stage==CookingStage::Done,"the regular's bowl finishes");
+  require(cookingText(s.cooking,1u).find(std::string("Confirm: serve it to ")+reg.name)!=std::string::npos,"the Done screen names the regular");
+  const int overall=s.cooking.evaluation.overall;
+  const int servedBefore=s.customer.served;
+  pressC(); // serve the regular
+  require(!s.cooking.open && !s.servingRegular,"serving closes the modal and clears the regular serve");
+  require(s.customer.open && s.customer.showVerdict && !s.customer.verdictTitle.empty(),"the regular's verdict opens");
+  require(customerText(s.customer).rfind(s.customer.verdictTitle+" | ",0)==0,"the verdict carries the regular's own header, not Mabel's");
+  require(s.customer.served==servedBefore && s.customer.orderState==3,"serving a regular leaves Mabel's record alone");
+  if(overall>=reg.minOverall) {
+   require(s.customer.lastRegularDay==s.clock.day && s.customer.regularsServed==1,"a satisfying bowl feeds today's regular");
+   require(!s.dailyRegularWaiting() && s.dailyRegularWaitingLine().empty(),"once fed, nobody waits until tomorrow");
+  } else {
+   require(s.customer.verdict.find("needs "+std::to_string(reg.minOverall)+" or better")!=std::string::npos,"a weak right bowl names the bar");
+   require(s.dailyRegularWaiting(),"a weak bowl leaves today's regular waiting");
+  }
+  pressS(); // close the verdict
+  require(!s.customer.open && s.customer.verdictTitle.empty(),"closing the verdict clears the regular's header");
  }
  std::cout<<"customer_tests: "<<checks<<" checks passed\n";
  return 0;

@@ -48,10 +48,12 @@ struct Customer {
  int selection{}; // talk choice 0/1 (only before the order is taken)
  std::string verdict{}; // transient verdict text shown once after serving (not persisted)
  bool showVerdict{};
+ std::string verdictTitle{}; // header over a regular's verdict; empty means Mabel (transient)
+ std::string nextRegular{}; // after her order is done: who waits down the counter today (set by the Session at Talk; transient)
  std::array<bool,12> confirmHeld{}, navHeld{};
  void requireRelease() { confirmHeld.fill(true); navHeld.fill(true); }
  void openTalk() { open=true; selection=0; requireRelease(); }
- void close() { open=false; verdict.clear(); showVerdict=false; requireRelease(); }
+ void close() { open=false; verdict.clear(); showVerdict=false; verdictTitle.clear(); requireRelease(); }
  bool orderActive() const { return orderState==1 || orderState==2; }
  const char* orderHint() const {
   if(orderState==2) return "Mabel asked for: clear broth, salt tare (Chintan + Shio)";
@@ -89,7 +91,7 @@ struct Customer {
 };
 inline std::string customerText(const Customer& c) {
  if(!c.open) return "";
- if(c.showVerdict) return std::string("MABEL, THE MORNING REGULAR | ")+c.verdict+"\nCross/R1: back to the counter";
+ if(c.showVerdict) return (c.verdictTitle.empty()?std::string("MABEL, THE MORNING REGULAR"):c.verdictTitle)+" | "+c.verdict+"\nCross/R1: back to the counter";
  std::string text="MABEL, THE MORNING REGULAR | She has sat on the third stool every morning for twelve years.\n";
  if(c.orderState==0) {
   text+="MABEL: I want the old way. Clear. Salty. Not heavy. The way it was before all the rich broths took over.\n";
@@ -101,7 +103,9 @@ inline std::string customerText(const Customer& c) {
  } else if(c.orderState==2) {
   text+="MABEL: Clear broth. The salt one, not the soy one. Chintan and shio, if the cook still teaches it.\n> I'll cook it\nCross/R1: back to the counter | Circle: step away";
  } else {
-  text+="MABEL: That was the old way. That's exactly it. Thank you.\n> Come back anytime\nCross/R1: back to the counter | Circle: step away";
+  text+="MABEL: That was the old way. That's exactly it. Thank you.\n";
+  if(!c.nextRegular.empty()) text+=c.nextRegular+"\n";
+  text+="> Come back anytime\nCross/R1: back to the counter | Circle: step away";
  }
  return text;
 }
