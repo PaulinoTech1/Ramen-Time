@@ -145,10 +145,13 @@ int main() {
   require(m.step(idle(),4095,7,log,0)==RestaurantOutcome::Open,"the restaurant branch opens");
   require(m.step(press(4),4095,7,log,0)==RestaurantOutcome::Open && m.option==-1,"a non-host confirm does not resolve the restaurant");
   m.step(idle(),4095,7,log,0);
+  // No solid entry on record, so Recovery is closed and the cursor
+  // rests on the first open ending (A cooperative, option 1).
+  require(m.selection==1,"a branch with no solid entry rests on the first open ending");
   m.step(nav(4,1.f),4095,7,log,0);
-  require(m.selection==1,"non-host navigation moves the restaurant selection");
+  require(m.selection==2,"non-host navigation moves the restaurant selection");
   m.step(idle(),4095,7,log,0);
-  require(m.step(press(0),4095,7,log,0)==RestaurantOutcome::Resolved && m.option==1,"the host confirm resolves the restaurant");
+  require(m.step(press(0),4095,7,log,0)==RestaurantOutcome::Resolved && m.option==2,"the host confirm resolves the restaurant");
   QuestLog log2; RestaurantModal legacy; legacy.begin(RestaurantStage::Branch); legacy.step(idle(),4095,7,log2);
   legacy.step(nav(8,1.f),4095,7,log2); legacy.step(idle(),4095,7,log2);
   require(legacy.step(press(8),4095,7,log2)==RestaurantOutcome::Resolved,"ungoverned: any player resolves the restaurant");
