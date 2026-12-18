@@ -77,17 +77,28 @@ int main() {
   r=m.step(inputWith(false),1,16,log);
   r=m.step(inputWith(true),1,16,log); require(r==RestaurantOutcome::Resolved && m.option==0,"confirming Recovery resolves with option 0");
  }
+ // --- A restored weak-entry Branch: the first Confirm picks option 1, never a dead press (2026-12-18) ---
+ {
+  QuestLog log; RestaurantModal m;
+  restaurantSetTasted(log); restaurantSetEntered(log,false); m.begin(RestaurantStage::Branch);
+  require(!has(m.text(beats15(),options15(),false),"> Recovery"),"restored weak Branch does not point at the closed Recovery");
+  auto r=m.step(inputWith(false),1,16,log);
+  r=m.step(inputWith(true),1,16,log); require(r==RestaurantOutcome::Resolved && m.option==1,"restored weak Branch: the first Confirm resolves option 1");
+ }
  // --- Modal unit: weak entry disables Recovery, Closure stays possible ---
  {
   QuestLog log; RestaurantModal m;
   restaurantSetTasted(log); m.pendingOverall=50; m.begin(RestaurantStage::Enter);
   require(has(m.text(beats15(),options15(),false),"Not strong enough"),"Enter menu warns a weak bowl");
+  require(has(m.text(beats15(),options15(),false),"A Solid bowl (60 or better) would be"),"Enter menu names the score that opens Recovery");
   auto r=m.step(inputWith(false),1,16,log);
   r=m.step(inputWith(true),1,16,log); require(r==RestaurantOutcome::Open && m.stage==RestaurantStage::Branch && restaurantChainStep(log)==2 && !restaurantEntrySolid(log),"entering with a weak bowl sets step 2, no solid flag");
-  require(has(m.text(beats15(),options15(),false),"needs a stronger bowl"),"Branch marks Recovery unavailable for a weak entry");
-  r=m.step(inputWith(false),1,16,log);
-  require(r==RestaurantOutcome::Open && m.selection==0,"confirming the disabled Recovery immediately stays (selection starts on it)");
-  // Nav skips the disabled Recovery: up from 0 wraps to 3, down from 3 wraps to 1.
+  require(has(m.text(beats15(),options15(),false),"(closed: the entry bowl was too weak)"),"Branch marks Recovery closed for a weak entry");
+  // The cursor never rests on the closed Recovery (2026-12-18): it starts
+  // on option 1, so no Confirm press is dead.
+  require(m.selection==1 && has(m.text(beats15(),options15(),false),("> "+std::string(options15()[1])).c_str()) && !has(m.text(beats15(),options15(),false),"> Recovery"),"a weak entry's Branch cursor starts on option 1");
+  // Nav skips the disabled Recovery: up from 1 wraps to 3, down from 3 wraps to 1.
+  r=m.step(inputWith(false),1,16,log); require(r==RestaurantOutcome::Open && m.selection==1,"release tick keeps the cursor on option 1");
   r=m.step(inputWith(false,-1.f),1,16,log); require(r==RestaurantOutcome::Open && m.selection==3,"nav up skips the disabled Recovery to option 3");
   r=m.step(inputWith(false),1,16,log);
   r=m.step(inputWith(false,1.f),1,16,log); require(r==RestaurantOutcome::Open && m.selection==1,"nav down skips the disabled Recovery to option 1");
@@ -148,9 +159,8 @@ int main() {
   require(storyStep(runtime,inputWith(true),1,log,progress,16,StoryTrigger::Counter,false),"B: entered with the weak bowl");
   require(restaurantChainStep(log)==2 && !restaurantEntrySolid(log),"B: the chain is at step 2 without a solid entry");
   require(storyStep(runtime,inputWith(false),1,log,progress,16,StoryTrigger::Counter,false),"B: Branch release");
-  // Recovery is skipped by nav; move to Closure (option 2).
-  { auto nav=inputWith(false,1.f); require(storyStep(runtime,nav,1,log,progress,16,StoryTrigger::Counter,false),"B: nav skips Recovery to option 1"); }
-  require(storyStep(runtime,inputWith(false),1,log,progress,16,StoryTrigger::Counter,false),"B: nav release");
+  // The cursor starts on option 1 (Recovery is closed); one move reaches Closure (option 2).
+  require(runtime.restaurant.selection==1,"B: the Branch cursor starts past the closed Recovery");
   { auto nav=inputWith(false,1.f); require(storyStep(runtime,nav,1,log,progress,16,StoryTrigger::Counter,false),"B: nav reaches Closure"); }
   require(storyStep(runtime,inputWith(true),1,log,progress,16,StoryTrigger::Counter,false),"B: Closure chosen");
   require(log.stages[15]==3 && log.endings[15]==2,"B: Closure completes Sad");
