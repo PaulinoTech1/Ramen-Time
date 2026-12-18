@@ -154,6 +154,15 @@ inline void appendPantryPrompt(std::string& out, int vendor, bool open) {
  if (open) { out += "Press Confirm to talk to "; out += v.name; out += " ("; out += v.trade; out += ")."; return; }
  out += "Press Confirm to read the sign on "; out += v.name; out += "'s "; out += v.trade; out += '.';
 }
+// An open stall that still holds a gift for someone present says so
+// on the prompt, before the press: the stall is otherwise one more
+// person to talk to, and nothing hinted that walking up at the right
+// hour builds the bowl early. Appended in place (no temporaries).
+inline void appendPantryGiftNote(std::string& out, int vendor) {
+ const int idx = pantryIngredientIndex(vendor);
+ if (idx < 0) return;
+ out += " Gift here: "; out += kIngredients[static_cast<std::size_t>(idx)].name; out += " for the Bowl Builder.";
+}
 inline std::string pantryPrompt(int vendor, bool open) {
  if (vendor < 0 || vendor >= kPantryVendorCount) return "";
  const auto& v = kPantryVendors[static_cast<std::size_t>(vendor)];
