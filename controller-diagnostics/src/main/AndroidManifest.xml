@@ -5,5 +5,6 @@
   <activity android:name="com.ramentime.game.controllers.ControllerActivity" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity>
  <activity android:name="com.ramentime.game.controllers.TriggerActivity" android:exported="false"/>
  <activity android:name="com.ramentime.game.controllers.GameActivity" android:screenOrientation="landscape" android:exported="false"/>
+ <activity android:name="com.ramentime.game.controllers.CalibrationActivity" android:configChanges="orientation|screenSize|keyboardHidden" android:exported="false"/>
  </application>
 </manifest>
