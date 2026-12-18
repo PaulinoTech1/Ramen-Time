@@ -150,6 +150,7 @@ public final class Controllers implements InputManager.InputDeviceListener {
   vibratorLogWarned.retainAll(counts.keySet()); // a reconnected device logs its first lookup failure again
   if(reclaim>=0 && (reclaim>=Assignments.LIMIT || assignments.devices[reclaim]>=0 || assignments.identities[reclaim]==null)) reclaim=-1; // stale arm never fires on a later pad
   axes.keySet().retainAll(connected.keySet()); // motion from a vanished/unenumerated id must not leak axes entries
+  motionCaches.keySet().retainAll(connected.keySet());
   syncRegistry();
   changed.run();
  }
@@ -302,32 +303,44 @@ public final class Controllers implements InputManager.InputDeviceListener {
   if(p>=0) latest[p]=KeyEvent.keyCodeToString(e.getKeyCode())+" scan="+e.getScanCode()+" "+(e.getAction()==KeyEvent.ACTION_DOWN?"DOWN":"UP");
   changed.run(); return true;
  }
- private InputDevice motionDevice; private String motionIdentity; // D9: the device whose ranges and identity motionRanges/motionIdentity hold
- private final Map<Integer,Float> motionRaw=new TreeMap<>(); private final Map<Integer,ControllerMapper.AxisRange> motionRanges=new HashMap<>();
+ private static final class MotionCache {
+  InputDevice device;
+  String identity;
+  final Map<Integer,Float> raw=new TreeMap<>();
+  final Map<Integer,ControllerMapper.AxisRange> ranges=new HashMap<>();
+  int[] axes=new int[0];
+ }
+ private final Map<Integer,MotionCache> motionCaches=new HashMap<>(); // W2-2: per-device cache keyed by deviceId so alternating pads do not thrash
  public boolean motion(MotionEvent e) {
   if(!e.isFromSource(InputDevice.SOURCE_JOYSTICK)) return false;
-  InputDevice d=InputDevice.getDevice(e.getDeviceId()); if(d==null || (d!=motionDevice && !gamepad(d))) return false; // D9: motionDevice already passed gamepad() as this same snapshot, so its per-event key query (a Binder call plus two arrays) is skipped
-  // Stage C normalization: raw values + range descriptors go to the
-  // Android-free mapper; the stored map carries the logical axes with
-  // fallback aliases (Z/RZ/LTRIGGER/RTRIGGER canonical keys), so
-  // publish() and triggerValue() read unchanged.
-  // D9 (fight allocations): an InputDevice is an immutable snapshot, so its axis set, ranges and
-  // identity are built once per device object; each event only overwrites the raw values (same
-  // keys, same iteration order, so the maps hold exactly what fresh maps would).
-  Map<Integer,Float> raw=motionRaw;
-  Map<Integer,ControllerMapper.AxisRange> ranges=motionRanges;
-  if(d!=motionDevice) {
-   motionDevice=null; raw.clear(); ranges.clear(); // a throw below leaves no device cached, so the next event rebuilds
-   motionIdentity=identity(d);
-   for(InputDevice.MotionRange range:d.getMotionRanges()) if((range.getSource() & InputDevice.SOURCE_CLASS_JOYSTICK)!=0) ranges.put(range.getAxis(),new ControllerMapper.AxisRange(range.getMin(),range.getMax(),range.getFlat()));
-   motionDevice=d; // set last: only a complete rebuild is cached
+  int id=e.getDeviceId();
+  InputDevice d=InputDevice.getDevice(id); if(d==null) return false;
+  MotionCache cache=motionCaches.get(id);
+  boolean hit=cache!=null && cache.device==d;
+  if(!hit && !gamepad(d)) return false;
+  // W2-2 / D9: cache axis list, ranges, and identity per deviceId snapshot so
+  // alternating controllers never rebuild or re-query getMotionRanges().
+  if(!hit) {
+   cache=new MotionCache();
+   cache.identity=identity(d);
+   List<InputDevice.MotionRange> mrs=d.getMotionRanges();
+   int count=0;
+   for(InputDevice.MotionRange range:mrs) if((range.getSource() & InputDevice.SOURCE_CLASS_JOYSTICK)!=0) {
+    cache.ranges.put(range.getAxis(),new ControllerMapper.AxisRange(range.getMin(),range.getMax(),range.getFlat()));
+    count++;
+   }
+   int[] axisIds=new int[count]; int idx=0;
+   for(InputDevice.MotionRange range:mrs) if((range.getSource() & InputDevice.SOURCE_CLASS_JOYSTICK)!=0) axisIds[idx++]=range.getAxis();
+   cache.axes=axisIds;
+   cache.device=d;
+   motionCaches.put(id,cache);
   }
-  for(InputDevice.MotionRange range:d.getMotionRanges()) if((range.getSource() & InputDevice.SOURCE_CLASS_JOYSTICK)!=0) {
-   float value=e.getAxisValue(range.getAxis());
+  for(int axis:cache.axes) {
+   float value=e.getAxisValue(axis);
    if(!Float.isFinite(value)) value=0;
-   raw.put(range.getAxis(),value);
+   cache.raw.put(axis,value);
   }
-  if(connected.containsKey(d.getId()) || assignments.slot(d.getId())>=0) axes.put(d.getId(),ControllerMapper.map(raw,ranges,profiles.resolve(motionIdentity),deadZone).toAxisMap());
+  if(connected.containsKey(id) || assignments.slot(id)>=0) axes.put(id,ControllerMapper.map(cache.raw,cache.ranges,profiles.resolve(cache.identity),deadZone).toAxisMap());
   registry.noteInput(d.getId(),System.currentTimeMillis());
   int p=assignments.slot(d.getId()); if(p>=0) latest[p]="Motion event received; normalized axes below";
   changed.run(); return true;
