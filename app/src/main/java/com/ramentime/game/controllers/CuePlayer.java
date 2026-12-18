@@ -45,9 +45,9 @@ final class CuePlayer {
    try {
     CueMixer.startPending(queue,voices);
     if(voices.isEmpty()) { pauseTrack(); running=false; return; }
-    if(!ensureTrack()) { voices.clear(); running=false; if(queue.size()>0) audio.post(this); return; }
+    if(!ensureTrack()) { voices.clear(); running=false; if(queue.size()>0) audio.postDelayed(this,250); return; }
     CueMixer.mixBlock(block,voices);
-    if(!writeBlock()) { releaseTrack(); voices.clear(); running=false; if(queue.size()>0) audio.post(this); return; }
+    if(!writeBlock()) { releaseTrack(); voices.clear(); running=false; if(queue.size()>0) audio.postDelayed(this,250); return; }
     if(noteUnderruns()) releaseTrack(); // starved on this route: rebuild larger next block, voices keep their place
    } catch(RuntimeException ignored) { releaseTrack(); voices.clear(); running=false; return; }
    if(!voices.isEmpty() || queue.size()>0) { running=false; audio.post(this); }
@@ -216,7 +216,7 @@ final class CuePlayer {
    int off=0;
    while(off<block.length) {
     int wrote=track.write(block,off,block.length-off);
-    if(wrote<0) return false;
+    if(wrote<=0 || closed) return false;
     off+=wrote;
    }
    return true;
