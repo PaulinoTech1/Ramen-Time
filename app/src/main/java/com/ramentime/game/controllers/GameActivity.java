@@ -1123,6 +1123,8 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   return false;
  }
  private CharSequence lastHudSource="";
+ private String lastWorldPostedLabel="",lastWorldCueContent="",lastCounterLabel="",lastOpeningLabel="",lastFightLabel="";
+ private boolean lastWorldCuesAudible=false;
  private android.graphics.drawable.GradientDrawable liquidGlassDialogueBg=null;
  private boolean highContrastUi=false;
  private boolean reducedMotionUi=false;
@@ -3052,7 +3054,12 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    // below the fold, and read the frame input flags, which report a
    // touch-driven P1 as connected even after its pad dropped.
    final String label=HudFocus.underTitle(HudFocus.withDisconnected(worldContent,controllers.assignments.identities,controllers.assignments.devices),counterRefusalLine());
-   runOnUiThread(()->{ boolean changed=!label.equals(lastWorldContent); showHud(label); String scrollKey=shownMapText!=null?"MAP\n"+shownMapText:label; if(!scrollKey.equals(lastWorldScrollKey)) hudScroll.scrollTo(0,0); lastWorldScrollKey=scrollKey; java.util.EnumSet<CueMixer.Kind> textCues=textCueEdges.updateWorld(worldContent,CueMixer.gameplayCueAudible(focused,paused,videoActive)); if(cues!=null) { if(textCues.contains(CueMixer.Kind.CHAT)) { int cue=chatCue(); if(cue!=0) cues.playChatCue(cue>>>16,cue&0xffff); } if(textCues.contains(CueMixer.Kind.CHEF_CHIME)) cues.playChefChime(); if(textCues.contains(CueMixer.Kind.LEVEL_UP)) cues.playLevelUp(); if(textCues.contains(CueMixer.Kind.QUEST_COMPLETE)) cues.playQuestComplete(); if(textCues.contains(CueMixer.Kind.UNLOCK)) cues.playUnlock(); if(textCues.contains(CueMixer.Kind.GATE)) cues.playGate(); if(textCues.contains(CueMixer.Kind.GATE_LOCKED)) cues.playGateLocked(); if(textCues.contains(CueMixer.Kind.PET_CHIME)) cues.playPetChime(); } lastWorldContent=label; });
+   final boolean cuesAudible=CueMixer.gameplayCueAudible(focused,paused,videoActive);
+   if(!label.equals(lastWorldPostedLabel) || !worldContent.equals(lastWorldCueContent) || cuesAudible!=lastWorldCuesAudible || shownMapText!=null) {
+    final boolean labelChanged=!label.equals(lastWorldPostedLabel);
+    lastWorldPostedLabel=label; lastWorldCueContent=worldContent; lastWorldCuesAudible=cuesAudible; lastCounterLabel=""; lastOpeningLabel=""; lastFightLabel="";
+    runOnUiThread(()->{ if(labelChanged) showHud(label); String scrollKey=shownMapText!=null?"MAP\n"+shownMapText:label; if(!scrollKey.equals(lastWorldScrollKey)) hudScroll.scrollTo(0,0); lastWorldScrollKey=scrollKey; java.util.EnumSet<CueMixer.Kind> textCues=textCueEdges.updateWorld(worldContent,cuesAudible); if(cues!=null) { if(textCues.contains(CueMixer.Kind.CHAT)) { int cue=chatCue(); if(cue!=0) cues.playChatCue(cue>>>16,cue&0xffff); } if(textCues.contains(CueMixer.Kind.CHEF_CHIME)) cues.playChefChime(); if(textCues.contains(CueMixer.Kind.LEVEL_UP)) cues.playLevelUp(); if(textCues.contains(CueMixer.Kind.QUEST_COMPLETE)) cues.playQuestComplete(); if(textCues.contains(CueMixer.Kind.UNLOCK)) cues.playUnlock(); if(textCues.contains(CueMixer.Kind.GATE)) cues.playGate(); if(textCues.contains(CueMixer.Kind.GATE_LOCKED)) cues.playGateLocked(); if(textCues.contains(CueMixer.Kind.PET_CHIME)) cues.playPetChime(); } lastWorldContent=label; });
+   }
   }
   else if(!inFortune && !inWorld && inCounter && (hudDirty || ++frames%10==0)) {
    hudDirty=false; String counterRefusal=counterRefusalLine();
@@ -3069,7 +3076,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    // closed), instead of one fixed line that stayed until the next tap.
    if(catRefused) { String catReason=catRefusalText(); if(catReason.isEmpty()) catRefused=false; else text.append("\n").append(catReason); }
    if(!counterRefusal.isEmpty()) text.append("\n").append(counterRefusal);
-   final String label=profileLabel(HudFocus.withDisconnected(text.toString(),controllers.assignments.identities,controllers.assignments.devices)); runOnUiThread(()->{ boolean changed=!counterContent.equals(lastCounterContent); if(!hud.getText().toString().equals(label)) { showHud(label); if(changed) hudScroll.scrollTo(0,0); } if(textCueEdges.updateCounter(counterContent,CueMixer.gameplayCueAudible(focused,paused,videoActive)) && cues!=null) cues.playSlurp(); lastCounterContent=counterContent; }); // audio-depth-6: slurp edge evaluated every counter frame, so a held inaudible eat cues on return even when the label never changes again
+   final String label=profileLabel(HudFocus.withDisconnected(text.toString(),controllers.assignments.identities,controllers.assignments.devices)); final boolean labelChanged=!label.equals(lastCounterLabel); lastCounterLabel=label; lastWorldPostedLabel=""; lastOpeningLabel=""; lastFightLabel=""; runOnUiThread(()->{ boolean changed=!counterContent.equals(lastCounterContent); if(labelChanged) { showHud(label); if(changed) hudScroll.scrollTo(0,0); } if(textCueEdges.updateCounter(counterContent,CueMixer.gameplayCueAudible(focused,paused,videoActive)) && cues!=null) cues.playSlurp(); lastCounterContent=counterContent; }); // audio-depth-6: slurp edge evaluated every counter frame, so a held inaudible eat cues on return even when the label never changes again
   }
   else if(!inFortune && !inWorld && !inCounter && inOpening && (hudDirty || ++frames%10==0)) {
    hudDirty=false;
@@ -3083,7 +3090,8 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    if(showOpeningFooter && snapshot[126]>=3) text.append("Left stick: walk | Confirm: interact");
    else if(showOpeningFooter && (!walkingScene || paused)) text.append(snapshot[126]<1?(HudText.openingNamesContinue(openingShown)?"Left stick up/down: choose":"Press "+glyphName("Confirm")+" or "+glyphName("Throw")+" (touch: tap right side): continue | Left stick up/down: choose"):snapshot[126]==1?(touchFallback()?"Hold SKIP ARRIVAL to skip the entrance. "+glyphName("Confirm")+" still only advances dialogue.":"Hold "+glyphName("Charge")+" to skip the entrance (touch: hold SKIP ARRIVAL). Confirm still only advances dialogue."):"");
    // Single-surface rule: the opening names disconnected players only; ready players state nothing (the lobby already taught assignments). The token rides under the title line, as in the world branch (DEV-131).
-   final String label=profileLabel(HudFocus.withDisconnected(text.toString(),controllers.assignments.identities,controllers.assignments.devices)); runOnUiThread(()->showHud(label));
+   final String label=profileLabel(HudFocus.withDisconnected(text.toString(),controllers.assignments.identities,controllers.assignments.devices));
+   if(!label.equals(lastOpeningLabel)) { lastOpeningLabel=label; lastWorldPostedLabel=""; lastCounterLabel=""; lastFightLabel=""; runOnUiThread(()->showHud(label)); }
   }
   else if(!inFortune && !inWorld && !inOpening && !inCounter && (hudDirty || ++frames%10==0)) {
    hudDirty=false;
@@ -3163,7 +3171,8 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    if(exploreRefused) { String reason=exploreRefusalText(); if(!reason.isEmpty()) transientText.append(reason).append("\n"); else exploreRefused=false; }
    String counterRefusal=counterRefusalLine(); if(!counterRefusal.isEmpty()) transientText.append(counterRefusal).append("\n");
    if(paused) transientText.append(progressText(mask));
-   final String label=profileLabel(FightHudPolicy.composeFightHud(boss.toString(),party.toString(),prompts.toString(),transientText.toString())); runOnUiThread(()->showHud(label));
+   final String label=profileLabel(FightHudPolicy.composeFightHud(boss.toString(),party.toString(),prompts.toString(),transientText.toString()));
+   if(!label.equals(lastFightLabel)) { lastFightLabel=label; lastWorldPostedLabel=""; lastCounterLabel=""; lastOpeningLabel=""; runOnUiThread(()->showHud(label)); }
   }
   } finally { lastJavaPost=System.nanoTime()-afterNative; }
  }
