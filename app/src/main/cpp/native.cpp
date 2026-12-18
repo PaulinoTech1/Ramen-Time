@@ -166,6 +166,12 @@ CachedJString regionalBossNameCache;
 CachedJString exploreRefusalCache;
 CachedJString counterRefusalCache;
 CachedJString catRefusalCache;
+CachedJString characterTextCache;
+CachedJString questJournalTextCache;
+CachedJString questJournalTargetsCache;
+CachedJString mapTextCache;
+CachedJString upscaleTextCache;
+CachedJString profileTextCache;
 // Re-arm the FrameStats sink after any frameStats={} reset. Callers
 // hold arenaMutex, except initialize() which runs on the GL thread
 // before any frame. The sink is live only while telemetry is enabled.
@@ -4826,7 +4832,7 @@ extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameAct
 // Pause menu panels (M11): the Character sheet and the Quest Journal, read from the Session.
 extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_characterText(JNIEnv* env,jobject) {
  std::string text; { std::lock_guard<std::mutex> lock(arenaMutex); const std::string summary=session.characterSheetHeader(session.lastPresenceMask); text=(summary.empty()?"":summary+"\n\n")+ramen::characterText(session.levels,session.loadouts,session.mastery,session.bowlBuilderKnown(),session.lastPresenceMask); }
- return env->NewStringUTF(text.c_str());
+ return cachedJString(env,characterTextCache,text);
 }
 extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_questJournalText(JNIEnv* env,jobject) {
  // R1 M3: the journal reads records plus stage views plus the target
@@ -4838,7 +4844,7 @@ extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameAct
  // the picked entry carries the " [ACTIVE]" marker; with no pick the
  // context default (-1) keeps the text byte-identical.
  std::string text; { std::lock_guard<std::mutex> lock(arenaMutex); const ramen::QuestDerivationInputs in{session.quests,session.story,session.hospital,session.fortune,session.winter,session.world}; ramen::QuestJournalContext ctx{in,&session.bossProgress,&session.progress,&session.loadouts,true,-1,false,ramen::AreaId::Count,""}; ctx.showCampaignProgress=true; ctx.activeQuest=session.validatedActiveQuest(); ctx.recoveryActive=session.campaignJournalActive(); if(ctx.recoveryActive) { ctx.recoveryArea=session.objectiveState().area; ctx.recoveryNext=session.explorationGoal(); if(!session.recoveryObjectiveActive()) ctx.campaignTitle="The fourteen seals"; } text=ramen::questJournalText(ctx); }
- return env->NewStringUTF(text.c_str());
+ return cachedJString(env,questJournalTextCache,text);
 }
 // Batch C (R2): the S2 journal target list (see
 // gameplay/pause_menu.h questJournalTargetsText): one
@@ -4850,7 +4856,7 @@ extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameAct
 // site.
 extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_questJournalTargets(JNIEnv* env,jobject) {
  std::string text; { std::lock_guard<std::mutex> lock(arenaMutex); const ramen::QuestDerivationInputs in{session.quests,session.story,session.hospital,session.fortune,session.winter,session.world}; ramen::QuestJournalContext ctx{in,&session.bossProgress,&session.progress,&session.loadouts,true,-1,false,ramen::AreaId::Count,""}; ctx.recoveryActive=session.campaignJournalActive(); if(ctx.recoveryActive) ctx.recoveryArea=session.objectiveState().area; text=ramen::questJournalTargetsText(ctx); }
- return env->NewStringUTF(text.c_str());
+ return cachedJString(env,questJournalTargetsCache,text);
 }
 // Batch C (R2): set/clear/toggle the player-picked active quest
 // (transient Session state, never saved). setActiveQuest returns false
@@ -4884,7 +4890,7 @@ extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameAc
 // the call is byte-identical.
 // NEEDS ANDROID BUILD + DEVICE CHECK (native.cpp is not host-compiled):
 // IMPLEMENTED_UNVERIFIED until a PC/Android build compiles this call site.
-extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_mapText(JNIEnv* env,jobject) { std::string text; { std::lock_guard<std::mutex> lock(arenaMutex); const ramen::QuestDerivationInputs in{session.quests,session.story,session.hospital,session.fortune,session.winter,session.world}; const auto markers=ramen::questMapMarkers(in,&session.bossProgress,session.validatedActiveQuest(),session.recoveryObjectiveActive()?session.objectiveState().area:ramen::AreaId::Count,session.recoveryObjectiveShort()); text=ramen::mapText(session.world,session.bossProgress,session.mapDestinationEffective(),&session.historicalMap,&markers,session.kaedama.tier,ramen::kaedamaHeatTitle(session.kaedama.tier),ramen::susanoGateOpen(session.bossProgress,session.domain),session.openRecoveryMarketReturn()); } return env->NewStringUTF(text.c_str()); }
+extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_mapText(JNIEnv* env,jobject) { std::string text; { std::lock_guard<std::mutex> lock(arenaMutex); const ramen::QuestDerivationInputs in{session.quests,session.story,session.hospital,session.fortune,session.winter,session.world}; const auto markers=ramen::questMapMarkers(in,&session.bossProgress,session.validatedActiveQuest(),session.recoveryObjectiveActive()?session.objectiveState().area:ramen::AreaId::Count,session.recoveryObjectiveShort()); text=ramen::mapText(session.world,session.bossProgress,session.mapDestinationEffective(),&session.historicalMap,&markers,session.kaedama.tier,ramen::kaedamaHeatTitle(session.kaedama.tier),ramen::susanoGateOpen(session.bossProgress,session.domain),session.openRecoveryMarketReturn()); } return cachedJString(env,mapTextCache,text); }
 // Day 3 G3: the objective area for Java's map cursor, so D-pad cycling
 // starts from the plotted objective instead of from nothing. -1 when
 // there is no objective (fresh game, campaign complete). The C++
@@ -4926,7 +4932,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
  if(vkRenderer) vkRenderer->setUpscaleMode(mode);
 #endif
 }
-extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_upscaleText(JNIEnv* env,jobject) { std::string text; { std::lock_guard<std::mutex> lock(arenaMutex); text=upscaler.text(); } return env->NewStringUTF(text.c_str()); }
+extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_upscaleText(JNIEnv* env,jobject) { std::string text; { std::lock_guard<std::mutex> lock(arenaMutex); text=upscaler.text(); } return cachedJString(env,upscaleTextCache,text); }
 extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_setThermalState(JNIEnv*,jobject,jint status,jfloat headroom) { std::lock_guard<std::mutex> lock(arenaMutex); upscaler.setThermal(ramen::upscale::ThermalSample{status,headroom}); session.npcTpu.setThermalStatus(static_cast<int>(status)); }
 // Kuru Kuru logo texture upload (additive JNI; the 156/139 frame contract
 // is untouched). GL-thread-only, like initialize()/resize(): NO arenaMutex,
@@ -5254,7 +5260,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
  if(memory>=0) profiler.record(ramen::ProfileMetric::Memory,static_cast<std::uint64_t>(memory));
 }
 extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_profileText(JNIEnv* env,jobject) {
- std::string text; { std::lock_guard<std::mutex> lock(arenaMutex); text=profiler.text(); if(profiler.enabled) text+="\n"+upscaler.text(); } return env->NewStringUTF(text.c_str());
+ std::string text; { std::lock_guard<std::mutex> lock(arenaMutex); text=profiler.text(); if(profiler.enabled) text+="\n"+upscaler.text(); } return cachedJString(env,profileTextCache,text);
 }
 extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_profileJson(JNIEnv* env,jobject) {
  std::string text; { std::lock_guard<std::mutex> lock(arenaMutex); text=profiler.json(); } return env->NewStringUTF(text.c_str());
