@@ -27,7 +27,15 @@ inline constexpr int kPauseMenuEntryCount=8;
 // points, the seven attributes, the equipped bowl, the equipped
 // techniques with their mastery tiers. The soy is a per-run choice (set
 // at the counter), not a loadout, so it is not shown here.
-inline std::string characterText(const std::array<CharacterLevel,12>& levels,const std::array<PlayerLoadout,12>& loadouts,const std::array<TechniqueMastery,12>& mastery,bool buildsKnown=true) {
+// Playability (2026-12-18): the sheet listed all twelve slots, so a solo
+// player scrolled past eleven level-1 strangers (Theo through Reed) to
+// read nothing. presence limits the blocks to the players in the game,
+// the mask the Bowl Builder already uses. 0 (no one reported yet) and
+// the default show every slot, so older callers are unchanged. Absent
+// players keep their progress; it shows again when they rejoin.
+inline std::string characterText(const std::array<CharacterLevel,12>& levels,const std::array<PlayerLoadout,12>& loadouts,const std::array<TechniqueMastery,12>& mastery,bool buildsKnown=true,unsigned presence=4095u) {
+ presence&=4095u;
+ if(presence==0) presence=4095u;
  static constexpr const char* names[12]={"June","Theo","Wren","Sol","Noor","Pax","Ember","Nori","Ciel","Lou","Inez","Reed"};
  static constexpr const char* attrs[7]={"Vitality","Strength","Agility","Technique","Endurance","Precision","Culinary Mastery"};
  // Perf depth 4: append in place behind one reserve (was 126
@@ -40,6 +48,7 @@ inline std::string characterText(const std::array<CharacterLevel,12>& levels,con
  // 2026-12-09). Hidden until the Builder is known, like the rest.
  if(buildsKnown) out+="Attributes per point: Vitality +4 HP, Strength +2% egg damage, Agility +2% walk, -2% dodge cooldown,\n  Technique +2% charge, Endurance -2% stun, Precision +2% egg speed, Culinary Mastery +2% synergy\n";
  for(int p=0;p<12;p++) {
+  if((presence&(1u<<p))==0) continue;
   const auto& lv=levels[static_cast<std::size_t>(p)];
   const auto& lo=loadouts[static_cast<std::size_t>(p)];
   // Profile depth 3: the sheet states level, XP, attributes, and
