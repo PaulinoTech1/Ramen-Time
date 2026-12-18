@@ -192,8 +192,8 @@ int main() {
   require(!s.world.nearGoldenRematch(0),"the rematch trigger is Market-only");
   DistrictWorld w; w.enter(15); w.area=AreaId::Market;
   require(worldText(w,15).find("Golden Chicken")==std::string::npos,"without the seals the Market names no rematch");
-  require(worldText(w,15,false,false,false,false,false,false,false,false,true,false).find("All fourteen seals are collected.\nStep inside the Kuru Kuru Ramen Counter and press Confirm to step inside, walk to the counter, and order The Four-Ajitama Bowl for the final rematch.")!=std::string::npos,"with fourteen seals the Market names the final rematch");
-  require(worldText(w,15,false,false,false,false,false,false,false,false,false,true).find("press Confirm to step inside, walk to the counter, and order The Four-Ajitama Bowl again.")!=std::string::npos,"after the defeat the Market offers the rematch again");
+  require(worldText(w,15,false,false,false,false,false,false,false,false,true,false).find("All fourteen seals are collected.\nPress Confirm at the door of the Kuru Kuru Ramen Counter to step inside, then walk to the counter and order The Four-Ajitama Bowl for the final rematch.")!=std::string::npos,"with fourteen seals the Market names the final rematch");
+  require(worldText(w,15,false,false,false,false,false,false,false,false,false,true).find("Kuru Kuru Ramen Counter to step inside, then walk to the counter and order The Four-Ajitama Bowl again.")!=std::string::npos,"after the defeat the Market offers the rematch again");
  }
  // --- Interact at the rematch spot starts the fight (solo, fourteen seals) ---
  {

@@ -67,9 +67,9 @@ static std::string expectedInArea(BossId seal,bool discovered,int seals) {
  const std::string name=discovered&&bdef!=nullptr?bdef->displayName:"A seal holder";
  const char* venue=bossVenue(seal);
  const std::string sealsText="Seals "+std::to_string(seals)+"/"+std::to_string(kSealCount)+"."+sealMilestoneClause(seals)+" ";
- if(venue==nullptr) return std::string("Next: ")+name+(discovered?" holds a seal in ":" waits in ")+district+". "+sealsText+"It is here in "+district+". Step inside its ramen shop and press Confirm (X) to step inside, walk to the counter, and order.";
- if(discovered) { const auto& shop=bossShopSpec(seal); return std::string("Next: ")+name+" holds a seal at the "+venue+", here "+areaShortPhrase(area)+". "+sealsText+"Walk to the "+venue+", step inside "+shop.shopName+", and press Confirm (X) to step inside, walk to the counter, and order the "+shop.signatureBowl+"."; }
- return std::string("Next: ")+name+" waits at the "+venue+", here "+areaShortPhrase(area)+". "+sealsText+"Walk to the "+venue+", step inside its ramen shop, and press Confirm (X) to step inside, walk to the counter, and order.";
+ if(venue==nullptr) return std::string("Next: ")+name+(discovered?" holds a seal in ":" waits in ")+district+". "+sealsText+"It is here in "+district+". Press Confirm (X) at its ramen shop door to step inside, then walk to the counter and order.";
+ if(discovered) { const auto& shop=bossShopSpec(seal); return std::string("Next: ")+name+" holds a seal at the "+venue+", here "+areaShortPhrase(area)+". "+sealsText+"Walk to the "+venue+" and press Confirm (X) at the door of "+shop.shopName+" to step inside, then walk to the counter and order the "+shop.signatureBowl+"."; }
+ return std::string("Next: ")+name+" waits at the "+venue+", here "+areaShortPhrase(area)+". "+sealsText+"Walk to the "+venue+" and press Confirm (X) at its ramen shop door to step inside, then walk to the counter and order.";
 }
 static void requireNoBossName(const std::string& text,const char* what) {
  for(const auto& def:kBossDefs) {

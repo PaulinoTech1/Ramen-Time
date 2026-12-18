@@ -382,7 +382,7 @@ int main() {
   require(snr.explorationGuideText(1)=="Next: Order at the counter.\nPress Confirm (X) to continue.\n"+clockText(snr.clock)+"\n"+worldText(snr.world,1),"with both hints cleared the guide is the opening line plus the clock line plus the default world text");
   require(market.find("WALKING | Worcester Public Market")!=std::string::npos,"the guide names the area");
   require(market.find("East gate (right, stone arch): ???.")!=std::string::npos,"D7-4: the guide names ??? for the unvisited east gate destination");
-  require(market.find("press Confirm to step inside, walk to the counter, and order")==std::string::npos,"a fresh guide names no undiscovered boss challenge (C2)");
+  require(market.find("to step inside, then walk to the counter and order")==std::string::npos,"a fresh guide names no undiscovered boss challenge (C2)");
   require(market.find("Square to challenge")==std::string::npos && market.find("Square to examine")==std::string::npos && market.find("Square to read")==std::string::npos,"no guide challenge/examine/read line still names Square");
   require(market.find("Kuru Kuru Ramen Counter is the centre stall")!=std::string::npos && market.find("press Collect to open the counter")!=std::string::npos,"the arrival line names the venue and the Collect press");
   require(market.find("Smiley plaque (center)")!=std::string::npos && market.find("Valentine plaque (east)")!=std::string::npos,"the guide names both unread plaques");
@@ -397,7 +397,7 @@ int main() {
   const auto canal=snr.explorationGuideText(1);
   require(canal.find("Canal District")!=std::string::npos,"the guide follows the player to the Canal");
   require(canal.find("Broth Broker")==std::string::npos,"the Canal guide drops the Market-only Broker line");
-  require(canal.find("Pressure house (east): the Kettle Warden enforces the three-ajitama rule here. Step inside its ramen shop and press Confirm to step inside, walk to the counter, and order.")!=std::string::npos,"the Canal guide offers the Warden challenge");
+  require(canal.find("Pressure house (east): the Kettle Warden enforces the three-ajitama rule here. Press Confirm at its ramen shop door to step inside, then walk to the counter and order.")!=std::string::npos,"the Canal guide offers the Warden challenge");
   require(canal.find("Blackstone Canal marker")!=std::string::npos,"the Canal guide names the unread canal marker");
   snr.world.area=AreaId::ShrewsburyStreet; snr.world.refresh(1);
   require(snr.explorationGuideText(1).find("Broth Broker")!=std::string::npos,"entering Shrewsbury Street shows the Broker line");
@@ -406,10 +406,10 @@ int main() {
   snr.bossProgress.bosses[static_cast<std::size_t>(BossId::KettleWarden)].defeated=true;
   const auto canalQuiet=snr.explorationGuideText(1);
   require(canalQuiet.find("Pressure house (east): quiet now. The Kettle Warden is beaten")!=std::string::npos,"a beaten Warden goes quiet");
-  require(canalQuiet.find("Kettle Warden enforces the three-ajitama rule here. Step inside its ramen shop and press Confirm to step inside, walk to the counter, and order.")==std::string::npos,"a beaten Warden offers no challenge");
-  require(canalQuiet.find("Tonkotsu Titan stirs the underground laboratory here. Step inside its ramen shop and press Confirm to step inside, walk to the counter, and order.")!=std::string::npos,"defeating one boss leaves the other challenge standing");
+  require(canalQuiet.find("Kettle Warden enforces the three-ajitama rule here. Press Confirm at its ramen shop door to step inside, then walk to the counter and order.")==std::string::npos,"a beaten Warden offers no challenge");
+  require(canalQuiet.find("Tonkotsu Titan stirs the underground laboratory here. Press Confirm at its ramen shop door to step inside, then walk to the counter and order.")!=std::string::npos,"defeating one boss leaves the other challenge standing");
   snr.bossProgress.bosses[static_cast<std::size_t>(BossId::TonkotsuTitan)].defeated=true;
-  require(snr.explorationGuideText(1).find("press Confirm to step inside, walk to the counter, and order")==std::string::npos,"a fully liberated Canal offers no challenge");
+  require(snr.explorationGuideText(1).find("to step inside, then walk to the counter and order")==std::string::npos,"a fully liberated Canal offers no challenge");
   // Egg pickup flips only that plaque's line.
   HEAP_SESSION(e); e.world.enter(1);
   require(e.explorationGuideText(1).find("Smiley plaque (center)")!=std::string::npos,"the smiley plaque is named until found");
@@ -426,11 +426,11 @@ int main() {
   // Endgame progression: rematch, Convergence, secret gate, Susano, in order.
   HEAP_SESSION(g); g.world.enter(1);
   for(const auto& def:kBossDefs) if(std::string(def.tier)=="regional") g.bossProgress.bosses[static_cast<std::size_t>(def.id)].defeated=true;
-  require(g.explorationGuideText(1).find("All fourteen seals are collected.\nStep inside the Kuru Kuru Ramen Counter and press Confirm to step inside, walk to the counter, and order The Four-Ajitama Bowl for the final rematch.")!=std::string::npos,"fourteen seals open the final rematch in the guide");
+  require(g.explorationGuideText(1).find("All fourteen seals are collected.\nPress Confirm at the door of the Kuru Kuru Ramen Counter to step inside, then walk to the counter and order The Four-Ajitama Bowl for the final rematch.")!=std::string::npos,"fourteen seals open the final rematch in the guide");
   g.bossProgress.bosses[static_cast<std::size_t>(BossId::GoldenChicken)].defeated=true;
   const auto rematchDone=g.explorationGuideText(1);
-  require(rematchDone.find("The Golden Chicken is beaten, but it returns for a rematch. Step inside the Kuru Kuru Ramen Counter and press Confirm to step inside, walk to the counter, and order The Four-Ajitama Bowl again.")!=std::string::npos,"a beaten Golden Chicken still offers its rematch");
-  require(rematchDone.find("All fourteen seals are collected.\nStep inside the Kuru Kuru Ramen Counter and press Confirm to step inside, walk to the counter, and order The Four-Ajitama Bowl for the final rematch.")==std::string::npos,"the rematch line replaces the first-rematch line after defeat");
+  require(rematchDone.find("The Golden Chicken is beaten, but it returns for a rematch. Press Confirm at the door of the Kuru Kuru Ramen Counter to step inside, then walk to the counter and order The Four-Ajitama Bowl again.")!=std::string::npos,"a beaten Golden Chicken still offers its rematch");
+  require(rematchDone.find("All fourteen seals are collected.\nPress Confirm at the door of the Kuru Kuru Ramen Counter to step inside, then walk to the counter and order The Four-Ajitama Bowl for the final rematch.")==std::string::npos,"the rematch line replaces the first-rematch line after defeat");
   g.world.area=AreaId::WorcesterCommon; g.world.refresh(1);
   require(g.explorationGuideText(1).find("Convergence circle (east): fourteen seals, one bowl. Press Confirm to begin the Ramen Convergence.")!=std::string::npos,"the completed campaign offers the Convergence in the guide");
   g.convergence.complete=true;
@@ -720,7 +720,7 @@ int main() {
    // guard waits here in this district, so the requirement is located,
    // not just named; the guard, the destination, and the block are
    // unchanged).
-   require(wnr.gatePrompt(0)=="The Kettle Warden guards the east street to ???. Step inside its ramen shop and press Confirm to step inside, walk to the counter, and order.","the guarded prompt names the guard and hides the unvisited destination");
+   require(wnr.gatePrompt(0)=="The Kettle Warden guards the east street to ???. Press Confirm at its ramen shop door to step inside, then walk to the counter and order.","the guarded prompt names the guard and hides the unvisited destination");
    require(wnr.gateLine(0).find("The Kettle Warden guards the east street to ???")!=std::string::npos,"the status line carries the guard prompt too");
    wnr.gateBlockMask=0; wnr.gateGuardName[1]=nullptr; wnr.gateCooldown=0;
    require(wnr.gatePrompt(0)=="East street: ???. Walk east to go.","the prompt returns to normal once the guard falls");
@@ -834,7 +834,7 @@ int main() {
    require(vguide.find("WALKING | Worcester Public Market")!=std::string::npos,"the guide keeps its area detail below the objective");
    // Standing in the target area names the fight, not a gate.
    v.world.area=AreaId::Canal; v.world.refresh(1);
-   require(v.explorationGoal().find("The Kettle Warden holds a seal at the pressure house, here in the Canal District. Seals 0/14. Walk to the pressure house, step inside The Harding Kettle, and press Confirm (X) to step inside, walk to the counter, and order the Canal Miso-Tonkotsu.")!=std::string::npos,"the objective names the venue and the walk when the player stands in its area");
+   require(v.explorationGoal().find("The Kettle Warden holds a seal at the pressure house, here in the Canal District. Seals 0/14. Walk to the pressure house and press Confirm (X) at the door of The Harding Kettle to step inside, then walk to the counter and order the Canal Miso-Tonkotsu.")!=std::string::npos,"the objective names the venue and the walk when the player stands in its area");
    // Out of order: defeating the last seal first does not move the objective.
    HEAP_SESSION(o); o.world.enter(1); o.progress.openingVictory=true;
    o.bossProgress.bosses[static_cast<std::size_t>(BossId::KettleWarden)].discovered=true; // C2

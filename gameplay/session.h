@@ -1642,7 +1642,7 @@ struct Session {
    sealsText+=' ';
    // Defensive fallback (unreachable for regionals: every seal holder
    // has a venue): the old district-only in-area form.
-   if(o.area==world.area && !seal.hasVenue) return std::string("Next: ")+name+(sealKnown?" holds a seal in ":" waits in ")+district+". "+sealsText+"It is here in "+district+". Step inside its ramen shop and press Confirm (X) to step inside, walk to the counter, and order.";
+   if(o.area==world.area && !seal.hasVenue) return std::string("Next: ")+name+(sealKnown?" holds a seal in ":" waits in ")+district+". "+sealsText+"It is here in "+district+". Press Confirm (X) at its ramen shop door to step inside, then walk to the counter and order.";
    if(o.area==world.area) {
     // F15: the venue locates the trigger in-area. The venue names a
     // place, never a boss, so the undiscovered form stays C2-safe.
@@ -1653,9 +1653,9 @@ struct Session {
     // hides shop and bowl until discovery).
     if(sealKnown) {
      const auto& shop=bossShopSpec(o.seal);
-     return std::string("Next: ")+name+" holds a seal at the "+seal.venue+", here "+areaPhrase+". "+sealsText+"Walk to the "+seal.venue+", step inside "+shop.shopName+", and press Confirm (X) to step inside, walk to the counter, and order the "+shop.signatureBowl+".";
+     return std::string("Next: ")+name+" holds a seal at the "+seal.venue+", here "+areaPhrase+". "+sealsText+"Walk to the "+seal.venue+" and press Confirm (X) at the door of "+shop.shopName+" to step inside, then walk to the counter and order the "+shop.signatureBowl+".";
     }
-    return std::string("Next: ")+name+" waits at the "+seal.venue+", here "+areaPhrase+". "+sealsText+"Walk to the "+seal.venue+", step inside its ramen shop, and press Confirm (X) to step inside, walk to the counter, and order.";
+    return std::string("Next: ")+name+" waits at the "+seal.venue+", here "+areaPhrase+". "+sealsText+"Walk to the "+seal.venue+" and press Confirm (X) at its ramen shop door to step inside, then walk to the counter and order.";
    }
    // F2: the district plus the navigable area name, so the player
    // need not translate vocabularies against the map. When the
@@ -1687,7 +1687,7 @@ struct Session {
    return line;
   }
   if(o.phase==ObjectivePhase::GoldenRematch) {
-   if(o.area==world.area) return "Next: All fourteen seals are collected. The final Golden Chicken rematch waits here in the Market. Step inside the Kuru Kuru Ramen Counter and press Confirm (X) to step inside, walk to the counter, and order The Four-Ajitama Bowl again.";
+   if(o.area==world.area) return "Next: All fourteen seals are collected. The final Golden Chicken rematch waits here in the Market. Press Confirm (X) at the door of the Kuru Kuru Ramen Counter to step inside, then walk to the counter and order The Four-Ajitama Bowl again.";
    std::string line="Next: All fourteen seals are collected. Return to the Worcester Public Market, step inside the Kuru Kuru Ramen Counter, and order The Four-Ajitama Bowl again for the final Golden Chicken rematch.";
    const auto clause=directionClause(o.area);
    if(!clause.empty()) line+=" "+clause;
@@ -1794,7 +1794,7 @@ struct Session {
   if(!seal.resolved || seal.district.empty()) return "First, visit the ramen counter.";
   const bool here=o.area==world.area;
   if(world.area==AreaId::Market) {
-   if(o.area==AreaId::Market && seal.hasVenue) return "First, visit the ramen counter. Then walk to the "+seal.venue+", step inside its ramen shop, and press Confirm (X) to step inside, walk to the counter, and order.";
+   if(o.area==AreaId::Market && seal.hasVenue) return "First, visit the ramen counter. Then walk to the "+seal.venue+" and press Confirm (X) at its ramen shop door to step inside, then walk to the counter and order.";
    std::string place=seal.districtIsAreaName?seal.district:seal.district+", "+seal.areaPhrase;
    std::string line="First, visit the ramen counter. Then go to "+place+".";
    const auto dir=firstGateDirection(o.area);
@@ -1803,17 +1803,17 @@ struct Session {
    // as the in-area line, so the first seal never assumes a shop
    // entry the player has not been told about. Venue is place
    // prose; the undiscovered holder and bowl stay hidden.
-   if(seal.hasVenue) { line+="\nWalk to the "; line+=seal.venue; line+=", step inside its ramen shop, and press Confirm (X) to step inside, walk to the counter, and order."; }
+   if(seal.hasVenue) { line+="\nWalk to the "; line+=seal.venue; line+=" and press Confirm (X) at its ramen shop door to step inside, then walk to the counter and order."; }
    return line;
   }
-  if(here && seal.hasVenue) return "First, return to the Market and visit the ramen counter. Then walk to the "+seal.venue+", step inside its ramen shop, and press Confirm (X) to step inside, walk to the counter, and order.";
+  if(here && seal.hasVenue) return "First, return to the Market and visit the ramen counter. Then walk to the "+seal.venue+" and press Confirm (X) at its ramen shop door to step inside, then walk to the counter and order.";
   std::string line;
   line.reserve(80+seal.district.size()+seal.areaPhrase.size());
   line="First, return to the Market and visit the ramen counter. Then go to ";
   line+=seal.district;
   if(!seal.districtIsAreaName) { line+=", "; line+=seal.areaPhrase; }
   line+='.';
-  if(seal.hasVenue) { line+="\nWalk to the "; line+=seal.venue; line+=", step inside its ramen shop, and press Confirm (X) to step inside, walk to the counter, and order."; }
+  if(seal.hasVenue) { line+="\nWalk to the "; line+=seal.venue; line+=" and press Confirm (X) at its ramen shop door to step inside, then walk to the counter and order."; }
   return line;
  }
  // Batch E (R3), generalized by the teach batch (H-FH-2, M7(c)): the

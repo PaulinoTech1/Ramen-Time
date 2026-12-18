@@ -106,14 +106,14 @@ int main(){
   const std::string handoff=s.victoryHandoffText();
   require(has(handoff,"ramen counter"),"handoff sends the party to the counter first");
   require(has(handoff,"Canal District"),"handoff names the first seal district");
-  require(has(handoff,"step inside its ramen shop"),"handoff names the shop entry");
-  require(has(handoff,"press Confirm (X) to step inside, walk to the counter, and order"),"handoff teaches the order flow");
+  require(has(handoff,"at its ramen shop door"),"handoff names the shop entry");
+  require(has(handoff,"Confirm (X) at its ramen shop door to step inside, then walk to the counter and order"),"handoff teaches the order flow");
   require(!has(handoff,"Kettle Warden"),"handoff hides the undiscovered holder");
   // In-area, the objective line teaches the same flow at the venue.
   s.world.area=AreaId::Canal;
   const std::string goal=s.explorationGoal();
-  require(has(goal,"step inside its ramen shop"),"in-area goal names the shop entry");
-  require(has(goal,"press Confirm (X) to step inside, walk to the counter, and order"),"in-area goal teaches the order flow");
+  require(has(goal,"at its ramen shop door"),"in-area goal names the shop entry");
+  require(has(goal,"Confirm (X) at its ramen shop door to step inside, then walk to the counter and order"),"in-area goal teaches the order flow");
   require(!has(goal,"Kettle Warden"),"in-area goal hides the undiscovered holder");
  }
  std::cout<<"opening_depth2: "<<checks<<" checks passed\n";
