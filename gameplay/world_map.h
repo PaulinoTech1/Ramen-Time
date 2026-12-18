@@ -244,6 +244,13 @@ inline const char* areaShortPhrase(AreaId id) {
   default: return "in Worcester";
  }
 }
+// The area phrase without its preposition, for "go to ..." and "travel
+// to ...": "in the Canal District" -> "the Canal District", "on Portland
+// Street" -> "Portland Street".
+inline std::string areaPhraseObject(std::string_view phrase) {
+ const auto sp=phrase.find(' ');
+ return std::string(sp==std::string_view::npos?phrase:phrase.substr(sp+1));
+}
 // Which area a boss's arena is in (M13). Only the seven built bosses have
 // a map area; the other regional chickens' districts (Clark, WPI, and the
 // rest) are not in the 10-area world yet, so they are undiscovered on the

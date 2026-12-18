@@ -53,7 +53,7 @@ static std::string expectedRemote(const Session& s,BossId seal,bool discovered,i
  // Guidance hardening (2026-12-09): directionClause names the
  // Technocopia exit step; Travel remains the routeless fallback.
  const auto dir=s.directionClause(area);
- if(dir.empty()) { line+="Travel to "+district; if(!dedup) { line+=", "; line+=areaShortPhrase(area); } line+="."; }
+ if(dir.empty()) { line+="Travel to "; if(dedup) line+=areaPhraseObject(areaShortPhrase(area)); else { line+=district; line+=", "; line+=areaShortPhrase(area); } line+="."; }
  else line+=dir;
  // Midgame pacing: legs of three or more districts name length, stops, and visited districts.
  line+=longRouteClause(objectiveRoute(s.world.area,area,s.bossProgress).path,s.world.visited);

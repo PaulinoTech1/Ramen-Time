@@ -1678,7 +1678,7 @@ struct Session {
    // instead of a bare "Travel to ..." with no way out named. The
    // Travel fallback stays for a genuinely routeless state.
    const auto dir=directionClause(o.area);
-   if(dir.empty()) { line+="Travel to "+district; if(!seal.districtIsAreaName) { line+=", "; line+=areaPhrase; } line+="."; }
+   if(dir.empty()) { line+="Travel to "; if(seal.districtIsAreaName) line+=areaPhraseObject(areaPhrase); else { line+=district; line+=", "; line+=areaPhrase; } line+="."; }
    else line+=dir;
    // Midgame pacing: a leg of three or more districts names its
    // length, the visited districts on the way, and an eat/rest stop
@@ -1796,7 +1796,10 @@ struct Session {
   const bool here=o.area==world.area;
   if(world.area==AreaId::Market) {
    if(o.area==AreaId::Market && seal.hasVenue) return "First, visit the ramen counter. Then walk to the "+seal.venue+" and press Confirm (X) at its ramen shop door to step inside, then walk to the counter and order.";
-   std::string place=seal.districtIsAreaName?seal.district:seal.district+", "+seal.areaPhrase;
+   // A district that is the area name goes by the area phrase without
+   // its preposition, so the Canal keeps its article ("go to the Canal
+   // District").
+   std::string place=seal.districtIsAreaName?areaPhraseObject(seal.areaPhrase):seal.district+", "+seal.areaPhrase;
    std::string line="First, visit the ramen counter. Then go to "+place+".";
    const auto dir=firstGateDirection(o.area);
    if(!dir.empty()) line+=" "+dir+".";
@@ -1811,8 +1814,8 @@ struct Session {
   std::string line;
   line.reserve(80+seal.district.size()+seal.areaPhrase.size());
   line="First, return to the Market and visit the ramen counter. Then go to ";
-  line+=seal.district;
-  if(!seal.districtIsAreaName) { line+=", "; line+=seal.areaPhrase; }
+  if(seal.districtIsAreaName) line+=areaPhraseObject(seal.areaPhrase);
+  else { line+=seal.district; line+=", "; line+=seal.areaPhrase; }
   line+='.';
   if(seal.hasVenue) { line+="\nWalk to the "; line+=seal.venue; line+=" and press Confirm (X) at its ramen shop door to step inside, then walk to the counter and order."; }
   return line;

@@ -1,9 +1,10 @@
 // Seal place phrase: the seal line names a district that is also the
 // area name with that area's own preposition, so it reads "A seal holder
 // waits in the Canal District", "holds a seal on Portland Street", "at
-// Quinsigamond Lake", never "waits in Portland Street". The sweep covers
-// every area, seal counts 0 to 14 and bosses discovered or not, across
-// the goal, the guide and the victory handoff.
+// Quinsigamond Lake", never "waits in Portland Street". The victory handoff
+// says "go to the Canal District" the same way. The sweep covers every
+// area, seal counts 0 to 14 and bosses discovered or not, across the
+// goal, the guide and the victory handoff.
 #include <iostream>
 #include <memory>
 #include <string>
@@ -11,7 +12,7 @@
 static int checks{};
 static void require(bool ok,const std::string& what) { ++checks; if(!ok) { std::cerr<<"FAIL: "<<what<<"\n"; std::exit(1); } }
 using namespace ramen;
-static const char* kWrong[]={"in Portland Street","in Worcester Common","in Quinsigamond Lake","in Kelley Square","in Norwich Street","in Shrewsbury Street","in Southbridge Street","in Canal District"};
+static const char* kWrong[]={"in Portland Street","in Worcester Common","in Quinsigamond Lake","in Kelley Square","in Norwich Street","in Shrewsbury Street","in Southbridge Street","in Canal District","go to Canal District","Travel to Canal District"};
 static int seen{};
 static void checkText(const std::string& text,const std::string& where) {
  for(const char* w:kWrong) require(text.find(w)==std::string::npos,where+": reads \""+w+"\": "+text.substr(0,160));
