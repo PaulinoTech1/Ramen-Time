@@ -3911,10 +3911,12 @@ struct Session {
   // encouragement under them, so the objective does not hide the talk.
   const auto people=nearbyTalkPrompt(presence);
   const auto wipe=regionalWipeRetryLine(presence);
-  if(!wipe.empty()) out=guidanceBudgetTrim(wipe,kCurrentStepBudget);
+  // Clause-aware trims (as for the prompt slot): the wipe line kept
+  // "...first: you are Starving, so..." and lost the end of the clause.
+  if(!wipe.empty()) out=guidancePromptTrim(wipe,kCurrentStepBudget);
   else {
    const auto quest=questGuidance();
-   if(!quest.empty()) out=guidanceBudgetTrim(quest,people.empty()?kCurrentStepBudget:96);
+   if(!quest.empty()) out=guidancePromptTrim(quest,people.empty()?kCurrentStepBudget:96);
   }
   if(!people.empty()) {
    const auto lead=guidanceFirstPromptLine(people);

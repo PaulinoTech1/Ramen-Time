@@ -89,8 +89,23 @@ inline std::string guidanceBudgetTrim(std::string_view text,std::size_t budget) 
 // First line of a multi-line prompt block, budget-trimmed. The
 // collapsed guide carries the nearest prompt only; the expanded
 // guide keeps every prompt line.
+// A prompt cut mid-clause read "Press Confirm to enter, walk to the..."
+// at every boss door once the guide collapsed. A prompt over budget now
+// ends at its last sentence or clause break that fits ("Press Confirm
+// to enter."), as long as that keeps at least half the budget; only a
+// prompt with no such break falls back to the word cut and ellipsis.
+inline std::string guidancePromptTrim(std::string_view text,std::size_t budget) {
+ if(text.size()<=budget) return std::string(text);
+ std::size_t best=std::string_view::npos;
+ for(std::size_t p=0;p+1<text.size() && p+1<=budget;p++) {
+  const char c=text[p];
+  if((c=='.' || c==',' || c==';') && text[p+1]==' ' && p+1>=budget/2) best=p;
+ }
+ if(best==std::string_view::npos) return guidanceBudgetTrim(text,budget);
+ return std::string(text.substr(0,best))+".";
+}
 inline std::string guidanceFirstPromptLine(std::string_view block) {
  const std::size_t nl=block.find('\n');
- return guidanceBudgetTrim(block.substr(0,nl),kPromptBudget);
+ return guidancePromptTrim(block.substr(0,nl),kPromptBudget);
 }
 } // namespace ramen
