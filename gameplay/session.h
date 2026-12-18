@@ -2957,6 +2957,34 @@ struct Session {
  bool talkLevelClaimsPress(unsigned i) const {
   return interactClaimedAboveWalkups(i) || !talkCandidates(i).empty() || stuggleClaimsPress(i);
  }
+ // laterChainObjectAt: the low-priority thing a press at (x,z) would
+ // reach once nothing above it claims the press, in routing order (a
+ // Wave 2 resident, an Unclaimed Bowl sighting, Stolen Broth evidence,
+ // a Wave 3 plaque, a WooBox, a lived-in marker, the booth, the mat, a
+ // street pet), as kind*1000+index, or -1. Pets are only near in the
+ // current area.
+ int laterChainObjectAt(AreaId area,float x,float z) const {
+  if(const int w2=wave2Residents.nearest(area,x,z); w2>=0) return 1000+w2;
+  if(const int bs=nearestBowlSighting(quests,area,x,z); bs>=0) return 2000+bs;
+  if(const int be=nearestBrothEvidence(quests,area,x,z); be>=0) return 3000+be;
+  if(const int p3=wave3Lore.nearestPlaque(area,x,z); p3>=0) return 4000+p3;
+  if(const int wb=wooBoxes.nearestWooBox(area,x,z); wb>=0) return 5000+wb;
+  if(const int wm=nearestWorcesterMarker(area,x,z); wm>=0) return 6000+wm;
+  if(completeGameMode && nearAjitamaBooth(area,x,z)) return 7000;
+  if(completeGameMode && nearSparringMat(area,x,z)) return 8000;
+  if(area==world.area) if(const int pet=streetPets.nearestPet(x,z); pet>=0) return 9000+pet;
+  return -1;
+ }
+ // laterChainTakesPressFromPage: during a long banner, Confirm beside
+ // one of those things reaches it rather than turning the page, unless
+ // the banner came from a press at that same thing (then Confirm reads
+ // on, as at a speaker whose line is paged).
+ bool laterChainTakesPressFromPage(unsigned i) const {
+  if(i>=12) return false;
+  const int here=laterChainObjectAt(world.area,world.walkers[i].x,world.walkers[i].z);
+  if(here<0) return false;
+  return ambientPressArea!=world.area || laterChainObjectAt(ambientPressArea,ambientPressX,ambientPressZ)!=here;
+ }
  bool shopOrderWinsForPlayer(unsigned i) const {
   if(!atOpenShopDoor(i) || bossChallengeAt(i)!=BossId::Count) return false;
   return !interactClaimedAboveWalkups(i) && talkCandidates(i).empty();
@@ -5669,6 +5697,11 @@ struct Session {
  // live one expires; voiceHold decouples TTS completion from dwell.
  int ambientPage{};
  std::string ambientPageSource;
+ // Where the last routed Confirm press stood (transient, never saved):
+ // a long banner a press posted at a plaque, WooBox, resident or pet
+ // pages on Confirm at that same thing, and yields to any other.
+ AreaId ambientPressArea{AreaId::Count};
+ float ambientPressX{},ambientPressZ{};
  std::array<bool,12> ambientConfirmHeld{};
  std::string pendingBannerText;
  int pendingBannerTicks{};
@@ -8930,7 +8963,9 @@ struct Session {
        || (fourLivesPresent() && nearFourLives(world.area,world.walkers[i].x,world.walkers[i].z))
        || (ajitamaOrDeathPresent() && nearAjitamaOrDeath(world.area,world.walkers[i].x,world.walkers[i].z))
        || nearStoryNpcBody(world.area,world.walkers[i].x,world.walkers[i].z)
-       || stuggleClaimsPress(i)) continue; // Anselm, Amos, Silas, Vera, Marty, Odell, Marisol, the story bodies and the Stuggle Brother answer themselves
+       || stuggleClaimsPress(i)
+       || (in[i].guard && rematchableBossAt(i)!=BossId::Count)
+       || laterChainTakesPressFromPage(i)) continue; // Anselm, Amos, Silas, Vera, Marty, Odell, Marisol, the story bodies and the Stuggle Brother answer themselves; a Guard+Confirm rematch, and a resident, sighting, evidence, plaque, WooBox, marker, the booth, the mat or a pet take the press unless the banner came from a press at that same thing
     // E3: a Convergence seat press (or secret-gate choice) wins over a page turn.
     if(world.area==AreaId::WorcesterCommon && world.nearConvergenceCircle(i)
        && (convergence.nearNextSeat(world.walkers,i) || susanoGateOpen(bossProgress,domain))) continue;
@@ -9494,6 +9529,7 @@ struct Session {
     if(companions.isCompanion(static_cast<int>(i))) continue; // companions never confirm anything in exploration
     const bool down=true,edge=down && !world.confirmHeld[i];
     if(!edge) continue;
+    ambientPressArea=world.area; ambientPressX=world.walkers[i].x; ambientPressZ=world.walkers[i].z;
     if(isPortlandMarketReturn(world.area,world.gateSide(i)) && openRecoveryMarketReturn()) continue; // the gate owns this press
     // A8: the regional wipe retry claims the press before every
     // other branch, but only when the press would challenge the
