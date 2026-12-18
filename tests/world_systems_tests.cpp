@@ -237,6 +237,8 @@ int main() {
   s.step(press(1),4095);
   require(s.susanoChoice.active,"ungoverned: the offer opens");
   s.step(idle(),4095);
+  // Confirm on "more" reads the offer through to its accept line.
+  for(int pg=0;pg<8 && s.ambientPaging();pg++) { s.step(press(1),4095); s.step(idle(),4095); }
   s.step(press(1),4095);
   require(s.regional.has_value() && s.regional->id()==BossId::SusanoChicken,"ungoverned: any player may accept");
  }

@@ -184,6 +184,8 @@ int main() {
   require(snap(s)==before,"beat talk mutates nothing");
   // Branch-pending talk: no choice recorded, modal not opened.
   s.story.visits=storyBranchClock(7);
+  // Confirm where you pressed reads the rest of the banner first.
+  for(int pg=0;pg<8 && s.ambientPaging();pg++) pressInteract(s);
   before=snap(s);
   pressInteract(s);
   require(has(s.ambientText,engineers.ambient) && has(s.ambientText,"When you want to choose"),"session branch talk keeps them and points at the counter");
@@ -193,6 +195,8 @@ int main() {
   s.quests.choices[7]=1; s.quests.chosenAt[7]=static_cast<std::uint8_t>(s.story.visits);
   require(s.quests.complete(7,1),"complete engineers");
   s.story.visits+=2;
+  // Confirm where you pressed reads the rest of the banner first.
+  for(int pg=0;pg<8 && s.ambientPaging();pg++) pressInteract(s);
   before=snap(s);
   pressInteract(s);
   require(has(s.ambientText,engineers.closing),"session closing talk");

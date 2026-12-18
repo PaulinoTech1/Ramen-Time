@@ -114,6 +114,7 @@ int main() {
   require(s.ambientText.find("nice turtle")!=std::string::npos,"the first Turtle Boy line is shown");
   // A second examine (after the first interaction finishes and the button
   // is released) continues the sequence.
+  for(int pg=0;pg<8 && s.ambientPaging();pg++) { s.step(idle(),15); auto more=idle(); more[0].interact=true; s.step(more,15); } // read the rest first
   for(int i=0;i<250;i++) s.step(idle(),15); // let the first interaction finish
   auto talk2=idle(); talk2[0].interact=true; s.step(talk2,15);
   require(s.turtle.interactionsThisVisit==2,"a second examine continues the sequence");
@@ -244,6 +245,7 @@ int main() {
   s.world.walkers[0].x=-5.f; s.world.walkers[0].z=-2.f; // stand at the diner
   // Finish the exterior sequence (5 examines) and the interior tour (5 beats).
   for(int e=0;e<5;e++) {
+   for(int pg=0;pg<8 && s.ambientPaging();pg++) { s.step(idle(),15); auto more=idle(); more[0].interact=true; s.step(more,15); } // read the rest first
    for(int i=0;i<250;i++) s.step(idle(),15);
    auto t=idle(); t[0].interact=true; s.step(t,15);
   }
@@ -286,11 +288,13 @@ int main() {
   require(s.missRamen.interactionsThisVisit==0 && s.missInterior.interactionsThisVisit==0,"the wall does not advance the diner sequences");
   require(s.ambientText.find("faces")!=std::string::npos,"the first wall beat names the geometric faces");
   // A second press (after the first finishes) shows the surreal detail.
+  for(int pg=0;pg<8 && s.ambientPaging();pg++) { s.step(idle(),15); auto more=idle(); more[0].interact=true; s.step(more,15); } // read the rest first
   for(int i=0;i<250;i++) s.step(idle(),15);
   auto detail=idle(); detail[0].interact=true; s.step(detail,15);
   require(s.totalityWall.interactionsThisVisit==2,"a second wall press continues the sequence");
   require(s.ambientText.find("surreal")!=std::string::npos,"the second wall beat names the surreal detail");
   // Standing at Miss Ramen does not examine the wall.
+  for(int pg=0;pg<8 && s.ambientPaging();pg++) { s.step(idle(),15); auto more=idle(); more[0].interact=true; s.step(more,15); } // read the rest first
   for(int i=0;i<250;i++) s.step(idle(),15);
   s.world.walkers[0].x=-5.f; s.world.walkers[0].z=-2.f;
   auto diner=idle(); diner[0].interact=true; s.step(diner,15);
@@ -308,11 +312,14 @@ int main() {
   require(s.easterEggs.foundCount()==0,"the Common examine does not read a plaque");
   require(s.ambientText.find("1669")!=std::string::npos,"the first Common beat names 1669");
   // A second press (after the first finishes) names the brass-star reading.
+  for(int pg=0;pg<8 && s.ambientPaging();pg++) { s.step(idle(),15); auto more=idle(); more[0].interact=true; s.step(more,15); } // read the rest first
+  require(s.worcesterCommon.interactionsThisVisit==1,"reading the first beat's pages is not a second examine");
   for(int i=0;i<250;i++) s.step(idle(),15);
   auto star=idle(); star[0].interact=true; s.step(star,15);
   require(s.worcesterCommon.interactionsThisVisit==2,"a second Common press continues the sequence");
   require(s.ambientText.find("July 14, 1776")!=std::string::npos && s.ambientText.find("Isaiah Thomas")!=std::string::npos,"the second Common beat names the brass-star reading");
   // Standing at the truffle house challenges the Tyrant, not the Common.
+  for(int pg=0;pg<8 && s.ambientPaging();pg++) { s.step(idle(),15); auto more=idle(); more[0].interact=true; s.step(more,15); } // read the rest first
   for(int i=0;i<250;i++) s.step(idle(),15);
   s.world.walkers[0].x=-5.f; s.world.walkers[0].z=2.f;
   auto truffle=idle(); truffle[0].interact=true; s.step(truffle,15);
@@ -344,11 +351,13 @@ int main() {
   require(s.easterEggs.foundCount()==0,"the station examine does not read a plaque");
   require(s.ambientText.find("June 4, 1911")!=std::string::npos,"the first station beat names the June 4, 1911 opening");
   // A second press (after the first finishes) names Watson & Huckel.
+  for(int pg=0;pg<8 && s.ambientPaging();pg++) { s.step(idle(),15); auto more=idle(); more[0].interact=true; s.step(more,15); } // read the rest first
   for(int i=0;i<250;i++) s.step(idle(),15);
   auto watson=idle(); watson[0].interact=true; s.step(watson,15);
   require(s.unionStation.interactionsThisVisit==2,"a second station press continues the sequence");
   require(s.ambientText.find("Watson")!=std::string::npos && s.ambientText.find("French Renaissance")!=std::string::npos,"the second station beat names Watson & Huckel and the French Renaissance style");
   // Standing at the ledger office challenges the Census Hen, not the station.
+  for(int pg=0;pg<8 && s.ambientPaging();pg++) { s.step(idle(),15); auto more=idle(); more[0].interact=true; s.step(more,15); } // read the rest first
   for(int i=0;i<250;i++) s.step(idle(),15);
   s.world.walkers[0].x=-5.f; s.world.walkers[0].z=2.f;
   auto ledger=idle(); ledger[0].interact=true; s.step(ledger,15);
@@ -378,11 +387,13 @@ int main() {
   require(s.easterEggs.foundCount()==0,"the hall examine does not read a plaque");
   require(s.ambientText.find("March 19, 1857")!=std::string::npos,"the first hall beat names the March 19, 1857 dedication");
   // A second press (after the first finishes) names Elbridge Boyden.
+  for(int pg=0;pg<8 && s.ambientPaging();pg++) { s.step(idle(),15); auto more=idle(); more[0].interact=true; s.step(more,15); } // read the rest first
   for(int i=0;i<250;i++) s.step(idle(),15);
   auto boyden=idle(); boyden[0].interact=true; s.step(boyden,15);
   require(s.mechanicsHall.interactionsThisVisit==2,"a second hall press continues the sequence");
   require(s.ambientText.find("Boyden")!=std::string::npos && s.ambientText.find("Renaissance")!=std::string::npos,"the second hall beat names Boyden and the Renaissance style");
   // Standing at the Convention marker reads the plaque, not the hall.
+  for(int pg=0;pg<8 && s.ambientPaging();pg++) { s.step(idle(),15); auto more=idle(); more[0].interact=true; s.step(more,15); } // read the rest first
   for(int i=0;i<250;i++) s.step(idle(),15);
   s.world.walkers[0].x=-2.f; s.world.walkers[0].z=-2.f;
   auto marker=idle(); marker[0].interact=true; s.step(marker,15);
@@ -407,11 +418,13 @@ int main() {
   require(s.easterEggs.foundCount()==0,"the canal examine does not read a plaque");
   require(s.ambientText.find("October 7, 1828")!=std::string::npos,"the first canal beat names the October 7, 1828 opening");
   // A second press (after the first finishes) names Benjamin Wright.
+  for(int pg=0;pg<8 && s.ambientPaging();pg++) { s.step(idle(),15); auto more=idle(); more[0].interact=true; s.step(more,15); } // read the rest first
   for(int i=0;i<250;i++) s.step(idle(),15);
   auto wright=idle(); wright[0].interact=true; s.step(wright,15);
   require(s.blackstoneCanal.interactionsThisVisit==2,"a second canal press continues the sequence");
   require(s.ambientText.find("Benjamin Wright")!=std::string::npos && s.ambientText.find("451")!=std::string::npos,"the second canal beat names Benjamin Wright and the 451-foot rise");
   // Standing at the broth lab challenges the Tonkotsu Titan, not the canal.
+  for(int pg=0;pg<8 && s.ambientPaging();pg++) { s.step(idle(),15); auto more=idle(); more[0].interact=true; s.step(more,15); } // read the rest first
   for(int i=0;i<250;i++) s.step(idle(),15);
   s.world.walkers[0].x=-5.f; s.world.walkers[0].z=-2.f;
   auto lab=idle(); lab[0].interact=true; s.step(lab,15);
@@ -441,11 +454,13 @@ int main() {
   require(s.easterEggs.foundCount()==0,"the tower examine does not read a plaque");
   require(s.ambientText.find("1900")!=std::string::npos && s.ambientText.find("George Bancroft")!=std::string::npos,"the first tower beat names the 1900 plaque for George Bancroft");
   // A second press (after the first finishes) names Stephen Salisbury III.
+  for(int pg=0;pg<8 && s.ambientPaging();pg++) { s.step(idle(),15); auto more=idle(); more[0].interact=true; s.step(more,15); } // read the rest first
   for(int i=0;i<250;i++) s.step(idle(),15);
   auto salisbury=idle(); salisbury[0].interact=true; s.step(salisbury,15);
   require(s.bancroftTower.interactionsThisVisit==2,"a second tower press continues the sequence");
   require(s.ambientText.find("Salisbury")!=std::string::npos && s.ambientText.find("$15,000")!=std::string::npos,"the second tower beat names Salisbury and the $15,000 cost");
   // Standing at the Elm Park marker reads the plaque, not the tower.
+  for(int pg=0;pg<8 && s.ambientPaging();pg++) { s.step(idle(),15); auto more=idle(); more[0].interact=true; s.step(more,15); } // read the rest first
   for(int i=0;i<250;i++) s.step(idle(),15);
   s.world.walkers[0].x=-2.f; s.world.walkers[0].z=2.f;
   auto marker=idle(); marker[0].interact=true; s.step(marker,15);
@@ -471,11 +486,13 @@ int main() {
   require(s.easterEggs.foundCount()==0,"the park examine does not read a plaque");
   require(s.ambientText.find("largest")!=std::string::npos && s.ambientText.find("seven hills")!=std::string::npos,"the first park beat names the largest park on one of the seven hills");
   // A second press (after the first finishes) names 1754 and the 180 acres.
+  for(int pg=0;pg<8 && s.ambientPaging();pg++) { s.step(idle(),15); auto more=idle(); more[0].interact=true; s.step(more,15); } // read the rest first
   for(int i=0;i<250;i++) s.step(idle(),15);
   auto estate=idle(); estate[0].interact=true; s.step(estate,15);
   require(s.greenHillPark.interactionsThisVisit==2,"a second park press continues the sequence");
   require(s.ambientText.find("1754")!=std::string::npos && s.ambientText.find("180 acres")!=std::string::npos,"the second park beat names 1754 and the 180 acres");
   // Standing at the Smiley plaque reads the plaque, not the park.
+  for(int pg=0;pg<8 && s.ambientPaging();pg++) { s.step(idle(),15); auto more=idle(); more[0].interact=true; s.step(more,15); } // read the rest first
   for(int i=0;i<250;i++) s.step(idle(),15);
   s.world.walkers[0].x=0.f; s.world.walkers[0].z=2.f;
   auto marker=idle(); marker[0].interact=true; s.step(marker,15);
@@ -491,6 +508,7 @@ int main() {
   require(s.antiquarianSociety.interactionsThisVisit==1,"examining the hall registers an Antiquarian Society interaction");
   require(s.ambientText.find("1812")!=std::string::npos && s.ambientText.find("Isaiah Thomas")!=std::string::npos,"the first hall beat names the 1812 founding by Isaiah Thomas");
   // A second press (after the first finishes) names the 8,000 books and the British fleet.
+  for(int pg=0;pg<8 && s.ambientPaging();pg++) { s.step(idle(),15); auto more=idle(); more[0].interact=true; s.step(more,15); } // read the rest first
   for(int i=0;i<250;i++) s.step(idle(),15);
   auto gift=idle(); gift[0].interact=true; s.step(gift,15);
   require(s.antiquarianSociety.interactionsThisVisit==2,"a second hall press continues the sequence");
@@ -513,18 +531,21 @@ int main() {
   require(s.easterEggs.found[0],"the smiley bit is set in the field guide");
   require(s.ambientText.find("Harvey Ball")!=std::string::npos,"the smiley plaque names Harvey Ball");
   // A second press (after the first finishes) rereads the plaque.
+  for(int pg=0;pg<8 && s.ambientPaging();pg++) { s.step(idle(),15); auto more=idle(); more[0].interact=true; s.step(more,15); } // read the rest first
   for(int i=0;i<250;i++) s.step(idle(),15);
   auto reread=idle(); reread[0].interact=true; s.step(reread,15);
   require(s.easterEggs.foundCount()==1,"a reread does not discover a second plaque");
   require(s.ambientText.find("field guide")!=std::string::npos,"the reread says the plaque is already in the field guide");
   // Standing by Mara does not read a plaque: the smiley is 4 units from her.
   // A10: the ring outside the cook chat disc (the chat wins inside it).
+  for(int pg=0;pg<8 && s.ambientPaging();pg++) { s.step(idle(),15); auto more=idle(); more[0].interact=true; s.step(more,15); } // read the rest first
   for(int i=0;i<250;i++) s.step(idle(),15);
   s.world.walkers[0].x=0.f; s.world.walkers[0].z=-0.5f;
   auto mara=idle(); mara[0].interact=true; s.step(mara,15);
   require(s.easterEggs.foundCount()==1,"talking to Mara does not read a plaque");
   require(s.npcs.npcs[0].rel.familiarity==1,"the Mara press talks to Mara");
   // The valentine plaque, east side of the Market.
+  for(int pg=0;pg<8 && s.ambientPaging();pg++) { s.step(idle(),15); auto more=idle(); more[0].interact=true; s.step(more,15); } // read the rest first
   for(int i=0;i<250;i++) s.step(idle(),15);
   s.world.walkers[0].x=3.f; s.world.walkers[0].z=2.f;
   auto val=idle(); val[0].interact=true; s.step(val,15);
@@ -540,6 +561,7 @@ int main() {
   auto tb=idle(); tb[0].interact=true; s.step(tb,15);
   require(s.turtle.interactionsThisVisit==1,"standing at the statue examines Turtle Boy");
   require(s.easterEggs.foundCount()==0,"the statue press does not read a plaque");
+  for(int pg=0;pg<8 && s.ambientPaging();pg++) { s.step(idle(),15); auto more=idle(); more[0].interact=true; s.step(more,15); } // read the rest first
   for(int i=0;i<250;i++) s.step(idle(),15);
   s.world.walkers[0].x=2.f; s.world.walkers[0].z=1.f; // at the fountain plaque
   auto pl=idle(); pl[0].interact=true; s.step(pl,15);
@@ -557,12 +579,14 @@ int main() {
   require(s.ambientText.find("Square to step inside")==std::string::npos,"the exterior never promises entry");
   // A second examine (after the first interaction finishes and the button
   // is released) continues the sequence to the address.
+  for(int pg=0;pg<8 && s.ambientPaging();pg++) { s.step(idle(),15); auto more=idle(); more[0].interact=true; s.step(more,15); } // read the rest first
   for(int i=0;i<250;i++) s.step(idle(),15); // let the first interaction finish
   s.world.walkers[0].x=5.85f; s.world.walkers[0].z=-1.6f; // address plaque, east post
   auto talk2=idle(); talk2[0].interact=true; s.step(talk2,15);
   require(s.bettysExterior.interactionsThisVisit==2,"a second examine continues the sequence");
   require(s.ambientText.find("350 Southbridge")!=std::string::npos,"the second Betty's line names the address");
   // Standing at Miss Ramen does not examine Betty's.
+  for(int pg=0;pg<8 && s.ambientPaging();pg++) { s.step(idle(),15); auto more=idle(); more[0].interact=true; s.step(more,15); } // read the rest first
   for(int i=0;i<250;i++) s.step(idle(),15);
   s.world.walkers[0].x=-5.f; s.world.walkers[0].z=-2.f;
   auto talk3=idle(); talk3[0].interact=true; s.step(talk3,15);
@@ -572,18 +596,21 @@ int main() {
   // chalkboard, and threshold features.
   const float bettySpots[3][2]={{5.f,-1.5f},{3.55f,-1.7f},{5.f,-2.45f}};
   for(int e=0;e<3;e++) {
+   for(int pg=0;pg<8 && s.ambientPaging();pg++) { s.step(idle(),15); auto more=idle(); more[0].interact=true; s.step(more,15); } // read the rest first
    for(int i=0;i<250;i++) s.step(idle(),15);
    s.world.walkers[0].x=bettySpots[e][0]; s.world.walkers[0].z=bettySpots[e][1];
    auto t=idle(); t[0].interact=true; s.step(t,15);
   }
   require(s.bettysExterior.sequenceComplete,"five examines complete the Betty's exterior sequence");
   // The next Square press steps inside: beat 0, the counter.
+  for(int pg=0;pg<8 && s.ambientPaging();pg++) { s.step(idle(),15); auto more=idle(); more[0].interact=true; s.step(more,15); } // read the rest first
   for(int i=0;i<250;i++) s.step(idle(),15);
   auto enter=idle(); enter[0].interact=true; s.step(enter,15);
   require(s.bettysInterior.interactionsThisVisit==1,"entering Betty's registers an interior interaction");
   require(s.bettysExterior.interactionsThisVisit==5,"entering does not advance the exterior sequence");
   require(s.ambientText.find("counter")!=std::string::npos,"the first interior beat names the counter");
   // A second interior press (after the first finishes) shows the one bowl.
+  for(int pg=0;pg<8 && s.ambientPaging();pg++) { s.step(idle(),15); auto more=idle(); more[0].interact=true; s.step(more,15); } // read the rest first
   for(int i=0;i<250;i++) s.step(idle(),15);
   auto menu=idle(); menu[0].interact=true; s.step(menu,15);
   require(s.bettysInterior.interactionsThisVisit==2,"a second interior press continues the sequence");

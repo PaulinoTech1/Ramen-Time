@@ -146,6 +146,9 @@ int main() {
   atBench(s,0,3);
   tap(s,0,3);
   require(s.gear.met && contains(s.ambientText,"MARGUERITE: A bladder out of an old football.") && contains(s.ambientText,"Shrewsbury")==false,"the first talk tells the story and hints every scrap by the city, not by name or marker");
+  // Confirm where you pressed reads the rest of the banner first.
+  for(int pg=0;pg<8 && s.ambientPaging();pg++) tap(s,0,3);
+  require(!s.gear.sewn,"reading the story sews nothing");
   tap(s,0,3);
   require(!s.gear.sewn && contains(s.ambientText,"Still short. 0 of 3"),"with no scraps she says what is still missing");
   for(int g=0;g<kGearScrapCount;g++) pickScrap(s,g,3);
@@ -190,9 +193,11 @@ int main() {
   // Off and on again.
   atBench(s,0,3);
   require(contains(s.explorationGuideText(3),"Press Confirm to take off your pressure suit."),"the bench offers taking it off");
+  for(int pg=0;pg<8 && s.ambientPaging();pg++) tap(s,0,3); // Confirm where you pressed reads the rest of the banner first
   tap(s,0,3);
   require(s.gear.owns(0) && !s.gear.wears(0) && s.arena.build[0].maxHealth==before0.maxHealth && s.arena.build[0].stunPercent==before0.stunPercent,"taking it off restores the plain build");
   require(s.gear.wears(1),"taking one suit off leaves the other worn");
+  for(int pg=0;pg<8 && s.ambientPaging();pg++) tap(s,0,3); // read the rest first
   tap(s,0,3);
   require(s.gear.wears(0) && s.arena.build[0].maxHealth==std::min(400,before0.maxHealth+15),"putting it back on brings the effect back");
   // A late player runs their own test.

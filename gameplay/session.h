@@ -3002,7 +3002,7 @@ struct Session {
  // posted the banner on screen, and they still stand where they pressed
  // (inside 0.6). Not inside a shop: the interior has its own presses.
  bool readingOnWherePressed(unsigned i) const {
-  if(i>=12 || shopVisit.active || static_cast<int>(i)!=ambientPressBy || ambientPressArea!=world.area) return false;
+  if(i>=12 || shopVisit.active || gearTest.active || static_cast<int>(i)!=ambientPressBy || ambientPressArea!=world.area) return false; // the pressure test's Confirm is a timed press, never a page turn
   if(ambientPressBanner.empty() || ambientText!=ambientPressBanner) return false;
   const float dx=world.walkers[i].x-ambientPressX,dz=world.walkers[i].z-ambientPressZ;
   return dx*dx+dz*dz<=0.36f;

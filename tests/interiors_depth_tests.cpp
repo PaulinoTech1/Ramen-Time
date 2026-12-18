@@ -81,6 +81,9 @@ int main() {
   require(has(s.doorPromptLines(1),"Press Confirm to step inside Hurricane Betty's."),"bettys door prompt names stepping inside");
   pressConfirm(s);
   require(s.bettysInterior.active && s.bettysInterior.step==0,"bettys press at the prompted door steps inside");
+  // Confirm where you pressed reads the rest of the banner first.
+  for(int pg=0;pg<8 && s.ambientPaging();pg++) pressConfirm(s);
+  require(s.bettysInterior.step==0,"bettys page turns do not advance the beat");
   pressConfirm(s);
   require(s.bettysInterior.step==1,"bettys second press in production routing advances the beat");
  }
