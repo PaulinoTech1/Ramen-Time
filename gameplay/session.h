@@ -6403,6 +6403,17 @@ struct Session {
  // no fight state carried over. Presence re-forms around the anchor
  // with the gate-arrival spacing so nobody lands in the trigger.
  void applyCheckpointPlacement(unsigned presence) {
+  // D21 (HW-1b): before the opening fight there is no checkpoint to
+  // place at. The opening (walk-in, counter, order) resumes from RTOPEN
+  // where it was saved. Entering exploration here left the opening
+  // outside the Market under a drawn district: the stick moved the
+  // hidden opening party and the drawn one never moved. Nothing else
+  // starts exploring before the opening fight, so a save that has both
+  // was written by this placement; clear it and autosave the repair.
+  if(!opening.fightReady()) {
+   if(world.exploring) { world.exploring=false; progress.changed(); }
+   return;
+  }
   const CheckpointPlacement place=checkpointPlacement(bossProgress);
   regional.reset();
   world.area=place.area;
