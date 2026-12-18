@@ -6184,7 +6184,13 @@ struct Session {
    std::string line;
    if(c.level>before[i].level) {
     const int points=c.level-before[i].level;
-    line=playerLabel(i)+" reached level "+std::to_string(c.level)+" (+"+std::to_string(points)+" attribute point"+(points==1?"":"s")+" to spend in the Bowl Builder: Vitality +4 HP, Strength +2% egg damage, Agility +2% walk speed, Technique +2% charge, Endurance -2% stun, Precision +2% egg speed, Culinary Mastery +2% synergy).";
+    // Playability (2026-12-18): the seven-attribute legend rode every
+    // level-up, the longest line on each victory banner, ten-plus times
+    // a run. It teaches what a point buys, so it shows until the player
+    // has spent one; after that the Bowl Builder's Attributes rows carry
+    // the same effects and the banner names only the points.
+    int spent=0; for(const int a:c.attributes) spent+=std::max(0,a);
+    line=playerLabel(i)+" reached level "+std::to_string(c.level)+" (+"+std::to_string(points)+" attribute point"+(points==1?"":"s")+" to spend in the Bowl Builder"+(spent==0?": Vitality +4 HP, Strength +2% egg damage, Agility +2% walk speed, Technique +2% charge, Endurance -2% stun, Precision +2% egg speed, Culinary Mastery +2% synergy).":").");
     // Midgame depth 2: level titles (levels.h) had no production
     // consumer; name the new title when this level-up crosses a
     // threshold (5/10/15/20/30/40/50), never otherwise.
