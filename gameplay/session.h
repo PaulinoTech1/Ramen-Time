@@ -4167,7 +4167,7 @@ struct Session {
   }
   // Feel Alive A25: the retreat is taught only by the Market arrival
   // line, so the guide names it while exploring away from the Market.
-  if(world.area!=AreaId::Market && !world.inTechnocopia()) head+="\nPress Square (Collect) to return to the Market.";
+  if(world.area!=AreaId::Market && !world.inTechnocopia()) head+="\n"+marketRetreatLine();
   // Batch F (R5) coherence fix F1: the prompt blocks above each carry
   // the counter signal line, so with several players at different talk
   // spots the same line repeats; keep the first occurrence only.
@@ -4581,6 +4581,18 @@ struct Session {
   const unsigned count=std::popcount(presence&4095u);
   const std::string party=count>1?std::string(", for the ")+countWord(count)+" of you":"";
   return std::string(spec.chefName)+": \""+spec.chefGreeting+"\" \"One "+spec.signatureBowl+party+"?\"";
+ }
+ // The retreat line on the guide and in voice. Square does nothing inside
+ // a shop (the interior keeps the party until they walk out), so inside
+ // one the line names the door first instead of promising the Market.
+ // The touch bar's RETURN TO MARKET button shows only where Square
+ // would retreat (not inside a shop: the party walks out first; not
+ // with a menu or modal up) and, as before, not in Technocopia, whose
+ // guide teaches its doors and elevator instead.
+ bool marketRetreatAvailable() const { return retreatToMarketAllowed() && !world.inTechnocopia(); }
+ std::string marketRetreatLine() const {
+  return shopVisit.active?"Walk out the south door, then press Square (Collect) to return to the Market."
+                         :"Press Square (Collect) to return to the Market.";
  }
  std::string shopVisitText(unsigned presence) const {
   if(!shopVisit.active) return "";
@@ -7639,9 +7651,16 @@ struct Session {
   progress.changed();
   ambientTextTicks=bannerDwellTicks(ambientText,300,longerPrompts);
  }
- bool retreatToMarket(unsigned presence) {
+ // Whether Collect (Square) would return the party to the Market right
+ // now. The touch bar's RETURN TO MARKET button reads the same answer,
+ // so it never offers a retreat that Square would refuse.
+ bool retreatToMarketAllowed() const {
   if(!world.exploring || world.area==AreaId::Market || missInterior.ordering || shopVisit.active || bettysInterior.active) return false; // Technocopia interiors included: Collect always recovers (playtest 2026-12-08)
   if(meal.counterOpen || progress.shopOpen || builder.open || fortuneBlocking() || !counterAllowed() || regional.has_value() || story.active || cat.menuOpen || customer.open || cooking.open || challenge.open || festival.open() || winter.modalActive() || chats.active()) return false;
+  return true;
+ }
+ bool retreatToMarket(unsigned presence) {
+  if(!retreatToMarketAllowed()) return false;
   if(!world.retreatToMarket(presence)) return false;
   progress.changed(); // the Android autosave trigger: the party's district changed (no new save record)
   missInterior.endBeat(); // the retreat interrupts the tour beat

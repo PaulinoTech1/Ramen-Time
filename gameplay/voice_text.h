@@ -175,7 +175,7 @@ inline std::string voiceGuideText(const Session& s,unsigned presence) {
  add(s.chatPromptLines(presence));
  add(s.walkupPromptLines(presence));
  add(s.hintLines());
- if(s.world.area!=AreaId::Market && !s.world.inTechnocopia()) add("Press Square (Collect) to return to the Market.");
+ if(s.world.area!=AreaId::Market && !s.world.inTechnocopia()) add(s.marketRetreatLine());
  // Batch F (R5) coherence fix F1: the prompt blocks above each carry
  // the counter signal line, so with several players at different talk
  // spots the same line repeats; keep the first occurrence only.
