@@ -1,4 +1,4 @@
-# Pixel hardware test — 2026-12-18
+﻿# Pixel hardware test â€” 2026-12-18
 
 ## Build and device
 
@@ -18,4 +18,14 @@
 
 The first movement attempt occurred while opening page 3 was still active. After advancing it, the lead player moved and the party entered the Market. The game remained foregrounded during the observed flow. A new campaign was created in empty slot 1; no install was performed during this test.
 
-Combat, physical controllers, save reload, frame pacing, thermals, battery use, and the full campaign were not tested. The images are screenshots and do not establish walking animation quality over time. The installed APK itself remains in local test artifacts and is not included here.
+At the time of the initial checks, combat, physical controllers, save reload, frame pacing, thermals, battery use, and the full campaign had not been tested. The images are screenshots and do not establish walking animation quality over time. The installed APK itself remains in local test artifacts and is not included here.
+
+## Follow-up: four-controller campaign and world access
+
+The same installed debug APK was exercised on the Pixel using four virtual USB HID controllers. The four-player lobby registered the players; the opening Golden Chicken encounter proceeded to its scripted loss and the Geno tutorial. The party progressed from the Market through Portland Street to Southbridge Street, completed the Miss Ramen errand, and traveled through Norwich Street to Elm Park. Player 2 interacted with the Footbridge shop; the result reported party recovery, a recovery buff and a passport entry. Evidence: [lobby](four-lobby.xml), [battle](four-fight.png), [Southbridge](south-cross.xml), [Norwich](norwich-live.xml), [Elm Park](elm-final.xml), [shop result](p2-shop-result.xml), and [errand completion](quest-complete.xml).
+
+From Norwich, the party entered [Worcester Common](common-arrival.xml). The game displayed boss requirements for its south and [east exits](common-walk.xml); those bosses were not defeated in this run. The return-to-Market action worked ([arrival story](retreat.xml)). From the Market, the four-player party reached [Quinsigamond Lake](lake-attempt.xml), then [Shrewsbury Street](shrewsbury-attempt.xml). Gate alignment and party position mattered: a Market south gate message asked for players to regroup ([screen](market-south.xml)); moving the other players to the gate allowed the transition. The remaining routes and districts, including the route north from Shrewsbury, have not been validated. These observations do not establish that the entire world is accessible.
+
+**Issue observed:** after cooking the Miss Ramen errand, the [result screen](cooking-result.xml) identified the cooking location as the Kuru Kuru counter. The task completed, but the location label was inconsistent with the visited shop.
+
+This was gameplay with emulated controllers on physical hardware, not a test of physical controllers. Save reload compatibility, full campaign, boss-gated exits, performance, thermals, and battery endurance remain unverified. The run changed the campaign save through normal play; it did not reinstall the app.
