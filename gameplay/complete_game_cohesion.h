@@ -113,6 +113,29 @@ inline std::string ticketGrantPhrase(int actual) {
                    : std::string("ticket pouch full, no tickets added");
 }
 
+// The shop prompt promised only the heal and the buff, so nothing said
+// a first taste also pays: an ingredient for every loadout and bonus
+// tickets (applyRegionalShopFirstTaste below). This line states that
+// before the press, only while the shop is untasted. The ingredient is
+// named only if a present player's loadout lacks it (a festival tasting
+// can grant one first); the tickets are always paid.
+inline std::string regionalShopFirstTasteNote(int shopIdx, unsigned tastedMask, unsigned presence,
+                                              const std::array<PlayerLoadout, 12>& loadouts) {
+ if (shopIdx < 0 || shopIdx >= kDistrictShopCount) return "";
+ if ((tastedMask & (1u << static_cast<unsigned>(shopIdx))) != 0u) return "";
+ const auto& u = kRegionalShopUnlocks[static_cast<std::size_t>(shopIdx)];
+ const int ing = ingredientIndex(u.ingredientId);
+ bool someoneLacks = false;
+ for (unsigned i = 0; i < 12; ++i) {
+  if ((presence & (1u << i)) == 0) continue;
+  if (ing >= 0 && (loadouts[i].ownedIngredients & (1u << static_cast<unsigned>(ing))) == 0u) someoneLacks = true;
+ }
+ std::string out = "First taste here: ";
+ if (someoneLacks) out += std::string(u.displayName) + " for the Bowl Builder and ";
+ out += "+" + std::to_string(u.bonusTickets) + " Noodle Tickets each.";
+ return out;
+}
+
 // Grants a regional ingredient + bonus tickets across all loadouts on first taste;
 // completing all Worcester shops awards Master Chef Bowl + Double Soup!
 inline std::string applyRegionalShopFirstTaste(

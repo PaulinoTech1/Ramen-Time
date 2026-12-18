@@ -184,5 +184,57 @@ int main() {
    stuggleTalked=true;
   }
  }
+ // First taste pays (applyRegionalShopFirstTaste: an ingredient for
+ // every loadout, bonus tickets), but the door prompt promised only the
+ // heal and the buff. In the campaign, the guide now states the first-
+ // taste reward at an untasted door, and the press pays what it said.
+ int tasteNotes=0;
+ for(std::size_t si=0;si<kDistrictRamenShops.size();si++) {
+  const auto& shop=kDistrictRamenShops[si];
+  const auto& u=kRegionalShopUnlocks[si];
+  HEAP_SESSION(s);
+  exploreIn(s,shop.area,presence); defeatAll(s); s.completeGameMode=true;
+  s.stuggle.present=false;
+  s.world.walkers[0].x=shop.x; s.world.walkers[0].z=shop.z;
+  s.step(idle(),presence); s.step(idle(),presence);
+  s.world.walkers[0].x=shop.x; s.world.walkers[0].z=shop.z;
+  if(s.world.nearGate(0) || s.bossChallengeAt(0)!=BossId::Count || !s.shopOrderWinsForPlayer(0)) continue;
+  const int ing=ingredientIndex(u.ingredientId);
+  require(ing>=0,std::string(shop.shopName)+": first-taste ingredient exists");
+  s.loadouts[0].ownedIngredients&=~(1u<<static_cast<unsigned>(ing));
+  const std::string note="First taste here: "+std::string(u.displayName)+" for the Bowl Builder and +"+std::to_string(u.bonusTickets)+" Noodle Tickets each.";
+  const std::string guide=s.explorationGuideText(presence);
+  require(guide.find(districtShopPrompt(shop))!=std::string::npos,std::string(shop.shopName)+": the guide offers the bowl");
+  require(guide.find(note)!=std::string::npos,std::string(shop.shopName)+": the guide states the first-taste reward");
+  const int ticketsBefore=s.meal.diners[0].tickets;
+  press(s,presence);
+  require((s.loadouts[0].ownedIngredients&(1u<<static_cast<unsigned>(ing)))!=0,std::string(shop.shopName)+": the press grants the named ingredient");
+  require(s.meal.diners[0].tickets==std::min(kMaxTickets,ticketsBefore+u.bonusTickets),std::string(shop.shopName)+": the press pays the named tickets");
+  s.ambientText.clear(); s.ambientTextTicks=0;
+  s.step(idle(),presence);
+  s.world.walkers[0].x=shop.x; s.world.walkers[0].z=shop.z;
+  require(s.explorationGuideText(presence).find("First taste here")==std::string::npos,std::string(shop.shopName)+": a tasted shop shows no first-taste line");
+  tasteNotes++;
+ }
+ require(tasteNotes>=12,"first-taste lines checked at most doors ("+std::to_string(tasteNotes)+")");
+ {
+  // Owned already (a festival tasting can grant it): only the tickets are claimed.
+  std::array<PlayerLoadout,12> lo{}; const int ing=ingredientIndex(kRegionalShopUnlocks[5].ingredientId);
+  lo[0].ownedIngredients|=1u<<static_cast<unsigned>(ing);
+  require(regionalShopFirstTasteNote(5,0u,1u,lo)=="First taste here: +2 Noodle Tickets each.","an owned ingredient is not claimed as a new unlock");
+  require(regionalShopFirstTasteNote(5,1u<<5,1u,lo).empty(),"a tasted shop has no note");
+  require(regionalShopFirstTasteNote(-1,0u,1u,lo).empty() && regionalShopFirstTasteNote(kDistrictShopCount,0u,1u,lo).empty(),"a corrupt shop index has no note");
+ }
+ {
+  // Outside the campaign the first taste pays nothing extra, so nothing is promised.
+  const auto& shop=kDistrictRamenShops[1];
+  HEAP_SESSION(s);
+  exploreIn(s,shop.area,presence); defeatAll(s); s.completeGameMode=false;
+  s.stuggle.present=false;
+  s.world.walkers[0].x=shop.x; s.world.walkers[0].z=shop.z;
+  s.step(idle(),presence); s.step(idle(),presence);
+  s.world.walkers[0].x=shop.x; s.world.walkers[0].z=shop.z;
+  require(s.explorationGuideText(presence).find("First taste here")==std::string::npos,"no first-taste line outside the campaign");
+ }
  std::cout<<"shop_door_confirm_tests: "<<checks<<" checks passed ("<<overlapped<<" overlap spots ordered, "<<reached<<" speakers reached, "<<offered<<" sweep spots offer the bowl, "<<withheld<<" withhold it, closed-door Stuggle talk "<<(stuggleTalked?"checked":"skipped: the boss trigger claims that spot")<<")\n";
 }
