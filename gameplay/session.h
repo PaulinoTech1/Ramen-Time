@@ -5647,7 +5647,16 @@ struct Session {
      }
     }
     if(domainWon) recordDomainOnFinalGolden(domain);
-    const std::string banner=victoryBannerText(wonId,domainWon,domainWon && !gateWasOpen && susanoGateOpen(bossProgress,domain));
+    std::string banner=victoryBannerText(wonId,domainWon,domainWon && !gateWasOpen && susanoGateOpen(bossProgress,domain));
+    // On the device (complete-game mode) a first seal win also shows the
+    // "SEAL N/14 CLAIMED" summary line below, so the beaten line's own
+    // "Seals N/14." said the count twice in one banner. Drop it there;
+    // the milestone clause after it stays.
+    if(completeGameMode && !wasDefeated && wonId!=BossId::Count && static_cast<int>(wonId)<kSealCount) {
+     const std::string count=" Seals "+std::to_string(sealCount(bossProgress))+"/"+std::to_string(kSealCount)+".";
+     const auto at=banner.find(count);
+     if(at!=std::string::npos) banner.erase(at,count.size());
+    }
     const std::string outro=bossOutroFor(wonId,partyView(presence));
     std::string full=!outro.empty()?(outro+"\n"+banner):banner;
     if(completeGameMode) {
