@@ -170,6 +170,32 @@ int main() {
   require(bad->kaedama.tier == 0 && bad->wooBoxes.foundMask == 0u && bad->wave3Lore.foundMask == 0, "refused records leave defaults");
  }
 
+ // RTPASSPORT 1: the Ramen Passport (district shops tasted) survives a
+ // restart, so Master Taster no longer has to happen in one app session.
+ {
+  const unsigned m = (1u << 0) | (1u << 5) | (1u << 17);
+  const std::string saved = saveRamenPassport(m);
+  require(saved.rfind("RTPASSPORT 1 ", 0) == 0, "RTPASSPORT 1 header");
+  unsigned back = 0u;
+  require(loadRamenPassport(saved, back) && back == m, "RTPASSPORT roundtrip");
+  unsigned all = 0u;
+  require(loadRamenPassport(saveRamenPassport(kRamenPassportAllMask), all) && all == kRamenPassportAllMask, "full passport roundtrips");
+  unsigned keep = 7u;
+  std::string flipped = saved; flipped.back() = flipped.back() == '1' ? '2' : '1';
+  require(!loadRamenPassport(flipped, keep) && keep == 7u, "corrupt passport refused, untouched");
+  const std::string over = std::to_string(kRamenPassportAllMask + 1u);
+  require(!loadRamenPassport("RTPASSPORT 1 " + std::to_string(mealHash(over)) + "\n" + over, keep), "mask past 18 shops refused");
+  require(!loadRamenPassport("RTPASSPORT 1 " + std::to_string(mealHash("07")) + "\n07", keep), "leading zero refused");
+  require(!loadRamenPassport(saveWooBoxes(WooBoxState{}), keep) && keep == 7u, "foreign record refused");
+  auto src = std::make_unique<Session>();
+  src->districtShopsTastedMask = m;
+  auto dst = std::make_unique<Session>();
+  dst->districtShopsTastedMask = 1u;
+  dst->beginRamenPassportRestore();
+  require(dst->districtShopsTastedMask == 0u, "beginRamenPassportRestore empties the passport first");
+  require(dst->restoreRamenPassport(saveRamenPassport(src->districtShopsTastedMask)) && dst->districtShopsTastedMask == m, "Session restores the passport");
+ }
+
  std::cout << "kaedama_and_dailies_tests: " << gChecks << " checks PASS\n";
  return 0;
 }
