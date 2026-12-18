@@ -31,7 +31,7 @@ inline CustomerVerdict evaluateServe(int broth,int tare,int overall,bool clarifi
  v.satisfied=v.match && overall>=kCustomerMinOverall;
  if(v.match && overall>=90) v.line="MABEL: That's the old way. That's exactly it. Clear, salty, just enough. Thank you.";
  else if(v.match && overall>=60) v.line="MABEL: That's the old way. A little rough around the edges, but the taste is right. Thank you.";
- else if(v.match) v.line="MABEL: Right idea, but the bowl needs work. The taste is there; the cooking isn't. Try again, when you're ready.";
+ else if(v.match) v.line="MABEL: Right idea, but the bowl needs work. The taste is there; the cooking isn't. Try again, when you're ready. (This bowl scored "+std::to_string(overall)+" overall; a Solid bowl, "+std::to_string(kCustomerMinOverall)+" or better, satisfies her.)";
  else if(clarified) {
   const char* b=broth>=0 && broth<static_cast<int>(kIngredients.size())?kIngredients[static_cast<std::size_t>(broth)].name:"nothing";
   const char* t=tare>=0 && tare<static_cast<int>(kIngredients.size())?kIngredients[static_cast<std::size_t>(tare)].name:"nothing";

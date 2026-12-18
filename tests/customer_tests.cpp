@@ -36,6 +36,8 @@ int main() {
   const auto rough=evaluateServe(22,1,40,true);
   require(rough.match && !rough.satisfied,"a matching bowl below Solid does not satisfy her");
   require(std::string(rough.line).find("needs work")!=std::string::npos,"a rough matching bowl asks for another try");
+  require(std::string(rough.line).find("This bowl scored 40 overall; a Solid bowl, 60 or better, satisfies her.")!=std::string::npos,"a rough matching bowl names its score and the Solid target");
+  require(std::string(good.line).find("Solid bowl,")==std::string::npos && std::string(perfect.line).find("Solid bowl,")==std::string::npos,"a satisfying bowl carries no target line");
   require(evaluateServe(22,1,60,true).satisfied,"overall exactly 60 satisfies her (the Solid boundary)");
   require(!evaluateServe(22,1,59,true).satisfied,"overall 59 does not satisfy her");
   const auto wrongTare=evaluateServe(22,0,95,true);
