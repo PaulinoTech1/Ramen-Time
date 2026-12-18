@@ -149,6 +149,7 @@ struct Cooking {
  bool completedWasHouseLesson{};
  bool serveOffered{}; // Phase 3: an order is active, so the Done screen offers to serve the bowl
  std::string orderHint{}; // Phase 3: the active order, shown at the top of the modal (set at openCooking)
+ std::string serveTo{"Mabel"}; // who the Done screen serves: Mabel, or the day's counter regular once her order is done
  bool restaurantEntry{}; // Phase 6: this bowl is the struggling restaurant's competition entry; the Session records its overall on completion
  bool competitionEntry{}; // Phase 8: this bowl is the Last Bowl competition entry; the Session judges it on completion
  bool festivalEntry{}; // Phase 9: this bowl is a festival amateur competition entry; the Session judges it on completion
@@ -495,7 +496,7 @@ inline std::string cookingText(const Cooking& c,unsigned presence) {
   text+=e.overall>=75?"The cook tastes it, nods once, and writes nothing down. That is high praise here.\n"
        :e.overall>=40?"The cook tastes it and shrugs, kindly. It eats fine; the pot can do better.\n"
        :"The cook tastes it, winces, and reaches for the water. The next pot starts clean.\n";
-  text+=c.serveOffered?"Confirm: serve it to Mabel | Circle: keep it, back to the counter.\n":"Confirm or Circle: back to the counter.\n";
+  text+=c.serveOffered?"Confirm: serve it to "+c.serveTo+" | Circle: keep it, back to the counter.\n":"Confirm or Circle: back to the counter.\n";
  }
  (void)presence;
  return text;

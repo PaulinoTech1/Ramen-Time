@@ -647,6 +647,22 @@ struct Session {
   (void)presence;
   return true;
  }
+ // Today's counter regular waits once Mabel's own order is satisfied,
+ // until someone serves them a bowl that satisfies them today.
+ bool dailyRegularWaiting() const { return customer.orderState==3 && customer.lastRegularDay!=clock.day; }
+ std::string dailyRegularWaitingLine() const {
+  if(!dailyRegularWaiting()) return "";
+  const auto& reg=dailyCounterRegular(clock.day);
+  return std::string("Today's counter regular: ")+reg.name+", "+reg.role+". "+counterRegularOrderHint(clock.day)+". Cook it and serve it from the Done screen.";
+ }
+ void serveRegularBowl(unsigned presence) {
+  const auto& reg=dailyCounterRegular(clock.day);
+  const auto res=serveDailyCounterRegular(presence,lastCookedBroth,lastCookedTare,cooking.evaluation.overall);
+  std::string title=std::string(reg.name)+", "+reg.role;
+  for(auto& ch:title) ch=static_cast<char>(std::toupper(static_cast<unsigned char>(ch)));
+  customer.verdict=res.line; customer.verdictTitle=title;
+  customer.showVerdict=true; customer.openTalk();
+ }
  RegularServeResult serveDailyCounterRegular(unsigned presence,int brothIdx,int tareIdx,int overall) {
   auto res=evaluateDailyRegularServe(clock.day,brothIdx,tareIdx,overall);
   if((presence&4095u)==0u) { res.xpAwarded=0; res.ticketsAwarded=0; return res; }
@@ -5853,6 +5869,7 @@ struct Session {
  // RTCOOK record (see grantCookingRewards).
  Cooking cooking{};
  Customer customer{}; // Phase 3: Mabel, the morning regular (RTCUST 1)
+ bool servingRegular{}; // the open cooking modal serves today's counter regular, not Mabel (set at Cook)
  int lastCookedBroth{-1}, lastCookedTare{-1}; // Phase 3: snapshot of the last finished bowl, taken on Completed before grantCookingRewards clears it; the serve path reads it
  void applyBuilds() { for(unsigned i=0;i<12;i++) { arena.build[i]=computePlayerBuild(levels[i],loadouts[i],&mastery[i]); applyGearToBuild(arena.build[i],gear.wears(i)); } }
  // Drain the arena's accumulated mastery XP grants into this Session's
@@ -9196,7 +9213,7 @@ struct Session {
    // reads the bowl's broth and tare.
    const auto outcome=cooking.step(in,presence);
    if(outcome==CookingOutcome::Completed) { lastCookedBroth=cooking.completedBroth; lastCookedTare=cooking.completedTare; grantCookingRewards(presence); if(cooking.restaurantEntry) { storyQuests.restaurant.pendingOverall=cooking.evaluation.overall; cooking.restaurantEntry=false; } if(cooking.competitionEntry) { storyQuests.competition.pending=judgeCompetitionBowl(cooking.evaluation); storyQuests.competition.hasPending=true; cooking.competitionEntry=false; } if(cooking.festivalEntry) { festival.pending=judgeCompetitionBowl(cooking.evaluation); festival.hasPending=true; if(festival.pending.remember) { const std::string won=grantFestivalTasting(&festival.lastRewardNames); festival.lastReward=won; festival.lastRewardName=won.empty()?"":kIngredients[static_cast<std::size_t>(ingredientIndex(won.c_str()))].name; } else { festival.lastReward.clear(); festival.lastRewardName.clear(); festival.lastRewardNames.clear(); } cooking.festivalEntry=false; } if(cooking.lateNightEntry) { lateNightSetCooked(quests); cooking.lateNightEntry=false; } if(cooking.missRamenEntry) { cooking.missRamenEntry=false; finishMissRamenErrand(presence); } applyBuilds(); meal.requireRelease(); }
-   else if(outcome==CookingOutcome::Served) { serveCustomerBowl(presence); meal.requireRelease(); }
+   else if(outcome==CookingOutcome::Served) { if(servingRegular) serveRegularBowl(presence); else serveCustomerBowl(presence); servingRegular=false; meal.requireRelease(); }
    else if(outcome==CookingOutcome::Closed) { meal.requireRelease(); }
    return;
   }
@@ -11128,15 +11145,20 @@ struct Session {
    if(action==CounterAction::Leave) { story.close(); progress.requireRelease(); }
    if(action==CounterAction::Kaedama) { if(startKaedamaCycle(presence)) { story.close(); progress.requireRelease(); } }
    if(action==CounterAction::FightAgain) startHungryFight(presence);
-   if(action==CounterAction::Talk) customer.openTalk();
+   if(action==CounterAction::Talk) { customer.nextRegular=dailyRegularWaitingLine(); customer.openTalk(); }
    if(action==CounterAction::Festival) { refreshFestivalContext(presence); festival.begin(FestivalStage::Hub); meal.requireRelease(); }
    if(action==CounterAction::Rest) restUntilMorning();
    if(action==CounterAction::Cook) {
     // Phase 3: the cooking modal shows the active order and offers to
     // serve the finished bowl. The hint is fixed at open: the Talk
     // action is unreachable while the modal is open.
-    cooking.serveOffered=customer.orderActive();
-    cooking.orderHint=customer.orderHint();
+    // Once Mabel's order is done, the day's counter regular takes the
+    // serve: the rotating regulars (counter_regulars.h) were written
+    // and tested but no game path ever served them.
+    servingRegular=!customer.orderActive() && dailyRegularWaiting();
+    cooking.serveOffered=customer.orderActive() || servingRegular;
+    cooking.orderHint=servingRegular?counterRegularOrderHint(clock.day):customer.orderHint();
+    cooking.serveTo=servingRegular?std::string(dailyCounterRegular(clock.day).name):std::string("Mabel");
     cooking.openCooking(loadouts,presence,meal.lastActor);
    }
    return;
