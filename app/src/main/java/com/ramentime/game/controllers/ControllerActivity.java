@@ -275,9 +275,12 @@ public final class ControllerActivity extends Activity {
   for(int slot=0;slot<SAVE_SLOTS;slot++) occupied[slot]=slotOccupied(slot);
   final int defaultRow=LobbyRows.slotDialogDefaultRow(newGame,occupied);
   final android.widget.ListView list=dialog.getListView();
+  final boolean padPresent=controllers!=null && !controllers.connected.isEmpty();
   if(defaultRow>=0 && list!=null) list.post(()->{
-   if(!dialog.isShowing() || list.isInTouchMode() || defaultRow>=list.getCount()) return;
-   list.requestFocus();
+   if(!dialog.isShowing() || defaultRow>=list.getCount()) return;
+   if(list.isInTouchMode() && !padPresent) return;
+   if(list.isInTouchMode()) list.requestFocusFromTouch();
+   else list.requestFocus();
    list.setSelection(defaultRow);
   });
  }
@@ -633,6 +636,19 @@ public final class ControllerActivity extends Activity {
    return true;
   };
   for(int which:new int[]{AlertDialog.BUTTON_NEGATIVE,AlertDialog.BUTTON_POSITIVE,AlertDialog.BUTTON_NEUTRAL}) { Button b=dialog.getButton(which); if(b!=null) b.setOnGenericMotionListener(listener); }
+  android.widget.ListView list=dialog.getListView();
+  if(list!=null) list.setOnGenericMotionListener((v,e)->{
+   if(!e.isFromSource(InputDevice.SOURCE_JOYSTICK) || e.getAction()!=MotionEvent.ACTION_MOVE) return false;
+   long now=SystemClock.uptimeMillis();
+   int y=vertical.axis(e.getDeviceId(),e.getAxisValue(MotionEvent.AXIS_HAT_Y),0f,now);
+   if(y==0) return Math.abs(e.getAxisValue(MotionEvent.AXIS_HAT_Y))>.5f;
+   int count=list.getCount();
+   if(count<=0) return true;
+   int pos=list.getSelectedItemPosition();
+   int next=pos==android.widget.AdapterView.INVALID_POSITION?(y>0?0:count-1):Math.max(0,Math.min(count-1,pos+y));
+   list.setSelection(next);
+   return true;
+  });
  }
  // Destructive dialogs share the new-game treatment: Cancel holds
  // initial focus and the D-pad hat steps between buttons, so a stray
