@@ -537,6 +537,18 @@ struct Session {
   if(!progress.openingVictory && progress.defeats<=0) return "";
   return worcesterLedgerText();
  }
+ // A newly found plaque says where the field guide stands. Both plaque
+ // sets (the 8 field-guide eggs and the 8 wave-3 plaques) count as one
+ // ledger line, as the Worcester Field Ledger does; WooBoxes already
+ // print their own count. Never names where the rest are.
+ std::string plaqueFieldGuideCountLine() const {
+  const auto ledger=worcesterLedger();
+  const int left=std::max(0,ledger.plaquesTotal-ledger.plaquesFound);
+  std::string out="Field guide: "+std::to_string(ledger.plaquesFound)+"/"+std::to_string(ledger.plaquesTotal)+" plaques found.";
+  if(left==0) out+=" Every plaque in Worcester is in the guide.";
+  else out+=" "+std::to_string(left)+(left==1?" plaque is":" plaques are")+" still out there.";
+  return out;
+ }
  FifthBowlEpilogue epilogue{};
  std::string epilogueText(unsigned presence) const {
   return epilogue.currentText(partyView(presence),worcesterLedger(),kaedama,customer.regularsServed);
@@ -10337,7 +10349,9 @@ struct Session {
      if(egg>=0) {
       releaseReadExamine(easterEggs,i);
       easterEggs.interact(static_cast<int>(i),egg,presence);
-      ambientText=easterEggs.text(presence); ambientTextTicks=bannerDwellTicks(ambientText,240,longerPrompts);
+      ambientText=easterEggs.text(presence);
+      if(!easterEggs.lastWasReread) ambientText+="\n"+plaqueFieldGuideCountLine();
+      ambientTextTicks=bannerDwellTicks(ambientText,240,longerPrompts);
       world.requireRelease(); return;
      }
     }
@@ -10901,7 +10915,9 @@ struct Session {
     if(!world.nearGate(i)) {
      const int p3=wave3Lore.nearestPlaque(world.area,world.walkers[i].x,world.walkers[i].z);
      if(p3>=0) {
+      const bool newPlaque=(wave3Lore.foundMask&(1u<<static_cast<unsigned>(p3)))==0;
       ambientText=wave3Lore.examine(p3,partyView(presence));
+      if(newPlaque) ambientText+="\n"+plaqueFieldGuideCountLine();
       ambientTextTicks=bannerDwellTicks(ambientText,300,longerPrompts);
       progress.changed();
       world.requireRelease(); return;
