@@ -306,16 +306,16 @@ int main() {
   DistrictWorld w; w.enter(1); w.area=AreaId::Canal;
   w.walkers[0]={6.5f,0.f};
   w.gateGuardName[1]="Kettle Warden";
-  require(w.gatePrompt(0)=="The Kettle Warden guards the east street to ???. Step inside its ramen shop and press Confirm to step inside, walk to the counter, and order.","gate prompt: a named guard still hides an unvisited destination");
+  require(w.gatePrompt(0)=="The Kettle Warden guards the east street to ???. Press Confirm at its ramen shop door to step inside, then walk to the counter and order.","gate prompt: a named guard still hides an unvisited destination");
   w.gateGuardName[1]="boss guarding this gate";
-  require(w.gatePrompt(0)=="A boss guards the east street to ???. Step inside its ramen shop and press Confirm to step inside, walk to the counter, and order.","gate prompt: the generic guard still hides an unvisited destination");
+  require(w.gatePrompt(0)=="A boss guards the east street to ???. Press Confirm at its ramen shop door to step inside, then walk to the counter and order.","gate prompt: the generic guard still hides an unvisited destination");
   w.gateGuardName[1]=nullptr;
   require(w.gatePrompt(0)=="East street: ???. Walk east to go.","gate prompt: the unguarded prompt hides an unvisited destination");
   w.visited|=(1u<<static_cast<unsigned>(AreaId::KelleySquare));
   w.gateGuardName[1]="Kettle Warden";
-  require(w.gatePrompt(0)=="The Kettle Warden guards the east street to Kelley Square. Step inside its ramen shop and press Confirm to step inside, walk to the counter, and order.","gate prompt: the named guard names a visited destination");
+  require(w.gatePrompt(0)=="The Kettle Warden guards the east street to Kelley Square. Press Confirm at its ramen shop door to step inside, then walk to the counter and order.","gate prompt: the named guard names a visited destination");
   w.gateGuardName[1]="boss guarding this gate";
-  require(w.gatePrompt(0)=="A boss guards the east street to Kelley Square. Step inside its ramen shop and press Confirm to step inside, walk to the counter, and order.","gate prompt: the generic guard names a visited destination");
+  require(w.gatePrompt(0)=="A boss guards the east street to Kelley Square. Press Confirm at its ramen shop door to step inside, then walk to the counter and order.","gate prompt: the generic guard names a visited destination");
   w.gateGuardName[1]=nullptr;
   require(w.gatePrompt(0)=="East street: Kelley Square. Walk east to go.","gate prompt: the unguarded prompt names a visited destination");
   // Through the real Session derivation: the guide head carries it.
