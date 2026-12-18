@@ -340,7 +340,7 @@ int main() {
  {
   HEAP_SESSION(s); exploreIn(s,AreaId::Market,1); grantVictory(s);
   for(int b=0;b<12;b++) defeatRecord(s,static_cast<BossId>(b));
-  require(s.victoryHandoffText()=="First, visit the ramen counter. Then go to Shrewsbury Street. Take the south gate via Shrewsbury Street.\nWalk to the trading floor and press Confirm (X) at its ramen shop door to step inside, then walk to the counter and order.","victory: from the Market the thirteenth seal names the district and the south gate");
+  require(s.victoryHandoffText()=="First, visit the ramen counter. Then go to Shrewsbury Street. Take the south gate via Shrewsbury Street to Quinsigamond Lake.\nWalk to the trading floor and press Confirm (X) at its ramen shop door to step inside, then walk to the counter and order.","victory: from the Market the thirteenth seal names the district and the south gate");
   require(lacks(s.victoryHandoffText(),"return to the Market"),"victory: the Market line names no return");
   for(const auto& def:kBossDefs) if(std::string(def.tier)=="regional") require(bossMapArea(def.id)!=AreaId::Market,"victory: no seal holder lives in the Market");
  }
