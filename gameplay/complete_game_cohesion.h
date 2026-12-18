@@ -186,6 +186,22 @@ inline std::string applyWooBoxMilestoneReward(
  return "";
 }
 
+// A find between milestones said nothing about the next reward, so
+// the bowls and tickets at 3, 6 and 10 were a surprise rather than a
+// reason to keep looking. After a non-milestone find this names the
+// next milestone, how many more it takes, and what it pays (the same
+// grants applyWooBoxMilestoneReward makes). "" at a milestone (its own
+// line already speaks) and once all ten are found.
+inline std::string wooBoxNextRewardLine(int foundCount) {
+ if (foundCount < 0 || foundCount >= 10 || foundCount == 3 || foundCount == 6) return "";
+ const int next = foundCount < 3 ? 3 : foundCount < 6 ? 6 : 10;
+ const char* reward = next == 3 ? "Ajitama Topping and +3 Noodle Tickets"
+                    : next == 6 ? "Artisan Ramen Bowl and +4 Noodle Tickets"
+                                : "Imperial Ramen Bowl and +6 Noodle Tickets";
+ const int more = next - foundCount;
+ return "Next WooBox reward at " + std::to_string(next) + "/10 (" + std::to_string(more) + " more): " + reward + ".";
+}
+
 // Cooking broth mastery rewards (first cook of any broth -> +2 tickets; 2 broths -> Paitan; 4 broths -> Chicken Broth).
 // The first-bowl XP is granted and stated once, at its actual amount,
 // by Session::grantCookingRewards; this text claims only tickets and

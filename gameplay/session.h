@@ -10968,6 +10968,7 @@ struct Session {
         for(int b=0;b<10;b++) if((wooBoxes.foundMask&(1u<<static_cast<unsigned>(b)))!=0u) ++found;
         const std::string ms=applyWooBoxMilestoneReward(found,presence,loadouts,meal);
         if(!ms.empty()) { applyBuilds(); ambientText+="\n"+ms; }
+        else if(const std::string nx=wooBoxNextRewardLine(found); !nx.empty()) ambientText+="\n"+nx;
        }
        progress.changed();
       }

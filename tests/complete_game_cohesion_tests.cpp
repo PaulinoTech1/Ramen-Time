@@ -1,5 +1,6 @@
 #include <cassert>
 #include <cstdio>
+#include <memory>
 #include <string>
 #include "gameplay/complete_game_cohesion.h"
 #include "gameplay/session.h"
@@ -56,6 +57,30 @@ static void testPhase2UnifiedEconomyAndSaveCompatibility() {
  assert(applyWooBoxMilestoneReward(3, 1u, s.loadouts, s.meal).find("Ajitama") != std::string::npos);
  assert(applyWooBoxMilestoneReward(6, 1u, s.loadouts, s.meal).find("Artisan") != std::string::npos);
  assert(applyWooBoxMilestoneReward(10, 1u, s.loadouts, s.meal).find("Imperial") != std::string::npos);
+ // Between milestones the find names the next reward and how far off it is.
+ assert(wooBoxNextRewardLine(0) == "Next WooBox reward at 3/10 (3 more): Ajitama Topping and +3 Noodle Tickets.");
+ assert(wooBoxNextRewardLine(1) == "Next WooBox reward at 3/10 (2 more): Ajitama Topping and +3 Noodle Tickets.");
+ assert(wooBoxNextRewardLine(2) == "Next WooBox reward at 3/10 (1 more): Ajitama Topping and +3 Noodle Tickets.");
+ assert(wooBoxNextRewardLine(4) == "Next WooBox reward at 6/10 (2 more): Artisan Ramen Bowl and +4 Noodle Tickets.");
+ assert(wooBoxNextRewardLine(5) == "Next WooBox reward at 6/10 (1 more): Artisan Ramen Bowl and +4 Noodle Tickets.");
+ assert(wooBoxNextRewardLine(7) == "Next WooBox reward at 10/10 (3 more): Imperial Ramen Bowl and +6 Noodle Tickets.");
+ assert(wooBoxNextRewardLine(9) == "Next WooBox reward at 10/10 (1 more): Imperial Ramen Bowl and +6 Noodle Tickets.");
+ // At a milestone its own line speaks; after ten there is nothing left.
+ for (int n : {-1, 3, 6, 10, 11}) assert(wooBoxNextRewardLine(n).empty());
+ // The promise matches what each milestone actually grants.
+ {
+  Session m;
+  for (int n : {1, 4, 7}) {
+   const std::string promise = wooBoxNextRewardLine(n);
+   const int next = n < 3 ? 3 : n < 6 ? 6 : 10;
+   const int before = m.meal.diners[0].tickets;
+   const std::string got = applyWooBoxMilestoneReward(next, 1u, m.loadouts, m.meal);
+   const int gained = m.meal.diners[0].tickets - before;
+   assert(promise.find("+" + std::to_string(gained) + " Noodle Tickets") != std::string::npos);
+   const char* item = next == 3 ? "Ajitama" : next == 6 ? "Artisan" : "Imperial";
+   assert(promise.find(item) != std::string::npos && got.find(item) != std::string::npos);
+  }
+ }
  assert((s.loadouts[0].ownedBowls & (1u << static_cast<unsigned>(bowlIndex("imperial")))) != 0u);
 
  // Cooking broth milestones
@@ -161,12 +186,47 @@ static void testPhase5FourActPacingAndVictorySummaries() {
  assert(s14.find("FINALE: THE FIFTH BOWL") != std::string::npos);
 }
 
+// A campaign WooBox find between milestones names the next reward on
+// the banner; a milestone find shows only its own unlock line.
+static void findMarketWooBox(Session& s) {
+ std::array<Input, 12> in{};
+ for (auto& i : in) i.connected = true;
+ s.world.walkers[0] = {kWooBoxes[0].x, kWooBoxes[0].z};
+ s.step(in, 1u);
+ auto press = in; press[0].interact = true;
+ s.step(press, 1u);
+ s.step(in, 1u);
+}
+static void testWooBoxFindNamesNextReward() {
+ assert(kWooBoxes[0].area == AreaId::Market);
+ auto prep = [](Session& s) {
+  s.setCompleteGameMode(true);
+  s.opening.stage = OpeningStage::Fight; s.progress.openingVictory = true;
+  s.world.enter(1); s.world.area = AreaId::Market; s.world.confirmHeld.fill(false); s.world.gateCooldown = 0;
+ };
+ {
+  auto sp = std::make_unique<Session>(); Session& s = *sp; prep(s);
+  findMarketWooBox(s);
+  assert(s.wooBoxes.foundCount() == 1);
+  assert(s.ambientText.find("Next WooBox reward at 3/10 (2 more): Ajitama Topping and +3 Noodle Tickets.") != std::string::npos);
+ }
+ {
+  auto sp = std::make_unique<Session>(); Session& s = *sp; prep(s);
+  s.wooBoxes.foundMask = static_cast<std::uint16_t>((1u << 5) | (1u << 6));
+  findMarketWooBox(s);
+  assert(s.wooBoxes.foundCount() == 3);
+  assert(s.ambientText.find("WOOBOX MILESTONE (3/10)") != std::string::npos);
+  assert(s.ambientText.find("Next WooBox reward") == std::string::npos);
+ }
+}
+
 int main() {
  testPhase1SnappyOnboardingAndFieldManual();
  testPhase2UnifiedEconomyAndSaveCompatibility();
  testPhase3TabbedCounterHub();
  testPhase4DiegeticStallsAndBossModifiers();
  testPhase5FourActPacingAndVictorySummaries();
+ testWooBoxFindNamesNextReward();
  std::printf("complete_game_cohesion_tests: ALL PASSED\n");
  return 0;
 }
