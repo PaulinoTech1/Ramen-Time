@@ -4379,6 +4379,27 @@ struct Session {
   out+=".";
   return out;
  }
+ // An open district shop pays a free heal, a 5-minute buff and a
+ // passport stamp (and, in a campaign, a first-taste ingredient), but
+ // the arrival banner never said one was waiting untasted. Same gate
+ // as the finds line; only shops already open are named, so nothing
+ // hints at a boss not yet beaten. Two names at most, then a count.
+ std::string areaUntastedShopsLine(AreaId area) const {
+  if(!progress.openingVictory && progress.defeats<=0) return "";
+  std::string names[2]; int n=0;
+  for(std::size_t i=0;i<kDistrictRamenShops.size();++i) {
+   const auto& shop=kDistrictRamenShops[i];
+   if(shop.area!=area) continue;
+   if(shop.requiredBoss!=BossId::Count && !bossProgress.bosses[static_cast<std::size_t>(shop.requiredBoss)].defeated) continue;
+   if((districtShopsTastedMask&(1u<<static_cast<unsigned>(i)))!=0u) continue;
+   if(n<2) names[n]=shop.shopName;
+   ++n;
+  }
+  if(n==0) return "";
+  if(n==1) return "Untasted ramen shop here: "+names[0]+".";
+  if(n==2) return "Untasted ramen shops here: "+names[0]+" and "+names[1]+".";
+  return std::to_string(n)+" untasted ramen shops here.";
+ }
  void showArrivalBanner(unsigned presence) {
   if(!world.areaValid()) return; // district depth 5: corrupt area shows no banner
   // Gate audit 2026-12-08: start the camera glide on the crossing
@@ -4410,7 +4431,8 @@ struct Session {
   if(showSign) districtSignShownMask|=areaBit;
   if(showSettled) districtSettledShownMask|=areaBit;
   ambientText=actPrefix+"Now entering "+areaShortName(world.area)+".\n"+line+"\n"+districtAtmosphereNote(world.area,clock.hour(),weather,inInterior())+detail;
-  const std::string finds=areaFindsLeftLine(world.area);
+  std::string finds=areaFindsLeftLine(world.area);
+  if(const std::string shops=areaUntastedShopsLine(world.area); !shops.empty()) finds+=(finds.empty()?"":" ")+shops;
   if(!finds.empty()) ambientText+="\n"+finds;
   if(world.visits[static_cast<std::size_t>(world.area)]<=1) { const std::string crew=crewMomentText(CrewMoment::Arrival,companions.mask,static_cast<int>(world.area),areaShortName(world.area)); if(!crew.empty()) ambientText+="\n"+crew; }
   // District depth 4: the detail banner carries new information

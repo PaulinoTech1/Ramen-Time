@@ -148,6 +148,33 @@ int main(){
   const auto rest=s.areaFindsLeftLine(AreaId::Canal);
   require(rest.empty() || (has(rest,"plaque") && !has(rest,"WooBox")),"a found WooBox drops out");
  }
+ // The arrival banner names an open district shop not yet tasted.
+ {
+  HEAP_SESSION(s); exploreIn(s,AreaId::Canal);
+  require(s.areaUntastedShopsLine(AreaId::ShrewsburyStreet).empty(),"the opening banner names no shop");
+  s.progress.openingVictory=true;
+  require(s.areaUntastedShopsLine(AreaId::ShrewsburyStreet)=="Untasted ramen shop here: Restaurant Row Tasting Hall.","an always-open shop is named");
+  require(s.areaUntastedShopsLine(AreaId::Canal).empty(),"a shop behind an unbeaten boss is not named");
+  s.bossProgress.bosses[static_cast<std::size_t>(BossId::KettleWarden)].defeated=true;
+  require(s.areaUntastedShopsLine(AreaId::Canal)=="Untasted ramen shop here: The Harding Kettle.","beating the district boss opens and names its shop");
+  s.world.visits[1]=3; s.ambientText.clear(); s.ambientTextTicks=0; s.showArrivalBanner(1u);
+  require(has(s.ambientText,"\nStill unfound here: 3 plaques and 1 WooBox. Untasted ramen shop here: The Harding Kettle."),"the shop shares the finds line");
+  for(std::size_t i=0;i<kDistrictRamenShops.size();++i) if(kDistrictRamenShops[i].area==AreaId::Canal) s.districtShopsTastedMask|=1u<<static_cast<unsigned>(i);
+  require(s.areaUntastedShopsLine(AreaId::Canal).empty(),"a tasted shop drops out");
+  s.ambientText.clear(); s.ambientTextTicks=0; s.showArrivalBanner(1u);
+  require(!has(s.ambientText,"Untasted ramen"),"the banner drops it once tasted");
+  s.bossProgress.bosses[static_cast<std::size_t>(BossId::Glassbeak)].defeated=true;
+  s.bossProgress.bosses[static_cast<std::size_t>(BossId::ChalkComb)].defeated=true;
+  require(s.areaUntastedShopsLine(AreaId::WorcesterCommon)=="Untasted ramen shops here: The Conservatory and The Proof Kitchen.","two open shops are both named");
+  s.bossProgress.bosses[static_cast<std::size_t>(BossId::Bellringer)].defeated=true;
+  require(s.areaUntastedShopsLine(AreaId::WorcesterCommon)=="3 untasted ramen shops here.","three or more become a count");
+  // A district with only a shop still gets the line on its own.
+  for(int i=0;i<kWooBoxCount;i++) if(kWooBoxes[static_cast<std::size_t>(i)].area==AreaId::ElmPark) s.wooBoxes.foundMask|=static_cast<std::uint16_t>(1u<<static_cast<unsigned>(i));
+  for(std::size_t i=0;i<kHistoricalEasterEggs.size();++i) if(kHistoricalEasterEggs[i].area==AreaId::ElmPark) s.easterEggs.found[i]=true;
+  for(const auto& p:kWave3Plaques) if(p.area==AreaId::ElmPark) s.wave3Lore.foundMask|=static_cast<std::uint8_t>(1u<<static_cast<unsigned>(p.index));
+  require(s.areaFindsLeftLine(AreaId::ElmPark).empty(),"Elm Park finds are all found");
+  require(has(s.areaUntastedShopsLine(AreaId::ElmPark),"Untasted ramen shop here: "),"Elm Park's always-open shop is named");
+ }
  std::cout<<"district_depth5 "<<checks<<" checks pass\n";
  return 0;
 }
