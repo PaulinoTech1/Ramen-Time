@@ -9215,7 +9215,7 @@ struct Session {
    {
     const Arena& calloutArena=regional.has_value()?regional->arena():arena;
     companions.observeCallouts(calloutArena,presence&~companions.mask,inLiveFight);
-    {
+    if(ambientText.empty() || ambientTextTicks<=0) {
      std::string line=companions.takeCallout();
      if(!line.empty()) postBanner(line,bannerDwellTicks(line,180,longerPrompts),BannerPriority::Low);
     }
