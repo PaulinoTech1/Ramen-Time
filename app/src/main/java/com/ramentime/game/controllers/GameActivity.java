@@ -1070,10 +1070,11 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   // in the side gaps (VideoFramePolicy). Touches are consumed silently
   // (no tap-to-skip: skip is a fresh L2 edge only, through the single
   // native scan path; action buttons never skip).
-  videoBackdrop=new View(this); videoBackdrop.setBackgroundColor(0xFF000000); videoBackdrop.setVisibility(View.GONE); videoBackdrop.setFocusable(false); videoBackdrop.setElevation(1);
+  float videoElevation=Math.round(16*getResources().getDisplayMetrics().density);
+  videoBackdrop=new View(this); videoBackdrop.setBackgroundColor(0xFF000000); videoBackdrop.setVisibility(View.GONE); videoBackdrop.setFocusable(false); videoBackdrop.setElevation(videoElevation);
   videoBackdrop.setOnTouchListener((v,e)->true);
   layout.addView(videoBackdrop,new FrameLayout.LayoutParams(-1,-1,Gravity.TOP|Gravity.LEFT));
-  videoView=new android.view.TextureView(this); videoView.setVisibility(View.GONE); videoView.setFocusable(false);
+  videoView=new android.view.TextureView(this); videoView.setVisibility(View.GONE); videoView.setFocusable(false); videoView.setElevation(videoElevation);
   videoView.setOnTouchListener((v,e)->true);
   videoView.setSurfaceTextureListener(new android.view.TextureView.SurfaceTextureListener() {
    public void onSurfaceTextureAvailable(android.graphics.SurfaceTexture texture,int width,int height) { if(videoStartedId!=0 && videoPlayer==null && videoStartPending) videoStartPlayer(videoStartedId); }
@@ -1083,6 +1084,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   });
   layout.addView(videoView,new FrameLayout.LayoutParams(-1,-1,Gravity.TOP|Gravity.LEFT));
   layout.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{ if(l!=ol || t!=ot || r!=or || b!=ob) applyVideoFrame(); });
+  getWindow().setFormat(android.graphics.PixelFormat.OPAQUE);
   setContentView(layout);
   installSurfaceTouchListener(surface!=null?surface:vulkanSurface);
   publish();
@@ -1402,7 +1404,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    boolean hubSurface=paused || inCounter || inBuilder || inCooking || inChallenge || inSoy;
    boolean staggerNow=liveFight && staggerCueActive();
    if(liveFight) {
-    liquidGlassDialogueBg.setColor(highContrastUi?0xEE0E121A:0xBE10141E);
+    liquidGlassDialogueBg.setColor(highContrastUi?0xEE0E121A:0xE0120E0C);
     liquidGlassDialogueBg.setStroke(Math.max(1,Math.round(1.75f*d)),staggerNow?0xFFFFD24C:0xCCA86A28);
    } else if(hubSurface) {
     liquidGlassDialogueBg.setColor(highContrastUi?0xF4121620:0xEA171C28);
@@ -2919,7 +2921,8 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   openingViewportCached=openingViewport;
   runOnUiThread(()->{ arenaViewportExtended=openingViewport; applyArenaViewport(); });
  }
- if(fightActiveCached && !fight) runOnUiThread(()->{ if(controllers!=null) controllers.drainDeferredJoins(); });
+ if(!fightActiveCached && fight) runOnUiThread(()->{ if(voice!=null) voice.stop(); });
+if(fightActiveCached && !fight) runOnUiThread(()->{ if(controllers!=null) controllers.drainDeferredJoins(); });
  fightActiveCached=fight; controllers.fightActive=fight;
  // DualSense adaptive triggers (Bluetooth relay, else USB-C), live fights only:
  // R2 builds with the DualSense player's throw charge

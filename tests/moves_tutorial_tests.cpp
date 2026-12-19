@@ -111,11 +111,14 @@ int main() {
  // The campaign keeps hands-on drills and one explicit acknowledgement per drill.
  {
   Session s=freshGame(); s.setCompleteGameMode(true); acceptOffer(s,1);
-  require(s.tutorial.roosterAfterPractice && contains(s.fieldManualHudText(1),"Lesson 1 of 8"),"opening uses eight hands-on drills");
+  require(s.tutorial.roosterAfterPractice && contains(s.fieldManualHudText(1),"Lesson 1 of 9"),"opening uses nine hands-on drills");
+  int stepNum=1;
   for(auto lesson:kOpeningPracticeLessons) {
    require(s.tutorial.lesson==lesson,"short opening uses the expected lesson order");
    if(lesson==TutorialLesson::Done) break;
    s.tutorial.advance(s.arena,1);
+   require(contains(s.tutorial.stepAttributionLine(),"Lesson "+std::to_string(stepNum)+":"),"opening step credit matches sequential lesson count");
+   ++stepNum;
   }
   s.step(idle(),1);
   auto confirm=idle(); confirm[0].interact=true;

@@ -5220,6 +5220,7 @@ struct Session {
   for(unsigned i=0;i<12;i++) if((effPresence&(1u<<i))!=0) { auto& p=regional->arena().players[i]; p.x=-1.5f+static_cast<float>(i%4); p.z=3.f-1.5f*static_cast<float>(i/4); }
   companions.resetForFight(regional->bossMaxHealth());
   regionalParticipantMask=presence&4095u;
+  clearNpcDialogueOnFightStart();
   return true;
  }
  // Start a regional boss fight from its world trigger. The party spawns
@@ -5356,6 +5357,8 @@ struct Session {
   meal.beginFight();
   story.close();
   cat.close();
+  clearNpcDialogueOnFightStart();
+  ambientText.clear(); ambientTextTicks=0;
   forceCloseMap(map); // S1 parity with startSuiteEncounter; a no-op when the map is closed
   return true;
  }
@@ -6132,6 +6135,20 @@ struct Session {
   npcDialogueBanner=ambientText;
   npcDialogueSpeech=std::move(line);
   npcDialoguePending=!npcDialogueSpeech.empty();
+ }
+ void clearNpcDialogueOnFightStart() {
+  npcDialogueBanner.clear();
+  npcDialogueSpeech.clear();
+  npcDialoguePending=false;
+  chats.close();
+  crazyNpc.dismiss(); crazyNpc.dodgeHeld=false;
+  eggPreacher.dismiss(); eggPreacher.dodgeHeld=false;
+  falseFlag.dismiss(); falseFlag.dodgeHeld=false;
+  visionary.dismiss(); visionary.dodgeHeld=false;
+  fourChickens.dismiss(); fourChickens.dodgeHeld=false;
+  eightChickens.dismiss(); eightChickens.dodgeHeld=false;
+  fourLives.dismiss(); fourLives.dodgeHeld=false;
+  ajitamaOrDeath.dismiss(); ajitamaOrDeath.dodgeHeld=false;
  }
  int ambientTextTicks{};
  // XP pop-up (Boss 2026-12-13): transient celebratory card queue,
@@ -8263,7 +8280,7 @@ struct Session {
  // re-trigger). Found by the video-cutscene tests 2026-11-16; the
  // strand pre-exists video (beats strand identically) and is reachable
  // on device via pause-menu Restart, which has no cinematic guard.
- void startHungryFight(unsigned presence) { closeQteCooldown=300;blackHoleQteFired=false;bossCluckCountdown=360;rearmPhaseCinematics();transitionCutscene.reset();videoPending=0;cinematicDef=nullptr;cinematic.reset();phaseCinematicTarget=-1;if(fortuneBlocking() || genoScene.active || domainShowScene.active) return; forceCloseMap(map); progress.beginRun(RunKind::Rematch); chats.close(); winter.progress.close(); winter.continuation.close(); world.returnMarket(); arena=makeOpeningFight(); applyBuilds(); companions.syncSlots(presence,false); arena.companionMask=companions.mask; arena.setPresence(companions.effectivePresence(presence)); { const int h=std::max(1,CompanionState::countBits(presence)); companions.resetForFight(scalingHealthFor(goldenOpeningScaling(),h)*arena.finalPhase); } meal.applyHunger(arena); meal.beginFight(); story.close(); cat.close(); }
+ void startHungryFight(unsigned presence) { closeQteCooldown=300;blackHoleQteFired=false;bossCluckCountdown=360;rearmPhaseCinematics();transitionCutscene.reset();videoPending=0;cinematicDef=nullptr;cinematic.reset();phaseCinematicTarget=-1;if(fortuneBlocking() || genoScene.active || domainShowScene.active) return; forceCloseMap(map); progress.beginRun(RunKind::Rematch); clearNpcDialogueOnFightStart(); ambientText.clear(); ambientTextTicks=0; winter.progress.close(); winter.continuation.close(); world.returnMarket(); arena=makeOpeningFight(); applyBuilds(); companions.syncSlots(presence,false); arena.companionMask=companions.mask; arena.setPresence(companions.effectivePresence(presence)); { const int h=std::max(1,CompanionState::countBits(presence)); companions.resetForFight(scalingHealthFor(goldenOpeningScaling(),h)*arena.finalPhase); } meal.applyHunger(arena); meal.beginFight(); story.close(); cat.close(); }
  // RESTART FIGHT: resets only the fight (with current hunger). During the opening it only resets the hidden fight.
  void restartFight(unsigned presence) { if(fortuneBlocking() || genoScene.active || domainShowScene.active) return; if(!opening.fightReady()) { rearmPhaseCinematics();transitionCutscene.reset();videoPending=0;cinematicDef=nullptr;cinematic.reset();phaseCinematicTarget=-1;arena=makeOpeningFight(); meal.counterOpen=false; return; } startHungryFight(presence); }
  // REGIONAL RESTART (Batch S0, A7): rebuilds the active regional

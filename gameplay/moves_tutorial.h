@@ -40,7 +40,7 @@ inline constexpr int kTutorialLessonCount=21; // Done is the completion card, no
 inline constexpr int kTutorialSkipHoldTicks=90;
 inline constexpr int kOpeningPracticeExitTicks=30;
 inline constexpr std::array kOpeningPracticeLessons{
- TutorialLesson::Move,TutorialLesson::Pickup,TutorialLesson::HitTarget,
+ TutorialLesson::Move,TutorialLesson::Pickup,TutorialLesson::LockOn,TutorialLesson::HitTarget,
  TutorialLesson::ChargeTogether,TutorialLesson::Revive,TutorialLesson::Cure,
  TutorialLesson::Poison,TutorialLesson::Qte,TutorialLesson::Done
 };
@@ -102,14 +102,22 @@ struct MovesTutorial {
   }
   return "Lesson";
  }
+ int lessonNumber(TutorialLesson target) const {
+  if(roosterAfterPractice) {
+   const auto it=std::find(kOpeningPracticeLessons.begin(),kOpeningPracticeLessons.end(),target);
+   if(it!=kOpeningPracticeLessons.end()) return static_cast<int>(it-kOpeningPracticeLessons.begin())+1;
+  }
+  return static_cast<int>(target)+1;
+ }
  std::string stepAttributionLine() const {
   if(lastCompletedLesson<0 || lastCompletedLesson>=kTutorialLessonCount || lastActorSlot<0 || lastActorSlot>=12) return "";
   const unsigned slot=static_cast<unsigned>(lastActorSlot);
   const auto completed=static_cast<TutorialLesson>(lastCompletedLesson);
+  const int num=lessonNumber(completed);
   if(lastAdvanceWasSkip) {
-   return std::string(playerName(slot))+" (P"+std::to_string(slot+1)+") skipped Lesson "+std::to_string(lastCompletedLesson+1)+": "+lessonShortTitle(completed)+".";
+   return std::string(playerName(slot))+" (P"+std::to_string(slot+1)+") skipped Lesson "+std::to_string(num)+": "+lessonShortTitle(completed)+".";
   }
-  return std::string(playerName(slot))+" (P"+std::to_string(slot+1)+") completed Lesson "+std::to_string(lastCompletedLesson+1)+": "+lessonShortTitle(completed)+"!";
+  return std::string(playerName(slot))+" (P"+std::to_string(slot+1)+") completed Lesson "+std::to_string(num)+": "+lessonShortTitle(completed)+"!";
  }
  // The offer watch. Returns true on a fresh Dodge edge. Never
  // consumes Confirm: the press falls through to the opening.
@@ -595,8 +603,7 @@ inline std::string tutorialText(const MovesTutorial& t,unsigned presence=1u,bool
   out+=t.roosterAfterPractice?"Press {Confirm} to face the Practice Rooster.":"Press {Confirm} to continue.";
   return out;
  }
- const auto openingStep=std::find(kOpeningPracticeLessons.begin(),kOpeningPracticeLessons.end(),t.lesson);
- const int n=t.roosterAfterPractice?static_cast<int>(openingStep-kOpeningPracticeLessons.begin())+1:static_cast<int>(t.lesson)+1;
+ const int n=t.lessonNumber(t.lesson);
  const int total=t.roosterAfterPractice?static_cast<int>(kOpeningPracticeLessons.size())-1:kTutorialLessonCount;
  out+="Lesson "+std::to_string(n)+" of "+std::to_string(total)+": ";
  if(t.awaitingConfirm) {

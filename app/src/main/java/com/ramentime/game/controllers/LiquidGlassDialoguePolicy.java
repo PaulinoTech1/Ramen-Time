@@ -16,7 +16,7 @@ final class LiquidGlassDialoguePolicy {
  static final int PRIORITY_COMBAT_CUE     = 4;
  /** Standard translucent liquid-glass fill: 83% deep indigo-charcoal.
   * Keeps opaque cream/gold text well above 4.5:1 even over bright snow (0xFFFFFF). */
- static final int DIALOGUE_FILL_ARGB          = 0xD4141822;
+ static final int DIALOGUE_FILL_ARGB          = 0xE8121010;
  /** High-contrast accessibility fill: 94% deep obsidian. */
  static final int DIALOGUE_HIGH_CONTRAST_ARGB = 0xF010131A;
  /** Restrained glass rim highlight: 66% warm parchment. */
