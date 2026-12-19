@@ -32,6 +32,7 @@ layout(set = 0, binding = 0) uniform FrameUbo {
     mat4 shadowMatrix;
     vec4 biasParams;     // b0, b1, tauMax, shadowFloor
     uvec4 dynShadowMask; // xy = 64-bit dynamic shadow mask, z = texturesOn, w = logoOn
+    vec4 clipRot;        // logical->framebuffer clip rotation (surface pre-transform inverse)
 } u;
 
 layout(set = 0, binding = 1) uniform sampler2D uAlbedoAtlas;
@@ -63,7 +64,7 @@ void main() {
     vec3 texAlbedo = vec3(1.0);
     if (vTexSlotPlus1 == 17u) {
         texAlbedo = (u.dynShadowMask.w != 0u) ? texture(uLogoTex, vUv).rgb : vec3(0.55, 0.12, 0.10);
-    } else if (vTexSlotPlus1 > 0u && u.dynShadowMask.z != 0u) {
+    } else if (vTexSlotPlus1 > 0u && vTexSlotPlus1 <= 16u && u.dynShadowMask.z != 0u) {
         float slot = float(vTexSlotPlus1 - 1u);
         vec2 tileXY = vec2(mod(slot, 4.0), floor(slot * 0.25));
         vec2 tileUv = mix(vec2(0.5 / 64.0), vec2(63.5 / 64.0), clamp(vUv, 0.0, 1.0));

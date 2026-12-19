@@ -15,7 +15,8 @@ void main() {
  vec3 texAlbedo=vec3(1.);
  if(vMaterial.x>=0. && u.options.z>.5) {
   vec2 tileXY=vec2(mod(vMaterial.x,4.),floor(vMaterial.x/4.));
-  texAlbedo=texture(albedoAtlas,(tileXY+vUv)*.25).rgb;
+  vec2 tileUv=mix(vec2(.5/64.),vec2(63.5/64.),clamp(vUv,0.,1.));
+  texAlbedo=texture(albedoAtlas,(tileXY+tileUv)*.25).rgb;
  }
  vec2 tile=world.xz*.5;
  vec2 edge=abs(fract(tile+.5)-.5);

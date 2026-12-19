@@ -47,7 +47,8 @@ void main() {
  // PBR-lite, mirroring the GLES path: dielectric diffuse plus a small
  // Blinn-Phong specular from roughness/metalness, plus cheap contact AO.
  // View direction is derived from the tilt uniforms (0, tiltZ, tiltY).
- vec3 viewDir=normalize(vec3(0.,u.cam.w,u.cam.z));
+ vec3 rawViewDir=vec3(0.,u.cam.w,u.cam.z);
+ vec3 viewDir=dot(rawViewDir,rawViewDir)>1e-8?normalize(rawViewDir):vec3(0.,0.,1.);
  vec3 halfDir=normalize(lightDir+viewDir);
  float roughness=clamp(vMaterial.y,0.,1.);
  float metalness=clamp(vMaterial.z,0.,1.);
