@@ -30,10 +30,10 @@ struct GpuClock {
     supported = false;
     GLint n = 0;
     glGetIntegerv(GL_NUM_EXTENSIONS, &n);
-    for (GLint i = 0; i < n; i++)
-      if (std::strcmp(reinterpret_cast<const char *>(glGetStringi(GL_EXTENSIONS, i)),
+    for (GLint i = 0; i < n; i++) { const auto *ext = reinterpret_cast<const char *>(glGetStringi(GL_EXTENSIONS, i));
+      if (ext && std::strcmp(ext,
                       "GL_EXT_disjoint_timer_query") == 0)
-        supported = true;
+        supported = true; }
     if (!supported)
       return;
     gen = reinterpret_cast<PFNGLGENQUERIESEXTPROC>(eglGetProcAddress("glGenQueriesEXT"));

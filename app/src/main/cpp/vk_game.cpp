@@ -44,6 +44,7 @@ struct VkGame::Impl {
  PFN_vkGetPastPresentationTimingGOOGLE past{};
  unsigned frameCount{}; double gpuMs{-1}; uint32_t lastPresentID{}; uint64_t lastPresentNs{};
  std::array<double,120> intervals{}; size_t intervalCount{};
+ std::vector<VkPastPresentationTimingGOOGLE> pastTimes;
  ~Impl() { release(); }
  void releaseTarget() {
   if(!device) return;
@@ -90,6 +91,7 @@ struct VkGame::Impl {
    extent.width=std::clamp(uint32_t(w),caps.minImageExtent.width,caps.maxImageExtent.width);
    extent.height=std::clamp(uint32_t(h),caps.minImageExtent.height,caps.maxImageExtent.height);
   }
+  if(extent.width==0||extent.height==0) throw std::runtime_error("Swapchain extent is zero");
   VkSwapchainCreateInfoKHR sc{}; sc.sType=VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR; sc.surface=surface;
   sc.minImageCount=std::max(2u,caps.minImageCount); if(caps.maxImageCount) sc.minImageCount=std::min(sc.minImageCount,caps.maxImageCount);
   sc.imageFormat=surfaceFormat; sc.imageColorSpace=VK_COLOR_SPACE_SRGB_NONLINEAR_KHR; sc.imageExtent=extent; sc.imageArrayLayers=1;
@@ -149,6 +151,7 @@ struct VkGame::Impl {
   } catch(...) { for(auto m:modules) if(m) vkDestroyShaderModule(device,m,nullptr); throw; }
  }
  void initialize(ANativeWindow* w) {
+  if(!w) throw std::runtime_error("ANativeWindow is null");
   window=w; ANativeWindow_acquire(window);
   VkApplicationInfo app{}; app.sType=VK_STRUCTURE_TYPE_APPLICATION_INFO; app.apiVersion=VK_API_VERSION_1_1; app.pApplicationName="Ramen Time experimental Vulkan";
   const char* extensions[]={VK_KHR_SURFACE_EXTENSION_NAME,VK_KHR_ANDROID_SURFACE_EXTENSION_NAME}; VkInstanceCreateInfo ic{}; ic.sType=VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO; ic.pApplicationInfo=&app; ic.enabledExtensionCount=2; ic.ppEnabledExtensionNames=extensions; check(vkCreateInstance(&ic,nullptr,&instance),"game instance");
@@ -200,9 +203,9 @@ struct VkGame::Impl {
  }
  void presentation() {
   if(!past) return; uint32_t n=0; check(past(device,chain,&n,nullptr),"game timing count"); if(!n) return;
-  std::vector<VkPastPresentationTimingGOOGLE> times(n); auto result=past(device,chain,&n,times.data()); if(result!=VK_INCOMPLETE) check(result,"game past timings");
-  std::sort(times.begin(),times.begin()+n,[](const auto& a,const auto& b){return a.presentID<b.presentID;});
-  for(uint32_t i=0;i<n;i++) { const auto& t=times[i]; if(t.presentID<=lastPresentID||!t.actualPresentTime) continue; if(t.presentID==lastPresentID+1 && lastPresentNs && t.actualPresentTime>lastPresentNs) { intervals[intervalCount%intervals.size()]=double(t.actualPresentTime-lastPresentNs)/1e6; ++intervalCount; } lastPresentID=t.presentID; lastPresentNs=t.actualPresentTime; }
+ pastTimes.resize(n); auto result=past(device,chain,&n,pastTimes.data()); if(result!=VK_INCOMPLETE) check(result,"game past timings");
+  std::sort(pastTimes.begin(),pastTimes.begin()+n,[](const auto& a,const auto& b){return a.presentID<b.presentID;});
+  for(uint32_t i=0;i<n;i++) { const auto& t=pastTimes[i]; if(t.presentID<=lastPresentID||!t.actualPresentTime) continue; if(t.presentID==lastPresentID+1 && lastPresentNs && t.actualPresentTime>lastPresentNs) { intervals[intervalCount%intervals.size()]=double(t.actualPresentTime-lastPresentNs)/1e6; ++intervalCount; } lastPresentID=t.presentID; lastPresentNs=t.actualPresentTime; }
  }
  void end() {
   std::memcpy(mapped,vertices.data(),vertices.size()*sizeof(LitVertex)); std::memcpy(static_cast<char*>(mapped)+instanceOffset,instances.data(),instances.size()*sizeof(float));
