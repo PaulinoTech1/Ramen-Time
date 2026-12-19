@@ -61,6 +61,15 @@ int main() {
   require(s.world.area==AreaId::Market,"retreat: Collect in the Canal returns the party to the Market");
   require(s.progress.revision!=before,"retreat: returning to the Market bumps the autosave revision");
  }
+ // 4. Idle exploration does not churn the autosave revision (moved from
+ // save_load_soak_tests.cpp so that soak avoids compiling Session::step).
+ {
+  HEAP_SESSION(s); exploreIn(s,AreaId::Market,15u);
+  const int rev=s.progress.revision;
+  const auto in=idle();
+  for(int t=0;t<600;t++) s.step(in,15u);
+  require(s.progress.revision==rev,"idle exploration does not churn autosave revision");
+ }
  std::cout<<"autosave_trigger: "<<checks<<" checks passed\n";
  return 0;
 }
