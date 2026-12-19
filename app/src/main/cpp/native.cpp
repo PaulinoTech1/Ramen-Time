@@ -3884,13 +3884,6 @@ void drawBossArenaVenue(ramen::BossId id, bool opening = false) {
    box(b.x, b.y - b.hy * 0.12f, b.z + b.hz * 0.88f, b.hx * 0.55f, 0.06f, 0.03f, 0.92f, 0.72f, 0.24f); // warm ticket slot trim
    continue;
   }
-  if (b.kind == ramen::ShopInteriorKind::TicketMachine) {
-   box(b.x, b.y * 0.55f, b.z, b.hx, b.hy * 0.55f, b.hz, 0.22f, 0.24f, 0.28f); // dark kiosk base
-   box(b.x, b.y + b.hy * 0.22f, b.z, b.hx * 0.90f, b.hy * 0.48f, b.hz * 0.85f, 0.28f, 0.30f, 0.35f); // upper housing
-   box(b.x, b.y + b.hy * 0.28f, b.z + b.hz * 0.86f, b.hx * 0.65f, b.hy * 0.28f, 0.02f, 0.78f, 0.86f, 0.92f); // lit screen
-   box(b.x, b.y - b.hy * 0.12f, b.z + b.hz * 0.88f, b.hx * 0.55f, 0.06f, 0.03f, 0.92f, 0.72f, 0.24f); // warm ticket slot trim
-   continue;
-  }
   box(b.x, b.y, b.z, b.hx, b.hy, b.hz, b.r, b.g, b.b);
   if (b.kind == ramen::ShopInteriorKind::SteamPot) {
    const std::uint64_t t = session.regionalActive() ? session.regional->arena().ticks : session.arena.ticks;
