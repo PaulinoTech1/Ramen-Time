@@ -69,7 +69,7 @@ inline ScalingTable goldenOpeningScaling() { return {600,450,true}; }
 // here, once, for every fight that latches HP.
 inline int partyHealthExtras(int partySize) {
  const int n=std::clamp(partySize,1,12);
- return std::min(n-1,3);
+ return std::min(n-1,6);
 }
 inline int partyHealthStep(int perPlayer) {
  if(perPlayer<=0) return perPlayer;
