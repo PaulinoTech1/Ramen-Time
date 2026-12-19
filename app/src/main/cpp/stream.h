@@ -116,7 +116,8 @@ struct VertexStream {
     if (commandCount == commands.size() || cursor + bytes > capacity)
       drain();
     const auto offset = cursor;
-    std::memcpy(staging.data() + cursor, data, bytes);
+    if (bytes > 0)
+      std::memcpy(staging.data() + cursor, data, bytes);
     cursor = (cursor + bytes + 15) & ~GLintptr(15);
     return offset;
   }
@@ -174,6 +175,10 @@ struct VertexStream {
     ++wraps;
   }
   void end() {
+    if (fences[current]) {
+      glDeleteSync(fences[current]);
+      fences[current] = nullptr;
+    }
     fences[current] = glFenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE, 0);
     if (!fences[current])
       throw std::runtime_error("GL stream fence allocation failed");
