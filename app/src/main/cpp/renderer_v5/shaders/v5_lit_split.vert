@@ -88,14 +88,17 @@ void main() {
         else if (tag == 6u)  pos.z += 3.0 * u.actorPose.z;
         // Street gait shares the actor and bar channels with the GLES path.
         if (tag == 21u || tag == 22u) {
-            float hip = 0.72 * u.bars.z;
+            float hip = max(0.72 * u.bars.z, 1e-4);
             float lift = tag == 21u ? u.bars.x : u.bars.y;
             float swing = tag == 21u ? u.actorPose.z : -u.actorPose.z;
             float weight = clamp(1.0 - pos.y / hip, 0.0, 1.0);
             pos.yz += weight * vec2(lift, swing);
             if (weight > 0.0 && weight < 1.0) {
-                normal.y = (normal.y + swing / hip * normal.z) / (1.0 - lift / hip);
-                normal = normalize(normal);
+                float denom = 1.0 - lift / hip;
+                if (abs(denom) > 1e-4) {
+                    normal.y = (normal.y + swing / hip * normal.z) / denom;
+                    normal = normalize(normal);
+                }
             }
         } else if (tag == 23u || tag == 24u) {
             float shoulder = 1.12 * u.bars.z;
@@ -158,7 +161,8 @@ void main() {
         float pool = max(0.0, 1.0 - dot(d, d) / 24.0);
         ambient += vec3(0.25, 0.12, 0.043) * pool * pool * indoor;
     }
-    vec3 viewDir = normalize(vec3(0.0, u.cam.w, u.cam.z));
+    vec3 rawViewDir = vec3(0.0, u.cam.w, u.cam.z);
+    vec3 viewDir = dot(rawViewDir, rawViewDir) > 1e-8 ? normalize(rawViewDir) : vec3(0.0, 0.0, 1.0);
     float rim = 1.0 - max(0.0, dot(normal, viewDir));
     float edgeLight = smoothstep(0.62, 0.94, rim) * smoothstep(-0.12, 0.72, normal.y);
     ambient += mix(vec3(0.075, 0.12, 0.20), vec3(0.18, 0.11, 0.065), indoor) * edgeLight;
@@ -183,7 +187,7 @@ void main() {
     vShadowUv = vec3(sc.xy / max(sc.w, 1e-6) * 0.5 + 0.5, sc.z / max(sc.w, 1e-6));
 
     // NaN-safe C^1 CVX-Bias vertex hoist (R5-07 & R5-08)
-    float b0 = u.biasParams.x, b1 = u.biasParams.y, tauMax = u.biasParams.z;
+    float b0 = u.biasParams.x, b1 = u.biasParams.y, tauMax = max(u.biasParams.z, 1e-4);
     float onePlusT2 = 1.0 + tauMax * tauMax;
     float cStar = inversesqrt(onePlusT2);
     float slope = -(onePlusT2 / cStar) / tauMax;
