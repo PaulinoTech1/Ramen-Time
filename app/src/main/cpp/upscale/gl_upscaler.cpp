@@ -11,7 +11,7 @@ constexpr const char* kFragment="#version 300 es\nprecision mediump float; unifo
 GLuint compile(GLenum type,const char* source) {
  const GLuint s=glCreateShader(type); glShaderSource(s,1,&source,nullptr); glCompileShader(s);
  GLint ok=0; glGetShaderiv(s,GL_COMPILE_STATUS,&ok);
- if(!ok) { char message[512]; glGetShaderInfoLog(s,sizeof(message),nullptr,message); __android_log_print(ANDROID_LOG_ERROR,kTag,"upscale shader: %s",message); glDeleteShader(s); return 0; }
+ if(!ok) { char message[512]{}; glGetShaderInfoLog(s,sizeof(message),nullptr,message); __android_log_print(ANDROID_LOG_ERROR,kTag,"upscale shader: %s",message); glDeleteShader(s); return 0; }
  return s;
 }
 const char* modeName(Mode mode) {
@@ -55,7 +55,7 @@ void GlUpscaler::rebuild() {
  // Thermal state deliberately does not enter here: a hot device keeps the
  // reduced internal resolution and only loses the model.
  internal_=internalSize(mode_,surface_,matched,backend_->ready());
- if(surface_.width<1 || surface_.height<1 || internal_==surface_) return;
+ if(surface_.width<1 || surface_.height<1 || internal_.width<1 || internal_.height<1 || internal_==surface_) return;
  while(glGetError()!=GL_NO_ERROR) {}
  glGenTextures(1,&colour_); glBindTexture(GL_TEXTURE_2D,colour_);
  glTexStorage2D(GL_TEXTURE_2D,1,GL_RGBA8,internal_.width,internal_.height);
