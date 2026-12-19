@@ -290,7 +290,7 @@ void testFrontier7RotatedTransform() {
 
   std::cout << "  [PASS] Frontier 7 (Promoted NEON LD3/ST3 Rotated MeshVertex): 2M verts | scalar="
             << scalarMs << " ms | LD3_NEON=" << neonMs << " ms | speedup="
-            << (scalarMs / neonMs) << "x | maxDiff=" << maxDiff << "\n";
+            << (neonMs > 0.0 ? scalarMs / neonMs : 0.0) << "x | maxDiff=" << maxDiff << "\n";
 }
 
 // ============================================================================

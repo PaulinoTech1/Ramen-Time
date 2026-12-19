@@ -6,6 +6,7 @@
 #include "gameplay/opening.h"
 #include <cstdlib>
 #include <iostream>
+#include <memory>
 namespace {
 long checks=0;
 void require(bool v,const char* what) { ++checks; if(!v) { std::cerr<<"hunger_encounter assertion failed: "<<what<<"\n"; std::exit(1); } }
