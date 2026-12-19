@@ -699,6 +699,12 @@ struct Session {
  }
  bool startKaedamaCycle(unsigned presence) {
   if(!beginKaedamaCycle(kaedama,bossProgress,quests,domain)) return false;
+  story={};
+  fortune={};
+  winter={};
+  hospital={};
+  storyQuests.lastMarketVisit=0;
+  syncKaedamaOffer();
   progress.changed();
   ambientText="KAEDAMA CYCLE: "+std::string(kaedamaHeatTitle(kaedama.tier))+"! Your levels, mastery, bowls, soy sauces, and Field Guide carry over. Fourteen fresh seals await across Woostah!";
   ambientTextTicks=bannerDwellTicks(ambientText,300,longerPrompts);
