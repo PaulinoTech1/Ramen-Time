@@ -5,6 +5,8 @@
 #include <cstdint>
 #include <limits>
 #include <string>
+#include <tuple>
+
 #include "arena.h"
 #include "bosses/zone_shape.h"
 #include "players.h"
@@ -54,7 +56,7 @@ struct CompanionState {
  // before they can land), so cap accounting can weight a landed egg
  // by its committed damage instead of counting hits. Transient.
  struct EggSnapshot { bool active{false}; int owner{-1}; int damage{0}; bool stacked{false}; };
- std::array<EggSnapshot, 64> eggSnapshot{};
+ std::array<EggSnapshot, std::tuple_size_v<decltype(Arena::eggs)>> eggSnapshot{};
  bool eggSnapshotValid{false};
 
  // Optional solo Second Wind (D-1): one self-revive at 50 HP after 3s downed.
