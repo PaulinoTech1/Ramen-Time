@@ -1086,6 +1086,9 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   layout.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{ if(l!=ol || t!=ot || r!=or || b!=ob) applyVideoFrame(); });
   getWindow().setFormat(android.graphics.PixelFormat.OPAQUE);
   setContentView(layout);
+  if(android.os.Build.VERSION.SDK_INT>=33) {
+   getOnBackInvokedDispatcher().registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,this::handleBackPress);
+  }
   installSurfaceTouchListener(surface!=null?surface:vulkanSurface);
   publish();
  }
@@ -1759,6 +1762,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   else togglePause();
  }
  @SuppressWarnings("deprecation")
+ @android.annotation.SuppressLint("GestureBackNavigation")
  @Override public void onBackPressed() { handleBackPress(); }
  private void activatePauseEntry() { // the selected menu entry acts; the World Map entry is omitted until the map exists (M12)
   pauseSelection=PauseMenu.normalize(pauseSelection,visiblePauseFeatures());

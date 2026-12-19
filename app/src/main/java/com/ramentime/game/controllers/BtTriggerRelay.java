@@ -1,5 +1,7 @@
 package com.ramentime.game.controllers;
 
+import android.annotation.SuppressLint;
+import android.annotation.TargetApi;
 import android.bluetooth.*;
 import android.content.*;
 import android.net.*;
@@ -91,6 +93,7 @@ public final class BtTriggerRelay {
   return false;
  }
 
+ @SuppressLint("MissingPermission")
  private void send(int right,int left) {
   BluetoothProfile host=hidHost;
   if(host==null) return;
@@ -101,6 +104,7 @@ public final class BtTriggerRelay {
    byte[] report=TriggerReport.bluetooth(seq++,right,left);
    Method m=host.getClass().getMethod("sendData",BluetoothDevice.class,String.class);
    m.invoke(host,pad,hex(report));
+  } catch(SecurityException e) { log("send denied: "+e);
   } catch(ReflectiveOperationException|RuntimeException e) { log("send failed: "+e); }
  }
 
@@ -111,6 +115,7 @@ public final class BtTriggerRelay {
  private static void log(String s) { android.util.Log.i(TAG,s); System.out.println(TAG+": "+s); }
 
  /** Lightweight ActivityThread system context for a bare app_process (scrcpy technique). */
+ @SuppressLint("SoonBlockedPrivateApi")
  static Context shellContext() throws ReflectiveOperationException {
   Class<?> at=Class.forName("android.app.ActivityThread");
   Constructor<?> ctor=at.getDeclaredConstructor(); ctor.setAccessible(true);
@@ -121,6 +126,7 @@ public final class BtTriggerRelay {
   return (Context)gsc.invoke(thread);
  }
  /** Wires the Bluetooth mainline module; without it BluetoothAdapter is null outside an app. */
+ @SuppressLint("BlockedPrivateApi")
  private static void initMainline() {
   try { Method im=Class.forName("android.app.ActivityThread").getDeclaredMethod("initializeMainlineModules"); im.setAccessible(true); im.invoke(null); }
   catch(Throwable t) { log("mainline init skipped: "+t); } // already initialized in a Shizuku process
@@ -130,7 +136,11 @@ public final class BtTriggerRelay {
   return new ContextWrapper(base) {
    @Override public String getOpPackageName() { return "com.android.shell"; }
    @Override public String getPackageName() { return "com.android.shell"; }
-   @Override public AttributionSource getAttributionSource() { return new AttributionSource.Builder(android.os.Process.myUid()).setPackageName("com.android.shell").build(); }
+   @TargetApi(Build.VERSION_CODES.S)
+   @Override public AttributionSource getAttributionSource() {
+    if(Build.VERSION.SDK_INT<Build.VERSION_CODES.S) return super.getAttributionSource();
+    return new AttributionSource.Builder(android.os.Process.myUid()).setPackageName("com.android.shell").build();
+   }
   };
  }
 }
