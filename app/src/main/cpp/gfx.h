@@ -215,7 +215,7 @@ struct GpuScene {
   if(shadowFbo) { glDeleteFramebuffers(1,&shadowFbo); shadowFbo=0; }
   if(shadowTex) { glDeleteTextures(1,&shadowTex); shadowTex=0; }
   shadowReady=false; shadowFailed=false; depth=0;
-  hallCount=0; hallAltVao=0; hallAltVbo=0; hallPendingUploaded=0; hallPendingTotal=0; hallPendingValid=false; hallPendingPacked.clear(); lastEggProgress=std::numeric_limits<float>::quiet_NaN();
+  hallCount=0; hallAltVao=0; hallAltVbo=0; hallIbo=0; hallAltIbo=0; hallIndexed=false; hallPendingIndexed=false; hallPendingUploaded=0; hallPendingTotal=0; hallPendingValid=false; hallPendingPacked.clear(); hallPendingIndices.clear(); hallCullable=false; hallPendingCullable=false; seatCullable=false; lit=0; eggs=0; lastEggProgress=std::numeric_limits<float>::quiet_NaN();
   const std::string body=R"GLSL(
 layout(location=0) in vec3 p;
 layout(location=1) in vec2 octN;
@@ -518,9 +518,9 @@ void main() {
    std::string vs="#version 300 es\n"; if(kind) vs+="#define EGGS\n"; if(residentActors) vs+="#define RESIDENT_ACTORS\n"; if(!kind&&seatWanted()) vs+="#define SEAT_BATCH\n"; if(!kind&&bossWanted()) vs+="#define RESIDENT_BOSS\n"; if(!kind&&morphWanted()) vs+="#define FORGE_MORPH\n"; if(v5CvxBias) vs+="#define V5_CVX_BIAS_HOIST\n"; vs+=shadowShaderDefines(); vs+=body;
    GLuint v=shader(GL_VERTEX_SHADER,vs.c_str()),f=shader(GL_FRAGMENT_SHADER,fs.c_str());
    if(!v || !f) { if(v) glDeleteShader(v); if(f) glDeleteShader(f); return dropVariants()&&initialize(shader); }
-   GLuint prog=glCreateProgram(); glAttachShader(prog,v); glAttachShader(prog,f); glLinkProgram(prog); glDeleteShader(v); glDeleteShader(f);
+   GLuint prog=glCreateProgram(); if(!prog) { glDeleteShader(v); glDeleteShader(f); return dropVariants()&&initialize(shader); } glAttachShader(prog,v); glAttachShader(prog,f); glLinkProgram(prog); glDeleteShader(v); glDeleteShader(f);
    GLint ok=0; glGetProgramiv(prog,GL_LINK_STATUS,&ok);
-   if(!ok) { char msg[1024]; glGetProgramInfoLog(prog,1024,nullptr,msg); __android_log_print(ANDROID_LOG_ERROR,"RamenGfx","%s",msg); glDeleteProgram(prog); return dropVariants()&&initialize(shader); }
+   if(!ok) { char msg[1024]{}; glGetProgramInfoLog(prog,1024,nullptr,msg); __android_log_print(ANDROID_LOG_ERROR,"RamenGfx","%s",msg); glDeleteProgram(prog); return dropVariants()&&initialize(shader); }
    if(kind) eggs=prog; else lit=prog;
    if(!kind) seatLocations[0]=seatWanted()?seatLocationsFor(prog):SeatLocations{};
    if(!kind) bossLocations[0]=bossWanted()?bossLocationsFor(prog):BossLocations{};
@@ -536,10 +536,10 @@ void main() {
    const char* dfs="#version 300 es\nprecision mediump float;\nvoid main(){}\n";
    GLuint v=shader(GL_VERTEX_SHADER,dvs.c_str()),f=shader(GL_FRAGMENT_SHADER,dfs);
    if(v && f) {
-    GLuint prog=glCreateProgram(); glAttachShader(prog,v); glAttachShader(prog,f); glLinkProgram(prog); glDeleteShader(v); glDeleteShader(f);
+    GLuint prog=glCreateProgram(); if(prog) { glAttachShader(prog,v); glAttachShader(prog,f); glLinkProgram(prog); glDeleteShader(v); glDeleteShader(f);
     GLint ok=0; glGetProgramiv(prog,GL_LINK_STATUS,&ok);
     if(ok) { depth=prog; depthLocations={glGetUniformLocation(prog,"shadowMatrix"),glGetUniformLocation(prog,"actor"),glGetUniformLocation(prog,"facing"),glGetUniformLocation(prog,"bars"),glGetUniformLocation(prog,"breath")}; seatLocations[1]=seatWanted()?seatLocationsFor(prog):SeatLocations{}; bossLocations[1]=bossWanted()?bossLocationsFor(prog):BossLocations{}; morphLocations[1]=morphWanted()?morphLocationsFor(prog):MorphLocations{}; }
-    else { char msg[1024]; glGetProgramInfoLog(prog,1024,nullptr,msg); __android_log_print(ANDROID_LOG_ERROR,"RamenGfx","%s",msg); glDeleteProgram(prog); }
+    else { char msg[1024]{}; glGetProgramInfoLog(prog,1024,nullptr,msg); __android_log_print(ANDROID_LOG_ERROR,"RamenGfx","%s",msg); glDeleteProgram(prog); } } else { glDeleteShader(v); glDeleteShader(f); }
    } else { if(v) glDeleteShader(v); if(f) glDeleteShader(f); }
    if(!depth&&dropVariants()) return initialize(shader); // a failed variant must not cost the shadows
    if(!depth) shadowFailed=true;
@@ -577,10 +577,10 @@ void main() {
   // Renderer R3: the packed seat buffer and its VAO (LitVertex layout). Any
   // missing uniform keeps seatReady false: every seat then draws the old way.
   seatReady=false; seatDirty=true; seatStart={}; seatCount={}; seatBatchCount=0; seatVao=seatVbo=0;
-  if(seatWanted()) {
+  if(seatWanted() && seatLocationsValid(seatLocations[0]) && (!depth||seatLocationsValid(seatLocations[1]))) {
    glGenVertexArrays(1,&seatVao); glBindVertexArray(seatVao); glGenBuffers(1,&seatVbo); glBindBuffer(GL_ARRAY_BUFFER,seatVbo);
    glBufferData(GL_ARRAY_BUFFER,sizeof(GpuVertex),nullptr,GL_DYNAMIC_DRAW); attributes();
-   seatReady=seatLocationsValid(seatLocations[0]) && (!depth||seatLocationsValid(seatLocations[1]));
+   seatReady=seatVao!=0 && seatVbo!=0;
   }
   // Renderer R4: any missing boss uniform keeps bossReady false (per-frame chicken).
   bossPoseCount=0;
@@ -1030,8 +1030,8 @@ void main() {
  // One keyframe of the current asset, uploaded whole into its own buffer the
  // first time it is needed; a buffer still holding another asset's keyframe
  // is re-specified (glBufferData orphans, so in-flight frames keep theirs).
- bool loadMorphKey(int frame) {
-  const auto at=static_cast<std::size_t>(frame);
+ bool loadMorphKey(int frame) { if(!morphData||frame<0||frame>=morphData->frames) return false;
+  const auto at=static_cast<std::size_t>(frame); if(at>=morphKeys.size()||at>=morphKeyAsset.size()||!morphKeys[at]) return false;
   if(morphKeyAsset[at]==morphAsset) return true;
   morphStaging.resize(morphData->engineVertices);
   forgeMorphPackKeyframe(*morphData,frame,morphStaging.data());
@@ -1049,13 +1049,13 @@ void main() {
  }
  // One morph command (colour or depth program already in use): payload is
  // placement r/g/b, weight a, flash d, keyframes e/f (queued by forgeMorph).
- void drawMorph(const VertexStream::Command& c,const MorphLocations& loc) {
+ void drawMorph(const VertexStream::Command& c,const MorphLocations& loc) { if(!morphData||!morphVao||!morphReady) return; const int fa=static_cast<int>(c.e),fb=static_cast<int>(c.f); if(fa<0||fb<0||fa>=morphData->frames||fb>=morphData->frames) return; const auto ia=static_cast<std::size_t>(fa),ib=static_cast<std::size_t>(fb); if(ia>=morphKeys.size()||ib>=morphKeys.size()||!morphKeys[ia]||!morphKeys[ib]) return;
   glUniform4f(loc.a,c.r,c.g,c.b,c.a); glUniform2f(loc.b,1.f,c.d);
   glUniform3f(loc.scale,morphData->scale[0],morphData->scale[1],morphData->scale[2]);
   glUniform3f(loc.center,morphData->center[0],morphData->center[1],morphData->center[2]);
   glBindVertexArray(morphVao);
-  bindMorphKey(8,morphKeys[static_cast<std::size_t>(c.e)]);
-  bindMorphKey(10,morphKeys[static_cast<std::size_t>(c.f)]);
+  bindMorphKey(8,morphKeys[ia]);
+  bindMorphKey(10,morphKeys[ib]);
   glDrawArrays(GL_TRIANGLES,0,c.count);
  }
  static BossLocations bossLocationsFor(GLuint prog) {
