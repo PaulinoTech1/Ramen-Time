@@ -30,7 +30,7 @@ static void acknowledge(MovesTutorial& tutorial,Arena& arena,unsigned presence) 
  auto in=idle(); in[std::countr_zero(presence)].interact=true;
  tutorial.step(in,presence,arena);
 }
-static bool contains(const std::string& text,const char* needle) { return text.find(needle)!=std::string::npos; }
+static bool contains(const std::string& text,const std::string& needle) { return text.find(needle)!=std::string::npos; }
 static Session freshGame() { Session s; s.opening=MarketOpening::newGame(); return s; }
 // Accept the offer with a fresh Dodge edge (release tick first).
 static void acceptOffer(Session& s,unsigned presence) {
