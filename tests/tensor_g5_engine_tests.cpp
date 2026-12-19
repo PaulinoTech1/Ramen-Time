@@ -126,8 +126,8 @@ void testTheorem1JobPool() {
     }
   }
 
-  // 1C: Spin-park transition stress (park via 2ms sleep, then burst 100 dispatches)
-  std::this_thread::sleep_for(std::chrono::milliseconds(3));
+  // 1C: Spin-park transition stress (park via 10ms sleep for ctest -j margin, then burst 100 dispatches)
+  std::this_thread::sleep_for(std::chrono::milliseconds(10));
   for (int burst = 0; burst < 100; ++burst) {
     std::array<std::atomic<int>, 19> hits{};
     pool.parallelForGuided(19, [&](int i) { hits[static_cast<std::size_t>(i)].fetch_add(1); }, 1, 2);
