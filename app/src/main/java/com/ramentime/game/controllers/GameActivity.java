@@ -1132,7 +1132,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   return false;
  }
  private CharSequence lastHudSource="";
- private String lastWorldPostedLabel="",lastWorldCueContent="",lastCounterLabel="",lastOpeningLabel="",lastFightLabel="";
+ private String lastWorldPostedLabel="",lastWorldCueContent="",lastQuestCueLine="",lastCounterLabel="",lastOpeningLabel="",lastFightLabel="";
  private boolean lastWorldCuesAudible=false;
  private android.graphics.drawable.GradientDrawable liquidGlassDialogueBg=null;
  private boolean highContrastUi=false;
@@ -3074,7 +3074,15 @@ if(fightActiveCached && !fight) runOnUiThread(()->{ if(controllers!=null) contro
    if(!label.equals(lastWorldPostedLabel) || !worldContent.equals(lastWorldCueContent) || cuesAudible!=lastWorldCuesAudible || shownMapText!=null) {
     final boolean labelChanged=!label.equals(lastWorldPostedLabel);
     lastWorldPostedLabel=label; lastWorldCueContent=worldContent; lastWorldCuesAudible=cuesAudible; lastCounterLabel=""; lastOpeningLabel=""; lastFightLabel="";
-    runOnUiThread(()->{ if(labelChanged) showHud(label); String scrollKey=shownMapText!=null?"MAP\n"+shownMapText:label; if(!scrollKey.equals(lastWorldScrollKey)) hudScroll.scrollTo(0,0); lastWorldScrollKey=scrollKey; java.util.EnumSet<CueMixer.Kind> textCues=textCueEdges.updateWorld(worldContent,cuesAudible); if(cues!=null) { if(textCues.contains(CueMixer.Kind.CHAT)) { int cue=chatCue(); if(cue!=0) cues.playChatCue(cue>>>16,cue&0xffff); } if(textCues.contains(CueMixer.Kind.CHEF_CHIME)) cues.playChefChime(); if(textCues.contains(CueMixer.Kind.LEVEL_UP)) cues.playLevelUp(); if(textCues.contains(CueMixer.Kind.QUEST_COMPLETE)) cues.playQuestComplete(); if(textCues.contains(CueMixer.Kind.UNLOCK)) cues.playUnlock(); if(textCues.contains(CueMixer.Kind.GATE)) cues.playGate(); if(textCues.contains(CueMixer.Kind.GATE_LOCKED)) cues.playGateLocked(); if(textCues.contains(CueMixer.Kind.PET_CHIME)) cues.playPetChime(); } lastWorldContent=label; });
+    runOnUiThread(()->{ if(labelChanged) showHud(label); String scrollKey=shownMapText!=null?"MAP\n"+shownMapText:label; if(!scrollKey.equals(lastWorldScrollKey)) hudScroll.scrollTo(0,0); lastWorldScrollKey=scrollKey; java.util.EnumSet<CueMixer.Kind> textCues=textCueEdges.updateWorld(worldContent,cuesAudible); if(cues!=null) { if(textCues.contains(CueMixer.Kind.CHAT)) { int cue=chatCue(); if(cue!=0) cues.playChatCue(cue>>>16,cue&0xffff); } if(textCues.contains(CueMixer.Kind.CHEF_CHIME)) cues.playChefChime(); if(textCues.contains(CueMixer.Kind.LEVEL_UP)) cues.playLevelUp(); if(textCues.contains(CueMixer.Kind.QUEST_COMPLETE)) cues.playQuestComplete(); if(textCues.contains(CueMixer.Kind.UNLOCK)) cues.playUnlock(); if(textCues.contains(CueMixer.Kind.GATE)) cues.playGate(); if(textCues.contains(CueMixer.Kind.GATE_LOCKED)) cues.playGateLocked(); if(textCues.contains(CueMixer.Kind.PET_CHIME)) cues.playPetChime(); }
+    String nextQuestCue=""; int qIdx=worldContent.indexOf("Quest: ");
+    if(qIdx>=0) { int qEnd=worldContent.indexOf('\n',qIdx); nextQuestCue=qEnd>=0?worldContent.substring(qIdx,qEnd):worldContent.substring(qIdx); }
+    if(!nextQuestCue.isEmpty() && !nextQuestCue.equals(lastQuestCueLine) && cuesAudible && controllers!=null) {
+     int actor=MenuControls.actor(controllers.assignments.devices);
+     if(actor>=0 && actor<Assignments.LIMIT && controllers.assignments.devices[actor]>=0) controllers.feedback.play(actor,Feedback.Event.ChargeReady);
+    }
+    if(!nextQuestCue.isEmpty()) lastQuestCueLine=nextQuestCue;
+    lastWorldContent=label; });
    }
   }
   else if(!inFortune && !inWorld && inCounter && (hudDirty || ++frames%10==0)) {

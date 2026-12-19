@@ -383,6 +383,14 @@ final class GameHudView extends LinearLayout {
     Matcher sm=STORY_QUEST_LINE.matcher(raw);
     if(sm.find()) qName=sm.group(1).trim();
    }
+   if(qName==null) {
+    Matcher qm=QUEST_LINE.matcher(raw);
+    if(qm.find()) {
+     String line=qm.group().substring(6).trim();
+     int cut=line.indexOf(". ");
+     qName=cut>0?line.substring(0,cut+1):line;
+    }
+   }
   }
   if(qName==null) { questCard.setVisibility(GONE); return; }
   if(meta.isEmpty()) {

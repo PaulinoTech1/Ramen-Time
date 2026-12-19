@@ -4604,6 +4604,7 @@ struct Session {
  int guidanceIgnoredTicks{};
  int guidanceObjectiveKey{-1};
  int guidanceAreaSeen{-1};
+ int questReminderSpokenKey{-1};
  // Day 3 G9/G10: session-local first-time hint state. Transient, never
  // saved: the scooter hint shows until a player first mounts this
  // session, the map hint until the map is first opened this session.
@@ -7393,7 +7394,7 @@ struct Session {
   // Phase E1 recall: Explore while already exploring was a no-op;
   // it now recalls guidance (Quest line, arrow, expanded guide) for
   // the show window and acknowledges the objective afresh.
-  if(world.exploring) { guidanceShowTicksLeft=kGuidanceShowTicks; guidanceIgnoredTicks=0; }
+  if(world.exploring) { guidanceShowTicksLeft=kGuidanceShowTicks; guidanceIgnoredTicks=0; questReminderSpokenKey=-1; }
   if(!world.exploring) {
    const bool returnToFront=meal.counterOpen && marketFront.counterEnteredFromFront;
    marketFront.counterEnteredFromFront=false;
@@ -11214,6 +11215,7 @@ struct Session {
        progress.changed();
       }
       // Text depth 4: dwell after the XP/milestone appends, not before.
+      markNpcDialogue(ambientText);
       ambientTextTicks=bannerDwellTicks(ambientText,300,longerPrompts);
       world.requireRelease(); return;
      }

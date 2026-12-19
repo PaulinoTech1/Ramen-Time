@@ -725,24 +725,14 @@ inline void announceVoiceFrame(Session& s,unsigned presence) {
    && !s.progress.shopOpen && !s.tutorial.active && !s.tutorialBoss.active
    && s.marketStoryModalText().empty();
  const bool freshInteraction=s.npcDialoguePending && !dialogue.empty() && dialogue==s.npcDialogueSpeech;
- // Standing next to someone, the voice invites the talk and adds
- // one sentence of the quest. The full objective stays on screen
- // under that invitation; it is not read as a lecture over them.
+ // Speak each quest objective once (on objective change or explicit recall);
+ // never re-speak when walking past NPCs or crossing districts, and never
+ // speak timed acknowledgement nudges aloud.
  std::string questSpoken;
- if(showQuest) {
-  const auto people=s.nearbyTalkPrompt(presence);
-  if(people.empty()) questSpoken=s.questGuidance();
-  else {
-   questSpoken=guidanceFirstPromptLine(people);
-   const auto quest=s.questGuidance();
-   if(!quest.empty()) {
-    const auto cut=quest.find(". ");
-    std::string brief=cut==std::string::npos?quest:quest.substr(0,cut+1);
-    if(brief.size()>140) brief=guidanceBudgetTrim(brief,140);
-    if(!questSpoken.empty()) questSpoken.push_back('\n');
-    questSpoken+=brief;
-   }
-  }
+ if(showQuest && s.guidanceObjectiveKey!=s.questReminderSpokenKey
+    && (guidanceTeachingPhase(sealCount(s.bossProgress)) || s.guidanceShowTicksLeft>0)) {
+  questSpoken=s.questGuidance();
+  if(!questSpoken.empty()) s.questReminderSpokenKey=s.guidanceObjectiveKey;
  }
  if(freshInteraction) s.voice.announce(dialogue,true);
  else s.voice.announceFrame(dialogue,questSpoken);
