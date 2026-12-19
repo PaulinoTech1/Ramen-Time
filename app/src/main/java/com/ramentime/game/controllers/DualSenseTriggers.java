@@ -44,21 +44,21 @@ final class DualSenseTriggers {
  void setFeels(int right,int left) { wantedRight=feel(right); wantedLeft=feel(left); }
  private static int feel(int f) { return TriggerFeelPolicy.isRamp(f)?f&0x1FF:Math.max(0,Math.min(255,f)); }
 
- void start() {
-  if(running) return;
+ synchronized void start() {
+  if(running || worker.isShutdown()) return;
   running=true; sentForce=-1; sentBt=-1;
   loop=worker.scheduleWithFixedDelay(this::tick,0,33,TimeUnit.MILLISECONDS);
  }
 
  /** Stops the loop and resets R2 to normal; safe to call repeatedly. */
- void stop() {
+ synchronized void stop() {
   if(!running) return;
   running=false; wantedRight=0; wantedLeft=0;
   if(loop!=null) { loop.cancel(false); loop=null; }
-  worker.execute(()->{ if(bluetooth.connected()) bluetooth.send(0,0); bluetooth.close(); sentBt=-1; closeDevice(); });
+  if(!worker.isShutdown()) worker.execute(()->{ if(bluetooth.connected()) bluetooth.send(0,0); bluetooth.close(); sentBt=-1; closeDevice(); });
  }
 
- void shutdown() { stop(); worker.execute(bluetooth::unbind); worker.shutdown(); }
+ synchronized void shutdown() { if(worker.isShutdown()) return; stop(); worker.execute(bluetooth::unbind); worker.shutdown(); }
 
  private void tick() {
   if(!running) return;

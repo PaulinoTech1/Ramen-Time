@@ -25,8 +25,9 @@ final class BtTriggerLink {
  private final Handler main=new Handler(Looper.getMainLooper());
  private java.net.Socket socket;
  private OutputStream out;
- private long nextTryMs;
- private boolean askedPermission,bound;
+ private volatile long nextTryMs;
+ private boolean askedPermission;
+ private volatile boolean bound;
  private final ServiceConnection connection=new ServiceConnection() {
   @Override public void onServiceConnected(ComponentName name,IBinder service) { android.util.Log.i("RamenTrigger","Shizuku trigger relay bound"); nextTryMs=0; }
   @Override public void onServiceDisconnected(ComponentName name) { bound=false; }

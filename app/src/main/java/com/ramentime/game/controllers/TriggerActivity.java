@@ -21,6 +21,10 @@ public final class TriggerActivity extends Activity {
  private boolean claimed;
  private ScheduledFuture<?> reset;
  private void message(String s) { android.util.Log.i("RamenTrigger",s); runOnUiThread(()->status.setText(s)); }
+ private void runOnWorker(Runnable r) {
+  if(worker.isShutdown()) return;
+  try { worker.execute(r); } catch(RejectedExecutionException ignored) { /* Shutting down. */ }
+ }
  @Override public void onCreate(Bundle saved) {
   super.onCreate(saved); usb=getSystemService(UsbManager.class);
   LinearLayout layout=new LinearLayout(this); layout.setOrientation(LinearLayout.VERTICAL); layout.setPadding(24,30,24,20);
@@ -30,6 +34,7 @@ public final class TriggerActivity extends Activity {
   status=new TextView(this); layout.addView(status);
   add(layout,"REFRESH USB DEVICES",this::refresh);
   add(layout,"AUTHORIZE SELECTED USB CONTROLLER",()->{
+   if(usb==null) { message("USB service unavailable"); return; }
    UsbDevice d=selected(); if(d==null) return;
    Intent intent=new Intent(getPackageName()+".TRIGGER_USB_PERMISSION").setPackage(getPackageName());
    usb.requestPermission(d,PendingIntent.getBroadcast(this,d.getDeviceId(),intent,PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT));
@@ -37,13 +42,18 @@ public final class TriggerActivity extends Activity {
   });
   add(layout,"TEST L2 - 1.5 SECONDS",()->test(true,false));
   add(layout,"TEST R2 - 1.5 SECONDS",()->test(false,true));
-  add(layout,"RESET BOTH TRIGGERS",()->{ UsbDevice d=selected(); worker.execute(()->{ stop(); if(d!=null && usb.hasPermission(d)) try { hid=findHid(d); if(hid==null) return; active=usb.openDevice(d); if(active!=null) message("Explicit reset returned "+stop()+"/48"); } catch(RuntimeException e) { stop(); message("Reset failed; reconnect controller"); } }); });
+  add(layout,"RESET BOTH TRIGGERS",()->{ UsbDevice d=selected(); runOnWorker(()->{ stop(); if(usb!=null && d!=null && usb.hasPermission(d)) try { hid=findHid(d); if(hid==null) return; active=usb.openDevice(d); if(active!=null) message("Explicit reset returned "+stop()+"/48"); } catch(RuntimeException e) { stop(); message("Reset failed; reconnect controller"); } }); });
   add(layout,"BACK TO CONTROLLER DIAGNOSTICS",this::finish);
   refresh();
  }
  private void add(LinearLayout layout,String label,Runnable r) { Button b=new Button(this); b.setText(label); b.setOnClickListener(v->r.run()); layout.addView(b); }
  private void refresh() {
   candidates.clear();
+  if(usb==null) {
+   devices.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,new ArrayList<>()));
+   message("USB service unavailable.");
+   return;
+  }
   for(UsbDevice d:usb.getDeviceList().values()) if(d.getVendorId()==0x054c && d.getProductId()==0x0ce6) candidates.add(d);
   candidates.sort(Comparator.comparing(UsbDevice::getDeviceName));
   ArrayList<String> names=new ArrayList<>();
@@ -54,9 +64,10 @@ public final class TriggerActivity extends Activity {
  private UsbDevice selected() { int i=devices.getSelectedItemPosition(); return i>=0 && i<candidates.size()?candidates.get(i):null; }
  private UsbInterface findHid(UsbDevice d) { for(int i=0;i<d.getInterfaceCount();i++) if(d.getInterface(i).getInterfaceClass()==UsbConstants.USB_CLASS_HID) return d.getInterface(i); return null; }
  private void test(boolean left,boolean right) {
+  if(usb==null) { message("USB service unavailable"); return; }
   UsbDevice d=selected(); if(d==null) { message("No supported USB controller selected"); return; }
   if(!usb.hasPermission(d)) { message("Android USB authorization required. Press AUTHORIZE first."); return; }
-  worker.execute(()->{
+  runOnWorker(()->{
    stop();
    try {
     hid=findHid(d); if(hid==null) { message("BLOCKED: no HID interface"); return; }
@@ -95,11 +106,15 @@ public final class TriggerActivity extends Activity {
   if(reset!=null) { reset.cancel(false); reset=null; }
   int n=-1;
   if(active!=null) {
+   UsbDeviceConnection conn=active; UsbInterface iface=hid; boolean wasClaimed=claimed;
    try { n=send(TriggerReport.create(true,true,false)); } catch(RuntimeException ignored) { /* Visible caller reports reset result. */ }
-   finally { if(claimed) active.releaseInterface(hid); active.close(); active=null; hid=null; output=null; claimed=false; }
+   finally {
+    try { if(wasClaimed && iface!=null) conn.releaseInterface(iface); }
+    finally { conn.close(); active=null; hid=null; output=null; claimed=false; }
+   }
   }
   return n;
  }
- @Override protected void onPause() { worker.execute(()->{ int n=stop(); if(n>=0) message("Paused: trigger reset returned "+n+"/48"); }); super.onPause(); }
- @Override protected void onDestroy() { worker.execute(this::stop); worker.shutdown(); super.onDestroy(); }
+ @Override protected void onPause() { runOnWorker(()->{ int n=stop(); if(n>=0) message("Paused: trigger reset returned "+n+"/48"); }); super.onPause(); }
+ @Override protected void onDestroy() { runOnWorker(this::stop); worker.shutdown(); super.onDestroy(); }
 }

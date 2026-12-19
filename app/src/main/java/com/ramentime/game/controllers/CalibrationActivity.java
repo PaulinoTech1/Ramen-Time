@@ -178,7 +178,9 @@ public final class CalibrationActivity extends Activity implements InputManager.
  private void onSkip() { if(wizard!=null && wizard.skipButton()) refreshWizard(); }
  private void onCancel() { if(wizard!=null) wizard.cancel(); notice="Calibration discarded. Nothing was saved."; showPicker(); }
  private void showSummary() {
+  if(wizard==null) { notice="Nothing to summarize."; showPicker(); return; }
   MappingProfile result=wizard.result();
+  if(result==null) { notice="Calibration result unavailable. Nothing was saved."; showPicker(); return; }
   StringBuilder s=new StringBuilder(targetName+"\nCalibration complete. Review before saving:\n");
   s.append(String.format(Locale.US,"Left stick rest: (%.3f, %.3f)\nRight stick rest: (%.3f, %.3f)\nStick dead zone: %.3f\nTrigger rest floor: %.3f\nD-pad detected: %s\n",result.neutral[0],result.neutral[1],result.neutral[2],result.neutral[3],result.deadZone,result.triggerDeadZone,wizard.dpadSeen()?"Yes":"No"));
   s.append("Axis inversion: unchanged by calibration.\nButtons:\n");
@@ -241,10 +243,10 @@ public final class CalibrationActivity extends Activity implements InputManager.
  }
  @Override protected void onResume() {
   super.onResume();
-  input.registerInputDeviceListener(this,null);
+  if(input!=null) input.registerInputDeviceListener(this,null);
   if(wizard!=null && InputDevice.getDevice(targetId)==null) onTargetDisconnect();
   else if(wizard==null) refreshPicker();
  }
- @Override protected void onPause() { input.unregisterInputDeviceListener(this); handler.removeCallbacks(readoutRun); readoutPending=false; super.onPause(); }
+ @Override protected void onPause() { if(input!=null) input.unregisterInputDeviceListener(this); handler.removeCallbacks(readoutRun); readoutPending=false; super.onPause(); }
  @Override protected void onDestroy() { handler.removeCallbacksAndMessages(null); super.onDestroy(); }
 }
