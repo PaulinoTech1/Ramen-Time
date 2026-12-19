@@ -175,7 +175,7 @@ struct Restaurant {
  // inside checkpoint validation (HP<=400, eggs<=24).
  void applyHunger(Arena& a) {
   for(std::size_t i=0;i<12;i++) {
-   if(diners[i].kuruHealthBuff) && a.players[i].present {
+   if(diners[i].kuruHealthBuff && a.players[i].present) {
     a.build[i].maxHealth=std::min(440,a.build[i].maxHealth*110/100);
     diners[i].kuruHealthBuff=false;
    }
