@@ -204,7 +204,8 @@ inline const char* slotBundleKeyMagic(const std::string& key) {
   {"historicalNpcs","RTHISTNPC"},{"gear","RTGEAR"},{"brothWalkers","RTBROTH"},
   {"npcs","RTNPC"},{"npcMemory","RTNPCMEM"},
   {"technocopia","RTTECHNO"},{"boss","RTBOSS"},
-  {"domain","RTDOMAIN"},{"convergence","RTCONVERGE"},
+  {"domain","RTDOMAIN"},{"convergence","RTCONVERGE"},{"kaedama","RTKAEDAMA"},{"ramenPassport","RTPASSPORT"},
+ {"wave3Lore","RTWORCESTER"},{"wooBoxes","RTWOOBOX"},
   {"slot","RTSLOT"},{"fight","RTARENA"}};
  for(const auto& entry:kKeys) if(key==entry.first) return entry.second;
  return nullptr;
