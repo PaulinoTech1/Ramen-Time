@@ -46,12 +46,20 @@ bool coneBackfaceCulled(int packedCone, vec3 dir) {
 }
 
 void main() {
+    uint groupCount = uint(uGroups.length());
+    if (gl_WorkGroupID.x >= groupCount) return;
     CullGroup group = uGroups[gl_WorkGroupID.x];
+    uint meshletLen = uint(uMeshlets.length());
+    uint colorCmdLen = uint(uColorCmds.length());
+    uint colorCountLen = uint(uColorCount.length());
+    if (group.drawIndex >= colorCountLen) return;
+    if (group.firstMeshlet > meshletLen) return;
+    if (group.firstCommand > colorCmdLen) return;
     uint idx = gl_LocalInvocationID.x;
     bool visColor = false;
     MeshletDesc m;
 
-    if (idx < group.meshletCount) {
+    if (idx < group.meshletCount && idx < (meshletLen - group.firstMeshlet)) {
         m = uMeshlets[group.firstMeshlet + idx];
         vec3 center = m.centerRadius.xyz;
         float rad = m.centerRadius.w;
@@ -72,7 +80,10 @@ void main() {
     }
     cBase = subgroupBroadcastFirst(cBase);
     if (visColor) {
-        uColorCmds[group.firstCommand + cBase + cLane] = DrawCmd(
-            m.countAndActor & 0xFFFFu, 1u, m.firstIndex, int(m.vertexOffset), 0u);
+        uint cmdRem = colorCmdLen - group.firstCommand;
+            if (cBase < cmdRem && cLane < (cmdRem - cBase)) {
+            uColorCmds[group.firstCommand + cBase + cLane] = DrawCmd(
+                m.countAndActor & 0xFFFFu, 1u, m.firstIndex, int(m.vertexOffset), 0u);
+        }
     }
 }
