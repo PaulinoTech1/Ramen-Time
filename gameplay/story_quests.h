@@ -1100,9 +1100,6 @@ inline bool storyStep(StoryQuestRuntime& runtime,const std::array<Input,12>& in,
  // modal-open test reads.
  if(trigger==StoryTrigger::Market && marketLeaveStep(runtime,in,presence)) {
   if(quest==13) { runtime.lateNight.close(); runtime.lateNight.deferredAt=clock; }
-  else if(quest==6) runtime.debate.close();
-  else if(quest==15) { runtime.restaurant.close(); runtime.restaurant.deferredAt=clock; }
-  else if(quest==23) { runtime.competition.close(); runtime.competition.deferredAt=clock; }
   runtime.marketDeferredQuest=quest; runtime.marketDeferredAt=clock; runtime.lastPending=-1;
   runtime.marketIdleTicks=0; runtime.marketOpenTicks=0; runtime.marketWalkTicks=0; runtime.marketWalkedAway=true;
   return false;
