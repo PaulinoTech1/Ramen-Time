@@ -154,14 +154,14 @@ int main() {
   for(int t=0;t<rec;t++) w.step(views);
   require(w.state==BossState::Approach,"Recovery ends in Approach");
  }
- // --- Encounter HP: 2000 solo, +500 per extra player; defeat ends it ---
+ // --- Encounter HP: 2000 solo, +250 (half step) per extra player (up to 3); defeat ends it ---
  {
   SusanoChickenEncounter solo{BossId::SusanoChicken,2000,500,1};
   require(solo.bossHealth==2000 && solo.bossMaxHealth==2000,"the Susano fight is 2000 HP solo");
   SusanoChickenEncounter duo{BossId::SusanoChicken,2000,500,3};
-  require(duo.bossHealth==2500,"+500 per extra player: 2500 duo");
+  require(duo.bossHealth==2250,"half-step per extra player: 2250 duo");
   SusanoChickenEncounter quad{BossId::SusanoChicken,2000,500,15};
-  require(quad.bossHealth==3500,"3500 quad");
+  require(quad.bossHealth==2750,"2750 quad");
   SusanoChickenEncounter e{BossId::SusanoChicken,2000,500,1};
   e.bossHealth=0;
   e.step(idle());
@@ -216,7 +216,7 @@ int main() {
   require(s.bossProgress.susanoChallengeUnlocked,"accepting records the unlock");
   require(s.regional.has_value() && s.regional->id()==BossId::SusanoChicken,"the second press starts the Susano Chicken fight");
   require(s.bossProgress.susanoAttemptCount==1,"accepting counts the first attempt");
-  require(s.regional->bossHealth()==3500,"the fight is 3500 HP with four players present");
+  require(s.regional->bossHealth()==2750,"the fight is 2750 HP with four players present");
   require(s.regional->susanoStage()==1,"the fight starts in stage 1");
  }
  // --- Session: the offer lapses if the party walks away ---
