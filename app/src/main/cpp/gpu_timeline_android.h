@@ -94,6 +94,7 @@ struct GpuTimeline {
   timestampsSupported=hasExtension(ext,"EGL_ANDROID_get_frame_timestamps") && nextFrameId && frameTimestamps;
   __android_log_print(ANDROID_LOG_INFO,"RamenGpu","native_fence_sync=%d get_frame_timestamps=%d",fencesSupported?1:0,timestampsSupported?1:0);
  }
+ ~GpuTimeline() { discardPending(); }
  void discardPending() {
   for(auto& p:pending) closeFds(p);
   pending.clear();
