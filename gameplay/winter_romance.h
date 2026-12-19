@@ -195,7 +195,7 @@ inline std::string winterText(const WinterRomance& w,const DistrictWorld& world,
   // say so: the feed stall was silent, and petting alone still builds
   // trust. Only once feeding is in play (stage 3+). Trust arithmetic
   // is unchanged.
-  if(stage>=3 && w.stray.hunger<20) text+="Pip is full for now, so feeding adds no trust.\n";
+  if(w.progress.stage>=3 && w.stray.hunger<20) text+="Pip is full for now, so feeding adds no trust.\n";
   if(w.householdAdopted) text+="Pip lives with Mira and Eli; Market cat ID1 and its player bonds are unchanged.\n";
  }
  return text;
