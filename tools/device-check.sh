@@ -4,17 +4,17 @@
 # Never uninstalls RT_2 or touches com.ramentime.controllers. Prints the replay checkpoint hashes:
 # identical hashes across engine builds mean they play the game identically.
 # Gate rule (fail-closed): the device gate passes ONLY when the instrumentation run
-#   (a) exits 0, (b) prints INSTRUMENTATION_CODE: -1, and (c) prints OK (2 tests)
+#   (a) exits 0, (b) prints INSTRUMENTATION_CODE: -1, and (c) prints OK (5 tests)
 #   with no FAILURES line. The completion code alone proves nothing about test
 #   results: -1 is Activity.RESULT_OK and appears even when tests fail, so it
 #   proves the runner finished, while the OK line with the exact count proves the
 #   tests passed. EXPECTED_TESTS must equal the @Test count across
-#   app/src/androidTest (SmokeLaunchTest: 1, ReplayDeterminismTest: 1,
-#   NpcTpuBrainDeviceTest: 2). Update it
+#   app/src/androidTest (GameHudViewTest: 1, SmokeLaunchTest: 1,
+#   ReplayDeterminismTest: 1, NpcTpuBrainDeviceTest: 2). Update it
 #   when a test is added or removed; a mismatch fails the gate loudly.
 set -euo pipefail
 CODE="$1"; NAME="$2"
-EXPECTED_TESTS=4
+EXPECTED_TESTS=5
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"; cd "$ROOT"
 export MSYS_NO_PATHCONV=1
 ADB="${ADB:-$LOCALAPPDATA/Android/Sdk/platform-tools/adb.exe}"
