@@ -19,4 +19,4 @@ for stage in ('vert', 'frag'):
     raw = output.read_bytes()
     words = struct.unpack('<' + 'I' * (len(raw)//4), raw)
     text += 'static constexpr uint32_t game_' + stage + '[]={' + ','.join(hex(w) for w in words) + '};\n'
-(a.out / 'game_spv.h').write_text(text)
+(a.out / 'game_spv.h').write_text(text, encoding='utf-8')
