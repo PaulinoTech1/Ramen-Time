@@ -216,13 +216,11 @@ int main() {
   }
  }
  // 5. Autosave revision discipline: progress mutations bump the revision
- // Java polls; idle stepping does not (no save churn, no silent loss).
+ // Java polls (no silent loss). The 600-tick idle Session::step check lives in
+ // tests/autosave_trigger_tests.cpp so this soak avoids compiling Session::step.
  {
   Session s=makeState(3,0);
   const int rev=s.progress.revision;
-  std::array<Input,12> idle{}; for(auto& i:idle) i.connected=true;
-  for(int t=0;t<600;t++) s.step(idle,15);
-  require(s.progress.revision==rev,"idle exploration does not churn autosave revision");
   s.progress.grantSoy(Soy::Dark);
   require(s.progress.revision!=rev,"soy grant bumps autosave revision");
  }
