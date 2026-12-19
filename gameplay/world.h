@@ -1453,10 +1453,23 @@ struct DistrictWorld {
   // Common wall and pedestals, the Canal WooBox, the Lake dock).
   // Push each slot radially clear of colliders so nobody arrives
   // embedded in furniture; slots already clear do not move.
-  for(int pass=0;pass<3;pass++) for(auto& wk:walkers) for(const auto& c:kPropColliders) {
-   if(c.area!=area) continue;
-   const float dx=wk.x-c.x,dz=wk.z-c.z,d=std::hypot(dx,dz),need=c.r+0.33f;
-   if(d<need) { const float ux=d>0.001f?dx/d:1.f,uz=d>0.001f?dz/d:0.f; wk.x=c.x+ux*need; wk.z=c.z+uz*need; }
+  for(int pass=0;pass<3;pass++) for(auto& wk:walkers) {
+   for(const auto& c:kPropColliders) {
+    if(c.area!=area) continue;
+    const float dx=wk.x-c.x,dz=wk.z-c.z,d=std::hypot(dx,dz),need=c.r+0.33f;
+    if(d<need) { const float ux=d>0.001f?dx/d:1.f,uz=d>0.001f?dz/d:0.f; wk.x=c.x+ux*need; wk.z=c.z+uz*need; }
+   }
+   for(const auto& r:kDeepWaterRects) {
+    if(r.area!=area) continue;
+    if(!insideWaterRect(r,wk.x,wk.z,0.32f)) continue;
+    if(r.area==kFootbridgeRect.area && insideWaterRect(kFootbridgeRect,wk.x,wk.z,0.f)) continue;
+    const float needX=r.hx+0.33f,needZ=r.hz+0.33f;
+    const float dx=wk.x-r.x,dz=wk.z-r.z;
+    if(needX-std::abs(dx)<needZ-std::abs(dz)) wk.x=r.x+(dx<0.f?-needX:needX);
+    else wk.z=r.z+(dz<0.f?-needZ:needZ);
+   }
+   wk.x=std::clamp(wk.x,-kWalkBoundX,kWalkBoundX);
+   wk.z=std::clamp(wk.z,-kWalkBoundZ,kWalkBoundZ);
   }
   // Arrival momentum is parked (depth pass 2): riding survives the
   // crossing, but cruising velocity used to coast the arrival
@@ -1569,7 +1582,8 @@ struct DistrictWorld {
    const float moveX=nx-walkers[i].x,moveZ=nz-walkers[i].z;
    resolvePropCollision(area,nx,nz,i,moveX,moveZ);
    const bool waterBlocked=resolveDeepWater(area,walkers[i].x,walkers[i].z,nx,nz,0.32f,&shoreSlide[i],x,z); // deep ponds block; footbridge/shallows cross; a head-on push slides round the shore
-   walkers[i].x=nx; walkers[i].z=nz;
+   nx=std::clamp(nx,-kWalkBoundX,kWalkBoundX); nz=std::clamp(nz,-kWalkBoundZ,kWalkBoundZ);
+  walkers[i].x=nx; walkers[i].z=nz;
    // Player tether (gameplay/tether.h): after movement, before the travel
    // check. At the 6.0 radius the clamp kept a lone player out of the
    // gate trigger disc; at 8.0 the stall point sits inside the disc, so
@@ -1648,6 +1662,8 @@ struct DistrictWorld {
   if(!travelled) for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) {
    resolvePropCollision(area,walkers[i].x,walkers[i].z,i);
    resolveDeepWater(area,prePushWalkers[i].x,prePushWalkers[i].z,walkers[i].x,walkers[i].z);
+   walkers[i].x=std::clamp(walkers[i].x,-kWalkBoundX,kWalkBoundX);
+   walkers[i].z=std::clamp(walkers[i].z,-kWalkBoundZ,kWalkBoundZ);
   }
   if(!travelled) refresh(presence,profiler);
  }
