@@ -1,8 +1,8 @@
 # Finish status (plan: docs/superpowers/plans/2026-12-16-finished-product.md)
 
-Last updated: 2026-12-17 15:05 by Claude (Opus 5.5) on PS5KILLER
+Last updated: 2026-12-19 (base `7d16737`, Pixel playtest regression fixes)
 Next task: 4.1 OP-1 device prep (Sat Dec 19 evening: install the latest hwtest, fill the build line in OP-1-script.md); then OP-1 (Sun Dec 20, owner) and 3.3 HW-2 (Tue Dec 22, owner + monitor)
-Blocked on: owner review of PRs #375-#380 (batch 2026-12-17); the HW-1b device pass did not run here (the Pixel is not at PS5KILLER); its rows are handed off for offsite testing on branch `hwval-0.1.123-batch` (exact APK, checkpoints, pads, README row sheet), else HW-2; owner decisions on balance (35ca6b2f), goldens and checksum
+Blocked on: HW-2 device verification (D9 GC retest after #462/#468/#472/#476/#477/#480/#481/#483-#489 & `7d16737`, D17 #460, D18 Sal/Hannah, D19 #379, D20 #392, L2/L3, HDMI D2/D10, clean-save S7); D21 host investigation (`hwtest-fresh-stuck.tar`) and D22 repro; HW-3 physical DualSense & L7 airplane mode; open PRs #482 (CI) and #490 (story quests); owner decisions on balance (35ca6b2f), goldens, checksum, DEC-2 warm-up window, and BtTriggerRelay lint
 
 | Task | State | Branch / PR | Evidence | Date |
 |---|---|---|---|---|
@@ -13,15 +13,15 @@ Blocked on: owner review of PRs #375-#380 (batch 2026-12-17); the HW-1b device p
 | 0.5 | DONE (java-gate still red: lint in BtTriggerRelay, Shizuku jar) | finish/0.5-virtual-gamepad #353 | HOST: virtual gamepad 3140, chaos 658, haptics 132, run-java-checks PASS | 2026-12-16 |
 | 1.1 | DONE | finish/1.1-defect-audit #356 | docs/validation/defect-audit-2026-12-17.md | 2026-12-16 |
 | 1.2 | DONE (nothing to do on host) | - | no OPEN P1 reproduces on the host; D7, D15 wait for HW-0 | 2026-12-16 |
-| 1.3 | DONE | #357 (D12), #360 (D3 pin); batch 2026-12-17: #380 (D18), #377 (D9), #378 (D16) | HOST: PauseScrollPolicyChecks 65, MenusDepth4Checks 50; finish_d18 17 checks, finish_d16 9 checks, HudTextChecks 103; device checks in HW-2 | 2026-12-17 |
-| 1.4 | DONE | finish/0.1-status-decisions; #379 (D19) | docs/release/1.0.0-known-issues.md (D17, D20 added 2026-12-17); HOST finish_d19 46 checks, AutosaveRetryChecks 29 | 2026-12-17 |
+| 1.3 | DONE (D18 reopen lead; D9 FAIL-DEVICE) | #357 (D12), #360 (D3 pin), #377 (D9), #378 (D16), #380 (D18), #460 (D17), #462 (D9) — all merged | HOST: PauseScrollPolicyChecks 65, MenusDepth4Checks 50, finish_d18 17, finish_d16 9, HudTextChecks 103; HW-1b: D16 PASS, D18 Sal FAIL / Hannah NOT_RUN, D9 FAIL (41% GC) | 2026-12-18 |
+| 1.4 | DONE | finish/0.1-status-decisions; #379 (D19 merged), #392 (D20 `TouchTapPolicy` merged) | docs/release/1.0.0-known-issues.md (D17, D20 added 2026-12-17); HOST finish_d19 46, AutosaveRetryChecks 29; D21/D22 logged in HW-1b | 2026-12-18 |
 | 2.1 | DONE | finish/0.1-status-decisions | see "Optional entry points" below | 2026-12-16 |
 | 2.2 | DONE (device load in HW-1) | finish/2.2-checkpoint-package #358 | checkpoints from 5288ad52, SHA-256s below | 2026-12-16 |
 | 3.1 | DONE | finish/3.1-hw0-report #361 | PIXEL-HANDHELD, VIRTUAL-PAD, hwtest 0.1.122-prs352-360: S1-S8 PASS (S7 rule set to the shop-checkpoint design by the owner 2026-12-17; plan S7 and L6 updated in #361) | 2026-12-17 |
-| 3.2 | DONE (with FAILs) | finish/3.2-hw1-report #363 | explore soak FAIL strict (2/90 windows <59.5); D9 FAIL (GC 16/20 fight windows); L1/L4/L6 PASS, L2/L3/L5 NOT_RUN, L7 moved to HW-3; checkpoint loads 5/5 PASS | 2026-12-17 |
-| 3.3 | TODO | (HW-2, Tue Dec 22) | also carries the HW-1b rows that did not run 2026-12-17: T2 probe RamenPerf (#376), D18 Sal/Hannah paging then L2/L3, D16 Kettle Warden shop, D9 two Rail Conductor fights (DEC-6), D19 restore sequence, 15-min explore soak with no screenshots. Batch APK: hwtest 0.1.123-batch, SHA-256 37c7f1148228a1eb12bb145f1a0a16e95b09ad70ea2329ab3d28f3b7e83865b3 (local integration of #375-#380 on 483e8fad; HOST gate 552/560, the 8 owner suites, checksum 3062, NDK PASS) | - |
+| 3.2 | DONE (with FAILs; HW-1b/1c + traversal logged) | #363 (HW-1); `2026-12-17-HW-1b/report.md`, `2026-12-18-HW-1c/report.md`, `2026-12-18-traversal/report.md` | HW-1b (`0.1.124-main-2448da5`): T2 PASS (90 windows), D16 PASS, D18 Sal FAIL / Hannah NOT_RUN, D9 probe FAIL (GC 37/90 = 41%), explore soak FAIL strict (1/87 <59.5 Hz at 57.75 Hz / max 90.7 ms, thermal 0), S1-S5 PASS, S7 PARTIAL, checkpoints 3/3, D17 repro'd 3+, D21/D22 logged; D19/live D9/L2/L3 NOT_RUN. HW-1c (`0.1.125`, `84db9042`): 8P 10-min soak 61 windows (59.00–60.01 Hz, 11/61 <59.5 Hz, GC 39/61 = 64%, thermal 0, 31.2–31.9 °C); D21/BS1 captures recorded (pass criteria not established). Traversal (`0.1.130-slot-focus`, `8ec0e54a` + uncommitted edits): no unrecoverable trap confirmed in observed routes, northbound return unconfirmed, slot Confirm worked locally. | 2026-12-18 |
+| 3.3 | TODO | (HW-2, Tue Dec 22) | carries remaining HW-1b/1c items: D18 Sal/Hannah paging then L2/L3, D9 two Rail Conductor fights + retest after #462/#468/#472/#476/#477/#480/#481/#483-#489 & `7d16737` (DEC-6), D19 restore sequence (#379), D17 slot focus (#460), D20 single-tap lobby (#392), clean-save S7, HDMI D2/D10, 15-min explore soak with no screenshots (T2 and D16 already PASS in HW-1b) | - |
 | 3.4 | TODO | (HW-3, Sat Dec 26) | - | - |
-| 4.1 | IN_PROGRESS | OP-1 script #375 (finish/4.1-op1-script) | docs/validation/playtest/OP-1-script.md; build line filled in when the device is prepared Sat Dec 19; the switch to `02-seal-03` needs Claude in chat (adb) | 2026-12-17 |
+| 4.1 | IN_PROGRESS | #375 merged (`01c9e95`) | docs/validation/playtest/OP-1-script.md; build line filled in when the device is prepared Sat Dec 19; the switch to `02-seal-03` needs Claude in chat (adb) | 2026-12-17 |
 | 4.2 | TODO | - | - | - |
 | 5.1 | TODO | (HW-4, Mon Dec 28) | - | - |
 | 5.2 | TODO | (OP-4) | - | - |
@@ -93,26 +93,72 @@ Certification defects D1–D11 come from `docs/validation/hardware-certification
 | D6 | P3 | Cert: combat card rim grey | Looks fixed on device (bronze rim, HW-0 S8) | - | PARTIAL (not colour-measured) |
 | D7 | P1 | Cert: boss-fight HUD takes over screen (fixed e256d95) | DONE | - | DONE (HW-0 S8, Kettle Warden) |
 | D8 | P2 | Cert: D-pad does not switch counter tabs | FIXED-HOST (6bf03796; MenuControlsChecks, complete_game_cohesion) | - | NOT_RUN(HW-0) |
-| D9 | P2 | Cert: GC during play (DEC-6 bar) | FIX-IN-REVIEW (Java per-frame allocation cuts: HudText regex precompile, HUD setText only on change, stick-input boxing, per-device controller caches; HW-1's perfProfile HUD text likely inflated fight GC) | #377 | FAIL (HW-1); retest NOT_RUN(HW-1b, phone unreachable) -> HW-2 |
+| D9 | P2 | Cert: GC during play (DEC-6 bar <=25%) | FAIL-DEVICE (follow-up fixes merged: #462 HUD label cache, #466 per-device motion cache, #468 `cachedJString`, #472 `onTrimMemory`/`onLowMemory`, #475 egg pool 128, #476 `onSaveInstanceState` spill, #477 `VkPipelineCache`) | #377 (`0bed5da`), #462 (`18cf1e9`) | FAIL-DEVICE: HW-1 16/20 (80%), HW-1b probe 37/90 (41%), HW-1c 8P soak 39/61 (64%); retest pending HW-2 |
 | D10 | P3 | Cert: ghost HUD backdrop | KNOWN-ISSUE (NEEDS-DEVICE) | - | NOT_RUN(HW-2) |
 | D11 | P3 | Cert: double focus marker in Settings | FIXED-HOST (HudTextChecks) | - | NOT_RUN |
 | D12 | P2 | Boss Suite touch bar covers Start fight (Dec 15 perf) | DONE | #357 | DONE (HW-1, touch) |
 | D13 | P2 | run-virtual-gamepad.cmd compile failure (Dec 15) | FIXED-HOST | #353 | n/a (host) |
 | D14 | P3 | Old install map showed Main Street (Dec 15) | DONE | - | DONE (HW-1, Common row) |
 | D15 | P1 | South walk from Market does not reach Lake (Dec 15) | DONE | - | DONE (HW-0 S6) |
-| D16 | P3 | HW-0: GATE LOCKED banner stays up inside the boss shop | FIXED-HOST (gatePromptLines silent while shopVisit.active; finish_d16) | #378 | NOT_RUN(HW-2) |
-| D18 | P2 | HW-1: "A: more (n/m)" on NPC chats and shop doors does not page | FIXED-HOST (talk/order beside the line's own speaker claimed Confirm and reset the page; finish_d18. Hannah's "menu": after Glassbeak, Confirm orders the bowl; Guard+Confirm opens the rematch menu) | #380 | NOT_RUN(HW-2) |
-| D19 | P3 | HW-1: boss-met quest line lost on a second restore | FIXED-HOST (L4 restored from the instance-state Bundle, the slot kept its pre-fight RTBOSS, L6 force-stop dropped the Bundle; Continue placement is now an autosave trigger, guarded after a rejected record; finish_d19, AutosaveRetryChecks) | #379 | NOT_RUN(HW-2) |
-| D20 | P3 | HW-1: lobby buttons need two taps in touch play | KNOWN-ISSUE (in 1.0.0-known-issues.md) | - | seen HW-1 |
-| D17 | P3 | HW-0: New game slot dialog needed a D-pad press before Confirm (seen once) | KNOWN-ISSUE (NEEDS-REPRO; in 1.0.0-known-issues.md) | - | seen HW-0 S3 |
+| D16 | P3 | HW-0: GATE LOCKED banner stays up inside the boss shop | DONE (`gatePromptLines` silent while `shopVisit.active`; `finish_d16`) | #378 (`5a37526`) | PASS (HW-1b 2026-12-17: banner at approach, absent inside pressure-house shop, back outside) |
+| D18 | P2 | HW-1: "A: more (n/m)" on NPC chats and shop doors does not page | FAIL-DEVICE (reopen lead: `world.nearGate(i)` at `gameplay/session.h:8706` skips page-turn near a gate; unverified) | #380 (`b1f812d`) | FAIL Sal (HW-1b 2026-12-17: 2-page lines beside Portland west gate re-talked instead of page 2/2); Hannah NOT_RUN (Owen/Bram took Confirm) |
+| D19 | P3 | HW-1: boss-met quest line lost on a second restore | FIX-MERGED (Continue placement autosave trigger; `finish_d19`, `AutosaveRetryChecks`) | #379 (`82140a4`) | NOT_RUN (HW-1b: Rail Conductor platform not reached) -> HW-2 |
+| D20 | P3 | HW-1: lobby buttons need two taps in touch play | FIX-MERGED (`TouchTapPolicy` + `TouchTapChecks`) | #392 (`7a9ea4c`) | seen HW-1; device retest pending HW-2 |
+| D17 | P3 | HW-0: New game slot dialog needed a D-pad press before Confirm (seen once) | FIX-MERGED (focus default row when pad connected + hat on `ListView`) | #460 (`16e5882`) | seen HW-0 S3 & HW-1b 3+ times (incl. Continue); local Confirm worked in `2026-12-18-traversal` (uncommitted `0.1.130-slot-focus`); retest #460 in HW-2 |
+| D21 | P1-cand | HW-1b: first fresh-install New game placed party inside Market hall, unable to move (survived Return/force-stop/Continue) | OPEN (needs host repro of `hwtest-fresh-stuck.tar`) | - | seen once HW-1b (2 clean repeats normal); HW-1c walk captures recorded (pass criteria not established) |
+| D22 | P3 | HW-1b: walking north toward Market Kuru Kuru counter moved P1 past back counter line out of view | OPEN (needs repro) | - | seen HW-1b (`D22-p1-past-north-wall.png`) |
 
 ## Tooling defects
 
 | ID | Defect | State |
 |---|---|---|
 | T1 | `capture.sh live` could not enter the game (focused "> Continue game", slot dialog) | FIXED, #362 (merged) |
-| T2 | `capture.sh probe` logged no `RamenPerf` | FIXED-HOST #376. Cause: the probe always runs paused and the frame-timing gate dropped paused frames (HW-1's note blamed `profiling=true`; that was wrong). `PerfCapturePolicy` + PerfCaptureChecks 10. Device check in HW-2 |
+| T2 | `capture.sh probe` logged no `RamenPerf` | PASS — FIXED #376 (merged `87244b8`). `PerfCapturePolicy` + `PerfCaptureChecks` 10. Device-verified HW-1b (2026-12-17): `capture.sh hw1b-fight 900 probe 8` logged 90 `RamenPerf` windows (HW-1 had zero). |
 
 ## Batch 2026-12-17
 
-The owner asked for the next part of the plan as one batch with one approval ("one task at a time" set aside for it). Six units ran in parallel from base 483e8fad (baseline HOST gate 549/557, the 8 owner suites, checksum 3062, NDK PASS): #375 OP-1 script, #376 T2, #377 D9, #378 D16, #379 D19, #380 D18. Each code PR's full gate showed only the 8 owner suites and checksum 3062. The approval also counted as the day's DEC-5 "go" for one device pass (HW-1b); the Pixel never came back on wireless adb, so nothing ran on the device.
+All six batch PRs from base `483e8fad` are now merged to `main`: #375 (`01c9e95`, OP-1 script), #376 (`87244b8`, T2), #377 (`0bed5da`, D9), #378 (`5a37526`, D16), #379 (`82140a4`, D19), and #380 (`b1f812d`, D18). HW-1b subsequently ran on `com.ramentime.hwtest` `0.1.124-main-2448da5` (`2448da57`); see `docs/validation/hardware/2026-12-17-HW-1b/report.md`.
+
+## Merged on `main` (through `7d16737`)
+
+| PR / Commit | Merge SHA | Summary |
+|---|---|---|
+| #459 | `58d60d3` | CI: add GitHub Actions host-gate workflow running `tools/build-and-test.sh` |
+| #460 | `16e5882` | D17: focus slot dialog default row when a pad is connected and handle hat on `ListView` |
+| #461 | `9dd4a61` | Bowl Builder technique refusal names the level it needs |
+| #462 | `18cf1e9` | D9: cache HUD labels on render thread to skip unchanged UI posts and `getText` copies |
+| #463 | `97a48e2` | Crew members stop repeating one victory line all campaign |
+| #464 | `10812ce` | W2-5: clear burn and garlic mark on boss phase transition |
+| #465 | `e5714e9` | W2-1: route Back gesture/button to pause menu instead of finishing `GameActivity` |
+| #466 | `812fa9b` | W2-2: per-device motion cache to avoid thrashing on alternating gamepads |
+| #467 | `c18c9cc` | Final Golden win banner names the step that remains |
+| #468 | `4711d67` | W2-7: cache remaining JNI text getters with `cachedJString` |
+| #471 | `3c66b7a` | CI: use Ninja generator, cache `build/`, raise Host gate timeout to 60m |
+| #472 | `42f2de8` | W2-3: release transient HUD and journal caches in `onTrimMemory`/`onLowMemory` |
+| #475 | `ceb0913` | W2-6: widen Arena egg pool from 64 to 128 slots |
+| #476 | `c5a96f2` | W2-4: spill oversized `onSaveInstanceState` records to app-private file |
+| #477 | `9eee17e` | W2-8: add disk-backed `VkPipelineCache` |
+| #478 | `63500e3` | Collapsed guide names what Confirm does: doors, seats, landmarks, plaques, spots |
+| #479 | `6e85c1f` | Quest line keeps a two-sentence step whole |
+| #480 | `9c224aa` | fix(android): preserve journal selection on trim/low-memory (PR #472 P2) |
+| #481 | `5b0acae` | fix(`vk_renderer_v5`): fence reset ordering and `gpuClockFd` double-close safety |
+| #483 | `6bdd23c` | fix(video): track `MediaPlayer` immediately and notify native on Vulkan (W3) |
+| #484 | `96796f1` | fix(diagnostics): declare `CalibrationActivity` in manifest (W3) |
+| #485 | `8ca63d6` | fix(audio): stop `CuePlayer` zero-write spin and back off retries (W3) |
+| #486 | `a2a842b` | fix(controllers): guard template spinner index and cache USB device map (W3) |
+| #487 | `4f238fa` | fix(jni): null-guard frame arrays and clear swallowed JNI exceptions (W3) |
+| #488 | `743545e` | fix(companions): size `eggSnapshot` from `Arena::eggs` (W4) |
+| #489 | `a964bf6` | fix(coop): guard `takeCallout` when ambient banner is active (W4) |
+| Direct commit | `7d16737` | Fix Pixel playtest regressions: cutscenes, tutorial R3/counts, arena props, HUD hue, and NPC dialogue on fight start |
+
+## Open PRs (not landed)
+
+| PR | Branch | Summary |
+|---|---|---|
+| #482 | `fix/w3-host-gate-ccache-shard` | CI: add ccache and always-save build cache to Host gate (open, unmerged) |
+| #490 | `fix/w4-5-story-quests-dead-branches` | Simplify market trigger handling in story quests (open, unmerged) |
+
+## Queued / Blocked local patches (unpushed, not landed)
+
+- No code patches counted as landed here. Unpushed local patches awaiting push or file-lock release remain outside the Merged section above.
+- This `docs/validation/finish-status.md` update patch (base `7d16737`) is local/unpushed until pushed and merged via PR.
