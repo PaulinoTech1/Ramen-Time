@@ -1314,6 +1314,8 @@ struct CompanionState {
    // footprint (lead beside the fountain); resolve out with slide
    // assist instead of standing inside the scenery.
    resolvePropCollision(world.area, cw.x, cw.z, static_cast<unsigned>(c), dx, dz);
+   cw.x = std::clamp(cw.x, -kWalkBoundX, kWalkBoundX);
+   cw.z = std::clamp(cw.z, -kWalkBoundZ, kWalkBoundZ);
    // Companions never participate in tether anchoring.
    world.tetherParticipated[static_cast<std::size_t>(c)] = false;
    ++ord;
