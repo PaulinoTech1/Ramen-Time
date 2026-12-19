@@ -272,7 +272,7 @@ inline std::string serializeReplay(const ReplayFile& f) {
 inline bool parseReplay(const std::string& text, ReplayFile& out, std::string& error) {
  std::vector<std::string> lines;
  {
-  std::istringstream in(text);
+  std::istringstream in(text); in.imbue(std::locale::classic());
   std::string line;
   while (std::getline(in, line)) {
    if (!line.empty() && line.back() == '\r') line.pop_back(); // tolerate CRLF files; the writer emits LF
@@ -283,7 +283,7 @@ inline bool parseReplay(const std::string& text, ReplayFile& out, std::string& e
  if (lines.size() < 5) return fail(1, "file too short for a replay header");
  int fileVersion = 0;
  {
-  std::istringstream ls(lines[0]); std::string magic, token; unsigned long long v = 0;
+  std::istringstream ls(lines[0]); ls.imbue(std::locale::classic()); ls.imbue(std::locale::classic()); std::string magic, token; unsigned long long v = 0;
   if (!(ls >> magic >> token) || magic != kReplayMagic || !replayParseUint(token, v) || v < static_cast<unsigned long long>(kReplayMinSupportedVersion) || v > static_cast<unsigned long long>(kReplayFormatVersion) || (ls >> magic))
    return fail(1, "bad magic/version (want '" + std::string(kReplayMagic) + " " + std::to_string(kReplayMinSupportedVersion) + "' or '" + std::string(kReplayMagic) + " " + std::to_string(kReplayFormatVersion) + "')");
   fileVersion = static_cast<int>(v);
@@ -291,22 +291,22 @@ inline bool parseReplay(const std::string& text, ReplayFile& out, std::string& e
  ReplayFile f;
  f.version = fileVersion;
  {
-  std::istringstream ls(lines[1]); std::string key, name;
+  std::istringstream ls(lines[1]); ls.imbue(std::locale::classic()); std::string key, name;
   if (!(ls >> key >> name) || key != "initial" || name.empty() || (ls >> key)) return fail(2, "bad initial line");
   f.initial = name;
  }
  {
-  std::istringstream ls(lines[2]); std::string key, token; unsigned long long v = 0;
+  std::istringstream ls(lines[2]); ls.imbue(std::locale::classic()); std::string key, token; unsigned long long v = 0;
   if (!(ls >> key >> token) || key != "seed" || !replayParseUint(token, v) || v > 4294967295ull || (ls >> key)) return fail(3, "bad seed line");
   f.seed = static_cast<std::uint32_t>(v);
  }
  {
-  std::istringstream ls(lines[3]); std::string key, token; unsigned long long v = 0;
+  std::istringstream ls(lines[3]); ls.imbue(std::locale::classic()); std::string key, token; unsigned long long v = 0;
   if (!(ls >> key >> token) || key != "presence" || !replayParseUint(token, v) || v > 4095ull || (ls >> key)) return fail(4, "bad presence line");
   f.presence = static_cast<unsigned>(v);
  }
  {
-  std::istringstream ls(lines[4]); std::string key, token; unsigned long long v = 0;
+  std::istringstream ls(lines[4]); ls.imbue(std::locale::classic()); std::string key, token; unsigned long long v = 0;
   if (!(ls >> key >> token) || key != "ticks" || !replayParseUint(token, v) || v < 1 || v > static_cast<unsigned long long>(kReplayMaxTicks) || (ls >> key)) return fail(5, "bad ticks line");
   f.ticks = static_cast<int>(v);
  }
@@ -314,7 +314,7 @@ inline bool parseReplay(const std::string& text, ReplayFile& out, std::string& e
  f.inputs.reserve(static_cast<std::size_t>(f.ticks));
  for (int t = 0; t < f.ticks; ++t) {
   const int lineNo = 6 + t;
-  std::istringstream ls(lines[static_cast<std::size_t>(lineNo - 1)]);
+  std::istringstream ls(lines[static_cast<std::size_t>(lineNo - 1)]); ls.imbue(std::locale::classic());
   std::string key, token;
   if (!(ls >> key) || key != "tick") return fail(lineNo, "want a tick line");
   unsigned long long tickNo = 0;
@@ -337,7 +337,7 @@ inline bool parseReplay(const std::string& text, ReplayFile& out, std::string& e
  int prevExpect = 0;
  for (std::size_t li = static_cast<std::size_t>(5 + f.ticks); li < lines.size(); ++li) {
   const int lineNo = static_cast<int>(li) + 1;
-  std::istringstream ls(lines[li]);
+  std::istringstream ls(lines[li]); ls.imbue(std::locale::classic());
   std::string key, tickTok, hashTok; unsigned long long tickV = 0, hashV = 0;
   if (!(ls >> key >> tickTok >> hashTok) || key != "expect" || !replayParseUint(tickTok, tickV) || !replayParseUint(hashTok, hashV) || hashV > 4294967295ull || (ls >> key))
    return fail(lineNo, "bad expect line");
