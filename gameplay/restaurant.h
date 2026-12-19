@@ -46,7 +46,7 @@ inline constexpr std::array<FoodItem,kMissMenuCount> kMissMenu{{
  {"Showroom Special","the premium bowl, showroom diner style",5,42},
  {"Blue Pillar","lighter bowl, named for the blue pillar",3,25},
 }};
-// Cursor actions per player: 0..4 order item, 5..9 eat item, 10..12 eat a carried Miss Ramen bowl, 13 fight again, 14 leave, 15 cook a bowl, 16 talk to Mabel (Phase 3), 17 festival (Phase 9), 18 antidote, 19 rest until morning. The eat-Miss actions sit with the other Eat actions so a bowl carried back from Miss Ramen can be eaten at this counter (hardware finding F1, 2026-11-26: eatMiss was reachable only inside Miss Ramen, stranding the party PECKISH with uneaten bowls). Cursor values are UI only and never persisted, so the special actions shifting by kMissMenuCount is save-safe.
+// Cursor actions per player: 0..4 order/eat item, 5..7 eat a carried Miss Ramen bowl (kActionEatMissBase..kActionEatMissBase+kMissMenuCount-1), 8 fight again, 9 leave, 10 cook a bowl, 11 talk to Mabel (Phase 3), 12 festival (Phase 9), 13 antidote, 14 rest until morning; 15 is kActionKaedama (kCounterActions, offered only after Susano falls). The eat-Miss actions follow the menu so a bowl carried back from Miss Ramen can be eaten at this counter (hardware finding F1, 2026-11-26: eatMiss was reachable only inside Miss Ramen, stranding the party PECKISH with uneaten bowls). Cursor values are UI only and never persisted, so the special actions shifting by kMissMenuCount is save-safe.
 inline constexpr int kActionEatMissBase=kFoodCount;
 inline constexpr int kCounterActions=kActionEatMissBase+kMissMenuCount+7;
 inline constexpr int kActionFightAgain=kActionEatMissBase+kMissMenuCount,kActionLeave=kActionFightAgain+1,kActionCook=kActionFightAgain+2,kActionTalk=kActionFightAgain+3,kActionFestival=kActionFightAgain+4,kActionAntidote=kActionFightAgain+5,kActionRest=kActionFightAgain+6;
@@ -175,7 +175,7 @@ struct Restaurant {
  // inside checkpoint validation (HP<=400, eggs<=24).
  void applyHunger(Arena& a) {
   for(std::size_t i=0;i<12;i++) {
-   if(diners[i].kuruHealthBuff) {
+   if(diners[i].kuruHealthBuff) && a.players[i].present {
     a.build[i].maxHealth=std::min(440,a.build[i].maxHealth*110/100);
     diners[i].kuruHealthBuff=false;
    }
