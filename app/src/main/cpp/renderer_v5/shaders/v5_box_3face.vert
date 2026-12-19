@@ -33,6 +33,11 @@ void main() {
     uint localV = uint(gl_VertexIndex) % 18u;
     uint faceId = localV / 6u;
     uint triV   = localV % 6u;
+    if (boxIdx >= uint(boxes.length())) {
+        gl_Position = vec4(0.0, 0.0, 2.0, 1.0);
+        vColor = vec3(0.0); vShadowUv = vec3(0.0); vCvxBias = 0.0;
+        return;
+    }
 
     BoxRecPre b = boxes[boxIdx];
     float cy = b.centerAndCos.w;
@@ -98,7 +103,8 @@ void main() {
     vShadowUv = vec3(sc.xy / max(sc.w, 1e-6) * 0.5 + 0.5, sc.z / max(sc.w, 1e-6));
 
     // NaN-safe CVX-Bias
-    float ndl = clamp(dot(wn, normalize(vec3(0.35, 1.0, 0.65))), -1.0, 1.0);
+    float ndlRaw = dot(wn, normalize(vec3(0.35, 1.0, 0.65)));
+    float ndl = clamp(isnan(ndlRaw) ? 0.0 : ndlRaw, -1.0, 1.0);
     const float b0 = 0.0015, b1 = 0.0019, tauMax = 4.2;
     const float onePlusT2 = 1.0 + tauMax * tauMax;
     const float cStar = inversesqrt(onePlusT2);
