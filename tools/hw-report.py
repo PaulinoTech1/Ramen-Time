@@ -108,7 +108,7 @@ def main():
     result['evidence_sha256'] = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in (source, screen)}
     output = pathlib.Path('config/pixel10proxl_capabilities.json')
     output.parent.mkdir(exist_ok=True)
-    output.write_text(json.dumps(result, indent=2) + '\n')
+    output.write_text(json.dumps(result, indent=2) + '\n', encoding='utf-8')
     print(json.dumps({k: result[k] for k in ('captured_utc', 'offscreen_gpu_ms', 'onscreen_gpu_ms', 'onscreen_presentation')}, indent=2))
 
 if __name__ == '__main__':
