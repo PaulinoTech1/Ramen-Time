@@ -28,7 +28,7 @@ time.sleep(.8)
 call('shell', 'input', 'keyevent', 'KEYCODE_HOME')
 time.sleep(2)
 call('pull', '/sdcard/Android/data/com.ramentime.hw/files/screen.json', out / 'cancel.json')
-report = json.loads((out / 'cancel.json').read_text())
+report = json.loads((out / 'cancel.json').read_text(encoding='utf-8'))
 assert report.get('cancelled') is True, report.get('error', 'cancellation not observed')
 assert 0 < report['submitted'] < 300, report['submitted']
 call('shell', 'am', 'force-stop', 'com.ramentime.hw')
