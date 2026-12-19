@@ -112,8 +112,8 @@ struct RegionalBossEncounter {
   // for free on the first step. Saturate into a real pool.
   // Couch party: half a step for each of the first three extra humans.
   // A fifth cook does not thicken the bar further.
-  const int extras=std::min(std::max(0,n-1),3);
-  const int step=perPlayer>0?std::max(1,perPlayer/2):perPlayer;
+  const int extras=partyHealthExtras(n);
+  const int step=partyHealthStep(perPlayer);
   bossMaxHealth=static_cast<int>(std::clamp<long long>(static_cast<long long>(baseHealth)+static_cast<long long>(step)*extras,1,100000000));
   bossHealth=bossMaxHealth;
   for(int p=0;p<12;p++) { arena.players[static_cast<std::size_t>(p)].inventory=12; arena.players[static_cast<std::size_t>(p)].health=100; }
