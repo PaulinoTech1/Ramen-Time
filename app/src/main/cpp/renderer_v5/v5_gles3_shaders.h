@@ -80,7 +80,7 @@ void main() {
   }
 
   float shadowFactor = 1.0;
-  if (shadowOn > 0.5) {
+  if (shadowOn > 0.5 && shadowCoord.w > 1e-6) {
     highp vec3 sc = shadowCoord.xyz / shadowCoord.w * 0.5 + 0.5;
     if (all(greaterThanEqual(sc, vec3(0.0))) && all(lessThanEqual(sc, vec3(1.0)))) {
 #ifdef V5_CVX_BIAS_HOIST
@@ -112,7 +112,7 @@ inline constexpr const char* kGles3CvxVertexSnippet = R"GLSL(
   highp float cvxT2 = 1.0 + SHADOW_BIAS_TAN_CAP * SHADOW_BIAS_TAN_CAP;
   highp float cvxCStar = inversesqrt(cvxT2);
   highp float cvxSlope = -(cvxT2 / cvxCStar) / SHADOW_BIAS_TAN_CAP;
-  highp float cvxC = clamp(ndl, -1.0, 1.0);
+  highp float cvxC = clamp(isnan(ndl) ? 0.0 : ndl, -1.0, 1.0);
   highp float cvxF = (cvxC < cvxCStar)
       ? (SHADOW_BIAS_TAN_CAP + cvxSlope * (cvxC - cvxCStar))
       : (sqrt(max(0.0, 1.0 - cvxC * cvxC)) / cvxC);
